@@ -1,6 +1,6 @@
 # Plan: Unlimited PIN Tries Option + Password-Protected Accounts
 
-**Status**: draft
+**Status**: implemented on `feat/account-passwords` (see "Implementation notes")
 **Date**: 2026-11-24
 **Scope**: `apps/mobile`
 
@@ -260,3 +260,36 @@ Follow-up, separate PR: password protection for nostr identities, Ark and ecash 
 - **Payjoin send**: asks for the password twice (original transaction, then the proposal).
 - **Payjoin receive**: stays on for protected accounts and asks for the password when the proposal arrives (B5a).
 - **Wrong passwords**: never erase by default. An opt-in setting deletes the whole account after N wrong passwords.
+
+## Implementation notes
+
+Where the code differs from the plan above:
+
+- **A1**: no persist version bump. Zustand merges new fields with their
+  defaults, so older installs get `pinTriesPolicy: 'wipe'` without a
+  migration. Switching back to `wipe` clamps the failures counted while
+  unlimited, so the next correct PIN cannot wipe.
+- **B2**: the envelope seals the **whole** original secret, not only the
+  private fields, so removing a password restores it byte for byte. Readable
+  next to it: the xpub, the fingerprint, and for singlesig the wallet's
+  public receive and change descriptors (`walletDescriptors`).
+- **B4**: the journal holds only the next secrets and is itself encrypted
+  under the PIN, because removing a password writes the open seed into it.
+  A PIN change settles any pending journal before it re-keys.
+- **B5**: the BDK database name hashes the descriptors, so private and
+  public descriptors name different files. Setting or removing a password
+  moves the file to the new name (`moveWalletDb`) instead of rescanning.
+  Multisig needed no change: it already builds from xpubs.
+- **B5a**: no `'awaiting_password'` status. `pollOnce` already holds
+  `pollingRef` for the whole poll, signing included, so prompts cannot
+  stack. A cancelled signature throws `SigningCancelledError`, which the
+  sender turns into a fallback right away (no relay retries) and the
+  receiver ends as `'fallback'`.
+- **B6**: an app lock cancels an open prompt.
+- **B7**: protected accounts are not offered to back an Ark wallet (Ark keeps
+  its own copy of the mnemonic) or to copy a key into another account.
+  Builder keys are never protected, so the multisig builder export is
+  unchanged.
+- **B8**: no new version check is needed on restore. An older app refuses a
+  `lockedSecret` key with "Backup key missing seed data", so it fails clearly
+  instead of dropping the key.

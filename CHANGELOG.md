@@ -76,6 +76,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   demos.
 - Receive: "Set date" converts the fiat amount at the price on a chosen day,
   from bundled price history or the network when allowed in settings.
+- **Account passwords**: protect a Bitcoin account's seed and private keys
+  with a password on top of the app PIN. The account keeps syncing and
+  receiving with the PIN alone; every signature, cosignature, signed message
+  and key reveal asks for the password. Payjoin send and receive keep
+  working. Protected accounts show a lock badge and stay protected in
+  backups. Wrong passwords lock the prompt for longer each time; deleting
+  the account after too many is an opt-in setting.
+- Option to keep the wallet after wrong PINs: instead of erasing everything,
+  the pin pad locks for a longer delay after each wrong attempt.
 
 ### Changed
 
@@ -108,6 +117,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Deleting a Bitcoin account left its wallet database file and payjoin
+  sessions on the device.
 - Signing pasted or scanned PSBTs crashed on Hermes (`psbt.txid()` and
   `toReversed()` calls).
 - Multisig: each key keeps its own origin path, `sh(wsh())` descriptors parse,
