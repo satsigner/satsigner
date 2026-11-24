@@ -675,6 +675,41 @@ async function getWalletFromDescriptor(
   }
 }
 
+/**
+ * The database file a wallet with these descriptors opens. Its name hashes
+ * the descriptors, so the private and public descriptors of one wallet name
+ * different files.
+ */
+async function getWalletDbPath(
+  externalDescriptor: string,
+  internalDescriptor: string | undefined,
+  network: Network
+): Promise<string> {
+  const { ext, int, legacyInt } = resolveWalletDescriptors(
+    externalDescriptor,
+    internalDescriptor
+  )
+  const { uri } = await getWalletDbUris(ext, int, legacyInt, network)
+  return uriToPath(uri)
+}
+
+/**
+ * Moves a wallet database to the file another descriptor pair opens, so a
+ * wallet that switches to its public descriptors keeps its history. A file
+ * already at the destination wins.
+ */
+async function moveWalletDb(fromPath: string, toPath: string): Promise<void> {
+  if (fromPath === toPath) {
+    return
+  }
+  const from = `file://${fromPath}`
+  const to = `file://${toPath}`
+  if ((await fileExists(to)) || !(await fileExists(from))) {
+    return
+  }
+  await FileSystem.moveAsync({ from, to })
+}
+
 // Databases created before the network was part of the file name.
 async function openLegacyWallet(
   ext: string,
@@ -1287,7 +1322,7 @@ function broadcastTransaction(
  * Returns [externalDescriptor, internalDescriptor].
  */
 function getPublicDescriptorsForAccount(
-  account: Account,
+  account: Pick<Account, 'keys'>,
   network: Network
 ): [string, string] | null {
   const [key] = account.keys
@@ -1428,10 +1463,12 @@ export {
   getLastUnusedAddressFromWallet,
   getPublicDescriptorsForAccount,
   getTransactionInputValues,
+  getWalletDbPath,
   getWalletData,
   getWalletFromDescriptor,
   hasInputsMissingFromWallet,
   isUtxoInWallet,
+  moveWalletDb,
   parseDescriptor,
   resolveRpcWalletName,
   signTransaction,

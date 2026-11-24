@@ -60,6 +60,7 @@ function makeAccountRow(overrides: Partial<AccountRow> = {}): AccountRow {
     num_addresses: 2,
     num_transactions: 3,
     num_utxos: 4,
+    password_protected: 0,
     policy_type: 'singlesig',
     rpc_last_block_hash: null,
     sats_in_mempool: 0,
@@ -323,6 +324,15 @@ describe('rowToAccount', () => {
     expect(result.lastSyncedAt).toStrictEqual(
       new Date('2024-06-15T12:00:00.000Z')
     )
+  })
+
+  it('maps the password protected flag', () => {
+    const plain = rowToAccount(makeAccountRow(), [], [], [], {}, [], [], [])
+    const protectedRow = makeAccountRow({ password_protected: 1 })
+    const locked = rowToAccount(protectedRow, [], [], [], {}, [], [], [])
+
+    expect(plain.passwordProtected).toBe(false)
+    expect(locked.passwordProtected).toBe(true)
   })
 
   it('maps excluded utxo outpoints', () => {
