@@ -54,6 +54,7 @@ import {
 import { isElectrumDerivationPath } from '@/utils/bip39'
 import { formatAccountCreationDate } from '@/utils/date'
 import { decryptAccountKeySecret } from '@/utils/decryption'
+import { deleteBitcoinAccount } from '@/utils/deleteBitcoinAccount'
 import { formatDate } from '@/utils/format'
 import { multisigKeyImportHandlers } from '@/utils/multisigKeyNavigation'
 import { getScriptVersionDisplayName } from '@/utils/scripts'
@@ -80,15 +81,13 @@ export default function AccountSettings() {
   const { id: currentAccountId } = useLocalSearchParams<AccountSearchParams>()
   const insets = useSafeAreaInsets()
 
-  const [accounts, updateAccount, updateAccountName, deleteAccount] =
-    useAccountsStore(
-      useShallow((state) => [
-        state.accounts,
-        state.updateAccount,
-        state.updateAccountName,
-        state.deleteAccount
-      ])
-    )
+  const [accounts, updateAccount, updateAccountName] = useAccountsStore(
+    useShallow((state) => [
+      state.accounts,
+      state.updateAccount,
+      state.updateAccountName
+    ])
+  )
   const account = accounts.find((_account) => _account.id === currentAccountId)
   const [removeAccountWallet, dbPaths] = useWalletsStore(
     useShallow((state) => [state.removeAccountWallet, state.dbPaths])
@@ -152,7 +151,9 @@ export default function AccountSettings() {
     }
     if (sheet.reason === 'deletion') {
       setSheet({ kind: 'deleting' })
-      setTimeout(deleteThisAccount, ACCOUNT_DELETE_DELAY_MS)
+      setTimeout(() => {
+        void deleteThisAccount()
+      }, ACCOUNT_DELETE_DELAY_MS)
       return
     }
     closeSheet()
@@ -167,11 +168,8 @@ export default function AccountSettings() {
     router.replace(`/signer/bitcoin/account/${currentAccountId}/`)
   }
 
-  function deleteThisAccount() {
-    // A queued sync would otherwise still scan this account's history.
-    cancelAccountSync(currentAccountId)
-    deleteAccount(currentAccountId)
-    removeAccountWallet(currentAccountId)
+  async function deleteThisAccount() {
+    await deleteBitcoinAccount(currentAccountId)
     router.replace('/signer/bitcoin/accountList')
   }
 
