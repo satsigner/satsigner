@@ -351,8 +351,10 @@ export default function Developer() {
         lockDeltaTime: DEFAULT_LOCK_DELTA_TIME_SECONDS,
         lockTriggered: false,
         pageHistory: [],
+        pinLockedUntil: 0,
         pinMaxTries: DEFAULT_PIN_MAX_TRIES,
         pinTries: 0,
+        pinTriesPolicy: 'wipe',
         requiresAuth: false,
         skipPin: false
       })

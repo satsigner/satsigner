@@ -160,9 +160,51 @@ describe('auth store PIN tries', () => {
   it('incrementPinTries counts down from tries persisted before a restart', () => {
     useAuthStore.setState({ pinMaxTries: 3, pinTries: 1 })
 
-    expect(useAuthStore.getState().incrementPinTries()).toBe(1)
-    expect(useAuthStore.getState().incrementPinTries()).toBe(0)
+    expect(useAuthStore.getState().incrementPinTries()).toStrictEqual({
+      left: 1,
+      status: 'counting'
+    })
+    expect(useAuthStore.getState().incrementPinTries()).toStrictEqual({
+      status: 'exhausted'
+    })
     expect(useAuthStore.getState().pinTries).toBe(3)
+  })
+
+  it('incrementPinTries never locks the pad under the wipe policy', () => {
+    useAuthStore.setState({ pinMaxTries: 10, pinTries: 8 })
+
+    useAuthStore.getState().incrementPinTries()
+
+    expect(useAuthStore.getState().pinLockedUntil).toBe(0)
+  })
+})
+
+describe('auth store - setPinTriesPolicy', () => {
+  afterEach(() => {
+    useAuthStore.setState(useAuthStore.getInitialState(), true)
+  })
+
+  it('brings failures counted while unlimited back below the wipe limit', () => {
+    useAuthStore.setState({
+      pinLockedUntil: Date.now() + 60_000,
+      pinMaxTries: 5,
+      pinTries: 12,
+      pinTriesPolicy: 'unlimited'
+    })
+
+    useAuthStore.getState().setPinTriesPolicy('wipe')
+
+    expect(useAuthStore.getState().pinTries).toBe(4)
+    expect(useAuthStore.getState().pinLockedUntil).toBe(0)
+  })
+
+  it('keeps the failures when switching to unlimited', () => {
+    useAuthStore.setState({ pinMaxTries: 5, pinTries: 3 })
+
+    useAuthStore.getState().setPinTriesPolicy('unlimited')
+
+    expect(useAuthStore.getState().pinTries).toBe(3)
+    expect(useAuthStore.getState().pinTriesPolicy).toBe('unlimited')
   })
 })
 

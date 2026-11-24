@@ -22,7 +22,12 @@ import { randomKey } from '@/utils/crypto'
 import { formatPageUrl } from '@/utils/format'
 import { isRecord } from '@/utils/object'
 import { getPin } from '@/utils/pin'
-import { clampPinTries } from '@/utils/pinAttempts'
+import {
+  clampPinTries,
+  nextPinLockedUntil,
+  toPinAttempts
+} from '@/utils/pinAttempts'
+import type { PinAttempts, PinTriesPolicy } from '@/utils/pinAttempts'
 import {
   commitPinMaterial,
   derivePinDigest,
@@ -41,6 +46,10 @@ type AuthState = {
   lockDeltaTime: number
   pinTries: number
   pinMaxTries: number
+  /** Older installs have no stored policy and get the default, `wipe`. */
+  pinTriesPolicy: PinTriesPolicy
+  /** Epoch ms until which no PIN may be checked. */
+  pinLockedUntil: number
   pageHistory: string[]
   skipPin: boolean
   duressPinEnabled: boolean
@@ -86,9 +95,10 @@ type AuthAction = {
    */
   enableDevSkipPin: () => Promise<void>
   validatePin: (pin: string) => Promise<boolean>
-  incrementPinTries: () => number
+  incrementPinTries: () => PinAttempts
   resetPinTries: () => void
   setPinMaxTries: (maxTries: number) => void
+  setPinTriesPolicy: (policy: PinTriesPolicy) => void
   setLockDeltaTime: (deltaTime: number) => void
   markPageVisited: (page: PageRoute) => void
   getPagesHistory: () => string[]
@@ -164,9 +174,16 @@ const useAuthStore = create<AuthState & AuthAction>()(
       firstTime: true,
       getPagesHistory: () => ['/', ...get().pageHistory],
       incrementPinTries: () => {
-        set({ pinTries: get().pinTries + 1 })
-        const triesLeft = get().pinMaxTries - get().pinTries
-        return triesLeft
+        const { pinLockedUntil, pinMaxTries, pinTries, pinTriesPolicy } = get()
+        const failed = pinTries + 1
+        set({
+          pinLockedUntil:
+            pinTriesPolicy === 'unlimited'
+              ? nextPinLockedUntil(failed, Date.now(), pinLockedUntil)
+              : pinLockedUntil,
+          pinTries: failed
+        })
+        return toPinAttempts(failed, pinMaxTries, pinTriesPolicy)
       },
       justUnlocked: false,
       lockDeltaTime: DEFAULT_LOCK_DELTA_TIME_SECONDS,
@@ -192,12 +209,14 @@ const useAuthStore = create<AuthState & AuthAction>()(
       },
       pageHistory: [],
       pendingRecoverData: null,
+      pinLockedUntil: 0,
       pinMaxTries: DEFAULT_PIN_MAX_TRIES,
       pinTries: 0,
+      pinTriesPolicy: 'wipe',
       requirePinMigration: false,
       requiresAuth: false,
       resetPinTries: () => {
-        set({ pinTries: 0 })
+        set({ pinLockedUntil: 0, pinTries: 0 })
       },
       restoredPublicServerName: null,
       setDuressPin: async (pin) => {
@@ -246,6 +265,18 @@ const useAuthStore = create<AuthState & AuthAction>()(
         set((state) => ({
           pinMaxTries: maxTries,
           pinTries: clampPinTries(state.pinTries, maxTries)
+        }))
+      },
+      setPinTriesPolicy: (pinTriesPolicy) => {
+        // Failures counted while unlimited may exceed the wipe limit; keep
+        // them below it so the next correct PIN does not wipe.
+        set((state) => ({
+          pinLockedUntil: pinTriesPolicy === 'wipe' ? 0 : state.pinLockedUntil,
+          pinTries:
+            pinTriesPolicy === 'wipe'
+              ? clampPinTries(state.pinTries, state.pinMaxTries)
+              : state.pinTries,
+          pinTriesPolicy
         }))
       },
       setRequirePinMigration: (requirePinMigration) => {

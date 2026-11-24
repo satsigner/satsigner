@@ -8,6 +8,7 @@ import { toast } from 'sonner-native'
 import {
   DURESS_PIN_KEY,
   PIN_LENGTH_KEY,
+  PIN_LOCKOUT_FREE_FAILURES,
   PIN_SIZE,
   SALT_KEY
 } from '@/config/auth'
@@ -409,6 +410,66 @@ describe('usePinAuth', () => {
     expect(mock.derivePinDigest).not.toHaveBeenCalled()
     expect(onSuccess).not.toHaveBeenCalled()
     expect(hook.current?.verifying).toBe(false)
+  })
+
+  it('never wipes past the limit under the unlimited policy', async () => {
+    useAuthStore.setState({
+      pinMaxTries: 3,
+      pinTries: 2,
+      pinTriesPolicy: 'unlimited'
+    })
+    const hook = await renderPinAuth({ onSuccess: jest.fn() })
+
+    await enterPin(hook, '9999')
+    await enterPin(hook, '9999')
+
+    expect(useAuthStore.getState().pinTries).toBe(4)
+    expect(mock.secureWipeAfterMaxPinTries).not.toHaveBeenCalled()
+    expect(hook.current?.verifying).toBe(false)
+  })
+
+  it('locks the pad after the free failures under the unlimited policy', async () => {
+    useAuthStore.setState({
+      pinTries: PIN_LOCKOUT_FREE_FAILURES,
+      pinTriesPolicy: 'unlimited'
+    })
+    const hook = await renderPinAuth({ onSuccess: jest.fn() })
+
+    await enterPin(hook, '9999')
+
+    expect(useAuthStore.getState().pinLockedUntil).toBeGreaterThan(Date.now())
+  })
+
+  it('checks no PIN while the lockout runs', async () => {
+    useAuthStore.setState({
+      pinLockedUntil: Date.now() + 60_000,
+      pinTriesPolicy: 'unlimited'
+    })
+    mock.safeEqualHex.mockReturnValue(true)
+    const onSuccess = jest.fn()
+    const hook = await renderPinAuth({ onSuccess })
+
+    await enterPin(hook, '1234')
+
+    expect(mock.derivePinDigest).not.toHaveBeenCalled()
+    expect(onSuccess).not.toHaveBeenCalled()
+    expect(useAuthStore.getState().pinTries).toBe(0)
+    expect(hook.current?.verifying).toBe(false)
+  })
+
+  it('clears the lockout after the correct PIN', async () => {
+    useAuthStore.setState({
+      pinLockedUntil: Date.now() - 1,
+      pinTries: 8,
+      pinTriesPolicy: 'unlimited'
+    })
+    mock.safeEqualHex.mockReturnValue(true)
+    const hook = await renderPinAuth({ onSuccess: jest.fn() })
+
+    await enterPin(hook, '1234')
+
+    expect(useAuthStore.getState().pinTries).toBe(0)
+    expect(useAuthStore.getState().pinLockedUntil).toBe(0)
   })
 
   it('never calls onTriesOver without maxTries', async () => {

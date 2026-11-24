@@ -7,6 +7,7 @@ import { SSIconWarning } from '@/components/icons'
 import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
 import SSModal from '@/components/SSModal'
+import SSPinAuth from '@/components/SSPinAuth'
 import SSSeparator from '@/components/SSSeparator'
 import SSSlider from '@/components/SSSlider'
 import SSText from '@/components/SSText'
@@ -27,15 +28,23 @@ const tn = _tn('settings.security')
 
 export default function Security() {
   const router = useRouter()
-  const [pinMaxTries, setPinMaxTries, duressPinEnabled, setDuressPinEnabled] =
-    useAuthStore(
-      useShallow((state) => [
-        state.pinMaxTries,
-        state.setPinMaxTries,
-        state.duressPinEnabled,
-        state.setDuressPinEnabled
-      ])
-    )
+  const [
+    pinMaxTries,
+    setPinMaxTries,
+    pinTriesPolicy,
+    setPinTriesPolicy,
+    duressPinEnabled,
+    setDuressPinEnabled
+  ] = useAuthStore(
+    useShallow((state) => [
+      state.pinMaxTries,
+      state.setPinMaxTries,
+      state.pinTriesPolicy,
+      state.setPinTriesPolicy,
+      state.duressPinEnabled,
+      state.setDuressPinEnabled
+    ])
+  )
   const [
     skipSeedConfirmation,
     setSkipSeedConfirmation,
@@ -53,6 +62,9 @@ export default function Security() {
   const isDuressPinSet = useDuressPinStatus()
 
   const [localPinMaxTries, setLocalPinMaxTries] = useState(pinMaxTries)
+  const [localPinTriesPolicy, setLocalPinTriesPolicy] = useState(pinTriesPolicy)
+  const [unlimitedPinModalVisible, setUnlimitedPinModalVisible] =
+    useState(false)
   const [localDuressPinEnabled, setLocalDuressPinEnabled] = useState<
     boolean | null
   >(null)
@@ -66,6 +78,7 @@ export default function Security() {
 
   function handleOnSave() {
     setPinMaxTries(localPinMaxTries)
+    setPinTriesPolicy(localPinTriesPolicy)
     if (localDuressPinEnabled !== null) {
       setDuressPinEnabled(duressPinChecked)
     }
@@ -75,6 +88,20 @@ export default function Security() {
       void clearLastRoute()
     }
     router.back()
+  }
+
+  // Lowering protection needs the PIN; raising it does not.
+  function togglePinTriesPolicy() {
+    if (localPinTriesPolicy === 'unlimited') {
+      setLocalPinTriesPolicy('wipe')
+      return
+    }
+    setUnlimitedPinModalVisible(true)
+  }
+
+  function confirmUnlimitedPinTries() {
+    setUnlimitedPinModalVisible(false)
+    setLocalPinTriesPolicy('unlimited')
   }
 
   function goSetDuressPin() {
@@ -97,16 +124,29 @@ export default function Security() {
           <SSVStack gap="md" style={{ marginTop: 40 }}>
             <SSVStack gap="xs">
               <SSText uppercase>{tn('appPin')}</SSText>
-              <SSVStack gap="xs">
-                <SSText>{tn('maxPinTries')}</SSText>
-                <SSSlider
-                  min={SETTINGS_PIN_MIN_POSSIBLE_TRIES}
-                  max={SETTINGS_PIN_MAX_POSSIBLE_TRIES}
-                  value={localPinMaxTries}
-                  step={1}
-                  onValueChange={(value) => setLocalPinMaxTries(value)}
-                />
-              </SSVStack>
+              <SSCheckbox
+                label={tn('pinTriesWipe')}
+                description={tn('pinTriesWipeDescription')}
+                selected={localPinTriesPolicy === 'wipe'}
+                onPress={togglePinTriesPolicy}
+              />
+              {localPinTriesPolicy === 'wipe' && (
+                <SSVStack gap="xs">
+                  <SSText>{tn('maxPinTries')}</SSText>
+                  <SSSlider
+                    min={SETTINGS_PIN_MIN_POSSIBLE_TRIES}
+                    max={SETTINGS_PIN_MAX_POSSIBLE_TRIES}
+                    value={localPinMaxTries}
+                    step={1}
+                    onValueChange={(value) => setLocalPinMaxTries(value)}
+                  />
+                </SSVStack>
+              )}
+              {localPinTriesPolicy === 'unlimited' && (
+                <SSText color="muted" size="sm">
+                  {tn('pinTriesUnlimitedWarning')}
+                </SSText>
+              )}
               <SSButton
                 label={tn('changePin')}
                 onPress={() => router.navigate('/settings/changePin')}
@@ -171,6 +211,17 @@ export default function Security() {
           />
         </SSVStack>
       </SSVStack>
+
+      <SSModal
+        visible={unlimitedPinModalVisible}
+        fullOpacity
+        onClose={() => setUnlimitedPinModalVisible(false)}
+      >
+        <SSPinAuth
+          title={tn('pinTriesUnlimitedConfirm')}
+          onSuccess={confirmUnlimitedPinTries}
+        />
+      </SSModal>
 
       <SSModal
         visible={duressPinModalVisible}

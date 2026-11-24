@@ -16,6 +16,11 @@ const DEFAULT_PIN_MAX_TRIES = 5
 const DEFAULT_LOCK_DELTA_TIME_SECONDS = 30
 const SETTINGS_PIN_MIN_POSSIBLE_TRIES = 3
 const SETTINGS_PIN_MAX_POSSIBLE_TRIES = 10
+// With unlimited tries, wrong PINs past the free ones lock the pad for a
+// doubling delay up to the cap: all 10,000 four-digit PINs take over a year.
+const PIN_LOCKOUT_FREE_FAILURES = 5
+const PIN_LOCKOUT_BASE_SECONDS = 30
+const PIN_LOCKOUT_MAX_SECONDS = 3600
 
 export {
   DEFAULT_LOCK_DELTA_TIME_SECONDS,
@@ -26,6 +31,9 @@ export {
   PIN_KDF_KEY,
   PIN_KEY,
   PIN_LENGTH_KEY,
+  PIN_LOCKOUT_BASE_SECONDS,
+  PIN_LOCKOUT_FREE_FAILURES,
+  PIN_LOCKOUT_MAX_SECONDS,
   PIN_MAX_LENGTH,
   PIN_REKEY_JOURNAL_KEY,
   PIN_MIN_LENGTH,
