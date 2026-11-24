@@ -216,7 +216,9 @@ export default function Developer() {
       },
       serverSettings: await collectBlockchainBackup(blockchainState),
       settings: { currencyUnit, mnemonicWordList, useZeroPadding },
-      version: 1
+      // 2: a password-protected key carries its sealed secret as
+      // `lockedSecret` instead of seed words. Older apps refuse such a key.
+      version: 2
     }
 
     return JSON.stringify(backupData)

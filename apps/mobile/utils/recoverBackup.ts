@@ -57,7 +57,11 @@ import {
 } from '@/utils/blockchainBackup'
 import type { BlockchainBackup } from '@/utils/blockchainBackup'
 import { aesEncrypt, randomIv } from '@/utils/crypto'
-import { hasBackupKeySecret, secretFromBackupKey } from '@/utils/keyBackup'
+import {
+  hasBackupKeySecret,
+  isLockedBackupKey,
+  secretFromBackupKey
+} from '@/utils/keyBackup'
 import type { BackupKeySecret } from '@/utils/keyBackup'
 import { restoreLightningFromBackup } from '@/utils/lightningBackup'
 import { resetInstance as resetNostrSync } from '@/utils/nostrSyncService'
@@ -374,6 +378,7 @@ async function prepareRestore(
       name: acc.name,
       network: acc.network,
       nostr,
+      passwordProtected: acc.keys.some(isLockedBackupKey),
       policyType: acc.policyType,
       rpcLastBlockHash: acc.rpcLastBlockHash,
       summary: {

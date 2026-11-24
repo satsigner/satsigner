@@ -1,6 +1,8 @@
+import type { Secret } from '@/types/models/Account'
 import {
   backupKeySecretFields,
   hasBackupKeySecret,
+  isLockedBackupKey,
   secretFromBackupKey
 } from '@/utils/keyBackup'
 import { publicDescriptorFromPrivateKey } from '@/utils/wif'
@@ -119,6 +121,46 @@ describe('secretFromBackupKey', () => {
   it('refuses a key without secret data', () => {
     expect(
       secretFromBackupKey({ creationType: 'importMnemonic' })
+    ).toBeUndefined()
+  })
+})
+
+describe('password-protected keys in backups', () => {
+  const lockedSecret: Secret = {
+    extendedPublicKey: 'xpub',
+    fingerprint: '00000000',
+    locked: {
+      cipher: 'sealed',
+      iv: 'iv',
+      kdf: 'pbkdf2:i=600000',
+      salt: 'salt',
+      tag: 'tag',
+      v: 1
+    },
+    walletDescriptors: ['wpkh(xpub/0/*)', 'wpkh(xpub/1/*)']
+  }
+
+  it('keeps the envelope sealed and never the seed', () => {
+    const fields = backupKeySecretFields(lockedSecret)
+
+    expect(fields).toStrictEqual({ lockedSecret })
+    expect(fields.seedWords).toBeUndefined()
+  })
+
+  it('restores the sealed secret as it was', () => {
+    expect(
+      secretFromBackupKey({ creationType: 'importMnemonic', lockedSecret })
+    ).toStrictEqual(lockedSecret)
+    expect(isLockedBackupKey({ lockedSecret })).toBe(true)
+    expect(hasBackupKeySecret({ lockedSecret })).toBe(true)
+  })
+
+  it('refuses a locked secret without an envelope', () => {
+    const tampered = { lockedSecret: { extendedPublicKey: 'xpub' } }
+
+    expect(hasBackupKeySecret(tampered)).toBe(false)
+    expect(
+      secretFromBackupKey({ creationType: 'importMnemonic', ...tampered })
     ).toBeUndefined()
   })
 })
