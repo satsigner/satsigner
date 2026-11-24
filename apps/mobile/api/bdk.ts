@@ -133,10 +133,139 @@ type WalletData = {
   wallet: BdkWallet
 }
 
+/**
+ * A password-protected singlesig key keeps only its public descriptors
+ * readable, so its wallet is watch-only and signs with private descriptors
+ * the password unlocks (`signTransactionWithSecret`).
+ */
+async function getLockedSinglesigWalletData(
+  account: Account,
+  network: Network
+): Promise<WalletData | undefined> {
+  const [key] = account.keys
+  if (typeof key.secret === 'string' || !key.secret.walletDescriptors) {
+    return
+  }
+  const [externalDescriptor, internalDescriptor] = key.secret.walletDescriptors
+  const { dbPath, isNewDatabase, wallet } = await getWalletFromDescriptor(
+    externalDescriptor,
+    internalDescriptor,
+    network
+  )
+  const parsed = parseDescriptor(externalDescriptor)
+  return {
+    dbPath,
+    derivationPath: parsed.derivationPath,
+    externalDescriptor,
+    fingerprint: parsed.fingerprint || key.fingerprint || '',
+    internalDescriptor,
+    isNewDatabase,
+    wallet
+  }
+}
+
+function isLockedSinglesig(account: Account): boolean {
+  const [key] = account.keys
+  return (
+    account.policyType === 'singlesig' &&
+    account.keys.length === 1 &&
+    typeof key.secret === 'object' &&
+    key.secret.locked !== undefined
+  )
+}
+
+/**
+ * The receive and change descriptors a singlesig wallet opens with, which
+ * name its database file. Undefined for keys that have no singlesig wallet.
+ */
+async function getWalletDescriptorsForDb(
+  account: Account,
+  network: Network
+): Promise<[string, string] | undefined> {
+  const [key] = account.keys
+  if (
+    account.policyType !== 'singlesig' ||
+    !key ||
+    typeof key.secret === 'string'
+  ) {
+    return
+  }
+  if (key.secret.walletDescriptors) {
+    return key.secret.walletDescriptors
+  }
+  const descriptors = await getSigningDescriptors(key, network)
+  return descriptors ? [descriptors.receive, descriptors.change] : undefined
+}
+
+/**
+ * Private receive and change descriptors of a singlesig key, the same ones
+ * its unlocked wallet opens with. Only for signing; drop them right after.
+ */
+async function getSigningDescriptors(
+  key: Key,
+  network: Network
+): Promise<{ change: string; receive: string } | undefined> {
+  if (typeof key.secret === 'string' || !key.scriptVersion) {
+    return
+  }
+  const { mnemonic, passphrase, privateKey, privateKeyCompressed } = key.secret
+  if (mnemonic) {
+    const receive = await getDescriptorString(
+      mnemonic,
+      key.scriptVersion,
+      KeychainKind.External,
+      passphrase,
+      network
+    )
+    const change = await getDescriptorString(
+      mnemonic,
+      key.scriptVersion,
+      KeychainKind.Internal,
+      passphrase,
+      network
+    )
+    return { change, receive }
+  }
+  if (privateKey && privateKeyCompressed !== undefined) {
+    return walletDescriptorsFromPrivateKey(
+      privateKey,
+      privateKeyCompressed,
+      key.scriptVersion,
+      toAppNetwork(network)
+    )
+  }
+}
+
+/**
+ * Signs with a password-unlocked secret instead of keys held by the wallet,
+ * for watch-only wallets of protected accounts. The descriptors live only
+ * for this call.
+ */
+async function signTransactionWithSecret(
+  psbt: PsbtLike,
+  wallet: BdkWallet,
+  key: Key,
+  network: Network
+): Promise<boolean> {
+  const descriptors = await getSigningDescriptors(key, network)
+  if (!descriptors) {
+    throw new Error('This key has no private key to sign with')
+  }
+  const signed = wallet.signWithDescriptors(psbt, [
+    normalizeWalletDescriptor(descriptors.receive),
+    normalizeWalletDescriptor(descriptors.change)
+  ])
+  wallet.persist()
+  return signed
+}
+
 async function getWalletData(
   account: Account,
   network: Network
 ): Promise<WalletData | undefined> {
+  if (isLockedSinglesig(account)) {
+    return getLockedSinglesigWalletData(account, network)
+  }
   switch (account.policyType) {
     case 'singlesig': {
       if (account.keys.length !== 1) {
@@ -1464,6 +1593,7 @@ export {
   getPublicDescriptorsForAccount,
   getTransactionInputValues,
   getWalletDbPath,
+  getWalletDescriptorsForDb,
   getWalletData,
   getWalletFromDescriptor,
   hasInputsMissingFromWallet,
@@ -1472,5 +1602,6 @@ export {
   parseDescriptor,
   resolveRpcWalletName,
   signTransaction,
+  signTransactionWithSecret,
   syncWallet
 }
