@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Platform } from 'react-native'
+import { Platform, View } from 'react-native'
 import Animated, {
   cancelAnimation,
   Easing,
@@ -19,7 +19,7 @@ import type { DisplayPreferences } from '@/types/ui/displayPreferences'
 import { satsToFiat } from '@/utils/fiat'
 import { formatNumber } from '@/utils/format'
 
-import { SSIconChevronRight, SSIconEyeOn } from './icons'
+import { SSIconChevronRight, SSIconEyeOn, SSIconLock } from './icons'
 import SSIconSync from './icons/SSIconSync'
 import SSAmountDisplay from './SSAmountDisplay'
 import SSFingerprint from './SSFingerprint'
@@ -50,6 +50,7 @@ type SSAccountCardProps = Pick<
   fingerprint?: string
   showFingerprint?: boolean
   watchOnly?: boolean
+  passwordProtected?: boolean
   syncStatus?: Account['syncStatus']
   lastSyncedAt?: Account['lastSyncedAt']
   stats?: SSAccountCardStat[]
@@ -66,6 +67,7 @@ function SSAccountCard({
   fingerprint,
   showFingerprint = false,
   watchOnly = false,
+  passwordProtected = false,
   syncStatus,
   lastSyncedAt,
   stats,
@@ -229,6 +231,11 @@ function SSAccountCard({
               {name}
             </SSText>
             {watchOnly && <SSIconEyeOn height={16} width={16} />}
+            {passwordProtected && (
+              <View accessibilityLabel={t('accountPassword.badge')}>
+                <SSIconLock height={16} width={12} />
+              </View>
+            )}
           </SSHStack>
           <SSVStack gap="none">
             <SSHStack gap="xs" style={{ alignItems: 'baseline' }}>

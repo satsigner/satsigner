@@ -12,6 +12,7 @@ import {
   SSIconEyeOn,
   SSIconSettings
 } from '@/components/icons'
+import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
 import SSButton from '@/components/SSButton'
 import SSClipboardCopy from '@/components/SSClipboardCopy'
 import SSIconButton from '@/components/SSIconButton'
@@ -31,6 +32,7 @@ import {
 } from '@/constants/headerChrome'
 import { SUPERSEDED_SYNC_WAIT_TIMEOUT_MS } from '@/constants/sync'
 import useAccountNameValidation from '@/hooks/useAccountNameValidation'
+import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import { useDecryptedKeys } from '@/hooks/useDecryptedKeys'
 import SSFormLayout from '@/layouts/SSFormLayout'
 import SSHStack from '@/layouts/SSHStack'
@@ -41,27 +43,42 @@ import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import { useWalletsStore } from '@/store/wallets'
 import { Colors } from '@/styles'
+import type { Account } from '@/types/models/Account'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import {
   clearAccountChainData,
   getAccountFingerprint,
   getAccountLabelCounts
 } from '@/utils/account'
+import { canHaveAccountPassword } from '@/utils/accountPasswordEligibility'
+import { resolveKeySecret } from '@/utils/accountSigning'
+import type { SecretsRequest } from '@/utils/accountSigning'
 import {
   cancelAccountSync,
   waitForAccountSyncWork
 } from '@/utils/accountSyncRuns'
 import { isElectrumDerivationPath } from '@/utils/bip39'
 import { formatAccountCreationDate } from '@/utils/date'
-import { decryptAccountKeySecret } from '@/utils/decryption'
 import { deleteBitcoinAccount } from '@/utils/deleteBitcoinAccount'
 import { formatDate } from '@/utils/format'
 import { multisigKeyImportHandlers } from '@/utils/multisigKeyNavigation'
 import { getScriptVersionDisplayName } from '@/utils/scripts'
 
-async function decryptFirstKeyMnemonic(accountId: string) {
-  const accountSecret = await decryptAccountKeySecret(accountId, 0)
-  return accountSecret.mnemonic || ''
+/** Null when the password prompt is cancelled. */
+async function resolveFirstKeyMnemonic(
+  account: Account,
+  requestSecrets: SecretsRequest
+) {
+  const secret = await resolveKeySecret({
+    account,
+    keyIndex: 0,
+    reason: t('accountPassword.reason.export'),
+    requestSecrets
+  })
+  if (!secret) {
+    return null
+  }
+  return secret.mnemonic || ''
 }
 
 // Long enough for the PIN sheet to close before the screen goes away.
@@ -95,6 +112,7 @@ export default function AccountSettings() {
 
   const scriptVersion = account?.keys[0]?.scriptVersion || 'P2WPKH'
   const decryptedKeys = useDecryptedKeys(account)
+  const passwordPrompt = useAccountPasswordPrompt()
   // One sheet at a time. The seed only lives inside the sheets that show it,
   // so closing them drops it from memory.
   const [sheet, setSheet] = useState<AccountSettingsSheet>({ kind: 'none' })
@@ -217,13 +235,17 @@ export default function AccountSettings() {
     router.replace(`/signer/bitcoin/account/${currentAccountId}/`)
   }
 
+  // After the PIN, a protected account also asks for its password.
   async function decryptMnemonic() {
     if (!account) {
       return
     }
 
     try {
-      return await decryptFirstKeyMnemonic(account.id)
+      return await resolveFirstKeyMnemonic(
+        account,
+        passwordPrompt.requestAccountSecrets
+      )
     } catch {
       toast.error(t('account.seed.unableToDecrypt'))
       return null
@@ -513,6 +535,24 @@ export default function AccountSettings() {
                 />
               </SSHStack>
             )}
+          {canHaveAccountPassword(account) && (
+            <SSHStack>
+              <SSButton
+                style={styles.button}
+                label={
+                  account.passwordProtected
+                    ? t('accountPassword.settings.manage')
+                    : t('accountPassword.settings.set')
+                }
+                variant="subtle"
+                onPress={() =>
+                  router.navigate(
+                    `/signer/bitcoin/account/${currentAccountId}/settings/password`
+                  )
+                }
+              />
+            </SSHStack>
+          )}
           <SSHStack>
             <SSButton
               style={styles.button}
@@ -726,6 +766,14 @@ export default function AccountSettings() {
           maxTries={3}
         />
       </SSModal>
+      <SSAccountPasswordPrompt
+        error={passwordPrompt.prompt.error}
+        onCancel={passwordPrompt.cancel}
+        onSubmit={passwordPrompt.submit}
+        reason={passwordPrompt.prompt.reason}
+        submitting={passwordPrompt.prompt.submitting}
+        visible={passwordPrompt.prompt.visible}
+      />
     </SSScrollView>
   )
 }

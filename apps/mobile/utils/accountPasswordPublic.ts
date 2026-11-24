@@ -21,20 +21,23 @@ function publicFieldsResolver(
     const unlockedKey = { ...key, secret }
     const extendedPublicKey =
       (await getKeyExtendedPublicKey(unlockedKey, bdkNetwork)) || undefined
-    const publicFields: PublicSecretFields = {
-      extendedPublicKey,
-      externalDescriptor: secret.privateKey
-        ? secret.externalDescriptor
-        : undefined,
-      fingerprint: secret.fingerprint ?? key.fingerprint
-    }
+    const fingerprint = secret.fingerprint ?? key.fingerprint
     if (account.policyType !== 'singlesig') {
-      return { publicFields, walletDescriptors: undefined }
+      return {
+        publicFields: { extendedPublicKey, fingerprint },
+        walletDescriptors: undefined
+      }
     }
     const walletDescriptors: WalletDescriptors | null =
       getPublicDescriptorsForAccount({ keys: [unlockedKey] }, bdkNetwork)
     if (!walletDescriptors) {
       throw new Error('Could not derive the public descriptors of this key')
+    }
+    // The receive descriptor is what Export Descriptor shows first.
+    const publicFields: PublicSecretFields = {
+      extendedPublicKey,
+      externalDescriptor: walletDescriptors[0],
+      fingerprint
     }
     return { publicFields, walletDescriptors }
   }

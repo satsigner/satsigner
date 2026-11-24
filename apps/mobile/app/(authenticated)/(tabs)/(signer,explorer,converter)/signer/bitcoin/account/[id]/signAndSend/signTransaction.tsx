@@ -12,7 +12,7 @@ import type { PsbtLike } from 'react-native-bdk-sdk'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
-import { broadcastTransaction, signTransaction } from '@/api/bdk'
+import { broadcastTransaction } from '@/api/bdk'
 import { broadcastRawTransaction } from '@/api/broadcast'
 import {
   applyManualSenderProposal,
@@ -21,6 +21,7 @@ import {
   startBip77Send
 } from '@/api/payjoin'
 import { SSIconSuccess } from '@/components/icons'
+import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
 import SSButton from '@/components/SSButton'
 import SSLoader from '@/components/SSLoader'
 import SSPsbtTransport from '@/components/SSPsbtTransport'
@@ -30,6 +31,7 @@ import SSTransactionChart from '@/components/SSTransactionChart'
 import SSTransactionDecoded from '@/components/SSTransactionDecoded'
 import SSTransactionIdFormatted from '@/components/SSTransactionIdFormatted'
 import { PAYJOIN_DEFAULT_PJOS } from '@/constants/payjoin'
+import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import { useArkBoardFundingIntent } from '@/hooks/useArkBoardFundingIntent'
 import useGetAccountWallet from '@/hooks/useGetAccountWallet'
 import { useNostrShareTransaction } from '@/hooks/useNostrShareTransaction'
@@ -56,12 +58,14 @@ import type { Utxo } from '@/types/models/Utxo'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import type { PayjoinSession } from '@/types/payjoin'
 import type { Network as AppNetwork } from '@/types/settings/blockchain'
+import { signAccountPsbt } from '@/utils/accountSigning'
 import {
   isArkBoardPayjoinSend,
   txidFromSignedDraft
 } from '@/utils/arkBoardDeposit'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import { BROADCAST_IDLE, transitionBroadcast } from '@/utils/broadcastMachine'
+import { SigningCancelledError } from '@/utils/errors'
 import { formatPayjoinExpiringLabel } from '@/utils/payjoinExpiry'
 import {
   compactError,
@@ -300,6 +304,7 @@ export default function SignTransaction() {
   )
   const shareInDevicesGroupChat = useNostrShareTransaction(account)
   const wallet = useGetAccountWallet(id)
+  const passwordPrompt = useAccountPasswordPrompt()
   const [selectedNetwork, configs] = useBlockchainStore(
     useShallow((state) => [state.selectedNetwork, state.configs])
   )
@@ -560,7 +565,10 @@ export default function SignTransaction() {
         ...(account.addresses ?? []).map((a) => a.address),
         ...outputs.filter((o) => o.kind === 'change').map((o) => o.to)
       ],
-      signPsbt: (proposalBase64) => {
+      // A protected account asks again here: the proposal is a second
+      // signature. A cancel throws, which every payjoin path turns into the
+      // fallback that signs the original instead.
+      signPsbt: async (proposalBase64) => {
         const utxos = [...inputs.values()]
         const prepared = preparePayjoinPsbtForWalletSign({
           getPrevTxHex: (txid) => wallet.getTx(txid),
@@ -568,7 +576,16 @@ export default function SignTransaction() {
           utxos
         })
         const proposal = new Psbt(prepared)
-        signTransaction(proposal, wallet)
+        const signedProposal = await signAccountPsbt({
+          account,
+          psbt: proposal,
+          reason: t('accountPassword.reason.payjoinProposal'),
+          requestSecrets: passwordPrompt.requestAccountSecrets,
+          wallet
+        })
+        if (!signedProposal) {
+          throw new SigningCancelledError('payjoin proposal signing cancelled')
+        }
         return proposal.toBase64()
       },
       transactions: account.transactions ?? [],
@@ -589,11 +606,23 @@ export default function SignTransaction() {
     toast.success(t('transaction.build.payjoin.success'))
   }
 
-  function signOriginalTransaction() {
-    if (!wallet || !psbt) {
+  async function signOriginalTransaction() {
+    if (!wallet || !psbt || !account) {
       return
     }
-    signTransaction(psbt, wallet)
+    const signedOriginal = await signAccountPsbt({
+      account,
+      psbt,
+      reason: t('accountPassword.reason.sign'),
+      requestSecrets: passwordPrompt.requestAccountSecrets,
+      wallet
+    })
+    if (!signedOriginal) {
+      setPayjoinStatus(null)
+      setWaitingForReceiver(false)
+      toast.info(t('accountPassword.prompt.signCancelled'))
+      return
+    }
     const signedBase64 = psbt.toBase64()
     const signedPsbt = new Psbt(signedBase64)
     const hex = signedPsbt.extractTxHex()
@@ -641,7 +670,7 @@ export default function SignTransaction() {
       reason: compactError(result.reason)
     })
     toast.warning(t('transaction.build.payjoin.fallback'))
-    signOriginalTransaction()
+    void signOriginalTransaction()
   }
 
   async function pollPersistedSender(session: PayjoinSession) {
@@ -655,7 +684,7 @@ export default function SignTransaction() {
       .catch((error: unknown) => {
         payjoinWarn('ui poll threw', { error: compactError(error) })
         toast.warning(t('transaction.build.payjoin.fallback'))
-        signOriginalTransaction()
+        void signOriginalTransaction()
       })
       .finally(() => {
         payjoinBusyRef.current = false
@@ -677,7 +706,7 @@ export default function SignTransaction() {
     }
     setManualOriginalPsbt(null)
     toast.warning(t('transaction.build.payjoin.fallback'))
-    signOriginalTransaction()
+    void signOriginalTransaction()
   }
 
   async function importManualProposal(
@@ -763,7 +792,7 @@ export default function SignTransaction() {
         reason: result.ok ? result.reason : result.error
       })
       toast.warning(t('transaction.build.payjoin.fallback'))
-      signOriginalTransaction()
+      void signOriginalTransaction()
       return
     }
 
@@ -804,7 +833,7 @@ export default function SignTransaction() {
       reason: compactError(started.reason)
     })
     toast.warning(t('transaction.build.payjoin.fallback'))
-    signOriginalTransaction()
+    void signOriginalTransaction()
   }
 
   async function startOrResumePayjoinSign() {
@@ -848,7 +877,7 @@ export default function SignTransaction() {
       hasPayjoinParam(payjoinUri)
 
     if (!shouldPayjoin || !payjoinUri) {
-      signOriginalTransaction()
+      void signOriginalTransaction()
       return
     }
 
@@ -866,7 +895,7 @@ export default function SignTransaction() {
       .catch((error: unknown) => {
         payjoinWarn('ui send threw', { error: compactError(error) })
         toast.warning(t('transaction.build.payjoin.fallback'))
-        signOriginalTransaction()
+        void signOriginalTransaction()
       })
       .finally(() => {
         payjoinBusyRef.current = false
@@ -889,7 +918,7 @@ export default function SignTransaction() {
       .getActiveSenderSession(id)
     if (!session) {
       toast.warning(t('transaction.build.payjoin.fallback'))
-      signOriginalTransaction()
+      void signOriginalTransaction()
       return
     }
     void pollPersistedSender(session)
@@ -1185,6 +1214,14 @@ export default function SignTransaction() {
             )}
         </SSVStack>
       </ScrollView>
+      <SSAccountPasswordPrompt
+        error={passwordPrompt.prompt.error}
+        onCancel={passwordPrompt.cancel}
+        onSubmit={passwordPrompt.submit}
+        reason={passwordPrompt.prompt.reason}
+        submitting={passwordPrompt.prompt.submitting}
+        visible={passwordPrompt.prompt.visible}
+      />
     </SSMainLayout>
   )
 }

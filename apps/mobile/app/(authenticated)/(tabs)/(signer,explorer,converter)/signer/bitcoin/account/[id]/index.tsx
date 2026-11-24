@@ -42,6 +42,7 @@ import {
   SSIconIncoming,
   SSIconKeys,
   SSIconList,
+  SSIconLock,
   SSIconMenu,
   SSIconOutgoing,
   SSIconRefresh,
@@ -2481,6 +2482,9 @@ export default function AccountView() {
               <SSText uppercase>{account.name}</SSText>
               {account.policyType === 'watchonly' && (
                 <SSIconEyeOn stroke="#fff" height={16} width={16} />
+              )}
+              {account.passwordProtected && (
+                <SSIconLock height={16} width={12} />
               )}
             </SSHStack>
           )

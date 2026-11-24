@@ -42,6 +42,7 @@ import type {
 } from '@/types/payjoin'
 import type { Network as AppNetwork } from '@/types/settings/blockchain'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
+import { SigningCancelledError } from '@/utils/errors'
 import { isSuccessfulHttpStatus } from '@/utils/http'
 import {
   compactError,
@@ -783,6 +784,13 @@ async function startBip77SendOnce(
         })
         return { kind: 'waiting', session }
       } catch (error) {
+        if (error instanceof SigningCancelledError) {
+          return {
+            kind: 'fallback',
+            originalPsbtBase64: params.originalPsbtBase64,
+            reason: error.message
+          }
+        }
         lastError = error instanceof Error ? error.message : lastError
         payjoinWarn('sender relay failed', {
           error: compactError(lastError),

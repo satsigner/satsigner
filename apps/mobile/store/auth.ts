@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
 import {
+  DEFAULT_ACCOUNT_PASSWORD_MAX_TRIES,
   DEFAULT_LOCK_DELTA_TIME_SECONDS,
   DEFAULT_PIN_MAX_TRIES,
   DURESS_KDF_KEY,
@@ -18,6 +19,10 @@ import {
 import { deleteItem, getItem, setItem } from '@/storage/encrypted'
 import { mmkvStorage } from '@/storage/mmkv'
 import type { PageRoute } from '@/types/navigation/page'
+import type {
+  AccountPasswordAttempt,
+  AccountPasswordTriesPolicy
+} from '@/utils/accountPasswordAttempts'
 import { randomKey } from '@/utils/crypto'
 import { formatPageUrl } from '@/utils/format'
 import { isRecord } from '@/utils/object'
@@ -50,6 +55,11 @@ type AuthState = {
   pinTriesPolicy: PinTriesPolicy
   /** Epoch ms until which no PIN may be checked. */
   pinLockedUntil: number
+  /** Wrong account passwords never delete anything unless this is 'delete'. */
+  accountPasswordTriesPolicy: AccountPasswordTriesPolicy
+  accountPasswordMaxTries: number
+  /** Wrong passwords per account id, persisted so a restart cannot reset them. */
+  accountPasswordAttempts: Record<string, AccountPasswordAttempt>
   pageHistory: string[]
   skipPin: boolean
   duressPinEnabled: boolean
@@ -99,6 +109,12 @@ type AuthAction = {
   resetPinTries: () => void
   setPinMaxTries: (maxTries: number) => void
   setPinTriesPolicy: (policy: PinTriesPolicy) => void
+  setAccountPasswordTriesPolicy: (policy: AccountPasswordTriesPolicy) => void
+  setAccountPasswordMaxTries: (maxTries: number) => void
+  setAccountPasswordAttempt: (
+    accountId: string,
+    attempt: AccountPasswordAttempt | null
+  ) => void
   setLockDeltaTime: (deltaTime: number) => void
   markPageVisited: (page: PageRoute) => void
   getPagesHistory: () => string[]
@@ -130,6 +146,9 @@ function migrateAuthPersistedState(persisted: unknown, version: number) {
 const useAuthStore = create<AuthState & AuthAction>()(
   persist(
     (set, get) => ({
+      accountPasswordAttempts: {},
+      accountPasswordMaxTries: DEFAULT_ACCOUNT_PASSWORD_MAX_TRIES,
+      accountPasswordTriesPolicy: 'unlimited',
       clearDuressPin: async () => {
         const results = await Promise.allSettled([
           deleteItem(DURESS_PIN_KEY),
@@ -219,6 +238,23 @@ const useAuthStore = create<AuthState & AuthAction>()(
         set({ pinLockedUntil: 0, pinTries: 0 })
       },
       restoredPublicServerName: null,
+      setAccountPasswordAttempt: (accountId, attempt) => {
+        set((state) => {
+          const { [accountId]: _, ...rest } = state.accountPasswordAttempts
+          return {
+            accountPasswordAttempts: attempt
+              ? { ...rest, [accountId]: attempt }
+              : rest
+          }
+        })
+      },
+      setAccountPasswordMaxTries: (accountPasswordMaxTries) => {
+        set({ accountPasswordMaxTries })
+      },
+      setAccountPasswordTriesPolicy: (accountPasswordTriesPolicy) => {
+        // Failures counted under one policy mean nothing under the other.
+        set({ accountPasswordAttempts: {}, accountPasswordTriesPolicy })
+      },
       setDuressPin: async (pin) => {
         // Reuse the main PIN salt. setPin also reuses that salt so a later
         // PIN change does not invalidate this digest.

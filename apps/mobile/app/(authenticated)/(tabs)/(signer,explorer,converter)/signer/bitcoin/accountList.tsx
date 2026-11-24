@@ -842,6 +842,7 @@ export default function AccountList() {
                         fingerprint={fingerprints[item.id]}
                         showFingerprint={accountShowsFingerprint(item)}
                         watchOnly={item.policyType === 'watchonly'}
+                        passwordProtected={item.passwordProtected}
                         syncStatus={item.syncStatus}
                         lastSyncedAt={item.lastSyncedAt}
                         stats={buildAccountCardStats(item.summary)}

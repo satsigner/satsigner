@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet } from 'react-native'
 import { useShallow } from 'zustand/react/shallow'
 
 import { SSIconWarning } from '@/components/icons'
+import SSAccountPasswordTriesSettings from '@/components/SSAccountPasswordTriesSettings'
 import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
 import SSModal from '@/components/SSModal'
@@ -34,7 +35,11 @@ export default function Security() {
     pinTriesPolicy,
     setPinTriesPolicy,
     duressPinEnabled,
-    setDuressPinEnabled
+    setDuressPinEnabled,
+    accountPasswordTriesPolicy,
+    setAccountPasswordTriesPolicy,
+    accountPasswordMaxTries,
+    setAccountPasswordMaxTries
   ] = useAuthStore(
     useShallow((state) => [
       state.pinMaxTries,
@@ -42,7 +47,11 @@ export default function Security() {
       state.pinTriesPolicy,
       state.setPinTriesPolicy,
       state.duressPinEnabled,
-      state.setDuressPinEnabled
+      state.setDuressPinEnabled,
+      state.accountPasswordTriesPolicy,
+      state.setAccountPasswordTriesPolicy,
+      state.accountPasswordMaxTries,
+      state.setAccountPasswordMaxTries
     ])
   )
   const [
@@ -65,6 +74,18 @@ export default function Security() {
   const [localPinTriesPolicy, setLocalPinTriesPolicy] = useState(pinTriesPolicy)
   const [unlimitedPinModalVisible, setUnlimitedPinModalVisible] =
     useState(false)
+  const [localPasswordPolicy, setLocalPasswordPolicy] = useState(
+    accountPasswordTriesPolicy
+  )
+  const [localPasswordMaxTries, setLocalPasswordMaxTries] = useState(
+    accountPasswordMaxTries
+  )
+  const [passwordDeleteModalVisible, setPasswordDeleteModalVisible] =
+    useState(false)
+  const [passwordDeleteUnderstood, setPasswordDeleteUnderstood] =
+    useState(false)
+  const [unlimitedPasswordModalVisible, setUnlimitedPasswordModalVisible] =
+    useState(false)
   const [localDuressPinEnabled, setLocalDuressPinEnabled] = useState<
     boolean | null
   >(null)
@@ -79,6 +100,10 @@ export default function Security() {
   function handleOnSave() {
     setPinMaxTries(localPinMaxTries)
     setPinTriesPolicy(localPinTriesPolicy)
+    if (localPasswordPolicy !== accountPasswordTriesPolicy) {
+      setAccountPasswordTriesPolicy(localPasswordPolicy)
+    }
+    setAccountPasswordMaxTries(localPasswordMaxTries)
     if (localDuressPinEnabled !== null) {
       setDuressPinEnabled(duressPinChecked)
     }
@@ -102,6 +127,27 @@ export default function Security() {
   function confirmUnlimitedPinTries() {
     setUnlimitedPinModalVisible(false)
     setLocalPinTriesPolicy('unlimited')
+  }
+
+  // Turning delete on needs a seed backup; turning it off lowers nothing but
+  // still asks for the PIN, so someone holding the phone cannot undo it.
+  function toggleAccountPasswordPolicy() {
+    if (localPasswordPolicy === 'delete') {
+      setUnlimitedPasswordModalVisible(true)
+      return
+    }
+    setPasswordDeleteUnderstood(false)
+    setPasswordDeleteModalVisible(true)
+  }
+
+  function confirmAccountPasswordDelete() {
+    setPasswordDeleteModalVisible(false)
+    setLocalPasswordPolicy('delete')
+  }
+
+  function confirmUnlimitedAccountPasswords() {
+    setUnlimitedPasswordModalVisible(false)
+    setLocalPasswordPolicy('unlimited')
   }
 
   function goSetDuressPin() {
@@ -152,6 +198,15 @@ export default function Security() {
                 onPress={() => router.navigate('/settings/changePin')}
               />
             </SSVStack>
+
+            <SSSeparator />
+
+            <SSAccountPasswordTriesSettings
+              maxTries={localPasswordMaxTries}
+              onMaxTriesChange={setLocalPasswordMaxTries}
+              onTogglePolicy={toggleAccountPasswordPolicy}
+              policy={localPasswordPolicy}
+            />
 
             <SSSeparator />
 
@@ -220,6 +275,42 @@ export default function Security() {
         <SSPinAuth
           title={tn('pinTriesUnlimitedConfirm')}
           onSuccess={confirmUnlimitedPinTries}
+        />
+      </SSModal>
+
+      <SSModal
+        visible={passwordDeleteModalVisible}
+        onClose={() => setPasswordDeleteModalVisible(false)}
+        onConfirm={
+          passwordDeleteUnderstood ? confirmAccountPasswordDelete : undefined
+        }
+      >
+        <SSVStack gap="lg" style={styles.duressPinModalContainer}>
+          <SSHStack>
+            <SSIconWarning height={30} width={30} />
+            <SSText uppercase weight="bold" size="2xl">
+              {t('common.warning')}
+            </SSText>
+          </SSHStack>
+          <SSText size="lg">{tn('accountPasswordDeleteConfirm')}</SSText>
+          <SSCheckbox
+            label={tn('accountPasswordDeleteUnderstood')}
+            selected={passwordDeleteUnderstood}
+            onPress={() =>
+              setPasswordDeleteUnderstood(!passwordDeleteUnderstood)
+            }
+          />
+        </SSVStack>
+      </SSModal>
+
+      <SSModal
+        visible={unlimitedPasswordModalVisible}
+        fullOpacity
+        onClose={() => setUnlimitedPasswordModalVisible(false)}
+      >
+        <SSPinAuth
+          title={tn('accountPasswordUnlimitedConfirm')}
+          onSuccess={confirmUnlimitedAccountPasswords}
         />
       </SSModal>
 
