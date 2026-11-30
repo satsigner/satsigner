@@ -109,6 +109,16 @@ function templateOrThrow(result: ReturnType<typeof buildCalendarTemplate>) {
   return result.template
 }
 
+function reportError(error: unknown) {
+  const cause =
+    error instanceof NostrCalendarPartialPublishError ? error.cause : error
+  const message =
+    cause instanceof NostrCalendarDraftInvalidError
+      ? cause.message
+      : getNostrErrorMessage(cause)
+  toast.error(`${t('nostrIdentity.calendar.publishFailed')}: ${message}`)
+}
+
 /** Create, edit, delete, RSVP and calendar membership for one identity. */
 function useNostrCalendarPublish({
   nsec,
@@ -162,16 +172,6 @@ function useNostrCalendarPublish({
       return Promise.reject(new Error(t('nostrIdentity.keys.watchOnly')))
     }
     return publishNostrCalendarTemplates(relays, nsec, templates)
-  }
-
-  function reportError(error: unknown) {
-    const cause =
-      error instanceof NostrCalendarPartialPublishError ? error.cause : error
-    const message =
-      cause instanceof NostrCalendarDraftInvalidError
-        ? cause.message
-        : getNostrErrorMessage(cause)
-    toast.error(`${t('nostrIdentity.calendar.publishFailed')}: ${message}`)
   }
 
   /**
