@@ -38,6 +38,7 @@ import SSMultipleSankeyDiagram from '@/components/SSMultipleSankeyDiagram'
 import SSOrphanedInputsBanner from '@/components/SSOrphanedInputsBanner'
 import SSPressable from '@/components/SSPressable'
 import SSRadioButton from '@/components/SSRadioButton'
+import SSSendSyncWarningModal from '@/components/SSSendSyncWarningModal'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
 import { DUST_LIMIT } from '@/constants/btc'
@@ -47,6 +48,7 @@ import {
   IO_PREVIEW_BOTTOM_GRADIENT_LOCATIONS,
   IO_PREVIEW_UNDERFUNDED_WARNING_MARGIN_TOP_PX
 } from '@/constants/ioPreviewLayout'
+import useAccountSendSyncCheck from '@/hooks/useAccountSendSyncCheck'
 import { useArkBoardFundingIntent } from '@/hooks/useArkBoardFundingIntent'
 import { useBrantaPayeeLookup } from '@/hooks/useBrantaPayeeLookup'
 import { useClipboardPaste } from '@/hooks/useClipboardPaste'
@@ -74,7 +76,7 @@ import type {
 import type { MempoolStatistics } from '@/types/models/Blockchain'
 import type { Utxo } from '@/types/models/Utxo'
 import type { IoPreviewSearchParams } from '@/types/navigation/searchParams'
-import { checkWalletNeedsSync } from '@/utils/account'
+import { shouldWarnBeforeSend } from '@/utils/account'
 import {
   autoSelectUtxosDescriptionKey,
   autoSelectUtxosTitleKey,
@@ -105,6 +107,7 @@ import {
 } from '@/utils/parse'
 import type { ParsedUriParams } from '@/utils/parse'
 import { hasPayjoinParam } from '@/utils/payjoinUri'
+import { canQuickCheck } from '@/utils/quickCheck'
 import {
   buildOutpointLabelsByRef,
   buildTxLabelsById
@@ -119,6 +122,7 @@ import {
   isStonewallManagedOutput,
   isStonewallPreviewLocalId
 } from '@/utils/stonewall'
+import { lastSyncedLabel, syncProgressLabel } from '@/utils/syncLabels'
 import { time } from '@/utils/time'
 import { estimateTransactionSize } from '@/utils/transaction'
 import {
@@ -132,6 +136,7 @@ import {
 import { getUnusedInternalAddresses } from '@/utils/unusedInternalAddresses'
 import {
   filterUtxosByExcludedOutpoints,
+  getOrphanedInputs,
   getUtxoOutpoint,
   selectEfficientUtxos,
   selectStonewallUtxos,
@@ -139,6 +144,16 @@ import {
   sumUtxoValues
 } from '@/utils/utxo'
 import { applyUtxoDenylist } from '@/utils/utxoList'
+
+function removeEphemeralChangeOutputs(changeAddresses: (string | undefined)[]) {
+  const { outputs, removeOutput } = useTransactionBuilderStore.getState()
+  for (const localId of getEphemeralChangeOutputLocalIds(
+    outputs,
+    changeAddresses
+  )) {
+    removeOutput(localId)
+  }
+}
 
 export default function IOPreview() {
   const {
@@ -227,16 +242,11 @@ export default function IOPreview() {
   // Only strip on focus — watching outputs races with materialize on continue.
   useFocusEffect(
     useCallback(() => {
-      const { outputs: currentOutputs, removeOutput: remove } =
-        useTransactionBuilderStore.getState()
-      const localIds = getEphemeralChangeOutputLocalIds(currentOutputs, [
+      removeEphemeralChangeOutputs([
         changeAddress,
         secondChangeAddress,
         decoyAddress
       ])
-      for (const localId of localIds) {
-        remove(localId)
-      }
     }, [changeAddress, secondChangeAddress, decoyAddress])
   )
 
@@ -514,10 +524,7 @@ export default function IOPreview() {
   )
   const hasChange = utxosSelectedValue > totalOutputValue + baseMinerFee
 
-  const utxoOutpointSet = new Set(account.utxos.map(getUtxoOutpoint))
-  const orphanedInputs = [...inputs.values()].filter(
-    (utxo) => !utxoOutpointSet.has(getUtxoOutpoint(utxo))
-  )
+  const orphanedInputs = getOrphanedInputs(inputs.values(), account.utxos)
   const hasOrphanedInputs = orphanedInputs.length > 0
   const spendsUnconfirmedInput = spendsUnconfirmedParent(
     [...inputs.values()],
@@ -546,6 +553,11 @@ export default function IOPreview() {
   )
   const [dustChangeModalVisible, setDustChangeModalVisible] = useState(false)
   const [pendingDustAmount, setPendingDustAmount] = useState(0)
+  const [syncWarningVisible, setSyncWarningVisible] = useState(false)
+  // Bumped when the warning closes, so a check finishing afterwards doesn't
+  // navigate again.
+  const syncWarningAttemptRef = useRef(0)
+  const { checkAccount, isChecking } = useAccountSendSyncCheck(id)
 
   const dustErrorMessage = dustErrorOverride
 
@@ -1179,18 +1191,76 @@ export default function IOPreview() {
     proceedToPreview()
   }
 
-  function proceedToPreview() {
+  function navigateToPreview() {
     clearPsbt()
-    const needsSync = checkWalletNeedsSync(account)
-    if (needsSync) {
-      router.navigate(
-        `/signer/bitcoin/account/${id}/signAndSend/walletSyncedConfirmation`
-      )
-      return
-    }
     router.navigate(
       `/signer/bitcoin/account/${id}/signAndSend/previewTransaction`
     )
+  }
+
+  function proceedToPreview() {
+    if (shouldWarnBeforeSend(account)) {
+      setSyncWarningVisible(true)
+      return
+    }
+    navigateToPreview()
+  }
+
+  function closeSyncWarning() {
+    syncWarningAttemptRef.current += 1
+    setSyncWarningVisible(false)
+  }
+
+  async function handleSyncWarningCheck() {
+    syncWarningAttemptRef.current += 1
+    const attempt = syncWarningAttemptRef.current
+    const isSynced = await checkAccount().catch(() => false)
+    if (attempt !== syncWarningAttemptRef.current) {
+      return
+    }
+    if (!isSynced) {
+      toast.error(t('transaction.syncWarning.checkFailed'))
+      return
+    }
+    continueToPreviewIfInputsHeld()
+  }
+
+  function handleSyncWarningCancel() {
+    returnToSendScreen()
+  }
+
+  function handleSyncWarningContinue() {
+    continueToPreviewIfInputsHeld()
+  }
+
+  // The change added for the preview is rebuilt on the next attempt.
+  function returnToSendScreen() {
+    closeSyncWarning()
+    removeEphemeralChangeOutputs([
+      changeAddress,
+      secondChangeAddress,
+      decoyAddress
+    ])
+  }
+
+  // A sync while the warning was open can spend a selected input.
+  function continueToPreviewIfInputsHeld() {
+    const accountUtxos =
+      useAccountsStore.getState().accounts.find((entry) => entry.id === id)
+        ?.utxos ?? []
+    const orphaned = getOrphanedInputs(
+      useTransactionBuilderStore.getState().inputs.values(),
+      accountUtxos
+    )
+    if (orphaned.length > 0) {
+      returnToSendScreen()
+      toast.error(
+        t('transaction.orphanedInputs.warning', { count: orphaned.length })
+      )
+      return
+    }
+    closeSyncWarning()
+    navigateToPreview()
   }
 
   function handleDustToFee() {
@@ -2035,6 +2105,20 @@ export default function IOPreview() {
         onClose={() => setCameraModalVisible(false)}
         onContentScanned={handleContentScanned}
         context="bitcoin"
+      />
+      <SSSendSyncWarningModal
+        visible={syncWarningVisible}
+        lastSyncedLabel={lastSyncedLabel(account.lastSyncedAt, time.now())}
+        isChecking={isChecking}
+        isQuickCheck={canQuickCheck({ account, nowMs: time.now() })}
+        progressLabel={
+          account.syncStatus === 'syncing'
+            ? syncProgressLabel(account.syncProgress ?? {})
+            : undefined
+        }
+        onCheck={handleSyncWarningCheck}
+        onContinue={handleSyncWarningContinue}
+        onCancel={handleSyncWarningCancel}
       />
       <SSModal
         fullOpacity

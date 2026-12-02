@@ -380,6 +380,10 @@ CREATE INDEX IF NOT EXISTS idx_ncr_message
 `
 
 const SCHEMA_V14 = `
+ALTER TABLE accounts ADD COLUMN last_full_check_at TEXT
+`
+
+const SCHEMA_V15 = `
 CREATE TABLE IF NOT EXISTS branta_payees (
   account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
   tx_id TEXT NOT NULL,
@@ -408,7 +412,8 @@ const SCHEMAS = [
   SCHEMA_V11,
   SCHEMA_V12,
   SCHEMA_V13,
-  SCHEMA_V14
+  SCHEMA_V14,
+  SCHEMA_V15
 ]
 const CURRENT_VERSION = SCHEMAS.length
 
@@ -453,7 +458,8 @@ function ensureAccountsColumns(db: NitroSQLiteConnection) {
     ['rpc_last_block_hash', 'TEXT'],
     ['nostr_device_mnemonic', 'TEXT'],
     ['excluded_utxo_outpoints', "TEXT DEFAULT '[]'"],
-    ['display_index', 'INTEGER NOT NULL DEFAULT 0']
+    ['display_index', 'INTEGER NOT NULL DEFAULT 0'],
+    ['last_full_check_at', 'TEXT']
   ]
   for (const [column, sqlType] of columns) {
     if (tableHasColumn(db, 'accounts', column)) {
