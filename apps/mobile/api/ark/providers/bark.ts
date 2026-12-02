@@ -30,11 +30,14 @@ import type {
 
 import { registerArkProvider } from '@/api/ark/registry'
 import {
+  ARK_BOARD_EXPIRY_HEIGHT,
   ARK_BOARD_PAYJOIN_NATIVE_MISSING,
   ARK_DAEMON_STOP_TIMEOUT_MS,
+  ARK_LEGACY_BOARD_FUNDING_MISMATCH,
+  ARK_LIGHTNING_INVOICE_EXPIRY_SECS,
+  ARK_LIGHTNING_INVOICE_TOKEN,
   ARK_LIGHTNING_RECEIVE_SETTLED_STATE,
   ARK_LIGHTNING_RETRY_FOR_SECS,
-  ARK_LEGACY_BOARD_FUNDING_MISMATCH,
   ARK_LIGHTNING_SEND_WAIT,
   ARK_NO_HTLC_VTXOS_LOCKED,
   ARK_ONCHAIN_MIN_FEE_RATE_SAT_PER_VB,
@@ -139,7 +142,8 @@ function getBoardPayjoinWallet(accountId: string): BarkBoardPayjoinWallet {
   const wallet = getCachedWallet(accountId)
   if (
     typeof wallet.boardFundingAddress !== 'function' ||
-    typeof wallet.boardPsbt !== 'function'
+    typeof wallet.boardPsbt !== 'function' ||
+    typeof wallet.legacyBoardFundingAddress !== 'function'
   ) {
     throw new TypeError(ARK_BOARD_PAYJOIN_NATIVE_MISSING)
   }
@@ -470,8 +474,8 @@ async function createBolt11Invoice(
   const invoice = await wallet.bolt11Invoice(
     BigInt(amountSats),
     description,
-    undefined,
-    undefined
+    ARK_LIGHTNING_INVOICE_TOKEN,
+    ARK_LIGHTNING_INVOICE_EXPIRY_SECS
   )
   return {
     amountSats: Number(invoice.amountSats),
@@ -1096,8 +1100,8 @@ async function board(
   const wallet = getCachedWallet(accountId)
   const pendingBoard =
     amountSats === undefined
-      ? await wallet.boardAll(undefined)
-      : await wallet.boardAmount(BigInt(amountSats), undefined)
+      ? await wallet.boardAll(ARK_BOARD_EXPIRY_HEIGHT)
+      : await wallet.boardAmount(BigInt(amountSats), ARK_BOARD_EXPIRY_HEIGHT)
   return mapPendingBoard(pendingBoard)
 }
 
@@ -1105,7 +1109,7 @@ async function boardFundingAddress(
   accountId: string
 ): Promise<ArkBoardFundingInfo> {
   const wallet = getBoardPayjoinWallet(accountId)
-  const info = await wallet.boardFundingAddress(undefined)
+  const info = await wallet.boardFundingAddress(ARK_BOARD_EXPIRY_HEIGHT)
   return {
     address: info.address,
     expiryHeight: info.expiryHeight,

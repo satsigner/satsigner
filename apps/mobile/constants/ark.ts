@@ -4,9 +4,9 @@ import type { Network } from '@/types/settings/blockchain'
 import type { AddressScriptType } from '@/utils/bitcoin'
 
 export const ARK_ADDRESS_MAX_SCAN = 1000
-/** Thrown when JS calls boardFundingAddress/boardPsbt on a Bark build that lacks them. */
+/** Thrown when JS calls the board funding methods on a Bark build that lacks them. */
 export const ARK_BOARD_PAYJOIN_NATIVE_MISSING =
-  'Bark native module is missing boardFundingAddress. Rebuild with @secondts/bark-react-native 0.21 or newer.'
+  'Bark native module is missing the board funding methods. Rebuild with @secondts/bark-react-native 0.28 or newer.'
 /** Thrown when a board funding address saved before bark 0.9 no longer rebuilds to the same address. */
 export const ARK_LEGACY_BOARD_FUNDING_MISMATCH =
   'Saved board funding address no longer matches its key. Create a new board.'
@@ -59,6 +59,9 @@ export const ARK_BOARD_NATIVE_SEGWIT_SCRIPT_VERSIONS: readonly ScriptVersionType
 // height passes, so a drafted board must still have at least this share of
 // its funding address's lifetime left when it is cosigned and broadcast.
 export const ARK_BOARD_INTENT_MIN_LIFETIME_RATIO = 0.5
+// `undefined` lets bark pick a board's expiry height: its default board
+// lifetime from the tip, capped at the server's VTXO lifetime.
+export const ARK_BOARD_EXPIRY_HEIGHT = undefined
 export const ARK_BOARD_NATIVE_SEGWIT_OUTPUT_TYPES: readonly AddressScriptType[] =
   ['p2wpkh', 'p2wsh', 'p2tr']
 // `false` disables waiting for lightning-send confirmation before returning.
@@ -66,6 +69,10 @@ export const ARK_LIGHTNING_SEND_WAIT = false
 // `undefined` leaves how long the Ark server keeps retrying a lightning
 // payment to the server (bark's `retry_for_secs: None`).
 export const ARK_LIGHTNING_RETRY_FOR_SECS = undefined
+// `undefined` keeps the Ark server's invoice expiry.
+export const ARK_LIGHTNING_INVOICE_EXPIRY_SECS = undefined
+// `undefined` sends no token with an invoice request.
+export const ARK_LIGHTNING_INVOICE_TOKEN = undefined
 export const ARK_NO_HTLC_VTXOS_LOCKED = 0
 export const ARK_PENDING_RACE_TIMEOUT_MS = 30_000
 export const ARK_PENDING_TXID = 'pending'

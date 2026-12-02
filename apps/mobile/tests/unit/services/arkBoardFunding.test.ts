@@ -185,7 +185,7 @@ describe('arkBoardFunding service', () => {
     expect(boardArkPsbt).not.toHaveBeenCalled()
   })
 
-  it('falls back to the server VTXO lifetime for intents saved before bark 0.9', async () => {
+  describe('intents saved before bark 0.9', () => {
     const legacyIntent: ArkBoardIntent = {
       address: BOARD_ADDRESS,
       arkAccountId: ARK_ACCOUNT_ID,
@@ -193,15 +193,31 @@ describe('arkBoardFunding service', () => {
       keypairIndex: 3,
       serverId: 'second'
     }
-    jest.mocked(fetchArkTipHeight).mockResolvedValue(3500)
 
-    await expect(cosign(legacyIntent)).rejects.toThrow(
-      t('ark.board.cosign.error.staleIntent')
-    )
+    it('cosigns while half the server VTXO lifetime is left', async () => {
+      jest.mocked(fetchArkTipHeight).mockResolvedValue(2000)
 
-    jest.mocked(fetchArkTipHeight).mockResolvedValue(2000)
+      await expect(cosign(legacyIntent)).resolves.toBe(BOARD_TXID)
+      expect(fetchArkServerInfo).toHaveBeenCalledWith('second', ARK_ACCOUNT_ID)
+    })
 
-    await expect(cosign(legacyIntent)).resolves.toBe(BOARD_TXID)
-    expect(fetchArkServerInfo).toHaveBeenCalledWith('second', ARK_ACCOUNT_ID)
+    it('refuses once less than half the server VTXO lifetime is left', async () => {
+      jest.mocked(fetchArkTipHeight).mockResolvedValue(3500)
+
+      await expect(cosign(legacyIntent)).rejects.toThrow(
+        t('ark.board.cosign.error.staleIntent')
+      )
+      expect(boardArkPsbt).not.toHaveBeenCalled()
+    })
+
+    it('refuses when the server info is unavailable', async () => {
+      jest.mocked(fetchArkTipHeight).mockResolvedValue(2000)
+      jest.mocked(fetchArkServerInfo).mockResolvedValue(null)
+
+      await expect(cosign(legacyIntent)).rejects.toThrow(
+        t('ark.board.cosign.error.staleIntent')
+      )
+      expect(boardArkPsbt).not.toHaveBeenCalled()
+    })
   })
 })

@@ -302,7 +302,8 @@ describe('bark provider', () => {
   it('boardFundingAddress maps the native funding info', async () => {
     const wallet = buildFakeWallet({
       boardFundingAddress: jest.fn().mockResolvedValue(BOARD_FUNDING),
-      boardPsbt: jest.fn()
+      boardPsbt: jest.fn(),
+      legacyBoardFundingAddress: jest.fn()
     })
     await openWallet('boardaddr1', wallet)
     await expect(
@@ -316,6 +317,18 @@ describe('bark provider', () => {
     await expect(
       provider.boardFundingAddress('boardaddr-missing')
     ).rejects.toThrow(ARK_BOARD_PAYJOIN_NATIVE_MISSING)
+  })
+
+  it('boardFundingAddress errors on a native build older than bark 0.9', async () => {
+    const wallet = buildFakeWallet({
+      boardFundingAddress: jest.fn(),
+      boardPsbt: jest.fn()
+    })
+    await openWallet('boardaddr-old', wallet)
+    await expect(provider.boardFundingAddress('boardaddr-old')).rejects.toThrow(
+      ARK_BOARD_PAYJOIN_NATIVE_MISSING
+    )
+    expect(wallet.boardFundingAddress).not.toHaveBeenCalled()
   })
 
   it('boardPsbt passes the funding info through unchanged', async () => {
