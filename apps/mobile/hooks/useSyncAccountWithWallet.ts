@@ -158,7 +158,28 @@ async function syncWalletAccount({
     storeSyncProgress(id, progress)
   }
 
-  if (shouldQuickCheck(latest, server, forceFullScan || skipQuickCheck)) {
+  const checkpoint = wallet.latestCheckpoint()
+  const switchingFromRpc = server.backend !== 'rpc' && !!latest.rpcLastBlockHash
+  const isFullScan = shouldFullScan({
+    account: latest,
+    checkpoint,
+    forceFullScan
+  })
+
+  // RPC backend always uses the Bitcoin Core wallet path (importdescriptors +
+  // rescanblockchain + listtransactions) — the same approach as Sparrow Wallet.
+  // Compact block filters are not used for RPC.
+  const useCoreWallet = usesCoreWallet(server)
+  const scanWallet = useCoreWallet
+    ? wallet
+    : await walletForServerChain(latest, wallet, server, signal)
+  // A wallet replaced for another chain starts empty: find all its history.
+  const isOnOtherChain = scanWallet !== wallet
+
+  if (
+    !isOnOtherChain &&
+    shouldQuickCheck(latest, server, forceFullScan || skipQuickCheck)
+  ) {
     const unchanged = await quickCheckAccount({
       config,
       controls,
@@ -175,13 +196,6 @@ async function syncWalletAccount({
     }
   }
 
-  const checkpoint = wallet.latestCheckpoint()
-  const switchingFromRpc = server.backend !== 'rpc' && !!latest.rpcLastBlockHash
-  const isFullScan = shouldFullScan({
-    account: latest,
-    checkpoint,
-    forceFullScan
-  })
   const isGeneratedWallet = latest.keys[0]?.creationType === 'generateMnemonic'
 
   // If the store tip isn't ready yet, ask the node directly so the
@@ -209,11 +223,6 @@ async function syncWalletAccount({
   const effectiveBirthday = isGeneratedWallet
     ? latest.createdAt
     : (latest.birthdayDate ?? undefined)
-
-  // RPC backend always uses the Bitcoin Core wallet path (importdescriptors +
-  // rescanblockchain + listtransactions) — the same approach as Sparrow Wallet.
-  // Compact block filters are not used for RPC.
-  const useCoreWallet = usesCoreWallet(server)
 
   let walletSummary: ReturnType<typeof getWalletOverview>
   let newRpcLastBlockHash: string | undefined
@@ -247,14 +256,7 @@ async function syncWalletAccount({
     walletSummary = coreResult
     newRpcLastBlockHash = coreResult.rpcLastBlockHash
   } else {
-    const scanWallet = await walletForServerChain(
-      latest,
-      wallet,
-      server,
-      signal
-    )
-    // A wallet replaced for another chain starts empty: find all its history.
-    const isScanFull = isFullScan || scanWallet !== wallet
+    const isScanFull = isFullScan || isOnOtherChain
     if (!isScanFull) {
       revealKnownAddresses(scanWallet, latest, config.stopGap)
     }
