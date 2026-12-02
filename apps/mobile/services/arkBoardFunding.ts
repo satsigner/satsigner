@@ -58,13 +58,7 @@ async function registerArkBoard(
   psbtBase64: string
 ): Promise<ArkPendingBoard> {
   await assertArkBoardIntentFresh(intent)
-  return boardArkPsbt(
-    intent.serverId,
-    intent.arkAccountId,
-    psbtBase64,
-    intent.keypairIndex,
-    intent.expiryHeight
-  )
+  return boardArkPsbt(intent.serverId, intent.arkAccountId, psbtBase64, intent)
 }
 
 /**

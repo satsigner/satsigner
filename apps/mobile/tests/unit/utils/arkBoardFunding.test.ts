@@ -293,8 +293,8 @@ describe('findArkBoardIntent', () => {
     address: BOARD_ADDRESS,
     arkAccountId: 'ark',
     expiryHeight: 2000,
-    keypairIndex: 3,
-    serverId: 'second'
+    serverId: 'second',
+    userPubkey: `02${GENERATOR_X_ONLY}`
   }
   const boardIntents = { [BOARD_ADDRESS]: intent }
 

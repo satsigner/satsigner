@@ -62,8 +62,8 @@ export function useArkBoardPayjoin(account: ArkAccount | undefined) {
       account && fundingInfo
         ? {
             expiryHeight: fundingInfo.expiryHeight,
-            keypairIndex: fundingInfo.keypairIndex,
-            serverId: account.serverId
+            serverId: account.serverId,
+            userPubkey: fundingInfo.userPubkey
           }
         : undefined,
     // A board QR is paid from another wallet — scan, build, review, sign — so

@@ -28,8 +28,8 @@ function buildIntent(address: string, arkAccountId: string): ArkBoardIntent {
     address,
     arkAccountId,
     expiryHeight: 900_000,
-    keypairIndex: 0,
-    serverId: 'second'
+    serverId: 'second',
+    userPubkey: `02${'11'.repeat(32)}`
   }
 }
 

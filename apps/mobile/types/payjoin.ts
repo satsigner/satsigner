@@ -1,4 +1,8 @@
-import type { ArkServerId } from '@/types/models/Ark'
+import type {
+  ArkBoardFundingInfo,
+  ArkLegacyBoardFundingInfo,
+  ArkServerId
+} from '@/types/models/Ark'
 
 type PayjoinProtocolVersion = 'v1' | 'v2'
 
@@ -40,14 +44,14 @@ type PayjoinSessionRole = 'sender' | 'receiver'
  * Marks a receiver session whose destination is an Ark board funding address.
  * The receiver contributes no inputs; the finalized proposal PSBT is cosigned
  * with the ark server (boardPsbt) before it is posted back to the directory.
- * keypairIndex and expiryHeight come from boardFundingAddress and must reach
- * boardPsbt unchanged — the funding script commits to both.
+ * The session address is the funding address. The rest of the funding info
+ * comes from boardFundingAddress and must reach boardPsbt unchanged — the
+ * funding script commits to it.
  */
-type PayjoinBoardDestination = {
-  serverId: ArkServerId
-  keypairIndex: number
-  expiryHeight: number
-}
+type PayjoinBoardDestination = { serverId: ArkServerId } & (
+  | Omit<ArkBoardFundingInfo, 'address'>
+  | Omit<ArkLegacyBoardFundingInfo, 'address'>
+)
 
 type PayjoinSessionStatus =
   | 'idle'

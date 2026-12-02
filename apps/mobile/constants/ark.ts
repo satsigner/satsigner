@@ -7,6 +7,9 @@ export const ARK_ADDRESS_MAX_SCAN = 1000
 /** Thrown when JS calls boardFundingAddress/boardPsbt on a Bark build that lacks them. */
 export const ARK_BOARD_PAYJOIN_NATIVE_MISSING =
   'Bark native module is missing boardFundingAddress. Rebuild with @secondts/bark-react-native 0.21 or newer.'
+/** Thrown when a board funding address saved before bark 0.9 no longer rebuilds to the same address. */
+export const ARK_LEGACY_BOARD_FUNDING_MISMATCH =
+  'Saved board funding address no longer matches its key. Create a new board.'
 export const ARK_ADDRESS_SCAN_BATCH_SIZE = 20
 /** Thrown by an open that finished after its wallet was released. */
 export const ARK_WALLET_RELEASED_WHILE_OPENING =
