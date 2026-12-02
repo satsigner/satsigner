@@ -12,8 +12,8 @@ import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import { useWalletsStore } from '@/store/wallets'
 import { MnemonicWordCountSchema } from '@/types/bips/39'
-import { type Account, type Key, type Secret } from '@/types/models/Account'
-import { getNextDisplayIndex } from '@/utils/account'
+import type { Account, Key, Secret } from '@/types/models/Account'
+import { getNextDisplayIndex, isZeroFingerprint } from '@/utils/account'
 import {
   getExtendedPublicKeyFromMnemonic,
   getFingerprintFromMnemonic
@@ -59,7 +59,6 @@ function buildSeedAccount(name: string, mnemonic: string): Account {
     keys: [key],
     keysRequired: 1,
     labels: {},
-    lastSyncedAt: new Date(),
     name,
     network: 'signet',
     nostr: {
@@ -116,7 +115,6 @@ async function createSeedAccount(
   )
   await storeKeySecret(account.id, 0, encryptedSecret, key.iv)
 
-  const isZeroFingerprint = (fp?: string) => !fp || /^0+$/.test(fp)
   const finalFingerprint = !isZeroFingerprint(walletData.fingerprint)
     ? walletData.fingerprint
     : key.fingerprint

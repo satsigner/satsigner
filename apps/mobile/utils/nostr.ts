@@ -1,22 +1,24 @@
 import ecc from '@bitcoinerlab/secp256k1'
+import { bytesToHex } from '@noble/hashes/utils'
 import * as bitcoinjs from 'bitcoinjs-lib'
 import CBOR from 'cbor-js'
 import { getPublicKey, nip05 as nostrNip05, nip19 } from 'nostr-tools'
 import * as nostrKinds from 'nostr-tools/kinds'
-import pako from 'pako'
+import { deflate, inflate } from 'pako'
 
 import { PSBT_MAGIC_BASE64 } from '@/constants/btc'
 import { NOSTR_FALLBACK_NPUB_COLOR } from '@/constants/nostr'
-import { type NostrKind0Profile } from '@/types/models/Nostr'
+import { t } from '@/locales'
+import type { NostrKind0Profile } from '@/types/models/Nostr'
 import { base85Decode, base85Encode } from '@/utils/base58'
 import { sha256 } from '@/utils/crypto'
 import { isRecord } from '@/utils/object'
 import { parseDescriptor } from '@/utils/parse'
-import { type TransactionData } from '@/utils/psbt'
+import type { TransactionData } from '@/utils/psbt'
 
 bitcoinjs.initEccLib(ecc)
 
-function getNip19Type(value: string): string | null {
+export function getNip19Type(value: string): string | null {
   try {
     return nip19.decode(value).type
   } catch {
@@ -123,6 +125,87 @@ export function getSecretFromNsec(nsec: string): Uint8Array | null {
   }
 }
 
+export type NostrKeyFormat = 'bech32' | 'hex'
+
+export type NostrKeyType = 'npub' | 'nsec'
+
+const NOSTR_KEY_LABEL_KEYS: Record<
+  NostrKeyType,
+  Record<NostrKeyFormat, string>
+> = {
+  npub: {
+    bech32: 'nostrIdentity.keys.npub',
+    hex: 'nostrIdentity.keys.npubHex'
+  },
+  nsec: { bech32: 'nostrIdentity.keys.nsec', hex: 'nostrIdentity.keys.nsecHex' }
+}
+
+export function getNostrKeyLabel(
+  type: NostrKeyType,
+  format: NostrKeyFormat
+): string {
+  return t(NOSTR_KEY_LABEL_KEYS[type][format])
+}
+
+export function formatNostrKey(
+  key: string,
+  format: NostrKeyFormat
+): string | null {
+  const trimmed = key.trim()
+  const type = getNip19Type(trimmed)
+  if (type !== 'npub' && type !== 'nsec') {
+    return null
+  }
+  if (format === 'bech32') {
+    return trimmed
+  }
+  if (type === 'npub') {
+    return getPubKeyHexFromNpub(trimmed)
+  }
+  const secret = getSecretFromNsec(trimmed)
+  return secret ? bytesToHex(secret) : null
+}
+
+export type NostrKeyQrFormat = NostrKeyFormat | 'lnaddress'
+
+type NostrKeyQr = {
+  format: NostrKeyQrFormat
+  label: string
+  value: string
+}
+
+/**
+ * What a key's QR shows in the `requested` format. Falls back to the bech32
+ * key when the key has no hex form or `lnAddress` is empty.
+ */
+export function getNostrKeyQr(
+  key: string,
+  requested: NostrKeyQrFormat,
+  lnAddress = ''
+): NostrKeyQr {
+  const keyType: NostrKeyType = getNip19Type(key) === 'nsec' ? 'nsec' : 'npub'
+  const hexValue = formatNostrKey(key, 'hex')
+  if (requested === 'hex' && hexValue) {
+    return {
+      format: 'hex',
+      label: getNostrKeyLabel(keyType, 'hex'),
+      value: hexValue
+    }
+  }
+  if (requested === 'lnaddress' && lnAddress) {
+    return {
+      format: 'lnaddress',
+      label: t('nostrIdentity.keys.lnaddress'),
+      value: lnAddress
+    }
+  }
+  return {
+    format: 'bech32',
+    label: getNostrKeyLabel(keyType, 'bech32'),
+    value: key
+  }
+}
+
 export function parseNostrTransaction(message: string): TransactionData | null {
   return parseNostrTransactionMessage(message)
 }
@@ -140,14 +223,14 @@ function parseNostrTransactionMessage(message: string): TransactionData | null {
 export function compressMessage(data: object): string {
   const cborData = CBOR.encode(data)
   const jsonUint8 = new Uint8Array(cborData)
-  const compressedData = pako.deflate(jsonUint8)
+  const compressedData = deflate(jsonUint8)
   const compressedBuffer = Buffer.from(compressedData)
   return base85Encode(compressedBuffer)
 }
 
 export function decompressMessage(compressedString: string): unknown {
   const compressedBytes = base85Decode(compressedString)
-  const cborBytes = pako.inflate(new Uint8Array(compressedBytes))
+  const cborBytes = inflate(new Uint8Array(compressedBytes))
   const bufferSlice = cborBytes.buffer.slice(
     cborBytes.byteOffset,
     cborBytes.byteOffset + cborBytes.byteLength

@@ -1,4 +1,4 @@
-import { useGlobalSearchParams } from 'expo-router'
+import { useGlobalSearchParams, useRouter } from 'expo-router'
 import Drawer from 'expo-router/drawer'
 import {
   getFocusedRouteNameFromRoute,
@@ -6,17 +6,17 @@ import {
 } from 'expo-router/react-navigation'
 import { useEffect } from 'react'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
-import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
-import { getWalletData } from '@/api/bdk'
 import { initRpcUrlAdjustments } from '@/api/rpc'
 import SSArkReceiveOverlay from '@/components/SSArkReceiveOverlay'
 import SSNavMenu from '@/components/SSNavMenu'
+import SSPublicServerWarningModal from '@/components/SSPublicServerWarningModal'
 import { pruneCache } from '@/db/nostrCache'
 import { useArkExitWatcher } from '@/hooks/useArkExits'
 import { useArkNotifications } from '@/hooks/useArkNotifications'
 import { useArkSwapRunner } from '@/hooks/useArkSwaps'
+import { useEcashPendingMintRunner } from '@/hooks/useEcashPendingMintRunner'
 import { useFetchBitcoinPrice } from '@/hooks/useFetchBitcoinPrice'
 import useSyncAccountWithAddress from '@/hooks/useSyncAccountWithAddress'
 import useSyncAccountWithWallet from '@/hooks/useSyncAccountWithWallet'
@@ -25,83 +25,20 @@ import { useAuthStore } from '@/store/auth'
 import { useBlockchainStore } from '@/store/blockchain'
 import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
 import { useWalletsStore } from '@/store/wallets'
-import type { Account, Key } from '@/types/models/Account'
-import { type PageParams, type PageRoute } from '@/types/navigation/page'
-import { appNetworkToBdkNetwork } from '@/utils/bitcoin'
-import { decryptAccountKeySecrets } from '@/utils/decryption'
+import type { Account } from '@/types/models/Account'
+import type { PageParams, PageRoute } from '@/types/navigation/page'
+import { cancelAllAccountSyncs } from '@/utils/accountSyncRuns'
+import { loadAccountWallets } from '@/utils/accountWallets'
 import { devLog, devStep } from '@/utils/devConsole'
 import { startNostrLifecycle, stopNostrLifecycle } from '@/utils/nostrLifecycle'
 import { migrateAndHydrateNostrSecrets } from '@/utils/nostrSecrets'
-import { parseAddressDescriptorToAddress } from '@/utils/parse'
 import { performRecoverOverwrite } from '@/utils/recoverBackup'
 import { showRecoverResultToast } from '@/utils/recoverToast'
 import { migrateAndHydrateServiceSecrets } from '@/utils/serviceSecrets'
+import { teardownUnlockedSessionSafe } from '@/utils/sessionTeardown'
 import { createSyncFailureBatch } from '@/utils/syncFailureToasts'
-
-function yieldToUi() {
-  return new Promise<void>((resolve) => {
-    setTimeout(resolve, 0)
-  })
-}
-
-type AccountWalletLoaders = Pick<
-  ReturnType<typeof useWalletsStore.getState>,
-  'wallets' | 'addresses' | 'addAccountWallet' | 'addAccountAddress'
->
-
-async function loadAccountWallets({
-  wallets,
-  addresses,
-  addAccountWallet,
-  addAccountAddress
-}: AccountWalletLoaders) {
-  for (const account of useAccountsStore.getState().accounts) {
-    try {
-      const isImportAddress = account.keys[0].creationType === 'importAddress'
-      const existsWallet = !isImportAddress
-        ? !!wallets[account.id]
-        : !!addresses[account.id]
-      if (existsWallet) {
-        continue
-      }
-
-      const secrets = await decryptAccountKeySecrets(account)
-      const tmpAccount: Account = {
-        ...account,
-        keys: account.keys.map((key, index) => {
-          const decryptedKey: Key = { ...key, secret: secrets[index] }
-          return decryptedKey
-        })
-      }
-
-      const walletData = !isImportAddress
-        ? await getWalletData(
-            tmpAccount,
-            appNetworkToBdkNetwork(account.network)
-          )
-        : undefined
-      if (walletData) {
-        addAccountWallet(account.id, walletData.wallet, walletData.dbPath)
-      }
-
-      const importSecret = tmpAccount.keys[0].secret
-      if (isImportAddress && typeof importSecret === 'object') {
-        const descriptor = importSecret.externalDescriptor
-        if (descriptor) {
-          addAccountAddress(
-            account.id,
-            parseAddressDescriptorToAddress(descriptor)
-          )
-        }
-      }
-    } catch (error) {
-      const label = account.name ?? account.id
-      const reason = error instanceof Error ? error.message : String(error)
-      toast.error(`${label}: ${reason}`)
-    }
-    await yieldToUi()
-  }
-}
+import type { SyncErrorReporter } from '@/utils/syncFailureToasts'
+import { yieldToUi } from '@/utils/time'
 
 function toPageRoute(path: string, params: Record<string, unknown>): PageRoute {
   const pageParams: PageParams = {}
@@ -118,37 +55,31 @@ function AuthenticatedSession() {
   const [
     justUnlocked,
     skipPin,
+    restoredPublicServerName,
     markPageVisited,
     setJustUnlocked,
-    setPendingRecoverData
+    setPendingRecoverData,
+    setRestoredPublicServerName
   ] = useAuthStore(
     useShallow((state) => [
       state.justUnlocked,
       state.skipPin,
+      state.restoredPublicServerName,
       state.markPageVisited,
       state.setJustUnlocked,
-      state.setPendingRecoverData
+      state.setPendingRecoverData,
+      state.setRestoredPublicServerName
     ])
   )
   const updateAccount = useAccountsStore((state) => state.updateAccount)
-  const [wallets, addresses, addAccountWallet, addAccountAddress] =
-    useWalletsStore(
-      useShallow((state) => [
-        state.wallets,
-        state.addresses,
-        state.addAccountWallet,
-        state.addAccountAddress
-      ])
-    )
-  const connectionMode = useBlockchainStore(
-    (state) => state.configs[state.selectedNetwork].config.connectionMode
-  )
   const { syncAccountWithWallet } = useSyncAccountWithWallet()
+  const router = useRouter()
   const { syncAccountWithAddress } = useSyncAccountWithAddress()
 
   useArkNotifications()
   useArkExitWatcher()
   useArkSwapRunner()
+  useEcashPendingMintRunner()
   useFetchBitcoinPrice()
 
   useEffect(() => {
@@ -162,69 +93,94 @@ function AuthenticatedSession() {
       return
     }
 
-    await loadAccountWallets({
-      addAccountAddress,
-      addAccountWallet,
-      addresses,
-      wallets
-    })
+    await loadAccountWallets()
     setJustUnlocked(false)
   }
 
-  async function syncLoadedWallets() {
-    if (connectionMode !== 'auto') {
-      return
-    }
+  function syncAccountWithLoadedData(
+    account: Account,
+    reportFailure: SyncErrorReporter
+  ) {
     const { wallets: currentWallets, addresses: currentAddresses } =
       useWalletsStore.getState()
-    const failures = createSyncFailureBatch()
-    for (const account of useAccountsStore.getState().accounts) {
-      await devStep('session', `sync account ${account.name}`)
-      try {
-        const isImportAddress = account.keys[0].creationType === 'importAddress'
-        if (isImportAddress) {
-          if (!currentAddresses[account.id]) {
-            continue
-          }
-          const updatedAccount = await syncAccountWithAddress(
-            account,
-            failures.report
-          )
-          if (updatedAccount) {
-            updateAccount(updatedAccount)
-          }
-          continue
-        }
-        const wallet = currentWallets[account.id]
-        if (!wallet) {
-          continue
-        }
-        const updatedAccount = await syncAccountWithWallet(
-          account,
-          wallet,
-          false,
-          false,
-          failures.report
-        )
-        if (updatedAccount) {
-          updateAccount(updatedAccount)
-        }
-      } catch (error) {
-        const label = account.name ?? account.id
-        const reason = error instanceof Error ? error.message : String(error)
-        devLog('session', `sync ${label} failed: ${reason}`, 'error')
-        failures.report(label, error)
+    if (account.keys[0].creationType === 'importAddress') {
+      if (!currentAddresses[account.id]) {
+        return null
       }
-      await yieldToUi()
+      return syncAccountWithAddress(account, reportFailure)
     }
+    const wallet = currentWallets[account.id]
+    if (!wallet) {
+      return null
+    }
+    return syncAccountWithWallet(account, wallet, false, false, reportFailure)
+  }
+
+  async function syncLoadedAccount(
+    account: Account,
+    reportFailure: SyncErrorReporter
+  ) {
+    try {
+      const updatedAccount = await syncAccountWithLoadedData(
+        account,
+        reportFailure
+      )
+      if (updatedAccount) {
+        updateAccount(updatedAccount)
+      }
+    } catch (error) {
+      const label = account.name ?? account.id
+      const reason = error instanceof Error ? error.message : String(error)
+      devLog('session', `sync ${label} failed: ${reason}`, 'error')
+      reportFailure(label, error)
+    }
+  }
+
+  async function syncLoadedWallets(isSessionActive: () => boolean) {
+    const { configs, selectedNetwork } = useBlockchainStore.getState()
+    if (configs[selectedNetwork].config.connectionMode !== 'auto') {
+      return
+    }
+    await devStep('session', 'sync accounts')
+    // Locking cancels queued wallet syncs; this stops new ones being added.
+    if (!isSessionActive()) {
+      return
+    }
+    const failures = createSyncFailureBatch()
+    // Only accounts on the selected network: the server belongs to it, and
+    // other networks' descriptors must not be sent there.
+    const accounts = useAccountsStore
+      .getState()
+      .accounts.filter((account) => account.network === selectedNetwork)
+    await Promise.allSettled(
+      accounts.map((account) => syncLoadedAccount(account, failures.report))
+    )
     failures.flush()
   }
 
+  function handleAcceptRestoredServer() {
+    setRestoredPublicServerName(null)
+    // The modal only shows while the session is mounted; locking unmounts it
+    // and cancels every queued sync.
+    void syncLoadedWallets(() => true)
+  }
+
+  function handleChangeRestoredServer() {
+    setRestoredPublicServerName(null)
+    router.navigate('/settings/network/server')
+  }
+
   useEffect(() => {
+    // Locking unmounts the session, and nothing may keep decrypting, loading
+    // or syncing behind the PIN screen: every step checks it still runs.
     const session = { active: true }
+    const isSessionActive = () => session.active
 
     async function run() {
       await yieldToUi()
+      if (!session.active) {
+        return
+      }
 
       const { justUnlocked: ju, pendingRecoverData: pending } =
         useAuthStore.getState()
@@ -235,6 +191,9 @@ function AuthenticatedSession() {
         await migrateAndHydrateServiceSecrets()
       } catch {
         // non-critical for boot; secrets may remain unavailable until next unlock
+      }
+      if (!session.active) {
+        return
       }
 
       if (ju && pending) {
@@ -251,7 +210,15 @@ function AuthenticatedSession() {
       await devStep('session', 'load wallets')
       await loadWallets()
       devLog('session', 'wallets loaded')
-      void syncLoadedWallets()
+      if (!session.active) {
+        return
+      }
+      // Hold the first sync until the user accepts the public server a
+      // restored backup switched to, so nothing is sent to it without their
+      // consent. The modal below asks.
+      if (useAuthStore.getState().restoredPublicServerName === null) {
+        void syncLoadedWallets(isSessionActive)
+      }
 
       try {
         pruneCache()
@@ -268,7 +235,10 @@ function AuthenticatedSession() {
     run()
     return () => {
       session.active = false
+      // A sync still running behind the PIN screen drops its result.
+      cancelAllAccountSyncs()
       stopNostrLifecycle()
+      void teardownUnlockedSessionSafe()
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -292,6 +262,13 @@ function AuthenticatedSession() {
         <Drawer.Screen name="(tabs)" />
       </Drawer>
       <SSArkReceiveOverlay />
+      <SSPublicServerWarningModal
+        visible={restoredPublicServerName !== null}
+        serverName={restoredPublicServerName ?? ''}
+        reason="restore"
+        onConfirm={handleAcceptRestoredServer}
+        onCancel={handleChangeRestoredServer}
+      />
     </GestureHandlerRootView>
   )
 }

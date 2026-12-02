@@ -1,4 +1,4 @@
-import { UseQueryResult } from '@tanstack/react-query'
+import type { UseQueryResult } from '@tanstack/react-query'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
@@ -20,7 +20,7 @@ import { useArkStore } from '@/store/ark'
 import { usePriceStore } from '@/store/price'
 import { useZapFlowStore } from '@/store/zapFlow'
 import { Colors, Typography } from '@/styles'
-import { ArkFeeEstimate } from '@/types/models/Ark'
+import type { ArkFeeEstimate } from '@/types/models/Ark'
 import { truncateArkCounterparty } from '@/utils/arkMovement'
 import { getBolt11Network } from '@/utils/bolt11Network'
 import { formatFiatPrice, formatNumber } from '@/utils/format'
@@ -83,7 +83,9 @@ export default function ArkPayInvoicePage() {
     !walletQuery.isPending
 
   function handleCancel() {
-    useZapFlowStore.getState().setZapResult('cancelled')
+    if (invoice) {
+      useZapFlowStore.getState().reportZapOutcome(invoice, 'cancelled')
+    }
     router.back()
   }
 

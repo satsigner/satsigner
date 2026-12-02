@@ -1,20 +1,15 @@
 import { LinearGradient } from 'expo-linear-gradient'
-import {
-  ActivityIndicator,
-  type StyleProp,
-  StyleSheet,
-  type TextStyle,
-  type ViewStyle,
-  View,
-  type ViewProps
-} from 'react-native'
+import { ActivityIndicator, StyleSheet, View } from 'react-native'
+import type { StyleProp, TextStyle, ViewStyle, ViewProps } from 'react-native'
 
 import { Colors, Sizes } from '@/styles'
+import { isSizedByContent } from '@/utils/buttonLayout'
 
 import { SSIconChevronDown } from './icons'
 import SSBackgroundGradient from './SSBackgroundGradient'
 import SSPressable from './SSPressable'
-import SSText, { type SSTextProps } from './SSText'
+import SSText from './SSText'
+import type { SSTextProps } from './SSText'
 
 const TOP_LIGHT_PEAK = 0.04
 const TOP_LIGHT_TAIL = 0.03
@@ -88,6 +83,12 @@ function SSButton({
   ]
 
   const textStyles = [getTextVariantStyle(variant), textStyle]
+
+  // The absolute label layer adds no size, so a button whose style leaves its
+  // size to the content keeps the label in the layout flow instead.
+  const labelLayerStyle = isSizedByContent(buttonStyle)
+    ? styles.labelInFlow
+    : styles.labelLayer
 
   const activityIndicatorColor =
     variant === 'secondary'
@@ -234,11 +235,11 @@ function SSButton({
       )}
       {!loading ? (
         icon ? (
-          <View pointerEvents="none" style={styles.labelLayer}>
+          <View pointerEvents="none" style={labelLayerStyle}>
             {icon}
           </View>
         ) : (
-          <View pointerEvents="none" style={styles.labelLayer}>
+          <View pointerEvents="none" style={labelLayerStyle}>
             <SSText
               center
               color={getLabelColor(variant)}
@@ -252,7 +253,7 @@ function SSButton({
           </View>
         )
       ) : (
-        <View pointerEvents="none" style={styles.labelLayer}>
+        <View pointerEvents="none" style={labelLayerStyle}>
           <ActivityIndicator color={activityIndicatorColor} />
         </View>
       )}
@@ -353,10 +354,12 @@ const styles = StyleSheet.create({
   buttonGradient: {
     alignItems: 'center',
     borderRadius: Sizes.button.borderRadius,
-    height: '100%',
+    bottom: 0,
     justifyContent: 'center',
+    left: 0,
     position: 'absolute',
-    width: '100%'
+    right: 0,
+    top: 0
   },
   buttonLabelSingleLine: {
     flexShrink: 1,
@@ -401,6 +404,13 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     top: 0
+  },
+  labelInFlow: {
+    alignItems: 'center',
+    flexShrink: 1,
+    justifyContent: 'center',
+    maxWidth: '100%',
+    zIndex: 2
   },
   labelLayer: {
     alignItems: 'center',

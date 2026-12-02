@@ -3,7 +3,6 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import { immer } from 'zustand/middleware/immer'
 
 import {
-  type BlockchainConfig,
   DEFAULT_CONNECTION_TEST_INTERVAL_SECONDS,
   DEFAULT_RETRIES,
   DEFAULT_STOP_GAP,
@@ -14,14 +13,15 @@ import {
   MEMPOOL_SIGNET_URL,
   MEMPOOL_TESTNET_URL
 } from '@/config/servers'
+import type { BlockchainConfig } from '@/config/servers'
 import { MempoolServers } from '@/constants/servers'
-import mmkvStorage from '@/storage/mmkv'
-import {
-  type Backend,
-  type Config,
-  type Network,
-  NetworkSchema,
-  type Server
+import { mmkvStorage } from '@/storage/mmkv'
+import { NetworkSchema } from '@/types/settings/blockchain'
+import type {
+  Backend,
+  Config,
+  Network,
+  Server
 } from '@/types/settings/blockchain'
 import { persistRpcCredentialsSafe } from '@/utils/serviceSecrets'
 
@@ -129,7 +129,15 @@ const useBlockchainStore = create<BlockchainState & BlockchainAction>()(
       setNextBlockFee: (fee: number | null) => {
         set({ nextBlockFee: fee })
       },
-      setSelectedNetwork: (selectedNetwork) => set({ selectedNetwork }),
+      // The next-block fee and the tip belong to one network; keeping them
+      // across a switch would prefill another network's fee, skew the
+      // elevated-fee warning and count confirmations against another chain.
+      setSelectedNetwork: (selectedNetwork) =>
+        set((state) =>
+          state.selectedNetwork === selectedNetwork
+            ? state
+            : { lastKnownBlockHeight: 0, nextBlockFee: null, selectedNetwork }
+        ),
       stripAllRpcCredentials: () => {
         set((state) => {
           for (const network of NETWORKS) {

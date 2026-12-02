@@ -1,4 +1,4 @@
-import z from 'zod'
+import { z } from 'zod'
 
 import { MnemonicWordCountSchema, WordListNameSchema } from '@/types/bips/39'
 import { LabelSchema } from '@/types/bips/329'
@@ -14,6 +14,7 @@ export const PolicyTypeSchema = z.enum(['singlesig', 'multisig', 'watchonly'])
 export const SyncStatusSchema = z.enum([
   'unsynced',
   'synced',
+  'queued',
   'syncing',
   'error',
   'timeout'
@@ -24,10 +25,12 @@ export const SyncProgressSchema = z.object({
   currentBlockTimeSec: z.number().optional(),
   /** Approximate unix time of the scan start (birthday / start height). */
   scanFromTimeSec: z.number().optional(),
+  scope: z.enum(['quick', 'full', 'deep']).optional(),
   tasksDone: z.number(),
   totalTasks: z.number(),
   /** Wallet tx count observed mid-rescan (Bitcoin Core getwalletinfo.txcount). */
-  transactionsFound: z.number().optional()
+  transactionsFound: z.number().optional(),
+  unit: z.enum(['blocks', 'addresses']).optional()
 })
 
 export const CreationTypeSchema = z.enum([

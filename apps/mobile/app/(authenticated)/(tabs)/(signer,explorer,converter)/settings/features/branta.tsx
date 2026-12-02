@@ -8,7 +8,7 @@ import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useSettingsStore } from '@/store/settings'
-import { type BrantaLookupMode } from '@/types/models/Branta'
+import type { BrantaLookupMode } from '@/types/models/Branta'
 
 const LOOKUP_MODES: BrantaLookupMode[] = ['off', 'manual', 'always']
 

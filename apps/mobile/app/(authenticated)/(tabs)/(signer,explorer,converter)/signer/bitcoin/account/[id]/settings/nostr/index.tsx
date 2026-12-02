@@ -41,16 +41,14 @@ import { Colors } from '@/styles'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import { formatDateShort } from '@/utils/date'
 import { generateColorFromNpub, getPubKeyHexFromNpub } from '@/utils/nostr'
+import { deleteOwnDeviceMessagesFromRelays } from '@/utils/nostrDeviceChat'
 import {
   getNostrErrorMessage,
   getNostrErrorMessageForCode
 } from '@/utils/nostrErrorMessage'
 import { generateDeviceNostrKeysFromSeed } from '@/utils/nostrIdentity'
-import {
-  checkRelayStatuses,
-  countDisconnected,
-  type NostrRelayCheckStatus
-} from '@/utils/nostrRelayStatus'
+import { checkRelayStatuses, countDisconnected } from '@/utils/nostrRelayStatus'
+import type { NostrRelayCheckStatus } from '@/utils/nostrRelayStatus'
 import { nostrSyncService } from '@/utils/nostrSyncService'
 
 const SYNCING_MESSAGE_KEYS = [
@@ -166,12 +164,10 @@ export default function NostrSync() {
           ? { color: NOSTR_FALLBACK_NPUB_COLOR, npub: member }
           : member
       )
-      .reduce<{ npub: string; color: string }[]>((acc, member) => {
-        if (!acc.some((m) => m.npub === member.npub)) {
-          acc.push(member)
-        }
-        return acc
-      }, [])
+      .filter(
+        (member, index, all) =>
+          all.findIndex((m) => m.npub === member.npub) === index
+      )
   }, [rawMembers])
 
   const { clearStoredDMs, generateCommonNostrKeys, deviceAnnouncement } =
@@ -370,7 +366,7 @@ export default function NostrSync() {
     }
   }
 
-  function handleRequestDeletion() {
+  async function handleRequestDeletion() {
     if (
       !accountId ||
       !account?.nostr?.deviceNsec ||
@@ -384,16 +380,15 @@ export default function NostrSync() {
       toast.error(t('account.nostrSync.deletionError'))
       return
     }
-    const ourEventIds = (account.nostr.dms ?? [])
-      .filter(
-        (dm) =>
-          !dm.pending &&
-          dm.author &&
-          dm.author.toLowerCase() === deviceHex &&
-          typeof dm.id === 'string' &&
-          /^[a-f0-9]{64}$/i.test(dm.id)
-      )
-      .map((dm) => dm.id)
+    const ourMessages = (account.nostr.dms ?? []).filter(
+      (dm) =>
+        !dm.pending &&
+        dm.author &&
+        dm.author.toLowerCase() === deviceHex &&
+        typeof dm.id === 'string' &&
+        /^[a-f0-9]{64}$/i.test(dm.id)
+    )
+    const ourEventIds = ourMessages.map((dm) => dm.id)
     if (ourEventIds.length === 0) {
       toast.info(t('account.nostrSync.noEventsToDelete'))
       setDeletionModalVisible(false)
@@ -402,7 +397,12 @@ export default function NostrSync() {
     try {
       setIsLoading(true)
       const api = new NostrAPI(account.nostr.relays)
-      api.requestDeletion(ourEventIds, account.nostr.deviceNsec)
+      // Local messages go only once the relays took the deletion; otherwise
+      // the next sync would fetch the "deleted" messages straight back.
+      await api.requestDeletion(ourEventIds, account.nostr.deviceNsec)
+      // Rumors are never published, so the request above can't reach them:
+      // the wraps are what relays hold, each signed by its own derived key.
+      await deleteOwnDeviceMessagesFromRelays(account, ourMessages)
       clearStoredDMs(account)
       updateAccountNostr(accountId, { dms: [] })
       clearNostrState(accountId)
@@ -484,6 +484,18 @@ export default function NostrSync() {
     if (!accountId) {
       return
     }
+    // Sync is only switched on once it can run: saving it on first would show
+    // "on" while every send silently goes nowhere.
+    const currentNostr = useAccountsStore
+      .getState()
+      .accounts.find((a) => a.id === accountId)?.nostr
+    if (!currentNostr?.relays?.length) {
+      return
+    }
+    if (!currentNostr.deviceNsec || !currentNostr.deviceNpub) {
+      toast.error(t('common.error.missingRequiredNostrConfig'))
+      return
+    }
     // syncStart marks which DMs belong to this session (notifications).
     updateAccountNostr(accountId, {
       autoSync: true,
@@ -493,11 +505,7 @@ export default function NostrSync() {
     const updatedAccount = useAccountsStore
       .getState()
       .accounts.find((a) => a.id === accountId)
-    if (!updatedAccount?.nostr?.relays?.length) {
-      return
-    }
-    if (!updatedAccount.nostr.deviceNsec || !updatedAccount.nostr.deviceNpub) {
-      toast.error(t('common.error.missingRequiredNostrConfig'))
+    if (!updatedAccount?.nostr) {
       return
     }
 

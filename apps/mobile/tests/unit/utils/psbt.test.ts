@@ -2,7 +2,7 @@ import * as ecc from '@bitcoinerlab/secp256k1'
 import * as bitcoinjs from 'bitcoinjs-lib'
 
 import { PSBT_MAGIC_BASE64, PSBT_MAGIC_HEX } from '@/constants/btc'
-import { type Account, type Key } from '@/types/models/Account'
+import type { Account, Key } from '@/types/models/Account'
 import {
   bindImportedSignature,
   combinePsbts,
@@ -390,9 +390,24 @@ describe('2-of-2 multisig signatures', () => {
   it('finalizes once every cosigner has signed', () => {
     const original = buildMultisigPsbt()
 
-    expect(combineAndFinalizePsbts(original, signAll(original))).toStrictEqual({
-      hex: expect.stringMatching(/^[0-9a-f]+$/)
+    const result = combineAndFinalizePsbts(original, signAll(original))
+
+    expect(result).toStrictEqual({
+      hex: expect.stringMatching(/^[0-9a-f]+$/),
+      psbtBase64: expect.any(String)
     })
+  })
+
+  it('returns the finalized PSBT of the extracted transaction', () => {
+    const original = buildMultisigPsbt()
+    const result = combineAndFinalizePsbts(original, signAll(original))
+
+    if (!('psbtBase64' in result)) {
+      throw new Error('expected a finalized transaction')
+    }
+    expect(
+      bitcoinjs.Psbt.fromBase64(result.psbtBase64).extractTransaction().toHex()
+    ).toBe(result.hex)
   })
 
   it('keeps a fully signed PSBT imported into a cosigner slot unfinalized', () => {
@@ -504,6 +519,10 @@ describe('2-of-2 multisig signatures', () => {
   })
 })
 
+const throwingConvert = () => {
+  throw new Error('mismatch')
+}
+
 describe('bindScannedDataToPsbt', () => {
   const network = bitcoinjs.networks.bitcoin
   const address = required(
@@ -571,9 +590,6 @@ describe('bindScannedDataToPsbt', () => {
   })
 
   it('rejects a PSBT the conversion refuses as a mismatch', () => {
-    const throwingConvert = () => {
-      throw new Error('mismatch')
-    }
     expect(
       bindScannedDataToPsbt(psbt.toHex(), psbtBase64, throwingConvert)
     ).toBeNull()

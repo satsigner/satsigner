@@ -1,15 +1,15 @@
 import { INITIAL_DISPLAY_INDEX } from '@/constants/account'
+import { SELF_SEND_TAG } from '@/constants/transaction'
 import { getKeySecret, storeKeySecret } from '@/storage/encrypted'
-import {
-  type Account,
-  type Key,
-  type Secret,
-  SecretSchema
-} from '@/types/models/Account'
+import { SecretSchema } from '@/types/models/Account'
+import type { Account, Key, Secret } from '@/types/models/Account'
+import { getAccountAddressSets } from '@/utils/address'
 import { aesDecrypt, aesEncrypt } from '@/utils/crypto'
 import { decryptKeySecret } from '@/utils/decryption'
+import { addLabelTag } from '@/utils/parse'
 import { getPin } from '@/utils/pin'
 import { time } from '@/utils/time'
+import { isSelfSend } from '@/utils/transaction'
 import { getUtxoOutpoint } from '@/utils/utxo'
 
 const MAX_DAYS_WITHOUT_SYNCING = 3
@@ -34,6 +34,28 @@ export function getNextDisplayIndex(accounts: Account[]): number {
   return Math.max(...accounts.map((a) => a.displayIndex)) + 1
 }
 
+/**
+ * The account without what its wallet found on chain, so the next sync scans
+ * its history from scratch. Keys, labels, birthday and settings stay.
+ */
+export function clearAccountChainData(account: Account): Account {
+  return {
+    ...account,
+    addresses: [],
+    lastSyncedAt: undefined,
+    rpcLastBlockHash: undefined,
+    summary: {
+      balance: 0,
+      numberOfAddresses: 0,
+      numberOfTransactions: 0,
+      numberOfUtxos: 0,
+      satsInMempool: 0
+    },
+    transactions: [],
+    utxos: []
+  }
+}
+
 // update labels in the field transactions, utxos, and addresses
 // using the field labels.
 export function updateAccountObjectLabels(account: Account) {
@@ -54,7 +76,6 @@ export function updateAccountObjectLabels(account: Account) {
       label = labels[utxo.addressTo]?.label
     }
 
-    // save label inherited from address
     if (label && !labels[utxoRef]) {
       labels[utxoRef] = {
         label,
@@ -64,6 +85,8 @@ export function updateAccountObjectLabels(account: Account) {
     }
     updatedAccount.utxos[index].label = label || ''
   }
+
+  const { ownAddresses } = getAccountAddressSets(updatedAccount.addresses)
 
   for (const [index, tx] of updatedAccount.transactions.entries()) {
     const { id: txRef, vout, vin } = tx
@@ -83,9 +106,13 @@ export function updateAccountObjectLabels(account: Account) {
       label = label.replace(/,$/, '')
     }
 
-    // save label inherited from address
-    if (label && !labels[txRef]) {
+    if (isSelfSend(tx, ownAddresses)) {
+      label = addLabelTag(label ?? '', SELF_SEND_TAG)
+    }
+
+    if (label && labels[txRef]?.label !== label) {
       labels[txRef] = {
+        ...labels[txRef],
         label,
         ref: txRef,
         type: 'tx'
@@ -193,6 +220,10 @@ export function createResetKey(index: Key['index']): Key {
   }
 }
 
+export function isZeroFingerprint(fingerprint?: string): boolean {
+  return !fingerprint || /^0+$/.test(fingerprint)
+}
+
 export function getAccountFingerprint(
   account: Account,
   decryptedKeys?: Key[]
@@ -287,8 +318,9 @@ export function checkWalletNeedsSync(
   return daysSinceLastSync > maxDaysWithoutSyncing
 }
 
-// New accounts start with lastSyncedAt set to their creation time, so an
-// account that never synced is due regardless of the delay.
+// An account that never synced is due regardless of the delay. Accounts
+// created by older versions carry their creation time in lastSyncedAt, so an
+// unsynced status makes it due too.
 export function isAutoSyncDue(
   { lastSyncedAt, syncStatus }: Pick<Account, 'lastSyncedAt' | 'syncStatus'>,
   delayMinutes: number,

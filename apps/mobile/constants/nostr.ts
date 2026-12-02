@@ -31,6 +31,8 @@ export const NOSTR_ENGAGEMENT_FETCH_LIMIT = 2000
 export const NOSTR_ENGAGEMENT_BATCH_SIZE = 50
 /** How long note rows can ask for engagement before one batched REQ goes out. */
 export const NOSTR_ENGAGEMENT_BATCH_DELAY_MS = 50
+/** Reactions per page on the note detail screen. */
+export const NOSTR_REACTIONS_PAGE_SIZE = 50
 export const NOSTR_DM_FUTURE_TOLERANCE_SEC = 2 * SECONDS_PER_DAY
 export const NOSTR_DM_NOTIFY_MAX_AGE_SECS = 5 * SECONDS_PER_MINUTE
 export const NOSTR_CHAT_PROFILE_RETRY_DELAY_MS = 5000
@@ -93,6 +95,24 @@ export const NOSTR_GROUP_CHAT_PAGE_SIZE = 50
 export const NOSTR_GROUP_CHAT_SCROLL_THRESHOLD = 40
 export const NOSTR_GROUP_CHAT_AUTOSCROLL_THRESHOLD = 0.2
 export const NOSTR_GROUP_CHAT_MESSAGE_MAX_LENGTH = 500
+// NIP-44 caps each layer at 65535 bytes. The seal carries the rumor as padded
+// base64, so the rumor JSON must stay within 40960 bytes: 13k UTF-16 units at
+// up to 3 UTF-8 bytes each leaves room for its tags.
+export const NOSTR_DM_MESSAGE_MAX_LENGTH = 13_000
+// Picker for reacting to a chat message; 👀 ✅ ⚠️ double as agent status.
+export const NOSTR_CHAT_REACTION_CHOICES = [
+  '👍',
+  '❤️',
+  '😂',
+  '🙏',
+  '👀',
+  '✅',
+  '⚠️'
+] as const
+// Longest reaction kept: one emoji, possibly a ZWJ sequence or a short word.
+export const NOSTR_CHAT_REACTION_MAX_LENGTH = 32
+// Reactions kept in memory per identity until their target message arrives.
+export const NOSTR_CHAT_HELD_REACTIONS_MAX = 500
 export const NOSTR_PSBT_DETAILS_CACHE_MAX = 100
 // NIP-44 encrypts at most 65535 bytes; Bitcoin Safe chunks label sync at 60k.
 export const NOSTR_LABELS_MAX_CHUNK_BYTES = 60_000
@@ -134,6 +154,8 @@ export const NOSTR_BLOSSOM_SERVERS_STALE_TIME_MS = 10 * 60_000
 export const NOSTR_PROFILE_BATCH_SIZE = 40
 export const NOSTR_HIDDEN_KEY_MASK = '••••••••••••••••'
 export const NOSTR_HIDDEN_KEY_MASK_LONG = '••••••••••••••••••••••••••••••••'
+export const NOSTR_KEY_LINE_BREAK_EVERY = 28
+export const NOSTR_KEY_QR_SIZE = 220
 
 export { PRIVACY_MASK as NOSTR_PRIVACY_MASK } from '@/constants/privacy'
 
@@ -245,6 +267,20 @@ export const NOSTR_POW_NONCE_TAG = 'nonce'
 export const NOSTR_NIP06_DERIVATION_PATH = "m/44'/1237'/0'/0/0"
 export const NOSTR_NIP46_CONNECT_PREFIX = 'nostrconnect://'
 export const NOSTR_NIP46_SUBSCRIPTION_LOOKBACK_SECONDS = 10
+// A dropped bunker relay is tried again after 2 s, doubling up to a minute.
+export const NOSTR_NIP46_RECONNECT_BASE_MS = 2000
+export const NOSTR_NIP46_RECONNECT_MAX_MS = 60_000
+// A relay that is reconnected again within this long counts as flapping, so
+// its retry delay keeps growing.
+export const NOSTR_NIP46_STABLE_CONNECTION_MS = 30_000
+// A bunker relay quiet this long is probed; one that doesn't answer the probe
+// within the timeout is taken as gone and reconnected.
+export const NOSTR_NIP46_LIVENESS_INTERVAL_MS = 60_000
+export const NOSTR_NIP46_PROBE_TIMEOUT_MS = 15_000
+// Matches no event, so the relay only answers with EOSE.
+export const NOSTR_NIP46_PROBE_FILTER = { ids: ['0'.repeat(64)], limit: 1 }
+// Handled request ids remembered across sessions; the oldest go first.
+export const NOSTR_NIP46_HANDLED_EVENTS_LIMIT = 1000
 export const NIP46_ACTIVITY_WRITE_INTERVAL_MS =
   SECONDS_PER_MINUTE * MS_PER_SECOND
 export const NOSTR_NIP46_SUPPORTED_METHODS: Nip46Method[] = [
@@ -451,3 +487,14 @@ export const NOSTR_PROFILE_BACKOFF_MAX_MS =
 // EVENT CACHE
 export const NOSTR_ZAP_CACHE_LOOKUP_LIMIT = 200
 export const NOSTR_DELETION_FETCH_LIMIT = 100
+
+// CHAT MESSAGES
+export const NOSTR_CHAT_GROUP_WINDOW_SEC = 5 * SECONDS_PER_MINUTE
+export const NOSTR_CHAT_REPLY_PREVIEW_MAX_LENGTH = 120
+export const NOSTR_CHAT_REPLY_SEARCH_MAX_PAGES = 10
+export const NOSTR_REPLY_MARKER = 'reply'
+export const NOSTR_GIFT_WRAP_KEY_SALT = 'satsigner/nip59-wrap/v1'
+export const NOSTR_CHAT_POW_DEFAULT_MIN_INBOUND = 0
+export const NOSTR_CHAT_POW_MAX_MS = 30 * MS_PER_SECOND
+export const NOSTR_CHAT_POW_OFF = 0
+export const NOSTR_CHAT_POW_OPTIONS = [NOSTR_CHAT_POW_OFF, 8, 12, 16, 20, 24]

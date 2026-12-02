@@ -3,9 +3,9 @@ import {
   BrantaPaymentException,
   BrantaPaymentExceptionReason,
   BrantaService,
-  createNobleCryptoProvider,
-  type VerifyResult
+  createNobleCryptoProvider
 } from '@branta-ops/branta'
+import type { VerifyResult } from '@branta-ops/branta'
 import { gcm } from '@noble/ciphers/aes.js'
 import { hmac } from '@noble/hashes/hmac'
 import { sha256 } from '@noble/hashes/sha2'
@@ -14,10 +14,7 @@ import Constants from 'expo-constants'
 
 import { BRANTA_LOOKUP_TIMEOUT_MS } from '@/constants/branta'
 import { useSettingsStore } from '@/store/settings'
-import {
-  type BrantaLookupNotice,
-  type BrantaPayee
-} from '@/types/models/Branta'
+import type { BrantaLookupNotice, BrantaPayee } from '@/types/models/Branta'
 import { toBrantaPayee } from '@/utils/brantaPayee'
 
 type BrantaLookupClient = Pick<BrantaService, 'verify'>

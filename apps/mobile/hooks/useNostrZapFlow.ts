@@ -15,8 +15,8 @@ import { useEcashStore } from '@/store/ecash'
 import { useLightningStore } from '@/store/lightning'
 import { useSettingsStore } from '@/store/settings'
 import { useZapFlowStore } from '@/store/zapFlow'
-import { type NostrIdentity } from '@/types/models/Nostr'
-import { type PaymentMethod } from '@/types/models/PaymentMethod'
+import type { NostrIdentity } from '@/types/models/Nostr'
+import type { PaymentMethod } from '@/types/models/PaymentMethod'
 import { getNostrErrorMessage } from '@/utils/nostrErrorMessage'
 import { initiateZap } from '@/utils/nostrZap'
 import {
@@ -103,8 +103,8 @@ function useNostrZapFlow({
     if (!zapResult || !ownsPendingZap) {
       return
     }
-    const { clearPendingZap, setZapResult } = useZapFlowStore.getState()
-    if (zapResult === 'success') {
+    const { clearPendingZap, clearZapResult } = useZapFlowStore.getState()
+    if (zapResult.outcome === 'success') {
       toast.success(
         `${t('nostrIdentity.note.zapSuccess')} (${
           privacyMode ? NOSTR_PRIVACY_MASK : pendingZap.amountSats
@@ -114,7 +114,7 @@ function useNostrZapFlow({
     }
     startedInvoiceRef.current = null
     clearPendingZap()
-    setZapResult(null)
+    clearZapResult()
   }, [zapResult]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function navigateToPayment(method: PaymentMethod) {

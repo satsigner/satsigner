@@ -22,9 +22,9 @@ import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import { useChartSettingStore } from '@/store/chartSettings'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
-import { type Transaction } from '@/types/models/Transaction'
-import { type Utxo } from '@/types/models/Utxo'
-import { type UtxoSearchParams } from '@/types/navigation/searchParams'
+import type { Transaction } from '@/types/models/Transaction'
+import type { Utxo } from '@/types/models/Utxo'
+import type { UtxoSearchParams } from '@/types/navigation/searchParams'
 import { getAccountAddressSets } from '@/utils/address'
 import { satsToFiat } from '@/utils/fiat'
 import { formatDate, formatNumber } from '@/utils/format'
@@ -117,6 +117,7 @@ function UtxoDetails({
                 canvasSize={{ height: GRAPH_HEIGHT, width: GRAPH_WIDTH }}
                 inputs={currentUtxoInputs}
                 dimUnselected
+                privacyMode={privacyMode}
                 onPress={({ txid, vout }: Utxo) =>
                   router.navigate(
                     `/signer/bitcoin/account/${accountId}/transaction/${txid}/utxo/${vout}`

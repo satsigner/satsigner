@@ -1,6 +1,8 @@
-import { Image, type ImageStyle } from 'expo-image'
+import { Image } from 'expo-image'
+import type { ImageStyle } from 'expo-image'
 import { useId, useSyncExternalStore } from 'react'
-import { type StyleProp, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import type { StyleProp } from 'react-native'
 
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'

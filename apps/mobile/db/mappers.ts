@@ -1,23 +1,22 @@
-import { type Label } from '@/types/bips/329'
-import {
-  type Account,
-  type Key,
-  type KeyMeta,
-  type PolicyType,
-  type SyncProgress,
-  type SyncStatus
+import type { Label } from '@/types/bips/329'
+import type {
+  Account,
+  Key,
+  KeyMeta,
+  PolicyType,
+  SyncProgress,
+  SyncStatus
 } from '@/types/models/Account'
-import { type Address } from '@/types/models/Address'
-import { type Prices, PricesSchema } from '@/types/models/Blockchain'
-import {
-  type NostrAccount,
-  NostrAccountSchema,
-  type NostrDM
-} from '@/types/models/Nostr'
-import { type ScriptVersionType } from '@/types/models/Script'
-import { type Transaction } from '@/types/models/Transaction'
-import { type Utxo } from '@/types/models/Utxo'
-import { type Network } from '@/types/settings/blockchain'
+import type { Address } from '@/types/models/Address'
+import { PricesSchema } from '@/types/models/Blockchain'
+import type { Prices } from '@/types/models/Blockchain'
+import { NostrAccountSchema } from '@/types/models/Nostr'
+import type { NostrAccount, NostrDM } from '@/types/models/Nostr'
+import type { ScriptVersionType } from '@/types/models/Script'
+import type { Transaction } from '@/types/models/Transaction'
+import type { Utxo } from '@/types/models/Utxo'
+import type { Network } from '@/types/settings/blockchain'
+import { toRestoredSyncStatus } from '@/utils/accountSync'
 import { isNumberArray } from '@/utils/array'
 
 type AccountRow = {
@@ -161,6 +160,7 @@ type NostrDmRow = {
   content_pubkey: string | null
   pending: number
   read: number | null
+  reply_to_id?: string | null
 }
 
 /**
@@ -252,6 +252,10 @@ function rowToAccount(
         }
       : undefined
 
+  const lastSyncedAt = row.last_synced_at
+    ? new Date(row.last_synced_at)
+    : undefined
+
   const nostr: NostrAccount = {
     autoSync: row.nostr_auto_sync === 1,
     commonNpub: row.nostr_common_npub,
@@ -288,7 +292,7 @@ function rowToAccount(
     ),
     keysRequired: row.keys_required,
     labels,
-    lastSyncedAt: row.last_synced_at ? new Date(row.last_synced_at) : undefined,
+    lastSyncedAt,
     name: row.name,
     network: row.network,
     nostr,
@@ -302,7 +306,7 @@ function rowToAccount(
       satsInMempool: row.sats_in_mempool
     },
     syncProgress,
-    syncStatus: row.sync_status,
+    syncStatus: toRestoredSyncStatus(row.sync_status, lastSyncedAt),
     transactions,
     utxos
   }
@@ -428,7 +432,8 @@ function rowToNostrDm(row: NostrDmRow): NostrDM {
     id: row.id,
     label: row.label,
     pending: row.pending === 1 ? true : undefined,
-    read: row.read === null ? undefined : row.read === 1
+    read: row.read === null ? undefined : row.read === 1,
+    ...(row.reply_to_id ? { replyToId: row.reply_to_id } : {})
   }
 }
 

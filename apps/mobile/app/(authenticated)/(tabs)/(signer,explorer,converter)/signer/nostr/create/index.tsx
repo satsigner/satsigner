@@ -15,6 +15,7 @@ import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
+import { useNostrIdentityDraftStore } from '@/store/nostrIdentityDraft'
 import { Colors, Sizes } from '@/styles'
 import { generateMnemonic } from '@/utils/bip39'
 import { chunkArray } from '@/utils/chunkArray'
@@ -46,12 +47,9 @@ export default function CreateNostrIdentity() {
   }
 
   function handleNext() {
+    const draftId = useNostrIdentityDraftStore.getState().startDraft(mnemonic)
     router.navigate({
-      params: {
-        mnemonic,
-        npub: keys.npub,
-        nsec: keys.nsec
-      },
+      params: { draftId },
       pathname: '/signer/nostr/create/profile'
     })
   }

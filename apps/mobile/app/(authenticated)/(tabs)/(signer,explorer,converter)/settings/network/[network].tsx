@@ -22,6 +22,7 @@ import SSConnectionStatusIndicator from '@/components/SSConnectionStatusIndicato
 import SSModal from '@/components/SSModal'
 import SSPressable from '@/components/SSPressable'
 import SSProxyFormFields from '@/components/SSProxyFormFields'
+import SSPublicServerWarningModal from '@/components/SSPublicServerWarningModal'
 import SSQrScanner from '@/components/SSQrScanner'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
@@ -39,15 +40,11 @@ import SSVStack from '@/layouts/SSVStack'
 import { t, tn as _tn } from '@/locales'
 import { useBlockchainStore } from '@/store/blockchain'
 import { Colors } from '@/styles'
-import {
-  type ConnectionTestResult,
-  type ConnectionTestSuccess
+import type {
+  ConnectionTestResult,
+  ConnectionTestSuccess
 } from '@/types/models/ConnectionTest'
-import {
-  type Backend,
-  type Network,
-  type Server
-} from '@/types/settings/blockchain'
+import type { Backend, Network, Server } from '@/types/settings/blockchain'
 import { suppressConnectionPoll } from '@/utils/connectionPollSuppression'
 import {
   formatBannerForToast,
@@ -55,6 +52,8 @@ import {
   successToastDescription
 } from '@/utils/connectionTestDisplay'
 import { trimOnionAddress } from '@/utils/format'
+import { isNewlyPublic } from '@/utils/serverPrivacy'
+import { isValidPort } from '@/utils/url'
 
 const tnServer = _tn('settings.network.server')
 
@@ -85,6 +84,7 @@ export default function CustomNetwork() {
     formData,
     loadServer,
     updateField,
+    updatePrivateField,
     updateProxyField,
     constructUrl,
     constructTrimmedUrl
@@ -94,8 +94,6 @@ export default function CustomNetwork() {
   const [, requestCameraPermission] = useCameraPermissions()
 
   const [
-    selectedNetwork,
-    configs,
     customServers,
     setSelectedNetwork,
     updateServer,
@@ -103,8 +101,6 @@ export default function CustomNetwork() {
     updateCustomServer
   ] = useBlockchainStore(
     useShallow((state) => [
-      state.selectedNetwork,
-      state.configs,
       state.customServers,
       state.setSelectedNetwork,
       state.updateServer,
@@ -113,20 +109,21 @@ export default function CustomNetwork() {
     ])
   )
 
-  const [connectionStatus, connectionString, isPrivateConnection] =
+  const [connectionStatus, connectionString, serverPrivacy, connectionParts] =
     useVerifyConnection()
 
   const { testing: connectionTesting, testConnection } = useConnectionTest()
 
   const [editingServer, setEditingServer] = useState<Server | null>(null)
-  const [oldNetwork] = useState<Network>(selectedNetwork)
-  const [oldServer] = useState<Server>(configs[networkType].server)
   /** Shown under connection status so tip height/time stay visible without relying on toast alone. */
   const [lastProbeLine, setLastProbeLine] = useState<string | null>(null)
   /** Electrum server.banner text from the last successful probe. */
   const [lastBanner, setLastBanner] = useState<string | null>(null)
   const [loadedEditServerSource, setLoadedEditServerSource] =
     useState<EditServerSource | null>(null)
+  const [pendingPublicServer, setPendingPublicServer] = useState<Server | null>(
+    null
+  )
 
   // Pause auto-polling while this screen is open to avoid flooding the node
   // with background verify calls on top of the manual test button.
@@ -209,11 +206,11 @@ export default function CustomNetwork() {
         return false
       }
 
-      if (!/^[0-9]+$/.test(formData.port)) {
+      if (!isValidPort(formData.port)) {
         toast.warning(t('error.invalid.port'))
         return false
       }
-    } else if (formData.port.trim() && !/^[0-9]+$/.test(formData.port)) {
+    } else if (formData.port.trim() && !isValidPort(formData.port)) {
       toast.warning(t('error.invalid.port'))
       return false
     }
@@ -258,7 +255,7 @@ export default function CustomNetwork() {
         rpcWalletName: formData.rpcWalletName.trim() || undefined
       }
     }
-    return base
+    return formData.isPrivate ? { ...base, isPrivate: true } : base
   }
 
   function showSuccessToast(server: Server, result: ConnectionTestSuccess) {
@@ -271,6 +268,17 @@ export default function CustomNetwork() {
     }
   }
 
+  function saveServer(server: Server) {
+    if (editingServer) {
+      updateCustomServer(editingServer, server)
+    } else {
+      addCustomServer(server)
+    }
+    setSelectedNetwork(networkType)
+    updateServer(networkType, server)
+    router.back()
+  }
+
   function applyTestResult(server: Server, result: ConnectionTestResult) {
     if (!result.success) {
       toast.error(`${server.name} (${trimOnionAddress(server.url)})`, {
@@ -279,9 +287,8 @@ export default function CustomNetwork() {
       return
     }
 
-    setSelectedNetwork(networkType)
-    updateServer(networkType, server)
-
+    // A test only probes the server; it becomes active on Save, so leaving
+    // without saving keeps the server that was active before.
     setLastProbeLine(successProbeDescription(result))
     setLastBanner(result.banner?.trim() ? result.banner.trim() : null)
 
@@ -325,27 +332,33 @@ export default function CustomNetwork() {
     }
   }
 
-  function handleSave() {
-    if (isValid()) {
-      const server = buildServer()
-
-      if (editingServer) {
-        updateCustomServer(editingServer, server)
-      } else {
-        addCustomServer(server)
-      }
-
-      setSelectedNetwork(networkType)
-      updateServer(networkType, server)
-      router.back()
+  function handleConfirmPublicServer() {
+    if (!pendingPublicServer) {
+      return
     }
+    setPendingPublicServer(null)
+    saveServer(pendingPublicServer)
+  }
+
+  function handleCancelPublicServer() {
+    setPendingPublicServer(null)
+  }
+
+  function handleSave() {
+    if (!isValid()) {
+      return
+    }
+    const server = buildServer()
+    const activeServer =
+      useBlockchainStore.getState().configs[networkType].server
+    if (isNewlyPublic(activeServer, server)) {
+      setPendingPublicServer(server)
+      return
+    }
+    saveServer(server)
   }
 
   function handleCancel() {
-    if (connectionStatus !== 'connected') {
-      setSelectedNetwork(oldNetwork)
-      updateServer(oldNetwork, oldServer)
-    }
     router.back()
   }
 
@@ -587,12 +600,33 @@ export default function CustomNetwork() {
                 proxy={formData.proxy}
                 onProxyChange={updateProxyField}
               />
+              {formData.backend !== 'rpc' && (
+                <SSVStack gap="xs">
+                  <SSText uppercase>{tnServer('privacy.label')}</SSText>
+                  <SSHStack>
+                    <SSCheckbox
+                      selected={formData.isPrivate}
+                      onPress={() => updatePrivateField(!formData.isPrivate)}
+                    />
+                    <SSPressable
+                      onPress={() => updatePrivateField(!formData.isPrivate)}
+                      style={{ flex: 1 }}
+                    >
+                      <SSText>{tnServer('privacy.checkbox')}</SSText>
+                    </SSPressable>
+                  </SSHStack>
+                  <SSText color="muted" size="xs">
+                    {tnServer('privacy.description')}
+                  </SSText>
+                </SSVStack>
+              )}
               <SSVStack gap="none" style={{ marginBottom: 16 }}>
                 <SSHStack
                   style={{ gap: 0, justifyContent: 'center', marginBottom: 8 }}
                 >
                   <SSConnectionStatusIndicator
-                    isPrivateConnection={isPrivateConnection}
+                    isOnion={connectionParts.isOnion}
+                    privacy={serverPrivacy}
                     status={connectionStatus}
                   />
                   <SSText
@@ -651,6 +685,13 @@ export default function CustomNetwork() {
           </SSVStack>
         </SSScrollView>
       </SSVStack>
+
+      <SSPublicServerWarningModal
+        visible={pendingPublicServer !== null}
+        serverName={pendingPublicServer?.name ?? ''}
+        onConfirm={handleConfirmPublicServer}
+        onCancel={handleCancelPublicServer}
+      />
 
       <SSModal
         visible={scanModalVisible}

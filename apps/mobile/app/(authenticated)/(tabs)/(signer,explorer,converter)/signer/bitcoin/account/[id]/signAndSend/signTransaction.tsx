@@ -7,20 +7,19 @@ import {
 } from 'expo-router'
 import { useMemo, useRef, useState } from 'react'
 import { ScrollView, View } from 'react-native'
-import { Psbt, type PsbtLike } from 'react-native-bdk-sdk'
+import { Psbt } from 'react-native-bdk-sdk'
+import type { PsbtLike } from 'react-native-bdk-sdk'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
 import { broadcastTransaction, signTransaction } from '@/api/bdk'
-import ElectrumClient from '@/api/electrum'
-import Esplora from '@/api/esplora'
+import { broadcastRawTransaction } from '@/api/broadcast'
 import {
   applyManualSenderProposal,
   pollBip77Send,
   sendPayjoin,
   startBip77Send
 } from '@/api/payjoin'
-import BitcoinRpc from '@/api/rpc'
 import { SSIconSuccess } from '@/components/icons'
 import SSBrantaPayee from '@/components/SSBrantaPayee'
 import SSButton from '@/components/SSButton'
@@ -36,11 +35,13 @@ import { useArkBoardFundingIntent } from '@/hooks/useArkBoardFundingIntent'
 import useGetAccountWallet from '@/hooks/useGetAccountWallet'
 import { useNostrShareTransaction } from '@/hooks/useNostrShareTransaction'
 import { useNow } from '@/hooks/useNow'
+import { useStateMachine } from '@/hooks/useStateMachine'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn as _tn } from '@/locales'
 import { cosignArkBoardFunding } from '@/services/arkBoardFunding'
+import { recordSentTransaction } from '@/services/sentTransaction'
 import { useAccountsStore } from '@/store/accounts'
 import { useArkStore } from '@/store/ark'
 import { useBlockchainStore } from '@/store/blockchain'
@@ -50,15 +51,19 @@ import {
 } from '@/store/payjoinSessions'
 import { useSettingsStore } from '@/store/settings'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
-import { type Output } from '@/types/models/Output'
-import { type Transaction } from '@/types/models/Transaction'
-import { type Utxo } from '@/types/models/Utxo'
-import { type AccountSearchParams } from '@/types/navigation/searchParams'
-import { type PayjoinSession } from '@/types/payjoin'
-import { type Network as AppNetwork } from '@/types/settings/blockchain'
-import { isArkBoardPayjoinSend } from '@/utils/arkBoardDeposit'
+import type { Output } from '@/types/models/Output'
+import type { Transaction } from '@/types/models/Transaction'
+import type { Utxo } from '@/types/models/Utxo'
+import type { AccountSearchParams } from '@/types/navigation/searchParams'
+import type { PayjoinSession } from '@/types/payjoin'
+import type { Network as AppNetwork } from '@/types/settings/blockchain'
+import {
+  isArkBoardPayjoinSend,
+  txidFromSignedDraft
+} from '@/utils/arkBoardDeposit'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import { payeesFromOutputs } from '@/utils/brantaPayee'
+import { BROADCAST_IDLE, transitionBroadcast } from '@/utils/broadcastMachine'
 import { formatPayjoinExpiringLabel } from '@/utils/payjoinExpiry'
 import {
   compactError,
@@ -66,6 +71,7 @@ import {
   payjoinLog,
   payjoinWarn
 } from '@/utils/payjoinLog'
+import { isPayjoinTerminal } from '@/utils/payjoinSessionStatus'
 import { preparePayjoinPsbtForWalletSign } from '@/utils/payjoinSign'
 import { shouldSuppressPayjoinTransactionChart } from '@/utils/payjoinSignPreview'
 import {
@@ -240,7 +246,8 @@ export default function SignTransaction() {
     outputs,
     broadcasted,
     setBroadcasted,
-    payjoinUri
+    payjoinUri,
+    clearTransaction
   ] = useTransactionBuilderStore(
     useShallow((state) => [
       state.psbt,
@@ -252,7 +259,8 @@ export default function SignTransaction() {
       state.outputs,
       state.broadcasted,
       state.setBroadcasted,
-      state.payjoinUri
+      state.payjoinUri,
+      state.clearTransaction
     ])
   )
   const payjoinEnabled = useSettingsStore((s) => s.payjoinEnabled)
@@ -304,7 +312,11 @@ export default function SignTransaction() {
   const currentConfig = configs[accountNetwork]
 
   const [signed, setSigned] = useState(false)
-  const [broadcasting, setBroadcasting] = useState(false)
+  const { state: broadcastState, send: sendBroadcastEvent } = useStateMachine(
+    transitionBroadcast,
+    BROADCAST_IDLE
+  )
+  const broadcasting = broadcastState.status === 'broadcasting'
   const [rawTx, setRawTx] = useState('')
 
   const trimmedRawTx = rawTx.trim()
@@ -355,7 +367,7 @@ export default function SignTransaction() {
   // bytes first, same ground-truth rule as the chart model.
   const displayTxid = (() => {
     if (!psbt) {
-      return ''
+      return txidFromSignedDraft(signedPsbtBase64, signedTx) ?? ''
     }
     const base64 = typeof psbt.toBase64 === 'function' ? psbt.toBase64() : ''
     return (
@@ -394,33 +406,11 @@ export default function SignTransaction() {
       throw new Error('Invalid signedTx: too short to be a valid transaction')
     }
 
-    if (currentConfig.server.backend === 'electrum') {
-      const electrumClient = await ElectrumClient.initClientFromUrl(
-        currentConfig.server.url,
-        accountNetwork
-      )
-      await electrumClient.broadcastTransactionHex(signedTx)
-      electrumClient.close()
-      return true
-    }
-
-    if (currentConfig.server.backend === 'esplora') {
-      const esploraClient = new Esplora(currentConfig.server.url)
-      await esploraClient.broadcastTransaction(signedTx)
-      return true
-    }
-
-    if (currentConfig.server.backend === 'rpc') {
-      const rpc = new BitcoinRpc(
-        currentConfig.server.url,
-        currentConfig.server.rpcCredentials?.username ?? '',
-        currentConfig.server.rpcCredentials?.password ?? ''
-      )
-      await rpc.sendRawTransaction(signedTx)
-      return true
-    }
-
-    throw new Error(`Unsupported backend: ${currentConfig.server.backend}`)
+    await broadcastRawTransaction(
+      signedTx,
+      currentConfig.server,
+      accountNetwork
+    )
   }
 
   async function cosignArkBoardBeforeBroadcast() {
@@ -455,14 +445,32 @@ export default function SignTransaction() {
 
     setBroadcasted(true)
     if (id) {
+      // Only a negotiation still running for this send ends with it; sessions
+      // that already fell back, expired or failed keep their own outcome.
       const store = usePayjoinSessionsStore.getState()
       for (const session of store.sessions) {
-        if (session.accountId !== id || session.role !== 'sender') {
+        if (
+          session.accountId !== id ||
+          session.role !== 'sender' ||
+          isPayjoinTerminal(session.status)
+        ) {
           continue
         }
         store.updateSessionStatus(session.id, 'completed')
       }
     }
+    // The hex is what went out: a final transaction imported over an older
+    // combined PSBT can carry another txid when an input is not segwit.
+    const sentTxid = txidFromSignedDraft(undefined, signedTx) ?? displayTxid
+    if (id && sentTxid) {
+      recordSentTransaction(id, sentTxid)
+    }
+    navigateAfterBroadcast(sentTxid)
+    // The next send on this account must start from an empty builder.
+    clearTransaction()
+  }
+
+  function navigateAfterBroadcast(sentTxid: string) {
     const builder = useTransactionBuilderStore.getState()
     if (isArkBoardPayjoinSend(builder.outputs, builder.payjoinUri)) {
       const arkAccountId = useArkStore
@@ -477,32 +485,49 @@ export default function SignTransaction() {
     if (isArkBoardFunding) {
       toast.success(t('ark.board.fundingBroadcasted'))
     }
-    router.navigate(
-      `/signer/bitcoin/account/${id}/signAndSend/transactionConfirmation`
-    )
+    router.navigate({
+      params: {
+        arkAccountId: arkBoardIntent?.arkAccountId,
+        id,
+        txid: sentTxid
+      },
+      pathname:
+        '/signer/bitcoin/account/[id]/signAndSend/transactionConfirmation'
+    })
   }
 
+  // Back from the confirmation, or a stale link, finds the builder empty:
+  // that send is over, so return to the account.
+  function leaveEmptySendFlow() {
+    if (!account) {
+      return
+    }
+    router.dismissTo(`/signer/bitcoin/account/${account.id}`)
+  }
+
+  function failBroadcast(error: unknown) {
+    sendBroadcastEvent({ type: 'failed' })
+    toast.error(broadcastFailureUserMessage(error))
+  }
+
+  // The machine takes the start synchronously, so a second tap in the same
+  // frame is refused before it can send the transaction again.
   async function handleBroadcastTransaction() {
-    if (broadcasting) {
-      toast.info('Please wait while the transaction is being broadcast.')
-      return
-    }
-
     if (broadcasted) {
-      toast.error(
-        'This transaction has already been broadcasted to the network'
-      )
+      toast.error(t('sign.broadcast.alreadyBroadcast'))
       return
     }
-
-    setBroadcasting(true)
+    if (!sendBroadcastEvent({ type: 'start' })) {
+      toast.info(t('sign.broadcast.inProgress'))
+      return
+    }
 
     try {
       await broadcastAndNavigate()
+      sendBroadcastEvent({ type: 'succeeded' })
     } catch (error) {
-      toast.error(broadcastFailureUserMessage(error))
+      failBroadcast(error)
     }
-    setBroadcasting(false)
   }
 
   function handleShareWithNostrGroup() {
@@ -793,9 +818,12 @@ export default function SignTransaction() {
       }
       return
     }
+    if (!psbt) {
+      leaveEmptySendFlow()
+      return
+    }
     if (
       !wallet ||
-      !psbt ||
       !account ||
       !id ||
       signed ||
@@ -883,8 +911,16 @@ export default function SignTransaction() {
     waiting: waitingForReceiver
   })
 
-  if (!account || !psbt) {
+  if (!account) {
     return <Redirect href="/" />
+  }
+
+  // A signed draft restored after a restart has no psbt until the focus
+  // effect rebuilds it, and a finalized transaction hex may have none at all.
+  // With neither, the focus effect leaves, or the confirmation is opening
+  // after the broadcast cleared the builder.
+  if (!psbt && !signedTx) {
+    return null
   }
 
   return (

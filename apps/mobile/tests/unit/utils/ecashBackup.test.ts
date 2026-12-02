@@ -1,9 +1,10 @@
-import { type EcashMint, type EcashProof } from '@/types/models/Ecash'
+import type { EcashMint, EcashProof } from '@/types/models/Ecash'
 import {
   buildEcashBackupPayload,
   collectMintUrlsForRestore,
   EcashBackupValidationError,
   normalizeRestoredProofs,
+  parseEcashBackupJson,
   parseEcashBackupPayload
 } from '@/utils/ecashBackup'
 
@@ -43,6 +44,35 @@ describe('ecash backup', () => {
     ])
     expect(payload.proofs?.[0].mintUrl).toBe('https://a.example')
     expect(payload.proofs?.[1].mintUrl).toBe('https://b.example')
+  })
+
+  it('exports proofs reserved by a pending payment', () => {
+    const reserved = proof('reserved', 'https://a.example')
+    const payload = buildEcashBackupPayload({
+      includeMintInformation: false,
+      includeTokenProofs: true,
+      includeTransactionHistory: false,
+      mints: [mint('https://a.example')],
+      proofs: [proof('s1', 'https://a.example')],
+      transactions: [
+        {
+          amount: 1,
+          id: 'melt-1',
+          mintUrl: 'https://a.example',
+          quoteId: 'quote-1',
+          reservedProofs: [reserved],
+          status: 'pending',
+          timestamp: '2026-01-01T00:00:00.000Z',
+          type: 'melt'
+        }
+      ]
+    })
+
+    expect(payload.proofs?.map(({ secret }) => secret)).toStrictEqual([
+      's1',
+      'reserved'
+    ])
+    expect(payload.totalBalance).toBe(2)
   })
 
   it('collects mint urls from mints, proofs, and an extra url', () => {
@@ -111,6 +141,22 @@ describe('ecash backup', () => {
         proofs: [proof('s1', 'https://a.example')]
       })
     ).toThrow(EcashBackupValidationError)
+  })
+
+  it('parses a backup from its JSON text', () => {
+    const parsed = parseEcashBackupJson(
+      JSON.stringify({
+        mints: [mint('https://a.example')],
+        proofs: [proof('s1', 'https://a.example')]
+      })
+    )
+    expect(parsed.proofs.map(({ secret }) => secret)).toStrictEqual(['s1'])
+  })
+
+  it('treats text that is not JSON as an invalid backup', () => {
+    expect(() => parseEcashBackupJson('abc')).toThrow(
+      new EcashBackupValidationError('invalid')
+    )
   })
 
   it('parses a valid backup payload', () => {

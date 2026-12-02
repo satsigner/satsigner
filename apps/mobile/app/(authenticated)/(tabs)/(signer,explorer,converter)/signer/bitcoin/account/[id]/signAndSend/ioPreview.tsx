@@ -2,12 +2,7 @@ import type BottomSheet from '@gorhom/bottom-sheet'
 import { useQuery } from '@tanstack/react-query'
 import * as Clipboard from 'expo-clipboard'
 import { LinearGradient } from 'expo-linear-gradient'
-import {
-  Stack,
-  useFocusEffect,
-  useLocalSearchParams,
-  useRouter
-} from 'expo-router'
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 import { useIsFocused } from 'expo-router/react-navigation'
 import {
   useCallback,
@@ -17,7 +12,8 @@ import {
   useRef,
   useState
 } from 'react'
-import { type LayoutChangeEvent, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import type { LayoutChangeEvent, TextInputInstance } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
@@ -34,9 +30,8 @@ import SSCameraModal from '@/components/SSCameraModal'
 import SSCurrentTransactionChart from '@/components/SSCurrentTransactionChart'
 import SSDustWarningBanner from '@/components/SSDustWarningBanner'
 import SSFeeInput from '@/components/SSFeeInput'
-import SSFeeRateChart, {
-  type SSFeeRateChartProps
-} from '@/components/SSFeeRateChart'
+import SSFeeRateChart from '@/components/SSFeeRateChart'
+import type { SSFeeRateChartProps } from '@/components/SSFeeRateChart'
 import SSFeeReplacementFlags from '@/components/SSFeeReplacementFlags'
 import SSModal from '@/components/SSModal'
 import SSMultipleSankeyDiagram from '@/components/SSMultipleSankeyDiagram'
@@ -72,27 +67,26 @@ import { useSettingsStore } from '@/store/settings'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import { Colors, Layout, Typography } from '@/styles'
 import { warning } from '@/styles/colors'
-import {
-  type AutoSelectUtxosAlgorithm,
-  type LoadingAutoSelectUtxosAlgorithm
+import type {
+  AutoSelectUtxosAlgorithm,
+  LoadingAutoSelectUtxosAlgorithm
 } from '@/types/models/AutoSelectUtxos'
-import { type MempoolStatistics } from '@/types/models/Blockchain'
-import { type Utxo } from '@/types/models/Utxo'
-import { type IoPreviewSearchParams } from '@/types/navigation/searchParams'
+import type { MempoolStatistics } from '@/types/models/Blockchain'
+import type { Utxo } from '@/types/models/Utxo'
+import type { IoPreviewSearchParams } from '@/types/navigation/searchParams'
 import { checkWalletNeedsSync } from '@/utils/account'
 import {
   autoSelectUtxosDescriptionKey,
   autoSelectUtxosTitleKey,
   bitcoinAmountBtcToSats,
+  rememberUserSelection,
   resolveUriAutoSelectAlgorithm,
   shouldAutoSelectUtxosFromBitcoinUri,
   shouldAutoSelectUtxosFromParsedAmount
 } from '@/utils/autoSelectUtxos'
 import { parseBitcoinPaymentUri } from '@/utils/bip321'
-import {
-  detectContentByContext,
-  type DetectedContent
-} from '@/utils/contentDetector'
+import { detectContentByContext } from '@/utils/contentDetector'
+import type { DetectedContent } from '@/utils/contentDetector'
 import { processContentForOutput } from '@/utils/contentProcessor'
 import { spendsUnconfirmedParent } from '@/utils/feeReplacement'
 import {
@@ -106,10 +100,10 @@ import { satsToFiat } from '@/utils/fiat'
 import { formatNumber, formatTxId } from '@/utils/format'
 import {
   ensureBitcoinPrefix,
-  type ParsedUriParams,
   parseUriParameters,
   stripBitcoinPrefix
 } from '@/utils/parse'
+import type { ParsedUriParams } from '@/utils/parse'
 import { hasPayjoinParam } from '@/utils/payjoinUri'
 import {
   buildOutpointLabelsByRef,
@@ -141,7 +135,8 @@ import {
   getUtxoOutpoint,
   selectEfficientUtxos,
   selectStonewallUtxos,
-  splitStonewallOutputValues
+  splitStonewallOutputValues,
+  sumUtxoValues
 } from '@/utils/utxo'
 import { applyUtxoDenylist } from '@/utils/utxoList'
 
@@ -375,6 +370,14 @@ export default function IOPreview() {
 
     let selectionSucceeded = true
 
+    setPreviousUserSelectedUtxos(
+      rememberUserSelection(
+        selectedAutoSelectUtxos,
+        getInputs(),
+        previousUserSelectedUtxos
+      )
+    )
+
     switch (type) {
       case 'user': {
         if (previousUserSelectedUtxos) {
@@ -395,15 +398,12 @@ export default function IOPreview() {
           break
         }
 
-        setPreviousUserSelectedUtxos(getInputs())
         selectionSucceeded = applyStonewallSelection(new Set())
 
         break
       }
       case 'efficiency': {
         setLoadingOptimizeAlgorithm('efficiency')
-
-        setPreviousUserSelectedUtxos(getInputs())
 
         const selectableUtxos = applyUtxoDenylist(
           account.utxos,
@@ -472,6 +472,7 @@ export default function IOPreview() {
     })
 
   const optionsBottomSheetRef = useRef<BottomSheet>(null)
+  const outputLabelInputRef = useRef<TextInputInstance>(null)
   const changeFeeBottomSheetRef = useRef<BottomSheet>(null)
   const payjoinDataBottomSheetRef = useRef<BottomSheet>(null)
   const { payjoinExpiryLabel, payjoinInvoice } = usePayjoinInvoice()
@@ -488,14 +489,11 @@ export default function IOPreview() {
     toast.success(t('common.copiedToClipboard'))
   }
 
-  const utxosValue = (utxos: Utxo[]): number =>
-    utxos.reduce((acc, utxo) => acc + utxo.value, 0)
-
   const utxosTotalValue = useMemo(
-    () => utxosValue(account.utxos),
+    () => sumUtxoValues(account.utxos),
     [account.utxos]
   )
-  const utxosSelectedValue = utxosValue([...inputs.values()])
+  const utxosSelectedValue = sumUtxoValues([...inputs.values()])
 
   const baseTransactionSize = useMemo(() => {
     const { size, vsize } = estimateTransactionSize(
@@ -1272,11 +1270,6 @@ export default function IOPreview() {
         position: 'relative'
       }}
     >
-      <Stack.Screen
-        options={{
-          headerTitle: () => <SSText uppercase>{account.name}</SSText>
-        }}
-      />
       {inputs.size > 0 && (
         <View
           style={{
@@ -1330,14 +1323,18 @@ export default function IOPreview() {
           style={{
             paddingHorizontal: Layout.mainContainer.paddingHorizontal,
             paddingTop: Layout.vStack.gap.sm,
-            pointerEvents: 'none',
+            pointerEvents: 'box-none',
             width: '100%'
           }}
           onLayout={handleTopLayout}
           locations={[0.19, 0.566, 0.77, 1]}
           colors={['#0A0A0AFF', '#0A0A0A85', '#0A0A0A68', '#0A0A0A00']}
         >
-          <SSVStack gap="xs" itemsCenter style={{ flex: 1 }}>
+          <SSVStack
+            gap="xs"
+            itemsCenter
+            style={{ flex: 1, pointerEvents: 'box-none' }}
+          >
             <SSBlockFeePriceRow
               blockHeight={blockHeight}
               btcPrice={btcPrice}
@@ -1349,7 +1346,11 @@ export default function IOPreview() {
 
             <SSHStack
               gap="sm"
-              style={{ alignItems: 'center', flexWrap: 'wrap' }}
+              style={{
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                pointerEvents: 'none'
+              }}
             >
               <SSHStack gap="xxs">
                 <SSText size="xxs" style={{ color: Colors.gray[75] }}>
@@ -1397,6 +1398,7 @@ export default function IOPreview() {
             {isUnderfunded ? (
               <SSText
                 size="xxs"
+                pointerEvents="none"
                 style={{
                   color: warning,
                   marginTop: IO_PREVIEW_UNDERFUNDED_WARNING_MARGIN_TOP_PX
@@ -1405,7 +1407,7 @@ export default function IOPreview() {
                 {t('transaction.error.insufficientInputs')}
               </SSText>
             ) : null}
-            <SSVStack gap="xxs" itemsCenter>
+            <SSVStack gap="xxs" itemsCenter style={{ pointerEvents: 'none' }}>
               <SSHStack gap="xs" style={{ alignItems: 'baseline' }}>
                 <SSText
                   size="5xl"
@@ -1677,6 +1679,9 @@ export default function IOPreview() {
                     align="left"
                     multiline
                     numberOfLines={4}
+                    submitBehavior="submit"
+                    returnKeyType="next"
+                    onSubmitEditing={() => outputLabelInputRef.current?.focus()}
                     editable={!isEditingStonewallManagedOutput && !savingOutput}
                     style={{
                       fontFamily: Typography.geistMonoRegular,
@@ -1686,7 +1691,8 @@ export default function IOPreview() {
                       paddingTop: 12,
                       textAlignVertical: 'top'
                     }}
-                    onChangeText={(text) => {
+                    onChangeText={(input) => {
+                      const text = input.replaceAll(/[\r\n]/g, '')
                       if (addingOutputRef.current) {
                         return
                       }
@@ -1740,6 +1746,7 @@ export default function IOPreview() {
                   />
                 ) : null}
                 <SSTextInput
+                  ref={outputLabelInputRef}
                   testID="send-output-label"
                   multiline
                   numberOfLines={4}

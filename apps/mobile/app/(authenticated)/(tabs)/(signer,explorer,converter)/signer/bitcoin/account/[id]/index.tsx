@@ -7,15 +7,8 @@ import {
   useRouter
 } from 'expo-router'
 import { useFocusEffect } from 'expo-router/react-navigation'
-import {
-  type Dispatch,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState
-} from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { Dispatch, ReactNode } from 'react'
 import {
   RefreshControl,
   ScrollView,
@@ -29,7 +22,8 @@ import Animated, {
   useSharedValue,
   withTiming
 } from 'react-native-reanimated'
-import { type SceneRendererProps, TabView } from 'react-native-tab-view'
+import { TabView } from 'react-native-tab-view'
+import type { SceneRendererProps } from 'react-native-tab-view'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -75,6 +69,8 @@ import SSPressable from '@/components/SSPressable'
 import SSSeparator from '@/components/SSSeparator'
 import SSSortDirectionToggle from '@/components/SSSortDirectionToggle'
 import SSStyledSatText from '@/components/SSStyledSatText'
+import SSSyncDetailsModal from '@/components/SSSyncDetailsModal'
+import SSSyncTicker from '@/components/SSSyncTicker'
 import SSText from '@/components/SSText'
 import SSTransactionCard from '@/components/SSTransactionCard'
 import SSUtxoCard from '@/components/SSUtxoCard'
@@ -84,13 +80,16 @@ import {
   HEADER_CHROME_EDGE_NUDGE,
   HEADER_CHROME_HIT_BOX
 } from '@/constants/headerChrome'
+import { PRIVACY_MASK } from '@/constants/privacy'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useBitcoinContentHandler } from '@/hooks/useBitcoinContentHandler'
 import { useContentHandler } from '@/hooks/useContentHandler'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import { useFiatData } from '@/hooks/useFiatData'
 import useGetAccountAddress from '@/hooks/useGetAccountAddress'
-import useGetAccountWallet from '@/hooks/useGetAccountWallet'
+import useGetAccountWallet, {
+  useAccountWalletReload
+} from '@/hooks/useGetAccountWallet'
 import { useNetworkInfo } from '@/hooks/useNetworkInfo'
 import { useNow } from '@/hooks/useNow'
 import useSyncAccountWithAddress from '@/hooks/useSyncAccountWithAddress'
@@ -107,18 +106,25 @@ import { usePriceStore } from '@/store/price'
 import { useSettingsStore } from '@/store/settings'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import { useUtxoListControlsStore } from '@/store/utxoListControls'
-import { Colors, Sizes } from '@/styles'
-import { type Direction } from '@/types/logic/sort'
-import { type Account } from '@/types/models/Account'
-import { type Address } from '@/types/models/Address'
-import { type Utxo } from '@/types/models/Utxo'
-import { type AccountSearchParams } from '@/types/navigation/searchParams'
-import { type PayjoinSession } from '@/types/payjoin'
+import { Colors, Sizes, Typography } from '@/styles'
+import type { Direction } from '@/types/logic/sort'
+import type { Account } from '@/types/models/Account'
+import type { Address } from '@/types/models/Address'
+import type { Utxo } from '@/types/models/Utxo'
+import type { AccountSearchParams } from '@/types/navigation/searchParams'
+import type { PayjoinSession } from '@/types/payjoin'
 import { getAccountTotalBalance, isAutoSyncDue } from '@/utils/account'
 import { isTransactionHistoryLoading } from '@/utils/accountSync'
+import { getAutomaticTagsByTxid } from '@/utils/automaticTags'
 import { appNetworkToBdkNetwork } from '@/utils/bitcoin'
 import { formatRelativeTime } from '@/utils/date'
-import { getDraftIoCounts } from '@/utils/draftSelection'
+import {
+  getDraftIoCounts,
+  getDraftLabel,
+  getDraftPaymentAmount,
+  getDraftResumeStep
+} from '@/utils/draftSelection'
+import type { DraftResumeStep } from '@/utils/draftSelection'
 import { toggleUtxoExcluded } from '@/utils/excludeUtxo'
 import { satsToFiat } from '@/utils/fiat'
 import {
@@ -128,32 +134,32 @@ import {
   formatNumber
 } from '@/utils/format'
 import { nostrSyncService } from '@/utils/nostrSyncService'
-import { parseAccountAddressesDetails } from '@/utils/parse'
+import { parseAccountAddressesDetails, parseLabel } from '@/utils/parse'
 import { formatPayjoinExpiringLabel } from '@/utils/payjoinExpiry'
 import { isPayjoinSuccess } from '@/utils/payjoinSessionStatus'
 import { parsePayjoinUri } from '@/utils/payjoinUri'
 import {
   createScanThroughputTracker,
   formatBlocksPerSec,
-  formatScanDuration,
-  type ScanThroughput
+  formatScanDuration
 } from '@/utils/scanThroughput'
-import {
-  sortAddressesByIndex,
-  sortTransactions,
-  type TransactionSortField
-} from '@/utils/sort'
+import type { ScanThroughput } from '@/utils/scanThroughput'
+import { sortAddressesByIndex, sortTransactions } from '@/utils/sort'
+import type { TransactionSortField } from '@/utils/sort'
+import { syncTickerLabels } from '@/utils/syncLabels'
 import { getUtxoOutpoint } from '@/utils/utxo'
 import {
   DEFAULT_UTXO_LIST_FILTER,
   isUtxoExcluded,
-  prepareUtxoList,
-  type UtxoKeychainFilter,
-  type UtxoLabelFilter,
-  type UtxoListFilter,
-  type UtxoScriptFilter,
-  type UtxoSortField,
-  type UtxoTagFilter
+  prepareUtxoList
+} from '@/utils/utxoList'
+import type {
+  UtxoKeychainFilter,
+  UtxoLabelFilter,
+  UtxoListFilter,
+  UtxoScriptFilter,
+  UtxoSortField,
+  UtxoTagFilter
 } from '@/utils/utxoList'
 import {
   groupDisplayTitle,
@@ -167,6 +173,10 @@ import {
 
 // Render further beyond the viewport so fast scrolls hit fewer blank cells.
 const TX_LIST_DRAW_DISTANCE = 500
+
+// FlashList 2 keeps the first visible row anchored by default, so inserting
+// group headers above the first UTXO would scroll its header out of view.
+const UTXO_LIST_VISIBLE_CONTENT_POSITION = { disabled: true }
 
 const ACTIVE_PAYJOIN_STATUSES = new Set([
   'ready',
@@ -312,7 +322,7 @@ function PayjoinSessionCard({
               weight="light"
               style={{
                 color: Colors.gray[400],
-                letterSpacing: -0.5,
+                letterSpacing: Typography.amountLetterSpacing.header,
                 lineHeight: Sizes.text.fontSize['4xl']
               }}
             >
@@ -363,10 +373,16 @@ function PayjoinSessionCard({
   )
 }
 
+const DRAFT_RESUME_SCREEN: Record<DraftResumeStep, string> = {
+  io: 'ioPreview',
+  preview: 'previewTransaction',
+  sign: 'signTransaction'
+}
+
 function DraftTransactionCard({ accountId }: { accountId: string }) {
   const router = useRouter()
-  const [drafts, clearTransaction] = useTransactionBuilderStore(
-    useShallow((state) => [state.drafts, state.clearTransaction])
+  const [drafts, discardDraft] = useTransactionBuilderStore(
+    useShallow((state) => [state.drafts, state.discardDraft])
   )
   const [btcPrice, fiatCurrency] = usePriceStore(
     useShallow((state) => [state.btcPrice, state.fiatCurrency])
@@ -377,9 +393,9 @@ function DraftTransactionCard({ accountId }: { accountId: string }) {
   const draft = drafts[accountId]
   const readyToBroadcast = !!draft?.signedTx
   const { inputCount, outputCount } = getDraftIoCounts(draft)
-  const outputs = draft?.outputs ?? []
   const fee = draft?.fee ?? 0
-  const totalOut = outputs.reduce((sum, o) => sum + o.amount, 0)
+  const { label } = parseLabel(getDraftLabel(draft))
+  const totalOut = getDraftPaymentAmount(draft)
   const inputLabel =
     inputCount === 1
       ? t('transaction.input.singular')
@@ -397,9 +413,7 @@ function DraftTransactionCard({ accountId }: { accountId: string }) {
     <SSPressable
       onPress={() =>
         router.navigate(
-          readyToBroadcast
-            ? `/signer/bitcoin/account/${accountId}/signAndSend/signTransaction`
-            : `/signer/bitcoin/account/${accountId}/signAndSend/ioPreview`
+          `/signer/bitcoin/account/${accountId}/signAndSend/${DRAFT_RESUME_SCREEN[getDraftResumeStep(draft)]}`
         )
       }
       activeOpacity={0.7}
@@ -431,7 +445,7 @@ function DraftTransactionCard({ accountId }: { accountId: string }) {
               weight="light"
               style={{
                 color: Colors.gray[400],
-                letterSpacing: -0.5,
+                letterSpacing: Typography.amountLetterSpacing.header,
                 lineHeight: Sizes.text.fontSize['4xl']
               }}
             >
@@ -456,6 +470,13 @@ function DraftTransactionCard({ accountId }: { accountId: string }) {
             </SSHStack>
           ) : null}
         </SSVStack>
+        <SSText
+          size="xs"
+          numberOfLines={1}
+          style={[{ marginTop: 4 }, !label && { color: Colors.gray[500] }]}
+        >
+          {label || t('transaction.noLabel').toUpperCase()}
+        </SSText>
         <SSHStack justifyBetween style={{ marginTop: 2 }}>
           <SSText size="xs" color="muted">
             {inputCount} {inputLabel}
@@ -465,7 +486,7 @@ function DraftTransactionCard({ accountId }: { accountId: string }) {
           <SSPressable
             onPress={(e) => {
               e.stopPropagation()
-              clearTransaction()
+              discardDraft(accountId)
             }}
             hitSlop={{ bottom: 8, left: 8, right: 8, top: 8 }}
           >
@@ -495,16 +516,29 @@ type TotalTransactionsProps = {
   scanFromTimeSec?: number
 }
 
-function syncProgressLabel(tasksDone?: number, totalTasks?: number): string {
-  if (tasksDone === undefined || totalTasks === undefined || totalTasks === 0) {
-    return t('account.syncing')
+type ActivityToolbarLabelsParams = {
+  lastSyncedAt: Account['lastSyncedAt']
+  nowMs: number
+  syncProgress: Account['syncProgress']
+  syncStatus?: Account['syncStatus']
+}
+
+function activityToolbarLabels({
+  lastSyncedAt,
+  nowMs,
+  syncProgress,
+  syncStatus
+}: ActivityToolbarLabelsParams): string[] {
+  if (syncStatus === 'syncing') {
+    return syncTickerLabels(syncProgress ?? {})
   }
-  const pct = Math.min(100, Math.round((tasksDone / totalTasks) * 100))
-  return t('account.syncProgressBlocks', {
-    current: tasksDone.toLocaleString(),
-    pct,
-    tip: totalTasks.toLocaleString()
-  })
+  if (syncStatus === 'queued') {
+    return [t('account.sync.status.queued')]
+  }
+  if (syncStatus === 'timeout') {
+    return [t('account.sync.status.timeout')]
+  }
+  return [lastSyncedLabel(lastSyncedAt, nowMs)]
 }
 
 /** Toolbar title when idle — replaces static "Account activity". */
@@ -513,7 +547,7 @@ function lastSyncedLabel(
   nowMs: number
 ): string {
   if (!lastSyncedAt) {
-    return t('account.sync.status.unsynced')
+    return t('account.neverSynced')
   }
   const syncedMs =
     lastSyncedAt instanceof Date
@@ -531,25 +565,58 @@ function lastSyncedLabel(
 
 function AccountActivityToolbar({
   isSyncing,
-  title,
+  labels,
+  lastSyncedAt,
+  nowMs,
+  onCheckAll,
+  onDeepRescan,
   leftActions,
   rightActions
 }: {
   isSyncing: boolean
-  title: string
+  labels: string[]
+  lastSyncedAt: Account['lastSyncedAt']
+  nowMs: number
+  onCheckAll: () => Promise<void>
+  onDeepRescan: () => Promise<void>
   leftActions: ReactNode
   rightActions: ReactNode
 }) {
+  const [detailsVisible, setDetailsVisible] = useState(false)
+
+  function handleCheckAll() {
+    setDetailsVisible(false)
+    void onCheckAll()
+  }
+
+  function handleDeepRescan() {
+    setDetailsVisible(false)
+    void onDeepRescan()
+  }
+
   return (
     <SSHStack justifyBetween style={styles.activityToolbar}>
       {leftActions}
-      <SSHStack gap="xs" style={styles.activityToolbarCenter}>
-        {isSyncing ? <SSLoader size={14} /> : null}
-        <SSText color="muted" size="xs" center numberOfLines={1}>
-          {title}
-        </SSText>
-      </SSHStack>
+      <SSPressable
+        accessibilityLabel={labels.join(', ')}
+        accessibilityRole="button"
+        onPress={() => setDetailsVisible(true)}
+        style={styles.activityToolbarCenter}
+      >
+        <SSHStack gap="xs">
+          {isSyncing ? <SSLoader size={14} /> : null}
+          <SSSyncTicker labels={labels} />
+        </SSHStack>
+      </SSPressable>
       {rightActions}
+      <SSSyncDetailsModal
+        visible={detailsVisible}
+        isSyncing={isSyncing}
+        lastSyncedLabel={lastSyncedLabel(lastSyncedAt, nowMs)}
+        onCheckAll={handleCheckAll}
+        onDeepRescan={handleDeepRescan}
+        onClose={() => setDetailsVisible(false)}
+      />
     </SSHStack>
   )
 }
@@ -688,6 +755,7 @@ function TotalTransactions({
   scanFromTimeSec
 }: TotalTransactionsProps) {
   const display = useDisplayPreferences()
+  const automaticTagsByTxid = getAutomaticTagsByTxid(account)
   const { width } = useWindowDimensions()
   const horizontalPaddingPx = width * 0.06
   const [sortField, setSortField] = useState<TransactionSortField>('date')
@@ -782,9 +850,12 @@ function TotalTransactions({
 
   const [showHistoryChart, setShowHistoryChart] = useState<boolean>(false)
   const isSyncing = syncStatus === 'syncing'
-  const activityTitle = isSyncing
-    ? syncProgressLabel(tasksDone, totalTasks)
-    : lastSyncedLabel(account.lastSyncedAt, nowMs)
+  const activityLabels = activityToolbarLabels({
+    lastSyncedAt: account.lastSyncedAt,
+    nowMs,
+    syncProgress: account.syncProgress,
+    syncStatus
+  })
   const emptyListLabel = isTransactionHistoryLoading({ refreshing, syncStatus })
     ? t('account.transactions.loading')
     : t('account.transactions.empty')
@@ -793,7 +864,11 @@ function TotalTransactions({
     <View style={{ flex: 1, paddingHorizontal: '6%' }}>
       <AccountActivityToolbar
         isSyncing={isSyncing}
-        title={activityTitle}
+        labels={activityLabels}
+        lastSyncedAt={account.lastSyncedAt}
+        nowMs={nowMs}
+        onCheckAll={handleOnRefresh}
+        onDeepRescan={handleOnForceRescan}
         leftActions={
           <SSHStack>
             <SSIconButton
@@ -820,7 +895,11 @@ function TotalTransactions({
         }
         rightActions={
           <SSHStack>
-            <SSIconButton disabled style={styles.disabledIconButton}>
+            <SSIconButton
+              onPress={() =>
+                router.navigate(`/signer/bitcoin/account/${account.id}/search`)
+              }
+            >
               <SSIconSearch height={18} width={18} />
             </SSIconButton>
             <SSIconButton onPress={() => setShowHistoryChart((prev) => !prev)}>
@@ -924,6 +1003,7 @@ function TotalTransactions({
                   <SSTransactionCard
                     {...display}
                     transaction={item}
+                    automaticTags={automaticTagsByTxid.get(item.id)}
                     expand={expand}
                     walletBalance={balanceByTxId.get(item.id)}
                     blockHeight={blockchainHeight}
@@ -1086,13 +1166,15 @@ function SSAddressList({
   accountId,
   isMultiAddressWatchOnly,
   isLoadingAddresses,
-  onLoadMore
+  onLoadMore,
+  privacyMode
 }: {
   addresses: Address[]
   accountId: string
   isMultiAddressWatchOnly: boolean
   isLoadingAddresses: boolean
   onLoadMore: () => void
+  privacyMode: boolean
 }) {
   return (
     <ScrollView>
@@ -1108,7 +1190,10 @@ function SSAddressList({
                 })
               }
             >
-              <AddressCard address={{ index, ...address }} />
+              <AddressCard
+                address={{ index, ...address }}
+                privacyMode={privacyMode}
+              />
             </SSPressable>
           </SSVStack>
         ))}
@@ -1223,6 +1308,7 @@ function DerivedAddresses({
     useBlockchainStore((state) => state.selectedNetwork)
   )
   const updateAccount = useAccountsStore((state) => state.updateAccount)
+  const privacyMode = useSettingsStore((state) => state.privacyMode)
 
   const [addressPath, setAddressPath] = useState('')
   const [addressCount, setAddressCount] = useState(
@@ -1371,7 +1457,11 @@ function DerivedAddresses({
             { color: item.summary.balance === 0 ? '#333' : '#fff' }
           ]}
         >
-          <SSStyledSatText amount={item.summary.balance} textSize="xs" />
+          {privacyMode ? (
+            PRIVACY_MASK
+          ) : (
+            <SSStyledSatText amount={item.summary.balance} textSize="xs" />
+          )}
         </SSText>
         <SSText
           style={[
@@ -1469,6 +1559,7 @@ function DerivedAddresses({
           isMultiAddressWatchOnly={isMultiAddressWatchOnly}
           isLoadingAddresses={isLoadingAddresses}
           onLoadMore={loadMoreAddresses}
+          privacyMode={privacyMode}
         />
       )}
       {isMultiAddressWatchOnly && (
@@ -1550,9 +1641,12 @@ function SpendableOutputs({
   const excludedOutpoints = account.excludedUtxoOutpoints ?? []
   const excludedCount = excludedOutpoints.length
   const isSyncing = syncStatus === 'syncing'
-  const activityTitle = isSyncing
-    ? syncProgressLabel(tasksDone, totalTasks)
-    : lastSyncedLabel(account.lastSyncedAt, nowMs)
+  const activityLabels = activityToolbarLabels({
+    lastSyncedAt: account.lastSyncedAt,
+    nowMs,
+    syncProgress: account.syncProgress,
+    syncStatus
+  })
 
   const groups = prepareUtxoList({
     excludedOutpoints,
@@ -1618,7 +1712,11 @@ function SpendableOutputs({
     <View style={{ flex: 1, paddingHorizontal: '6%', paddingTop: 0 }}>
       <AccountActivityToolbar
         isSyncing={isSyncing}
-        title={activityTitle}
+        labels={activityLabels}
+        lastSyncedAt={account.lastSyncedAt}
+        nowMs={nowMs}
+        onCheckAll={handleOnRefresh}
+        onDeepRescan={handleOnForceRescan}
         leftActions={
           <SSHStack>
             <SSIconButton
@@ -1710,6 +1808,7 @@ function SpendableOutputs({
           <FlashList
             data={listRows}
             keyExtractor={(item) => item.key}
+            maintainVisibleContentPosition={UTXO_LIST_VISIBLE_CONTENT_POSITION}
             refreshControl={
               <RefreshControl
                 refreshing={refreshing}
@@ -1773,6 +1872,7 @@ function SpendableOutputs({
             canvasSize={{ height: GRAPH_HEIGHT, width: GRAPH_WIDTH }}
             inputs={[]}
             groupMode={groupMode}
+            privacyMode={display.privacyMode}
             onPress={({ txid, vout }: Utxo) =>
               router.navigate(
                 `/signer/bitcoin/account/${account.id}/transaction/${txid}/utxo/${vout}`
@@ -1809,6 +1909,7 @@ function SatsInMempool({
 }) {
   const display = useDisplayPreferences()
   const router = useRouter()
+  const automaticTagsByTxid = getAutomaticTagsByTxid(account)
 
   const mempoolTransactions = useMemo(
     () =>
@@ -1840,6 +1941,7 @@ function SatsInMempool({
             <SSTransactionCard
               {...display}
               transaction={item}
+              automaticTags={automaticTagsByTxid.get(item.id)}
               blockHeight={blockchainHeight}
               expand={false}
               onPress={() =>
@@ -1903,6 +2005,7 @@ export default function AccountView() {
   )
 
   const wallet = useGetAccountWallet(id)
+  const reloadWallet = useAccountWalletReload(id)
   const watchOnlyWalletAddress = useGetAccountAddress(id)
 
   const isMultiAddressWatchOnly = useMemo(
@@ -1931,7 +2034,7 @@ export default function AccountView() {
         state.configs[state.selectedNetwork].config.timeDiffBeforeAutoSync
       ])
     )
-  const { syncAccountWithWallet, prioritizeSync } = useSyncAccountWithWallet()
+  const { syncAccountWithWallet } = useSyncAccountWithWallet()
   const { syncAccountWithAddress } = useSyncAccountWithAddress()
 
   const [refreshing, setRefreshing] = useState(false)
@@ -1953,7 +2056,7 @@ export default function AccountView() {
   }, [])
   const animationValue = useSharedValue(0)
 
-  const [connectionStatus, , isPrivateConnection, connectionParts] =
+  const [connectionStatus, , serverPrivacy, connectionParts] =
     useVerifyConnection()
   const {
     blockHeight: networkBlockHeight,
@@ -2091,11 +2194,8 @@ export default function AccountView() {
       return
     }
     if (!isImportAddress && !wallet) {
+      await reloadWallet()
       return
-    }
-
-    if (!isImportAddress) {
-      prioritizeSync(account.id)
     }
 
     try {
@@ -2336,7 +2436,9 @@ export default function AccountView() {
         >
           <SSVStack gap="none">
             <SSText center size="lg">
-              {formatNumber(account.summary.satsInMempool, 0, false, ',')}
+              {privacyMode
+                ? PRIVACY_MASK
+                : formatNumber(account.summary.satsInMempool, 0, false, ',')}
             </SSText>
             <SSText center color="muted" style={{ lineHeight: 12 }}>
               {t('accounts.satsInMempool')}
@@ -2394,7 +2496,8 @@ export default function AccountView() {
           >
             <SSHStack style={{ gap: 0, justifyContent: 'center' }}>
               <SSConnectionStatusIndicator
-                isPrivateConnection={isPrivateConnection}
+                isOnion={connectionParts.isOnion}
+                privacy={serverPrivacy}
                 status={connectionStatus}
               />
               <SSHStack gap="xs" style={{ alignItems: 'center' }}>
@@ -2445,7 +2548,7 @@ export default function AccountView() {
                     currency={currencyUnit}
                     textSize={balanceTextSize}
                     weight="ultralight"
-                    letterSpacing={-1}
+                    letterSpacing={Typography.amountLetterSpacing.header}
                     unitSize="xl"
                   />
                 </SSHStack>
@@ -2620,9 +2723,6 @@ const styles = StyleSheet.create({
     right: 0,
     top: 0,
     width: 6
-  },
-  disabledIconButton: {
-    opacity: 0.3
   },
   excludeToolbarBadge: {
     alignItems: 'center',

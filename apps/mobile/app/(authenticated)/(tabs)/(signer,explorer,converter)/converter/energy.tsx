@@ -27,15 +27,17 @@ import SSVStack from '@/layouts/SSVStack'
 import { tn as _tn } from '@/locales'
 import { useEnergyStore } from '@/store/energy'
 import { Colors, Typography } from '@/styles'
-import { type BlockTemplateTransaction } from '@/types/models/Rpc'
+import type { BlockTemplateTransaction } from '@/types/models/Rpc'
 import { blocksUntilDifficultyAdjustment } from '@/utils/bitcoin/consensus'
 import {
-  type EnergyBlockchainInfo,
-  type EnergyBlockTemplate,
   formatNetworkHashRate,
   parseBlockchainInfoResponse,
   parseBlockTemplateResponse,
   parseChainInfoResponse
+} from '@/utils/energyRpc'
+import type {
+  EnergyBlockchainInfo,
+  EnergyBlockTemplate
 } from '@/utils/energyRpc'
 
 const tn = _tn('converter.energy')
@@ -346,6 +348,67 @@ function appendTemplateTransaction(
   }
 }
 
+const checkDifficulty = (hash: string, bits: string) => {
+  // For regtest, we use a fixed target of 0x7fffff0000000000000000000000000000000000000000000000000000000000
+  if (bits === '207fffff') {
+    const regtestTarget = Buffer.from(
+      '7fffff0000000000000000000000000000000000000000000000000000000000',
+      'hex'
+    )
+    const hashBytes = Buffer.from(hash, 'hex')
+    // eslint-disable-next-line unicorn/no-array-reverse -- Hermes lacks TypedArray#toReversed
+    const hashLE = Buffer.from(hashBytes).reverse()
+
+    // For regtest, we just need to check if the hash is less than the target
+    const isValid = hashLE.compare(regtestTarget) <= 0
+
+    return isValid
+  }
+
+  // For other networks, calculate target from bits
+  const bitsNum = Number.parseInt(bits, 16)
+  const exponent = bitsNum >>> 24
+  const mantissa = bitsNum & 0xff_ff_ff
+  const target = Buffer.alloc(32, 0)
+  let mantissaBuf = Buffer.alloc(4)
+  mantissaBuf.writeUInt32BE(mantissa, 0)
+  if (exponent <= 3) {
+    mantissaBuf = mantissaBuf.slice(4 - exponent)
+    mantissaBuf.copy(target, 32 - mantissaBuf.length)
+  } else {
+    mantissaBuf.copy(target, 32 - exponent)
+  }
+
+  // Convert hash to little-endian for comparison
+  const hashBytes = Buffer.from(hash, 'hex')
+  // eslint-disable-next-line unicorn/no-array-reverse -- Hermes lacks TypedArray#toReversed
+  const hashLE = Buffer.from(hashBytes).reverse()
+
+  // Compare hash with target
+  const isValid = hashLE.compare(target) <= 0
+
+  return isValid
+}
+
+const validateBlockTemplate = (template: EnergyBlockTemplate) => {
+  if (
+    !template.version ||
+    !template.previousblockhash ||
+    !template.bits ||
+    !template.height
+  ) {
+    throw new Error('Block template missing required fields')
+  }
+
+  if (template.curtime < template.mintime) {
+    throw new Error(
+      `Invalid block time: ${template.curtime} (must be after ${template.mintime})`
+    )
+  }
+
+  return true
+}
+
 export default function Energy() {
   const [
     rpcUrl,
@@ -589,11 +652,18 @@ export default function Energy() {
     }
   }, [isConnected, fetchBlockTemplate])
 
+  // Mining runs on intervals that outlive the screen unless stopped here:
+  // left running it keeps hashing and submitting blocks with no one watching.
   useEffect(
     () => () => {
       if (templateUpdateIntervalRef.current) {
         clearInterval(templateUpdateIntervalRef.current)
         templateUpdateIntervalRef.current = null
+      }
+      isMiningRef.current = false
+      if (miningIntervalRef.current) {
+        clearInterval(miningIntervalRef.current)
+        miningIntervalRef.current = null
       }
     },
     []
@@ -626,67 +696,6 @@ export default function Energy() {
       setBlockchainInfo(null)
     }
     setIsConnecting(false)
-  }
-
-  const checkDifficulty = (hash: string, bits: string) => {
-    // For regtest, we use a fixed target of 0x7fffff0000000000000000000000000000000000000000000000000000000000
-    if (bits === '207fffff') {
-      const regtestTarget = Buffer.from(
-        '7fffff0000000000000000000000000000000000000000000000000000000000',
-        'hex'
-      )
-      const hashBytes = Buffer.from(hash, 'hex')
-      // eslint-disable-next-line unicorn/no-array-reverse -- Hermes lacks TypedArray#toReversed
-      const hashLE = Buffer.from(hashBytes).reverse()
-
-      // For regtest, we just need to check if the hash is less than the target
-      const isValid = hashLE.compare(regtestTarget) <= 0
-
-      return isValid
-    }
-
-    // For other networks, calculate target from bits
-    const bitsNum = Number.parseInt(bits, 16)
-    const exponent = bitsNum >>> 24
-    const mantissa = bitsNum & 0xff_ff_ff
-    const target = Buffer.alloc(32, 0)
-    let mantissaBuf = Buffer.alloc(4)
-    mantissaBuf.writeUInt32BE(mantissa, 0)
-    if (exponent <= 3) {
-      mantissaBuf = mantissaBuf.slice(4 - exponent)
-      mantissaBuf.copy(target, 32 - mantissaBuf.length)
-    } else {
-      mantissaBuf.copy(target, 32 - exponent)
-    }
-
-    // Convert hash to little-endian for comparison
-    const hashBytes = Buffer.from(hash, 'hex')
-    // eslint-disable-next-line unicorn/no-array-reverse -- Hermes lacks TypedArray#toReversed
-    const hashLE = Buffer.from(hashBytes).reverse()
-
-    // Compare hash with target
-    const isValid = hashLE.compare(target) <= 0
-
-    return isValid
-  }
-
-  const validateBlockTemplate = (template: EnergyBlockTemplate) => {
-    if (
-      !template.version ||
-      !template.previousblockhash ||
-      !template.bits ||
-      !template.height
-    ) {
-      throw new Error('Block template missing required fields')
-    }
-
-    if (template.curtime < template.mintime) {
-      throw new Error(
-        `Invalid block time: ${template.curtime} (must be after ${template.mintime})`
-      )
-    }
-
-    return true
   }
 
   const createCoinbaseTransaction = useCallback(
@@ -944,6 +953,13 @@ export default function Energy() {
       return
     }
 
+    // Claimed before the first await, so a second tap cannot start a second
+    // mining interval while the first is still checking the node.
+    if (isMiningRef.current) {
+      return
+    }
+    isMiningRef.current = true
+
     const startMiningOrThrow = async () => {
       const networkResponse = await fetchRpc({
         id: '1',
@@ -1196,6 +1212,9 @@ export default function Energy() {
 
     try {
       await startMiningOrThrow()
+      if (!miningIntervalRef.current) {
+        isMiningRef.current = false
+      }
     } catch (error) {
       isMiningRef.current = false
       setIsMining(false)

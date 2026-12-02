@@ -6,15 +6,13 @@ import {
   PAYJOIN_DEFAULT_COORDINATION_MODE,
   PAYJOIN_SESSION_TTL_MS
 } from '@/constants/payjoin'
-import mmkvStorage from '@/storage/mmkv'
-import { type WordListName, DEFAULT_WORD_LIST } from '@/types/bips/39'
-import { type AutoSelectUtxosAlgorithm } from '@/types/models/AutoSelectUtxos'
-import { type BrantaLookupMode } from '@/types/models/Branta'
-import {
-  type PayjoinCoordinationMode,
-  type PayjoinSettings
-} from '@/types/payjoin'
-import { type CurrencyUnit } from '@/types/ui/displayPreferences'
+import { mmkvStorage } from '@/storage/mmkv'
+import { DEFAULT_WORD_LIST } from '@/types/bips/39'
+import type { WordListName } from '@/types/bips/39'
+import type { AutoSelectUtxosAlgorithm } from '@/types/models/AutoSelectUtxos'
+import type { BrantaLookupMode } from '@/types/models/Branta'
+import type { PayjoinCoordinationMode, PayjoinSettings } from '@/types/payjoin'
+import type { CurrencyUnit } from '@/types/ui/displayPreferences'
 import {
   DEFAULT_BRANTA_LOOKUP_MODE,
   normalizeBrantaLookupMode
@@ -45,6 +43,7 @@ type SettingsState = {
   showWarning: boolean
   skipSeedConfirmation: boolean
   privacyMode: boolean
+  reopenLastScreen: boolean
   /** When true, Payjoin coordination is available at all (master kill switch). */
   payjoinEnabled: boolean
   /** Directory (network) vs Manual (offline out-of-band) coordination. */
@@ -107,6 +106,9 @@ type SettingsAction = {
   setPayjoinSessionTtlMs: (
     payjoinSessionTtlMs: SettingsState['payjoinSessionTtlMs']
   ) => void
+  setReopenLastScreen: (
+    reopenLastScreen: SettingsState['reopenLastScreen']
+  ) => void
   togglePrivacyMode: () => void
 }
 
@@ -155,6 +157,7 @@ const useSettingsStore = create<SettingsState & SettingsAction>()(
       payjoinEnabled: true,
       payjoinSessionTtlMs: PAYJOIN_SESSION_TTL_MS,
       privacyMode: false,
+      reopenLastScreen: true,
       setBrantaClearnetLogoAllowed: (brantaClearnetLogoAllowed) => {
         set({ brantaClearnetLogoAllowed })
       },
@@ -192,7 +195,7 @@ const useSettingsStore = create<SettingsState & SettingsAction>()(
         set({ fetchHistoricalPricesFromNetwork })
       },
       setFiatPriceApiUrl: (fiatPriceApiUrl) => {
-        set({ fiatPriceApiUrl: normalizeFiatPriceApiUrl(fiatPriceApiUrl) })
+        set({ fiatPriceApiUrl })
       },
       setFiatPriceProvider: (fiatPriceProvider) => {
         set({ fiatPriceProvider })
@@ -217,6 +220,9 @@ const useSettingsStore = create<SettingsState & SettingsAction>()(
         set({
           payjoinSessionTtlMs: normalizePayjoinSessionTtlMs(payjoinSessionTtlMs)
         })
+      },
+      setReopenLastScreen: (reopenLastScreen) => {
+        set({ reopenLastScreen })
       },
       setShowWarning: (showWarning) => {
         set({ showWarning })

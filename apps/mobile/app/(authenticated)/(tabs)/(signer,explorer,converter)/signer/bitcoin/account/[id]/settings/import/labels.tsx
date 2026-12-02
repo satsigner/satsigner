@@ -8,10 +8,8 @@ import { useShallow } from 'zustand/react/shallow'
 import { SSIconEyeOn } from '@/components/icons'
 import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
-import SSLabelConflict, {
-  type Conflict,
-  detectConflcits
-} from '@/components/SSLabelConflict'
+import SSLabelConflict, { detectConflcits } from '@/components/SSLabelConflict'
+import type { Conflict } from '@/components/SSLabelConflict'
 import SSModal from '@/components/SSModal'
 import SSText from '@/components/SSText'
 import useNostrSync from '@/hooks/useNostrSync'
@@ -20,8 +18,9 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import { Colors } from '@/styles'
-import { Bip329FileType, bip329FileTypes, Label } from '@/types/bips/329'
-import { type AccountSearchParams } from '@/types/navigation/searchParams'
+import type { Bip329FileType, Label } from '@/types/bips/329'
+import { bip329FileTypes } from '@/types/bips/329'
+import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import { bip329mimes, bip329parser } from '@/utils/bip329'
 import { pickFile } from '@/utils/filesystem'
 
@@ -54,7 +53,12 @@ export default function ImportLabels() {
     setImportCount(importCount)
     setImportCountTotal(labels.length)
     setSuccessMsgVisible(true)
-    sendLabelsToNostr(account)
+    // Publish the account as it is after the import: the render-time copy
+    // still has the old labels, so its backup fingerprint would be unchanged.
+    const importedAccount = useAccountsStore
+      .getState()
+      .accounts.find((stored) => stored.id === accountId)
+    void sendLabelsToNostr(importedAccount)
   }
 
   function tryImportLabels(content: string) {

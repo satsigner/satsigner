@@ -4,8 +4,10 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import { clearNdkRegistry } from '@/api/nostr'
 import { deleteChatMessagesForIdentity } from '@/db/mutations/nostrChat'
 import { clearIdentityCache } from '@/db/nostrCache'
-import mmkvStorage, { clearNostrFollowCache } from '@/storage/mmkv'
-import { type NostrIdentity } from '@/types/models/Nostr'
+import { teardownNip46Identity } from '@/services/nip46Sessions'
+import { clearNostrFollowCache, mmkvStorage } from '@/storage/mmkv'
+import { useNostrChatSettingsStore } from '@/store/nostrChatSettings'
+import type { NostrIdentity } from '@/types/models/Nostr'
 import { getPubKeyHexFromNpub } from '@/utils/nostr'
 import { closeActiveChatPipeline } from '@/utils/nostrChat'
 import {
@@ -114,9 +116,11 @@ const useNostrIdentityStore = create<
       relays: DEFAULT_RELAYS,
 
       removeIdentity: (npub) => {
+        teardownNip46Identity(npub)
         void deleteNostrIdentitySecretSafe(npub)
         closeActiveChatPipeline()
         deleteChatMessagesForIdentity(npub)
+        useNostrChatSettingsStore.getState().removeChatFilter(npub)
         clearNostrFollowCache(npub)
         const hexPubkey = getPubKeyHexFromNpub(npub)
         if (hexPubkey) {

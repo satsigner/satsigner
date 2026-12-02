@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { nip19 } from 'nostr-tools'
 import * as nostrKinds from 'nostr-tools/kinds'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Image,
@@ -12,6 +12,7 @@ import {
   TextInput,
   View
 } from 'react-native'
+import type { LayoutChangeEvent, ScrollViewInstance } from 'react-native'
 import { toast } from 'sonner-native'
 
 import { NostrAPI } from '@/api/nostr'
@@ -31,11 +32,13 @@ import {
   SSNostrFeedNoteRow
 } from '@/components/SSNostrFeedNoteRow'
 import SSNostrNoteActions from '@/components/SSNostrNoteActions'
+import SSNostrNoteReactions from '@/components/SSNostrNoteReactions'
 import SSNostrPollOptions from '@/components/SSNostrPollOptions'
 import SSNostrSourceBanner from '@/components/SSNostrSourceBanner'
 import SSNostrZapSheets from '@/components/SSNostrZapSheets'
 import SSNoteInlineImages from '@/components/SSNoteInlineImages'
 import SSNoteInlineVideos from '@/components/SSNoteInlineVideos'
+import SSPairedTabs from '@/components/SSPairedTabs'
 import SSPressable from '@/components/SSPressable'
 import SSShareableQR from '@/components/SSShareableQR'
 import SSText from '@/components/SSText'
@@ -51,6 +54,7 @@ import {
   useNostrNoteFetch,
   useNostrNoteLookupFetch
 } from '@/hooks/useNostrNoteFetch'
+import { useNostrNoteReactionsFetch } from '@/hooks/useNostrNoteReactionsFetch'
 import { useNostrNoteZapsFetch } from '@/hooks/useNostrNoteZapsFetch'
 import { useNostrPollVote } from '@/hooks/useNostrPollVote'
 import { useNostrProfilesFetch } from '@/hooks/useNostrProfilesFetch'
@@ -87,10 +91,12 @@ import {
 import { isLongFormNostrKind } from '@/utils/nostrLongForm'
 import { nostrAuthorProfileHref, nostrNoteHref } from '@/utils/nostrNavigation'
 import {
+  buildNoteEventJson,
   getJsonNoteData,
-  type NostrNoteEvent,
+  getNoteTagsForDisplay,
   withAuthorProfile
 } from '@/utils/nostrNoteDetail'
+import type { NostrNoteEvent } from '@/utils/nostrNoteDetail'
 import { extractImageUrlsFromNote } from '@/utils/nostrNoteMedia'
 import { extractMentionPubkeys } from '@/utils/nostrNoteMentions'
 import { getResolvedEventId } from '@/utils/nostrNoteQuotes'
@@ -109,6 +115,8 @@ import {
 
 const NO_ZAP_RECEIPTS: ZapReceiptInfo[] = []
 const NO_PUBKEYS: string[] = []
+
+type NoteQrFormat = 'nevent' | 'id'
 
 type NoteParams = {
   npub: string
@@ -143,6 +151,7 @@ export default function NostrNotePage() {
     Record<string, boolean>
   >({})
   const [qrModalVisible, setQrModalVisible] = useState(false)
+  const [noteQrFormat, setNoteQrFormat] = useState<NoteQrFormat>('nevent')
   const [zapSortField, setZapSortField] = useState<ZapSortField>('date')
   const [zapSortAsc, setZapSortAsc] = useState(false)
   const [bookmarkLoading, setBookmarkLoading] = useState(false)
@@ -210,6 +219,30 @@ export default function NostrNotePage() {
     applyZapProfiles(receipt, (pk) => storeProfiles[pk.toLowerCase()])
   )
   const zapReceiptsLoading = zapsQuery.isLoading
+  const reactionsVisible =
+    Boolean(noteEvent) && noteEventId.length > 0 && !privacyMode
+  const reactions = useNostrNoteReactionsFetch({
+    enabled: reactionsVisible,
+    eventId: noteEventId,
+    relays: effectiveRelays
+  })
+  const scrollViewRef = useRef<ScrollViewInstance>(null)
+  const reactionsSectionY = useRef(0)
+
+  function handleReactionsLayout(event: LayoutChangeEvent) {
+    reactionsSectionY.current = event.nativeEvent.layout.y
+  }
+
+  function handleLikeCountPress() {
+    scrollViewRef.current?.scrollTo({
+      animated: true,
+      y: reactionsSectionY.current
+    })
+  }
+
+  function handleLoadMoreReactions() {
+    void reactions.fetchNextPage()
+  }
   const zapFlow = useNostrZapFlow({
     identity,
     npub: npub ?? '',
@@ -302,6 +335,7 @@ export default function NostrNotePage() {
   const effectiveLud16 = enhancedZap.zapLnurl || fetched?.authorLud16
 
   const totalZapped = zapReceipts.reduce((sum, r) => sum + r.amountSats, 0)
+  const zapTotalIsLowerBound = zapsQuery.data?.isTruncated ?? false
 
   const noteImageUrls =
     !fetched || privacyMode
@@ -502,6 +536,11 @@ export default function NostrNotePage() {
     }
   }
 
+  function handleCloseNoteQr() {
+    setNoteQrFormat('nevent')
+    setQrModalVisible(false)
+  }
+
   function handleZapSortPress(field: 'date' | 'amount') {
     if (zapSortField === field) {
       setZapSortAsc((v) => !v)
@@ -520,6 +559,7 @@ export default function NostrNotePage() {
   const noteHexId = decoded?.data ?? ''
   const noteId = noteHexId ? nip19.noteEncode(noteHexId) : ''
   const noteNeventId = noteHexId ? nip19.neventEncode({ id: noteHexId }) : ''
+  const noteQrValue = noteQrFormat === 'id' ? noteHexId : noteNeventId
   const formatMarkdown = noteHexId
     ? formatMarkdownByNoteId[noteHexId] === true
     : false
@@ -589,19 +629,11 @@ export default function NostrNotePage() {
   }
 
   const eventJson = fetched
-    ? JSON.stringify(
-        {
-          content: fetched.content,
-          created_at: fetched.created_at,
-          id: decoded?.data ?? '',
-          kind: fetched.kind,
-          pubkey: fetched.pubkey,
-          tags: fetched.tags
-        },
-        null,
-        2
-      )
+    ? buildNoteEventJson(fetched, decoded?.data ?? '', privacyMode)
     : ''
+  const metadataTags = fetched
+    ? getNoteTagsForDisplay(fetched.tags, privacyMode)
+    : []
 
   if (!decoded || decoded.kind === 'unknown') {
     return (
@@ -644,7 +676,7 @@ export default function NostrNotePage() {
           </SSText>
         </SSVStack>
       ) : (
-        <ScrollView showsVerticalScrollIndicator={false}>
+        <ScrollView ref={scrollViewRef} showsVerticalScrollIndicator={false}>
           <SSVStack gap="md" style={styles.content}>
             {!noteItemForFeed && fetched?.pubkey ? (
               <SSPressable
@@ -892,6 +924,7 @@ export default function NostrNotePage() {
                 canEngage={engagement.canEngage}
                 likeCount={engagement.likeCount}
                 likedByMe={engagement.likedByMe}
+                onLikeCountPress={handleLikeCountPress}
                 onLikePress={engagement.handleLikePress}
                 onRepostPress={engagement.handleRepostPress}
                 repostCount={engagement.repostCount}
@@ -903,6 +936,8 @@ export default function NostrNotePage() {
                   canZap: zapFlow.canZap && Boolean(effectiveLud16),
                   onLongPress: handleOpenZapSheet,
                   onPress: handleOneTapZap,
+                  totalIsLowerBound: zapTotalIsLowerBound,
+                  totalSats: privacyMode ? undefined : totalZapped,
                   zapping: zapFlow.zapping
                 }}
               >
@@ -1043,7 +1078,7 @@ export default function NostrNotePage() {
                         </SSText>
                       </SSClipboardCopy>
                     </SSHStack>
-                    {fetched.tags.map((tag, index) => (
+                    {metadataTags.map((tag, index) => (
                       <SSHStack key={index} gap="xs" style={styles.metaRow}>
                         <View style={styles.tagTypeBadge}>
                           <SSText size="xxs" type="mono">
@@ -1474,6 +1509,20 @@ export default function NostrNotePage() {
               </SSText>
             )}
 
+            {fetched && reactionsVisible ? (
+              <SSNostrNoteReactions
+                authorPressDisabled={!npub}
+                hasNextPage={reactions.hasNextPage}
+                isFetchingNextPage={reactions.isFetchingNextPage}
+                isLoading={reactions.isLoading}
+                onAuthorPress={navigateToNostrProfile}
+                onLayout={handleReactionsLayout}
+                onLoadMore={handleLoadMoreReactions}
+                rows={reactions.rows}
+                summary={reactions.summary}
+              />
+            ) : null}
+
             {notFound && !fetched && (
               <SSVStack itemsCenter gap="md" style={styles.notFoundCard}>
                 {noteRelayError ? (
@@ -1680,7 +1729,7 @@ export default function NostrNotePage() {
       </SSModal>
       <SSModal
         visible={qrModalVisible}
-        onClose={() => setQrModalVisible(false)}
+        onClose={handleCloseNoteQr}
         closeButtonVariant="ghost"
         label={t('common.close')}
       >
@@ -1688,14 +1737,23 @@ export default function NostrNotePage() {
           <SSText center uppercase>
             {t('nostrIdentity.note.qrTitle')}
           </SSText>
+          <SSPairedTabs
+            activeTab={noteQrFormat}
+            primary={{
+              key: 'nevent',
+              label: t('nostrIdentity.note.metaNevent')
+            }}
+            secondary={{ key: 'id', label: t('nostrIdentity.note.qrId') }}
+            onChange={setNoteQrFormat}
+          />
           <SSShareableQR
-            value={noteNeventId}
+            value={noteQrValue}
             size={260}
             color={Colors.black}
             backgroundColor={Colors.white}
             containerStyle={styles.qrContainer}
           >
-            <SSClipboardCopy text={noteNeventId}>
+            <SSClipboardCopy text={noteQrValue}>
               <SSText
                 center
                 size="xxs"
@@ -1704,7 +1762,7 @@ export default function NostrNotePage() {
                 numberOfLines={2}
                 ellipsizeMode="middle"
               >
-                {noteNeventId}
+                {noteQrValue}
               </SSText>
             </SSClipboardCopy>
           </SSShareableQR>
@@ -1961,6 +2019,7 @@ const styles = StyleSheet.create({
   },
   qrModalContent: {
     alignItems: 'center',
+    alignSelf: 'stretch',
     paddingBottom: 24,
     paddingHorizontal: 20
   },

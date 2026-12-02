@@ -7,26 +7,33 @@ import { useAccountBuilderStore } from '@/store/accountBuilder'
 import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import { useWalletsStore } from '@/store/wallets'
-import { type Account } from '@/types/models/Account'
+import type { Account, Key } from '@/types/models/Account'
+import { isZeroFingerprint } from '@/utils/account'
 import { appNetworkToBdkNetwork } from '@/utils/bitcoin'
 import { aesEncrypt } from '@/utils/crypto'
 import { parseAddressDescriptorToAddress } from '@/utils/parse'
 import { getPin } from '@/utils/pin'
 
+function getEncryptedSecret(
+  encryptedSecrets: Map<Key['index'], string>,
+  index: Key['index']
+) {
+  const secret = encryptedSecrets.get(index)
+  if (secret === undefined) {
+    throw new Error(`Key ${index} has no encrypted secret`)
+  }
+  return secret
+}
+
 function useAccountBuilderFinish() {
-  const [
-    getAccountData,
-    updateKeyFingerprint,
-    setKeyDerivationPath,
-    updateKeySecret
-  ] = useAccountBuilderStore(
-    useShallow((state) => [
-      state.getAccountData,
-      state.updateKeyFingerprint,
-      state.setKeyDerivationPath,
-      state.updateKeySecret
-    ])
-  )
+  const [getAccountData, updateKeyFingerprint, setKeyDerivationPath] =
+    useAccountBuilderStore(
+      useShallow((state) => [
+        state.getAccountData,
+        state.updateKeyFingerprint,
+        state.setKeyDerivationPath
+      ])
+    )
   const addAccount = useAccountsStore((state) => state.addAccount)
   const [addAccountWallet, addAccountAddress] = useWalletsStore(
     useShallow((state) => [state.addAccountWallet, state.addAccountAddress])
@@ -52,11 +59,14 @@ function useAccountBuilderFinish() {
       }
 
       const pin = await getPin()
+      const encryptedSecrets = new Map<Key['index'], string>()
 
       for (const key of account.keys) {
-        const stringifiedSecret = JSON.stringify(key.secret)
         const { iv } = account.keys[key.index]
-        const encryptedSecret = await aesEncrypt(stringifiedSecret, pin, iv)
+        const encryptedSecret =
+          typeof key.secret === 'string'
+            ? key.secret
+            : await aesEncrypt(JSON.stringify(key.secret), pin, iv)
         await storeKeySecret(account.id, key.index, encryptedSecret, iv)
 
         if (walletData) {
@@ -73,31 +83,43 @@ function useAccountBuilderFinish() {
                 ? key.secret.fingerprint
                 : undefined
             const derivedFingerprint = walletData.fingerprint
-            const isZero = (fp?: string) => !fp || /^0+$/.test(fp)
-            const finalFingerprint = !isZero(derivedFingerprint)
+            const finalFingerprint = !isZeroFingerprint(derivedFingerprint)
               ? derivedFingerprint
               : userFingerprint
             if (finalFingerprint) {
               updateKeyFingerprint(key.index, finalFingerprint)
             }
           }
-          setKeyDerivationPath(key.index, walletData.derivationPath)
+          setKeyDerivationPath(
+            key.index,
+            walletData.keyDerivationPaths?.[key.index] ??
+              walletData.derivationPath
+          )
         }
 
-        updateKeySecret(key.index, encryptedSecret)
+        encryptedSecrets.set(key.index, encryptedSecret)
       }
 
+      // The builder keeps the plaintext secrets, so a retry after a failed
+      // finish can still derive the wallet from them.
       const data = getAccountData()
       const accountWithEncryptedSecret = {
         ...data,
         id: account.id,
-        keys: data.keys.map((key, i) =>
-          i === 0 ? { ...key, creationType } : key
-        ),
+        keys: data.keys.map((key, i) => ({
+          ...key,
+          ...(i === 0 && { creationType }),
+          secret: getEncryptedSecret(encryptedSecrets, key.index)
+        })),
         policyType
       }
 
-      addAccount(accountWithEncryptedSecret)
+      const isAlreadyAdded = useAccountsStore
+        .getState()
+        .accounts.some((stored) => stored.id === account.id)
+      if (!isAlreadyAdded) {
+        addAccount(accountWithEncryptedSecret)
+      }
       if (walletData) {
         addAccountWallet(
           accountWithEncryptedSecret.id,

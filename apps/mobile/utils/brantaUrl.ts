@@ -1,5 +1,5 @@
 import { BRANTA_HTTPS_HOSTS } from '@/constants/branta'
-import { type BrantaLookupMode } from '@/types/models/Branta'
+import type { BrantaLookupMode } from '@/types/models/Branta'
 
 const BRANTA_HOSTS = new Set<string>(BRANTA_HTTPS_HOSTS)
 

@@ -1,4 +1,10 @@
-import { type Href } from 'expo-router'
+import type { Href } from 'expo-router'
+import { nip19 } from 'nostr-tools'
+
+import type { NostrChatProtocol } from '@/types/models/Nostr'
+import type { DetectedContent } from '@/utils/contentDetector'
+import { parseNostrConnectUri } from '@/utils/nip46'
+import { getNip19Type } from '@/utils/nostr'
 
 export function nostrAccountProfileHref(npub: string): Href {
   return { params: { npub }, pathname: '/signer/nostr/account/[npub]' }
@@ -61,6 +67,7 @@ export function nostrAccountHref(
     | 'contacts'
     | 'files'
     | 'keys'
+    | 'pow'
     | 'profile'
     | 'relays'
     | 'send'
@@ -92,5 +99,102 @@ export function nostrZapDetailHref(npub: string, zapId: string): Href {
   return {
     params: { npub, zapId },
     pathname: '/signer/nostr/account/[npub]/zap/[zapId]'
+  }
+}
+
+export function nostrChatThreadHref(
+  npub: string,
+  peerNpub: string,
+  protocol: NostrChatProtocol
+): Href {
+  return {
+    params: { npub, peer: peerNpub, protocol },
+    pathname: '/signer/nostr/account/[npub]/chat/[peer]'
+  }
+}
+
+/** Detail page of one message in identity `npub`'s chats. */
+export function nostrChatMessageHref(npub: string, messageId: string): Href {
+  return {
+    params: { messageId, npub },
+    pathname: '/signer/nostr/account/[npub]/chat/message/[messageId]'
+  }
+}
+
+export function deviceGroupChatHref(accountId: string): Href {
+  return {
+    params: { id: accountId },
+    pathname: '/signer/bitcoin/account/[id]/settings/nostr/devicesGroupChat'
+  }
+}
+
+/** Detail page of one message in a bitcoin account's devices group chat. */
+export function deviceChatMessageHref(
+  accountId: string,
+  messageId: string
+): Href {
+  return {
+    params: { id: accountId, messageId },
+    pathname: '/signer/bitcoin/account/[id]/settings/nostr/message/[messageId]'
+  }
+}
+
+function nprofileToNpub(nprofile: string): string | undefined {
+  try {
+    const decoded = nip19.decode(nprofile)
+    return decoded.type === 'nprofile'
+      ? nip19.npubEncode(decoded.data.pubkey)
+      : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Where content scanned while viewing identity `ownerNpub` leads. Secret keys
+ * and anything else unsupported lead nowhere, so they never reach a route param.
+ * The content detector only checks the prefix and length, so a value with a
+ * bad checksum still needs a real decode before it reaches a route.
+ */
+export function nostrScannedContentHref(
+  ownerNpub: string,
+  content: Pick<DetectedContent, 'cleaned' | 'raw' | 'type'>
+): Href | undefined {
+  const value = content.cleaned || content.raw
+  switch (content.type) {
+    case 'nostr_connect': {
+      if (!parseNostrConnectUri(value)) {
+        return undefined
+      }
+      return nostrBunkerConnectHref(ownerNpub, value)
+    }
+    case 'nostr_note': {
+      if (getNip19Type(value) !== 'note') {
+        return undefined
+      }
+      return nostrNoteHref(ownerNpub, value)
+    }
+    case 'nostr_nevent': {
+      if (getNip19Type(value) !== 'nevent') {
+        return undefined
+      }
+      return nostrNoteHref(ownerNpub, value)
+    }
+    case 'nostr_npub': {
+      if (getNip19Type(value) !== 'npub') {
+        return undefined
+      }
+      return nostrAuthorProfileHref(ownerNpub, value)
+    }
+    case 'nostr_nprofile': {
+      const npub = nprofileToNpub(value)
+      if (!npub) {
+        return undefined
+      }
+      return nostrAuthorProfileHref(ownerNpub, npub)
+    }
+    default: {
+      return undefined
+    }
   }
 }

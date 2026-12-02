@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { AppState, type AppStateStatus } from 'react-native'
+import { AppState } from 'react-native'
+import type { AppStateStatus } from 'react-native'
 
 import {
   clearReceiverSessionsForAccount,
@@ -17,12 +18,9 @@ import {
   usePayjoinSessionsStore
 } from '@/store/payjoinSessions'
 import { useSettingsStore } from '@/store/settings'
-import { type Account } from '@/types/models/Account'
-import { type Utxo } from '@/types/models/Utxo'
-import {
-  type PayjoinBoardDestination,
-  type PayjoinSession
-} from '@/types/payjoin'
+import type { Account } from '@/types/models/Account'
+import type { Utxo } from '@/types/models/Utxo'
+import type { PayjoinBoardDestination, PayjoinSession } from '@/types/payjoin'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import {
   isAlreadyHasProposalError,
@@ -92,6 +90,20 @@ function isTerminalFinalizeError(message: string): boolean {
   return /no utxos to contribute|missing proposal state|missing directory post|missing board destination|proposal txid not stable|board cosign failed|board proposal txid changed|missing payment|missing receive script/i.test(
     message
   )
+}
+
+/**
+ * A failure that can never succeed on retry. The native handle goes with it,
+ * so a restart mints a fresh mailbox instead of replaying the same proposal
+ * into the same error.
+ */
+function toTerminalReceiverError(session: PayjoinSession): PayjoinSession {
+  return {
+    ...session,
+    nativeState: undefined,
+    status: 'error',
+    updatedAt: Date.now()
+  }
 }
 
 function sessionNeedsFinalize(session: PayjoinSession): boolean {
@@ -371,7 +383,7 @@ function usePayjoinReceiver({
           mailbox: mailboxFromEndpoint(target.pjEndpoint),
           sessionId: target.id
         })
-        setReceiverSession(persistSession(finalized))
+        setReceiverSession(persistSession(toTerminalReceiverError(finalized)))
         setNegotiating(false)
         return
       }
@@ -408,13 +420,9 @@ function usePayjoinReceiver({
         sessionId: target.id
       })
       setReceiverSession(
-        persistSession({
-          ...target,
-          error: message,
-          status: 'error',
-          updatedAt: Date.now()
-        })
+        persistSession(toTerminalReceiverError({ ...target, error: message }))
       )
+      setNegotiating(false)
       return
     }
     payjoinWarn('receiver finalize failed, will retry', {

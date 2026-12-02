@@ -1,4 +1,4 @@
-import { type BrantaPayee } from '@/types/models/Branta'
+import type { BrantaPayee } from '@/types/models/Branta'
 
 import { getDb } from '../connection'
 

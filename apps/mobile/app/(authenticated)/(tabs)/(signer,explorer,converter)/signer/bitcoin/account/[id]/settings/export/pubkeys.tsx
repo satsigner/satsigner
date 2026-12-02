@@ -1,12 +1,7 @@
 import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router'
 import { useRef, useState } from 'react'
-import {
-  ActivityIndicator,
-  ScrollView,
-  StyleSheet,
-  View,
-  type ViewInstance
-} from 'react-native'
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native'
+import type { ViewInstance } from 'react-native'
 
 import { SSIconEyeOn } from '@/components/icons'
 import SSButton from '@/components/SSButton'
@@ -21,9 +16,14 @@ import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import { Colors } from '@/styles'
-import { type AccountSearchParams } from '@/types/navigation/searchParams'
+import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import { isElectrumDerivationPath } from '@/utils/bip39'
-import { convertKeyFormat } from '@/utils/bitcoin'
+import {
+  convertKeyFormat,
+  getNetworkKeyFormatName,
+  getPubkeyExportFormats
+} from '@/utils/bitcoin'
+import type { PubkeyExportFormat } from '@/utils/bitcoin'
 import { shareFile } from '@/utils/filesystem'
 
 export default function ExportPubkeys() {
@@ -35,21 +35,19 @@ export default function ExportPubkeys() {
   const network = useBlockchainStore((state) => state.selectedNetwork)
 
   const qrRef = useRef<ViewInstance>(null)
-  const [pubkeyFormat, setPubkeyFormat] = useState<'xpub' | 'zpub' | 'vpub'>(
-    'xpub'
-  )
+  const pubkeyFormats = account
+    ? getPubkeyExportFormats(account.policyType, account.keys[0]?.scriptVersion)
+    : []
+  const [pubkeyFormat, setPubkeyFormat] = useState<PubkeyExportFormat>('xpub')
   const {
     data: rawPubkeys = [],
     isError,
     isLoading
   } = useAccountPublicKeys(account, network)
-  // zpub/vpub are SLIP-132 single-sig versions, so multisig keys stay xpub.
-  const showSlip132Formats = account?.policyType !== 'multisig'
-  const exportContent = (
-    pubkeyFormat === 'xpub'
-      ? rawPubkeys
-      : rawPubkeys.map((key) => convertKeyFormat(key, pubkeyFormat, network))
-  ).join('\n')
+  // A key imported as a zpub is stored as one: it is converted for xpub too.
+  const exportContent = rawPubkeys
+    .map((key) => convertKeyFormat(key, pubkeyFormat, network))
+    .join('\n')
 
   function exportPubkeys() {
     if (!account) {
@@ -98,28 +96,17 @@ export default function ExportPubkeys() {
         )}
         {!isLoading && rawPubkeys.length > 0 && (
           <SSHStack style={{ gap: 10, justifyContent: 'center' }}>
-            <SSButton
-              label={t('account.export.xpubFormat')}
-              variant={pubkeyFormat === 'xpub' ? 'secondary' : 'default'}
-              onPress={() => setPubkeyFormat('xpub')}
-              style={{ flex: 1 }}
-            />
-            {showSlip132Formats && (
+            {pubkeyFormats.map((format) => (
               <SSButton
-                label={t('account.export.zpubFormat')}
-                variant={pubkeyFormat === 'zpub' ? 'secondary' : 'default'}
-                onPress={() => setPubkeyFormat('zpub')}
+                key={format}
+                label={t(
+                  `account.seed.formatButtons.${getNetworkKeyFormatName(format, network)}`
+                )}
+                variant={pubkeyFormat === format ? 'secondary' : 'default'}
+                onPress={() => setPubkeyFormat(format)}
                 style={{ flex: 1 }}
               />
-            )}
-            {showSlip132Formats && (
-              <SSButton
-                label={t('account.export.vpubFormat')}
-                variant={pubkeyFormat === 'vpub' ? 'secondary' : 'default'}
-                onPress={() => setPubkeyFormat('vpub')}
-                style={{ flex: 1 }}
-              />
-            )}
+            ))}
           </SSHStack>
         )}
         {isError && (

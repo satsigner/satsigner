@@ -1,13 +1,14 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
-import mmkvStorage from '@/storage/mmkv'
+import { mmkvStorage } from '@/storage/mmkv'
 import type {
   Nip46Method,
   Nip46PermissionPolicy,
   Nip46Request,
   Nip46Session
 } from '@/types/models/Nostr'
+import { toRestoredNip46Session } from '@/utils/nip46'
 
 type Nip46State = {
   pendingRequests: Nip46Request[]
@@ -16,9 +17,11 @@ type Nip46State = {
 
 type Nip46Actions = {
   addPendingRequest: (request: Nip46Request) => void
-  addSession: (session: Nip46Session) => void
+  addSession: (session: Nip46Session) => Nip46Session
+  clearAll: () => void
   clearSessionsForIdentity: (npub: string) => void
   getSessionsForIdentity: (npub: string) => Nip46Session[]
+  markSessionsDisconnected: () => void
   removePendingRequest: (requestId: string) => void
   removeSession: (sessionId: string) => void
   updatePermission: (
@@ -38,30 +41,34 @@ const useNip46Store = create<Nip46State & Nip46Actions>()(
         }))
       },
 
+      // Pairing a known client again updates its session in place, so the
+      // caller must run the session it gets back, not the one it passed in.
       addSession: (session) => {
-        set((state) => {
-          const exists = state.sessions.some(
-            (s) =>
-              s.clientPubkey === session.clientPubkey &&
-              s.signerNpub === session.signerNpub
+        const existing = get().sessions.find(
+          (s) =>
+            s.clientPubkey === session.clientPubkey &&
+            s.signerNpub === session.signerNpub
+        )
+        if (!existing) {
+          set((state) => ({ sessions: [...state.sessions, session] }))
+          return session
+        }
+        const updated: Nip46Session = {
+          ...existing,
+          lastActiveAt: Date.now(),
+          relays: session.relays,
+          secret: session.secret
+        }
+        set((state) => ({
+          sessions: state.sessions.map((s) =>
+            s.id === existing.id ? updated : s
           )
-          if (exists) {
-            return {
-              sessions: state.sessions.map((s) =>
-                s.clientPubkey === session.clientPubkey &&
-                s.signerNpub === session.signerNpub
-                  ? {
-                      ...s,
-                      lastActiveAt: Date.now(),
-                      relays: session.relays,
-                      secret: session.secret
-                    }
-                  : s
-              )
-            }
-          }
-          return { sessions: [...state.sessions, session] }
-        })
+        }))
+        return updated
+      },
+
+      clearAll: () => {
+        set({ pendingRequests: [], sessions: [] })
       },
 
       clearSessionsForIdentity: (npub) => {
@@ -76,6 +83,15 @@ const useNip46Store = create<Nip46State & Nip46Actions>()(
 
       getSessionsForIdentity: (npub) =>
         get().sessions.filter((s) => s.signerNpub === npub),
+
+      // No bunker survives a restart or a lock, so no stored session is still
+      // live and no request is left to answer.
+      markSessionsDisconnected: () => {
+        set((state) => ({
+          pendingRequests: [],
+          sessions: state.sessions.map(toRestoredNip46Session)
+        }))
+      },
 
       pendingRequests: [],
 
@@ -121,6 +137,9 @@ const useNip46Store = create<Nip46State & Nip46Actions>()(
     }),
     {
       name: 'nip46-storage',
+      onRehydrateStorage: () => (state) => {
+        state?.markSessionsDisconnected()
+      },
       partialize: (state) => ({
         sessions: state.sessions
       }),

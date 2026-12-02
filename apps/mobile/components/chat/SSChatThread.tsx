@@ -1,39 +1,69 @@
-import {
-  FlashList,
-  type FlashListRef,
-  type ListRenderItemInfo
-} from '@shopify/flash-list'
+import { FlashList } from '@shopify/flash-list'
+import type { ListRenderItemInfo } from '@shopify/flash-list'
 import { useHeaderHeight } from 'expo-router/react-navigation'
-import { createContext, use, useRef, useState } from 'react'
-import {
-  ActivityIndicator,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  StyleSheet,
-  TextInput,
-  View
-} from 'react-native'
+import { createContext, use, useState } from 'react'
+import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller'
 
-import SSButton from '@/components/SSButton'
+import SSChatAccountPicker from '@/components/chat/SSChatAccountPicker'
+import SSChatComposer from '@/components/chat/SSChatComposer'
+import type { SSChatComposerReply } from '@/components/chat/SSChatComposer'
+import SSChatDaySeparator from '@/components/chat/SSChatDaySeparator'
+import SSChatPaymentRequests from '@/components/chat/SSChatPaymentRequests'
+import type { ChatPaymentActions } from '@/components/chat/SSChatPaymentRequests'
+import SSChatReactions from '@/components/chat/SSChatReactions'
+import SSNewMessagesPill from '@/components/chat/SSNewMessagesPill'
 import SSNostrMessage from '@/components/SSNostrMessage'
+import SSPaymentMethodPicker from '@/components/SSPaymentMethodPicker'
 import SSText from '@/components/SSText'
-import { type AuthorDisplayInfo } from '@/hooks/useNostrMessage'
-import SSHStack from '@/layouts/SSHStack'
+import {
+  NOSTR_DM_MESSAGE_MAX_LENGTH,
+  NOSTR_GROUP_CHAT_AUTOSCROLL_THRESHOLD
+} from '@/constants/nostr'
+import { useChatBitcoinRequestPay } from '@/hooks/useChatBitcoinRequestPay'
+import { useChatInvoicePay } from '@/hooks/useChatInvoicePay'
+import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
+import { useLocalDayStart } from '@/hooks/useLocalDayStart'
+import { useNostrChatScroll } from '@/hooks/useNostrChatScroll'
+import { getAuthorLabel } from '@/hooks/useNostrMessage'
+import type { AuthorDisplayInfo } from '@/hooks/useNostrMessage'
+import { useNow } from '@/hooks/useNow'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
-import { type Account } from '@/types/models/Account'
-import { type NostrChatThreadItem } from '@/types/models/Nostr'
-
-const SCROLL_THRESHOLD = 40
-const AUTOSCROLL_TO_BOTTOM_THRESHOLD = 0.2
-const MESSAGE_MAX_LENGTH = 500
+import type { Account } from '@/types/models/Account'
+import type { NostrChatThreadItem, NostrDM } from '@/types/models/Nostr'
+import {
+  findChatPaymentRequests,
+  hasChatInvoice
+} from '@/utils/chatPaymentRequests'
+import type { ChatPaymentRequest } from '@/utils/chatPaymentRequests'
+import { getPubKeyHexFromNpub } from '@/utils/nostr'
+import {
+  getChatAgentStatus,
+  summarizeChatReactions
+} from '@/utils/nostrChatReactions'
+import {
+  buildChatRows,
+  buildReplyPreview,
+  findRowIndex,
+  formatChatDayLabel
+} from '@/utils/nostrChatRows'
+import type { ChatRow } from '@/utils/nostrChatRows'
+import { getDmText } from '@/utils/nostrDms'
 
 type VisibleComponents = Map<string, { sankey: boolean; status: boolean }>
 
 type ChatThreadRowContext = {
+  paymentActions: ChatPaymentActions
+  ownHex: string | null
+  peerHex: string | null
+  onRemoveReaction?: (reactionIds: string[]) => void
   formattedNpubs: Map<string, AuthorDisplayInfo>
+  messagesById: ReadonlyMap<string, NostrDM>
+  todayStart: number
   onAuthorPress?: (authorNpub: string) => void
+  onLongPress?: (msgId: string) => void
+  onReplyPreviewPress: (parentId: string) => void
   onToggleVisibility: (msgId: string, component: 'sankey' | 'status') => void
   ownNpub: string
   visibleComponents: VisibleComponents
@@ -49,14 +79,35 @@ function ignoreSignFlow() {
   // DM threads have no bitcoin account to sign with.
 }
 
-function ChatThreadRow({ item }: { item: NostrChatThreadItem }) {
+function getThreadDm(item: NostrChatThreadItem): NostrDM {
+  return item.dm
+}
+
+function ChatThreadRow({ row }: { row: ChatRow<NostrChatThreadItem> }) {
   const context = use(ChatThreadContext)
   if (!context) {
     return null
   }
+  if (row.kind === 'day') {
+    return (
+      <SSChatDaySeparator
+        label={formatChatDayLabel(row.dayStart, context.todayStart)}
+      />
+    )
+  }
+  const { dm, failed, reactions } = row.item
+  // The status line only makes sense on my messages: the peer is answering them.
+  const agentStatus =
+    dm.author === context.ownNpub && context.peerHex
+      ? getChatAgentStatus(reactions, context.peerHex)
+      : null
+  const preview = dm.replyToId
+    ? buildReplyPreview(dm.replyToId, context.messagesById)
+    : undefined
+  const paymentRequests = findChatPaymentRequests(getDmText(dm) ?? '')
   return (
     <SSNostrMessage
-      item={item.dm}
+      item={dm}
       account={undefined}
       accounts={NO_ACCOUNTS}
       keyFingerprintsByAccount={NO_KEY_FINGERPRINTS}
@@ -66,30 +117,51 @@ function ChatThreadRow({ item }: { item: NostrChatThreadItem }) {
       onGoToSignFlow={ignoreSignFlow}
       ownNpub={context.ownNpub}
       onAuthorPress={context.onAuthorPress}
-      failed={item.failed}
+      failed={failed}
+      isContinuation={row.isContinuation}
+      replyPreview={
+        preview
+          ? {
+              ...preview,
+              authorName: preview.authorKey
+                ? getAuthorLabel(context.formattedNpubs, preview.authorKey)
+                : ''
+            }
+          : undefined
+      }
+      onReplyPreviewPress={context.onReplyPreviewPress}
+      onLongPress={context.onLongPress}
+      renderMarkdown
+      collapseText={hasChatInvoice(paymentRequests)}
+      attachments={
+        <>
+          <SSChatPaymentRequests
+            actions={context.paymentActions}
+            requests={paymentRequests}
+          />
+          <SSChatReactions
+            summaries={summarizeChatReactions(reactions, context.ownHex)}
+            agentStatus={agentStatus}
+            onRemove={context.onRemoveReaction}
+          />
+        </>
+      }
     />
   )
 }
 
-function renderChatThreadItem({
+function renderChatThreadRow({
   item
-}: ListRenderItemInfo<NostrChatThreadItem>) {
-  return <ChatThreadRow item={item} />
+}: ListRenderItemInfo<ChatRow<NostrChatThreadItem>>) {
+  return <ChatThreadRow row={item} />
 }
 
-function getChatThreadItemKey(item: NostrChatThreadItem) {
-  return item.dm.id
+function getChatRowKey(row: ChatRow<NostrChatThreadItem>) {
+  return row.key
 }
 
-function isScrolledToBottom({
-  contentOffset,
-  contentSize,
-  layoutMeasurement
-}: NativeScrollEvent): boolean {
-  return (
-    contentOffset.y + layoutMeasurement.height >=
-    contentSize.height - SCROLL_THRESHOLD
-  )
+function getChatRowType(row: ChatRow<NostrChatThreadItem>) {
+  return row.kind
 }
 
 type SSChatThreadProps = {
@@ -108,12 +180,21 @@ type SSChatThreadProps = {
   /** Called when the user scrolls to the oldest loaded message. */
   onLoadOlder?: () => void
   loadingOlder?: boolean
+  onMessageLongPress?: (msgId: string) => void
+  /** Reply parent that isn't in the loaded rows (e.g. open its details). */
+  onOpenMessage?: (msgId: string) => void
+  replyTo?: SSChatComposerReply
+  onCancelReply?: () => void
+  /** Hex pubkey of the peer, whose 👀 ✅ ⚠️ reactions read as agent status. */
+  peerHex?: string
+  /** Lets my reaction chips take my reactions back; without it they are read-only. */
+  onRemoveReaction?: (reactionIds: string[]) => void
 }
 
 /**
  * Shared DM thread: bottom-anchored list rendering the SAME message card as
  * the bitcoin devices group chat (SSNostrMessage), "new messages" pill, and
- * the group chat's composer.
+ * the shared composer.
  */
 export default function SSChatThread({
   items,
@@ -126,19 +207,46 @@ export default function SSChatThread({
   ownNpub,
   onAuthorPress,
   onLoadOlder,
-  loadingOlder = false
+  loadingOlder = false,
+  onMessageLongPress,
+  onOpenMessage,
+  replyTo,
+  onCancelReply,
+  peerHex,
+  onRemoveReaction
 }: SSChatThreadProps) {
-  const listRef = useRef<FlashListRef<NostrChatThreadItem>>(null)
-  const [isAtBottom, setIsAtBottom] = useState(true)
-  const [seenNewestId, setSeenNewestId] = useState<string>()
   const [visibleComponents, setVisibleComponents] = useState(
     NO_VISIBLE_COMPONENTS
   )
   const headerHeight = useHeaderHeight()
-
-  const newestId = items.at(-1)?.dm.id
-  const showNewMessageButton =
-    !isAtBottom && seenNewestId !== undefined && newestId !== seenNewestId
+  const rows = buildChatRows(items, getThreadDm)
+  const {
+    handleListScroll,
+    listRef,
+    scrollToBottom,
+    scrollToIndex,
+    showNewMessages
+  } = useNostrChatScroll<ChatRow<NostrChatThreadItem>>(items.at(-1)?.dm.id)
+  const todayStart = useLocalDayStart()
+  const displayPreferences = useDisplayPreferences()
+  const nowMs = useNow()
+  const {
+    canPay: canPayInvoice,
+    copy: copyPaymentRequest,
+    pay: payInvoice,
+    paymentMethods,
+    paymentSheetRef,
+    pendingAmountSats: pendingInvoiceAmountSats,
+    selectMethod
+  } = useChatInvoicePay()
+  const {
+    accountSheetRef,
+    canPay: canPayBitcoinRequest,
+    pay: payBitcoinRequest,
+    pendingAccounts,
+    pendingAmountSats: pendingBitcoinAmountSats,
+    selectAccount
+  } = useChatBitcoinRequestPay()
 
   function handleSend() {
     const text = inputValue.trim()
@@ -148,20 +256,13 @@ export default function SSChatThread({
     onSend(text)
   }
 
-  function handleScrollToBottom() {
-    listRef.current?.scrollToEnd({ animated: true })
-    setIsAtBottom(true)
-  }
-
-  function handleListScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
-    const atBottom = isScrolledToBottom(event.nativeEvent)
-    if (atBottom === isAtBottom) {
+  function handleReplyPreviewPress(parentId: string) {
+    const index = findRowIndex(rows, parentId)
+    if (index === -1) {
+      onOpenMessage?.(parentId)
       return
     }
-    setIsAtBottom(atBottom)
-    if (!atBottom) {
-      setSeenNewestId(newestId)
-    }
+    scrollToIndex(index)
   }
 
   function handleToggleVisibility(
@@ -176,11 +277,42 @@ export default function SSChatThread({
     })
   }
 
+  function handlePaymentCopy(text: string) {
+    void copyPaymentRequest(text)
+  }
+
+  function handlePaymentPay(request: ChatPaymentRequest) {
+    if (request.kind === 'lightning') {
+      payInvoice(request)
+      return
+    }
+    payBitcoinRequest(request)
+  }
+
+  function canPayBitcoin(request: ChatPaymentRequest) {
+    return request.kind === 'bitcoin' && canPayBitcoinRequest(request)
+  }
+
   const rowContext: ChatThreadRowContext = {
     formattedNpubs,
+    messagesById: new Map(items.map(({ dm }) => [dm.id, dm])),
     onAuthorPress,
+    onLongPress: onMessageLongPress,
+    onRemoveReaction,
+    onReplyPreviewPress: handleReplyPreviewPress,
     onToggleVisibility: handleToggleVisibility,
+    ownHex: getPubKeyHexFromNpub(ownNpub),
     ownNpub,
+    paymentActions: {
+      canPayBitcoin,
+      canPayInvoice,
+      displayPreferences,
+      nowMs,
+      onCopy: handlePaymentCopy,
+      onPay: handlePaymentPay
+    },
+    peerHex: peerHex ?? null,
+    todayStart,
     visibleComponents
   }
 
@@ -204,12 +336,14 @@ export default function SSChatThread({
           >
             <FlashList
               ref={listRef}
-              data={items}
-              renderItem={renderChatThreadItem}
-              keyExtractor={getChatThreadItemKey}
+              data={rows}
+              renderItem={renderChatThreadRow}
+              keyExtractor={getChatRowKey}
+              getItemType={getChatRowType}
               extraData={rowContext}
               maintainVisibleContentPosition={{
-                autoscrollToBottomThreshold: AUTOSCROLL_TO_BOTTOM_THRESHOLD,
+                autoscrollToBottomThreshold:
+                  NOSTR_GROUP_CHAT_AUTOSCROLL_THRESHOLD,
                 startRenderingFromBottom: true
               }}
               onStartReached={onLoadOlder}
@@ -222,34 +356,39 @@ export default function SSChatThread({
             />
           </ChatThreadContext>
         )}
-        {showNewMessageButton && (
-          <View style={styles.newMessageButtonContainer}>
-            <SSButton
-              label={t('nostrIdentity.chat.newMessages')}
-              onPress={handleScrollToBottom}
-              variant="secondary"
-            />
-          </View>
-        )}
+        {showNewMessages ? (
+          <SSNewMessagesPill
+            label={t('nostrIdentity.chat.newMessages')}
+            onPress={scrollToBottom}
+          />
+        ) : null}
       </View>
-      <SSHStack gap="sm" style={styles.inputContainer}>
-        <TextInput
-          style={styles.input}
-          value={inputValue}
-          onChangeText={onInputChange}
-          placeholder={t('nostrIdentity.chat.messagePlaceholder')}
-          placeholderTextColor={Colors.gray[500]}
-          multiline
-          maxLength={MESSAGE_MAX_LENGTH}
-        />
-        <SSButton
-          style={styles.sendButton}
-          label={t('nostrIdentity.chat.send')}
-          onPress={handleSend}
-          disabled={sending || !inputValue.trim()}
-          loading={sending}
-        />
-      </SSHStack>
+      <SSChatComposer
+        value={inputValue}
+        onChangeText={onInputChange}
+        onSend={handleSend}
+        placeholder={t('nostrIdentity.chat.messagePlaceholder')}
+        sendLabel={t('nostrIdentity.chat.send')}
+        maxLength={NOSTR_DM_MESSAGE_MAX_LENGTH}
+        disabled={sending}
+        loading={sending}
+        replyTo={replyTo}
+        onCancelReply={onCancelReply}
+      />
+      <SSPaymentMethodPicker
+        ref={paymentSheetRef}
+        onSelect={selectMethod}
+        methods={paymentMethods}
+        amountSats={pendingInvoiceAmountSats}
+        privacyMode={displayPreferences.privacyMode}
+      />
+      <SSChatAccountPicker
+        ref={accountSheetRef}
+        accounts={pendingAccounts}
+        amountSats={pendingBitcoinAmountSats}
+        privacyMode={displayPreferences.privacyMode}
+        onSelect={selectAccount}
+      />
     </KeyboardAvoidingView>
   )
 }
@@ -260,21 +399,8 @@ const styles = StyleSheet.create({
   },
   emptyContainer: {
     alignItems: 'center',
-    paddingTop: 40
-  },
-  // Mirrors the devices group chat composer exactly.
-  input: {
-    backgroundColor: Colors.gray[900],
-    borderRadius: 8,
-    color: Colors.white,
-    flex: 0.8,
-    minHeight: 60,
-    padding: 10,
-    textAlignVertical: 'top'
-  },
-  inputContainer: {
-    paddingBottom: 16,
-    paddingHorizontal: 0
+    flex: 1,
+    justifyContent: 'center'
   },
   listContent: {
     paddingBottom: 8
@@ -282,14 +408,5 @@ const styles = StyleSheet.create({
   messagesContainer: {
     flex: 1,
     paddingBottom: 8
-  },
-  newMessageButtonContainer: {
-    alignSelf: 'center',
-    bottom: 70,
-    position: 'absolute',
-    zIndex: 2
-  },
-  sendButton: {
-    flex: 0.2
   }
 })

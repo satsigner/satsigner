@@ -5,7 +5,7 @@ import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
-import { type BrantaPayee } from '@/types/models/Branta'
+import type { BrantaPayee } from '@/types/models/Branta'
 import { brantaHttpsUrl, brantaRequestsBlocked } from '@/utils/brantaUrl'
 
 import SSBrantaLogo from './SSBrantaLogo'

@@ -2,7 +2,7 @@ import * as Clipboard from 'expo-clipboard'
 import { router, Stack, useLocalSearchParams } from 'expo-router'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { Keyboard, StyleSheet } from 'react-native'
-import { type BdkWallet, walletNameFromDescriptor } from 'react-native-bdk-sdk'
+import type { BdkWallet } from 'react-native-bdk-sdk'
 import Animated, {
   cancelAnimation,
   interpolate,
@@ -41,15 +41,11 @@ import { useAccountBuilderStore } from '@/store/accountBuilder'
 import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import { Colors } from '@/styles'
-import { type Account, type CreationType } from '@/types/models/Account'
-import { type NFCReadResult } from '@/types/models/Nfc'
-import { type WatchOnlySearchParams } from '@/types/navigation/searchParams'
-import {
-  appNetworkToBdkNetwork,
-  bitcoinjsNetwork,
-  convertKeyFormat
-} from '@/utils/bitcoin'
-import { type DetectedContent } from '@/utils/contentDetector'
+import type { Account, CreationType } from '@/types/models/Account'
+import type { NFCReadResult } from '@/types/models/Nfc'
+import type { WatchOnlySearchParams } from '@/types/navigation/searchParams'
+import { bitcoinjsNetwork, convertKeyFormat } from '@/utils/bitcoin'
+import type { DetectedContent } from '@/utils/contentDetector'
 import {
   descriptorHasPrivateKeyMaterial,
   getFingerprint,
@@ -68,6 +64,7 @@ import {
   validateAddress,
   validateDescriptor,
   validateDescriptorFormat,
+  validateDescriptorNetwork,
   validateExtendedKey,
   validateFingerprint
 } from '@/utils/validation'
@@ -334,7 +331,9 @@ export default function WatchOnly() {
     const descriptorValidation = validateDescriptorFormat(descriptor)
 
     const basicValidation =
-      descriptorValidation && !descriptorHasPrivateKeyMaterial(descriptor)
+      descriptorValidation &&
+      !descriptorHasPrivateKeyMaterial(descriptor) &&
+      validateDescriptorNetwork(descriptor, network)
 
     if (type === 'external') {
       setIsValidExternalDescriptor(!descriptor || basicValidation)
@@ -364,49 +363,25 @@ export default function WatchOnly() {
     const basicValidation =
       descriptorValidation && !descriptorHasPrivateKeyMaterial(descriptor)
 
-    let networkValidation: { isValid: boolean; error?: string } = {
-      isValid: true
-    }
-
-    if (basicValidation && descriptor) {
-      try {
-        walletNameFromDescriptor(
-          descriptor,
-          undefined,
-          appNetworkToBdkNetwork(network)
-        )
-        networkValidation = { isValid: true }
-      } catch (error) {
-        const errorMessage =
-          error instanceof Error ? error.message : String(error)
-
-        networkValidation =
-          errorMessage.includes('Invalid network') ||
-          errorMessage.includes('network')
-            ? {
-                error: 'networkIncompatible' as const,
-                isValid: false
-              }
-            : { isValid: true }
-      }
-    }
-
-    const isValidDescriptor = basicValidation && networkValidation.isValid
+    const isValidDescriptor =
+      basicValidation && validateDescriptorNetwork(descriptor, network)
 
     if (type === 'external') {
       setIsValidExternalDescriptor(!descriptor || isValidDescriptor)
       setLocalExternalDescriptor(descriptor)
+      // The account is built from the store, so it must only ever hold the
+      // text shown now, never an earlier valid one the user since changed.
+      setExternalDescriptor(isValidDescriptor ? descriptor : '')
 
       if (isValidDescriptor) {
-        setExternalDescriptor(descriptor)
         await extractAndSetFingerprint(descriptor)
       }
     } else {
       setIsValidInternalDescriptor(!descriptor || isValidDescriptor)
       setLocalInternalDescriptor(descriptor)
+      setInternalDescriptor(isValidDescriptor ? descriptor : '')
 
       if (isValidDescriptor) {
-        setInternalDescriptor(descriptor)
         await extractAndSetFingerprint(descriptor)
       }
     }
@@ -697,7 +672,7 @@ export default function WatchOnly() {
   ) {
     const updatedAccount =
       selectedOption !== 'importAddress'
-        ? await syncAccountWithWallet(createdAccount, wallet!)
+        ? await syncAccountWithWallet(createdAccount, wallet!, false, true)
         : await syncAccountWithAddress(createdAccount)
     if (updatedAccount) {
       updateAccount(updatedAccount)

@@ -10,7 +10,7 @@ import {
   SALT_KEY_DURESS
 } from '@/config/auth'
 import { deleteItem, getItem, setItem } from '@/storage/encrypted'
-import { type EncryptedKeySecret } from '@/types/models/Account'
+import type { EncryptedKeySecret } from '@/types/models/Account'
 import { generateSalt } from '@/utils/crypto'
 import { pinDigestOpensSecret } from '@/utils/decryption'
 import { setSessionPinDigest } from '@/utils/pinSession'
@@ -59,7 +59,7 @@ const ARGON2ID_CONFIG: PinKdfConfig = {
 }
 
 // scrypt N=2^15, r=8, p=1 (~32 MiB) — memory-hard fallback.
-const SCRYPT_CONFIG = { n: 32_768, name: 'scrypt', p: 1, r: 8 } as const
+export const SCRYPT_CONFIG = { n: 32_768, name: 'scrypt', p: 1, r: 8 } as const
 
 // Cheap availability probes — never run production cost just to see if
 // the native API exists.
@@ -70,7 +70,10 @@ const SCRYPT_PROBE_N = 16
 const SCRYPT_MAXMEM_BYTES = 64 * 1024 * 1024
 
 // OWASP minimum for PBKDF2-HMAC-SHA256.
-const PBKDF2_CONFIG: PinKdfConfig = { iterations: 600_000, name: 'pbkdf2' }
+export const PBKDF2_CONFIG: PinKdfConfig = {
+  iterations: 600_000,
+  name: 'pbkdf2'
+}
 
 // Digests written before KDF configs were tracked.
 export const LEGACY_KDF_CONFIG: PinKdfConfig = {
@@ -325,6 +328,7 @@ export async function storeKdfConfig(
 type PinKdfCommit = {
   digest: string
   kdf: string
+  length?: number
 }
 
 function parsePinKdfCommit(raw: string): PinKdfCommit | null {
@@ -340,6 +344,10 @@ function parsePinKdfCommit(raw: string): PinKdfCommit | null {
     }
     if (!parseKdf(kdf) || digest.length === 0) {
       return null
+    }
+    const length = 'length' in parsed ? parsed.length : undefined
+    if (typeof length === 'number' && Number.isInteger(length) && length > 0) {
+      return { digest, kdf, length }
     }
     return { digest, kdf }
   } catch {
@@ -360,20 +368,47 @@ export async function applyPendingPinKdfCommit(): Promise<void> {
   }
   await setItem(PIN_KEY, commit.digest)
   await setItem(PIN_KDF_KEY, commit.kdf)
+  if (commit.length !== undefined) {
+    await setItem(PIN_LENGTH_KEY, String(commit.length))
+  }
   await deleteItem(PIN_KDF_COMMIT_KEY)
 }
 
+/** The digest an interrupted commit will apply on the next PIN check. */
+export async function getPendingPinKdfCommitDigest(): Promise<
+  string | undefined
+> {
+  const raw = await getItem(PIN_KDF_COMMIT_KEY)
+  if (!raw) {
+    return undefined
+  }
+  return parsePinKdfCommit(raw)?.digest
+}
+
+export function discardPendingPinKdfCommit(): Promise<void> {
+  return deleteItem(PIN_KDF_COMMIT_KEY)
+}
+
+/**
+ * Journals the digest, KDF and (on a PIN change) length together, so a crash
+ * cannot leave the pad asking for a length the stored digest does not match.
+ */
 async function persistPinDigestAndKdf(
   digest: string,
-  config: PinKdfConfig
+  config: PinKdfConfig,
+  length?: number
 ): Promise<void> {
   const payload = JSON.stringify({
     digest,
-    kdf: serializeKdf(config)
+    kdf: serializeKdf(config),
+    length
   })
   await setItem(PIN_KDF_COMMIT_KEY, payload)
   await setItem(PIN_KEY, digest)
   await storeKdfConfig(config)
+  if (length !== undefined) {
+    await setItem(PIN_LENGTH_KEY, String(length))
+  }
   await deleteItem(PIN_KDF_COMMIT_KEY)
 }
 
@@ -406,9 +441,8 @@ export async function preparePinMaterial(pin: string): Promise<PinMaterial> {
  */
 export async function commitPinMaterial(material: PinMaterial): Promise<void> {
   await setItem(SALT_KEY, material.salt)
-  await persistPinDigestAndKdf(material.digest, material.kdf)
+  await persistPinDigestAndKdf(material.digest, material.kdf, material.length)
   setSessionPinDigest(material.digest)
-  await setItem(PIN_LENGTH_KEY, String(material.length))
 }
 
 /** Timing-safe equality for hex digests of arbitrary length. */
@@ -418,6 +452,7 @@ export function safeEqualHex(a: string, b: string): boolean {
   }
   let diff = 0
   for (let i = 0; i < a.length; i += 1) {
+    // oxlint-disable-next-line unicorn/prefer-code-point -- compares UTF-16 code units
     diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
   }
   return diff === 0

@@ -8,6 +8,7 @@ import {
   PIN_KDF_COMMIT_KEY,
   PIN_KDF_KEY,
   PIN_KEY,
+  PIN_LENGTH_KEY,
   SALT_KEY,
   SALT_KEY_DURESS
 } from '@/config/auth'
@@ -57,6 +58,20 @@ function realPbkdf2(pin: string, salt: string, iterations: number): string {
     .pbkdf2Sync(pin, salt, iterations, 32, 'sha256')
     .toString('hex')
 }
+
+// jest.resetModules yields a fresh mock registry; patching the fresh
+// QuickCrypto instance there is what the freshly required pinKdf will see.
+function requirePinKdfWithPatches(
+  patch: (qc: Record<string, jest.Mock>) => void
+) {
+  jest.resetModules()
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const qc = require('react-native-quick-crypto').default
+  patch(qc)
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('@/utils/pinKdf')
+}
+
 describe('pinKdf', () => {
   beforeEach(() => {
     for (const key of Object.keys(secureStore)) {
@@ -183,19 +198,6 @@ describe('pinKdf', () => {
   })
 
   describe('kDF selection fallbacks', () => {
-    // jest.resetModules yields a fresh mock registry; patching the fresh
-    // QuickCrypto instance there is what the freshly required pinKdf will see.
-    function requirePinKdfWithPatches(
-      patch: (qc: Record<string, jest.Mock>) => void
-    ) {
-      jest.resetModules()
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const qc = require('react-native-quick-crypto').default
-      patch(qc)
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      return require('@/utils/pinKdf')
-    }
-
     afterEach(() => {
       jest.resetModules()
     })
@@ -382,6 +384,21 @@ describe('pinKdf', () => {
       expect(secureStore[sk(PIN_KDF_KEY)]).toBe(newKdf)
       expect(secureStore[sk(PIN_KDF_COMMIT_KEY)]).toBeUndefined()
       expect(oldDigest).not.toBe(newDigest)
+    })
+
+    it('writes the PIN length journaled with a PIN change', async () => {
+      const newDigest = realPbkdf2(PIN, SALT, 600_000)
+      secureStore[sk(PIN_LENGTH_KEY)] = '4'
+      secureStore[sk(PIN_KDF_COMMIT_KEY)] = JSON.stringify({
+        digest: newDigest,
+        kdf: serializeKdf(PBKDF2_600K),
+        length: 6
+      })
+
+      await applyPendingPinKdfCommit()
+
+      expect(secureStore[sk(PIN_LENGTH_KEY)]).toBe('6')
+      expect(secureStore[sk(PIN_KDF_COMMIT_KEY)]).toBeUndefined()
     })
   })
 })

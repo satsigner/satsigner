@@ -1,7 +1,7 @@
 import { getDb } from '@/db/connection'
 import { saveBrantaPayee } from '@/db/mutations/brantaPayees'
 import { getBrantaPayeesByAccount } from '@/db/queries/brantaPayees'
-import { type BrantaPayee } from '@/types/models/Branta'
+import type { BrantaPayee } from '@/types/models/Branta'
 
 import { mockQueryResult } from './queryResult'
 

@@ -106,14 +106,22 @@ export function buildEcashBackupPayload({
   )
 
   if (includeTokenProofs) {
-    data.proofs = proofs.map((proof) => ({
+    // A pending payment may still fail and free its reserved proofs.
+    const reservedProofs = transactions.flatMap(
+      ({ reservedProofs: reserved }) => reserved ?? []
+    )
+    const backedUpProofs = [...proofs, ...reservedProofs]
+    data.proofs = backedUpProofs.map((proof) => ({
       C: proof.C,
       amount: proof.amount,
       id: proof.id,
       mintUrl: proof.mintUrl,
       secret: proof.secret
     }))
-    data.totalBalance = proofs.reduce((sum, proof) => sum + proof.amount, 0)
+    data.totalBalance = backedUpProofs.reduce(
+      (sum, proof) => sum + proof.amount,
+      0
+    )
   }
 
   if (includeTransactionHistory) {
@@ -323,6 +331,19 @@ export function parseEcashBackupPayload(input: unknown): ParsedEcashBackup {
     mints,
     proofs: normalizeRestoredProofs(proofs, mints),
     transactions
+  }
+}
+
+/** Backup text as the user pasted it; text that is not JSON is an invalid backup. */
+export function parseEcashBackupJson(text: string): ParsedEcashBackup {
+  return parseEcashBackupPayload(parseBackupJson(text))
+}
+
+function parseBackupJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    throw new EcashBackupValidationError('invalid')
   }
 }
 

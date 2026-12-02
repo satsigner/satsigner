@@ -1,6 +1,6 @@
 import { BRANTA_PAYEE_NAME_MAX_LENGTH } from '@/constants/branta'
-import { type BrantaPayee } from '@/types/models/Branta'
-import { type Transaction } from '@/types/models/Transaction'
+import type { BrantaPayee } from '@/types/models/Branta'
+import type { Transaction } from '@/types/models/Transaction'
 import {
   attachBrantaPayees,
   labelWithPayeeName,

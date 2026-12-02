@@ -1,12 +1,16 @@
 import { DURESS_KDF_KEY, DURESS_PIN_KEY, SALT_KEY_DURESS } from '@/config/auth'
+import { LAST_ROUTE_STORAGE_KEY } from '@/constants/navigation'
 import { deleteChatMessagesForIdentity } from '@/db/mutations/nostrChat'
 import { clearAllCache } from '@/db/nostrCache'
+import { clearMessageState } from '@/db/nostrMessageState'
 import { clearNostrProcessedEvents } from '@/db/nostrProcessedEvents'
+import { teardownAllNip46Sessions } from '@/services/nip46Sessions'
 import { deleteArkDatadir } from '@/storage/arkDatadir'
 import {
   deleteAllKeySecrets,
   deleteArkMnemonic,
   deleteEcashMnemonic,
+  deleteItem,
   getItem
 } from '@/storage/encrypted'
 import { clearNostrFollowCaches } from '@/storage/mmkv'
@@ -17,9 +21,12 @@ import { useArkSwapsStore } from '@/store/arkSwaps'
 import { useAuthStore } from '@/store/auth'
 import { useBlockchainStore } from '@/store/blockchain'
 import { useEcashStore } from '@/store/ecash'
+import { useEcashAccountBuilderStore } from '@/store/ecashAccountBuilder'
 import { useLightningStore } from '@/store/lightning'
 import { useNostrStore } from '@/store/nostr'
+import { useNostrChatSettingsStore } from '@/store/nostrChatSettings'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
+import { useNostrIdentityDraftStore } from '@/store/nostrIdentityDraft'
 import { useNostrVideoStore } from '@/store/nostrVideo'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import { useWalletsStore } from '@/store/wallets'
@@ -32,10 +39,18 @@ import {
   deleteAllRpcCredentialsSafe,
   deleteLndSecretsSafe
 } from '@/utils/serviceSecrets'
+import { teardownUnlockedSessionSafe } from '@/utils/sessionTeardown'
 
-/** Nostr data kept in SQLite outside the account rows: event cache, dedupe. */
+/**
+ * Nostr data kept in SQLite outside the account rows: event cache, dedupe,
+ * and the ids of the wraps sent and the messages deleted.
+ */
 function wipeNostrSqliteData(): void {
-  for (const wipe of [clearAllCache, clearNostrProcessedEvents]) {
+  for (const wipe of [
+    clearAllCache,
+    clearNostrProcessedEvents,
+    clearMessageState
+  ]) {
     try {
       wipe()
     } catch {
@@ -54,6 +69,9 @@ export async function secureWipeAllWalletData(): Promise<void> {
   const { identities } = useNostrIdentityStore.getState()
 
   stopNostrLifecycle()
+  // Ark daemons must stop before their datadirs are deleted below.
+  await teardownUnlockedSessionSafe()
+  teardownAllNip46Sessions()
   closeActiveChatPipeline()
   useNostrVideoStore.getState().releaseAllVideos()
   await nostrSyncService.stopAll().catch(() => undefined)
@@ -102,12 +120,15 @@ export async function secureWipeAllWalletData(): Promise<void> {
   deleteTags()
   useWalletsStore.getState().deleteWallets()
   useEcashStore.getState().clearAllData()
+  useEcashAccountBuilderStore.getState().clearAccount()
   useArkStore.getState().clearAllData()
   useArkSwapsStore.getState().clearAllData()
   useArkExitClaimsStore.getState().clearAllData()
   useTransactionBuilderStore.getState().clearAllData()
   await useNostrIdentityStore.getState().clearAll()
+  useNostrIdentityDraftStore.getState().clearDraft()
   useNostrStore.getState().clearAllNostrState()
+  useNostrChatSettingsStore.getState().clearAll()
   wipeNostrSqliteData()
   useLightningStore.getState().clearConfig()
   clearNostrFollowCaches()
@@ -119,7 +140,20 @@ export async function secureWipeAllWalletData(): Promise<void> {
 
   useBlockchainStore.getState().stripAllRpcCredentials()
 
-  const { clearDuressPin, setSkipPin } = useAuthStore.getState()
+  // A backup restore waiting for the next unlock would put the wiped wallets
+  // back, and the page history, the last route and the restored server
+  // warning are a trail of what was there.
+  const {
+    clearDuressPin,
+    clearPageHistory,
+    setPendingRecoverData,
+    setRestoredPublicServerName,
+    setSkipPin
+  } = useAuthStore.getState()
+  setPendingRecoverData(null)
+  setRestoredPublicServerName(null)
+  clearPageHistory()
+  await deleteItem(LAST_ROUTE_STORAGE_KEY).catch(() => undefined)
   setSkipPin(false)
   await clearDuressPin().catch(() => undefined)
 }

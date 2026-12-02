@@ -3,24 +3,26 @@ import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
 import { fetchAddressSnapshot } from '@/api/addressSync'
-import { assertElectrumReachable } from '@/api/electrumReachability'
+import {
+  ElectrumUnreachableError,
+  assertElectrumReachable
+} from '@/api/electrumReachability'
+import { markServerConnectionFailed } from '@/hooks/useVerifyConnection'
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import { usePriceStore } from '@/store/price'
-import { type Account } from '@/types/models/Account'
-import { type Currency } from '@/types/models/Blockchain'
-import { type Transaction } from '@/types/models/Transaction'
+import type { Account } from '@/types/models/Account'
+import type { Currency } from '@/types/models/Blockchain'
+import type { Transaction } from '@/types/models/Transaction'
 import { updateAccountObjectLabels } from '@/utils/account'
 import { applyAddressSnapshot } from '@/utils/addressSync'
 import { decryptAccountKeySecrets } from '@/utils/decryption'
 import { formatTimestamp } from '@/utils/format'
 import { parseAddressDescriptorToAddress } from '@/utils/parse'
 import { resolveHistoricalPrices } from '@/utils/resolveHistoricalPrices'
-import {
-  type SyncErrorReporter,
-  reportSyncFailure
-} from '@/utils/syncFailureToasts'
+import { reportSyncFailure } from '@/utils/syncFailureToasts'
+import type { SyncErrorReporter } from '@/utils/syncFailureToasts'
 
 // Convert timestamps to Date objects and collect unix timestamps
 // Skip transactions that already have a cached price — they are immutable
@@ -129,7 +131,7 @@ function useSyncAccountWithAddress() {
     account: Account,
     addressDescriptor: string,
     reportError: SyncErrorReporter
-  ) {
+  ): Promise<Account> {
     setLoading(true)
     setSyncStatus(account.id, 'syncing')
 
@@ -190,6 +192,9 @@ function useSyncAccountWithAddress() {
 
       return updatedAccount
     } catch (error) {
+      if (error instanceof ElectrumUnreachableError) {
+        void markServerConnectionFailed(error.url)
+      }
       setSyncStatus(account.id, 'error')
       setLoading(false)
       reportError(account.name ?? account.id, error)
@@ -219,19 +224,19 @@ function useSyncAccountWithAddress() {
 
     const addressDescriptors = await decryptAccountAddressDescriptors(latest)
     const initialSyncProgress = { tasksDone: 0, totalTasks: 0 }
+    setSyncProgress(latest.id, initialSyncProgress)
+
+    // The totals are summed address by address from what the server returns.
     let updatedAccount: Account = {
       ...latest,
+      summary: {
+        ...latest.summary,
+        balance: 0,
+        numberOfAddresses: addressDescriptors.length,
+        satsInMempool: 0
+      },
       syncProgress: initialSyncProgress
     }
-    setSyncProgress(updatedAccount.id, initialSyncProgress)
-
-    updatedAccount.summary = {
-      ...updatedAccount.summary,
-      balance: 0,
-      numberOfAddresses: addressDescriptors.length,
-      satsInMempool: 0
-    }
-    updateAccount(updatedAccount)
 
     for (const addressDescriptor of addressDescriptors) {
       const updatedData = await syncAccountWithAddressDescriptor(
@@ -239,18 +244,17 @@ function useSyncAccountWithAddress() {
         addressDescriptor,
         reportError
       )
-
-      const newSummary = updatedData.summary
-
-      // Merge account data while preserving the transactions with prices
-      updatedAccount = Object.assign(updatedAccount, updatedData, {
-        summary: newSummary,
-        transactions: updatedData.transactions // Explicitly preserve the transactions with prices
-      })
-
+      // A failed sync keeps what the account showed before it.
       if (updatedData.syncStatus === 'error') {
-        break
+        const current =
+          useAccountsStore
+            .getState()
+            .accounts.find((entry) => entry.id === latest.id) ?? latest
+        const failedAccount: Account = { ...current, syncStatus: 'error' }
+        updateAccount(failedAccount)
+        return failedAccount
       }
+      updatedAccount = updatedData
     }
 
     updatedAccount.summary = {

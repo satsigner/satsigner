@@ -1,72 +1,50 @@
-import { useState } from 'react'
-import { type BdkWallet } from 'react-native-bdk-sdk'
+import type { BdkWallet } from 'react-native-bdk-sdk'
 import { toast } from 'sonner-native'
-import { useShallow } from 'zustand/react/shallow'
 
 import { syncWallet } from '@/api/bdk'
 import { getWalletOverview, revealKnownAddresses } from '@/api/bdkWalletMappers'
 import { syncWithCoreWallet } from '@/api/coreWalletSync'
+import { ElectrumUnreachableError } from '@/api/electrumReachability'
 import BitcoinRpc from '@/api/rpc'
-import { SYNC_CANCELLED_ERROR } from '@/constants/sync'
+import {
+  CORE_NODE_WAIT_HEARTBEAT_MS,
+  SUPERSEDED_SYNC_WAIT_TIMEOUT_MS,
+  SYNC_CANCELLED_ERROR,
+  SYNC_PRICE_LOOKUP_TIMEOUT_MS
+} from '@/constants/sync'
+import { markServerConnectionFailed } from '@/hooks/useVerifyConnection'
 import { t } from '@/locales'
+import { SyncTimeoutError } from '@/services/syncQueue'
+import type { SyncTaskControls } from '@/services/syncQueue'
 import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import { usePriceStore } from '@/store/price'
-import { type Account } from '@/types/models/Account'
-import { type Prices } from '@/types/models/Blockchain'
-import { type Config, type Server } from '@/types/settings/blockchain'
+import type { Account, SyncProgress } from '@/types/models/Account'
+import type { Prices } from '@/types/models/Blockchain'
+import type { Config, Server } from '@/types/settings/blockchain'
 import { updateAccountObjectLabels } from '@/utils/account'
-import { shouldFullScan } from '@/utils/accountSync'
+import { getSyncStallTimeoutMs, shouldFullScan } from '@/utils/accountSync'
+import {
+  cancelAccountSync,
+  hasCurrentSyncRun,
+  isCoreNodeBusy,
+  runExclusiveOnCoreNode,
+  settleCancelledSyncStatus,
+  trackAccountSyncWork,
+  waitForAccountSyncWork,
+  walletSyncQueue,
+  writeSyncStatus
+} from '@/utils/accountSyncRuns'
+import { walletForServerChain } from '@/utils/accountWallets'
 import { appNetworkToBdkNetwork } from '@/utils/bitcoin'
 import { formatTimestamp } from '@/utils/format'
 import { parseAccountAddressesDetails } from '@/utils/parse'
 import { resolveHistoricalPrices } from '@/utils/resolveHistoricalPrices'
-import {
-  type SyncErrorReporter,
-  reportSyncFailure
-} from '@/utils/syncFailureToasts'
+import { isSameServerEndpoint } from '@/utils/server'
+import { reportSyncFailure } from '@/utils/syncFailureToasts'
+import type { SyncErrorReporter } from '@/utils/syncFailureToasts'
+import { withTimeout } from '@/utils/time'
 import { reconcileTransactions } from '@/utils/transaction'
-
-// Module-level sync state shared across all hook instances.
-//
-// syncingAccounts       – Set of account IDs currently being synced. Acts as a
-//                         mutex so the same account is never synced twice at once.
-// cancelledSyncs        – Syncs added here should abort at the next checkpoint.
-//                         Used by prioritizeSync() to stop background syncs.
-// prioritySyncAccountId – While set, new non-priority syncs yield immediately
-//                         so the priority sync can use the full connection.
-//                         Tracked by account id (not a bare boolean) so a
-//                         second priority sync's cleanup can't clear a still-
-//                         running first priority sync's hold.
-const syncingAccounts = new Set<string>()
-const cancelledSyncs = new Set<string>()
-let prioritySyncAccountId: string | undefined
-
-/** Mark an in-flight sync to abort at the next poll checkpoint. */
-function cancelAccountSync(accountId: string) {
-  cancelledSyncs.add(accountId)
-}
-
-function isAccountSyncing(accountId: string): boolean {
-  return syncingAccounts.has(accountId)
-}
-
-function isPrioritySyncActiveFor(accountId: string): boolean {
-  return (
-    prioritySyncAccountId !== undefined && prioritySyncAccountId !== accountId
-  )
-}
-
-function releaseAccountSync(accountId: string, isPriority: boolean) {
-  syncingAccounts.delete(accountId)
-  cancelledSyncs.delete(accountId)
-  // If this was the priority sync, lift the hold so background syncs can
-  // resume — but only if we still own the hold (a newer priority sync for
-  // a different account may have taken over since we started).
-  if (isPriority && prioritySyncAccountId === accountId) {
-    prioritySyncAccountId = undefined
-  }
-}
 
 type WalletSyncParams = Pick<
   ReturnType<typeof useAccountsStore.getState>,
@@ -77,6 +55,7 @@ type WalletSyncParams = Pick<
     'lastKnownBlockHeight' | 'setLastKnownBlockHeight'
   > & {
     config: Config
+    controls: SyncTaskControls
     forceFullScan: boolean
     latest: Account
     server: Server
@@ -85,16 +64,33 @@ type WalletSyncParams = Pick<
 
 async function syncWalletAccount({
   config,
+  controls,
   forceFullScan,
   lastKnownBlockHeight,
   latest,
   server,
   setLastKnownBlockHeight,
-  setSyncProgress,
+  setSyncProgress: storeSyncProgress,
   setSyncStatus,
   wallet
 }: WalletSyncParams): Promise<Account | null> {
+  const { finishScan, reportProgress, signal } = controls
   setSyncStatus(latest.id, 'syncing')
+
+  const lastProgress = { tasksDone: -1 }
+  function setSyncProgress(id: string, progress: SyncProgress) {
+    // A replaced sync must not overwrite the new one's progress.
+    if (signal.aborted) {
+      return
+    }
+    // Only real advancement keeps a sync alive: Core can report the same
+    // rescan height for as long as it is stuck.
+    if (progress.tasksDone !== lastProgress.tasksDone) {
+      lastProgress.tasksDone = progress.tasksDone
+      reportProgress()
+    }
+    storeSyncProgress(id, progress)
+  }
 
   const checkpoint = wallet.latestCheckpoint()
   const switchingFromRpc = server.backend !== 'rpc' && !!latest.rpcLastBlockHash
@@ -134,7 +130,7 @@ async function syncWalletAccount({
   // RPC backend always uses the Bitcoin Core wallet path (importdescriptors +
   // rescanblockchain + listtransactions) — the same approach as Sparrow Wallet.
   // Compact block filters are not used for RPC.
-  const useCoreWallet = server.backend === 'rpc' && !!server.rpcCredentials
+  const useCoreWallet = usesCoreWallet(server)
 
   let walletSummary: ReturnType<typeof getWalletOverview>
   let newRpcLastBlockHash: string | undefined
@@ -143,7 +139,7 @@ async function syncWalletAccount({
     // Start indeterminate; block-count progress only exists during a full
     // rescan. Incremental syncs (listsinceblock) have no scan phase, so
     // this stays indeterminate rather than showing a misleading 100%.
-    setSyncProgress(latest.id, { tasksDone: 0, totalTasks: 0 })
+    setSyncProgress(latest.id, { tasksDone: 0, totalTasks: 0, unit: 'blocks' })
     const coreResult = await syncWithCoreWallet(
       latest,
       wallet,
@@ -157,60 +153,72 @@ async function syncWalletAccount({
           scanFromTimeSec: meta?.scanFromTimeSec,
           tasksDone: currentHeight,
           totalTasks: tipHeight,
-          transactionsFound: meta?.transactionsFound
+          transactionsFound: meta?.transactionsFound,
+          unit: 'blocks'
         })
       },
-      () => cancelledSyncs.has(latest.id),
+      () => signal.aborted,
       server.rpcWalletName,
       server.rpcScanFromHeight
     )
     walletSummary = coreResult
     newRpcLastBlockHash = coreResult.rpcLastBlockHash
   } else {
-    if (!isFullScan) {
-      revealKnownAddresses(wallet, latest, config.stopGap)
+    const scanWallet = await walletForServerChain(
+      latest,
+      wallet,
+      server,
+      signal
+    )
+    // A wallet replaced for another chain starts empty: find all its history.
+    const isScanFull = isFullScan || scanWallet !== wallet
+    if (!isScanFull) {
+      revealKnownAddresses(scanWallet, latest, config.stopGap)
     }
     await syncWallet(
-      wallet,
+      scanWallet,
       server.backend,
       server.url,
       config.stopGap,
-      isFullScan,
+      isScanFull,
       server.rpcCredentials,
       effectiveBirthday,
       tip,
       server.rpcScanFromHeight,
       isGeneratedWallet,
-      server.backend === 'rpc'
-        ? (current, tipHeight) => {
-            setSyncProgress(latest.id, {
-              tasksDone: current,
-              totalTasks: tipHeight
-            })
-          }
-        : undefined
+      {
+        // Quick checks need partial sync in react-native-bdk-sdk; until then
+        // every incremental sync checks all addresses
+        // (docs/bdk-sdk-partial-sync.md).
+        onProgress: (tasksDone, totalTasks) =>
+          setSyncProgress(latest.id, {
+            scope: isScanFull ? 'deep' : 'full',
+            tasksDone,
+            totalTasks,
+            unit: server.backend === 'rpc' ? 'blocks' : 'addresses'
+          }),
+        signal
+      }
     )
 
-    const latestCheckpoint = wallet.latestCheckpoint()
+    const latestCheckpoint = scanWallet.latestCheckpoint()
     if (latestCheckpoint) {
       setLastKnownBlockHeight(latestCheckpoint.height)
     }
 
     walletSummary = getWalletOverview(
-      wallet,
+      scanWallet,
       appNetworkToBdkNetwork(server.network),
       config.stopGap
     )
   }
 
-  // Post-sync checkpoint: if we were cancelled during the (potentially long)
-  // sync call, discard the result so we don't overwrite what a priority sync
-  // may have already written.
-  if (cancelledSyncs.has(latest.id)) {
-    cancelledSyncs.delete(latest.id)
-    setSyncStatus(latest.id, 'synced')
+  // Cancelled or timed out during the (potentially long) sync call: the
+  // queue has already moved on, so discard the result.
+  if (signal.aborted) {
     return null
   }
+  finishScan()
 
   // Capture cached prices before overwriting transactions with fresh BDK data
   const cachedPrices: Record<string, Prices> = {}
@@ -253,9 +261,10 @@ async function syncWalletAccount({
   if (unpricedTimestamps.length > 0) {
     const uniqueTimestamps = [...new Set(unpricedTimestamps)]
     try {
-      const priceMap = await resolveHistoricalPrices(
-        fiatCurrency,
-        uniqueTimestamps
+      // Bounded so a slow price API can't hold the sync slot or the result.
+      const priceMap = await withTimeout(
+        resolveHistoricalPrices(fiatCurrency, uniqueTimestamps),
+        SYNC_PRICE_LOOKUP_TIMEOUT_MS
       )
       for (const tx of updatedAccount.transactions) {
         if (tx.prices?.[fiatCurrency] !== undefined || !tx.timestamp) {
@@ -290,107 +299,218 @@ async function syncWalletAccount({
   return updatedAccount
 }
 
-function useSyncAccountWithWallet() {
-  const setSyncStatus = useAccountsStore((state) => state.setSyncStatus)
-  const setSyncProgress = useAccountsStore((state) => state.setSyncProgress)
-
-  const [
-    selectedNetwork,
-    configs,
-    setLastKnownBlockHeight,
-    lastKnownBlockHeight
-  ] = useBlockchainStore(
-    useShallow((state) => [
-      state.selectedNetwork,
-      state.configs,
-      state.setLastKnownBlockHeight,
-      state.lastKnownBlockHeight
-    ])
-  )
-  const { server, config } = configs[selectedNetwork]
-
-  const [loading, setLoading] = useState(false)
-
-  // Cancel all currently running syncs except the given account, then evict
-  // that account from the guard so it can be immediately re-synced at priority.
-  function prioritizeSync(accountId: string) {
-    prioritySyncAccountId = accountId
-    for (const id of syncingAccounts) {
-      if (id !== accountId) {
-        cancelledSyncs.add(id)
-      }
-    }
-    // Force-evict so the priority sync can enter even if it was already running
-    syncingAccounts.delete(accountId)
+function handleSyncError(
+  account: Account,
+  error: unknown,
+  reportError: SyncErrorReporter
+): Account | null {
+  const msg = error instanceof Error ? error.message : String(error)
+  if (msg === SYNC_CANCELLED_ERROR) {
+    settleCancelledSyncStatus(account.id)
+    return null
   }
 
-  async function syncAccountWithWallet(
+  if (error instanceof ElectrumUnreachableError) {
+    void markServerConnectionFailed(error.url)
+  }
+  const syncStatus = error instanceof SyncTimeoutError ? 'timeout' : 'error'
+  writeSyncStatus(account.id, syncStatus)
+  const latest =
+    useAccountsStore.getState().accounts.find((a) => a.id === account.id) ??
+    account
+  reportError(latest.name ?? latest.id, error)
+  return { ...latest, syncStatus }
+}
+
+async function runQueuedWalletSync(
+  account: Account,
+  wallet: BdkWallet,
+  forceFullScan: boolean,
+  controls: SyncTaskControls
+): Promise<Account | null> {
+  // A cancelled or stalled sync of this account may still be inside the
+  // native call; never run two. Bounded, so one stuck on a dead server can't
+  // hold this account forever.
+  const earlierSyncSettled = await waitForAccountSyncWork(
+    account.id,
+    SUPERSEDED_SYNC_WAIT_TIMEOUT_MS
+  )
+  if (!earlierSyncSettled) {
+    throw new Error(t('account.sync.earlierSyncStuck'))
+  }
+  if (controls.signal.aborted) {
+    return null
+  }
+
+  const target = resolveSyncTarget(account.id, controls.isPriority)
+  if (!target) {
+    return null
+  }
+  return runOnCoreNodeExclusively(account.id, target.server, controls, () => {
+    // Waiting behind another account's Core sync can take hours: the server
+    // or the connection mode may have changed since.
+    const current = resolveSyncTarget(account.id, controls.isPriority)
+    if (!current || !isSameServerEndpoint(current.server, target.server)) {
+      return Promise.resolve(null)
+    }
+    return trackAccountSyncWork(
+      account.id,
+      syncWalletAccount({ ...current, controls, forceFullScan, wallet })
+    )
+  })
+}
+
+type SyncTarget = Omit<
+  WalletSyncParams,
+  'controls' | 'forceFullScan' | 'wallet'
+>
+
+/**
+ * What a job syncs with, read when it is about to run rather than when it was
+ * queued: the server or stop gap may have changed while it waited (or a
+ * backup restore just replaced them). Null when the job must not run.
+ */
+function resolveSyncTarget(
+  accountId: string,
+  isPriority: boolean
+): SyncTarget | null {
+  const {
+    configs,
+    lastKnownBlockHeight,
+    selectedNetwork,
+    setLastKnownBlockHeight
+  } = useBlockchainStore.getState()
+  const { server, config } = configs[selectedNetwork]
+  const { accounts, setSyncProgress, setSyncStatus } =
+    useAccountsStore.getState()
+  const latest = accounts.find((a) => a.id === accountId)
+  // Deleted while it waited, or the user switched networks: this server must
+  // not receive the account's descriptors.
+  if (!latest || latest.network !== selectedNetwork) {
+    return null
+  }
+  // The user turned automatic syncing off while this background job waited.
+  if (!isPriority && config.connectionMode === 'manual') {
+    return null
+  }
+  return {
+    config,
+    lastKnownBlockHeight,
+    latest,
+    server,
+    setLastKnownBlockHeight,
+    setSyncProgress,
+    setSyncStatus
+  }
+}
+
+function usesCoreWallet(server: Server) {
+  return server.backend === 'rpc' && !!server.rpcCredentials
+}
+
+/**
+ * Bitcoin Core wallet syncs to the same node run one at a time: accounts can
+ * share a Core wallet, and the rescan one starts would abort another's.
+ * Waiting behind another account's rescan is not a stall, so it keeps the job
+ * alive, and the account shows as queued meanwhile.
+ */
+function runOnCoreNodeExclusively(
+  accountId: string,
+  server: Server,
+  controls: SyncTaskControls,
+  work: () => Promise<Account | null>
+): Promise<Account | null> {
+  if (!usesCoreWallet(server)) {
+    return work()
+  }
+  if (isCoreNodeBusy(server.url)) {
+    writeSyncStatus(accountId, 'queued')
+  }
+  const heartbeat = setInterval(
+    controls.reportProgress,
+    CORE_NODE_WAIT_HEARTBEAT_MS
+  )
+  controls.signal.addEventListener('abort', () => clearInterval(heartbeat))
+  return runExclusiveOnCoreNode(server.url, () => {
+    clearInterval(heartbeat)
+    return controls.signal.aborted ? Promise.resolve(null) : work()
+  })
+}
+
+type QueueWalletSyncParams = {
+  account: Account
+  forceFullScan: boolean
+  isPriority: boolean
+  reportError: SyncErrorReporter
+  wallet: BdkWallet
+}
+
+/**
+ * Queue a sync for this account. A second request for an account that is
+ * already queued or syncing shares that job instead of starting another,
+ * and resolves to null so callers don't write the same result twice.
+ * `forceFullScan` replaces a running incremental sync. Never rejects.
+ */
+async function queueWalletSync({
+  account,
+  forceFullScan,
+  isPriority,
+  reportError,
+  wallet
+}: QueueWalletSyncParams): Promise<Account | null> {
+  if (forceFullScan) {
+    cancelAccountSync(account.id)
+  }
+  const isDuplicate = hasCurrentSyncRun(account.id)
+
+  const outcome = await walletSyncQueue
+    .enqueue(
+      account.id,
+      (controls) =>
+        runQueuedWalletSync(account, wallet, forceFullScan, controls),
+      {
+        onQueued: () => writeSyncStatus(account.id, 'queued'),
+        priority: isPriority,
+        timeoutMs: () => {
+          const { configs, selectedNetwork } = useBlockchainStore.getState()
+          return getSyncStallTimeoutMs(configs[selectedNetwork].server)
+        }
+      }
+    )
+    .then(
+      (value) => ({ value }),
+      (error: unknown) => ({ error })
+    )
+
+  if ('error' in outcome) {
+    return isDuplicate
+      ? null
+      : handleSyncError(account, outcome.error, reportError)
+  }
+  if (outcome.value === null) {
+    settleCancelledSyncStatus(account.id)
+  }
+  return isDuplicate ? null : outcome.value
+}
+
+function useSyncAccountWithWallet() {
+  function syncAccountWithWallet(
     account: Account,
     wallet: BdkWallet,
     forceFullScan = false,
     isPriority = false,
     reportError: SyncErrorReporter = reportSyncFailure
   ): Promise<Account | null> {
-    const latest =
-      useAccountsStore.getState().accounts.find((a) => a.id === account.id) ??
-      account
-
-    // If this sync was cancelled by a priority request, silently abort.
-    if (cancelledSyncs.has(latest.id)) {
-      cancelledSyncs.delete(latest.id)
-      setSyncStatus(latest.id, 'synced')
-      return null
-    }
-
-    // While a priority sync is running, hold off on non-priority background syncs
-    // to avoid congesting the connection (especially important for RPC backends).
-    if (!isPriority && isPrioritySyncActiveFor(latest.id)) {
-      return null
-    }
-
-    if (syncingAccounts.has(latest.id)) {
-      // Return null so callers don't overwrite the store with stale account data
-      // while the live sync is still updating syncStatus / syncProgress.
-      return null
-    }
-
-    syncingAccounts.add(latest.id)
-
-    setLoading(true)
-
-    return await syncWalletAccount({
-      config,
+    return queueWalletSync({
+      account,
       forceFullScan,
-      lastKnownBlockHeight,
-      latest,
-      server,
-      setLastKnownBlockHeight,
-      setSyncProgress,
-      setSyncStatus,
+      isPriority,
+      reportError,
       wallet
     })
-      .catch((error: unknown) => {
-        const msg = error instanceof Error ? error.message : String(error)
-
-        // Cancellation is not an error — leave status as 'synced' (or wherever
-        // it was) so the UI doesn't show a red error state.
-        if (msg === SYNC_CANCELLED_ERROR) {
-          setSyncStatus(latest.id, 'synced')
-          return null
-        }
-
-        setSyncStatus(latest.id, 'error')
-        reportError(latest.name ?? latest.id, error)
-        return latest
-      })
-      .finally(() => {
-        releaseAccountSync(latest.id, isPriority)
-        setLoading(false)
-      })
   }
 
-  return { loading, prioritizeSync, syncAccountWithWallet }
+  return { syncAccountWithWallet }
 }
 
-export { cancelAccountSync, isAccountSyncing }
 export default useSyncAccountWithWallet

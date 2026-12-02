@@ -3,6 +3,7 @@ import { StyleSheet } from 'react-native'
 import { toast } from 'sonner-native'
 
 import SSChatThread from '@/components/chat/SSChatThread'
+import SSMessageActionsModal from '@/components/chat/SSMessageActionsModal'
 import SSText from '@/components/SSText'
 import { NOSTR_PRIVACY_MASK } from '@/constants/nostr'
 import {
@@ -10,16 +11,26 @@ import {
   useNostrChatSubscription,
   useNostrChatThread
 } from '@/hooks/useNostrChat'
+import { useNostrChatMessageActions } from '@/hooks/useNostrChatMessageActions'
+import { useNostrChatReactions } from '@/hooks/useNostrChatReactions'
+import { getAuthorLabel } from '@/hooks/useNostrMessage'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useNostrStore } from '@/store/nostr'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
 import { useSettingsStore } from '@/store/settings'
-import { type NostrChatProtocol } from '@/types/models/Nostr'
+import type { NostrChatProtocol } from '@/types/models/Nostr'
 import { getPubKeyHexFromNpub, safeNpubEncode } from '@/utils/nostr'
-import { buildChatThreadAuthors } from '@/utils/nostrChat'
+import {
+  buildChatThreadAuthors,
+  isChatThreadItemDelivered
+} from '@/utils/nostrChat'
 import { getNostrErrorMessage } from '@/utils/nostrErrorMessage'
+import {
+  nostrAuthorProfileHref,
+  nostrChatMessageHref
+} from '@/utils/nostrNavigation'
 import { isNonEmptyString } from '@/utils/string'
 
 type ThreadParams = {
@@ -53,8 +64,41 @@ export default function NostrChatThread() {
     identity?.relays,
     isNonEmptyString(peerNpub) ? [peerNpub] : []
   )
-  const { input, items, loadOlder, loadingOlder, send, sending, setInput } =
-    useNostrChatThread(identity, protocol, peerNpub, peerPubkey ?? undefined)
+  const {
+    clearReplyTo,
+    input,
+    items,
+    loadOlder,
+    loadingOlder,
+    replyParent,
+    send,
+    sending,
+    setInput,
+    setReplyTo
+  } = useNostrChatThread(identity, protocol, peerNpub, peerPubkey ?? undefined)
+  const canReply = protocol === 'nip17'
+  const reactions = useNostrChatReactions(identity, peerNpub)
+  const canReact = canReply && reactions.canReact
+
+  function handleOpenMessage(messageId: string) {
+    if (!identity) {
+      return
+    }
+    router.push(nostrChatMessageHref(identity.npub, messageId))
+  }
+
+  const messageActions = useNostrChatMessageActions({
+    messages: items.map((item) => item.dm),
+    onDetails: handleOpenMessage,
+    onReply: setReplyTo
+  })
+  const selectedItem = items.find(
+    (item) => item.dm.id === messageActions.selectedMessage?.id
+  )
+  const canReactToSelected =
+    canReact &&
+    selectedItem !== undefined &&
+    isChatThreadItemDelivered(selectedItem)
 
   if (!identity || peerPubkey === null) {
     return (
@@ -64,6 +108,14 @@ export default function NostrChatThread() {
         </SSVStack>
       </SSMainLayout>
     )
+  }
+
+  function handleReact(emoji: string) {
+    const message = messageActions.selectedMessage
+    messageActions.closeActions()
+    if (message) {
+      reactions.react(message.id, emoji)
+    }
   }
 
   async function sendOrReport(text: string) {
@@ -95,10 +147,7 @@ export default function NostrChatThread() {
     if (!identity) {
       return
     }
-    router.push({
-      params: { npub: identity.npub, targetNpub: authorNpub },
-      pathname: '/signer/nostr/account/[npub]/contact/[targetNpub]'
-    })
+    router.push(nostrAuthorProfileHref(identity.npub, authorNpub))
   }
 
   const formattedNpubs = buildChatThreadAuthors({
@@ -132,6 +181,29 @@ export default function NostrChatThread() {
         onAuthorPress={handleAuthorPress}
         onLoadOlder={handleLoadOlder}
         loadingOlder={loadingOlder}
+        onMessageLongPress={messageActions.openActions}
+        onOpenMessage={handleOpenMessage}
+        replyTo={
+          replyParent
+            ? {
+                authorName: getAuthorLabel(formattedNpubs, replyParent.author),
+                text: replyParent.description
+              }
+            : undefined
+        }
+        onCancelReply={clearReplyTo}
+        peerHex={peerPubkey}
+        onRemoveReaction={canReact ? reactions.unreact : undefined}
+      />
+      <SSMessageActionsModal
+        visible={messageActions.selectedMessage !== undefined}
+        preview={messageActions.selectedMessage?.description ?? ''}
+        canReply={canReply}
+        onReply={messageActions.handleReply}
+        onCopy={messageActions.handleCopy}
+        onDetails={messageActions.handleDetails}
+        onClose={messageActions.closeActions}
+        onReact={canReactToSelected ? handleReact : undefined}
       />
     </SSMainLayout>
   )

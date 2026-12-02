@@ -9,7 +9,7 @@ import { fetchTransactionOutspends } from '@/api/transactionOutspends'
 import { t } from '@/locales'
 import {
   peekFreshReceiveAddress,
-  reserveFreshReceiveAddress
+  reserveReceiveAddressIfFresh
 } from '@/services/accountReceiveAddress'
 import { ensureArkWalletOpen } from '@/services/arkWallet'
 import { useAccountsStore } from '@/store/accounts'
@@ -20,19 +20,21 @@ import {
   useArkExitClaimsStore
 } from '@/store/arkExitClaims'
 import { useBlockchainStore } from '@/store/blockchain'
-import { type Account } from '@/types/models/Account'
-import {
-  type ArkAccount,
-  type ArkExit,
-  type ArkExitClaimRecord
+import type { Account } from '@/types/models/Account'
+import type {
+  ArkAccount,
+  ArkExit,
+  ArkExitClaimRecord
 } from '@/types/models/Ark'
 import { getArkExitClaimBlocker, getClaimableArkExits } from '@/utils/arkExit'
 import {
-  type ArkExitClaimTerms,
   matchesApprovedArkExitClaim,
-  type VerifiedArkExitClaim,
   verifyArkExitClaimDraft,
   verifyArkExitClaimSignedTx
+} from '@/utils/arkExitClaim'
+import type {
+  ArkExitClaimTerms,
+  VerifiedArkExitClaim
 } from '@/utils/arkExitClaim'
 import {
   canAccountReceiveArkSweep,
@@ -217,7 +219,9 @@ async function buildSignAndBroadcastClaim({
   const exits = await refreshArkExits(arkAccount.id)
   assertCanClaim(arkAccount.id, exits)
 
-  const address = await reserveFreshReceiveAddress(destination)
+  // Reserved only once the claim is signed and verified, so a rejected
+  // attempt does not use up an address.
+  const address = await peekFreshReceiveAddress(destination)
   const claim = await draftVerifiedClaim(
     arkAccount,
     exits,
@@ -239,6 +243,11 @@ async function buildSignAndBroadcastClaim({
   })
   if (!signed.ok) {
     throw new Error(t(`ark.exit.claim.rejection.${signed.reason}`))
+  }
+  // Another send may have taken the drafted address in the meantime.
+  const reserved = await reserveReceiveAddressIfFresh(destination, address)
+  if (!reserved) {
+    throw new Error(t('ark.exit.claim.error.addressTaken'))
   }
 
   // Kept before broadcasting, so after a crash the app can only ever resend

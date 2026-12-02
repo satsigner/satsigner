@@ -1,10 +1,7 @@
 import { useRef, useState } from 'react'
 
 import { allowBrantaLookup, lookupBrantaPayee } from '@/api/branta'
-import {
-  type BrantaLookupNotice,
-  type BrantaPayee
-} from '@/types/models/Branta'
+import type { BrantaLookupNotice, BrantaPayee } from '@/types/models/Branta'
 import { brantaLookupMayReachNetwork } from '@/utils/brantaLookupScope'
 
 import { useBrantaLookupConsent } from './useBrantaLookupConsent'

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
-import { NostrAPI } from '@/api/nostr'
-import { type Account } from '@/types/models/Account'
+import type { NostrAPI } from '@/api/nostr'
+import type { Account } from '@/types/models/Account'
 
 // ─── Schemas ────────────────────────────────────────────────────────────────
 
@@ -150,7 +150,8 @@ export const NostrDMSchema = z.object({
   id: z.string(),
   label: z.number(),
   pending: z.boolean().optional(),
-  read: z.boolean().optional()
+  read: z.boolean().optional(),
+  replyToId: z.string().optional()
 })
 
 export const NostrAccountSchema = z.object({
@@ -300,6 +301,7 @@ export const NostrUnwrappedEventSchema = z.object({
   content: z.string(),
   created_at: z.number().optional(),
   id: z.string(),
+  kind: z.number().optional(),
   pubkey: z.string(),
   tags: z.array(z.array(z.unknown())).optional()
 })
@@ -410,6 +412,41 @@ export type NostrEngagementEvent = {
   kind: number
   pubkey: string
   targetId: string
+}
+
+export type NostrReactionEvent = NostrEngagementEvent & {
+  tags: string[][]
+}
+
+export type NostrReactionsPage = {
+  /** Events the relays returned before filtering; drives pagination. */
+  fetchedCount: number
+  oldestCreatedAt: number | null
+  reactions: NostrReactionEvent[]
+}
+
+export type NostrReaction =
+  | { key: string; type: 'like' }
+  | { key: string; type: 'dislike' }
+  | { content: string; key: string; type: 'emoji' }
+  | { key: string; shortcode: string; type: 'customEmoji'; url: string }
+
+export type NostrReactionItem = {
+  authorPubkey: string
+  createdAt: number
+  id: string
+  reaction: NostrReaction
+}
+
+export type NostrReactionRow = NostrReactionItem & {
+  authorLabel: string
+  authorNpub: string
+  authorPicture?: string
+}
+
+export type NostrReactionSummaryEntry = {
+  count: number
+  reaction: NostrReaction
 }
 
 export type NostrEngagementDeletion = {
@@ -527,8 +564,29 @@ export const NostrChatMessageSchema = z.object({
   peerPubkey: z.string(),
   protocol: NostrChatProtocolSchema,
   read: z.boolean(),
+  replyToId: z.string().optional(),
   status: z.enum(['pending', 'sent', 'failed'])
 })
+
+/** A NIP-25 reaction (kind 7 rumor) to a NIP-17 chat message. */
+export type NostrChatReaction = {
+  /** Reaction rumor id, named by a later kind 5 that removes it. */
+  id: string
+  identityNpub: string
+  messageId: string
+  /** Hex pubkey of whoever reacted. */
+  author: string
+  emoji: string
+  created_at: number
+}
+
+/** Reactions on one message, grouped by emoji. */
+export type NostrChatReactionSummary = {
+  emoji: string
+  count: number
+  /** Ids of my reactions with this emoji (from any of my devices), to remove them. */
+  ownReactionIds: string[]
+}
 
 export type NostrChatProtocol = z.infer<typeof NostrChatProtocolSchema>
 export type NostrChatMessage = z.infer<typeof NostrChatMessageSchema>
@@ -563,6 +621,8 @@ export type NostrKind4ChatEvent = {
   direction: 'in' | 'out'
   id: string
   peerPubkey: string
+  /** NIP-13 difficulty the event committed to and met. */
+  pow: number
 }
 
 export type NostrChatEventRef = {
@@ -571,12 +631,15 @@ export type NostrChatEventRef = {
 }
 
 export type NostrChatGiftWrap = NostrChatEventRef & {
+  /** NIP-13 difficulty the wrap committed to and met. */
+  pow: number
   rumor: NostrUnwrappedKind1059Event | null
 }
 
 export type NostrChatThreadItem = {
   dm: NostrDM
   failed: boolean
+  reactions: NostrChatReaction[]
 }
 
 export type NostrErrorCode =

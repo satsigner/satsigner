@@ -16,7 +16,7 @@ import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useAccountBuilderStore } from '@/store/accountBuilder'
-import { type Key } from '@/types/models/Account'
+import type { Key } from '@/types/models/Account'
 import { getScriptVersionDisplayName } from '@/utils/scripts'
 
 export default function MultiSig() {
@@ -40,6 +40,11 @@ export default function MultiSig() {
     useState<NonNullable<Key['scriptVersion']>>('P2WSH')
   const [scriptVersionModalVisible, setScriptVersionModalVisible] =
     useState(false)
+
+  function handleOnPressImportDescriptor() {
+    setScriptVersion(localScriptVersion)
+    router.navigate('/signer/bitcoin/account/add/multiSig/importDescriptor')
+  }
 
   function handleOnPressContinue() {
     setKeyCount(localKeyCount)
@@ -92,11 +97,7 @@ export default function MultiSig() {
           <SSButton
             label={t('account.import.descriptor')}
             variant="subtle"
-            onPress={() =>
-              router.navigate(
-                '/signer/bitcoin/account/add/multiSig/importDescriptor'
-              )
-            }
+            onPress={handleOnPressImportDescriptor}
           />
           <SSButton
             label={t('common.continue')}

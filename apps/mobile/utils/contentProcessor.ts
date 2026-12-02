@@ -1,31 +1,36 @@
 import { Buffer } from 'buffer'
 
 import * as bitcoinjs from 'bitcoinjs-lib'
-import { type Href } from 'expo-router'
-import { type PsbtLike } from 'react-native-bdk-sdk'
+import type { Href } from 'expo-router'
+import type { PsbtLike } from 'react-native-bdk-sdk'
 
 import { AUTO_SELECT_FROM_URI_SEARCH_PARAM } from '@/constants/autoSelectUtxos'
 import {
-  BARE_BITCOIN_ADDRESS_PATTERN,
   DUST_LIMIT,
   HEX_PATTERN,
   UNSET_OUTPUT_AMOUNT_SATS
 } from '@/constants/btc'
 import { t } from '@/locales'
-import { type Account } from '@/types/models/Account'
-import { type Utxo } from '@/types/models/Utxo'
+import type { Account } from '@/types/models/Account'
+import type { Utxo } from '@/types/models/Utxo'
 import {
   bitcoinAmountBtcToSats,
   isUriPaymentAmount
 } from '@/utils/autoSelectUtxos'
-import { parseBitcoinPaymentUri } from '@/utils/bip321'
 import {
-  type ContentContext,
-  type DetectedContent,
-  prepareEcashTokenInput
-} from '@/utils/contentDetector'
+  parseBitcoinPaymentUri,
+  validateBitcoinAddressWithNetwork
+} from '@/utils/bip321'
+import { prepareEcashTokenInput } from '@/utils/contentDetector'
+import type { ContentContext, DetectedContent } from '@/utils/contentDetector'
 import { getUsableFeeRate } from '@/utils/feeWarnings'
-import { ensureBitcoinPrefix, parseUriParameters } from '@/utils/parse'
+import {
+  ensureBitcoinPrefix,
+  hasMalformedUriEncoding,
+  hasRequiredUriParam,
+  parseUriParameters,
+  stripBitcoinPrefix
+} from '@/utils/parse'
 import { hasPayjoinParam } from '@/utils/payjoinUri'
 import {
   buildPubkeyToCosignerIndex,
@@ -35,9 +40,9 @@ import {
   extractTransactionDataFromPSBTEnhanced,
   extractTransactionIdFromPSBT,
   findMatchingAccount,
-  getCollectedSignerPubkeys,
-  type KeyFingerprintsByAccount
+  getCollectedSignerPubkeys
 } from '@/utils/psbt'
+import type { KeyFingerprintsByAccount } from '@/utils/psbt'
 import { selectEfficientUtxos } from '@/utils/utxo'
 import { applyUtxoDenylist } from '@/utils/utxoList'
 
@@ -107,7 +112,7 @@ export function extractPayjoinUriFromContent(
 }
 
 function highestValueUtxo(utxos: Utxo[]): Utxo {
-  return utxos.reduce((max, utxo) => (utxo.value > max.value ? utxo : max))
+  return utxos.toSorted((a, b) => b.value - a.value)[0]
 }
 
 export function autoSelectUtxos(
@@ -225,14 +230,31 @@ export function commitBitcoinUriToIoPreview(
   })
 }
 
+/**
+ * BIP-321 refuses a URI with broken percent-encoding, e.g. a label holding a
+ * bare "%". Only that refusal is read past, and never for a URI with a
+ * required parameter or an address that doesn't validate.
+ */
+function parseBarePaymentUri(text: string) {
+  if (!hasMalformedUriEncoding(text) || hasRequiredUriParam(text)) {
+    return null
+  }
+  const bare = parseUriParameters(stripBitcoinPrefix(text))
+  if (!bare || !validateBitcoinAddressWithNetwork(bare.address).isValid) {
+    return null
+  }
+  return bare
+}
+
+function parsePaymentUri(text: string, payjoinUri?: string) {
+  return parseBitcoinPaymentUri(payjoinUri ?? text) ?? parseBarePaymentUri(text)
+}
+
 export function parseScannedPaymentUri(
   content: DetectedContent,
   payjoinUri?: string
 ): PaymentRequest | null {
-  const bare = parseUriParameters(content.cleaned)
-  const parsed =
-    parseBitcoinPaymentUri(payjoinUri ?? content.cleaned) ??
-    (bare && BARE_BITCOIN_ADDRESS_PATTERN.test(bare.address) ? bare : null)
+  const parsed = parsePaymentUri(content.cleaned, payjoinUri)
   if (!parsed) {
     return null
   }
@@ -392,7 +414,7 @@ function applyPaymentUriToOutput(
   actions: OutputActions
 ): OutputResult {
   const payjoinUri = extractPayjoinUriFromContent(content)
-  const parsed = parseBitcoinPaymentUri(payjoinUri ?? content.cleaned)
+  const parsed = parsePaymentUri(content.cleaned, payjoinUri)
   if (!parsed) {
     actions.onError(t('transaction.error.noValidAddressFound'))
     return { ok: false, payjoin: false }

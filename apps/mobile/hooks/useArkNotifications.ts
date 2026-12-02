@@ -1,31 +1,31 @@
-import { type QueryClient, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
+import type { QueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { AppState } from 'react-native'
 
-import {
-  openArkWallet,
-  subscribeArkNotifications,
-  syncArkWallet
-} from '@/api/ark'
+import { subscribeArkNotifications, syncArkWallet } from '@/api/ark'
 import { ARK_SWAP_RUNNER_QUERY_KEY } from '@/constants/ark'
-import { ensureArkDatadir } from '@/storage/arkDatadir'
-import { getArkMnemonic } from '@/storage/encrypted'
+import {
+  forgetAllArkNotificationSubscriptions,
+  forgetArkNotificationSubscription,
+  hasArkNotificationSubscription,
+  isArkNotificationSubscriptionPending,
+  listArkNotificationSubscriptionIds,
+  setArkNotificationSubscription,
+  setArkNotificationSubscriptionPending
+} from '@/services/arkNotificationSubscriptions'
+import { ensureArkWalletOpen } from '@/services/arkWallet'
 import { useArkStore } from '@/store/ark'
 import { useArkReceiveOverlayStore } from '@/store/arkReceiveOverlay'
 import { useArkSwapsStore } from '@/store/arkSwaps'
-import type {
-  ArkAccount,
-  ArkMovementEvent,
-  ArkNotificationUnsubscribe
-} from '@/types/models/Ark'
-import { getArkServer } from '@/utils/ark'
+import { useAuthStore } from '@/store/auth'
+import type { ArkAccount, ArkMovementEvent } from '@/types/models/Ark'
+import { isAppLocked } from '@/utils/appLifecycle'
 import { shouldAnnounceArkReceive } from '@/utils/arkMovement'
 import { isArkSwapForwardedPayment } from '@/utils/arkSwap'
 import { invalidateArkAccountQueries } from '@/utils/arkSync'
-import { devLog, devStep } from '@/utils/devConsole'
+import { devLog } from '@/utils/devConsole'
 
-const activeSubscriptions = new Map<string, ArkNotificationUnsubscribe>()
-const inflightSubscriptions = new Set<string>()
 const RECEIVE_EVENT_DEDUP_TTL_MS = 60_000
 const recentReceiveEvents = new Map<string, number>()
 const INVALIDATE_DEBOUNCE_MS = 400
@@ -103,35 +103,19 @@ async function subscribeAccount(
   queryClient: QueryClient
 ): Promise<void> {
   if (
-    activeSubscriptions.has(account.id) ||
-    inflightSubscriptions.has(account.id)
+    hasArkNotificationSubscription(account.id) ||
+    isArkNotificationSubscriptionPending(account.id)
   ) {
     return
   }
-  inflightSubscriptions.add(account.id)
+  setArkNotificationSubscriptionPending(account.id, true)
   try {
-    const server = getArkServer(account.network, account.serverId)
-    if (!server) {
-      return
-    }
-    const mnemonic = await getArkMnemonic(account.id)
-    if (!mnemonic) {
-      return
-    }
-    const datadir = await ensureArkDatadir(account.id)
-    await devStep('ark', `open wallet ${account.name}`)
-    await openArkWallet({
-      accountId: account.id,
-      datadir,
-      mnemonic,
-      server
-    })
-    devLog('ark', `wallet open ${account.name}`)
+    await ensureArkWalletOpen(account.id)
 
     const accountStillExists = useArkStore
       .getState()
       .accounts.some((a) => a.id === account.id)
-    if (!accountStillExists || activeSubscriptions.has(account.id)) {
+    if (!accountStillExists || hasArkNotificationSubscription(account.id)) {
       return
     }
 
@@ -144,9 +128,9 @@ async function subscribeAccount(
         handleMovementEvent(account, event, queryClient)
       }
     )
-    activeSubscriptions.set(account.id, unsubscribe)
+    setArkNotificationSubscription(account.id, unsubscribe)
   } finally {
-    inflightSubscriptions.delete(account.id)
+    setArkNotificationSubscriptionPending(account.id, false)
   }
 }
 
@@ -159,27 +143,18 @@ async function subscribeAccountSafe(
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error)
     devLog('ark', `open ${account.name} failed: ${reason}`, 'error')
-    inflightSubscriptions.delete(account.id)
   }
 }
 
 function syncSubscriptions(accounts: ArkAccount[], queryClient: QueryClient) {
   const desiredIds = new Set(accounts.map((a) => a.id))
-  for (const [id, unsubscribe] of activeSubscriptions) {
+  for (const id of listArkNotificationSubscriptionIds()) {
     if (!desiredIds.has(id)) {
-      unsubscribe()
-      activeSubscriptions.delete(id)
+      forgetArkNotificationSubscription(id)
     }
   }
   for (const account of accounts) {
     void subscribeAccountSafe(account, queryClient)
-  }
-}
-
-function tearDownAllSubscriptions() {
-  for (const [id, unsubscribe] of activeSubscriptions) {
-    unsubscribe()
-    activeSubscriptions.delete(id)
   }
 }
 
@@ -195,10 +170,16 @@ async function resyncAccount(
   await invalidateArkAccountQueries(queryClient, account.id)
 }
 
+// On a return past the lock timeout, the root layout's listener (registered
+// before this one) has already locked the app, and the session teardown is
+// about to release every wallet.
 function handleAppForeground(queryClient: QueryClient) {
+  if (isAppLocked(useAuthStore.getState())) {
+    return
+  }
   const { accounts } = useArkStore.getState()
   devLog('ark', 'app foreground: resubscribe and resync')
-  tearDownAllSubscriptions()
+  forgetAllArkNotificationSubscriptions()
   syncSubscriptions(accounts, queryClient)
   for (const account of accounts) {
     void resyncAccount(account, queryClient)

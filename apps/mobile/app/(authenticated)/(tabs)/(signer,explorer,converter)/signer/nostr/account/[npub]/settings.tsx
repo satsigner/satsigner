@@ -89,6 +89,10 @@ export default function NostrIdentitySettings() {
         ]
       : []),
     {
+      label: t('nostrIdentity.settings.pow.title'),
+      onPress: () => router.navigate(nostrAccountHref(npub, 'pow'))
+    },
+    {
       label: t('nostrIdentity.settings.cache.title'),
       onPress: () => router.navigate(nostrAccountHref(npub, 'cache'))
     }

@@ -1,18 +1,17 @@
 import { Stack, useRouter } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
 import { View } from 'react-native'
+import type { RenderItemParams } from 'react-native-draggable-flatlist'
 import {
   NestableDraggableFlatList,
   NestableScrollContainer,
-  RenderItemParams,
   ScaleDecorator
 } from 'react-native-draggable-flatlist'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
-import SSAccountCard, {
-  type SSAccountCardStat
-} from '@/components/SSAccountCard'
+import SSAccountCard from '@/components/SSAccountCard'
+import type { SSAccountCardStat } from '@/components/SSAccountCard'
 import SSActionButton from '@/components/SSActionButton'
 import SSBlockFeePriceRow from '@/components/SSBlockFeePriceRow'
 import SSButton from '@/components/SSButton'
@@ -52,9 +51,10 @@ import { useBlockchainStore } from '@/store/blockchain'
 import { usePriceStore } from '@/store/price'
 import { useWalletsStore } from '@/store/wallets'
 import { Colors } from '@/styles'
-import { type Account } from '@/types/models/Account'
-import { type Network } from '@/types/settings/blockchain'
+import type { Account } from '@/types/models/Account'
+import type { Network } from '@/types/settings/blockchain'
 import { getAccountTotalBalance, isAutoSyncDue } from '@/utils/account'
+import { isAccountSyncing } from '@/utils/accountSyncRuns'
 import {
   getExtendedPublicKeyFromMnemonic,
   getExtendedPublicKeyFromMnemonicCustom,
@@ -64,9 +64,10 @@ import { appNetworkToBdkNetwork } from '@/utils/bitcoin'
 import { ensurePin } from '@/utils/pin'
 import {
   getSampleAccountName,
-  isSampleWalletLoaded,
-  type SampleWallet
+  isSampleWalletLoaded
 } from '@/utils/sampleWallet'
+import type { SampleWallet } from '@/utils/sampleWallet'
+import { buildSampleWalletLabels } from '@/utils/sampleWalletLabels'
 import { createSyncFailureBatch } from '@/utils/syncFailureToasts'
 import { time } from '@/utils/time'
 
@@ -109,11 +110,12 @@ export default function AccountList() {
         state.configs[state.selectedNetwork].config.timeDiffBeforeAutoSync
       ])
     )
-  const [accounts, updateAccount, setAccounts] = useAccountsStore(
+  const [accounts, updateAccount, setAccounts, importLabels] = useAccountsStore(
     useShallow((state) => [
       state.accounts,
       state.updateAccount,
-      state.setAccounts
+      state.setAccounts,
+      state.importLabels
     ])
   )
   const { fiatPriceApiUrl, showCurrentFiat } = useFiatData()
@@ -204,7 +206,7 @@ export default function AccountList() {
     listItemCount * ACCOUNT_CARD_HEIGHT +
     (listItemCount - 1) * SEPARATOR_VERTICAL
 
-  const [connectionStatus, , isPrivateConnection, connectionParts] =
+  const [connectionStatus, , serverPrivacy, connectionParts] =
     useVerifyConnection()
   const { blockHeight, nextBlockFee, blockHeightSource } = useNetworkInfo()
 
@@ -226,7 +228,7 @@ export default function AccountList() {
       if (account.network !== tabs[tabIndex].key) {
         return false
       }
-      if (account.syncStatus === 'syncing') {
+      if (account.syncStatus === 'syncing' || isAccountSyncing(account.id)) {
         return false
       }
       if (!isAutoSyncDue(account, autoConnectDelay, now)) {
@@ -242,43 +244,26 @@ export default function AccountList() {
       return true
     })
 
-    // Address-based syncs are pure HTTP and safe to run in parallel.
-    // BDK wallet syncs use a native Rust module that is not thread-safe for
-    // concurrent calls, so those must remain sequential.
-    const addressAccounts = eligibleAccounts.filter(
-      (a) =>
-        a.policyType === 'watchonly' &&
-        a.keys[0].creationType === 'importAddress'
-    )
-    const walletAccounts = eligibleAccounts.filter(
-      (a) =>
-        !(
-          a.policyType === 'watchonly' &&
-          a.keys[0].creationType === 'importAddress'
-        )
-    )
-
+    // Wallet syncs go through the app-wide sync queue, which limits how many
+    // run at once; address syncs are light and run together.
     const failures = createSyncFailureBatch()
     await Promise.allSettled(
-      addressAccounts.map((account) =>
-        syncAccountWithAddress(account, failures.report).then((u) =>
-          updateAccount(u)
-        )
-      )
+      eligibleAccounts.map(async (account) => {
+        const isImportAddress = account.keys[0].creationType === 'importAddress'
+        const updated = isImportAddress
+          ? await syncAccountWithAddress(account, failures.report)
+          : await syncAccountWithWallet(
+              account,
+              wallets[account.id]!,
+              false,
+              false,
+              failures.report
+            )
+        if (updated) {
+          updateAccount(updated)
+        }
+      })
     )
-
-    for (const account of walletAccounts) {
-      const u = await syncAccountWithWallet(
-        account,
-        wallets[account.id]!,
-        false,
-        false,
-        failures.report
-      )
-      if (u) {
-        updateAccount(u)
-      }
-    }
     failures.flush()
   }
 
@@ -555,6 +540,10 @@ export default function AccountList() {
         : await syncAccountWithAddress(data.accountWithEncryptedSecret)
       if (updatedAccount) {
         updateAccount(updatedAccount)
+        const sampleLabels = buildSampleWalletLabels(type, updatedAccount)
+        if (sampleLabels.length > 0) {
+          importLabels(updatedAccount.id, sampleLabels)
+        }
       }
     }
     toast.success('Sample wallet created successfully!')
@@ -748,7 +737,8 @@ export default function AccountList() {
             >
               <SSHStack style={{ gap: 0, justifyContent: 'center' }}>
                 <SSConnectionStatusIndicator
-                  isPrivateConnection={isPrivateConnection}
+                  isOnion={connectionParts.isOnion}
+                  privacy={serverPrivacy}
                   status={connectionStatus}
                 />
                 <SSText

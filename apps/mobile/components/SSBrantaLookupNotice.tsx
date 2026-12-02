@@ -1,7 +1,7 @@
 import SSText from '@/components/SSText'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
-import { type BrantaLookupNotice } from '@/types/models/Branta'
+import type { BrantaLookupNotice } from '@/types/models/Branta'
 
 type SSBrantaLookupNoticeProps = {
   notice: BrantaLookupNotice | null

@@ -6,7 +6,9 @@ import { useShallow } from 'zustand/react/shallow'
 import { useAuthHydrated } from '@/hooks/useAuthHydrated'
 import { useAuthStore } from '@/store/auth'
 import { Colors } from '@/styles'
+import { isAppLocked } from '@/utils/appLifecycle'
 import { loadAuthenticatedSession } from '@/utils/authenticatedSession'
+import { restoreLastRouteAfterSkippedPin } from '@/utils/lastRouteSession'
 
 const AuthenticatedSession = lazy(loadAuthenticatedSession)
 
@@ -33,6 +35,7 @@ export default function AuthenticatedLayout() {
     }
     void loadAuthenticatedSession()
     setLockTriggered(false)
+    void restoreLastRouteAfterSkippedPin()
   }, [hydrated, lockTriggered, skipPin, setLockTriggered])
 
   if (!hydrated) {
@@ -43,7 +46,7 @@ export default function AuthenticatedLayout() {
     return <Redirect href="/setPin" />
   }
 
-  if (requiresAuth && lockTriggered && !skipPin) {
+  if (isAppLocked({ lockTriggered, requiresAuth, skipPin })) {
     return <Redirect href="/unlock" />
   }
 

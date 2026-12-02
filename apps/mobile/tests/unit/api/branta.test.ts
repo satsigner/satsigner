@@ -9,7 +9,7 @@ import {
   resetBrantaLookupPermits
 } from '@/api/branta'
 import { useSettingsStore } from '@/store/settings'
-import { type BrantaPayee } from '@/types/models/Branta'
+import type { BrantaPayee } from '@/types/models/Branta'
 
 const payee: BrantaPayee = {
   description: 'March invoice',

@@ -1,7 +1,5 @@
-import {
-  type BrantaLookupMode,
-  BrantaLookupModeSchema
-} from '@/types/models/Branta'
+import { BrantaLookupModeSchema } from '@/types/models/Branta'
+import type { BrantaLookupMode } from '@/types/models/Branta'
 
 const DEFAULT_BRANTA_LOOKUP_MODE: BrantaLookupMode = 'off'
 

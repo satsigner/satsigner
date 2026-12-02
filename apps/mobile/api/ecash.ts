@@ -3,12 +3,15 @@ import {
   getDecodedToken,
   getEncodedTokenV3,
   getEncodedTokenV4,
-  type Keyset,
   Mint,
-  type MeltQuoteBolt11Response,
-  type MintQuoteState,
-  type Proof,
   Wallet
+} from '@cashu/cashu-ts'
+import type {
+  Keyset,
+  MeltQuoteBolt11Response,
+  MintQuoteState,
+  Proof,
+  Token
 } from '@cashu/cashu-ts'
 
 import { MILLISATS_PER_SAT } from '@/constants/btc'
@@ -32,6 +35,7 @@ import type {
   MintQuote,
   WalletOptions
 } from '@/types/models/Ecash'
+import { toEcashMeltStatus } from '@/utils/ecashMelt'
 import { toError } from '@/utils/error'
 import { AppError } from '@/utils/errors'
 import { isRecord } from '@/utils/object'
@@ -120,6 +124,27 @@ async function getKeysetsFromWallet(
   return []
 }
 
+function createWallet(mintUrl: string, options?: WalletOptions): Wallet {
+  const mint = new Mint(mintUrl)
+  const walletOpts: Record<string, unknown> = { unit: 'sat' }
+
+  if (options?.bip39seed) {
+    walletOpts.bip39seed = options.bip39seed
+    walletOpts.secretsPolicy = 'deterministic'
+  }
+
+  if (options?.counterInit) {
+    walletOpts.counterInit = options.counterInit
+  }
+
+  const wallet = new Wallet(mint, walletOpts)
+
+  if (options?.bip39seed && options.onCounterReserved) {
+    wallet.on.countersReserved(options.onCounterReserved)
+  }
+  return wallet
+}
+
 function getWallet(
   accountId: string,
   mintUrl: string,
@@ -128,25 +153,7 @@ function getWallet(
   const cacheKey = walletCacheKey(accountId, mintUrl)
 
   if (!walletCache.has(cacheKey)) {
-    const mint = new Mint(mintUrl)
-    const walletOpts: Record<string, unknown> = { unit: 'sat' }
-
-    if (options?.bip39seed) {
-      walletOpts.bip39seed = options.bip39seed
-      walletOpts.secretsPolicy = 'deterministic'
-    }
-
-    if (options?.counterInit) {
-      walletOpts.counterInit = options.counterInit
-    }
-
-    const wallet = new Wallet(mint, walletOpts)
-
-    if (options?.bip39seed && options.onCounterReserved) {
-      wallet.on.countersReserved(options.onCounterReserved)
-    }
-
-    walletCache.set(cacheKey, wallet)
+    walletCache.set(cacheKey, createWallet(mintUrl, options))
   }
   return walletCache.get(cacheKey)!
 }
@@ -201,6 +208,18 @@ export async function checkMintQuote(
   await wallet.loadMint()
   const quoteStatus = await wallet.checkMintQuote(quoteId)
   return quoteStatus.state
+}
+
+export async function checkMeltQuoteState(
+  accountId: string,
+  mintUrl: string,
+  quoteId: string,
+  options?: WalletOptions
+): Promise<EcashMeltResult['status']> {
+  const wallet = getWallet(accountId, mintUrl, options)
+  await wallet.loadMint()
+  const quoteStatus = await wallet.checkMeltQuoteBolt11(quoteId)
+  return toEcashMeltStatus(quoteStatus.state)
 }
 
 export async function mintProofs(
@@ -344,21 +363,22 @@ export async function meltProofs(
     includeFees: true
   })
   const keepProofs = keep.map((p) => ({ ...p, mintUrl }))
+  const sendProofs = send.map((p) => ({ ...p, mintUrl }))
   const result = await wallet
     .meltProofs(cashuQuote, send)
     .catch((error: unknown) => {
-      throw new EcashMeltFailedError(
-        keepProofs,
-        send.map((p) => ({ ...p, mintUrl })),
-        error
-      )
+      throw new EcashMeltFailedError(keepProofs, sendProofs, error)
     })
 
+  const status = toEcashMeltStatus(result.quote.state)
+  if (status !== 'paid') {
+    return { keep: keepProofs, send: sendProofs, status }
+  }
   return {
-    change: result.change?.map((p) => ({ ...p, mintUrl })),
+    change: result.change.map((p) => ({ ...p, mintUrl })),
     keep: keepProofs,
-    paid: true,
-    preimage: result.quote.payment_preimage ?? undefined
+    preimage: result.quote.payment_preimage ?? undefined,
+    status
   }
 }
 
@@ -463,6 +483,18 @@ export function encodeProofsAsToken(
     : getEncodedTokenV4(tokenPayload)
 }
 
+/**
+ * Tokens carry short keyset ids, and v2 ones only map back to full ids
+ * against the mint's keysets, so the mint is loaded before decoding.
+ */
+async function decodeTokenAtMint(
+  wallet: Wallet,
+  token: string
+): Promise<Token> {
+  await wallet.loadMint()
+  return getDecodedToken(token, wallet.keyChain.getAllKeysetIds())
+}
+
 export async function receiveEcash(
   accountId: string,
   mintUrl: string,
@@ -470,20 +502,33 @@ export async function receiveEcash(
   options?: WalletOptions
 ): Promise<EcashReceiveResult> {
   const wallet = getWallet(accountId, mintUrl, options)
-  await wallet.loadMint()
-
-  const decodedToken = getDecodedToken(token)
+  const decodedToken = await decodeTokenAtMint(wallet, token)
   if (decodedToken.mint !== mintUrl) {
     throw new Error('Token mint URL does not match current mint')
   }
 
-  const proofs = await wallet.receive(token)
+  const proofs = await wallet.receive(decodedToken)
   const totalAmount = proofs.reduce((sum, proof) => sum + proof.amount, 0)
 
   return {
     memo: decodedToken.memo,
     proofs: proofs.map((p) => ({ ...p, mintUrl })),
     totalAmount
+  }
+}
+
+/**
+ * Secrets of the proofs inside `token`, or none when it does not decode.
+ * Short keyset ids in a v4 token only decode against the mint's full ids.
+ */
+export function getTokenProofSecrets(
+  token: string,
+  keysetIds: string[]
+): string[] {
+  try {
+    return getDecodedToken(token, keysetIds).proofs.map((proof) => proof.secret)
+  } catch {
+    return []
   }
 }
 
@@ -510,12 +555,8 @@ export async function validateEcashToken(
   options?: WalletOptions
 ): Promise<EcashTokenValidation> {
   try {
-    const decodedToken = getDecodedToken(token)
-
     const wallet = getWallet(accountId, mintUrl, options)
-    if (!wallet) {
-      return { details: 'Wallet not found for mint', isValid: false }
-    }
+    const decodedToken = await decodeTokenAtMint(wallet, token)
 
     const proofs = decodedToken.proofs || []
     if (proofs.length === 0) {
@@ -566,21 +607,40 @@ export async function validateEcashToken(
   }
 }
 
+type SeedRestoreResult = {
+  proofs: EcashProof[]
+  lastCounter?: number
+  /** False when a keyset could not be scanned, so proofs may be missing. */
+  complete: boolean
+}
+
+/**
+ * The restore scan uses a wallet without the counter listener, so it must
+ * never stay cached: the next send or mint would advance counters without
+ * saving them and reuse deterministic outputs after a restart.
+ */
 export async function restoreProofsFromSeed(
   accountId: string,
   mintUrl: string,
   seed: Uint8Array,
   counterInit?: Record<string, number>
-): Promise<{
-  proofs: EcashProof[]
-  lastCounter?: number
-}> {
-  clearWalletCache(accountId, mintUrl)
+): Promise<SeedRestoreResult> {
+  try {
+    return await scanProofsFromSeed(mintUrl, seed, counterInit)
+  } finally {
+    // The restore advances the stored counters; the next wallet starts there.
+    clearWalletCache(accountId, mintUrl)
+  }
+}
 
-  const wallet = getWallet(accountId, mintUrl, {
-    bip39seed: seed,
-    counterInit
-  })
+async function scanProofsFromSeed(
+  mintUrl: string,
+  seed: Uint8Array,
+  counterInit?: Record<string, number>
+): Promise<SeedRestoreResult> {
+  // A wallet of its own: the cached one may be minting meanwhile, and its
+  // counters must keep reaching the store.
+  const wallet = createWallet(mintUrl, { bip39seed: seed, counterInit })
 
   await wallet.loadMint()
 
@@ -593,6 +653,7 @@ export async function restoreProofsFromSeed(
   ]
 
   const allProofs: Proof[] = []
+  const unscannedKeysetIds: string[] = []
   let lastCounter: number | undefined
 
   for (const keyset of sortedKeysets) {
@@ -640,12 +701,13 @@ export async function restoreProofsFromSeed(
         nextCounter += ECASH_RESTORE_BATCH_SIZE
       }
     } catch {
-      // Continue to next keyset on failure
+      unscannedKeysetIds.push(keyset.id)
     }
   }
 
+  const complete = unscannedKeysetIds.length === 0
   if (allProofs.length === 0) {
-    return { proofs: [] }
+    return { complete, proofs: [] }
   }
 
   const proofStates = await wallet.checkProofsStates(allProofs)
@@ -655,6 +717,7 @@ export async function restoreProofsFromSeed(
     .map((p) => ({ ...p, mintUrl }))
 
   return {
+    complete,
     lastCounter,
     proofs: unspentProofs
   }

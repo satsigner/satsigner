@@ -3,12 +3,16 @@ import { Stack, useRouter } from 'expo-router'
 import {
   SSIconBubbles,
   SSIconChartSettings,
+  SSIconChatBubble,
   SSIconDev,
+  SSIconHeart,
   SSIconHistoryChart,
+  SSIconKeys,
   SSIconLightning,
   SSIconList,
   SSIconLock,
   SSIconMultiSignature,
+  SSIconNostr,
   SSIconScriptsP2pkh,
   SSIconSearch,
   SSIconSeed,
@@ -17,10 +21,8 @@ import {
 import SSDevOnlyRoute from '@/components/SSDevOnlyRoute'
 import SSSettingsCard from '@/components/SSSettingsCard'
 import SSText from '@/components/SSText'
-import {
-  DESIGN_FEATURE_IDS,
-  type DesignFeatureId
-} from '@/constants/designSystem'
+import { DESIGN_FEATURE_IDS } from '@/constants/designSystem'
+import type { DesignFeatureId } from '@/constants/designSystem'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
@@ -37,6 +39,10 @@ const FEATURE_ICONS = {
   historyChart: SSIconHistoryChart,
   lightningNode: SSIconLightning,
   multisigSelector: SSIconMultiSignature,
+  nostrChat: SSIconChatBubble,
+  nostrKeys: SSIconKeys,
+  nostrMessageDetail: SSIconNostr,
+  nostrReactions: SSIconHeart,
   pinInput: SSIconLock,
   sankey: SSIconTransaction,
   seedWordInput: SSIconSeed,

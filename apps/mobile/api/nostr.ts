@@ -2,14 +2,15 @@ import { Buffer } from 'buffer'
 
 import NDK, { NDKEvent, NDKPrivateKeySigner } from '@nostr-dev-kit/ndk'
 import type { NDKFilter, NDKSubscription } from '@nostr-dev-kit/ndk'
-import NetInfo from '@react-native-community/netinfo'
-import { type Event, nip17, nip19, nip44, verifyEvent } from 'nostr-tools'
+import { fetch as fetchNetInfo } from '@react-native-community/netinfo'
+import { nip17, nip19, nip44, verifyEvent } from 'nostr-tools'
+import type { Event } from 'nostr-tools'
 import * as nostrKinds from 'nostr-tools/kinds'
 import {
   decrypt as nip04Decrypt,
   encrypt as nip04Encrypt
 } from 'nostr-tools/nip04'
-import { finalizeEvent, getEventHash } from 'nostr-tools/pure'
+import { finalizeEvent, getEventHash, getPublicKey } from 'nostr-tools/pure'
 
 import {
   fetchProfileResult,
@@ -70,6 +71,7 @@ import type {
   NostrNotesQuery,
   NostrPollResponse,
   NostrEngagementEvent,
+  NostrReactionsPage,
   NostrRelayConnectionInfo,
   NostrSignedKind1Event,
   NostrSubscriptionWindow,
@@ -96,9 +98,9 @@ import {
   buildReactionTags,
   buildRepost,
   dropDeletedEngagement,
-  type EngagementTarget,
   toEngagementEvent
 } from '@/utils/nostrEngagement'
+import type { EngagementTarget } from '@/utils/nostrEngagement'
 import { getNostrErrorCode } from '@/utils/nostrErrorMessage'
 import {
   getNostrTagValue,
@@ -115,6 +117,8 @@ import {
   mergeNotesNewestFirst
 } from '@/utils/nostrFeed'
 import { extractResponseOptionIds } from '@/utils/nostrPoll'
+import { getCommittedPow, mineEventWithinDeadline } from '@/utils/nostrPow'
+import { buildReactionsPage } from '@/utils/nostrReactions'
 import { isRecord } from '@/utils/object'
 
 import {
@@ -190,7 +194,7 @@ export async function testNostrRelaysReachable(
     return { reason: 'no_relays', status: 'disconnected' }
   }
 
-  const netState = await NetInfo.fetch()
+  const netState = await fetchNetInfo()
   if (netState.isConnected === false) {
     return { reason: 'no_internet', status: 'disconnected' }
   }
@@ -245,13 +249,15 @@ export async function testNostrRelaysReachable(
   }
 }
 
-// Rumors are unsigned, so the id is the only integrity check on them: it must
-// be the NIP-01 hash of the content, or dedupe by id could be spoofed.
-function hasValidRumorId(rumor: unknown): boolean {
-  if (!isRecord(rumor)) {
+// The id must be the NIP-01 hash of the event, or dedupe by id could be
+// spoofed and a forged id could claim proof of work. Rumors are unsigned, so
+// it is their only integrity check, and NDK checks a relay event's signature
+// over a hash it computes itself without comparing that hash to the id.
+function hasValidEventId(event: unknown): boolean {
+  if (!isRecord(event)) {
     return false
   }
-  const { content, created_at, id, kind, pubkey, tags } = rumor
+  const { content, created_at, id, kind, pubkey, tags } = event
   if (
     typeof content !== 'string' ||
     typeof pubkey !== 'string' ||
@@ -294,7 +300,7 @@ function unwrapNip59EventOrNull(
     if (
       !rumor ||
       rumor.pubkey !== seal.pubkey ||
-      !hasValidRumorId(rumorValue)
+      !hasValidEventId(rumorValue)
     ) {
       return null
     }
@@ -306,7 +312,7 @@ function unwrapNip59EventOrNull(
 }
 
 // Exported for unit tests
-export { unwrapNip59EventOrNull }
+export { hasValidEventId, unwrapNip59EventOrNull }
 
 // Wraps that failed to decrypt or verify, shared across instances so a
 // resubscribe does not decrypt them again.
@@ -660,7 +666,7 @@ export class NostrAPI {
     const extra = indexingRelaysBeyond(this.relays)
     const fallback =
       extra.length > 0
-        ? await this.tryKind3On(extra, npub, hexPubkey)
+        ? await NostrAPI.tryKind3On(extra, npub, hexPubkey)
         : { list: null }
 
     if (fallback.list?.kind3Found) {
@@ -691,7 +697,7 @@ export class NostrAPI {
     }
   }
 
-  private async tryKind3On(
+  private static async tryKind3On(
     relays: string[],
     npub: string,
     hexPubkey: string
@@ -1547,7 +1553,7 @@ export class NostrAPI {
     this.ndk = null
   }
 
-  createKind1059(
+  static createKind1059(
     nsec: string,
     recipientNpub: string,
     content: string
@@ -1575,10 +1581,11 @@ export class NostrAPI {
    * done inline, so publishEvent needs no signer. Prefer NIP-17
    * (createKind1059) for new conversations — kind 4 leaks metadata.
    */
-  async createKind4(
+  static async createKind4(
     nsec: string,
     recipientNpub: string,
-    content: string
+    content: string,
+    powBits = 0
   ): Promise<NDKEvent> {
     const secretNostrKey = getSecretFromNsec(nsec)
     const recipientPubKeyHex = getPubKeyHexFromNpub(recipientNpub)
@@ -1591,15 +1598,17 @@ export class NostrAPI {
       recipientPubKeyHex,
       content
     )
-    const signed = finalizeEvent(
+    const mined = await mineEventWithinDeadline(
       {
         content: encrypted,
         created_at: Math.floor(Date.now() / MS_PER_SECOND),
         kind: nostrKinds.EncryptedDirectMessage,
+        pubkey: getPublicKey(secretNostrKey),
         tags: [['p', recipientPubKeyHex]]
       },
-      secretNostrKey
+      powBits
     )
+    const signed = finalizeEvent(mined, secretNostrKey)
     const tempNdk = new NDK({
       autoConnectUserRelays: false,
       enableOutboxModel: false
@@ -1646,6 +1655,9 @@ export class NostrAPI {
     )
 
     subscription.on('event', (event: NDKEvent) => {
+      if (!hasValidEventId(event.rawEvent())) {
+        return
+      }
       const ref = { createdAt: event.created_at ?? 0, id: event.id }
       if (shouldDecrypt !== undefined && !shouldDecrypt(ref)) {
         return
@@ -1664,7 +1676,8 @@ export class NostrAPI {
           createdAt: ref.createdAt,
           direction: isOwn ? 'out' : 'in',
           id: ref.id,
-          peerPubkey
+          peerPubkey,
+          pow: getCommittedPow(event)
         })
       } catch {
         // Undecryptable or malformed kind-4 events are ignored by design.
@@ -1709,10 +1722,14 @@ export class NostrAPI {
     subscription.on('event', (event: NDKEvent) => {
       const wrap = { createdAt: event.created_at ?? 0, id: event.id }
       try {
-        if (wrap.id === '' || !shouldUnwrap(wrap)) {
+        if (!hasValidEventId(event.rawEvent()) || !shouldUnwrap(wrap)) {
           return
         }
-        onWrap({ ...wrap, rumor: unwrapNip59EventOrNull(event, secretKey) })
+        onWrap({
+          ...wrap,
+          pow: getCommittedPow(event),
+          rumor: unwrapNip59EventOrNull(event, secretKey)
+        })
       } catch {
         // A failing consumer must not tear down the relay subscription.
       }
@@ -2005,6 +2022,59 @@ export class NostrAPI {
     )
     return dropDeletedEngagement(
       events,
+      [...deletionEvents].map((event) => ({
+        pubkey: event.pubkey,
+        tags: NostrAPI.stringTags(event.tags)
+      }))
+    )
+  }
+
+  /**
+   * One page of NIP-25 reactions to a note, newest first; pass the previous
+   * page's `oldestCreatedAt - 1` as `until` for the next. Deletions are
+   * fetched only from the reactions' own authors since NIP-09 ignores others.
+   */
+  async fetchNoteReactions(
+    noteId: string,
+    { limit, until }: { limit: number; until?: number }
+  ): Promise<NostrReactionsPage> {
+    await this.connectForPublish()
+    const ndk = this.requireNdk()
+
+    const reactionEvents = await NostrAPI.fetchManyWithTimeout(
+      ndk,
+      {
+        '#e': [noteId],
+        kinds: [nostrKinds.Reaction],
+        limit,
+        ...(until === undefined ? {} : { until })
+      },
+      NOSTR_DEFAULT_FETCH_TIMEOUT_MS
+    )
+    const rawEvents = [...reactionEvents].map((event) => ({
+      content: event.content,
+      created_at: event.created_at ?? 0,
+      id: event.id,
+      kind: event.kind ?? nostrKinds.Reaction,
+      pubkey: event.pubkey,
+      tags: NostrAPI.stringTags(event.tags)
+    }))
+    if (rawEvents.length === 0) {
+      return buildReactionsPage(noteId, [], [])
+    }
+
+    const deletionEvents = await NostrAPI.fetchManyWithTimeout(
+      ndk,
+      {
+        '#e': rawEvents.map((event) => event.id),
+        authors: [...new Set(rawEvents.map((event) => event.pubkey))],
+        kinds: [nostrKinds.EventDeletion]
+      },
+      NOSTR_DEFAULT_FETCH_TIMEOUT_MS
+    )
+    return buildReactionsPage(
+      noteId,
+      rawEvents,
       [...deletionEvents].map((event) => ({
         pubkey: event.pubkey,
         tags: NostrAPI.stringTags(event.tags)

@@ -1,6 +1,7 @@
 import * as SecureStore from 'expo-secure-store'
 import { __store as secureStore } from 'expo-secure-store'
 
+import { Nip46BunkerService } from '@/api/nostrNip446'
 import {
   DURESS_KDF_KEY,
   DURESS_PIN_KEY,
@@ -11,20 +12,33 @@ import {
   SALT_KEY,
   SALT_KEY_DURESS
 } from '@/config/auth'
+import { LAST_ROUTE_STORAGE_KEY } from '@/constants/navigation'
 import * as nostrCache from '@/db/nostrCache'
+import * as nostrMessageState from '@/db/nostrMessageState'
 import * as nostrProcessedEvents from '@/db/nostrProcessedEvents'
+import * as arkWallet from '@/services/arkWallet'
+import { getNip46Runtime, registerNip46Session } from '@/services/nip46Sessions'
+import * as arkDatadir from '@/storage/arkDatadir'
 import {
   persistDevConsoleEntry,
   rotateDevConsoleSession
 } from '@/storage/devConsoleLog'
+import { useArkStore } from '@/store/ark'
 import { useAuthStore } from '@/store/auth'
 import { useDevConsoleStore } from '@/store/devConsole'
 import { useEcashStore } from '@/store/ecash'
+import { useNip46Store } from '@/store/nip46'
+import { useNostrChatSettingsStore } from '@/store/nostrChatSettings'
+import { useNostrIdentityDraftStore } from '@/store/nostrIdentityDraft'
+import type { ArkAccount } from '@/types/models/Ark'
 import type { DevConsoleEntry } from '@/types/models/DevConsole'
 import * as devConsole from '@/utils/devConsole'
 import { getPin } from '@/utils/pin'
 import { getSessionPinDigest, setSessionPinDigest } from '@/utils/pinSession'
-import { secureWipeAfterMaxPinTries } from '@/utils/secureWipe'
+import {
+  secureWipeAfterMaxPinTries,
+  secureWipeAllWalletData
+} from '@/utils/secureWipe'
 
 const sk = (key: string) => `1_${key}`
 
@@ -40,6 +54,15 @@ const PIN_BOUND_KEYS = [
 ]
 
 const PERSIST_FAILED = 'persist failed'
+
+const ARK_ACCOUNT: ArkAccount = {
+  bitcoinAccountId: null,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  id: 'ark-1',
+  name: 'Ark',
+  network: 'signet',
+  serverId: 'second'
+}
 
 describe('secureWipeAfterMaxPinTries', () => {
   beforeEach(() => {
@@ -80,17 +103,98 @@ describe('secureWipeAfterMaxPinTries', () => {
     await expect(getPin()).rejects.toThrow('PIN unavailable')
   })
 
-  it('clears the nostr event cache and dedupe tables', async () => {
+  it('drops a backup restore waiting for the next unlock and the page history', async () => {
+    useAuthStore.setState({
+      pageHistory: ['/signer/bitcoin/account/acc'],
+      pendingRecoverData: 'decrypted-backup',
+      restoredPublicServerName: 'Mempool'
+    })
+
+    await secureWipeAllWalletData()
+
+    expect(useAuthStore.getState().pendingRecoverData).toBeNull()
+    expect(useAuthStore.getState().pageHistory).toStrictEqual([])
+    expect(useAuthStore.getState().restoredPublicServerName).toBeNull()
+  })
+
+  it('waits for the Ark daemons to stop before deleting their datadirs', async () => {
+    useArkStore.setState({ accounts: [ARK_ACCOUNT] })
+    const stopped: { resolve: () => void } = { resolve: () => undefined }
+    jest
+      .spyOn(arkWallet, 'releaseAllArkWalletsAndSubscriptions')
+      .mockReturnValue(
+        new Promise<void>((resolve) => {
+          stopped.resolve = resolve
+        })
+      )
+    const deleteDatadir = jest
+      .spyOn(arkDatadir, 'deleteArkDatadir')
+      .mockResolvedValue()
+
+    const wiping = secureWipeAllWalletData()
+    await new Promise((resolve) => {
+      setImmediate(resolve)
+    })
+    expect(deleteDatadir).not.toHaveBeenCalled()
+
+    stopped.resolve()
+    await wiping
+    expect(deleteDatadir).toHaveBeenCalledWith(ARK_ACCOUNT.id)
+  })
+
+  it('stops a running bunker and forgets its sessions', async () => {
+    const service = new Nip46BunkerService()
+    const disconnect = jest.spyOn(service, 'disconnect').mockReturnValue()
+    registerNip46Session('bunker-a', service, new Uint8Array(32))
+
+    await secureWipeAllWalletData()
+
+    expect(disconnect).toHaveBeenCalledTimes(1)
+    expect(getNip46Runtime('bunker-a')).toBeNull()
+    expect(useNip46Store.getState().sessions).toStrictEqual([])
+  })
+
+  it('drops the screen to reopen after unlock', async () => {
+    secureStore[sk(LAST_ROUTE_STORAGE_KEY)] = '{"pathname":"/settings"}'
+
+    await secureWipeAllWalletData()
+
+    expect(secureStore[sk(LAST_ROUTE_STORAGE_KEY)]).toBeUndefined()
+  })
+
+  it('drops the seed of a nostr identity that was being created', async () => {
+    useNostrIdentityDraftStore.getState().startDraft('abandon about')
+
+    await secureWipeAllWalletData()
+
+    expect(useNostrIdentityDraftStore.getState().mnemonic).toBeNull()
+  })
+
+  it('clears the nostr event cache, dedupe and message state tables', async () => {
     const clearCache = jest.spyOn(nostrCache, 'clearAllCache')
     const clearProcessed = jest.spyOn(
       nostrProcessedEvents,
       'clearNostrProcessedEvents'
     )
+    const clearMessageState = jest.spyOn(nostrMessageState, 'clearMessageState')
 
     await secureWipeAfterMaxPinTries()
 
     expect(clearCache).toHaveBeenCalledWith()
     expect(clearProcessed).toHaveBeenCalledWith()
+    expect(clearMessageState).toHaveBeenCalledWith()
+  })
+
+  it('resets the chat settings, which keep a filter per identity npub', async () => {
+    useNostrChatSettingsStore.getState().setChatFilter('npub1me', 'others')
+    useNostrChatSettingsStore.getState().setMinInboundPowBits(20)
+
+    await secureWipeAllWalletData()
+
+    expect(useNostrChatSettingsStore.getState().chatFilterByNpub).toStrictEqual(
+      {}
+    )
+    expect(useNostrChatSettingsStore.getState().minInboundPowBits).toBe(0)
   })
 
   it('drops the dev console log', async () => {

@@ -19,7 +19,7 @@ describe('parseMarkdownBlocks', () => {
     expect(blocks[2]).toStrictEqual({
       segments: [
         { type: 'text', value: 'Hello ' },
-        { type: 'bold', value: 'world' }
+        { segments: [{ type: 'text', value: 'world' }], type: 'bold' }
       ],
       type: 'paragraph'
     })
@@ -32,6 +32,35 @@ describe('parseMarkdownBlocks', () => {
       type: 'code',
       value: 'code'
     })
+  })
+
+  it('keeps the language label of a fenced code block', () => {
+    const blocks = parseMarkdownBlocks('```ts\nconst a = 1\n```')
+    expect(blocks).toStrictEqual([
+      { language: 'ts', type: 'code', value: 'const a = 1' }
+    ])
+  })
+
+  it('reads the language label after a longer opening fence', () => {
+    const [block] = parseMarkdownBlocks('````ts\nconst a = 1\n````')
+    expect(block).toMatchObject({ language: 'ts', type: 'code' })
+  })
+
+  it('drops a fence label that is not a language name', () => {
+    const blocks = parseMarkdownBlocks('```<script>alert(1)</script>\nx\n```')
+    expect(blocks).toStrictEqual([{ type: 'code', value: 'x' }])
+  })
+
+  it('leaves html as literal text', () => {
+    const blocks = parseMarkdownBlocks('<img src="https://x" onerror="y">')
+    expect(blocks).toStrictEqual([
+      {
+        segments: [
+          { type: 'text', value: '<img src="https://x" onerror="y">' }
+        ],
+        type: 'paragraph'
+      }
+    ])
   })
 
   it('parses ordered lists with or without space after the marker', () => {
@@ -101,6 +130,38 @@ describe('parseInlineSegments', () => {
       { type: 'text', value: 'Tap ' },
       { type: 'text', value: '[wallet](bitcoin:bc1qxy)' },
       { type: 'text', value: ' now' }
+    ])
+  })
+
+  it('parses a link inside bold or italic text', () => {
+    const link = { label: 'shop', type: 'link', url: 'https://example.com/a_b' }
+
+    expect(
+      parseInlineSegments('**[shop](https://example.com/a_b)** (Food)')
+    ).toStrictEqual([
+      { segments: [link], type: 'bold' },
+      { type: 'text', value: ' (Food)' }
+    ])
+    expect(
+      parseInlineSegments('*see [shop](https://example.com/a_b) now*')
+    ).toStrictEqual([
+      {
+        segments: [
+          { type: 'text', value: 'see ' },
+          link,
+          { type: 'text', value: ' now' }
+        ],
+        type: 'italic'
+      }
+    ])
+  })
+
+  it('keeps an unsafe link inside bold text as plain text', () => {
+    expect(parseInlineSegments('**[pay](bitcoin:bc1qxy)**')).toStrictEqual([
+      {
+        segments: [{ type: 'text', value: '[pay](bitcoin:bc1qxy)' }],
+        type: 'bold'
+      }
     ])
   })
 })

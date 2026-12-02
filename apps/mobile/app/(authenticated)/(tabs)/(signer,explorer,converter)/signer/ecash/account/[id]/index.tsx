@@ -7,7 +7,8 @@ import {
   useWindowDimensions,
   View
 } from 'react-native'
-import { type SceneRendererProps, TabView } from 'react-native-tab-view'
+import { TabView } from 'react-native-tab-view'
+import type { SceneRendererProps } from 'react-native-tab-view'
 import { toast } from 'sonner-native'
 
 import {
@@ -37,13 +38,13 @@ import { PRIVACY_MASK } from '@/constants/privacy'
 import { useContentHandler } from '@/hooks/useContentHandler'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import { useEcashAccountState } from '@/hooks/useEcashAccountState'
+import { useEcashActiveAccountSync } from '@/hooks/useEcashActiveAccountSync'
 import { useFetchBitcoinPrice } from '@/hooks/useFetchBitcoinPrice'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useEcashStore } from '@/store/ecash'
-import { Colors } from '@/styles'
+import { Colors, Typography } from '@/styles'
 import { getEcashMintLabel } from '@/utils/ecashAccount'
 import { ecashProofsToBubbleData } from '@/utils/ecashProofs'
 import { formatFiatPrice } from '@/utils/format'
@@ -62,12 +63,11 @@ export default function EcashAccountDetailPage() {
   const { width } = useWindowDimensions()
   const { id } = useLocalSearchParams<{ id: string }>()
   const { mints, proofs, transactions, activeAccount, counters } =
-    useEcashAccountState()
+    useEcashAccountState(id)
+  useEcashActiveAccountSync(id)
   useFetchBitcoinPrice()
   const [tabIndex, setTabIndex] = useState(0)
   const [proofsView, setProofsView] = useState<'list' | 'bubbles'>('list')
-
-  const setActiveAccountId = useEcashStore((state) => state.setActiveAccountId)
 
   const handleSettingsPress = () =>
     router.navigate(`/signer/ecash/account/${id}/settings`)
@@ -86,12 +86,9 @@ export default function EcashAccountDetailPage() {
     sendHref: { params: { id }, pathname: '/signer/ecash/account/[id]/send' }
   })
 
-  if (id && activeAccount?.id !== id) {
-    setActiveAccountId(id)
-    return null
-  }
-
   const totalBalance = proofs.reduce((sum, proof) => sum + proof.amount, 0)
+  // Proofs of a removed mint still count, so the balance stays in view.
+  const hasMintsOrProofs = mints.length > 0 || proofs.length > 0
 
   const keysetCounters = counters
     ? Object.fromEntries(counters.map((c) => [c.keysetId, c.counter]))
@@ -302,7 +299,7 @@ export default function EcashAccountDetailPage() {
         }}
       />
       <Animated.View>
-        {mints.length === 0 ? (
+        {!hasMintsOrProofs ? (
           <SSVStack itemsCenter gap="lg" style={styles.noMintContainer}>
             <SSVStack itemsCenter gap="sm">
               <SSText size="lg" weight="medium">
@@ -335,7 +332,7 @@ export default function EcashAccountDetailPage() {
                   currency={currencyUnit}
                   textSize={totalBalance > 1_000_000_000 ? '4xl' : '6xl'}
                   weight="ultralight"
-                  letterSpacing={-1}
+                  letterSpacing={Typography.amountLetterSpacing.header}
                   unitSize="xl"
                   unitStyle={styles.balanceUnit}
                 />
@@ -389,7 +386,7 @@ export default function EcashAccountDetailPage() {
           </SSVStack>
         )}
       </Animated.View>
-      {mints.length > 0 && (
+      {hasMintsOrProofs && (
         <TabView
           style={{ marginTop: -8 }}
           swipeEnabled={false}

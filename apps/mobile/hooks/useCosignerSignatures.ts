@@ -5,8 +5,9 @@ import { WATCH_ONLY_COSIGNER_INDEX } from '@/constants/account'
 import { usePSBTManagement } from '@/hooks/usePSBTManagement'
 import { findSignedPsbtsPerCosignerInPsbt } from '@/services/cosignerSignatures'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
-import { type Account, type Key } from '@/types/models/Account'
-import { type Notice } from '@/types/ui/notice'
+import type { Account, Key } from '@/types/models/Account'
+import type { Notice } from '@/types/ui/notice'
+import { isFinalTransactionHex } from '@/utils/bitcoinContent'
 import {
   bindImportedSignature,
   combineAndFinalizePsbts,
@@ -97,8 +98,10 @@ export function useCosignerSignatures({
     }
   }, [signedPsbtsFromStore, setSignedPsbts])
 
+  // Only a finalized transaction may become the broadcastable signedTx; a
+  // partial import stays a PSBT until the remaining signatures arrive.
   useEffect(() => {
-    if (signedPsbt) {
+    if (isFinalTransactionHex(signedPsbt)) {
       setSignedTx(signedPsbt)
     }
   }, [signedPsbt, setSignedTx])
@@ -142,7 +145,7 @@ export function useCosignerSignatures({
       })
       return null
     }
-    setSignedTx(result.hex)
+    setSignedTx(result.hex, result.psbtBase64)
     onNotice({ key: 'transaction.finalizedSuccessfully', type: 'success' })
     return result.hex
   }

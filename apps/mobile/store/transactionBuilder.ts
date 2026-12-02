@@ -1,22 +1,25 @@
-import { current, type Draft, enableMapSet } from 'immer'
-import { type PsbtLike } from 'react-native-bdk-sdk'
+import { current, enableMapSet } from 'immer'
+import type { Draft } from 'immer'
+import { Psbt } from 'react-native-bdk-sdk'
+import type { PsbtLike } from 'react-native-bdk-sdk'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { immer } from 'zustand/middleware/immer'
 
-import mmkvStorage from '@/storage/mmkv'
-import { type AutoSelectUtxosAlgorithm } from '@/types/models/AutoSelectUtxos'
-import {
-  type FeeReplacementDraft,
-  type PrebuiltReplacement
+import { mmkvStorage } from '@/storage/mmkv'
+import type { AutoSelectUtxosAlgorithm } from '@/types/models/AutoSelectUtxos'
+import type {
+  FeeReplacementDraft,
+  PrebuiltReplacement
 } from '@/types/models/FeeReplacement'
-import { type Output } from '@/types/models/Output'
-import { type Utxo } from '@/types/models/Utxo'
+import type { Output } from '@/types/models/Output'
+import type { Utxo } from '@/types/models/Utxo'
 import { randomUuid } from '@/utils/crypto'
 import {
   DEFAULT_AUTO_SELECT,
   resolveDraftAlgorithm
 } from '@/utils/draftSelection'
+import { isRecord } from '@/utils/object'
 import { getUtxoOutpoint } from '@/utils/utxo'
 
 enableMapSet()
@@ -54,6 +57,10 @@ type SavedDraft = {
   signedPsbtBase64?: string
   /** Txid this draft replaces (RBF bump or cancel). */
   replacesTxid?: string
+  /** Full BIP21 URI with pj= when the draft pays a Payjoin invoice. */
+  payjoinUri?: string
+  /** Unsigned PSBT a fee replacement built, kept until the builder is edited. */
+  prebuiltPsbtBase64?: string
 }
 
 type TransactionBuilderState = {
@@ -72,6 +79,8 @@ type TransactionBuilderState = {
   psbt?: PsbtLike
   /** Built outside the preview (fee replacement), so the preview must not rebuild it from inputs. */
   isPsbtPrebuilt: boolean
+  /** Builder fields the prebuilt PSBT was made from; see builderFingerprint. */
+  prebuiltFingerprint?: string
   /** Txid this draft replaces (RBF bump or cancel). */
   replacesTxid?: string
   signedTx?: string
@@ -86,6 +95,7 @@ type TransactionBuilderAction = {
   clearPsbt: () => void
   clearTransaction: () => void
   clearAllData: () => void
+  discardDraft: (accountId: string) => void
   setAccountId: (accountId: string) => void
   getInputs: () => Utxo[]
   hasInput: (utxo: Utxo) => boolean
@@ -134,28 +144,115 @@ function normalizeStonewallPreview(
   }
 }
 
+function restorePrebuiltPsbt(base64?: string): PsbtLike | undefined {
+  if (!base64) {
+    return undefined
+  }
+  try {
+    return new Psbt(base64)
+  } catch {
+    return undefined
+  }
+}
+
+// The builder fields an account's saved draft resumes into, or a blank
+// builder when the account has no draft.
+function workingStateFromDraft(draft: SavedDraft | undefined) {
+  const prebuiltPsbt = restorePrebuiltPsbt(draft?.prebuiltPsbtBase64)
+  const fields = {
+    fee: draft?.fee ?? 0,
+    feeRate: draft?.feeRate ?? 0,
+    inputs: draft
+      ? new Map(Object.entries(draft.inputs))
+      : new Map<ReturnType<typeof getUtxoOutpoint>, Utxo>(),
+    outputs: draft?.outputs ?? [],
+    rbf: draft?.rbf ?? true,
+    timeLock: draft?.timeLock ?? 0
+  }
+  return {
+    ...fields,
+    cpfp: draft?.cpfp ?? true,
+    isPsbtPrebuilt: prebuiltPsbt !== undefined,
+    payjoinUri: draft?.payjoinUri,
+    prebuiltFingerprint: prebuiltPsbt ? builderFingerprint(fields) : undefined,
+    psbt: prebuiltPsbt,
+    replacesTxid: draft?.replacesTxid,
+    selectedAutoSelectUtxos: resolveDraftAlgorithm(draft),
+    signedPsbtBase64: draft?.signedPsbtBase64,
+    signedTx: draft?.signedTx,
+    stonewallPreview: normalizeStonewallPreview(draft?.stonewallPreview)
+  }
+}
+
 function clearSignedDraftFields(state: Draft<TransactionBuilderState>) {
   state.signedPsbtBase64 = undefined
   state.signedTx = undefined
 }
 
-function syncDraft(state: Draft<TransactionBuilderState>) {
-  if (!state.accountId) {
-    return
+type DraftSource = Pick<
+  TransactionBuilderState,
+  | 'cpfp'
+  | 'fee'
+  | 'feeRate'
+  | 'inputs'
+  | 'isPsbtPrebuilt'
+  | 'outputs'
+  | 'payjoinUri'
+  | 'prebuiltFingerprint'
+  | 'psbt'
+  | 'rbf'
+  | 'replacesTxid'
+  | 'selectedAutoSelectUtxos'
+  | 'signedPsbtBase64'
+  | 'signedTx'
+  | 'stonewallPreview'
+  | 'timeLock'
+>
+
+type FingerprintSource = Pick<
+  TransactionBuilderState,
+  'fee' | 'feeRate' | 'inputs' | 'outputs' | 'rbf' | 'timeLock'
+>
+
+// The fields a PSBT commits to. A prebuilt PSBT is only saved while the
+// builder still matches it: an edit made before the app stops must not come
+// back as a PSBT that ignores it.
+function builderFingerprint(source: FingerprintSource): string {
+  return JSON.stringify({
+    fee: source.fee,
+    feeRate: source.feeRate,
+    inputs: [...source.inputs.keys()].toSorted(),
+    outputs: source.outputs.map((output) => [output.to, output.amount]),
+    rbf: source.rbf,
+    timeLock: source.timeLock
+  })
+}
+
+function savedPrebuiltPsbt(source: DraftSource): string | undefined {
+  if (
+    !source.isPsbtPrebuilt ||
+    source.prebuiltFingerprint !== builderFingerprint(source)
+  ) {
+    return undefined
   }
-  // Avoid current(stonewallPreview): after replace it may be a plain object.
-  const preview = state.stonewallPreview
-  state.drafts[state.accountId] = {
-    cpfp: state.cpfp,
-    fee: state.fee,
-    feeRate: state.feeRate,
-    inputs: Object.fromEntries(current(state.inputs)),
-    outputs: current(state.outputs),
-    rbf: state.rbf,
-    replacesTxid: state.replacesTxid,
-    selectedAutoSelectUtxos: state.selectedAutoSelectUtxos,
-    signedPsbtBase64: state.signedPsbtBase64,
-    signedTx: state.signedTx,
+  return source.psbt?.toBase64()
+}
+
+function toSavedDraft(source: DraftSource): SavedDraft {
+  const preview = source.stonewallPreview
+  return {
+    cpfp: source.cpfp,
+    fee: source.fee,
+    feeRate: source.feeRate,
+    inputs: Object.fromEntries(source.inputs),
+    outputs: [...source.outputs],
+    payjoinUri: source.payjoinUri,
+    prebuiltPsbtBase64: savedPrebuiltPsbt(source),
+    rbf: source.rbf,
+    replacesTxid: source.replacesTxid,
+    selectedAutoSelectUtxos: source.selectedAutoSelectUtxos,
+    signedPsbtBase64: source.signedPsbtBase64,
+    signedTx: source.signedTx,
     stonewallPreview: {
       changeValues: [...preview.changeValues],
       excludedUtxoOutpoints: [...preview.excludedUtxoOutpoints],
@@ -163,8 +260,22 @@ function syncDraft(state: Draft<TransactionBuilderState>) {
       fee: preview.fee,
       labelOverrides: { ...preview.labelOverrides }
     },
-    timeLock: state.timeLock
+    timeLock: source.timeLock
   }
+}
+
+// A broadcast transaction is finished: saving it again would bring back a
+// "ready to broadcast" draft for something already on the network.
+function syncDraft(state: Draft<TransactionBuilderState>) {
+  if (!state.accountId || state.broadcasted) {
+    return
+  }
+  // Avoid current(stonewallPreview): after replace it may be a plain object.
+  state.drafts[state.accountId] = toSavedDraft({
+    ...state,
+    inputs: current(state.inputs),
+    outputs: current(state.outputs)
+  })
 }
 
 const useTransactionBuilderStore = create<
@@ -190,27 +301,19 @@ const useTransactionBuilderStore = create<
       broadcasted: false,
       clearAllData: () => {
         set({
+          ...workingStateFromDraft(undefined),
           accountId: undefined,
           broadcasted: false,
-          cpfp: true,
           drafts: {},
-          fee: 0,
-          feeRate: 0,
-          inputs: new Map<ReturnType<typeof getUtxoOutpoint>, Utxo>(),
-          isPsbtPrebuilt: false,
-          outputs: [],
-          psbt: undefined,
-          rbf: true,
-          replacesTxid: undefined,
-          selectedAutoSelectUtxos: DEFAULT_AUTO_SELECT,
-          signedPsbts: new Map<number, string>(),
-          signedTx: undefined,
-          stonewallPreview: normalizeStonewallPreview(),
-          timeLock: 0
+          signedPsbts: new Map<number, string>()
         })
       },
       clearPsbt: () => {
-        set({ isPsbtPrebuilt: false, psbt: undefined })
+        set((state) => {
+          state.isPsbtPrebuilt = false
+          state.psbt = undefined
+          syncDraft(state)
+        })
       },
       clearStonewallPreview: () => {
         set((state) => {
@@ -225,28 +328,23 @@ const useTransactionBuilderStore = create<
           delete updatedDrafts[accountId]
         }
         set({
+          ...workingStateFromDraft(undefined),
           accountId: undefined,
           broadcasted: false,
-          cpfp: true,
           drafts: updatedDrafts,
-          fee: 0,
-          feeRate: 0,
-          inputs: new Map<ReturnType<typeof getUtxoOutpoint>, Utxo>(),
-          isPsbtPrebuilt: false,
-          outputs: [],
-          payjoinUri: undefined,
-          psbt: undefined,
-          rbf: true,
-          replacesTxid: undefined,
-          selectedAutoSelectUtxos: DEFAULT_AUTO_SELECT,
-          signedPsbtBase64: undefined,
-          signedPsbts: new Map<number, string>(),
-          signedTx: undefined,
-          stonewallPreview: normalizeStonewallPreview(),
-          timeLock: 0
+          signedPsbts: new Map<number, string>()
         })
       },
       cpfp: true,
+      discardDraft: (accountId) => {
+        if (get().accountId === accountId) {
+          get().clearTransaction()
+          return
+        }
+        set((state) => {
+          delete state.drafts[accountId]
+        })
+      },
       drafts: {},
       fee: 0,
       feeRate: 0,
@@ -333,83 +431,48 @@ const useTransactionBuilderStore = create<
           state.signedTx = undefined
           state.stonewallPreview = normalizeStonewallPreview()
           state.timeLock = 0
+          state.isPsbtPrebuilt = replacement !== undefined
+          state.psbt = replacement?.psbt
+          state.prebuiltFingerprint = replacement
+            ? builderFingerprint(state)
+            : undefined
           syncDraft(state)
-        })
-        set({
-          isPsbtPrebuilt: replacement !== undefined,
-          psbt: replacement?.psbt
         })
       },
       selectedAutoSelectUtxos: DEFAULT_AUTO_SELECT,
       setAccountId: (accountId) => {
-        const {
-          accountId: currentId,
-          inputs,
-          outputs,
-          feeRate,
-          fee,
-          timeLock,
-          rbf,
-          cpfp,
-          drafts,
-          replacesTxid,
-          selectedAutoSelectUtxos,
-          signedPsbtBase64,
-          signedTx,
-          stonewallPreview
-        } = get()
-
-        if (currentId === accountId) {
+        const builder = get()
+        if (builder.accountId === accountId) {
           return
         }
 
-        const updatedDrafts = { ...drafts }
-
-        if (currentId && (inputs.size > 0 || outputs.length > 0 || signedTx)) {
-          updatedDrafts[currentId] = {
-            cpfp,
-            fee,
-            feeRate,
-            inputs: Object.fromEntries(inputs),
-            outputs: [...outputs],
-            rbf,
-            replacesTxid,
-            selectedAutoSelectUtxos,
-            signedPsbtBase64,
-            signedTx,
-            stonewallPreview: normalizeStonewallPreview(stonewallPreview),
-            timeLock
-          }
+        const updatedDrafts = { ...builder.drafts }
+        const isUnfinished =
+          !builder.broadcasted &&
+          (builder.inputs.size > 0 ||
+            builder.outputs.length > 0 ||
+            Boolean(builder.signedTx))
+        if (builder.accountId && isUnfinished) {
+          updatedDrafts[builder.accountId] = toSavedDraft(builder)
         }
 
-        const newDraft = updatedDrafts[accountId]
         set({
+          ...workingStateFromDraft(updatedDrafts[accountId]),
           accountId,
           broadcasted: false,
-          cpfp: newDraft?.cpfp ?? true,
           drafts: updatedDrafts,
-          fee: newDraft?.fee ?? 0,
-          feeRate: newDraft?.feeRate ?? 0,
-          inputs: newDraft
-            ? new Map(Object.entries(newDraft.inputs))
-            : new Map<ReturnType<typeof getUtxoOutpoint>, Utxo>(),
-          isPsbtPrebuilt: false,
-          outputs: newDraft?.outputs ?? [],
-          psbt: undefined,
-          rbf: newDraft?.rbf ?? true,
-          replacesTxid: newDraft?.replacesTxid,
-          selectedAutoSelectUtxos: resolveDraftAlgorithm(newDraft),
-          signedPsbtBase64: newDraft?.signedPsbtBase64,
-          signedPsbts: new Map<number, string>(),
-          signedTx: newDraft?.signedTx,
-          stonewallPreview: normalizeStonewallPreview(
-            newDraft?.stonewallPreview
-          ),
-          timeLock: newDraft?.timeLock ?? 0
+          signedPsbts: new Map<number, string>()
         })
       },
+      // A broadcast transaction is done: its draft must not come back as
+      // "ready to broadcast" after a restart or an account switch.
       setBroadcasted: (broadcasted) => {
-        set({ broadcasted })
+        set((state) => {
+          state.broadcasted = broadcasted
+          if (broadcasted && state.accountId) {
+            delete state.drafts[state.accountId]
+          }
+        })
       },
       setFee: (fee) => {
         set((state) => {
@@ -430,13 +493,19 @@ const useTransactionBuilderStore = create<
         })
       },
       setPayjoinUri: (payjoinUri) => {
-        set({ payjoinUri })
+        set((state) => {
+          state.payjoinUri = payjoinUri
+          syncDraft(state)
+        })
       },
       setPsbt: (psbt) => {
         set({ psbt })
       },
       setRbf: (rbf) => {
         set((state) => {
+          if (state.rbf !== rbf) {
+            clearSignedDraftFields(state)
+          }
           state.rbf = rbf
           syncDraft(state)
         })
@@ -492,30 +561,19 @@ const useTransactionBuilderStore = create<
       }
     })),
     {
-      name: 'satsigner-transaction-builder',
-      onRehydrateStorage: () => (state) => {
-        if (!state?.accountId) {
-          return
+      // MMKV hydrates while the store is still being created, so the open
+      // draft is rebuilt here: the store itself is not reachable yet.
+      merge: (persistedState, currentState) => {
+        const merged = {
+          ...currentState,
+          ...(isRecord(persistedState) ? persistedState : {})
         }
-        const draft = state.drafts[state.accountId]
-        if (!draft) {
-          return
-        }
-        useTransactionBuilderStore.setState({
-          cpfp: draft.cpfp,
-          fee: draft.fee,
-          feeRate: draft.feeRate,
-          inputs: new Map(Object.entries(draft.inputs)),
-          outputs: draft.outputs,
-          rbf: draft.rbf,
-          replacesTxid: draft.replacesTxid,
-          selectedAutoSelectUtxos: resolveDraftAlgorithm(draft),
-          signedPsbtBase64: draft.signedPsbtBase64,
-          signedTx: draft.signedTx,
-          stonewallPreview: normalizeStonewallPreview(draft.stonewallPreview),
-          timeLock: draft.timeLock
-        })
+        const draft = merged.accountId
+          ? merged.drafts[merged.accountId]
+          : undefined
+        return draft ? { ...merged, ...workingStateFromDraft(draft) } : merged
       },
+      name: 'satsigner-transaction-builder',
       partialize: (state) => ({
         accountId: state.accountId,
         drafts: state.drafts
