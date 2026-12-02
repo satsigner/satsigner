@@ -1,6 +1,6 @@
 import type {
   ArkBoardFundingInfo,
-  ArkLegacyBoardFundingInfo,
+  ArkBoardFundingKey,
   ArkServerId
 } from '@/types/models/Ark'
 
@@ -48,10 +48,11 @@ type PayjoinSessionRole = 'sender' | 'receiver'
  * comes from boardFundingAddress and must reach boardPsbt unchanged — the
  * funding script commits to it.
  */
-type PayjoinBoardDestination = { serverId: ArkServerId } & (
-  | Omit<ArkBoardFundingInfo, 'address'>
-  | Omit<ArkLegacyBoardFundingInfo, 'address'>
-)
+type PayjoinBoardDestination = { serverId: ArkServerId } & Pick<
+  ArkBoardFundingInfo,
+  'expiryHeight'
+> &
+  ArkBoardFundingKey
 
 type PayjoinSessionStatus =
   | 'idle'

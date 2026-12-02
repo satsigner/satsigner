@@ -90,16 +90,14 @@ export type ArkBoardFundingInfo = {
   userPubkey: string
 }
 
-// Funding info saved before bark 0.9, which identified the board key by its
-// derivation index. boardPsbt rebuilds the public key from it.
-export type ArkLegacyBoardFundingInfo = Omit<
-  ArkBoardFundingInfo,
-  'userPubkey'
-> & {
-  keypairIndex: number
-}
+// Funding saved before bark 0.9 identified the board key by its derivation
+// index. boardPsbt rebuilds the public key from it.
+export type ArkBoardFundingKey =
+  | Pick<ArkBoardFundingInfo, 'userPubkey'>
+  | { keypairIndex: number }
 
-export type ArkBoardFunding = ArkBoardFundingInfo | ArkLegacyBoardFundingInfo
+export type ArkBoardFunding = Omit<ArkBoardFundingInfo, 'userPubkey'> &
+  ArkBoardFundingKey
 
 export type ArkServerInfo = {
   minBoardAmountSats: number
