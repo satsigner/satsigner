@@ -9,6 +9,7 @@ import SSChatAccountPicker from '@/components/chat/SSChatAccountPicker'
 import SSChatComposer from '@/components/chat/SSChatComposer'
 import type { SSChatComposerReply } from '@/components/chat/SSChatComposer'
 import SSChatDaySeparator from '@/components/chat/SSChatDaySeparator'
+import SSChatImages from '@/components/chat/SSChatImages'
 import SSChatPaymentRequests from '@/components/chat/SSChatPaymentRequests'
 import type { ChatPaymentActions } from '@/components/chat/SSChatPaymentRequests'
 import SSChatReactions from '@/components/chat/SSChatReactions'
@@ -38,6 +39,7 @@ import {
 } from '@/utils/chatPaymentRequests'
 import type { ChatPaymentRequest } from '@/utils/chatPaymentRequests'
 import { getPubKeyHexFromNpub } from '@/utils/nostr'
+import { parseChatMessageImages } from '@/utils/nostrChatImages'
 import {
   getChatAgentStatus,
   summarizeChatReactions
@@ -104,7 +106,9 @@ function ChatThreadRow({ row }: { row: ChatRow<NostrChatThreadItem> }) {
   const preview = dm.replyToId
     ? buildReplyPreview(dm.replyToId, context.messagesById)
     : undefined
-  const paymentRequests = findChatPaymentRequests(getDmText(dm) ?? '')
+  const rawText = getDmText(dm) ?? ''
+  const { images, text } = parseChatMessageImages(rawText)
+  const paymentRequests = findChatPaymentRequests(text)
   return (
     <SSNostrMessage
       item={dm}
@@ -132,9 +136,14 @@ function ChatThreadRow({ row }: { row: ChatRow<NostrChatThreadItem> }) {
       onReplyPreviewPress={context.onReplyPreviewPress}
       onLongPress={context.onLongPress}
       renderMarkdown
+      displayText={images.length > 0 ? text : undefined}
       collapseText={hasChatInvoice(paymentRequests)}
       attachments={
         <>
+          <SSChatImages
+            images={images}
+            privacyMode={context.paymentActions.displayPreferences.privacyMode}
+          />
           <SSChatPaymentRequests
             actions={context.paymentActions}
             requests={paymentRequests}

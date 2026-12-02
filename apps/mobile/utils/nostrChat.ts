@@ -71,6 +71,7 @@ import {
 } from '@/db/queries/nostrChat'
 import type { AuthorDisplayInfo } from '@/hooks/useNostrMessage'
 import { queryClient } from '@/lib/queryClient'
+import { t } from '@/locales'
 import { getNostrFollowCache } from '@/storage/mmkv'
 import { useNostrStore } from '@/store/nostr'
 import { useNostrChatSettingsStore } from '@/store/nostrChatSettings'
@@ -98,6 +99,11 @@ import {
 } from '@/utils/nostr'
 import { isInboundMessageAllowed } from '@/utils/nostrChatFilter'
 import {
+  isEncryptedChatImageContent,
+  parseNip17ImageRumor,
+  serializeEncryptedChatImage
+} from '@/utils/nostrChatImages'
+import {
   buildChatReactionDeletionTags,
   buildChatReactionTags,
   getReactionTargetId,
@@ -123,13 +129,17 @@ import { registerNostrLifecycleHandler } from '@/utils/nostrLifecycle'
 import { isNonEmptyString } from '@/utils/string'
 
 const NOSTR_CHAT_RUMOR_KIND = nostrKinds.PrivateDirectMessage
+const NOSTR_CHAT_FILE_RUMOR_KIND = nostrKinds.FileMessage
 
-/** Kind 14 (NIP-17 chat message) rumor fields the chat pipeline reads. */
+/** Kind 14 (chat message) or kind 15 (NIP-17 encrypted file) rumor fields. */
 const Nip17ChatRumorSchema = z.object({
   content: z.string(),
   created_at: z.number().optional(),
   id: z.string().min(1),
-  kind: z.literal(NOSTR_CHAT_RUMOR_KIND),
+  kind: z.union([
+    z.literal(NOSTR_CHAT_RUMOR_KIND),
+    z.literal(NOSTR_CHAT_FILE_RUMOR_KIND)
+  ]),
   pubkey: z.string().min(1),
   tags: z.unknown().optional()
 })
@@ -1064,6 +1074,14 @@ function applyHeldChatReactions(
   )
 }
 
+function extractChatRumorContent(rumor: Nip17ChatRumor): string | null {
+  if (rumor.kind !== NOSTR_CHAT_FILE_RUMOR_KIND) {
+    return rumor.content
+  }
+  const image = parseNip17ImageRumor(rumor.content, rumor.tags)
+  return image ? serializeEncryptedChatImage(image) : null
+}
+
 /**
  * Other gift wraps (account label sync etc.) are not chat and are ignored.
  * Returns false for a message the inbound filter held back.
@@ -1100,6 +1118,10 @@ function ingestChatRumor(
     return true
   }
   const rumor = parsedRumor.data
+  const content = extractChatRumorContent(rumor)
+  if (content === null) {
+    return true
+  }
   const peerPubkey = getChatPeerFromRumor(rumor, ownHex)
   if (
     peerPubkey === null ||
@@ -1131,7 +1153,7 @@ function ingestChatRumor(
     return true
   }
   ingestChatMessage({
-    content: rumor.content,
+    content,
     created_at: createdAt,
     direction: isSelfCopy ? 'out' : 'in',
     id: rumor.id,
@@ -1651,6 +1673,11 @@ function listChatConversationItems(
 ): NostrChatConversationItem[] {
   return listChatConversations(identityNpub, protocol).map((conversation) => ({
     ...conversation,
+    lastMessagePreview: isEncryptedChatImageContent(
+      conversation.lastMessagePreview
+    )
+      ? t('nostrIdentity.chat.imagePreview')
+      : conversation.lastMessagePreview,
     peerNpub: safeNpubEncode(conversation.peerPubkey)
   }))
 }

@@ -2487,6 +2487,8 @@
     "chat.invoice.expiringSoon": "Expires %{relative}, pay soon",
     "chat.invoice.noExpiry": "No expiry in the invoice",
     "chat.invoice.noWallet": "Set up a Lightning, ecash or Ark wallet to pay this invoice.",
+    "chat.imageLoadFailed": "Could not load image",
+    "chat.imagePreview": "Image",
     "chat.invoice.pay": "Pay",
     "chat.invoice.title": "Lightning invoice",
     "chat.payment.bitcoinRequest": "Bitcoin payment request",

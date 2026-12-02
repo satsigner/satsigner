@@ -1525,5 +1525,32 @@ describe('nostrChat', () => {
 
       expect(sessionStore.has(sessionId)).toBe(true)
     })
+
+    it('ingests a NIP-17 kind 15 encrypted image rumor into its session', async () => {
+      const { api, captured } = createFakeChatApi()
+      await subscribeToIdentityChat(api, sender)
+      const imageId = 'f'.repeat(64)
+      deliverRumor(captured.handlers, 'w-img-15', {
+        content: 'https://nostr.download/blob',
+        created_at: 1_700_000_000,
+        id: imageId,
+        kind: 15,
+        pubkey: peerPubkey,
+        tags: [
+          ['p', senderPubkey],
+          ['session', sessionId],
+          ['file-type', 'image/png'],
+          ['encryption-algorithm', 'aes-gcm'],
+          ['decryption-key', '11'.repeat(32)],
+          ['decryption-nonce', '22'.repeat(12)]
+        ]
+      })
+
+      const stored = chatStore.get(imageId) as
+        | { content: string; sessionId: string }
+        | undefined
+      expect(stored?.sessionId).toBe(sessionId)
+      expect(stored?.content).toMatch(/^ss-nip17-file:/)
+    })
   })
 })
