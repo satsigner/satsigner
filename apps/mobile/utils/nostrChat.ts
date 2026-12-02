@@ -31,6 +31,7 @@ import {
   adoptChatSessionSubject,
   deleteChatMessages,
   deleteChatReactions,
+  deleteChatSession,
   failInterruptedChatSends,
   insertChatMessage,
   insertChatReaction,
@@ -106,12 +107,14 @@ import {
 import {
   buildMessageDeletionTags,
   buildReplyTag,
+  buildSessionDeletionTags,
   buildSessionTag,
   buildSubjectTag,
   getDeletionTargetIds,
   getReplyToId,
   getSessionId,
-  getSubject
+  getSubject,
+  isChatSessionId
 } from '@/utils/nostrChatTags'
 import { getNostrContactsRelays } from '@/utils/nostrContacts'
 import { getNostrErrorCode } from '@/utils/nostrErrorMessage'
@@ -733,9 +736,10 @@ async function deleteChatMessageForEveryone(
 }
 
 /**
- * Asks the peer and our other devices to drop every message we sent in a
- * session, with one gift-wrapped kind 5, then asks relays to drop the wraps.
- * The peer's own messages stay theirs: the local copy goes with the session.
+ * Asks the peer and our other devices to drop a session and every message we
+ * sent in it, with one gift-wrapped kind 5 carrying the `session` tag, then
+ * asks relays to drop our wraps. An agent (e.g. pi) uses the session tag to
+ * delete its session and request relay deletion for its own wraps.
  */
 async function deleteChatSessionForEveryone(
   api: NostrAPI,
@@ -750,25 +754,23 @@ async function deleteChatSessionForEveryone(
     delivery.peerPubkey,
     sessionId
   )
-  if (ownHex === null || messageIds.length === 0) {
+  const tags = buildSessionDeletionTags(sessionId, messageIds)
+  if (ownHex === null || tags.length === 0) {
     return
   }
-  const rumor = createNip17Rumor(
-    delivery,
-    nostrKinds.EventDeletion,
-    '',
-    buildMessageDeletionTags(messageIds)
-  )
+  const rumor = createNip17Rumor(delivery, nostrKinds.EventDeletion, '', tags)
   await publishOrThrow(api, identity, delivery, rumor)
   await Promise.all(
     messageIds.map((messageId) =>
       requestChatWrapDeletion(api, identity, delivery, messageId)
     )
   )
-  forgetChatMessages(
-    identity.npub,
-    messageIds.map((messageId) => ({ author: ownHex, messageId }))
-  )
+  if (messageIds.length > 0) {
+    forgetChatMessages(
+      identity.npub,
+      messageIds.map((messageId) => ({ author: ownHex, messageId }))
+    )
+  }
 }
 
 /**
@@ -891,7 +893,7 @@ function getChatLiveWindow(
 }
 
 function getChatPeerFromRumor(
-  rumor: Nip17ChatRumor,
+  rumor: Pick<Nip17ChatRumor, 'pubkey' | 'tags'>,
   ownHex: string | null
 ): string | null {
   // Self copies (NIP-17 wraps to sender) carry the peer in the rumor's p
@@ -956,6 +958,14 @@ function applyChatDeletionRumor(
     identityNpub,
     owned.map((messageId) => ({ author: rumor.pubkey, messageId }))
   )
+  if (rumor.pubkey !== ownHex) {
+    return
+  }
+  const sessionId = getSessionId(rumor.tags)
+  const peerPubkey = getChatPeerFromRumor(rumor, ownHex)
+  if (sessionId !== null && isChatSessionId(sessionId) && peerPubkey !== null) {
+    deleteChatSession({ identityNpub, peerPubkey, sessionId })
+  }
 }
 
 /**

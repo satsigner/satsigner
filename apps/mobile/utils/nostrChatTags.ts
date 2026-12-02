@@ -58,6 +58,21 @@ function buildMessageDeletionTags(messageIds: string[]): string[][] {
   ]
 }
 
+/**
+ * Kind 5 tags for deleting a session: every sent message id plus the session
+ * tag so the peer (e.g. an agent) and our other devices can drop the session
+ * even when we have not sent any messages in it yet.
+ */
+function buildSessionDeletionTags(
+  sessionId: string,
+  messageIds: string[]
+): string[][] {
+  return [
+    ...(messageIds.length > 0 ? buildMessageDeletionTags(messageIds) : []),
+    ...(isChatSessionId(sessionId) ? [buildSessionTag(sessionId)] : [])
+  ]
+}
+
 function getDeletionTargetIds(tags: unknown): string[] {
   return getEventTags(tags).map((tag) => tag[1])
 }
@@ -109,6 +124,7 @@ function getSubject(tags: unknown): string | undefined {
 export {
   buildMessageDeletionTags,
   buildReplyTag,
+  buildSessionDeletionTags,
   buildSessionTag,
   buildSubjectTag,
   getDeletionTargetIds,

@@ -1,6 +1,7 @@
 import {
   buildMessageDeletionTags,
   buildReplyTag,
+  buildSessionDeletionTags,
   buildSessionTag,
   buildSubjectTag,
   getDeletionTargetIds,
@@ -50,6 +51,23 @@ describe('deletion tags', () => {
     expect(
       getDeletionTargetIds([...buildMessageDeletionTags([PARENT]), ['e', 'x']])
     ).toStrictEqual([PARENT])
+  })
+
+  it('builds session deletion tags with or without message ids', () => {
+    const SESSION = 'c'.repeat(32)
+    expect(buildSessionDeletionTags(SESSION, [PARENT])).toStrictEqual([
+      ['e', PARENT],
+      ['k', '14'],
+      ['session', SESSION]
+    ])
+    expect(buildSessionDeletionTags(SESSION, [])).toStrictEqual([
+      ['session', SESSION]
+    ])
+    expect(buildSessionDeletionTags('', [PARENT])).toStrictEqual([
+      ['e', PARENT],
+      ['k', '14']
+    ])
+    expect(buildSessionDeletionTags('', [])).toStrictEqual([])
   })
 })
 

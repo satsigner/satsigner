@@ -530,8 +530,11 @@ open.
   and its wrap is marked processed, so it is never decrypted again.
 - The incoming `subject` only names a session the first time. A later one
   can't rename it.
-- "Delete for everyone" sends one kind 5 naming every message we sent in the
-  session, then asks relays to drop the wraps.
+- "Delete for everyone" sends one kind 5 carrying `["session", <id>]` and
+  naming every message we sent in the session, then asks relays to drop our
+  wraps. An agent (e.g. pi) uses the `session` tag to delete the session and
+  request relay deletion for its own wraps; our other devices drop the session
+  too.
 - Not done yet: the "Open as new session" option in `chat/new.tsx` (the
   thread menu covers it), and the `bot` header button.
 
