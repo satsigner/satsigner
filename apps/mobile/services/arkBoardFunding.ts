@@ -5,6 +5,10 @@ import {
   getArkBoardFundingAddress,
   listArkPendingBoards
 } from '@/api/ark'
+import {
+  ARK_BOARD_PAYJOIN_NATIVE_MISSING,
+  ARK_LEGACY_BOARD_FUNDING_MISMATCH
+} from '@/constants/ark'
 import { t } from '@/locales'
 import {
   ensureArkWalletOpen,
@@ -71,7 +75,26 @@ async function registerArkBoard(
   psbtBase64: string
 ): Promise<ArkPendingBoard> {
   await assertArkBoardIntentFresh(intent)
-  return boardArkPsbt(intent.serverId, intent.arkAccountId, psbtBase64, intent)
+  try {
+    return await boardArkPsbt(
+      intent.serverId,
+      intent.arkAccountId,
+      psbtBase64,
+      intent
+    )
+  } catch (error) {
+    if (error instanceof Error) {
+      if (error.message === ARK_BOARD_PAYJOIN_NATIVE_MISSING) {
+        throw new Error(t('ark.board.error.payjoinNative'), { cause: error })
+      }
+      if (error.message === ARK_LEGACY_BOARD_FUNDING_MISMATCH) {
+        throw new Error(t('ark.board.cosign.error.legacyFundingMismatch'), {
+          cause: error
+        })
+      }
+    }
+    throw error
+  }
 }
 
 /**

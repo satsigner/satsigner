@@ -5,6 +5,10 @@ import {
   getArkBoardFundingAddress,
   listArkPendingBoards
 } from '@/api/ark'
+import {
+  ARK_BOARD_PAYJOIN_NATIVE_MISSING,
+  ARK_LEGACY_BOARD_FUNDING_MISMATCH
+} from '@/constants/ark'
 import { t } from '@/locales'
 import {
   cosignArkBoardFunding,
@@ -218,6 +222,28 @@ describe('arkBoardFunding service', () => {
         t('ark.board.cosign.error.staleIntent')
       )
       expect(boardArkPsbt).not.toHaveBeenCalled()
+    })
+
+    it('maps legacy funding mismatch errors to the translated message', async () => {
+      jest.mocked(fetchArkTipHeight).mockResolvedValue(2000)
+      jest
+        .mocked(boardArkPsbt)
+        .mockRejectedValue(new Error(ARK_LEGACY_BOARD_FUNDING_MISMATCH))
+
+      await expect(cosign(legacyIntent)).rejects.toThrow(
+        t('ark.board.cosign.error.legacyFundingMismatch')
+      )
+    })
+
+    it('maps missing native board methods to the translated message', async () => {
+      jest.mocked(fetchArkTipHeight).mockResolvedValue(2000)
+      jest
+        .mocked(boardArkPsbt)
+        .mockRejectedValue(new TypeError(ARK_BOARD_PAYJOIN_NATIVE_MISSING))
+
+      await expect(cosign(legacyIntent)).rejects.toThrow(
+        t('ark.board.error.payjoinNative')
+      )
     })
   })
 })
