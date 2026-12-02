@@ -360,7 +360,7 @@
     "sync.details.checkAll": "Check all addresses",
     "sync.details.deepRescan": "Deep rescan",
     "sync.details.deepRescanWarning": "Walks past your last used address to find funds on addresses this wallet has never shown. Slower.",
-    "sync.details.explanation": "Your wallet asks the server for the history of its addresses. Most syncs are a quick check: only addresses that hold coins, have unconfirmed transactions, or come after the last used one. Every two weeks, and when you tap Check all addresses, every address is checked.",
+    "sync.details.explanation": "Your wallet asks the server for the history of its addresses. Most syncs are a quick check: only addresses that hold coins, have unconfirmed transactions, or come after the last used one. Tap Check all addresses whenever you want to check every address.",
     "sync.details.title": "Account sync",
     "sync.status.queued": "Queued",
     "sync.status.synced": "Synced",

@@ -124,7 +124,7 @@ function shouldQuickCheck(
   if (skipQuickCheck || server.backend === 'rpc') {
     return false
   }
-  return canQuickCheck({ account: latest, nowMs: Date.now() })
+  return canQuickCheck({ account: latest })
 }
 
 async function syncWalletAccount({
@@ -141,6 +141,7 @@ async function syncWalletAccount({
   wallet
 }: WalletSyncParams): Promise<Account | null> {
   const { finishScan, reportProgress, signal } = controls
+  storeSyncProgress(latest.id, { tasksDone: 0, totalTasks: 0 })
   setSyncStatus(latest.id, 'syncing')
 
   const lastProgress = { tasksDone: -1 }
@@ -260,6 +261,14 @@ async function syncWalletAccount({
     if (!isScanFull) {
       revealKnownAddresses(scanWallet, latest, config.stopGap)
     }
+    const scanScope = isScanFull ? 'deep' : 'full'
+    const scanUnit = server.backend === 'rpc' ? 'blocks' : 'addresses'
+    setSyncProgress(latest.id, {
+      scope: scanScope,
+      tasksDone: 0,
+      totalTasks: 0,
+      unit: scanUnit
+    })
     await syncWallet(
       scanWallet,
       server.backend,
@@ -276,10 +285,10 @@ async function syncWalletAccount({
         // react-native-bdk-sdk ships partial sync (docs/bdk-sdk-partial-sync.md).
         onProgress: (tasksDone, totalTasks) =>
           setSyncProgress(latest.id, {
-            scope: isScanFull ? 'deep' : 'full',
+            scope: scanScope,
             tasksDone,
             totalTasks,
-            unit: server.backend === 'rpc' ? 'blocks' : 'addresses'
+            unit: scanUnit
           }),
         signal
       }

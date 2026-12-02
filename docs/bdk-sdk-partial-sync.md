@@ -11,8 +11,8 @@ reused: those holding a UTXO, those with an unconfirmed transaction, and the
 unused ones after the last used address, up to the stop gap. When nothing
 changed, the BDK sync is skipped. When something changed, BDK still checks
 every revealed address, one request at a time, which is what the SDK changes
-below fix. Every two weeks (`FULL_ADDRESS_CHECK_AFTER_MS`) and on "Check all
-addresses", every address is checked.
+below fix. On "Check all addresses" (or when no full check has completed yet),
+every address is checked.
 
 ## 1. Sync a chosen set of scripts
 
