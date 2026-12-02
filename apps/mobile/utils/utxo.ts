@@ -92,6 +92,17 @@ function filterUtxosByExcludedOutpoints(
   return utxos.filter((utxo) => !excluded.has(getUtxoOutpoint(utxo)))
 }
 
+/** Selected inputs the account no longer holds, e.g. spent since selection. */
+function getOrphanedInputs(
+  inputs: Iterable<Utxo>,
+  accountUtxos: readonly Pick<Utxo, 'txid' | 'vout'>[]
+): Utxo[] {
+  const accountOutpoints = new Set(accountUtxos.map(getUtxoOutpoint))
+  return [...inputs].filter(
+    (utxo) => !accountOutpoints.has(getUtxoOutpoint(utxo))
+  )
+}
+
 function sumUtxoValues(utxos: readonly Utxo[]): number {
   return utxos.reduce((sum, utxo) => sum + utxo.value, 0)
 }
@@ -955,6 +966,7 @@ function splitStonewallOutputValues(outputs: StonewallOutput[]) {
 
 export {
   filterUtxosByExcludedOutpoints,
+  getOrphanedInputs,
   getUtxoOutpoint,
   mapStonewallChangeOutputs,
   mapStonewallFakeMixOutputs,
