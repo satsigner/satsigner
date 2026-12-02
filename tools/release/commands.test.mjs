@@ -272,7 +272,7 @@ test('accepts only the known release channels', () => {
   }
 })
 
-test('only build and uninstall run without signing', () => {
+test('only build, uninstall and the GitHub sync run without signing', () => {
   assert.equal(actionSigns('apk'), false)
   assert.equal(actionSigns('uninstall'), false)
   assert.equal(actionSigns('syncToGithub'), false)
