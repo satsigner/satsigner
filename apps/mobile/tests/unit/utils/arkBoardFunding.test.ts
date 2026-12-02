@@ -386,14 +386,14 @@ describe('canAccountFundArkBoard', () => {
 })
 
 describe('isArkBoardIntentFresh', () => {
-  const vtxoLifetime = 1000
+  const lifetimeBlocks = 1000
 
   it('accepts a funding address with most of its lifetime left', () => {
     expect(
       isArkBoardIntentFresh({
         expiryHeight: 2000,
-        tipHeight: 1010,
-        vtxoLifetime
+        lifetimeBlocks,
+        tipHeight: 1010
       })
     ).toBe(true)
   })
@@ -402,8 +402,8 @@ describe('isArkBoardIntentFresh', () => {
     expect(
       isArkBoardIntentFresh({
         expiryHeight: 2000,
-        tipHeight: 1500,
-        vtxoLifetime
+        lifetimeBlocks,
+        tipHeight: 1500
       })
     ).toBe(true)
   })
@@ -412,15 +412,25 @@ describe('isArkBoardIntentFresh', () => {
     expect(
       isArkBoardIntentFresh({
         expiryHeight: 2000,
-        tipHeight: 1501,
-        vtxoLifetime
+        lifetimeBlocks,
+        tipHeight: 1501
       })
     ).toBe(false)
     expect(
       isArkBoardIntentFresh({
         expiryHeight: 2000,
-        tipHeight: 2100,
-        vtxoLifetime
+        lifetimeBlocks,
+        tipHeight: 2100
+      })
+    ).toBe(false)
+  })
+
+  it('rejects an expired funding address whatever its recorded lifetime', () => {
+    expect(
+      isArkBoardIntentFresh({
+        expiryHeight: 2000,
+        lifetimeBlocks: 0,
+        tipHeight: 2000
       })
     ).toBe(false)
   })

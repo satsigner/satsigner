@@ -57,7 +57,7 @@ export const ARK_BOARD_NATIVE_SEGWIT_SCRIPT_VERSIONS: readonly ScriptVersionType
   ['P2WPKH', 'P2WSH', 'P2TR']
 // A board funding output is sweepable by the server alone once its expiry
 // height passes, so a drafted board must still have at least this share of
-// the VTXO lifetime left when it is cosigned and broadcast.
+// its funding address's lifetime left when it is cosigned and broadcast.
 export const ARK_BOARD_INTENT_MIN_LIFETIME_RATIO = 0.5
 export const ARK_BOARD_NATIVE_SEGWIT_OUTPUT_TYPES: readonly AddressScriptType[] =
   ['p2wpkh', 'p2wsh', 'p2tr']

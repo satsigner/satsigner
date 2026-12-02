@@ -117,6 +117,10 @@ export type ArkBoardIntent = ArkBoardFunding & {
   arkAccountId: string
   serverId: ArkServerId
   cosigned?: ArkPendingBoard
+  // Blocks from the tip to expiryHeight when the funding address was made.
+  // Missing on intents saved before bark 0.9, whose funding addresses got the
+  // server's full VTXO lifetime.
+  lifetimeBlocks?: number
 }
 
 export type ArkLightningReceiveState =

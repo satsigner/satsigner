@@ -36,17 +36,30 @@ type PrepareArkBoardFromAccountParams = {
   amountSats: number
 }
 
+async function fetchArkBoardIntentLifetime(
+  intent: ArkBoardIntent
+): Promise<number | undefined> {
+  if (intent.lifetimeBlocks !== undefined) {
+    return intent.lifetimeBlocks
+  }
+  const serverInfo = await fetchArkServerInfo(
+    intent.serverId,
+    intent.arkAccountId
+  )
+  return serverInfo?.vtxoLifetime
+}
+
 async function assertArkBoardIntentFresh(intent: ArkBoardIntent) {
-  const [tipHeight, serverInfo] = await Promise.all([
+  const [tipHeight, lifetimeBlocks] = await Promise.all([
     fetchArkTipHeight(intent.serverId, intent.arkAccountId),
-    fetchArkServerInfo(intent.serverId, intent.arkAccountId)
+    fetchArkBoardIntentLifetime(intent)
   ])
   const fresh =
-    serverInfo !== null &&
+    lifetimeBlocks !== undefined &&
     isArkBoardIntentFresh({
       expiryHeight: intent.expiryHeight,
-      tipHeight,
-      vtxoLifetime: serverInfo.vtxoLifetime
+      lifetimeBlocks,
+      tipHeight
     })
   if (!fresh) {
     throw new Error(t('ark.board.cosign.error.staleIntent'))
@@ -77,14 +90,15 @@ export async function prepareArkBoardFromAccount({
   }
 
   await ensureArkWalletOpen(arkAccountId)
-  const fundingInfo = await getArkBoardFundingAddress(
-    arkAccount.serverId,
-    arkAccountId
-  )
+  const [fundingInfo, tipHeight] = await Promise.all([
+    getArkBoardFundingAddress(arkAccount.serverId, arkAccountId),
+    fetchArkTipHeight(arkAccount.serverId, arkAccountId)
+  ])
 
   const intent: ArkBoardIntent = {
     ...fundingInfo,
     arkAccountId,
+    lifetimeBlocks: fundingInfo.expiryHeight - tipHeight,
     serverId: arkAccount.serverId
   }
   useArkStore.getState().addBoardIntent(intent)

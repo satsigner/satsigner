@@ -1,0 +1,207 @@
+import {
+  boardArkPsbt,
+  fetchArkServerInfo,
+  fetchArkTipHeight,
+  getArkBoardFundingAddress,
+  listArkPendingBoards
+} from '@/api/ark'
+import { t } from '@/locales'
+import {
+  cosignArkBoardFunding,
+  prepareArkBoardFromAccount
+} from '@/services/arkBoardFunding'
+import { useArkStore } from '@/store/ark'
+import type { Account } from '@/types/models/Account'
+import type { ArkBoardIntent } from '@/types/models/Ark'
+import { buildArkBoardCosignPsbt } from '@/utils/arkBoardFunding'
+
+jest.mock<typeof import('@/api/ark')>('@/api/ark', () => ({
+  boardArkPsbt: jest.fn(),
+  fetchArkServerInfo: jest.fn(),
+  fetchArkTipHeight: jest.fn(),
+  getArkBoardFundingAddress: jest.fn(),
+  listArkPendingBoards: jest.fn()
+}))
+jest.mock<typeof import('@/services/arkWallet')>(
+  '@/services/arkWallet',
+  () => ({
+    ensureArkWalletOpen: jest.fn(),
+    fetchArkNextBlockFeeRate: jest.fn().mockResolvedValue(2)
+  })
+)
+jest.mock<typeof import('@/services/transactionBuilderPrefill')>(
+  '@/services/transactionBuilderPrefill',
+  () => ({ prefillSendFromAccount: jest.fn() })
+)
+jest.mock<typeof import('@/utils/arkBoardFunding')>(
+  '@/utils/arkBoardFunding',
+  () => ({
+    ...jest.requireActual<typeof import('@/utils/arkBoardFunding')>(
+      '@/utils/arkBoardFunding'
+    ),
+    buildArkBoardCosignPsbt: jest.fn(),
+    canAccountFundArkBoard: jest.fn().mockReturnValue(true)
+  })
+)
+
+const ARK_ACCOUNT_ID = 'ark-1'
+const BOARD_ADDRESS = 'tb1pboard'
+const BOARD_LIFETIME_BLOCKS = 432
+const BOARD_TXID = 'b'.repeat(64)
+const SERVER_VTXO_LIFETIME = 4320
+const USER_PUBKEY = `02${'11'.repeat(32)}`
+
+const SERVER_INFO = {
+  maxVtxoExitDepth: 12,
+  minBoardAmountSats: 10_000,
+  requiredBoardConfirmations: 2,
+  vtxoExitDelta: 144,
+  vtxoLifetime: SERVER_VTXO_LIFETIME
+}
+
+function fundingAccount(): Account {
+  return {
+    addresses: [],
+    createdAt: new Date(0),
+    displayIndex: 0,
+    id: 'wallet-1',
+    keyCount: 1,
+    keys: [{ creationType: 'importExtendedPub', index: 0, iv: '', secret: '' }],
+    keysRequired: 1,
+    labels: {},
+    name: 'Savings',
+    network: 'signet',
+    nostr: {
+      autoSync: false,
+      commonNpub: '',
+      commonNsec: '',
+      dms: [],
+      lastUpdated: new Date(0),
+      relays: [],
+      syncStart: new Date(0),
+      trustedMemberDevices: []
+    },
+    policyType: 'singlesig',
+    summary: {
+      balance: 0,
+      numberOfAddresses: 0,
+      numberOfTransactions: 0,
+      numberOfUtxos: 0,
+      satsInMempool: 0
+    },
+    syncStatus: 'synced',
+    transactions: [],
+    utxos: []
+  }
+}
+
+function boardIntent(overrides: Partial<ArkBoardIntent> = {}): ArkBoardIntent {
+  return {
+    address: BOARD_ADDRESS,
+    arkAccountId: ARK_ACCOUNT_ID,
+    expiryHeight: 1000 + BOARD_LIFETIME_BLOCKS,
+    lifetimeBlocks: BOARD_LIFETIME_BLOCKS,
+    serverId: 'second',
+    userPubkey: USER_PUBKEY,
+    ...overrides
+  }
+}
+
+function cosign(intent: ArkBoardIntent) {
+  return cosignArkBoardFunding({
+    intent,
+    network: 'signet',
+    psbtBase64: 'psbt-base64',
+    signedTxHex: 'signed-tx-hex'
+  })
+}
+
+describe('arkBoardFunding service', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    useArkStore.getState().clearAllData()
+    useArkStore.getState().addAccount({
+      bitcoinAccountId: null,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      id: ARK_ACCOUNT_ID,
+      name: 'Ark',
+      network: 'signet',
+      serverId: 'second'
+    })
+    jest.mocked(fetchArkServerInfo).mockResolvedValue(SERVER_INFO)
+    jest.mocked(listArkPendingBoards).mockResolvedValue([])
+    jest.mocked(buildArkBoardCosignPsbt).mockReturnValue({
+      amountSats: 50_000,
+      ok: true,
+      psbtBase64: 'cosign-psbt-base64',
+      txid: BOARD_TXID
+    })
+    jest.mocked(boardArkPsbt).mockResolvedValue({
+      amountSats: 50_000,
+      txid: BOARD_TXID,
+      vtxoId: 'vtxo-board'
+    })
+  })
+
+  it('records how many blocks the new funding address has before expiry', async () => {
+    jest.mocked(fetchArkTipHeight).mockResolvedValue(1000)
+    jest.mocked(getArkBoardFundingAddress).mockResolvedValue({
+      address: BOARD_ADDRESS,
+      expiryHeight: 1000 + BOARD_LIFETIME_BLOCKS,
+      userPubkey: USER_PUBKEY
+    })
+
+    const intent = await prepareArkBoardFromAccount({
+      amountSats: 50_000,
+      arkAccountId: ARK_ACCOUNT_ID,
+      fundingAccount: fundingAccount()
+    })
+
+    expect(intent.lifetimeBlocks).toBe(BOARD_LIFETIME_BLOCKS)
+    expect(useArkStore.getState().boardIntents[BOARD_ADDRESS]).toStrictEqual(
+      intent
+    )
+  })
+
+  it('judges freshness against the intent lifetime, not the server VTXO lifetime', async () => {
+    jest.mocked(fetchArkTipHeight).mockResolvedValue(1100)
+
+    await expect(cosign(boardIntent())).resolves.toBe(BOARD_TXID)
+    expect(fetchArkServerInfo).not.toHaveBeenCalled()
+    expect(boardArkPsbt).toHaveBeenCalledWith(
+      'second',
+      ARK_ACCOUNT_ID,
+      'cosign-psbt-base64',
+      boardIntent()
+    )
+  })
+
+  it('refuses to cosign once less than half the intent lifetime is left', async () => {
+    jest.mocked(fetchArkTipHeight).mockResolvedValue(1300)
+
+    await expect(cosign(boardIntent())).rejects.toThrow(
+      t('ark.board.cosign.error.staleIntent')
+    )
+    expect(boardArkPsbt).not.toHaveBeenCalled()
+  })
+
+  it('falls back to the server VTXO lifetime for intents saved before bark 0.9', async () => {
+    const legacyIntent: ArkBoardIntent = {
+      address: BOARD_ADDRESS,
+      arkAccountId: ARK_ACCOUNT_ID,
+      expiryHeight: 1000 + SERVER_VTXO_LIFETIME,
+      keypairIndex: 3,
+      serverId: 'second'
+    }
+    jest.mocked(fetchArkTipHeight).mockResolvedValue(3500)
+
+    await expect(cosign(legacyIntent)).rejects.toThrow(
+      t('ark.board.cosign.error.staleIntent')
+    )
+
+    jest.mocked(fetchArkTipHeight).mockResolvedValue(2000)
+
+    await expect(cosign(legacyIntent)).resolves.toBe(BOARD_TXID)
+    expect(fetchArkServerInfo).toHaveBeenCalledWith('second', ARK_ACCOUNT_ID)
+  })
+})
