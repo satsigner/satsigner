@@ -29,7 +29,7 @@ function throwIfAborted(signal: AbortSignal | undefined) {
 async function raceAbort<T>(
   request: Promise<T>,
   signal: AbortSignal | undefined,
-  onAbort: () => void
+  onAbort?: () => void
 ): Promise<T> {
   if (!signal) {
     return request
@@ -40,7 +40,11 @@ async function raceAbort<T>(
     // race must report the cancellation, not the closed socket.
     listener.handle = () => {
       reject(new Error(CANCELLED_MESSAGE))
-      onAbort()
+      onAbort?.()
+    }
+    if (signal.aborted) {
+      listener.handle()
+      return
     }
     signal.addEventListener('abort', listener.handle, { once: true })
   })
@@ -53,16 +57,38 @@ async function raceAbort<T>(
   }
 }
 
+async function openElectrumClient(
+  server: Server,
+  signal: AbortSignal | undefined
+): Promise<ElectrumClient> {
+  await assertElectrumReachable(server.url)
+  throwIfAborted(signal)
+  return ElectrumClient.initClientFromUrl(server.url, server.network)
+}
+
+async function closeWhenConnected(connecting: Promise<ElectrumClient>) {
+  try {
+    const client = await connecting
+    client.close()
+  } catch {
+    // Never connected: no socket to close.
+  }
+}
+
+function connectElectrum(
+  server: Server,
+  signal: AbortSignal | undefined
+): Promise<ElectrumClient> {
+  const connecting = openElectrumClient(server, signal)
+  return raceAbort(connecting, signal, () => closeWhenConnected(connecting))
+}
+
 async function readElectrumActivity(
   server: Server,
   addresses: readonly string[],
   { onProgress, signal }: ReadOptions
 ): Promise<AddressActivity[]> {
-  await assertElectrumReachable(server.url)
-  const client = await ElectrumClient.initClientFromUrl(
-    server.url,
-    server.network
-  )
+  const client = await connectElectrum(server, signal)
   try {
     const activity: AddressActivity[] = []
     for (const batch of chunk(
@@ -120,8 +146,9 @@ async function readEsploraActivity(
   )) {
     throwIfAborted(signal)
     // oxlint-disable-next-line no-await-in-loop -- bounded parallel requests
-    const results = await Promise.all(
-      batch.map((address) => readEsploraAddress(esplora, address))
+    const results = await raceAbort(
+      Promise.all(batch.map((address) => readEsploraAddress(esplora, address))),
+      signal
     )
     activity.push(...results)
     onProgress?.(activity.length, addresses.length)
