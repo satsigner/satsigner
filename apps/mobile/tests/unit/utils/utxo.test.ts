@@ -2,6 +2,7 @@ import type { Utxo } from '@/types/models/Utxo'
 import { shuffleWithJavaRandom } from '@/utils/array'
 import { javaSeededRandom } from '@/utils/crypto'
 import {
+  getOrphanedInputs,
   mapStonewallChangeOutputs,
   mapStonewallFakeMixOutputs,
   selectEfficientUtxos,
@@ -464,5 +465,21 @@ describe('sumUtxoValues', () => {
 
   it('returns 0 for no utxos', () => {
     expect(sumUtxoValues([])).toBe(0)
+  })
+})
+
+describe('getOrphanedInputs', () => {
+  it('returns the selected inputs the account no longer holds', () => {
+    const [kept, spent] = createMockUtxos([1000, 2000])
+
+    expect(getOrphanedInputs([kept, spent], [kept])).toStrictEqual([spent])
+  })
+
+  it('matches inputs by outpoint, not by object', () => {
+    const [input] = createMockUtxos([1000])
+
+    expect(
+      getOrphanedInputs([input], [{ txid: input.txid, vout: input.vout }])
+    ).toStrictEqual([])
   })
 })
