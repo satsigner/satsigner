@@ -45,6 +45,7 @@ import { signalProcessGroup, stopProcessGroup } from './process-group.mjs'
 import {
   GITHUB_REMOTE,
   NOSTR_REMOTE,
+  branchNames,
   buildSyncFetchArgs,
   buildSyncPruneArgs,
   buildSyncPushArgs,
@@ -380,7 +381,7 @@ async function currentSyncPlan() {
     syncRefs(NOSTR_REMOTE, 'tags')
   ])
   const branches = await Promise.all(
-    refNames(githubHeads, ngitHeads).map((name) =>
+    branchNames(githubHeads, ngitHeads).map((name) =>
       branchFact(name, githubHeads, ngitHeads)
     )
   )

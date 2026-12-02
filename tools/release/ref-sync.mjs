@@ -26,7 +26,7 @@ const STATE_DETAILS = {
   different: 'The tag points at different commits. Fix it by hand.',
   diverged: 'Both sides have commits the other lacks. Merge or rebase by hand.',
   'github-ahead': 'ngit is behind. Fast-forward ngit.',
-  'merged-on-github': 'Only on ngit, already merged on GitHub. Leftover.',
+  'merged-on-github': 'Only on ngit, and GitHub already has its commits.',
   'ngit-ahead': 'GitHub is behind. Fast-forward GitHub.',
   'only-github': 'Only on GitHub. Create it on ngit.',
   'only-ngit': 'Only on ngit, with commits GitHub lacks. Create it on GitHub.',
@@ -70,9 +70,13 @@ function parseRefList(text, prefix) {
 }
 
 function refNames(github, ngit) {
-  return [...new Set([...github.keys(), ...ngit.keys()])]
-    .filter((name) => !name.startsWith(PROPOSAL_PREFIX))
-    .toSorted()
+  return [...new Set([...github.keys(), ...ngit.keys()])].toSorted()
+}
+
+function branchNames(github, ngit) {
+  return refNames(github, ngit).filter(
+    (name) => !name.startsWith(PROPOSAL_PREFIX)
+  )
 }
 
 function branchState({ github, inGithub, ngit, relation }) {
@@ -157,6 +161,7 @@ function buildSyncPruneArgs(plan) {
 export {
   GITHUB_REMOTE,
   NOSTR_REMOTE,
+  branchNames,
   buildSyncFetchArgs,
   buildSyncPruneArgs,
   buildSyncPushArgs,

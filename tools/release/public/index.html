@@ -813,7 +813,7 @@
               </li>
               <li class="step">
                 <span class="step-title"
-                  >Delete leftover ngit branches already merged on GitHub</span
+                  >Delete leftover ngit branches whose commits GitHub has</span
                 >
                 <button id="sync-prune" type="button" disabled>
                   Delete on ngit
@@ -2905,7 +2905,7 @@
       syncPruneButton.addEventListener('click', () =>
         confirmSync(
           'syncPrune',
-          `Delete ${syncState.counts?.prune} merged leftover branch(es) on ngit?`
+          `Delete ${syncState.counts?.prune} leftover branch(es) on ngit? GitHub already has their commits.`
         )
       )
       for (const button of channelButtons) {
