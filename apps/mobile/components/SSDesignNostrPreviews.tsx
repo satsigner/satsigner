@@ -10,6 +10,7 @@ import SSChatPaymentRequestCard from '@/components/chat/SSChatPaymentRequestCard
 import SSChatPaymentRequests from '@/components/chat/SSChatPaymentRequests'
 import type { ChatPaymentActions } from '@/components/chat/SSChatPaymentRequests'
 import SSChatReactions from '@/components/chat/SSChatReactions'
+import SSChatRequestSheet from '@/components/chat/SSChatRequestSheet'
 import SSChatSessionMenu from '@/components/chat/SSChatSessionMenu'
 import SSChatSignRequestCard from '@/components/chat/SSChatSignRequestCard'
 import SSMessageActionsModal from '@/components/chat/SSMessageActionsModal'
@@ -29,6 +30,8 @@ import SSText from '@/components/SSText'
 import {
   DESIGN_CHAT_PAY_ACCOUNTS,
   DESIGN_CHAT_PAYMENT_CARDS,
+  DESIGN_CHAT_PSBT_CARDS,
+  DESIGN_CHAT_REQUEST_ACCOUNTS,
   DESIGN_CHAT_SIGN_CARDS,
   DESIGN_NOSTR_ARCHIVED_SESSIONS,
   DESIGN_NOSTR_AUTHORS,
@@ -128,6 +131,10 @@ function NostrChatPreview({ setIndex }: SetPreviewProps) {
   const [selected, setSelected] = useState<NostrDM>()
   const [inboxTab, setInboxTab] = useState<InboxTab>('following')
   const [sessionMenu, setSessionMenu] = useState<SessionMenuSample>()
+  const [requestSheetVisible, setRequestSheetVisible] = useState(false)
+  const [visibleComponents, setVisibleComponents] = useState(
+    NO_VISIBLE_COMPONENTS
+  )
   const rows = buildChatRows(messages, identityDm)
   const messagesById = new Map(messages.map((message) => [message.id, message]))
   const todayStart = useLocalDayStart()
@@ -170,6 +177,26 @@ function NostrChatPreview({ setIndex }: SetPreviewProps) {
 
   function handleCloseSessionMenu() {
     setSessionMenu(undefined)
+  }
+
+  function handleOpenRequestSheet() {
+    setRequestSheetVisible(true)
+  }
+
+  function handleCloseRequestSheet() {
+    setRequestSheetVisible(false)
+  }
+
+  function handleToggleVisibility(
+    msgId: string,
+    component: 'sankey' | 'status'
+  ) {
+    setVisibleComponents((prev) => {
+      const next = new Map(prev)
+      const current = next.get(msgId) ?? { sankey: false, status: false }
+      next.set(msgId, { ...current, [component]: true })
+      return next
+    })
   }
 
   const paymentActions: ChatPaymentActions = {
@@ -215,8 +242,8 @@ function NostrChatPreview({ setIndex }: SetPreviewProps) {
                   accounts={NO_ACCOUNTS}
                   keyFingerprintsByAccount={NO_KEY_FINGERPRINTS}
                   formattedNpubs={DESIGN_NOSTR_AUTHORS}
-                  visibleComponents={NO_VISIBLE_COMPONENTS}
-                  onToggleVisibility={NOOP}
+                  visibleComponents={visibleComponents}
+                  onToggleVisibility={handleToggleVisibility}
                   onGoToSignFlow={NOOP}
                   ownNpub={DESIGN_NOSTR_ME_NPUB}
                   failed={failedIds.includes(row.item.id)}
@@ -304,6 +331,29 @@ function NostrChatPreview({ setIndex }: SetPreviewProps) {
           </SSVStack>
         </SSDesignSection>
         <SSSeparator />
+        <SSDesignSection title={tn('nostrChatPsbtCards')}>
+          <SSVStack gap="md">
+            {DESIGN_CHAT_PSBT_CARDS.map((card) => (
+              <SSVStack key={card.labelKey} gap="xxs">
+                <SSText size="xs" color="muted" uppercase>
+                  {tn(card.labelKey)}
+                </SSText>
+                <SSNostrMessage
+                  item={card.message}
+                  account={undefined}
+                  accounts={NO_ACCOUNTS}
+                  keyFingerprintsByAccount={NO_KEY_FINGERPRINTS}
+                  formattedNpubs={DESIGN_NOSTR_AUTHORS}
+                  visibleComponents={visibleComponents}
+                  onToggleVisibility={handleToggleVisibility}
+                  onGoToSignFlow={NOOP}
+                  ownNpub={DESIGN_NOSTR_ME_NPUB}
+                />
+              </SSVStack>
+            ))}
+          </SSVStack>
+        </SSDesignSection>
+        <SSSeparator />
         <SSDesignSection title={tn('nostrChatComposer')}>
           <View style={styles.pillArea}>
             <SSNewMessagesPill
@@ -330,6 +380,7 @@ function NostrChatPreview({ setIndex }: SetPreviewProps) {
                 : undefined
             }
             onCancelReply={handleCancelReply}
+            onAddPress={handleOpenRequestSheet}
           />
         </SSDesignSection>
         <SSSeparator />
@@ -408,6 +459,15 @@ function NostrChatPreview({ setIndex }: SetPreviewProps) {
         amountSats={payAmountSats}
         privacyMode={displayPreferences.privacyMode}
         onSelect={handleSelectAccount}
+      />
+      <SSChatRequestSheet
+        visible={requestSheetVisible}
+        accounts={DESIGN_CHAT_REQUEST_ACCOUNTS}
+        peerPubkey={peerHex}
+        privacyMode={displayPreferences.privacyMode}
+        submitting={false}
+        onClose={handleCloseRequestSheet}
+        onSubmit={handleCloseRequestSheet}
       />
     </SSScrollView>
   )

@@ -11,6 +11,7 @@ import type { Account } from '@/types/models/Account'
 import { getAccountAddressSets } from '@/utils/address'
 import { formatTxId } from '@/utils/format'
 import {
+  extractTransactionDataFromPSBT,
   extractTransactionDataFromPSBTEnhanced,
   findMatchingAccount
 } from '@/utils/psbt'
@@ -37,9 +38,15 @@ type SSTransactionDetailsProps = {
   onOpenLinkedTx?: (accountId: string, txId: string) => void
 }
 
-function extractTransactionData(originalPsbt: string, account: Account) {
+function extractTransactionData(
+  originalPsbt: string,
+  account: Account | undefined
+) {
   try {
-    return extractTransactionDataFromPSBTEnhanced(originalPsbt, account)
+    if (account) {
+      return extractTransactionDataFromPSBTEnhanced(originalPsbt, account)
+    }
+    return extractTransactionDataFromPSBT(originalPsbt, 'bitcoin')
   } catch {
     return null
   }
@@ -97,9 +104,7 @@ function SSTransactionDetails({
   const { collectedSignatures, keyCount, keysRequired, originalPsbt, txid } =
     details
   const isMultisig = keyCount > 1
-  const extractedData = matchedAccount
-    ? extractTransactionData(originalPsbt, matchedAccount)
-    : null
+  const extractedData = extractTransactionData(originalPsbt, matchedAccount)
 
   const finalInputs = extractedData?.inputs || []
   const finalOutputs = extractedData?.outputs || []
