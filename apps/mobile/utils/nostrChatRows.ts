@@ -5,6 +5,7 @@ import {
 import { MS_PER_SECOND, SECONDS_PER_DAY } from '@/constants/time'
 import { t } from '@/locales'
 import type { NostrDM } from '@/types/models/Nostr'
+import { isEncryptedChatImageContent } from '@/utils/nostrChatImages'
 import { toSingleLinePreview } from '@/utils/string'
 
 type ChatDayRow = { dayStart: number; key: string; kind: 'day' }
@@ -80,10 +81,12 @@ function buildReplyPreview(
     authorKey: parent?.author ?? '',
     parentId,
     text: parent
-      ? toSingleLinePreview(
-          parent.description,
-          NOSTR_CHAT_REPLY_PREVIEW_MAX_LENGTH
-        )
+      ? isEncryptedChatImageContent(parent.description)
+        ? t('nostrIdentity.chat.imagePreview')
+        : toSingleLinePreview(
+            parent.description,
+            NOSTR_CHAT_REPLY_PREVIEW_MAX_LENGTH
+          )
       : null
   }
 }
