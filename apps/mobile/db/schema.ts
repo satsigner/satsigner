@@ -428,7 +428,9 @@ CREATE INDEX IF NOT EXISTS idx_nsr_session
 `
 
 const SCHEMA_V16 = `
-ALTER TABLE accounts ADD COLUMN last_full_check_at TEXT
+ALTER TABLE accounts ADD COLUMN last_full_check_at TEXT;
+UPDATE accounts SET last_full_check_at = last_synced_at
+  WHERE last_full_check_at IS NULL AND last_synced_at IS NOT NULL
 `
 
 // What an agent peer reports. Each reply may carry its cost and model (JSON

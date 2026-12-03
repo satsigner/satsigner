@@ -413,17 +413,14 @@ describe('rowToAccount', () => {
     })
   })
 
-  it('maps sync progress when present', () => {
+  it('does not restore persisted sync progress from disk', () => {
     const row = makeAccountRow({
       sync_progress_done: 75,
       sync_progress_total: 100
     })
     const result = rowToAccount(row, [], [], [], {}, [], [], [])
 
-    expect(result.syncProgress).toStrictEqual({
-      tasksDone: 75,
-      totalTasks: 100
-    })
+    expect(result.syncProgress).toBeUndefined()
   })
 
   it('sets syncProgress undefined when total is null', () => {
