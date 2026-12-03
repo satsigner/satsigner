@@ -383,6 +383,21 @@ const SCHEMA_V14 = `
 ALTER TABLE accounts ADD COLUMN last_full_check_at TEXT
 `
 
+const SCHEMA_V15 = `
+CREATE TABLE IF NOT EXISTS branta_payees (
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  tx_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  logo_url TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  verify_url TEXT NOT NULL,
+  parent_logo_url TEXT,
+  PRIMARY KEY (account_id, tx_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_branta_payees_account ON branta_payees(account_id)
+`
+
 const SCHEMAS = [
   SCHEMA_V1,
   SCHEMA_V2,
@@ -397,7 +412,8 @@ const SCHEMAS = [
   SCHEMA_V11,
   SCHEMA_V12,
   SCHEMA_V13,
-  SCHEMA_V14
+  SCHEMA_V14,
+  SCHEMA_V15
 ]
 const CURRENT_VERSION = SCHEMAS.length
 

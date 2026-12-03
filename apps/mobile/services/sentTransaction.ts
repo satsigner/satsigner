@@ -1,6 +1,9 @@
+import { saveBrantaPayee } from '@/db/mutations/brantaPayees'
 import { useAccountsStore } from '@/store/accounts'
+import { useSettingsStore } from '@/store/settings'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import type { Network } from '@/types/settings/blockchain'
+import { selectTransactionPayee } from '@/utils/brantaPayee'
 import {
   addSentTransactionToAccount,
   buildSentTransactionLabels,
@@ -12,6 +15,7 @@ function readSentTransaction(txid: string, network: Network): SentTransaction {
   const builder = useTransactionBuilderStore.getState()
   return {
     fee: builder.fee,
+    includePayeeName: useSettingsStore.getState().brantaLabelSyncEnabled,
     inputs: [...builder.inputs.values()],
     outputs: builder.outputs,
     rbf: builder.rbf,
@@ -23,6 +27,18 @@ function readSentTransaction(txid: string, network: Network): SentTransaction {
       psbtBase64: builder.psbt?.toBase64(),
       signedTxHex: builder.signedTx
     })
+  }
+}
+
+function savePayee(accountId: string, sent: SentTransaction) {
+  const branta = selectTransactionPayee(sent.outputs)
+  if (!branta) {
+    return
+  }
+  try {
+    saveBrantaPayee(accountId, sent.txid, branta)
+  } catch {
+    // The payee row is display-only. A failed write must not skip history.
   }
 }
 
@@ -39,6 +55,7 @@ function applySentTransaction(accountId: string, txid: string) {
   }
   const sent = readSentTransaction(txid, account.network)
   const { importLabels, updateAccount } = useAccountsStore.getState()
+  savePayee(accountId, sent)
   importLabels(accountId, buildSentTransactionLabels(sent))
 
   const labelledAccount = findAccount(accountId)
