@@ -1,4 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router'
+import type { Href } from 'expo-router'
 import { useCallback } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import Animated, {
@@ -11,16 +12,27 @@ import Animated, {
 } from 'react-native-reanimated'
 import type { SharedValue } from 'react-native-reanimated'
 
+import SSConverterDashboard from '@/components/dashboard/SSConverterDashboard'
+import SSExplorerDashboard from '@/components/dashboard/SSExplorerDashboard'
+import SSSignerDashboard from '@/components/dashboard/SSSignerDashboard'
 import SSButton from '@/components/SSButton'
 import SSText from '@/components/SSText'
 import { navMenuGroups } from '@/constants/navItems'
+import { useConverterDashboardData } from '@/hooks/useConverterDashboardData'
+import { useExplorerDashboardData } from '@/hooks/useExplorerDashboardData'
+import { useSignerDashboardData } from '@/hooks/useSignerDashboardData'
 import { useTabSegment } from '@/hooks/useTabSegment'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
+import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
 import type { NavMenuItem } from '@/types/navigation/navMenu'
-import { getTabSegmentLabel } from '@/utils/tabSegment'
+import type { DashboardSection } from '@/types/ui/dashboard'
+import {
+  getTabSegmentLabel,
+  tabSegmentToDashboardSection
+} from '@/utils/tabSegment'
 
 const STAGGER_DELAY = 60
 const ITEM_DURATION = 150
@@ -80,8 +92,54 @@ function StaggerItem({
   )
 }
 
+function LiveSignerDashboard({
+  onNavigate
+}: {
+  onNavigate: (route: Href) => void
+}) {
+  const data = useSignerDashboardData()
+  return <SSSignerDashboard data={data} onNavigate={onNavigate} />
+}
+
+function LiveExplorerDashboard({
+  onNavigate
+}: {
+  onNavigate: (route: Href) => void
+}) {
+  const data = useExplorerDashboardData()
+  return <SSExplorerDashboard data={data} onNavigate={onNavigate} />
+}
+
+function LiveConverterDashboard({
+  onNavigate
+}: {
+  onNavigate: (route: Href) => void
+}) {
+  const data = useConverterDashboardData()
+  return <SSConverterDashboard data={data} onNavigate={onNavigate} />
+}
+
+function LiveSectionDashboard({
+  section,
+  onNavigate
+}: {
+  section: DashboardSection
+  onNavigate: (route: Href) => void
+}) {
+  if (section === 'explorer') {
+    return <LiveExplorerDashboard onNavigate={onNavigate} />
+  }
+  if (section === 'converter') {
+    return <LiveConverterDashboard onNavigate={onNavigate} />
+  }
+  return <LiveSignerDashboard onNavigate={onNavigate} />
+}
+
 export default function Home() {
-  const tab = getTabSegmentLabel(useTabSegment())
+  const tabSegment = useTabSegment()
+  const tab = getTabSegmentLabel(tabSegment)
+  const section = tabSegmentToDashboardSection(tabSegment)
+  const viewMode = useSettingsStore((state) => state.tabViewModes[section])
   const router = useRouter()
   const pages = navMenuGroups.find((group) => group.title === tab)?.items
   const totalItems = 1 + (pages?.length ?? 0)
@@ -129,6 +187,35 @@ export default function Home() {
     },
     [router]
   )
+
+  function handleNavigateRoute(route: Href) {
+    router.navigate(route)
+  }
+
+  if (viewMode === 'dashboard') {
+    return (
+      <ScrollView showsVerticalScrollIndicator={false}>
+        <SSMainLayout style={styles.dashboardLayout}>
+          <SSHStack>
+            <View style={styles.headerContainer}>
+              <SSText
+                uppercase
+                size="2xl"
+                weight="light"
+                style={styles.headerText}
+              >
+                {tab}
+              </SSText>
+            </View>
+          </SSHStack>
+          <LiveSectionDashboard
+            section={section}
+            onNavigate={handleNavigateRoute}
+          />
+        </SSMainLayout>
+      </ScrollView>
+    )
+  }
 
   return (
     <Animated.View style={containerStyle}>
@@ -220,6 +307,12 @@ const styles = StyleSheet.create({
   },
   buttonTextSoon: {
     color: Colors.gray[450]
+  },
+  dashboardLayout: {
+    flexGrow: 1,
+    gap: 24,
+    marginBottom: 50,
+    paddingTop: 20
   },
   headerContainer: {
     alignItems: 'center',

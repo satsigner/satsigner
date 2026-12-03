@@ -20,6 +20,7 @@ import {
 } from '@/components/icons'
 import SSIconBackArrow from '@/components/icons/SSIconBackArrow'
 import SSHeaderSettingsButton from '@/components/SSHeaderSettingsButton'
+import SSHeaderViewModeButton from '@/components/SSHeaderViewModeButton'
 import SSIconButton from '@/components/SSIconButton'
 import SSText from '@/components/SSText'
 import {
@@ -35,8 +36,13 @@ import SSHStack from '@/layouts/SSHStack'
 import { t } from '@/locales'
 import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
+import type { DashboardSection } from '@/types/ui/dashboard'
 import { showNavigation } from '@/utils/navigation'
-import { getTabSegmentLabel, toTabSegment } from '@/utils/tabSegment'
+import {
+  getTabSegmentLabel,
+  tabSegmentToDashboardSection,
+  toTabSegment
+} from '@/utils/tabSegment'
 
 const HEADER_CLOSE_COLOR = 'rgba(255,255,255,0.6)'
 
@@ -107,12 +113,28 @@ function HeaderLeft({ isShowNav }: { isShowNav: boolean }) {
   )
 }
 
+function HeaderRight({
+  isShowNav,
+  section
+}: {
+  isShowNav: boolean
+  section: DashboardSection
+}) {
+  return (
+    <SSHStack gap="none" style={{ alignItems: 'center' }}>
+      {isShowNav && <SSHeaderViewModeButton section={section} />}
+      <SSHeaderSettingsButton />
+    </SSHStack>
+  )
+}
+
 export default function StackLayout(params: { segment?: string }) {
   const currentPath = usePathname()
   const segments = useSegments()
   const insets = useSafeAreaInsets()
   const isShowNav = showNavigation(currentPath, segments.length)
   const tabSegment = toTabSegment(params?.segment)
+  const section = tabSegmentToDashboardSection(tabSegment)
 
   const toolbarHeight =
     Platform.OS === 'ios' ? insets.top + 44 : insets.top + 56
@@ -140,7 +162,9 @@ export default function StackLayout(params: { segment?: string }) {
             />
           ),
           headerLeft: () => <HeaderLeft isShowNav={isShowNav} />,
-          headerRight: () => <SSHeaderSettingsButton />,
+          headerRight: () => (
+            <HeaderRight isShowNav={isShowNav} section={section} />
+          ),
           // Native stack also applies the height; Expo's Stack typings only list backgroundColor.
           headerStyle: stackHeaderStyle,
           headerTintColor: Colors.gray[200],

@@ -11,6 +11,11 @@ import { DEFAULT_WORD_LIST } from '@/types/bips/39'
 import type { WordListName } from '@/types/bips/39'
 import type { AutoSelectUtxosAlgorithm } from '@/types/models/AutoSelectUtxos'
 import type { PayjoinCoordinationMode, PayjoinSettings } from '@/types/payjoin'
+import type {
+  DashboardSection,
+  TabViewMode,
+  TabViewModes
+} from '@/types/ui/dashboard'
 import type { CurrencyUnit } from '@/types/ui/displayPreferences'
 import { normalizeFiatPriceApiUrl } from '@/utils/fiat'
 import { isRecord } from '@/utils/object'
@@ -45,6 +50,7 @@ type SettingsState = {
   fiatPriceApiUrl: string
   fiatPriceProvider: FiatPriceProvider
   defaultAutoSelectUtxos: AutoSelectUtxosAlgorithm
+  tabViewModes: TabViewModes
 }
 
 type SettingsAction = {
@@ -84,7 +90,30 @@ type SettingsAction = {
   setReopenLastScreen: (
     reopenLastScreen: SettingsState['reopenLastScreen']
   ) => void
+  setTabViewMode: (section: DashboardSection, mode: TabViewMode) => void
   togglePrivacyMode: () => void
+  toggleTabViewMode: (section: DashboardSection) => void
+}
+
+const DEFAULT_TAB_VIEW_MODES: TabViewModes = {
+  converter: 'dashboard',
+  explorer: 'dashboard',
+  signer: 'dashboard'
+}
+
+function normalizeTabViewMode(value: unknown): TabViewMode {
+  return value === 'list' ? 'list' : 'dashboard'
+}
+
+function normalizeTabViewModes(value: unknown): TabViewModes {
+  if (!isRecord(value)) {
+    return { ...DEFAULT_TAB_VIEW_MODES }
+  }
+  return {
+    converter: normalizeTabViewMode(value.converter),
+    explorer: normalizeTabViewMode(value.explorer),
+    signer: normalizeTabViewMode(value.signer)
+  }
 }
 
 function migrateFiatPriceSettings(
@@ -189,13 +218,30 @@ const useSettingsStore = create<SettingsState & SettingsAction>()(
       setSkipSeedConfirmation: (skipSeedConfirmation) => {
         set({ skipSeedConfirmation })
       },
+      setTabViewMode: (section, mode) => {
+        set((state) => ({
+          tabViewModes: {
+            ...state.tabViewModes,
+            [section]: mode
+          }
+        }))
+      },
       setUseZeroPadding: (useZeroPadding) => {
         set({ useZeroPadding })
       },
       showWarning: true,
       skipSeedConfirmation: true,
+      tabViewModes: { ...DEFAULT_TAB_VIEW_MODES },
       togglePrivacyMode: () =>
         set((state) => ({ privacyMode: !state.privacyMode })),
+      toggleTabViewMode: (section) =>
+        set((state) => ({
+          tabViewModes: {
+            ...state.tabViewModes,
+            [section]:
+              state.tabViewModes[section] === 'dashboard' ? 'list' : 'dashboard'
+          }
+        })),
       useZeroPadding: false
     }),
     {
@@ -211,6 +257,7 @@ const useSettingsStore = create<SettingsState & SettingsAction>()(
         merged.payjoinCoordinationMode = normalizePayjoinCoordinationMode(
           merged.payjoinCoordinationMode
         )
+        merged.tabViewModes = normalizeTabViewModes(merged.tabViewModes)
         return merged
       },
       name: 'settings-store',

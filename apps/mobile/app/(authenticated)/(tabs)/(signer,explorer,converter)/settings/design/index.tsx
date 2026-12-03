@@ -1,6 +1,7 @@
 import { Stack, useRouter } from 'expo-router'
 
 import {
+  SSIconDashboardGrid,
   SSIconEditPencil,
   SSIconFeature,
   SSIconHistoryChart,
@@ -33,6 +34,10 @@ function DesignIndexScreen() {
 
   function handleOpenFeatures() {
     router.navigate('/settings/design/features')
+  }
+
+  function handleOpenDashboards() {
+    router.navigate('/settings/design/dashboards')
   }
 
   return (
@@ -92,6 +97,19 @@ function DesignIndexScreen() {
                 />
               }
               onPress={handleOpenFeatures}
+            />
+            <SSSettingsCard
+              title={t('settings.developer.designSystem.dashboards.title')}
+              description={t(
+                'settings.developer.designSystem.dashboards.description'
+              )}
+              icon={
+                <SSIconDashboardGrid
+                  width={CARD_ICON_SIZE}
+                  height={CARD_ICON_SIZE}
+                />
+              }
+              onPress={handleOpenDashboards}
             />
           </SSVStack>
         </SSScrollView>
