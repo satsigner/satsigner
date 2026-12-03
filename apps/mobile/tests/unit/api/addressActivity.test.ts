@@ -64,15 +64,43 @@ describe('readAddressActivity on Electrum', () => {
     expect(close).toHaveBeenCalledWith()
   })
 
-  it('stops between batches once cancelled', async () => {
-    const { close, getAddressHistories } = stubElectrum([])
+  it('does not connect once cancelled', async () => {
+    const { getAddressHistories } = stubElectrum([])
     const controller = new AbortController()
     controller.abort()
 
     await expect(
       readAddressActivity(ELECTRUM, ['a'], { signal: controller.signal })
     ).rejects.toThrow('cancelled')
+    expect(ElectrumClient.initClientFromUrl).not.toHaveBeenCalled()
     expect(getAddressHistories).not.toHaveBeenCalled()
+  })
+
+  it('rejects when cancelled while connecting, and closes the late client', async () => {
+    const client = ElectrumClient.fromUrl(ELECTRUM.url, ELECTRUM.network)
+    const close = jest.spyOn(client, 'close').mockImplementation()
+    const connecting = Promise.withResolvers<ElectrumClient>()
+    jest
+      .spyOn(ElectrumClient, 'initClientFromUrl')
+      .mockReturnValue(connecting.promise)
+    const controller = new AbortController()
+
+    const read = readAddressActivity(ELECTRUM, ['a'], {
+      signal: controller.signal
+    })
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(ElectrumClient.initClientFromUrl).toHaveBeenCalledWith(
+      ELECTRUM.url,
+      ELECTRUM.network
+    )
+    controller.abort()
+
+    await expect(read).rejects.toThrow('cancelled')
+    expect(close).not.toHaveBeenCalled()
+    connecting.resolve(client)
+    await connecting.promise
+    await Promise.resolve()
     expect(close).toHaveBeenCalledWith()
   })
 })
@@ -118,6 +146,26 @@ describe('readAddressActivity on Esplora', () => {
     ])
     expect(mempool).toHaveBeenCalledTimes(1)
   })
+
+  it('rejects as soon as it is cancelled mid-request', async () => {
+    const pending = Promise.withResolvers<{
+      confirmed: number
+      mempool: number
+    }>()
+    jest
+      .spyOn(Esplora.prototype, 'getAddressTxCounts')
+      .mockReturnValue(pending.promise)
+    const controller = new AbortController()
+
+    const read = readAddressActivity(ESPLORA, ['a'], {
+      signal: controller.signal
+    })
+    controller.abort()
+
+    await expect(read).rejects.toThrow('cancelled')
+    // The request finishing late is ignored.
+    pending.reject(new Error('network down'))
+  })
 })
 
 describe('readAddressActivity on Bitcoin Core', () => {
@@ -139,16 +187,19 @@ describe('readAddressActivity cancelling an Electrum request', () => {
       Promise.withResolvers<
         Awaited<ReturnType<ElectrumClient['getAddressHistories']>>
       >()
+    const requested = Promise.withResolvers<undefined>()
     const close = jest.spyOn(client, 'close').mockImplementation()
-    jest.spyOn(client, 'getAddressHistories').mockReturnValue(pending.promise)
+    jest.spyOn(client, 'getAddressHistories').mockImplementation(() => {
+      requested.resolve(undefined)
+      return pending.promise
+    })
     jest.spyOn(ElectrumClient, 'initClientFromUrl').mockResolvedValue(client)
     const controller = new AbortController()
 
     const read = readAddressActivity(ELECTRUM, ['a'], {
       signal: controller.signal
     })
-    await Promise.resolve()
-    await Promise.resolve()
+    await requested.promise
     controller.abort()
 
     await expect(read).rejects.toThrow('cancelled')

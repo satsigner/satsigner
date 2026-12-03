@@ -21,12 +21,12 @@ The signer relay uses port `4718`. Stop anything else bound to `4717` or `4718` 
 
 **Sync GitHub and ngit** (same tab) keeps every branch and tag the same on both sides:
 
-| Button         | What it does                                                                                                    |
-| -------------- | --------------------------------------------------------------------------------------------------------------- |
-| Compare        | Fetches both remotes into `refs/sync/<remote>/` and lists each ref that differs. Pushes nothing                 |
-| Push to ngit   | Creates the branches and tags that exist only on GitHub, and fast-forwards the ones where ngit is behind        |
-| Push to GitHub | The same in the other direction, with your local git credentials. It does not need the extension                |
-| Delete on ngit | Deletes ngit branches that are gone from GitHub and whose commits GitHub already has (merged and deleted there) |
+| Button         | What it does                                                                                             |
+| -------------- | -------------------------------------------------------------------------------------------------------- |
+| Compare        | Fetches both remotes into `refs/sync/<remote>/` and lists each ref that differs. Pushes nothing          |
+| Push to ngit   | Creates the branches and tags that exist only on GitHub, and fast-forwards the ones where ngit is behind |
+| Push to GitHub | The same in the other direction, with your local git credentials. It does not need the extension         |
+| Delete on ngit | Deletes ngit branches that are gone from GitHub and whose commits GitHub already has                     |
 
 No push is forced. A branch that has new commits on both sides (**FIX**) or a tag that points at different commits on each side is skipped. Merge or rebase it by hand, push it to both remotes, then compare again. ngit's `pr/*` proposal branches are left out. Each button compares both remotes again right before it pushes.
 

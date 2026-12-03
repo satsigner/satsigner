@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  branchNames,
   buildSyncFetchArgs,
   buildSyncPruneArgs,
   buildSyncPushArgs,
@@ -61,7 +62,7 @@ test('reads a ref list and keeps names with slashes', () => {
 })
 
 test('leaves ngit proposal branches out of the comparison', () => {
-  const names = refNames(
+  const names = branchNames(
     new Map([['master', A]]),
     new Map([
       ['master', A],
@@ -69,6 +70,11 @@ test('leaves ngit proposal branches out of the comparison', () => {
     ])
   )
   assert.deepEqual(names, ['master'])
+})
+
+test('keeps tags whose names start with pr/', () => {
+  const names = refNames(new Map([['pr/v1', A]]), new Map([['v0.3.6', A]]))
+  assert.deepEqual(names, ['pr/v1', 'v0.3.6'])
 })
 
 test('sorts each ref into a direction', () => {
@@ -120,7 +126,7 @@ test('pushes to GitHub from the ngit snapshot', () => {
   ])
 })
 
-test('deletes only merged leftovers on ngit', () => {
+test('deletes only ngit leftovers whose commits GitHub has', () => {
   assert.deepEqual(buildSyncPruneArgs(plan), [
     'push',
     'ngit',

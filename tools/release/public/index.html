@@ -813,7 +813,7 @@
               </li>
               <li class="step">
                 <span class="step-title"
-                  >Delete leftover ngit branches already merged on GitHub</span
+                  >Delete leftover ngit branches whose commits GitHub has</span
                 >
                 <button id="sync-prune" type="button" disabled>
                   Delete on ngit
@@ -1280,13 +1280,13 @@
       })
       runPreviewButton.addEventListener('click', () => void runPreview())
 
-      function previewBlock(title) {
+      function previewBlock(title, parent = previewEl) {
         const block = document.createElement('div')
         block.className = 'preview-block'
         const heading = document.createElement('h2')
         heading.textContent = title
         block.append(heading)
-        previewEl.append(block)
+        parent.append(block)
         return block
       }
 
@@ -1297,8 +1297,7 @@
         block.append(paragraph)
       }
 
-      function renderChecks(title, checks) {
-        const block = previewBlock(title)
+      function checkList(checks) {
         const list = document.createElement('ul')
         list.className = 'checks'
         for (const item of checks) {
@@ -1306,7 +1305,7 @@
           row.className = item.status
           const badge = document.createElement('span')
           badge.className = 'badge'
-          badge.textContent = CHECK_BADGES[item.status]
+          badge.textContent = item.badge
           const label = document.createElement('span')
           label.textContent = item.label
           const detail = document.createElement('span')
@@ -1315,65 +1314,73 @@
           row.append(badge, label, detail)
           list.append(row)
         }
-        block.append(list)
+        return list
+      }
+
+      function renderChecks(title, checks) {
+        previewBlock(title).append(
+          checkList(
+            checks.map((item) => ({
+              ...item,
+              badge: CHECK_BADGES[item.status]
+            }))
+          )
+        )
       }
 
       function syncSummary(counts) {
         return `${counts.same} in sync · ${counts.ngit} to push to ngit · ${counts.github} to push to GitHub · ${counts.prune} leftover on ngit · ${counts.conflict} diverged`
       }
 
+      function syncPlanCheck(row) {
+        const kind = row.kind === 'tags' ? 'tag' : 'branch'
+        return { ...row, label: `${kind} ${row.name}` }
+      }
+
       function renderSyncPlan({ counts, plan }) {
-        const block = document.createElement('div')
-        block.className = 'preview-block'
-        const heading = document.createElement('h2')
-        heading.textContent = syncSummary(counts)
-        block.append(heading)
-        syncPlanEl.replaceChildren(block)
-        const list = document.createElement('ul')
-        list.className = 'checks'
-        for (const item of plan.filter((row) => row.target)) {
-          const row = document.createElement('li')
-          row.className = item.status
-          const badge = document.createElement('span')
-          badge.className = 'badge'
-          badge.textContent = item.badge
-          const label = document.createElement('span')
-          const kind = item.kind === 'tags' ? 'tag' : 'branch'
-          label.textContent = `${kind} ${item.name}`
-          const detail = document.createElement('span')
-          detail.className = 'detail'
-          detail.textContent = item.detail
-          row.append(badge, label, detail)
-          list.append(row)
-        }
-        block.append(list)
+        syncPlanEl.replaceChildren()
+        previewBlock(syncSummary(counts), syncPlanEl).append(
+          checkList(plan.filter((row) => row.target).map(syncPlanCheck))
+        )
+      }
+
+      function clearSyncPlan() {
+        syncState.counts = null
+        syncPlanEl.replaceChildren()
       }
 
       async function compareRemotes() {
-        syncCounts = null
+        syncState.comparing = true
+        clearSyncPlan()
         setBusy(busy)
-        syncCompareButton.disabled = true
-        syncPlanEl.replaceChildren()
         statusEl.textContent = 'Fetching GitHub and ngit…'
         try {
           const response = await fetch('/api/sync', { method: 'POST' })
           const body = await response.json()
           if (!response.ok) throw new Error(body.error)
-          syncCounts = body.counts
+          syncState.counts = body.counts
           renderSyncPlan(body)
           statusEl.textContent = syncSummary(body.counts)
         } catch (error) {
           statusEl.textContent = error.message
           writeLog(`${error.message}\n`, 'error')
         } finally {
+          syncState.comparing = false
           setBusy(busy)
         }
       }
 
-      function confirmSync(action, target, count) {
-        if (!confirm(`Push ${count} branch(es) and tag(s) to ${target}?`)) {
+      function syncPushQuestion(count, target) {
+        return `Push ${count} branch(es) and tag(s) to ${target}?`
+      }
+
+      // Once a push or delete starts, the plan on screen is stale. Compare
+      // again to see the result.
+      function confirmSync(action, question) {
+        if (!confirm(question)) {
           return
         }
+        clearSyncPlan()
         void runAction(action)
       }
 
@@ -2261,7 +2268,7 @@
       const syncToGithubButton = document.querySelector('#sync-to-github')
       const syncPruneButton = document.querySelector('#sync-prune')
       const syncPlanEl = document.querySelector('#sync-plan')
-      let syncCounts = null
+      const syncState = { comparing: false, counts: null }
       const zapstoreButton = document.querySelector('#zapstore')
       const zapstoreOnlyButton = document.querySelector('#zapstore-only')
       const announceButton = document.querySelector('#announce')
@@ -2506,10 +2513,12 @@
           busy || !connected || publishButton.dataset.hidden === '1'
         pushButton.disabled =
           busy || !connected || pushButton.dataset.ready !== '1'
-        syncCompareButton.disabled = busy
-        syncToNgitButton.disabled = busy || !connected || !syncCounts?.ngit
-        syncToGithubButton.disabled = busy || !syncCounts?.github
-        syncPruneButton.disabled = busy || !connected || !syncCounts?.prune
+        syncCompareButton.disabled = busy || syncState.comparing
+        syncToNgitButton.disabled =
+          busy || !connected || !syncState.counts?.ngit
+        syncToGithubButton.disabled = busy || !syncState.counts?.github
+        syncPruneButton.disabled =
+          busy || !connected || !syncState.counts?.prune
         zapstoreButton.disabled = busy || !connected
         zapstoreOnlyButton.disabled = busy || !connected
         announceButton.disabled = busy || !connected
@@ -2882,18 +2891,23 @@
       pushButton.addEventListener('click', () => runAction('push'))
       syncCompareButton.addEventListener('click', () => void compareRemotes())
       syncToNgitButton.addEventListener('click', () =>
-        confirmSync('syncToNgit', 'ngit', syncCounts?.ngit)
+        confirmSync(
+          'syncToNgit',
+          syncPushQuestion(syncState.counts?.ngit, 'ngit')
+        )
       )
       syncToGithubButton.addEventListener('click', () =>
-        confirmSync('syncToGithub', 'GitHub', syncCounts?.github)
+        confirmSync(
+          'syncToGithub',
+          syncPushQuestion(syncState.counts?.github, 'GitHub')
+        )
       )
-      syncPruneButton.addEventListener('click', () => {
-        const count = syncCounts?.prune
-        if (!confirm(`Delete ${count} merged leftover branch(es) on ngit?`)) {
-          return
-        }
-        void runAction('syncPrune')
-      })
+      syncPruneButton.addEventListener('click', () =>
+        confirmSync(
+          'syncPrune',
+          `Delete ${syncState.counts?.prune} leftover branch(es) on ngit? GitHub already has their commits.`
+        )
+      )
       for (const button of channelButtons) {
         button.addEventListener('click', () => {
           releaseChannel = button.dataset.channel

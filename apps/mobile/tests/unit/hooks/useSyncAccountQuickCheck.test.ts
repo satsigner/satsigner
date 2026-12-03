@@ -9,6 +9,7 @@ import { useAccountsStore } from '@/store/accounts'
 import type { Account } from '@/types/models/Account'
 import type { Address } from '@/types/models/Address'
 import { cancelAllAccountSyncs } from '@/utils/accountSyncRuns'
+import { walletForServerChain } from '@/utils/accountWallets'
 
 jest.mock<typeof import('@/api/addressActivity')>(
   '@/api/addressActivity',
@@ -180,6 +181,7 @@ describe('useSyncAccountWithWallet quick check', () => {
     cancelAllAccountSyncs()
     jest.mocked(readAddressActivity).mockReset()
     jest.mocked(syncWallet).mockClear()
+    jest.mocked(walletForServerChain).mockClear()
   })
 
   it('skips the full sync when nothing changed', async () => {
@@ -253,6 +255,23 @@ describe('useSyncAccountWithWallet quick check', () => {
     expect(syncWallet).toHaveBeenCalledTimes(1)
   })
 
+  it('scans every address when the wallet holds another chain', async () => {
+    const account = makeAccount()
+    useAccountsStore.setState({ accounts: [account] })
+    const otherChainWallet = new BdkWallet('', undefined, Network.Signet, '')
+    jest.mocked(walletForServerChain).mockResolvedValueOnce(otherChainWallet)
+    jest.mocked(readAddressActivity).mockResolvedValue(UNCHANGED)
+    const hook = renderWalletSync()
+
+    await hook.current?.syncAccountWithWallet(account, wallet)
+
+    expect(walletForServerChain).toHaveBeenCalledTimes(1)
+    expect(readAddressActivity).not.toHaveBeenCalled()
+    expect(syncWallet).toHaveBeenCalledTimes(1)
+    expect(jest.mocked(syncWallet).mock.calls[0][0]).toBe(otherChainWallet)
+    expect(jest.mocked(syncWallet).mock.calls[0][4]).toBe(true)
+  })
+
   it('gives a sync already running to a request that shares its result', async () => {
     const account = makeAccount()
     useAccountsStore.setState({ accounts: [account] })
@@ -278,6 +297,7 @@ describe('useSyncAccountWithWallet sync depth', () => {
     cancelAllAccountSyncs()
     jest.mocked(readAddressActivity).mockReset()
     jest.mocked(syncWallet).mockClear()
+    jest.mocked(walletForServerChain).mockClear()
   })
 
   it('keeps a queued deep rescan when checking all addresses', async () => {

@@ -132,6 +132,7 @@ import {
 import { getUnusedInternalAddresses } from '@/utils/unusedInternalAddresses'
 import {
   filterUtxosByExcludedOutpoints,
+  getOrphanedInputs,
   getUtxoOutpoint,
   selectEfficientUtxos,
   selectStonewallUtxos,
@@ -139,6 +140,16 @@ import {
   sumUtxoValues
 } from '@/utils/utxo'
 import { applyUtxoDenylist } from '@/utils/utxoList'
+
+function removeEphemeralChangeOutputs(changeAddresses: (string | undefined)[]) {
+  const { outputs, removeOutput } = useTransactionBuilderStore.getState()
+  for (const localId of getEphemeralChangeOutputLocalIds(
+    outputs,
+    changeAddresses
+  )) {
+    removeOutput(localId)
+  }
+}
 
 export default function IOPreview() {
   const {
@@ -227,16 +238,11 @@ export default function IOPreview() {
   // Only strip on focus — watching outputs races with materialize on continue.
   useFocusEffect(
     useCallback(() => {
-      const { outputs: currentOutputs, removeOutput: remove } =
-        useTransactionBuilderStore.getState()
-      const localIds = getEphemeralChangeOutputLocalIds(currentOutputs, [
+      removeEphemeralChangeOutputs([
         changeAddress,
         secondChangeAddress,
         decoyAddress
       ])
-      for (const localId of localIds) {
-        remove(localId)
-      }
     }, [changeAddress, secondChangeAddress, decoyAddress])
   )
 
@@ -514,10 +520,7 @@ export default function IOPreview() {
   )
   const hasChange = utxosSelectedValue > totalOutputValue + baseMinerFee
 
-  const utxoOutpointSet = new Set(account.utxos.map(getUtxoOutpoint))
-  const orphanedInputs = [...inputs.values()].filter(
-    (utxo) => !utxoOutpointSet.has(getUtxoOutpoint(utxo))
-  )
+  const orphanedInputs = getOrphanedInputs(inputs.values(), account.utxos)
   const hasOrphanedInputs = orphanedInputs.length > 0
   const spendsUnconfirmedInput = spendsUnconfirmedParent(
     [...inputs.values()],
@@ -1183,15 +1186,43 @@ export default function IOPreview() {
       toast.error(t('transaction.syncWarning.checkFailed'))
       return
     }
-    closeSyncWarning()
-    navigateToPreview()
+    continueToPreviewIfInputsHeld()
   }
 
   function handleSyncWarningCancel() {
-    closeSyncWarning()
+    returnToSendScreen()
   }
 
   function handleSyncWarningContinue() {
+    continueToPreviewIfInputsHeld()
+  }
+
+  // The change added for the preview is rebuilt on the next attempt.
+  function returnToSendScreen() {
+    closeSyncWarning()
+    removeEphemeralChangeOutputs([
+      changeAddress,
+      secondChangeAddress,
+      decoyAddress
+    ])
+  }
+
+  // A sync while the warning was open can spend a selected input.
+  function continueToPreviewIfInputsHeld() {
+    const accountUtxos =
+      useAccountsStore.getState().accounts.find((entry) => entry.id === id)
+        ?.utxos ?? []
+    const orphaned = getOrphanedInputs(
+      useTransactionBuilderStore.getState().inputs.values(),
+      accountUtxos
+    )
+    if (orphaned.length > 0) {
+      returnToSendScreen()
+      toast.error(
+        t('transaction.orphanedInputs.warning', { count: orphaned.length })
+      )
+      return
+    }
     closeSyncWarning()
     navigateToPreview()
   }
