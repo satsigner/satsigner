@@ -1790,8 +1790,7 @@ async function cosignBoard(
       board.serverId,
       session.accountId,
       psbtBase64,
-      board.keypairIndex,
-      board.expiryHeight
+      { ...board, address: session.address }
     )
     payjoinLog('board cosigned', {
       sessionId: session.id,

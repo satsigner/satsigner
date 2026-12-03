@@ -1,6 +1,7 @@
 import { getArkProvider, listArkProviders } from '@/api/ark/registry'
 import type {
   ArkBalance,
+  ArkBoardFunding,
   ArkBoardFundingInfo,
   ArkBolt11Invoice,
   ArkDerivedAddress,
@@ -344,15 +345,9 @@ export function boardArkPsbt(
   serverId: ArkServerId,
   accountId: string,
   psbtBase64: string,
-  keypairIndex: number,
-  expiryHeight: number
+  funding: ArkBoardFunding
 ): Promise<ArkPendingBoard> {
-  return getArkProvider(serverId).boardPsbt(
-    accountId,
-    psbtBase64,
-    keypairIndex,
-    expiryHeight
-  )
+  return getArkProvider(serverId).boardPsbt(accountId, psbtBase64, funding)
 }
 
 export function estimateArkBoardFee(

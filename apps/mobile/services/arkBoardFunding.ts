@@ -5,6 +5,10 @@ import {
   getArkBoardFundingAddress,
   listArkPendingBoards
 } from '@/api/ark'
+import {
+  ARK_BOARD_PAYJOIN_NATIVE_MISSING,
+  ARK_LEGACY_BOARD_FUNDING_MISMATCH
+} from '@/constants/ark'
 import { t } from '@/locales'
 import {
   ensureArkWalletOpen,
@@ -36,17 +40,30 @@ type PrepareArkBoardFromAccountParams = {
   amountSats: number
 }
 
+async function fetchArkBoardIntentLifetime(
+  intent: ArkBoardIntent
+): Promise<number | undefined> {
+  if (intent.lifetimeBlocks !== undefined) {
+    return intent.lifetimeBlocks
+  }
+  const serverInfo = await fetchArkServerInfo(
+    intent.serverId,
+    intent.arkAccountId
+  )
+  return serverInfo?.vtxoLifetime
+}
+
 async function assertArkBoardIntentFresh(intent: ArkBoardIntent) {
-  const [tipHeight, serverInfo] = await Promise.all([
+  const [tipHeight, lifetimeBlocks] = await Promise.all([
     fetchArkTipHeight(intent.serverId, intent.arkAccountId),
-    fetchArkServerInfo(intent.serverId, intent.arkAccountId)
+    fetchArkBoardIntentLifetime(intent)
   ])
   const fresh =
-    serverInfo !== null &&
+    lifetimeBlocks !== undefined &&
     isArkBoardIntentFresh({
       expiryHeight: intent.expiryHeight,
-      tipHeight,
-      vtxoLifetime: serverInfo.vtxoLifetime
+      lifetimeBlocks,
+      tipHeight
     })
   if (!fresh) {
     throw new Error(t('ark.board.cosign.error.staleIntent'))
@@ -58,13 +75,26 @@ async function registerArkBoard(
   psbtBase64: string
 ): Promise<ArkPendingBoard> {
   await assertArkBoardIntentFresh(intent)
-  return boardArkPsbt(
-    intent.serverId,
-    intent.arkAccountId,
-    psbtBase64,
-    intent.keypairIndex,
-    intent.expiryHeight
-  )
+  try {
+    return await boardArkPsbt(
+      intent.serverId,
+      intent.arkAccountId,
+      psbtBase64,
+      intent
+    )
+  } catch (error) {
+    if (error instanceof Error) {
+      if (error.message === ARK_BOARD_PAYJOIN_NATIVE_MISSING) {
+        throw new Error(t('ark.board.error.payjoinNative'), { cause: error })
+      }
+      if (error.message === ARK_LEGACY_BOARD_FUNDING_MISMATCH) {
+        throw new Error(t('ark.board.cosign.error.legacyFundingMismatch'), {
+          cause: error
+        })
+      }
+    }
+    throw error
+  }
 }
 
 /**
@@ -83,14 +113,15 @@ export async function prepareArkBoardFromAccount({
   }
 
   await ensureArkWalletOpen(arkAccountId)
-  const fundingInfo = await getArkBoardFundingAddress(
-    arkAccount.serverId,
-    arkAccountId
-  )
+  const [fundingInfo, tipHeight] = await Promise.all([
+    getArkBoardFundingAddress(arkAccount.serverId, arkAccountId),
+    fetchArkTipHeight(arkAccount.serverId, arkAccountId)
+  ])
 
   const intent: ArkBoardIntent = {
     ...fundingInfo,
     arkAccountId,
+    lifetimeBlocks: fundingInfo.expiryHeight - tipHeight,
     serverId: arkAccount.serverId
   }
   useArkStore.getState().addBoardIntent(intent)
