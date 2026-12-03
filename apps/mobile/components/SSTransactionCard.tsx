@@ -24,6 +24,7 @@ import { getWalletTransactionEffect } from '@/utils/walletOwnership'
 
 import { SSIconIncoming, SSIconOutgoing } from './icons'
 import SSAmountDisplay from './SSAmountDisplay'
+import SSBrantaLogo from './SSBrantaLogo'
 import SSButton from './SSButton'
 import SSIconButton from './SSIconButton'
 import SSModal from './SSModal'
@@ -129,6 +130,10 @@ function SSTransactionCard({
   const parsedLabel = parseLabel(transaction.label || '')
   const { label } = parsedLabel
   const tags = [...new Set([...parsedLabel.tags, ...automaticTags])]
+  const payeeName = transaction.branta?.name
+  const historyLabel =
+    label || payeeName || t('transaction.noLabel').toUpperCase()
+  const historyLabelMuted = !label && !payeeName
 
   const { prices } = transaction
   const oldPrice = historicalFiatEnabled && prices ? prices[fiatCurrency] : null
@@ -319,17 +324,22 @@ function SSTransactionCard({
                 </SSHStack>
               ) : null}
             </SSVStack>
-            <SSText
-              size={smallView ? 'xxs' : 'xs'}
-              style={[
-                styles.label,
-                { marginTop: 4 },
-                !label && { color: Colors.gray[500] }
-              ]}
-              numberOfLines={1}
-            >
-              {label || t('transaction.noLabel').toUpperCase()}
-            </SSText>
+            <SSHStack gap="xs" style={{ alignItems: 'center', marginTop: 4 }}>
+              <SSBrantaLogo
+                uri={transaction.branta?.logoUrl}
+                style={styles.payeeLogo}
+              />
+              <SSText
+                size={smallView ? 'xxs' : 'xs'}
+                style={[
+                  styles.label,
+                  historyLabelMuted && { color: Colors.gray[500] }
+                ]}
+                numberOfLines={1}
+              >
+                {historyLabel}
+              </SSText>
+            </SSHStack>
           </SSVStack>
           <SSVStack
             gap="none"
@@ -436,6 +446,11 @@ const styles = StyleSheet.create({
     flex: 1,
     marginRight: Layout.hStack.gap.sm,
     textAlign: 'left'
+  },
+  payeeLogo: {
+    borderRadius: 4,
+    height: 16,
+    width: 16
   },
   tag: {
     alignSelf: 'flex-start',
