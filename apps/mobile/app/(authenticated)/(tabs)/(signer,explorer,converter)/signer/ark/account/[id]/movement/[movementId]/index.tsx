@@ -17,7 +17,7 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { usePriceStore } from '@/store/price'
 import { useSettingsStore } from '@/store/settings'
-import { Colors, Typography } from '@/styles'
+import { Colors, Sizes, Typography } from '@/styles'
 import type { ArkMovement } from '@/types/models/Ark'
 import {
   getArkMovementAmountSats,
@@ -351,8 +351,8 @@ const styles = StyleSheet.create({
   codeBox: {
     backgroundColor: Colors.gray[900],
     borderColor: Colors.gray[800],
-    borderRadius: 8,
-    borderWidth: 1,
+    borderRadius: Sizes.panel.borderRadius,
+    borderWidth: Sizes.panel.borderWidth,
     padding: 12
   },
   container: {
