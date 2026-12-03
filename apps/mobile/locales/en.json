@@ -2564,18 +2564,14 @@
     "chat.request.ecash": "Ecash",
     "chat.request.psbt": "Transaction / PSBT",
     "chat.request.psbtSubtitle": "Share a single-sig or multisig PSBT",
-    "chat.request.draftPsbtCount": {
-      "one": "%{count} active draft PSBT",
-      "other": "%{count} active draft PSBTs"
-    },
+    "chat.request.draftPsbtCount.one": "%{count} active draft PSBT",
+    "chat.request.draftPsbtCount.other": "%{count} active draft PSBTs",
     "chat.request.nostrSignature": "Nostr signature request",
     "chat.request.nostrSignatureSubtitle": "Ask peer to sign a Nostr event",
     "chat.request.nostrSignatureHint": "Your peer will receive a signature request card in this chat.",
     "chat.request.nostrSignaturePlaceholder": "Note text to sign…",
-    "chat.request.accountCount": {
-      "one": "%{count} active account",
-      "other": "%{count} active accounts"
-    },
+    "chat.request.accountCount.one": "%{count} active account",
+    "chat.request.accountCount.other": "%{count} active accounts",
     "chat.request.noActiveAccount": "No active account",
     "chat.request.selectReceivingAccount": "Receiving account",
     "chat.request.selectMint": "Mint",
