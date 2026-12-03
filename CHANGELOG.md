@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.3.13] - 2026-11-27
+## [0.3.14] - 2026-12-03
 
 ### Added
 
@@ -21,13 +21,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Calendars to group events. Others can ask to add their events to yours,
   and you accept each request.
 - Parallel sessions in a NIP-17 chat with the same contact, so an agent can
-  work on several tasks at once. Sessions can be named, archived or deleted.
+  work on several tasks at once. Sessions can be named, archived or deleted,
+  and chats render inline images and NIP-17 kind 15 image attachments.
 - Agents can ask for signatures inside a chat session. Approve later from a
   card in the thread, or lend a one-time `bunker://` signer while the app is
   open. Only the chat's own identity signs.
 - Agent chats show what the agent runs on: model, thinking level, context
-  used and what the session has cost, under the session title, with
+  used, balance and what the session has cost, under the session title, with
   details on tap. Each agent reply shows its model and cost.
+- Branta Guardrail payee verification before sending.
 - Quick sync check: only the addresses that can change are asked about, and
   the full rescan is skipped when nothing changed.
 - The website lives in the repo under `apps/website`, with a bug bounty page
@@ -36,6 +38,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ngit.
 
 ### Fixed
+
+- Default mainnet server switched to Bull Bitcoin Electrum, with refreshed
+  server presets.
+- Avoid unnecessary full syncs and stale sync ticker progress.
 
 - The "Ensure wallet data is updated" screen before sending lets you
   continue instead of looping back.
