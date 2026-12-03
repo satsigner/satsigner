@@ -33,6 +33,7 @@ import {
   adoptChatSessionSubject,
   deleteChatMessages,
   deleteChatReactions,
+  deleteChatSession,
   failInterruptedChatSends,
   insertChatMessage,
   insertChatReaction,
@@ -73,6 +74,7 @@ import {
 } from '@/db/queries/nostrChat'
 import type { AuthorDisplayInfo } from '@/hooks/useNostrMessage'
 import { queryClient } from '@/lib/queryClient'
+import { t } from '@/locales'
 import { getNostrFollowCache } from '@/storage/mmkv'
 import { useNostrStore } from '@/store/nostr'
 import { useNostrChatSettingsStore } from '@/store/nostrChatSettings'
@@ -104,6 +106,11 @@ import {
 } from '@/utils/nostrChatAgent'
 import { isInboundMessageAllowed } from '@/utils/nostrChatFilter'
 import {
+  isEncryptedChatImageContent,
+  parseNip17ImageRumor,
+  serializeEncryptedChatImage
+} from '@/utils/nostrChatImages'
+import {
   buildChatReactionDeletionTags,
   buildChatReactionTags,
   getReactionTargetId,
@@ -113,12 +120,14 @@ import {
 import {
   buildMessageDeletionTags,
   buildReplyTag,
+  buildSessionDeletionTags,
   buildSessionTag,
   buildSubjectTag,
   getDeletionTargetIds,
   getReplyToId,
   getSessionId,
-  getSubject
+  getSubject,
+  isChatSessionId
 } from '@/utils/nostrChatTags'
 import { getNostrContactsRelays } from '@/utils/nostrContacts'
 import { getNostrErrorCode } from '@/utils/nostrErrorMessage'
@@ -127,13 +136,17 @@ import { registerNostrLifecycleHandler } from '@/utils/nostrLifecycle'
 import { isNonEmptyString } from '@/utils/string'
 
 const NOSTR_CHAT_RUMOR_KIND = nostrKinds.PrivateDirectMessage
+const NOSTR_CHAT_FILE_RUMOR_KIND = nostrKinds.FileMessage
 
-/** Kind 14 (NIP-17 chat message) rumor fields the chat pipeline reads. */
+/** Kind 14 (chat message) or kind 15 (NIP-17 encrypted file) rumor fields. */
 const Nip17ChatRumorSchema = z.object({
   content: z.string(),
   created_at: z.number().optional(),
   id: z.string().min(1),
-  kind: z.literal(NOSTR_CHAT_RUMOR_KIND),
+  kind: z.union([
+    z.literal(NOSTR_CHAT_RUMOR_KIND),
+    z.literal(NOSTR_CHAT_FILE_RUMOR_KIND)
+  ]),
   pubkey: z.string().min(1),
   tags: z.unknown().optional()
 })
@@ -757,9 +770,10 @@ async function deleteChatMessageForEveryone(
 }
 
 /**
- * Asks the peer and our other devices to drop every message we sent in a
- * session, with one gift-wrapped kind 5, then asks relays to drop the wraps.
- * The peer's own messages stay theirs: the local copy goes with the session.
+ * Asks the peer and our other devices to drop a session and every message we
+ * sent in it, with one gift-wrapped kind 5 carrying the `session` tag, then
+ * asks relays to drop our wraps. An agent (e.g. pi) uses the session tag to
+ * delete its session and request relay deletion for its own wraps.
  */
 async function deleteChatSessionForEveryone(
   api: NostrAPI,
@@ -774,25 +788,23 @@ async function deleteChatSessionForEveryone(
     delivery.peerPubkey,
     sessionId
   )
-  if (ownHex === null || messageIds.length === 0) {
+  const tags = buildSessionDeletionTags(sessionId, messageIds)
+  if (ownHex === null || tags.length === 0) {
     return
   }
-  const rumor = createNip17Rumor(
-    delivery,
-    nostrKinds.EventDeletion,
-    '',
-    buildMessageDeletionTags(messageIds)
-  )
+  const rumor = createNip17Rumor(delivery, nostrKinds.EventDeletion, '', tags)
   await publishOrThrow(api, identity, delivery, rumor)
   await Promise.all(
     messageIds.map((messageId) =>
       requestChatWrapDeletion(api, identity, delivery, messageId)
     )
   )
-  forgetChatMessages(
-    identity.npub,
-    messageIds.map((messageId) => ({ author: ownHex, messageId }))
-  )
+  if (messageIds.length > 0) {
+    forgetChatMessages(
+      identity.npub,
+      messageIds.map((messageId) => ({ author: ownHex, messageId }))
+    )
+  }
 }
 
 /**
@@ -915,7 +927,7 @@ function getChatLiveWindow(
 }
 
 function getChatPeerFromRumor(
-  rumor: Nip17ChatRumor,
+  rumor: Pick<Nip17ChatRumor, 'pubkey' | 'tags'>,
   ownHex: string | null
 ): string | null {
   // Self copies (NIP-17 wraps to sender) carry the peer in the rumor's p
@@ -980,6 +992,14 @@ function applyChatDeletionRumor(
     identityNpub,
     owned.map((messageId) => ({ author: rumor.pubkey, messageId }))
   )
+  if (rumor.pubkey !== ownHex) {
+    return
+  }
+  const sessionId = getSessionId(rumor.tags)
+  const peerPubkey = getChatPeerFromRumor(rumor, ownHex)
+  if (sessionId !== null && isChatSessionId(sessionId) && peerPubkey !== null) {
+    deleteChatSession({ identityNpub, peerPubkey, sessionId })
+  }
 }
 
 /**
@@ -1078,6 +1098,14 @@ function applyHeldChatReactions(
   )
 }
 
+function extractChatRumorContent(rumor: Nip17ChatRumor): string | null {
+  if (rumor.kind !== NOSTR_CHAT_FILE_RUMOR_KIND) {
+    return rumor.content
+  }
+  const image = parseNip17ImageRumor(rumor.content, rumor.tags)
+  return image ? serializeEncryptedChatImage(image) : null
+}
+
 /**
  * Only the peer's own document counts, and only for a session we already
  * have: a known session, or the default one with someone we wrote to. So a
@@ -1165,6 +1193,10 @@ function ingestChatRumor(
     return true
   }
   const rumor = parsedRumor.data
+  const content = extractChatRumorContent(rumor)
+  if (content === null) {
+    return true
+  }
   const peerPubkey = getChatPeerFromRumor(rumor, ownHex)
   if (
     peerPubkey === null ||
@@ -1197,7 +1229,7 @@ function ingestChatRumor(
   }
   ingestChatMessage({
     ...(isSelfCopy ? {} : parseAgentReplyTags(rumor.tags)),
-    content: rumor.content,
+    content,
     created_at: createdAt,
     direction: isSelfCopy ? 'out' : 'in',
     id: rumor.id,
@@ -1717,6 +1749,11 @@ function listChatConversationItems(
 ): NostrChatConversationItem[] {
   return listChatConversations(identityNpub, protocol).map((conversation) => ({
     ...conversation,
+    lastMessagePreview: isEncryptedChatImageContent(
+      conversation.lastMessagePreview
+    )
+      ? t('nostrIdentity.chat.imagePreview')
+      : conversation.lastMessagePreview,
     peerNpub: safeNpubEncode(conversation.peerPubkey)
   }))
 }

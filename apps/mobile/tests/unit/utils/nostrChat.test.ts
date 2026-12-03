@@ -49,6 +49,9 @@ jest.mock<typeof import('@/db/mutations/nostrChat')>(
           }
         }
       ),
+      deleteChatSession: jest.fn((key: { sessionId: string }) => {
+        sessions.delete(key.sessionId)
+      }),
       failInterruptedChatSends: jest.fn(),
       insertChatMessage: jest.fn((message: { id: string }) => {
         if (store.has(message.id)) {
@@ -1470,7 +1473,7 @@ describe('nostrChat', () => {
       expect(chatStore.get('b'.repeat(64))).toMatchObject({ sessionId: '' })
     })
 
-    it('deletes only our own messages of a session for everyone', async () => {
+    it('deletes only our own messages of a session for everyone and tags the session', async () => {
       sessionStore.set(sessionId, { sessionId })
       const { api, published } = createCapturingApi()
       await sendNip17Chat(api, sender, peerNpub, 'mine', { sessionId })
@@ -1488,8 +1491,86 @@ describe('nostrChat', () => {
       const deletion = unwrapPublished(published[0], peerSecretKey)
       expect(deletion.kind).toBe(5)
       expect(deletion.tags).toContainEqual(['e', ownId])
+      expect(deletion.tags).toContainEqual(['session', sessionId])
       expect(deletion.tags).not.toContainEqual(['e', 'peer-msg'])
       expect(chatStore.has('peer-msg')).toBe(true)
+    })
+
+    it('still sends a session-tagged kind 5 when we have no sent messages in the session', async () => {
+      sessionStore.set(sessionId, { sessionId })
+      const { api, published } = createCapturingApi()
+
+      await deleteChatSessionForEveryone(api, sender, peerNpub, sessionId)
+
+      const deletion = unwrapPublished(published[0], peerSecretKey)
+      expect(deletion.kind).toBe(5)
+      expect(deletion.tags).toContainEqual(['session', sessionId])
+      expect(deletion.tags.filter((tag) => tag[0] === 'e')).toStrictEqual([])
+    })
+
+    it('drops the local session when our own device sends a session-tagged kind 5', async () => {
+      sessionStore.set(sessionId, { sessionId })
+      const { api, captured } = createFakeChatApi()
+      await subscribeToIdentityChat(api, sender)
+      deliverRumor(captured.handlers, 'w-del-own', {
+        content: '',
+        created_at: 1_700_000_000,
+        id: 'd'.repeat(64),
+        kind: 5,
+        pubkey: senderPubkey,
+        tags: [
+          ['p', peerPubkey],
+          ['session', sessionId]
+        ]
+      })
+
+      expect(sessionStore.has(sessionId)).toBe(false)
+    })
+
+    it('keeps the local session when a peer sends a session-tagged kind 5', async () => {
+      sessionStore.set(sessionId, { sessionId })
+      const { api, captured } = createFakeChatApi()
+      await subscribeToIdentityChat(api, sender)
+      deliverRumor(captured.handlers, 'w-del-peer', {
+        content: '',
+        created_at: 1_700_000_000,
+        id: 'e'.repeat(64),
+        kind: 5,
+        pubkey: peerPubkey,
+        tags: [
+          ['p', senderPubkey],
+          ['session', sessionId]
+        ]
+      })
+
+      expect(sessionStore.has(sessionId)).toBe(true)
+    })
+
+    it('ingests a NIP-17 kind 15 encrypted image rumor into its session', async () => {
+      const { api, captured } = createFakeChatApi()
+      await subscribeToIdentityChat(api, sender)
+      const imageId = 'f'.repeat(64)
+      deliverRumor(captured.handlers, 'w-img-15', {
+        content: 'https://nostr.download/blob',
+        created_at: 1_700_000_000,
+        id: imageId,
+        kind: 15,
+        pubkey: peerPubkey,
+        tags: [
+          ['p', senderPubkey],
+          ['session', sessionId],
+          ['file-type', 'image/png'],
+          ['encryption-algorithm', 'aes-gcm'],
+          ['decryption-key', '11'.repeat(32)],
+          ['decryption-nonce', '22'.repeat(12)]
+        ]
+      })
+
+      const stored = chatStore.get(imageId) as
+        | { content: string; sessionId: string }
+        | undefined
+      expect(stored?.sessionId).toBe(sessionId)
+      expect(stored?.content).toMatch(/^ss-nip17-file:/)
     })
   })
 

@@ -58,6 +58,21 @@ function buildMessageDeletionTags(messageIds: string[]): string[][] {
   ]
 }
 
+/**
+ * Kind 5 tags for deleting a session: every sent message id plus the session
+ * tag so the peer (e.g. an agent) and our other devices can drop the session
+ * even when we have not sent any messages in it yet.
+ */
+function buildSessionDeletionTags(
+  sessionId: string,
+  messageIds: string[]
+): string[][] {
+  return [
+    ...(messageIds.length > 0 ? buildMessageDeletionTags(messageIds) : []),
+    ...(isChatSessionId(sessionId) ? [buildSessionTag(sessionId)] : [])
+  ]
+}
+
 function getDeletionTargetIds(tags: unknown): string[] {
   return getEventTags(tags).map((tag) => tag[1])
 }
@@ -75,12 +90,21 @@ function buildSessionTag(sessionId: string): string[] {
  * session ('') when the tag is malformed (a peer picks the id), else the id.
  * Only a message without a tag may inherit its reply parent's session.
  */
+function hasTag(tags: unknown, name: string): boolean {
+  return (
+    Array.isArray(tags) &&
+    tags.some((tag) => Array.isArray(tag) && tag[0] === name)
+  )
+}
+
 function getSessionId(tags: unknown): string | null {
-  const value = getTagValue(tags, NOSTR_CHAT_SESSION_TAG)
-  if (value === undefined) {
+  if (!hasTag(tags, NOSTR_CHAT_SESSION_TAG)) {
     return null
   }
-  return isChatSessionId(value) ? value : NOSTR_CHAT_DEFAULT_SESSION_ID
+  const value = getTagValue(tags, NOSTR_CHAT_SESSION_TAG)
+  return value !== undefined && isChatSessionId(value)
+    ? value
+    : NOSTR_CHAT_DEFAULT_SESSION_ID
 }
 
 function normalizeSessionTitle(title: string): string | undefined {
@@ -100,6 +124,7 @@ function getSubject(tags: unknown): string | undefined {
 export {
   buildMessageDeletionTags,
   buildReplyTag,
+  buildSessionDeletionTags,
   buildSessionTag,
   buildSubjectTag,
   getDeletionTargetIds,
