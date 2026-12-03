@@ -209,16 +209,17 @@ function canAccountFundArkBoard(
 
 function isArkBoardIntentFresh({
   expiryHeight,
-  tipHeight,
-  vtxoLifetime
+  lifetimeBlocks,
+  tipHeight
 }: {
   expiryHeight: number
+  lifetimeBlocks: number
   tipHeight: number
-  vtxoLifetime: number
 }): boolean {
+  const blocksLeft = expiryHeight - tipHeight
   return (
-    expiryHeight - tipHeight >=
-    vtxoLifetime * ARK_BOARD_INTENT_MIN_LIFETIME_RATIO
+    blocksLeft > 0 &&
+    blocksLeft >= lifetimeBlocks * ARK_BOARD_INTENT_MIN_LIFETIME_RATIO
   )
 }
 
