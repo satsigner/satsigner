@@ -1,7 +1,29 @@
+import {
+  DEFAULT_MAINNET_ELECTRUM_NAME,
+  DEFAULT_MAINNET_ELECTRUM_URL
+} from '@/config/servers'
+import { servers } from '@/constants/servers'
 import { useBlockchainStore } from '@/store/blockchain'
 import type { Server } from '@/types/settings/blockchain'
 
 const CREDENTIALS = { password: 'hunter2', username: 'satoshi' }
+
+describe('blockchain store - default servers', () => {
+  it('defaults bitcoin mainnet to Bull Bitcoin Electrum', () => {
+    const { bitcoin } = useBlockchainStore.getInitialState().configs
+    expect(bitcoin.server).toStrictEqual({
+      backend: 'electrum',
+      name: DEFAULT_MAINNET_ELECTRUM_NAME,
+      network: 'bitcoin',
+      url: DEFAULT_MAINNET_ELECTRUM_URL
+    })
+  })
+
+  it('includes the default mainnet server in the preset list', () => {
+    const { bitcoin } = useBlockchainStore.getInitialState().configs
+    expect(servers).toContainEqual(bitcoin.server)
+  })
+})
 
 describe('blockchain store - stripAllRpcCredentials', () => {
   it('removes rpcCredentials from every network config and every custom server', () => {
