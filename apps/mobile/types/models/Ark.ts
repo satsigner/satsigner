@@ -82,13 +82,22 @@ export type ArkPendingBoard = {
 }
 
 // Destination for an externally funded board (e.g. a payjoin receive). The
-// funding script commits to keypairIndex and expiryHeight, so both must be
+// funding script commits to userPubkey and expiryHeight, so both must be
 // passed back unchanged to boardPsbt once the funding PSBT is available.
 export type ArkBoardFundingInfo = {
   address: string
   expiryHeight: number
-  keypairIndex: number
+  userPubkey: string
 }
+
+// Funding saved before bark 0.9 identified the board key by its derivation
+// index. boardPsbt rebuilds the public key from it.
+export type ArkBoardFundingKey =
+  | Pick<ArkBoardFundingInfo, 'userPubkey'>
+  | { keypairIndex: number }
+
+export type ArkBoardFunding = Omit<ArkBoardFundingInfo, 'userPubkey'> &
+  ArkBoardFundingKey
 
 export type ArkServerInfo = {
   minBoardAmountSats: number
@@ -102,10 +111,14 @@ export type ArkServerInfo = {
 // funding output only becomes a unilaterally exitable VTXO once the server
 // cosigns the exact funding txid, so the intent travels with the draft until
 // broadcast.
-export type ArkBoardIntent = ArkBoardFundingInfo & {
+export type ArkBoardIntent = ArkBoardFunding & {
   arkAccountId: string
   serverId: ArkServerId
   cosigned?: ArkPendingBoard
+  // Blocks from the tip to expiryHeight when the funding address was made.
+  // Missing on intents saved before bark 0.9, whose funding addresses got the
+  // server's full VTXO lifetime.
+  lifetimeBlocks?: number
 }
 
 export type ArkLightningReceiveState =
@@ -405,8 +418,7 @@ export interface ArkWalletProvider {
   boardPsbt: (
     accountId: string,
     psbtBase64: string,
-    keypairIndex: number,
-    expiryHeight: number
+    funding: ArkBoardFunding
   ) => Promise<ArkPendingBoard>
   estimateBoardFee: (
     accountId: string,
