@@ -3,8 +3,14 @@ import { useEffect, useRef } from 'react'
 import { toast } from 'sonner-native'
 
 import { isNativeAvailable } from '@/api/payjoinNative'
-import { ARK_BOARD_PAYJOIN_NATIVE_MISSING } from '@/constants/ark'
-import { PAYJOIN_BOARD_SESSION_TTL_MS } from '@/constants/payjoin'
+import {
+  ARK_BOARD_PAYJOIN_NATIVE_MISSING,
+  ARK_LEGACY_BOARD_FUNDING_MISMATCH
+} from '@/constants/ark'
+import {
+  PAYJOIN_BOARD_COSIGN_FAILED_ERROR,
+  PAYJOIN_BOARD_SESSION_TTL_MS
+} from '@/constants/payjoin'
 import {
   invalidateArkBoardQueries,
   useArkBoardFundingInfo
@@ -24,12 +30,19 @@ const PENDING_STATUS_LABEL_KEYS = new Set([
   'receive.payjoin.status.waiting'
 ])
 
-function displayBoardPayjoinError(error: string | undefined) {
+export function displayBoardPayjoinError(error: string | undefined) {
   if (!error) {
     return undefined
   }
-  if (error === ARK_BOARD_PAYJOIN_NATIVE_MISSING) {
+  const cosignPrefix = `${PAYJOIN_BOARD_COSIGN_FAILED_ERROR}: `
+  const reason = error.startsWith(cosignPrefix)
+    ? error.slice(cosignPrefix.length)
+    : error
+  if (reason === ARK_BOARD_PAYJOIN_NATIVE_MISSING) {
     return t('ark.board.error.payjoinNative')
+  }
+  if (reason === ARK_LEGACY_BOARD_FUNDING_MISMATCH) {
+    return t('ark.board.cosign.error.legacyFundingMismatch')
   }
   return error
 }
@@ -62,8 +75,8 @@ export function useArkBoardPayjoin(account: ArkAccount | undefined) {
       account && fundingInfo
         ? {
             expiryHeight: fundingInfo.expiryHeight,
-            keypairIndex: fundingInfo.keypairIndex,
-            serverId: account.serverId
+            serverId: account.serverId,
+            userPubkey: fundingInfo.userPubkey
           }
         : undefined,
     // A board QR is paid from another wallet — scan, build, review, sign — so
