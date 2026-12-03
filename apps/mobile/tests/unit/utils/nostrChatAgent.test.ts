@@ -192,6 +192,25 @@ describe('parseSessionStateContent', () => {
     expect(parsed?.session?.model?.id).toBe('claude-opus-5.5')
   })
 
+  it('refuses a document with an amount in another unit', () => {
+    const usdSpent = {
+      ...STATE,
+      session: {
+        ...STATE.session,
+        spent: { ...STATE.session.spent, unit: 'usd' }
+      }
+    }
+    const usdBalance = {
+      ...STATE,
+      agent: {
+        ...STATE.agent,
+        balance: { ...STATE.agent.balance, unit: 'usd' }
+      }
+    }
+    expect(parseSessionStateContent(JSON.stringify(usdSpent))).toBeUndefined()
+    expect(parseSessionStateContent(JSON.stringify(usdBalance))).toBeUndefined()
+  })
+
   it('refuses another version, bad JSON and oversized content', () => {
     expect(
       parseSessionStateContent(JSON.stringify({ ...STATE, v: 2 }))
@@ -240,16 +259,16 @@ describe('buildSessionStateSummary', () => {
     ).toStrictEqual({
       busy: false,
       contextTone: 'normal',
-      line: 'claude-opus-5.5 · medium · 6.2% of 1M · 1.9k sats',
+      line: 'claude-opus-5.5 · medium · 6.2% of 1M · 1.9k sats spent · 24k sats left',
       lowBalance: false,
       stale: false,
       updated: '2m ago'
     })
   })
 
-  it('masks the spend in privacy mode', () => {
+  it('masks the spend and balance in privacy mode', () => {
     expect(buildSessionStateSummary(stored(STATE), NOW_MS, true).line).toBe(
-      'claude-opus-5.5 · medium · 6.2% of 1M · ••••'
+      'claude-opus-5.5 · medium · 6.2% of 1M · •••• spent · •••• left'
     )
   })
 
@@ -263,7 +282,7 @@ describe('buildSessionStateSummary', () => {
     }
     expect(
       buildSessionStateSummary(stored(state), NOW_MS, false).line
-    ).toContain('1.8k+ sats')
+    ).toContain('1.8k+ sats spent')
   })
 
   it('skips the context after a compaction and thinking without reasoning', () => {
@@ -276,8 +295,29 @@ describe('buildSessionStateSummary', () => {
       }
     }
     expect(buildSessionStateSummary(stored(state), NOW_MS, false).line).toBe(
-      'claude-opus-5.5 · 1.9k sats'
+      'claude-opus-5.5 · 1.9k sats spent · 24k sats left'
     )
+  })
+
+  it('shows the balance without a session spend, and neither when absent', () => {
+    const withoutSpend = {
+      ...STATE,
+      session: { ...STATE.session, spent: undefined }
+    }
+    expect(
+      buildSessionStateSummary(stored(withoutSpend), NOW_MS, false).line
+    ).toBe('claude-opus-5.5 · medium · 6.2% of 1M · 24k sats left')
+    const walletOnly = {
+      ...withoutSpend,
+      agent: { balance: { unit: 'sat', wallet: 850 } }
+    }
+    expect(
+      buildSessionStateSummary(stored(walletOnly), NOW_MS, false).line
+    ).toContain('850 sats left')
+    const noBalance = { ...withoutSpend, agent: undefined }
+    expect(
+      buildSessionStateSummary(stored(noBalance), NOW_MS, false).line
+    ).toBe('claude-opus-5.5 · medium · 6.2% of 1M')
   })
 
   it('flags a full context, a busy agent and a low balance', () => {
@@ -323,6 +363,19 @@ describe('buildSessionStateRows', () => {
     )
     expect(masked.spent).toBe('••••')
     expect(masked.balance).toBe('••••')
+  })
+
+  it('rounds a partial spend down, as it is a lower bound', () => {
+    const state = {
+      ...STATE,
+      session: {
+        ...STATE.session,
+        spent: { amount: 1874.8, partial: true, unit: 'sat' }
+      }
+    }
+    expect(
+      rowValues(buildSessionStateRows(stored(state), NOW_MS, DISPLAY)).spent
+    ).toBe(`≥ ${formatNumber(1874)} sats`)
   })
 })
 
