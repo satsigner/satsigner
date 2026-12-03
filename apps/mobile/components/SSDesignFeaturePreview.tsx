@@ -4,6 +4,7 @@ import { Network } from 'react-native-bdk-sdk'
 
 import SSBubbleChart from '@/components/SSBubbleChart'
 import SSCurrentTransactionChart from '@/components/SSCurrentTransactionChart'
+import SSDesignBrantaPreview from '@/components/SSDesignBrantaPreview'
 import {
   NostrChatPreview,
   NostrKeysPreview,
@@ -510,6 +511,7 @@ const FEATURE_PREVIEWS: Record<
   (props: SetPreviewProps) => React.ReactNode
 > = {
   autocomplete: AutocompletePreview,
+  branta: SSDesignBrantaPreview,
   decoded: DecodedPreview,
   devConsole: DevConsolePreview,
   historyChart: HistoryChartPreview,

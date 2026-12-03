@@ -26,15 +26,49 @@ function allowLookupWithoutWarning() {
   answerBrantaLookup(true)
 }
 
-function SSBrantaLookupModal() {
-  const open = useSyncExternalStore(
+type SSBrantaLookupModalProps = {
+  onPreviewClose?: () => void
+  previewVisible?: boolean
+}
+
+function SSBrantaLookupModal({
+  onPreviewClose,
+  previewVisible
+}: SSBrantaLookupModalProps = {}) {
+  const gateOpen = useSyncExternalStore(
     subscribeBrantaLookupGate,
     brantaLookupGateOpen,
     brantaLookupGateOpen
   )
+  const isPreview = previewVisible !== undefined
+  const open = isPreview ? previewVisible : gateOpen
+
+  function handleCancel() {
+    if (isPreview) {
+      onPreviewClose?.()
+      return
+    }
+    cancelLookup()
+  }
+
+  function handleAllowOnce() {
+    if (isPreview) {
+      onPreviewClose?.()
+      return
+    }
+    allowLookupOnce()
+  }
+
+  function handleAllowAlways() {
+    if (isPreview) {
+      onPreviewClose?.()
+      return
+    }
+    allowLookupWithoutWarning()
+  }
 
   return (
-    <SSModal visible={open} showLabel={false} onClose={cancelLookup}>
+    <SSModal visible={open} showLabel={false} onClose={handleCancel}>
       <SSVStack gap="md">
         <SSText uppercase weight="medium">
           {t('settings.branta.lookupTitle')}
@@ -43,17 +77,17 @@ function SSBrantaLookupModal() {
         <SSButton
           label={t('settings.branta.lookupCancel')}
           variant="ghost"
-          onPress={cancelLookup}
+          onPress={handleCancel}
         />
         <SSButton
           label={t('settings.branta.lookupOk')}
           variant="outline"
-          onPress={allowLookupOnce}
+          onPress={handleAllowOnce}
         />
         <SSButton
           label={t('settings.branta.lookupAlways')}
           variant="outline"
-          onPress={allowLookupWithoutWarning}
+          onPress={handleAllowAlways}
         />
       </SSVStack>
     </SSModal>
