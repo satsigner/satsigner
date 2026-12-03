@@ -1,5 +1,7 @@
 import type { Backend, ProxyConfig } from '@/types/settings/blockchain'
 
+const DEFAULT_MAINNET_ELECTRUM_NAME = 'Bull Bitcoin'
+const DEFAULT_MAINNET_ELECTRUM_URL = 'ssl://electrum.bullbitcoin.com:50002'
 const MEMPOOL_MAINNET_URL = 'https://mempool.space/api'
 const MEMPOOL_SIGNET_URL = 'ssl://mempool.space:60602'
 const MEMPOOL_TESTNET_URL = 'https://mempool.space/testnet4/api'
@@ -36,6 +38,8 @@ function getBlockchainConfig(
 
 export {
   DEFAULT_CONNECTION_TEST_INTERVAL_SECONDS,
+  DEFAULT_MAINNET_ELECTRUM_NAME,
+  DEFAULT_MAINNET_ELECTRUM_URL,
   DEFAULT_RETRIES,
   DEFAULT_STOP_GAP,
   DEFAULT_TIME_DIFF_BEFORE_AUTO_SYNC_MINUTES,

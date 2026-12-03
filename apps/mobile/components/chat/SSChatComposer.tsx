@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, TextInput, View } from 'react-native'
 
-import { SSIconX } from '@/components/icons'
+import { SSIconPlus, SSIconX } from '@/components/icons'
 import SSButton from '@/components/SSButton'
 import SSText from '@/components/SSText'
 import SSHStack from '@/layouts/SSHStack'
@@ -9,6 +9,8 @@ import { t } from '@/locales'
 import { Colors } from '@/styles'
 
 const COMPOSER_HEIGHT = 56
+const ADD_BUTTON_WIDTH = 44
+const ADD_ICON_SIZE = 16
 const CANCEL_ICON_SIZE = 12
 const CANCEL_HIT_SLOP = 12
 
@@ -28,6 +30,8 @@ type SSChatComposerProps = {
   loading?: boolean
   replyTo?: SSChatComposerReply
   onCancelReply?: () => void
+  onAddPress?: () => void
+  addAccessibilityLabel?: string
 }
 
 function SSChatComposer({
@@ -40,7 +44,9 @@ function SSChatComposer({
   disabled = false,
   loading = false,
   replyTo,
-  onCancelReply
+  onCancelReply,
+  onAddPress,
+  addAccessibilityLabel
 }: SSChatComposerProps) {
   return (
     <SSVStack gap="xs" style={styles.container}>
@@ -66,6 +72,22 @@ function SSChatComposer({
         </SSHStack>
       ) : null}
       <SSHStack gap="sm" style={styles.inputRow}>
+        {onAddPress ? (
+          <Pressable
+            accessibilityLabel={
+              addAccessibilityLabel ?? t('nostrIdentity.chat.request.openMenu')
+            }
+            accessibilityRole="button"
+            disabled={disabled}
+            onPress={onAddPress}
+            style={({ pressed }) => [
+              styles.addButton,
+              (pressed || disabled) && styles.addButtonPressed
+            ]}
+          >
+            <SSIconPlus height={ADD_ICON_SIZE} width={ADD_ICON_SIZE} />
+          </Pressable>
+        ) : null}
         <TextInput
           style={styles.input}
           value={value}
@@ -89,6 +111,19 @@ function SSChatComposer({
 }
 
 const styles = StyleSheet.create({
+  addButton: {
+    alignItems: 'center',
+    backgroundColor: Colors.gray[900],
+    borderColor: Colors.gray[700],
+    borderRadius: 8,
+    borderWidth: 1,
+    height: COMPOSER_HEIGHT,
+    justifyContent: 'center',
+    width: ADD_BUTTON_WIDTH
+  },
+  addButtonPressed: {
+    opacity: 0.6
+  },
   container: {
     paddingBottom: 16
   },

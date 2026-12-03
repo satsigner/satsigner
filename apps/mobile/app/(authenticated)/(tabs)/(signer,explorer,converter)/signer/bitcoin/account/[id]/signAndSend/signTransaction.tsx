@@ -21,6 +21,7 @@ import {
   startBip77Send
 } from '@/api/payjoin'
 import { SSIconSuccess } from '@/components/icons'
+import SSBrantaPayee from '@/components/SSBrantaPayee'
 import SSButton from '@/components/SSButton'
 import SSLoader from '@/components/SSLoader'
 import SSPsbtTransport from '@/components/SSPsbtTransport'
@@ -61,6 +62,7 @@ import {
   txidFromSignedDraft
 } from '@/utils/arkBoardDeposit'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
+import { payeesFromOutputs } from '@/utils/brantaPayee'
 import { BROADCAST_IDLE, transitionBroadcast } from '@/utils/broadcastMachine'
 import { formatPayjoinExpiringLabel } from '@/utils/payjoinExpiry'
 import {
@@ -901,6 +903,7 @@ export default function SignTransaction() {
     router.replace('/signer/bitcoin/accountList')
   }
 
+  const brantaPayees = payeesFromOutputs(outputs)
   const showPayjoinWait = !signed && !!payjoinStatus && !manualOriginalPsbt
   const senderHintKey = senderPayjoinHintKey({
     checking: checkingPayjoin,
@@ -1095,6 +1098,10 @@ export default function SignTransaction() {
               </SSVStack>
             </SSVStack>
           )}
+
+          {brantaPayees.map((payee) => (
+            <SSBrantaPayee key={payee.verifyUrl} payee={payee} />
+          ))}
 
           {manualOriginalPsbt && !signed ? (
             <SSVStack>

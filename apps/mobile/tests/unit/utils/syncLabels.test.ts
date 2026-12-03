@@ -19,6 +19,12 @@ describe('syncProgressLabel', () => {
     ).toBe('0007/1000 addresses')
   })
 
+  it('counts addresses by default when unit is omitted', () => {
+    expect(syncProgressLabel({ tasksDone: 2, totalTasks: 45 })).toBe(
+      '02/45 addresses'
+    )
+  })
+
   it('shows block heights for block scans', () => {
     expect(
       syncProgressLabel({ tasksDone: 50, totalTasks: 100, unit: 'blocks' })
