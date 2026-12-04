@@ -10,6 +10,7 @@ import {
   formatFiatValue,
   formatSatsCompact,
   PRIVACY_MASK,
+  resolveExplorerNetwork,
   splitAroundAmountSlot,
   splitBtcPrice,
   splitFiatAmount,
@@ -151,8 +152,24 @@ describe('dashboardData', () => {
     const widgets = buildExplorerDashboardWidgets(offline.data)
     expect(widgets.map((w) => w.kind)).toStrictEqual([
       'nodeStatus',
+      'networkToggle',
       'quickLookup'
     ])
+  })
+
+  it('prefers Mainnet for the explorer and falls back to Signet', () => {
+    expect(resolveExplorerNetwork('bitcoin', true)).toStrictEqual({
+      isFallback: false,
+      network: 'bitcoin'
+    })
+    expect(resolveExplorerNetwork('bitcoin', false)).toStrictEqual({
+      isFallback: true,
+      network: 'signet'
+    })
+    expect(resolveExplorerNetwork('signet', true)).toStrictEqual({
+      isFallback: false,
+      network: 'signet'
+    })
   })
 
   it('builds asymmetric chaintip + fee companion top band for connected explorer scenario', () => {

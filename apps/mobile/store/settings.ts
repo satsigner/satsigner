@@ -11,7 +11,7 @@ import { DEFAULT_WORD_LIST } from '@/types/bips/39'
 import type { WordListName } from '@/types/bips/39'
 import type { AutoSelectUtxosAlgorithm } from '@/types/models/AutoSelectUtxos'
 import type { PayjoinCoordinationMode, PayjoinSettings } from '@/types/payjoin'
-import type { TabViewMode } from '@/types/ui/dashboard'
+import type { ExplorerNetwork, TabViewMode } from '@/types/ui/dashboard'
 import type { CurrencyUnit } from '@/types/ui/displayPreferences'
 import { normalizeFiatPriceApiUrl } from '@/utils/fiat'
 import { isRecord } from '@/utils/object'
@@ -47,6 +47,7 @@ type SettingsState = {
   fiatPriceProvider: FiatPriceProvider
   defaultAutoSelectUtxos: AutoSelectUtxosAlgorithm
   tabViewMode: TabViewMode
+  explorerNetwork: ExplorerNetwork
 }
 
 type SettingsAction = {
@@ -87,8 +88,13 @@ type SettingsAction = {
     reopenLastScreen: SettingsState['reopenLastScreen']
   ) => void
   setTabViewMode: (tabViewMode: TabViewMode) => void
+  setExplorerNetwork: (explorerNetwork: ExplorerNetwork) => void
   togglePrivacyMode: () => void
   toggleTabViewMode: () => void
+}
+
+function normalizeExplorerNetwork(value: unknown): ExplorerNetwork {
+  return value === 'signet' ? 'signet' : 'bitcoin'
 }
 
 function normalizeTabViewMode(value: unknown): TabViewMode {
@@ -125,6 +131,7 @@ const useSettingsStore = create<SettingsState & SettingsAction>()(
     (set) => ({
       currencyUnit: 'sats',
       defaultAutoSelectUtxos: 'privacy',
+      explorerNetwork: 'bitcoin',
       fetchCurrentPrices: true,
       fetchHistoricalPrices: false,
       fetchHistoricalPricesFromNetwork: false,
@@ -142,6 +149,9 @@ const useSettingsStore = create<SettingsState & SettingsAction>()(
       },
       setDefaultAutoSelectUtxos: (defaultAutoSelectUtxos) => {
         set({ defaultAutoSelectUtxos })
+      },
+      setExplorerNetwork: (explorerNetwork) => {
+        set({ explorerNetwork })
       },
       setFetchCurrentPrices: (fetchCurrentPrices) => {
         set({ fetchCurrentPrices })
@@ -228,6 +238,9 @@ const useSettingsStore = create<SettingsState & SettingsAction>()(
           merged.payjoinCoordinationMode
         )
         merged.tabViewMode = normalizeTabViewMode(merged.tabViewMode)
+        merged.explorerNetwork = normalizeExplorerNetwork(
+          merged.explorerNetwork
+        )
         return merged
       },
       name: 'settings-store',

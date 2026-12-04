@@ -1,9 +1,10 @@
 import type { Href } from 'expo-router'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import SSDashboardAmount from '@/components/dashboard/SSDashboardAmount'
 import SSDashboardAmountSentence from '@/components/dashboard/SSDashboardAmountSentence'
 import SSDashboardCard from '@/components/dashboard/SSDashboardCard'
+import SSDashboardChip from '@/components/dashboard/SSDashboardChip'
 import SSDashboardGrid from '@/components/dashboard/SSDashboardGrid'
 import SSDashboardKicker from '@/components/dashboard/SSDashboardKicker'
 import SSDashboardMeta from '@/components/dashboard/SSDashboardMeta'
@@ -24,7 +25,6 @@ import SSText from '@/components/SSText'
 import {
   DASHBOARD_ATTENTION_COLOR,
   DASHBOARD_ATTENTION_HAIRLINE,
-  DASHBOARD_CHIP_FILL,
   DASHBOARD_CHIP_RADIUS,
   DASHBOARD_HAIRLINE,
   DASHBOARD_HAIRLINE_STRONG,
@@ -33,7 +33,7 @@ import {
   DASHBOARD_TEXT_PRIMARY
 } from '@/constants/dashboard'
 import { t } from '@/locales'
-import { Colors, Sizes } from '@/styles'
+import { Colors } from '@/styles'
 import type { SignerDashboardData, SignerLayerKey } from '@/types/ui/dashboard'
 import {
   AMOUNT_SLOT,
@@ -57,7 +57,6 @@ const PLUS_ICON_OPACITY = 0.35
 const SETUP_PITCH_MIN_HEIGHT = 28
 const PRIMARY_ACTION_HEIGHT = 44
 const META_SEPARATOR = '  ·  '
-const CHIP_PRESSED_OPACITY = 0.7
 
 type SSSignerDashboardProps = {
   data: SignerDashboardData
@@ -147,7 +146,7 @@ function SSSignerDashboard({
                 {t('dashboard.signer.onboardingDescription')}
               </SSDashboardMeta>
             </View>
-            <View style={styles.primaryAction}>
+            <SSDashboardChip solid style={styles.primaryAction}>
               <SSText
                 uppercase
                 size="sm"
@@ -156,7 +155,7 @@ function SSSignerDashboard({
               >
                 {t('dashboard.signer.onboardingCta')}
               </SSText>
-            </View>
+            </SSDashboardChip>
           </View>
         </SSDashboardCard>
       )
@@ -623,13 +622,10 @@ function SSSignerDashboard({
           />
           <View style={styles.pillWrap}>
             {data.uncreatedLayers.map((layer) => (
-              <Pressable
+              <SSDashboardChip
                 key={layer}
+                accessibilityLabel={`${t('dashboard.signer.setupLayer')} ${getLayerLabel(layer)}`}
                 onPress={() => openRoute(SIGNER_LAYER_ROUTES[layer])}
-                style={({ pressed }) => [
-                  styles.layerChip,
-                  pressed && styles.chipPressed
-                ]}
               >
                 {renderLayerIcon(layer, CHIP_ICON_SIZE)}
                 <SSText size="xs" uppercase style={styles.chipLabel}>
@@ -638,7 +634,7 @@ function SSSignerDashboard({
                 <SSText size="xs" style={styles.faintText}>
                   +
                 </SSText>
-              </Pressable>
+              </SSDashboardChip>
             ))}
           </View>
         </View>
@@ -693,9 +689,6 @@ const styles = StyleSheet.create({
     color: DASHBOARD_TEXT_PRIMARY,
     letterSpacing: 0.8
   },
-  chipPressed: {
-    opacity: CHIP_PRESSED_OPACITY
-  },
   details: {
     gap: 4
   },
@@ -712,17 +705,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     gap: 6
-  },
-  layerChip: {
-    alignItems: 'center',
-    backgroundColor: DASHBOARD_CHIP_FILL,
-    borderColor: DASHBOARD_HAIRLINE,
-    borderRadius: DASHBOARD_CHIP_RADIUS,
-    borderWidth: 1,
-    flexDirection: 'row',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 7
   },
   ledger: {
     gap: 10
@@ -762,9 +744,6 @@ const styles = StyleSheet.create({
     gap: 6
   },
   primaryAction: {
-    alignItems: 'center',
-    backgroundColor: Colors.white,
-    borderRadius: Sizes.button.borderRadius,
     height: PRIMARY_ACTION_HEIGHT,
     justifyContent: 'center'
   },

@@ -1,19 +1,28 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useShallow } from 'zustand/react/shallow'
 
 import { fetchChainData } from '@/api/explorerChain'
 import { fetchMempoolBasicData } from '@/api/explorerMempool'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useBlockchainStore } from '@/store/blockchain'
-import type { ExplorerDashboardData } from '@/types/ui/dashboard'
+import { useSettingsStore } from '@/store/settings'
+import type {
+  ExplorerDashboardData,
+  ExplorerNetwork
+} from '@/types/ui/dashboard'
 import {
   computeDifficultySnapshot,
-  computeHalvingSnapshot
+  computeHalvingSnapshot,
+  resolveExplorerNetwork
 } from '@/utils/dashboardData'
 
 const EXPLORER_STALE_TIME_MS = 60_000
 const MEMPOOL_CAPACITY_VBYTES = 300_000_000
 const BYTES_PER_MB = 1_000_000
+
+function chainQueryKey(network: ExplorerNetwork, url: string) {
+  return ['dashboard', 'explorer', 'chain', network, url]
+}
 
 function shortenBlockHash(hash: string | null): string | null {
   if (!hash || hash.length < 14) {
@@ -33,13 +42,33 @@ export function useExplorerDashboardData(): ExplorerDashboardData {
       ])
     )
 
-  const { server } = configs[selectedNetwork]
+  const preferredNetwork = useSettingsStore((state) => state.explorerNetwork)
+
+  // Probes Mainnet even while Signet is shown, so the explorer returns to
+  // Mainnet as soon as it answers again. Only public chain data is fetched.
+  const mainnetServer = configs.bitcoin.server
+  const mainnetProbe = useQuery({
+    enabled: preferredNetwork === 'bitcoin' && Boolean(mainnetServer.url),
+    queryFn: () => fetchChainData(mainnetServer, 'bitcoin'),
+    queryKey: chainQueryKey('bitcoin', mainnetServer.url),
+    retry: false,
+    staleTime: EXPLORER_STALE_TIME_MS
+  })
+  const mainnetAvailable = Boolean(mainnetServer.url) && !mainnetProbe.isError
+  const { network, isFallback } = resolveExplorerNetwork(
+    preferredNetwork,
+    mainnetAvailable
+  )
+
+  const { server } = configs[network]
   const hasServerUrl = Boolean(server.url)
+  // The store's cached height and fee belong to the wallet's network.
+  const isWalletNetwork = network === selectedNetwork
 
   const chainQuery = useQuery({
     enabled: hasServerUrl,
-    queryFn: () => fetchChainData(server, selectedNetwork),
-    queryKey: ['dashboard', 'explorer', 'chain', selectedNetwork, server.url],
+    queryFn: () => fetchChainData(server, network),
+    queryKey: chainQueryKey(network, server.url),
     retry: false,
     staleTime: EXPLORER_STALE_TIME_MS
   })
@@ -50,17 +79,18 @@ export function useExplorerDashboardData(): ExplorerDashboardData {
       fetchMempoolBasicData(
         server.url,
         server.backend,
-        selectedNetwork,
+        network,
         server.rpcCredentials
       ),
-    queryKey: ['dashboard', 'explorer', 'mempool', selectedNetwork, server.url],
+    queryKey: ['dashboard', 'explorer', 'mempool', network, server.url],
     retry: false,
     staleTime: EXPLORER_STALE_TIME_MS
   })
 
   const liveHeight = chainQuery.data?.height ?? null
-  const blockHeight =
-    liveHeight ?? (lastKnownBlockHeight > 0 ? lastKnownBlockHeight : null)
+  const cachedHeight =
+    isWalletNetwork && lastKnownBlockHeight > 0 ? lastKnownBlockHeight : null
+  const blockHeight = liveHeight ?? cachedHeight
   const timestampSec = chainQuery.data?.timestamp ?? null
   const minutesSinceBlock =
     timestampSec !== null
@@ -71,7 +101,8 @@ export function useExplorerDashboardData(): ExplorerDashboardData {
       : null
 
   const mempoolData = mempoolQuery.data
-  const fastFee = mempoolData?.fees?.high ?? nextBlockFee ?? null
+  const cachedFee = isWalletNetwork ? nextBlockFee : null
+  const fastFee = mempoolData?.fees?.high ?? cachedFee ?? null
   const mediumFee = mempoolData?.fees?.medium ?? null
   const economyFee = mempoolData?.fees?.low ?? null
 
@@ -106,8 +137,28 @@ export function useExplorerDashboardData(): ExplorerDashboardData {
       vsizeMb
     },
     minutesSinceBlock,
-    network: selectedNetwork,
+    network,
+    networkFallback: isFallback,
+    preferredNetwork,
     serverName: server.name,
     serverUrl: server.url
+  }
+}
+
+export function useExplorerNetworkSelection() {
+  const queryClient = useQueryClient()
+  const setExplorerNetwork = useSettingsStore(
+    (state) => state.setExplorerNetwork
+  )
+
+  return function selectExplorerNetwork(network: ExplorerNetwork) {
+    setExplorerNetwork(network)
+    if (network === 'bitcoin') {
+      // Asking for Mainnet again retries it right away instead of waiting
+      // for the failed probe to go stale.
+      queryClient.resetQueries({
+        queryKey: ['dashboard', 'explorer', 'chain', 'bitcoin']
+      })
+    }
   }
 }

@@ -6,6 +6,7 @@ import type {
   DashboardWidgetSize,
   DashboardWidgetTone,
   ExplorerDashboardData,
+  ExplorerNetwork,
   LayoutableWidget,
   SignerDashboardData,
   SignerLayerKey
@@ -49,6 +50,7 @@ export type ExplorerWidgetKind =
   | 'halving'
   | 'nodeStatus'
   | 'quickLookup'
+  | 'networkToggle'
 
 export type ExplorerWidgetDescriptor = LayoutableWidget & {
   kind: ExplorerWidgetKind
@@ -428,6 +430,29 @@ export function buildSignerDashboardWidgets(
   return widgets
 }
 
+// The explorer reads public chain data only, so it can always prefer Mainnet;
+// Signet steps in only when Mainnet has no server or does not answer.
+export function resolveExplorerNetwork(
+  preferred: ExplorerNetwork,
+  mainnetAvailable: boolean
+): { network: ExplorerNetwork; isFallback: boolean } {
+  if (preferred === 'signet') {
+    return { isFallback: false, network: 'signet' }
+  }
+  if (!mainnetAvailable) {
+    return { isFallback: true, network: 'signet' }
+  }
+  return { isFallback: false, network: 'bitcoin' }
+}
+
+const NETWORK_TOGGLE_WIDGET: ExplorerWidgetDescriptor = {
+  estimatedHeight: 132,
+  id: 'explorer-network',
+  kind: 'networkToggle',
+  size: 'full',
+  tone: 'default'
+}
+
 export function buildExplorerDashboardWidgets(
   data: ExplorerDashboardData
 ): ExplorerWidgetDescriptor[] {
@@ -441,6 +466,7 @@ export function buildExplorerDashboardWidgets(
         size: 'full',
         tone: 'warning'
       },
+      NETWORK_TOGGLE_WIDGET,
       {
         estimatedHeight: 112,
         id: 'explorer-quick-lookup',
@@ -518,7 +544,8 @@ export function buildExplorerDashboardWidgets(
       route: '/explorer/block',
       size: 'half',
       tone: 'default'
-    }
+    },
+    NETWORK_TOGGLE_WIDGET
   ]
 }
 

@@ -12,7 +12,10 @@ import SSRevealItem from '@/components/SSRevealItem'
 import SSText from '@/components/SSText'
 import { navMenuGroups } from '@/constants/navItems'
 import { useConverterDashboardData } from '@/hooks/useConverterDashboardData'
-import { useExplorerDashboardData } from '@/hooks/useExplorerDashboardData'
+import {
+  useExplorerDashboardData,
+  useExplorerNetworkSelection
+} from '@/hooks/useExplorerDashboardData'
 import { RevealContext } from '@/hooks/useReveal'
 import { useSignerDashboardData } from '@/hooks/useSignerDashboardData'
 import { useTabSegment } from '@/hooks/useTabSegment'
@@ -52,7 +55,14 @@ function LiveExplorerDashboard({
   onNavigate: (route: Href) => void
 }) {
   const data = useExplorerDashboardData()
-  return <SSExplorerDashboard data={data} onNavigate={onNavigate} />
+  const selectNetwork = useExplorerNetworkSelection()
+  return (
+    <SSExplorerDashboard
+      data={data}
+      onNavigate={onNavigate}
+      onSelectNetwork={selectNetwork}
+    />
+  )
 }
 
 function LiveConverterDashboard({

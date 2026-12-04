@@ -26,6 +26,5 @@ export const DASHBOARD_LIVE_DOT_COLOR = '#6CCB8B'
 
 export const DASHBOARD_HAIRLINE = 'rgba(255,255,255,0.06)'
 export const DASHBOARD_HAIRLINE_STRONG = 'rgba(255,255,255,0.12)'
-export const DASHBOARD_CHIP_FILL = 'rgba(255,255,255,0.025)'
 // One step under the card's 3px radius so nested chips sit inside its curve.
 export const DASHBOARD_CHIP_RADIUS = 2

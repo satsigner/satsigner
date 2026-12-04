@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native'
 
 import SSDashboardAmount from '@/components/dashboard/SSDashboardAmount'
 import SSDashboardCard from '@/components/dashboard/SSDashboardCard'
+import SSDashboardChip from '@/components/dashboard/SSDashboardChip'
 import SSDashboardGrid from '@/components/dashboard/SSDashboardGrid'
 import SSDashboardKicker from '@/components/dashboard/SSDashboardKicker'
 import SSDashboardMeta from '@/components/dashboard/SSDashboardMeta'
@@ -10,11 +11,6 @@ import SSDashboardStat from '@/components/dashboard/SSDashboardStat'
 import SSDashboardWidgetHeader from '@/components/dashboard/SSDashboardWidgetHeader'
 import { SSIconCurrency, SSIconLightning, SSIconTime } from '@/components/icons'
 import SSText from '@/components/SSText'
-import {
-  DASHBOARD_CHIP_FILL,
-  DASHBOARD_CHIP_RADIUS,
-  DASHBOARD_HAIRLINE
-} from '@/constants/dashboard'
 import { t } from '@/locales'
 import type { ConverterDashboardData } from '@/types/ui/dashboard'
 import {
@@ -135,13 +131,13 @@ function SSConverterDashboard({
             />
             <View style={styles.presetGrid}>
               {data.quickPresets.map((preset) => (
-                <View key={preset.label} style={styles.presetCell}>
+                <SSDashboardChip key={preset.label} style={styles.presetCell}>
                   <SSDashboardKicker>{preset.label}</SSDashboardKicker>
                   <SSDashboardAmount
                     amount={fiat(preset.sats)}
                     variant="secondary"
                   />
-                </View>
+                </SSDashboardChip>
               ))}
             </View>
           </View>
@@ -224,14 +220,11 @@ const styles = StyleSheet.create({
     flex: 1
   },
   presetCell: {
-    backgroundColor: DASHBOARD_CHIP_FILL,
-    borderColor: DASHBOARD_HAIRLINE,
-    borderRadius: DASHBOARD_CHIP_RADIUS,
-    borderWidth: 1,
+    alignItems: 'flex-start',
     flexBasis: '48%',
+    flexDirection: 'column',
     flexGrow: 1,
     gap: 6,
-    paddingHorizontal: 10,
     paddingVertical: 9
   },
   presetGrid: {

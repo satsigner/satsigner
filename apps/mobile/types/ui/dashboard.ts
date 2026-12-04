@@ -7,6 +7,8 @@ export type DashboardSection = 'signer' | 'explorer' | 'converter'
 
 export type TabViewMode = 'dashboard' | 'list'
 
+export type ExplorerNetwork = Extract<Network, 'bitcoin' | 'signet'>
+
 export type DashboardWidgetSize =
   | 'full'
   | 'hero'
@@ -115,6 +117,9 @@ export type SignerDashboardData = {
 
 export type ExplorerDashboardData = {
   network: Network
+  preferredNetwork: ExplorerNetwork
+  // True when Mainnet was preferred but unreachable, so Signet is shown.
+  networkFallback: boolean
   connected: boolean
   backend: Backend
   serverName: string

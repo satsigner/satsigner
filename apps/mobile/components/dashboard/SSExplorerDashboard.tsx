@@ -1,9 +1,10 @@
 import type { Href } from 'expo-router'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import SSDashboardAmount from '@/components/dashboard/SSDashboardAmount'
 import SSDashboardAmountSentence from '@/components/dashboard/SSDashboardAmountSentence'
 import SSDashboardCard from '@/components/dashboard/SSDashboardCard'
+import SSDashboardChip from '@/components/dashboard/SSDashboardChip'
 import SSDashboardGrid from '@/components/dashboard/SSDashboardGrid'
 import SSDashboardMeta from '@/components/dashboard/SSDashboardMeta'
 import SSDashboardStat from '@/components/dashboard/SSDashboardStat'
@@ -23,16 +24,18 @@ import {
 import SSText from '@/components/SSText'
 import {
   DASHBOARD_ATTENTION_COLOR,
-  DASHBOARD_CHIP_FILL,
   DASHBOARD_CHIP_RADIUS,
-  DASHBOARD_HAIRLINE,
   DASHBOARD_HAIRLINE_STRONG,
   DASHBOARD_LIVE_DOT_COLOR,
+  DASHBOARD_TEXT_MUTED,
   DASHBOARD_TEXT_PRIMARY
 } from '@/constants/dashboard'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
-import type { ExplorerDashboardData } from '@/types/ui/dashboard'
+import type {
+  ExplorerDashboardData,
+  ExplorerNetwork
+} from '@/types/ui/dashboard'
 import {
   AMOUNT_SLOT,
   buildExplorerDashboardWidgets,
@@ -46,12 +49,30 @@ const WIDGET_ICON_SIZE = 14
 const PROGRESS_SEGMENTS = 20
 const HIGH_FEE_RATE = 40
 const CONGESTED_RATIO = 0.8
-const CHIP_PRESSED_OPACITY = 0.7
 
 type SSExplorerDashboardProps = {
   data: ExplorerDashboardData
   layoutKey?: string
   onNavigate?: (route: Href) => void
+  onSelectNetwork?: (network: ExplorerNetwork) => void
+}
+
+const EXPLORER_NETWORKS: ExplorerNetwork[] = ['bitcoin', 'signet']
+
+function getNetworkLabel(network: ExplorerNetwork) {
+  return network === 'bitcoin'
+    ? t('bitcoin.network.mainnet')
+    : t('bitcoin.network.signet')
+}
+
+function getNetworkNote(data: ExplorerDashboardData) {
+  if (data.networkFallback) {
+    return t('dashboard.explorer.networkNoteFallback')
+  }
+  if (data.preferredNetwork === 'signet') {
+    return t('dashboard.explorer.networkNoteSignet')
+  }
+  return t('dashboard.explorer.networkNoteDefault')
 }
 
 type QuickLookupKey = 'block' | 'transaction' | 'address' | 'chain' | 'network'
@@ -99,7 +120,8 @@ function getLookupLabel(key: QuickLookupKey) {
 function SSExplorerDashboard({
   data,
   layoutKey = 'explorer-live',
-  onNavigate
+  onNavigate,
+  onSelectNetwork
 }: SSExplorerDashboardProps) {
   const widgets = buildExplorerDashboardWidgets(data)
   const bands = planDashboardLayout(widgets)
@@ -112,6 +134,61 @@ function SSExplorerDashboard({
 
   function renderWidget(widget: ExplorerWidgetDescriptor) {
     const onPress = widget.route ? () => openRoute(widget.route) : undefined
+
+    if (widget.kind === 'networkToggle') {
+      return (
+        <SSDashboardCard tone={widget.tone}>
+          <View style={styles.stack}>
+            <SSDashboardWidgetHeader
+              icon={
+                <SSIconNetwork
+                  width={WIDGET_ICON_SIZE}
+                  height={WIDGET_ICON_SIZE}
+                />
+              }
+              label={t('dashboard.explorer.networkTitle')}
+              trailing={
+                data.networkFallback && (
+                  <SSDashboardMeta tone="attention">
+                    {t('dashboard.explorer.networkFallbackBadge')}
+                  </SSDashboardMeta>
+                )
+              }
+            />
+            <View style={styles.segmentedControl}>
+              {EXPLORER_NETWORKS.map((network) => (
+                <View key={network} style={styles.segmentedOption}>
+                  <SSDashboardChip
+                    accessibilityLabel={getNetworkLabel(network)}
+                    onPress={() => onSelectNetwork?.(network)}
+                    selected={data.network === network}
+                    style={styles.segmentedChip}
+                  >
+                    <SSText
+                      uppercase
+                      size="xs"
+                      weight={data.network === network ? 'medium' : 'regular'}
+                      style={
+                        data.network === network
+                          ? styles.chipLabel
+                          : styles.chipLabelIdle
+                      }
+                    >
+                      {getNetworkLabel(network)}
+                    </SSText>
+                  </SSDashboardChip>
+                </View>
+              ))}
+            </View>
+            <SSDashboardMeta
+              tone={data.networkFallback ? 'attention' : 'faint'}
+            >
+              {getNetworkNote(data)}
+            </SSDashboardMeta>
+          </View>
+        </SSDashboardCard>
+      )
+    }
 
     if (widget.kind === 'chaintip') {
       return (
@@ -350,19 +427,16 @@ function SSExplorerDashboard({
           />
           <View style={styles.chipWrap}>
             {QUICK_LOOKUP_ITEMS.map((item) => (
-              <Pressable
+              <SSDashboardChip
                 key={item.key}
+                accessibilityLabel={getLookupLabel(item.key)}
                 onPress={() => openRoute(item.route)}
-                style={({ pressed }) => [
-                  styles.lookupChip,
-                  pressed && styles.chipPressed
-                ]}
               >
                 {renderLookupIcon(item.key)}
                 <SSText size="xxs" uppercase style={styles.chipLabel}>
                   {getLookupLabel(item.key)}
                 </SSText>
-              </Pressable>
+              </SSDashboardChip>
             ))}
           </View>
         </View>
@@ -384,8 +458,9 @@ const styles = StyleSheet.create({
     color: DASHBOARD_TEXT_PRIMARY,
     letterSpacing: 0.8
   },
-  chipPressed: {
-    opacity: CHIP_PRESSED_OPACITY
+  chipLabelIdle: {
+    color: DASHBOARD_TEXT_MUTED,
+    letterSpacing: 0.8
   },
   chipWrap: {
     flexDirection: 'row',
@@ -397,17 +472,6 @@ const styles = StyleSheet.create({
   },
   fillHeight: {
     flex: 1
-  },
-  lookupChip: {
-    alignItems: 'center',
-    backgroundColor: DASHBOARD_CHIP_FILL,
-    borderColor: DASHBOARD_HAIRLINE,
-    borderRadius: DASHBOARD_CHIP_RADIUS,
-    borderWidth: 1,
-    flexDirection: 'row',
-    gap: 6,
-    paddingHorizontal: 9,
-    paddingVertical: 6
   },
   metaRow: {
     alignItems: 'baseline',
@@ -439,6 +503,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 2,
     width: '100%'
+  },
+  segmentedChip: {
+    justifyContent: 'center',
+    paddingVertical: 10
+  },
+  segmentedControl: {
+    flexDirection: 'row',
+    gap: 8
+  },
+  segmentedOption: {
+    flex: 1
   },
   spaceBetween: {
     flex: 1,

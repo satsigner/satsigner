@@ -404,6 +404,8 @@ export const EXPLORER_DESIGN_SCENARIOS: DashboardDesignScenario<ExplorerDashboar
         mempool: { fillRatio: 0, txCount: null, vsizeMb: null },
         minutesSinceBlock: null,
         network: 'bitcoin',
+        networkFallback: false,
+        preferredNetwork: 'bitcoin',
         serverName: 'Bull Bitcoin Electrum',
         serverUrl: 'ssl://electrum.bullbitcoin.com:50002'
       },
@@ -431,6 +433,8 @@ export const EXPLORER_DESIGN_SCENARIOS: DashboardDesignScenario<ExplorerDashboar
         mempool: { fillRatio: 0.24, txCount: 14_820, vsizeMb: 18.4 },
         minutesSinceBlock: 4,
         network: 'bitcoin',
+        networkFallback: false,
+        preferredNetwork: 'bitcoin',
         serverName: 'Bull Bitcoin Electrum',
         serverUrl: 'ssl://electrum.bullbitcoin.com:50002'
       },
@@ -458,6 +462,8 @@ export const EXPLORER_DESIGN_SCENARIOS: DashboardDesignScenario<ExplorerDashboar
         mempool: { fillRatio: 0.91, txCount: 184_320, vsizeMb: 274.6 },
         minutesSinceBlock: 21,
         network: 'bitcoin',
+        networkFallback: false,
+        preferredNetwork: 'bitcoin',
         serverName: 'Home Bitcoin Core RPC',
         serverUrl: 'http://192.168.1.42:8332'
       },
@@ -485,6 +491,8 @@ export const EXPLORER_DESIGN_SCENARIOS: DashboardDesignScenario<ExplorerDashboar
         mempool: { fillRatio: 0.08, txCount: 312, vsizeMb: 0.9 },
         minutesSinceBlock: 2,
         network: 'signet',
+        networkFallback: true,
+        preferredNetwork: 'bitcoin',
         serverName: 'Mutinynet / Signet Esplora',
         serverUrl: 'https://mempool.space/signet/api'
       },

@@ -4,6 +4,10 @@ import type { StyleProp, ViewStyle } from 'react-native'
 import Animated, { FadeInDown } from 'react-native-reanimated'
 
 import SSRevealItem from '@/components/SSRevealItem'
+import {
+  DashboardLightContext,
+  useDashboardLightField
+} from '@/hooks/useDashboardLight'
 import { useReveal } from '@/hooks/useReveal'
 import type {
   DashboardLayoutBand,
@@ -82,6 +86,7 @@ function SSDashboardGrid<T extends LayoutableWidget>({
   renderWidget
 }: SSDashboardGridProps<T>) {
   const Band = useReveal() ? RevealBand : EnteringBand
+  const light = useDashboardLightField()
 
   function renderBandContent(band: DashboardLayoutBand<T>) {
     if (band.kind === 'full') {
@@ -130,17 +135,23 @@ function SSDashboardGrid<T extends LayoutableWidget>({
   }
 
   return (
-    <View style={styles.container}>
-      {bands.map((band, bandIndex) => (
-        <Band
-          index={bandIndex}
-          key={`${layoutKey}-${bandKey(band, bandIndex)}`}
-          style={bandStyle(band)}
-        >
-          {renderBandContent(band)}
-        </Band>
-      ))}
-    </View>
+    <DashboardLightContext value={light.context}>
+      <View
+        ref={light.fieldRef}
+        onLayout={light.onLayout}
+        style={styles.container}
+      >
+        {bands.map((band, bandIndex) => (
+          <Band
+            index={bandIndex}
+            key={`${layoutKey}-${bandKey(band, bandIndex)}`}
+            style={bandStyle(band)}
+          >
+            {renderBandContent(band)}
+          </Band>
+        ))}
+      </View>
+    </DashboardLightContext>
   )
 }
 
