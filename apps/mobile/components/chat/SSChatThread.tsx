@@ -1,9 +1,11 @@
 import { FlashList } from '@shopify/flash-list'
 import type { ListRenderItemInfo } from '@shopify/flash-list'
+import { useRouter } from 'expo-router'
 import { useHeaderHeight } from 'expo-router/react-navigation'
 import { createContext, use, useState } from 'react'
 import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller'
+import { toast } from 'sonner-native'
 
 import SSChatAccountPicker from '@/components/chat/SSChatAccountPicker'
 import SSChatComposer from '@/components/chat/SSChatComposer'
@@ -13,13 +15,18 @@ import SSChatImages from '@/components/chat/SSChatImages'
 import SSChatPaymentRequests from '@/components/chat/SSChatPaymentRequests'
 import type { ChatPaymentActions } from '@/components/chat/SSChatPaymentRequests'
 import SSChatReactions from '@/components/chat/SSChatReactions'
+import SSChatRequestSheet from '@/components/chat/SSChatRequestSheet'
+import SSChatSignRequestCard from '@/components/chat/SSChatSignRequestCard'
 import SSNewMessagesPill from '@/components/chat/SSNewMessagesPill'
 import SSNostrMessage from '@/components/SSNostrMessage'
 import SSPaymentMethodPicker from '@/components/SSPaymentMethodPicker'
 import SSText from '@/components/SSText'
 import { NOSTR_DM_MESSAGE_MAX_LENGTH } from '@/constants/nostr'
+import { useAccountKeyFingerprints } from '@/hooks/useAccountKeyFingerprints'
 import { useChatBitcoinRequestPay } from '@/hooks/useChatBitcoinRequestPay'
 import { useChatInvoicePay } from '@/hooks/useChatInvoicePay'
+import { useChatRequestGenerator } from '@/hooks/useChatRequestGenerator'
+import type { ChatRequestInput } from '@/hooks/useChatRequestGenerator'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import { useLocalDayStart } from '@/hooks/useLocalDayStart'
 import {
@@ -28,8 +35,10 @@ import {
 } from '@/hooks/useNostrChatScroll'
 import { getAuthorLabel } from '@/hooks/useNostrMessage'
 import type { AuthorDisplayInfo } from '@/hooks/useNostrMessage'
+import { useNostrSignFlow } from '@/hooks/useNostrSignFlow'
 import { useNow } from '@/hooks/useNow'
 import { t } from '@/locales'
+import { useAccountsStore } from '@/store/accounts'
 import { Colors } from '@/styles'
 import type { Account } from '@/types/models/Account'
 import type { NostrChatThreadItem, NostrDM } from '@/types/models/Nostr'
@@ -38,7 +47,8 @@ import {
   hasChatInvoice
 } from '@/utils/chatPaymentRequests'
 import type { ChatPaymentRequest } from '@/utils/chatPaymentRequests'
-import { getPubKeyHexFromNpub } from '@/utils/nostr'
+import { buildSignBatchView } from '@/utils/nip46EventSummary'
+import { getPubKeyHexFromNpub, parseNostrTransaction } from '@/utils/nostr'
 import { parseChatMessageImages } from '@/utils/nostrChatImages'
 import {
   getChatAgentStatus,
@@ -52,11 +62,29 @@ import {
 } from '@/utils/nostrChatRows'
 import type { ChatRow } from '@/utils/nostrChatRows'
 import { getDmText } from '@/utils/nostrDms'
+import { getNostrErrorMessage } from '@/utils/nostrErrorMessage'
+import type { KeyFingerprintsByAccount } from '@/utils/psbt'
 
 type VisibleComponents = Map<string, { sankey: boolean; status: boolean }>
 
+/** Approve / reject / resend for a message's batch of signature requests. */
+type ChatSignActions = {
+  busyMessageId: string | null
+  canSign: boolean
+  nowSeconds: number
+  onApprove: (messageId: string) => void
+  onReject: (messageId: string) => void
+  onResend: (messageId: string) => void
+  signerLabel: string
+}
+
 type ChatThreadRowContext = {
+  accounts: Account[]
+  keyFingerprintsByAccount: KeyFingerprintsByAccount
+  onGoToSignFlow: (messageContent: string) => void
+  onOpenLinkedTx: (accountId: string, txId: string) => void
   paymentActions: ChatPaymentActions
+  signActions?: ChatSignActions
   ownHex: string | null
   peerHex: string | null
   onRemoveReaction?: (reactionIds: string[]) => void
@@ -73,13 +101,7 @@ type ChatThreadRowContext = {
 
 const ChatThreadContext = createContext<ChatThreadRowContext | null>(null)
 
-const NO_ACCOUNTS: Account[] = []
 const NO_VISIBLE_COMPONENTS: VisibleComponents = new Map()
-const NO_KEY_FINGERPRINTS = {}
-
-function ignoreSignFlow() {
-  // DM threads have no bitcoin account to sign with.
-}
 
 function getThreadDm(item: NostrChatThreadItem): NostrDM {
   return item.dm
@@ -109,16 +131,19 @@ function ChatThreadRow({ row }: { row: ChatRow<NostrChatThreadItem> }) {
   const rawText = getDmText(dm) ?? ''
   const { images, text } = parseChatMessageImages(rawText)
   const paymentRequests = findChatPaymentRequests(text)
+  const { signActions } = context
+  const signRequests = row.item.signRequests ?? []
   return (
     <SSNostrMessage
       item={dm}
       account={undefined}
-      accounts={NO_ACCOUNTS}
-      keyFingerprintsByAccount={NO_KEY_FINGERPRINTS}
+      accounts={context.accounts}
+      keyFingerprintsByAccount={context.keyFingerprintsByAccount}
       formattedNpubs={context.formattedNpubs}
       visibleComponents={context.visibleComponents}
       onToggleVisibility={context.onToggleVisibility}
-      onGoToSignFlow={ignoreSignFlow}
+      onGoToSignFlow={context.onGoToSignFlow}
+      onOpenLinkedTx={context.onOpenLinkedTx}
       ownNpub={context.ownNpub}
       onAuthorPress={context.onAuthorPress}
       failed={failed}
@@ -148,6 +173,18 @@ function ChatThreadRow({ row }: { row: ChatRow<NostrChatThreadItem> }) {
             actions={context.paymentActions}
             requests={paymentRequests}
           />
+          {signActions && signRequests.length > 0 ? (
+            <SSChatSignRequestCard
+              view={buildSignBatchView(signRequests, signActions.nowSeconds)}
+              signerLabel={signActions.signerLabel}
+              busy={signActions.busyMessageId === dm.id}
+              canSign={signActions.canSign}
+              messageId={dm.id}
+              onApprove={signActions.onApprove}
+              onReject={signActions.onReject}
+              onResend={signActions.onResend}
+            />
+          ) : null}
           <SSChatReactions
             summaries={summarizeChatReactions(reactions, context.ownHex)}
             agentStatus={agentStatus}
@@ -198,6 +235,8 @@ type SSChatThreadProps = {
   peerHex?: string
   /** Lets my reaction chips take my reactions back; without it they are read-only. */
   onRemoveReaction?: (reactionIds: string[]) => void
+  /** Signature request cards; without it requests show as plain text. */
+  signActions?: ChatSignActions
 }
 
 /**
@@ -205,6 +244,8 @@ type SSChatThreadProps = {
  * the bitcoin devices group chat (SSNostrMessage), "new messages" pill, and
  * the shared composer.
  */
+export type { ChatSignActions }
+
 export default function SSChatThread({
   items,
   formattedNpubs,
@@ -222,12 +263,24 @@ export default function SSChatThread({
   replyTo,
   onCancelReply,
   peerHex,
-  onRemoveReaction
+  onRemoveReaction,
+  signActions
 }: SSChatThreadProps) {
   const [visibleComponents, setVisibleComponents] = useState(
     NO_VISIBLE_COMPONENTS
   )
+  const [requestSheetVisible, setRequestSheetVisible] = useState(false)
+  const router = useRouter()
   const headerHeight = useHeaderHeight()
+  const accounts = useAccountsStore((state) => state.accounts)
+  const { data: keyFingerprintsByAccount = {} } =
+    useAccountKeyFingerprints(accounts)
+  const { handleGoToSignFlow } = useNostrSignFlow()
+  const {
+    availableAccounts: requestAccounts,
+    generate: generateRequest,
+    generating: generatingRequest
+  } = useChatRequestGenerator()
   const rows = buildChatRows(items, getThreadDm)
   const {
     listRef,
@@ -302,11 +355,62 @@ export default function SSChatThread({
     return request.kind === 'bitcoin' && canPayBitcoinRequest(request)
   }
 
+  async function goToSignFlowOrReport(messageContent: string) {
+    try {
+      const transactionData = parseNostrTransaction(messageContent)
+      if (!transactionData) {
+        toast.error(t('common.error.transactionDataParseFailed'))
+        return
+      }
+      await handleGoToSignFlow(transactionData)
+    } catch {
+      toast.error(t('common.error.openSignFlowFailed'))
+    }
+  }
+
+  function handleGoToSignFlowClick(messageContent: string) {
+    void goToSignFlowOrReport(messageContent)
+  }
+
+  function handleOpenLinkedTx(matchedAccountId: string, linkedTxId: string) {
+    router.push(
+      `/signer/bitcoin/account/${matchedAccountId}/transaction/${linkedTxId}`
+    )
+  }
+
+  function handleOpenRequestSheet() {
+    setRequestSheetVisible(true)
+  }
+
+  function handleCloseRequestSheet() {
+    setRequestSheetVisible(false)
+  }
+
+  async function submitRequestOrReport(requestInput: ChatRequestInput) {
+    try {
+      const payload = await generateRequest(requestInput)
+      setRequestSheetVisible(false)
+      onSend(payload)
+    } catch (error) {
+      toast.error(t('nostrIdentity.chat.request.failed'), {
+        description: getNostrErrorMessage(error)
+      })
+    }
+  }
+
+  function handleSubmitRequest(requestInput: ChatRequestInput) {
+    void submitRequestOrReport(requestInput)
+  }
+
   const rowContext: ChatThreadRowContext = {
+    accounts,
     formattedNpubs,
+    keyFingerprintsByAccount,
     messagesById: new Map(items.map(({ dm }) => [dm.id, dm])),
     onAuthorPress,
+    onGoToSignFlow: handleGoToSignFlowClick,
     onLongPress: onMessageLongPress,
+    onOpenLinkedTx: handleOpenLinkedTx,
     onRemoveReaction,
     onReplyPreviewPress: handleReplyPreviewPress,
     onToggleVisibility: handleToggleVisibility,
@@ -321,6 +425,7 @@ export default function SSChatThread({
       onPay: handlePaymentPay
     },
     peerHex: peerHex ?? null,
+    signActions,
     todayStart,
     visibleComponents
   }
@@ -379,6 +484,16 @@ export default function SSChatThread({
         loading={sending}
         replyTo={replyTo}
         onCancelReply={onCancelReply}
+        onAddPress={handleOpenRequestSheet}
+      />
+      <SSChatRequestSheet
+        visible={requestSheetVisible}
+        accounts={requestAccounts}
+        peerPubkey={peerHex}
+        privacyMode={displayPreferences.privacyMode}
+        submitting={generatingRequest}
+        onClose={handleCloseRequestSheet}
+        onSubmit={handleSubmitRequest}
       />
       <SSPaymentMethodPicker
         ref={paymentSheetRef}

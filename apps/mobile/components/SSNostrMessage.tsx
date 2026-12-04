@@ -319,7 +319,7 @@ function SSNostrMessage({
             </SSText>
           </Pressable>
         ) : null}
-        {hasSignFlow && transactionData && account ? (
+        {hasSignFlow && transactionData ? (
           <SSTransactionDetails
             transactionData={transactionData}
             account={account}
