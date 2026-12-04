@@ -1,8 +1,9 @@
 import { FlashList } from '@shopify/flash-list'
 import type { ListRenderItemInfo } from '@shopify/flash-list'
-import { createContext, use } from 'react'
+import { createContext, use, useReducer } from 'react'
 import { Image, Pressable, StyleSheet, View } from 'react-native'
 
+import { SSIconChevronDown, SSIconChevronUp } from '@/components/icons'
 import SSText from '@/components/SSText'
 import { MS_PER_SECOND } from '@/constants/time'
 import SSVStack from '@/layouts/SSVStack'
@@ -11,14 +12,36 @@ import { useNostrStore } from '@/store/nostr'
 import { Colors } from '@/styles'
 import type { NostrChatConversationItem } from '@/types/models/Nostr'
 import { formatNpub } from '@/utils/format'
+import {
+  buildConversationGroups,
+  formatConversationPreview,
+  getConversationGroupKey,
+  getConversationKey
+} from '@/utils/nostrChatSessions'
+import type {
+  ConversationGroup,
+  LabeledConversation
+} from '@/utils/nostrChatSessions'
 import { isNonEmptyString } from '@/utils/string'
+
+type OpenConversation = (peerNpub: string, sessionId: string) => void
 
 type SSNostrConversationListProps = {
   conversations: NostrChatConversationItem[]
-  onOpenPeer: (peerNpub: string) => void
+  onOpenPeer: OpenConversation
+  /** Masks session titles. */
+  privacyMode?: boolean
 }
 
-const OpenPeerContext = createContext<((peerNpub: string) => void) | null>(null)
+const OpenPeerContext = createContext<OpenConversation | null>(null)
+const CollapsedPeersContext = createContext<ReadonlySet<string>>(new Set())
+const ToggleCollapsedContext = createContext<
+  ((peerPubkey: string) => void) | null
+>(null)
+
+const AVATAR_SIZE = 40
+const CHEVRON_WIDTH = 12
+const CHEVRON_HEIGHT = 6
 
 function formatConversationTime(timestamp: number): string {
   const date = new Date(timestamp * MS_PER_SECOND)
@@ -29,85 +52,227 @@ function formatConversationTime(timestamp: number): string {
   return date.toLocaleDateString()
 }
 
-function getRowStyle({ pressed }: { pressed: boolean }) {
-  return [styles.row, pressed && styles.rowPressed]
+function getToggleHint(expanded: boolean): string {
+  return expanded
+    ? t('nostrIdentity.chat.sessions.collapse')
+    : t('nostrIdentity.chat.sessions.expand')
 }
 
-function ConversationRow({
-  conversation
+function getHeaderStyle({ pressed }: { pressed: boolean }) {
+  return [styles.header, pressed && styles.pressed]
+}
+
+function getSessionRowStyle({ pressed }: { pressed: boolean }) {
+  return [styles.sessionRow, pressed && styles.pressed]
+}
+
+function UnreadBadge({ count }: { count: number }) {
+  if (count === 0) {
+    return null
+  }
+  return (
+    <View style={styles.unreadBadge}>
+      <SSText size="xs" style={styles.unreadText}>
+        {count}
+      </SSText>
+    </View>
+  )
+}
+
+function ConversationMeta({
+  lastMessageAt,
+  unreadCount
 }: {
-  conversation: NostrChatConversationItem
+  lastMessageAt: number
+  unreadCount: number
 }) {
-  const { peerNpub } = conversation
+  return (
+    <SSVStack gap="xxs" style={styles.meta}>
+      <SSText size="xs" color="muted">
+        {formatConversationTime(lastMessageAt)}
+      </SSText>
+      <UnreadBadge count={unreadCount} />
+    </SSVStack>
+  )
+}
+
+function PeerAvatar({ label, picture }: { label: string; picture?: string }) {
+  if (isNonEmptyString(picture)) {
+    return (
+      <Image
+        source={{ uri: picture }}
+        style={styles.avatar}
+        resizeMode="cover"
+      />
+    )
+  }
+  return (
+    <View style={[styles.avatar, styles.avatarFallback]}>
+      <SSText size="md" style={styles.avatarFallbackText}>
+        {label.slice(0, 1).toUpperCase()}
+      </SSText>
+    </View>
+  )
+}
+
+/** One session inside an expanded peer card. */
+function SessionRow({ session }: { session: LabeledConversation }) {
   const onOpenPeer = use(OpenPeerContext)
-  const profile = useNostrStore((state) => state.profiles[peerNpub])
-  const displayName = profile?.displayName
-  const label = displayName ?? formatNpub(peerNpub)
+  const preview = formatConversationPreview(session)
 
   function handlePress() {
-    onOpenPeer?.(peerNpub)
+    onOpenPeer?.(session.peerNpub, session.sessionId)
   }
 
   return (
-    <Pressable onPress={handlePress} style={getRowStyle}>
-      <View style={styles.avatarWrap}>
-        {isNonEmptyString(profile?.picture) ? (
-          <Image
-            source={{ uri: profile.picture }}
-            style={styles.avatar}
-            resizeMode="cover"
-          />
-        ) : (
-          <View style={styles.avatarFallback}>
-            <SSText size="md" style={styles.avatarFallbackText}>
-              {label.slice(0, 1).toUpperCase()}
-            </SSText>
-          </View>
-        )}
-      </View>
-      <View style={styles.rowContent}>
-        <SSText weight="medium" numberOfLines={1}>
-          {label}
+    <Pressable onPress={handlePress} style={getSessionRowStyle}>
+      <View style={styles.bullet} />
+      <View style={styles.content}>
+        <SSText weight="medium" size="sm" numberOfLines={1}>
+          {session.sessionLabel}
         </SSText>
-        {isNonEmptyString(displayName) ? (
-          <SSText size="xs" color="muted">
-            {formatNpub(peerNpub)}
+        {isNonEmptyString(preview) ? (
+          <SSText size="xs" color="muted" numberOfLines={1}>
+            {preview}
           </SSText>
         ) : null}
-        <SSText size="sm" color="muted" numberOfLines={1}>
-          {conversation.lastMessagePreview}
-        </SSText>
       </View>
-      <SSVStack gap="xxs" style={styles.rowMeta}>
-        <SSText size="xs" color="muted">
-          {formatConversationTime(conversation.lastMessageAt)}
-        </SSText>
-        {conversation.unreadCount > 0 ? (
-          <View style={styles.unreadBadge}>
-            <SSText size="xs" style={styles.unreadText}>
-              {conversation.unreadCount}
-            </SSText>
-          </View>
-        ) : null}
-      </SSVStack>
+      <ConversationMeta
+        lastMessageAt={session.lastMessageAt}
+        unreadCount={session.unreadCount}
+      />
     </Pressable>
   )
 }
 
-function renderConversation({
-  item
-}: ListRenderItemInfo<NostrChatConversationItem>) {
-  return <ConversationRow conversation={item} />
+/**
+ * A peer with one session opens it on press. A peer with several shows a
+ * count and expands to list them, the main session first.
+ */
+function PeerCard({ group }: { group: ConversationGroup }) {
+  const { peerNpub, peerPubkey, sessions } = group
+  const onOpenPeer = use(OpenPeerContext)
+  const collapsedPeers = use(CollapsedPeersContext)
+  const toggleCollapsed = use(ToggleCollapsedContext)
+  const profile = useNostrStore((state) => state.profiles[peerNpub])
+  const displayName = profile?.displayName
+  const label = displayName ?? formatNpub(peerNpub)
+  const [main] = sessions
+  const hasSubSessions = sessions.length > 1
+  const expanded = hasSubSessions && !collapsedPeers.has(peerPubkey)
+  const mainPreview = formatConversationPreview(main)
+
+  function handlePress() {
+    if (hasSubSessions) {
+      toggleCollapsed?.(peerPubkey)
+      return
+    }
+    onOpenPeer?.(peerNpub, main.sessionId)
+  }
+
+  return (
+    <View style={styles.card}>
+      <Pressable
+        onPress={handlePress}
+        style={getHeaderStyle}
+        accessibilityRole="button"
+        accessibilityState={hasSubSessions ? { expanded } : undefined}
+        accessibilityHint={hasSubSessions ? getToggleHint(expanded) : undefined}
+      >
+        <View style={styles.avatarWrap}>
+          <PeerAvatar label={label} picture={profile?.picture} />
+        </View>
+        <View style={styles.content}>
+          <SSText weight="medium" numberOfLines={1}>
+            {label}
+          </SSText>
+          {isNonEmptyString(displayName) ? (
+            <SSText size="xs" color="muted">
+              {formatNpub(peerNpub)}
+            </SSText>
+          ) : null}
+          {hasSubSessions ? (
+            <SSText size="sm" color="muted">
+              {t('nostrIdentity.chat.sessions.count', {
+                count: sessions.length
+              })}
+            </SSText>
+          ) : (
+            <>
+              {isNonEmptyString(main.sessionLabel) ? (
+                <SSText size="xs" numberOfLines={1}>
+                  {main.sessionLabel}
+                </SSText>
+              ) : null}
+              <SSText size="sm" color="muted" numberOfLines={1}>
+                {mainPreview}
+              </SSText>
+            </>
+          )}
+        </View>
+        {hasSubSessions ? (
+          <View style={styles.headerAside}>
+            <UnreadBadge count={expanded ? 0 : group.unreadCount} />
+            {expanded ? (
+              <SSIconChevronUp width={CHEVRON_WIDTH} height={CHEVRON_HEIGHT} />
+            ) : (
+              <SSIconChevronDown
+                width={CHEVRON_WIDTH}
+                height={CHEVRON_HEIGHT}
+              />
+            )}
+          </View>
+        ) : (
+          <ConversationMeta
+            lastMessageAt={main.lastMessageAt}
+            unreadCount={main.unreadCount}
+          />
+        )}
+      </Pressable>
+      {expanded ? (
+        <View style={styles.sessions}>
+          {sessions.map((session) => (
+            <SessionRow key={getConversationKey(session)} session={session} />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  )
 }
 
-function getConversationKey(item: NostrChatConversationItem) {
-  return item.peerPubkey
+function renderConversationGroup({
+  item
+}: ListRenderItemInfo<ConversationGroup>) {
+  return <PeerCard group={item} />
+}
+
+function getConversationGroupType(group: ConversationGroup): string {
+  return group.sessions.length > 1 ? 'sessions' : 'single'
+}
+
+function toggleInSet(
+  set: ReadonlySet<string>,
+  value: string
+): ReadonlySet<string> {
+  const next = new Set(set)
+  if (next.has(value)) {
+    next.delete(value)
+  } else {
+    next.add(value)
+  }
+  return next
 }
 
 export default function SSNostrConversationList({
   conversations,
-  onOpenPeer
+  onOpenPeer,
+  privacyMode = false
 }: SSNostrConversationListProps) {
+  const [collapsedPeers, toggleCollapsed] = useReducer(
+    toggleInSet,
+    new Set<string>()
+  )
+
   if (conversations.length === 0) {
     return (
       <View style={styles.emptyContainer}>
@@ -120,28 +285,31 @@ export default function SSNostrConversationList({
 
   return (
     <OpenPeerContext value={onOpenPeer}>
-      <FlashList
-        data={conversations}
-        renderItem={renderConversation}
-        keyExtractor={getConversationKey}
-      />
+      <CollapsedPeersContext value={collapsedPeers}>
+        <ToggleCollapsedContext value={toggleCollapsed}>
+          <FlashList
+            data={buildConversationGroups(conversations, privacyMode)}
+            renderItem={renderConversationGroup}
+            getItemType={getConversationGroupType}
+            keyExtractor={getConversationGroupKey}
+            extraData={collapsedPeers}
+          />
+        </ToggleCollapsedContext>
+      </CollapsedPeersContext>
     </OpenPeerContext>
   )
 }
 
 const styles = StyleSheet.create({
   avatar: {
-    borderRadius: 20,
-    height: 40,
-    width: 40
+    borderRadius: AVATAR_SIZE / 2,
+    height: AVATAR_SIZE,
+    width: AVATAR_SIZE
   },
   avatarFallback: {
     alignItems: 'center',
     backgroundColor: Colors.gray[800],
-    borderRadius: 20,
-    height: 40,
-    justifyContent: 'center',
-    width: 40
+    justifyContent: 'center'
   },
   avatarFallbackText: {
     color: Colors.gray[300]
@@ -149,29 +317,55 @@ const styles = StyleSheet.create({
   avatarWrap: {
     marginRight: 10
   },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center'
+  bullet: {
+    backgroundColor: Colors.gray[400],
+    borderRadius: 2,
+    height: 4,
+    marginRight: 10,
+    width: 4
   },
-  row: {
+  card: {
     backgroundColor: Colors.gray[900],
-    borderRadius: 8,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    borderRadius: 12,
     marginTop: 8,
-    padding: 12
+    overflow: 'hidden'
   },
-  rowContent: {
+  content: {
     flex: 1,
     flexShrink: 1,
     gap: 2
   },
-  rowMeta: {
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center'
+  },
+  header: {
+    alignItems: 'center',
+    backgroundColor: Colors.gray[850],
+    flexDirection: 'row',
+    padding: 12
+  },
+  headerAside: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 10,
+    marginLeft: 8
+  },
+  meta: {
     alignItems: 'flex-end',
     marginLeft: 8
   },
-  rowPressed: {
+  pressed: {
     opacity: 0.7
+  },
+  sessionRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    paddingVertical: 10
+  },
+  sessions: {
+    paddingVertical: 4
   },
   unreadBadge: {
     alignItems: 'center',

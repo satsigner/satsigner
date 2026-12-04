@@ -2,6 +2,7 @@ import { Stack, useRouter } from 'expo-router'
 
 import {
   SSIconBubbles,
+  SSIconCalendar,
   SSIconChartSettings,
   SSIconChatBubble,
   SSIconDev,
@@ -34,11 +35,13 @@ const CARD_ICON_SIZE = 24
 
 const FEATURE_ICONS = {
   autocomplete: SSIconSearch,
+  branta: SSIconLock,
   decoded: SSIconScriptsP2pkh,
   devConsole: SSIconDev,
   historyChart: SSIconHistoryChart,
   lightningNode: SSIconLightning,
   multisigSelector: SSIconMultiSignature,
+  nostrCalendar: SSIconCalendar,
   nostrChat: SSIconChatBubble,
   nostrKeys: SSIconKeys,
   nostrMessageDetail: SSIconNostr,

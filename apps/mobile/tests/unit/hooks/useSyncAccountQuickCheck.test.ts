@@ -244,8 +244,11 @@ describe('useSyncAccountWithWallet quick check', () => {
     expect(syncWallet).toHaveBeenCalledTimes(1)
   })
 
-  it('checks every address when there was no full check yet', async () => {
-    const account = makeAccount({ lastFullCheckAt: undefined })
+  it('checks every address when the account has never synced', async () => {
+    const account = makeAccount({
+      lastFullCheckAt: undefined,
+      lastSyncedAt: undefined
+    })
     useAccountsStore.setState({ accounts: [account] })
     const hook = renderWalletSync()
 
@@ -270,6 +273,37 @@ describe('useSyncAccountWithWallet quick check', () => {
     expect(syncWallet).toHaveBeenCalledTimes(1)
     expect(jest.mocked(syncWallet).mock.calls[0][0]).toBe(otherChainWallet)
     expect(jest.mocked(syncWallet).mock.calls[0][4]).toBe(true)
+  })
+
+  it('quick-checks an account already synced before lastFullCheckAt existed', async () => {
+    const account = makeAccount({ lastFullCheckAt: undefined })
+    useAccountsStore.setState({ accounts: [account] })
+    jest.mocked(readAddressActivity).mockResolvedValue(UNCHANGED)
+    const hook = renderWalletSync()
+
+    const result = await hook.current?.syncAccountWithWallet(account, wallet)
+
+    expect(readAddressActivity).toHaveBeenCalledTimes(1)
+    expect(syncWallet).not.toHaveBeenCalled()
+    expect(result?.syncStatus).toBe('synced')
+  })
+
+  it('resets stale sync progress before starting a new sync', async () => {
+    const account = makeAccount({
+      syncProgress: { tasksDone: 12, totalTasks: 40 }
+    })
+    useAccountsStore.setState({ accounts: [account] })
+    const { setSyncProgress } = useAccountsStore.getState()
+    jest.mocked(setSyncProgress).mockClear()
+    jest.mocked(readAddressActivity).mockResolvedValue(UNCHANGED)
+    const hook = renderWalletSync()
+
+    await hook.current?.syncAccountWithWallet(account, wallet)
+
+    expect(setSyncProgress).toHaveBeenNthCalledWith(1, 'acc', {
+      tasksDone: 0,
+      totalTasks: 0
+    })
   })
 
   it('gives a sync already running to a request that shares its result', async () => {

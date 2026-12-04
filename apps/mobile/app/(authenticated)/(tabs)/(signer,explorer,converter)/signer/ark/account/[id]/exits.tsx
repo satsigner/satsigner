@@ -21,7 +21,7 @@ import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
-import { Colors } from '@/styles'
+import { Colors, Sizes } from '@/styles'
 import { getAccountTotalBalance } from '@/utils/account'
 import { getAccountKindLabelFromAccount } from '@/utils/accountKindLabel'
 import { sortArkExits } from '@/utils/arkExit'
@@ -453,8 +453,8 @@ const styles = StyleSheet.create({
   panel: {
     backgroundColor: Colors.gray[950],
     borderColor: Colors.gray[800],
-    borderRadius: 8,
-    borderWidth: 1,
+    borderRadius: Sizes.panel.borderRadius,
+    borderWidth: Sizes.panel.borderWidth,
     padding: 12
   },
   warningText: {

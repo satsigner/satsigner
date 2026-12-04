@@ -245,17 +245,14 @@ function rowToAccount(
   nostrRelays: string[],
   trustedDevices: string[]
 ): Account {
-  const syncProgress: SyncProgress | undefined =
-    row.sync_progress_total !== null
-      ? {
-          tasksDone: row.sync_progress_done ?? 0,
-          totalTasks: row.sync_progress_total
-        }
-      : undefined
-
   const lastSyncedAt = row.last_synced_at
     ? new Date(row.last_synced_at)
     : undefined
+
+  // Sync progress is live-only for an in-flight run. Restoring stale counts
+  // from disk makes the next sync flash old numbers (with no `unit`, so
+  // rendered as "x / y — 0%") before the first progress callback arrives.
+  const syncProgress: SyncProgress | undefined = undefined
 
   const nostr: NostrAccount = {
     autoSync: row.nostr_auto_sync === 1,

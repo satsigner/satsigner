@@ -66,6 +66,8 @@ type SSDatePickerProps = {
   markWidth?: DimensionValue
   fadeColor?: string
   format?: string
+  // Dates after today snap back to today unless the caller opts in.
+  allowFuture?: boolean
 
   onChange(value: Date): void
   onDragStart?: () => void
@@ -88,7 +90,8 @@ function SSDatePicker({
   markHeight,
   markWidth,
   fadeColor,
-  format
+  format,
+  allowFuture = false
 }: SSDatePickerProps) {
   const { height: windowHeight } = useWindowDimensions()
   const [days, setDays] = useState<number[]>([])
@@ -142,7 +145,7 @@ function SSDatePicker({
     }
 
     const now = new Date()
-    if (newDate > now) {
+    if (!allowFuture && newDate > now) {
       onChange(now)
     } else {
       onChange(newDate)

@@ -62,3 +62,15 @@ export const serverPrivate = '#4AA3FF'
 export const serverPrivateMuted = '#2D4866'
 export const serverPublic = '#DCBB13'
 export const serverPublicMuted = '#6B5D1C'
+
+// Time zone map: zones alternate between two tones, and the zones of the
+// user's locations light up, home brightest.
+export const timeZoneMap = {
+  landHighlight: '#575757',
+  landHome: '#8C8C8C',
+  landTones: ['#2A2A2A', '#323232'],
+  night: 'rgba(0,0,0,0.5)',
+  oceanHighlight: '#191919',
+  oceanHome: '#222222',
+  oceanTones: ['#0D0D0D', '#111111']
+}
