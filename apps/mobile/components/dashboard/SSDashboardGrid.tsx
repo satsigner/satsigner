@@ -86,7 +86,11 @@ function SSDashboardGrid<T extends LayoutableWidget>({
   renderWidget
 }: SSDashboardGridProps<T>) {
   const Band = useReveal() ? RevealBand : EnteringBand
-  const light = useDashboardLightField()
+  const {
+    context: lightContext,
+    onLayout: handleFieldLayout,
+    setFieldNode
+  } = useDashboardLightField()
 
   function renderBandContent(band: DashboardLayoutBand<T>) {
     if (band.kind === 'full') {
@@ -135,10 +139,10 @@ function SSDashboardGrid<T extends LayoutableWidget>({
   }
 
   return (
-    <DashboardLightContext value={light.context}>
+    <DashboardLightContext value={lightContext}>
       <View
-        ref={light.fieldRef}
-        onLayout={light.onLayout}
+        ref={setFieldNode}
+        onLayout={handleFieldLayout}
         style={styles.container}
       >
         {bands.map((band, bandIndex) => (
