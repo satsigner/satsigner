@@ -10,6 +10,10 @@ import {
   buildBitcoinPaymentUri,
   buildNostrSignRequestMessage,
   collectActiveDraftPsbts,
+  convertChatRequestSatsToFiatInput,
+  parseChatRequestAmountSats,
+  parseChatRequestFiatInput,
+  parseChatRequestSatsInput,
   validateChatPsbt
 } from '@/utils/chatRequestBuilder'
 import { parseSignRequests } from '@/utils/signingQueue'
@@ -144,5 +148,58 @@ describe('validateChatPsbt and collectActiveDraftPsbts', () => {
       keyCount: 3,
       keysRequired: 2
     })
+  })
+})
+
+describe('chat request amount and historical rate conversion', () => {
+  it('parses sats and fiat inputs safely', () => {
+    expect(parseChatRequestSatsInput('21,000')).toBe(21_000)
+    expect(parseChatRequestSatsInput('')).toBe(0)
+    expect(parseChatRequestSatsInput('0')).toBe(0)
+
+    expect(parseChatRequestFiatInput('12.50')).toBe(12.5)
+    expect(parseChatRequestFiatInput('12,50')).toBe(12.5)
+    expect(parseChatRequestFiatInput('0')).toBeNull()
+    expect(parseChatRequestFiatInput('abc')).toBeNull()
+  })
+
+  it('recomputes sats when switching to a historical exchange rate', () => {
+    const atCurrentRate = parseChatRequestAmountSats({
+      fiatInput: '100',
+      mode: 'fiat',
+      price: 100_000,
+      satsInput: ''
+    })
+    const atOldRate = parseChatRequestAmountSats({
+      fiatInput: '100',
+      mode: 'fiat',
+      price: 20_000,
+      satsInput: ''
+    })
+
+    expect(atCurrentRate).toBe(100_000)
+    expect(atOldRate).toBe(500_000)
+    expect(
+      parseChatRequestAmountSats({
+        fiatInput: '100',
+        mode: 'fiat',
+        price: 0,
+        satsInput: ''
+      })
+    ).toBe(0)
+    expect(
+      parseChatRequestAmountSats({
+        fiatInput: '100',
+        mode: 'sats',
+        price: 20_000,
+        satsInput: '42000'
+      })
+    ).toBe(42_000)
+  })
+
+  it('converts sats to a 2-decimal fiat string at the active rate', () => {
+    expect(convertChatRequestSatsToFiatInput(500_000, 20_000)).toBe('100.00')
+    expect(convertChatRequestSatsToFiatInput(0, 20_000)).toBe('')
+    expect(convertChatRequestSatsToFiatInput(500_000, 0)).toBe('')
   })
 })

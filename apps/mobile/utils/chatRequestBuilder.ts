@@ -5,10 +5,13 @@ import type { Account } from '@/types/models/Account'
 import type { ArkAccount, ArkBalance } from '@/types/models/Ark'
 import type { EcashAccount, EcashMint } from '@/types/models/Ecash'
 import type { LNDConfig } from '@/types/models/Lightning'
+import { fiatToSats, satsToFiat } from '@/utils/fiat'
 import { formatSatsAsBtc } from '@/utils/format'
 import { normalizePsbtToBase64 } from '@/utils/psbt'
 import { parsePsbtDetails } from '@/utils/psbtDetails'
 import type { PsbtDetails } from '@/utils/psbtDetails'
+
+type ChatRequestAmountMode = 'fiat' | 'sats'
 
 type ChatRequestRail =
   | 'bitcoin'
@@ -257,16 +260,70 @@ function buildChatRequestAccounts({
   return { ark, bitcoin, draftPsbts, ecash, lightning }
 }
 
+const FIAT_INPUT_DECIMALS = 2
+
+function parseChatRequestSatsInput(raw: string): number {
+  const cleaned = raw.replaceAll(/[^0-9]/g, '')
+  if (!cleaned) {
+    return 0
+  }
+  const parsed = Number.parseInt(cleaned, 10)
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 0
+}
+
+function parseChatRequestFiatInput(raw: string): number | null {
+  const normalized = raw.trim().replaceAll(',', '.')
+  if (!normalized || !/^\d*(?:\.\d*)?$/.test(normalized)) {
+    return null
+  }
+  const parsed = Number(normalized)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null
+}
+
+function parseChatRequestAmountSats({
+  mode,
+  satsInput,
+  fiatInput,
+  price
+}: {
+  mode: ChatRequestAmountMode
+  satsInput: string
+  fiatInput: string
+  price: number
+}): number {
+  if (mode === 'sats') {
+    return parseChatRequestSatsInput(satsInput)
+  }
+  const fiat = parseChatRequestFiatInput(fiatInput)
+  if (fiat === null || !(price > 0)) {
+    return 0
+  }
+  return fiatToSats(fiat, price)
+}
+
+function convertChatRequestSatsToFiatInput(
+  sats: number,
+  price: number
+): string {
+  const fiat = satsToFiat(sats, price, true)
+  return fiat > 0 ? fiat.toFixed(FIAT_INPUT_DECIMALS) : ''
+}
+
 export {
   buildArkPaymentMessage,
   buildBitcoinPaymentUri,
   buildChatRequestAccounts,
   buildNostrSignRequestMessage,
   collectActiveDraftPsbts,
+  convertChatRequestSatsToFiatInput,
+  parseChatRequestAmountSats,
+  parseChatRequestFiatInput,
+  parseChatRequestSatsInput,
   validateChatPsbt
 }
 export type {
   ChatRequestAccounts,
+  ChatRequestAmountMode,
   ChatRequestArkAccount,
   ChatRequestBitcoinAccount,
   ChatRequestDraftPsbt,

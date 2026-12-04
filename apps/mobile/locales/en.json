@@ -2578,6 +2578,8 @@
     "chat.request.selected": "Selected",
     "chat.request.amountOptional": "Amount in sats (optional)",
     "chat.request.amountRequired": "Amount in sats",
+    "chat.request.amountFiatOptional": "Amount in %{currency} (optional)",
+    "chat.request.amountFiatRequired": "Amount in %{currency}",
     "chat.request.labelOptional": "Label or note (optional)",
     "chat.request.activeDrafts": "Active draft PSBTs",
     "chat.request.pastePsbt": "Paste PSBT (base64 or hex)",

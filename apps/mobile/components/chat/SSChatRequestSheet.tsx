@@ -1,24 +1,44 @@
 import * as Clipboard from 'expo-clipboard'
+import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 
 import SSButton from '@/components/SSButton'
 import SSModal from '@/components/SSModal'
 import SSPressable from '@/components/SSPressable'
+import { SSPriceDatePickerContent } from '@/components/SSPriceDateSheet'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
+import { FIAT_DATA_SETTINGS_ROUTE } from '@/constants/routes'
 import type { ChatRequestInput } from '@/hooks/useChatRequestGenerator'
+import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
+import { usePriceAtDate } from '@/hooks/usePriceAtDate'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
+import type { Currency } from '@/types/models/Blockchain'
 import type {
   ChatRequestAccounts,
+  ChatRequestAmountMode,
   ChatRequestDraftPsbt,
   ChatRequestRail
 } from '@/utils/chatRequestBuilder'
-import { validateChatPsbt } from '@/utils/chatRequestBuilder'
-import { formatMaskedSats, formatTxId } from '@/utils/format'
+import {
+  convertChatRequestSatsToFiatInput,
+  parseChatRequestAmountSats,
+  parseChatRequestFiatInput,
+  validateChatPsbt
+} from '@/utils/chatRequestBuilder'
+import { satsToFiat } from '@/utils/fiat'
+import {
+  formatDate,
+  formatMaskedSats,
+  formatNumber,
+  formatTxId
+} from '@/utils/format'
+import { isSamePriceDay } from '@/utils/priceAtDate'
+import { appendLabelNote, buildPriceLabelNote } from '@/utils/receivePriceLabel'
 
 const ROW_ACTIVE_OPACITY = 0.65
 const MAX_NOTE_LENGTH = 500
@@ -138,13 +158,119 @@ function DraftPsbtRow({ draft, onPick }: DraftPsbtRowProps) {
   )
 }
 
-function parseAmountSats(raw: string): number {
-  const cleaned = raw.replaceAll(/[^0-9]/g, '')
-  if (!cleaned) {
-    return 0
-  }
-  const parsed = Number.parseInt(cleaned, 10)
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 0
+type AmountInputSectionProps = {
+  amountMode: ChatRequestAmountMode
+  amountInput: string
+  fiatInput: string
+  parsedAmount: number
+  optional: boolean
+  fiatCurrency: Currency
+  conversionPrice: number
+  priceDate?: Date
+  onAmountInputChange: (value: string) => void
+  onFiatInputChange: (value: string) => void
+  onToggleAmountMode: () => void
+  onOpenPriceDate: () => void
+  onAddPriceToLabel: () => void
+}
+
+function AmountInputSection({
+  amountMode,
+  amountInput,
+  fiatInput,
+  parsedAmount,
+  optional,
+  fiatCurrency,
+  conversionPrice,
+  priceDate,
+  onAmountInputChange,
+  onFiatInputChange,
+  onToggleAmountMode,
+  onOpenPriceDate,
+  onAddPriceToLabel
+}: AmountInputSectionProps) {
+  const fiatPlaceholder = optional
+    ? t('nostrIdentity.chat.request.amountFiatOptional', {
+        currency: fiatCurrency
+      })
+    : t('nostrIdentity.chat.request.amountFiatRequired', {
+        currency: fiatCurrency
+      })
+  const satsPlaceholder = optional
+    ? t('nostrIdentity.chat.request.amountOptional')
+    : t('nostrIdentity.chat.request.amountRequired')
+
+  const fiatPreview =
+    amountMode === 'sats' && parsedAmount > 0 && conversionPrice > 0
+      ? convertChatRequestSatsToFiatInput(parsedAmount, conversionPrice)
+      : ''
+
+  const toggleLabel =
+    amountMode === 'sats'
+      ? fiatPreview
+        ? `≈ ${fiatPreview} ${fiatCurrency}`
+        : `${t('receive.enterIn')} ${fiatCurrency}`
+      : parsedAmount > 0
+        ? `≈ ${parsedAmount.toLocaleString()} ${t('bitcoin.sats')}`
+        : `${t('receive.enterIn')} ${t('bitcoin.sats')}`
+
+  return (
+    <SSVStack gap="xs">
+      {amountMode === 'sats' ? (
+        <SSTextInput
+          value={amountInput}
+          onChangeText={onAmountInputChange}
+          placeholder={satsPlaceholder}
+          keyboardType="number-pad"
+        />
+      ) : (
+        <SSTextInput
+          value={fiatInput}
+          onChangeText={onFiatInputChange}
+          placeholder={fiatPlaceholder}
+          keyboardType="decimal-pad"
+        />
+      )}
+      {conversionPrice > 0 ? (
+        <SSText
+          color="muted"
+          size="xs"
+          center
+          onPress={onToggleAmountMode}
+          style={styles.switchableAmount}
+        >
+          {toggleLabel}
+        </SSText>
+      ) : null}
+      {priceDate ? (
+        <SSText color="muted" size="xs" center>
+          {t('receive.priceDate.rateOn', {
+            currency: fiatCurrency,
+            date: formatDate(priceDate),
+            price: formatNumber(conversionPrice)
+          })}
+        </SSText>
+      ) : null}
+      <SSHStack gap="xs">
+        <SSButton
+          label={
+            priceDate ? formatDate(priceDate) : t('receive.priceDate.setDate')
+          }
+          variant="subtle"
+          onPress={onOpenPriceDate}
+          style={styles.flexOne}
+        />
+        {conversionPrice > 0 ? (
+          <SSButton
+            label={t('receive.priceLabel.add')}
+            variant="subtle"
+            onPress={onAddPriceToLabel}
+            style={styles.flexOne}
+          />
+        ) : null}
+      </SSHStack>
+    </SSVStack>
+  )
 }
 
 function SSChatRequestSheet({
@@ -156,14 +282,37 @@ function SSChatRequestSheet({
   onClose,
   onSubmit
 }: SSChatRequestSheetProps) {
+  const router = useRouter()
+  const { btcPrice, fiatCurrency } = useDisplayPreferences()
   const [step, setStep] = useState<SheetStep>('menu')
   const [selectedAccountId, setSelectedAccountId] = useState('')
   const [selectedMintUrl, setSelectedMintUrl] = useState('')
+  const [amountMode, setAmountMode] = useState<ChatRequestAmountMode>('sats')
   const [amountInput, setAmountInput] = useState('')
+  const [fiatInput, setFiatInput] = useState('')
+  const [priceDate, setPriceDate] = useState<Date>()
+  const [pendingPriceDate, setPendingPriceDate] = useState(() => new Date())
+  const [priceDatePickerKey, setPriceDatePickerKey] = useState(0)
+  const [pickingPriceDate, setPickingPriceDate] = useState(false)
   const [labelInput, setLabelInput] = useState('')
   const [psbtInput, setPsbtInput] = useState('')
   const [signContentInput, setSignContentInput] = useState('')
   const [wasVisible, setWasVisible] = useState(visible)
+
+  const datedPrice = usePriceAtDate(priceDate, fiatCurrency)
+  const pendingPrice = usePriceAtDate(
+    pickingPriceDate ? pendingPriceDate : undefined,
+    fiatCurrency
+  )
+  const conversionPrice = priceDate ? (datedPrice.price ?? 0) : btcPrice
+
+  function resetAmountState() {
+    setAmountMode('sats')
+    setAmountInput('')
+    setFiatInput('')
+    setPriceDate(undefined)
+    setPickingPriceDate(false)
+  }
 
   if (visible !== wasVisible) {
     setWasVisible(visible)
@@ -171,7 +320,7 @@ function SSChatRequestSheet({
       setStep('menu')
       setSelectedAccountId('')
       setSelectedMintUrl('')
-      setAmountInput('')
+      resetAmountState()
       setLabelInput('')
       setPsbtInput('')
       setSignContentInput('')
@@ -183,7 +332,7 @@ function SSChatRequestSheet({
       return
     }
     setStep('menu')
-    setAmountInput('')
+    resetAmountState()
     setLabelInput('')
     setPsbtInput('')
     setSignContentInput('')
@@ -198,26 +347,27 @@ function SSChatRequestSheet({
 
   function openBitcoin() {
     setSelectedAccountId(accounts.bitcoin[0]?.id ?? '')
-    setAmountInput('')
+    resetAmountState()
     setLabelInput('')
     setStep('bitcoin')
   }
 
   function openLightning() {
-    setAmountInput('')
+    resetAmountState()
     setLabelInput('')
     setStep('lightning')
   }
 
   function openArk() {
     setSelectedAccountId(accounts.ark[0]?.id ?? '')
+    resetAmountState()
     setLabelInput('')
     setStep('ark')
   }
 
   function openArkLightning() {
     setSelectedAccountId(accounts.ark[0]?.id ?? '')
-    setAmountInput('')
+    resetAmountState()
     setLabelInput('')
     setStep('arkLightning')
   }
@@ -226,17 +376,19 @@ function SSChatRequestSheet({
     const [first] = accounts.ecash
     setSelectedAccountId(first?.id ?? '')
     setSelectedMintUrl(first?.mints[0]?.url ?? '')
-    setAmountInput('')
+    resetAmountState()
     setLabelInput('')
     setStep('ecash')
   }
 
   function openPsbt() {
+    resetAmountState()
     setPsbtInput('')
     setStep('psbt')
   }
 
   function openSignRequest() {
+    resetAmountState()
     setSignContentInput('')
     setLabelInput('')
     setStep('signRequest')
@@ -263,11 +415,82 @@ function SSChatRequestSheet({
     onSubmit({ kind: 'psbt', psbt: psbtBase64 })
   }
 
-  const parsedAmount = parseAmountSats(amountInput)
+  const parsedAmount = parseChatRequestAmountSats({
+    fiatInput,
+    mode: amountMode,
+    price: conversionPrice,
+    satsInput: amountInput
+  })
   const validatedPsbt = step === 'psbt' ? validateChatPsbt(psbtInput) : null
   const selectedEcashAccount = accounts.ecash.find(
     (a) => a.id === selectedAccountId
   )
+
+  function handleToggleAmountMode() {
+    if (!(conversionPrice > 0)) {
+      return
+    }
+    if (amountMode === 'sats') {
+      setFiatInput(
+        parsedAmount > 0
+          ? convertChatRequestSatsToFiatInput(parsedAmount, conversionPrice)
+          : ''
+      )
+      setAmountMode('fiat')
+      return
+    }
+    setAmountInput(parsedAmount > 0 ? String(parsedAmount) : '')
+    setAmountMode('sats')
+  }
+
+  function handleOpenPriceDate() {
+    const openDate = priceDate ?? new Date()
+    if (!isSamePriceDay(openDate, pendingPriceDate)) {
+      setPendingPriceDate(openDate)
+      setPriceDatePickerKey((key) => key + 1)
+    }
+    setPickingPriceDate(true)
+  }
+
+  function handleApplyPriceDate() {
+    if (pendingPrice.price === undefined) {
+      return
+    }
+    setPriceDate(pendingPriceDate)
+    setPickingPriceDate(false)
+  }
+
+  function handleUseCurrentPrice() {
+    setPriceDate(undefined)
+    setPickingPriceDate(false)
+  }
+
+  function handleCancelPriceDate() {
+    setPickingPriceDate(false)
+  }
+
+  function handleOpenPriceSettings() {
+    setPickingPriceDate(false)
+    onClose()
+    router.navigate(FIAT_DATA_SETTINGS_ROUTE)
+  }
+
+  function handleAddPriceToLabel() {
+    if (!(conversionPrice > 0)) {
+      return
+    }
+    const fiatAmount =
+      amountMode === 'fiat'
+        ? (parseChatRequestFiatInput(fiatInput) ?? 0)
+        : satsToFiat(parsedAmount, conversionPrice, true)
+    const note = buildPriceLabelNote({
+      currency: fiatCurrency,
+      date: priceDate ?? new Date(),
+      fiatAmount,
+      price: conversionPrice
+    })
+    setLabelInput(appendLabelNote(labelInput, note))
+  }
 
   function handleSubmitBitcoin() {
     if (!selectedAccountId) {
@@ -360,7 +583,32 @@ function SSChatRequestSheet({
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {step === 'menu' ? (
+        {pickingPriceDate ? (
+          <SSVStack gap="md" style={styles.sheet}>
+            <SSText size="lg" weight="medium" center>
+              {t('receive.priceDate.title')}
+            </SSText>
+            <SSPriceDatePickerContent
+              date={pendingPriceDate}
+              pickerKey={priceDatePickerKey}
+              currency={fiatCurrency}
+              price={pendingPrice.price}
+              isLoading={pendingPrice.isLoading}
+              isHistoricalEnabled={pendingPrice.isHistoricalEnabled}
+              onDateChange={setPendingPriceDate}
+              onApply={handleApplyPriceDate}
+              onUseCurrentPrice={handleUseCurrentPrice}
+              onOpenPriceSettings={handleOpenPriceSettings}
+            />
+            <SSButton
+              label={t('common.back')}
+              onPress={handleCancelPriceDate}
+              variant="ghost"
+            />
+          </SSVStack>
+        ) : null}
+
+        {!pickingPriceDate && step === 'menu' ? (
           <SSVStack gap="md" style={styles.sheet}>
             <SSText size="lg" weight="medium" center>
               {t('nostrIdentity.chat.request.title')}
@@ -460,7 +708,7 @@ function SSChatRequestSheet({
           </SSVStack>
         ) : null}
 
-        {step === 'bitcoin' ? (
+        {!pickingPriceDate && step === 'bitcoin' ? (
           <SSVStack gap="md" style={styles.sheet}>
             <SSText size="lg" weight="medium" center>
               {t('nostrIdentity.chat.request.bitcoin')}
@@ -480,11 +728,20 @@ function SSChatRequestSheet({
                 />
               ))}
             </SSVStack>
-            <SSTextInput
-              value={amountInput}
-              onChangeText={setAmountInput}
-              placeholder={t('nostrIdentity.chat.request.amountOptional')}
-              keyboardType="number-pad"
+            <AmountInputSection
+              amountMode={amountMode}
+              amountInput={amountInput}
+              fiatInput={fiatInput}
+              parsedAmount={parsedAmount}
+              optional
+              fiatCurrency={fiatCurrency}
+              conversionPrice={conversionPrice}
+              priceDate={priceDate}
+              onAmountInputChange={setAmountInput}
+              onFiatInputChange={setFiatInput}
+              onToggleAmountMode={handleToggleAmountMode}
+              onOpenPriceDate={handleOpenPriceDate}
+              onAddPriceToLabel={handleAddPriceToLabel}
             />
             <SSTextInput
               value={labelInput}
@@ -508,7 +765,7 @@ function SSChatRequestSheet({
           </SSVStack>
         ) : null}
 
-        {step === 'lightning' ? (
+        {!pickingPriceDate && step === 'lightning' ? (
           <SSVStack gap="md" style={styles.sheet}>
             <SSText size="lg" weight="medium" center>
               {t('nostrIdentity.chat.request.lightning')}
@@ -521,11 +778,20 @@ function SSChatRequestSheet({
                 {accounts.lightning?.url ?? ''}
               </SSText>
             </View>
-            <SSTextInput
-              value={amountInput}
-              onChangeText={setAmountInput}
-              placeholder={t('nostrIdentity.chat.request.amountRequired')}
-              keyboardType="number-pad"
+            <AmountInputSection
+              amountMode={amountMode}
+              amountInput={amountInput}
+              fiatInput={fiatInput}
+              parsedAmount={parsedAmount}
+              optional={false}
+              fiatCurrency={fiatCurrency}
+              conversionPrice={conversionPrice}
+              priceDate={priceDate}
+              onAmountInputChange={setAmountInput}
+              onFiatInputChange={setFiatInput}
+              onToggleAmountMode={handleToggleAmountMode}
+              onOpenPriceDate={handleOpenPriceDate}
+              onAddPriceToLabel={handleAddPriceToLabel}
             />
             <SSTextInput
               value={labelInput}
@@ -549,7 +815,7 @@ function SSChatRequestSheet({
           </SSVStack>
         ) : null}
 
-        {step === 'ark' ? (
+        {!pickingPriceDate && step === 'ark' ? (
           <SSVStack gap="md" style={styles.sheet}>
             <SSText size="lg" weight="medium" center>
               {t('nostrIdentity.chat.request.ark')}
@@ -595,7 +861,7 @@ function SSChatRequestSheet({
           </SSVStack>
         ) : null}
 
-        {step === 'arkLightning' ? (
+        {!pickingPriceDate && step === 'arkLightning' ? (
           <SSVStack gap="md" style={styles.sheet}>
             <SSText size="lg" weight="medium" center>
               {t('nostrIdentity.chat.request.arkLightning')}
@@ -619,11 +885,20 @@ function SSChatRequestSheet({
                 />
               ))}
             </SSVStack>
-            <SSTextInput
-              value={amountInput}
-              onChangeText={setAmountInput}
-              placeholder={t('nostrIdentity.chat.request.amountRequired')}
-              keyboardType="number-pad"
+            <AmountInputSection
+              amountMode={amountMode}
+              amountInput={amountInput}
+              fiatInput={fiatInput}
+              parsedAmount={parsedAmount}
+              optional={false}
+              fiatCurrency={fiatCurrency}
+              conversionPrice={conversionPrice}
+              priceDate={priceDate}
+              onAmountInputChange={setAmountInput}
+              onFiatInputChange={setFiatInput}
+              onToggleAmountMode={handleToggleAmountMode}
+              onOpenPriceDate={handleOpenPriceDate}
+              onAddPriceToLabel={handleAddPriceToLabel}
             />
             <SSTextInput
               value={labelInput}
@@ -647,7 +922,7 @@ function SSChatRequestSheet({
           </SSVStack>
         ) : null}
 
-        {step === 'ecash' ? (
+        {!pickingPriceDate && step === 'ecash' ? (
           <SSVStack gap="md" style={styles.sheet}>
             <SSText size="lg" weight="medium" center>
               {t('nostrIdentity.chat.request.ecash')}
@@ -684,11 +959,20 @@ function SSChatRequestSheet({
                 ))}
               </SSVStack>
             ) : null}
-            <SSTextInput
-              value={amountInput}
-              onChangeText={setAmountInput}
-              placeholder={t('nostrIdentity.chat.request.amountRequired')}
-              keyboardType="number-pad"
+            <AmountInputSection
+              amountMode={amountMode}
+              amountInput={amountInput}
+              fiatInput={fiatInput}
+              parsedAmount={parsedAmount}
+              optional={false}
+              fiatCurrency={fiatCurrency}
+              conversionPrice={conversionPrice}
+              priceDate={priceDate}
+              onAmountInputChange={setAmountInput}
+              onFiatInputChange={setFiatInput}
+              onToggleAmountMode={handleToggleAmountMode}
+              onOpenPriceDate={handleOpenPriceDate}
+              onAddPriceToLabel={handleAddPriceToLabel}
             />
             <SSTextInput
               value={labelInput}
@@ -714,7 +998,7 @@ function SSChatRequestSheet({
           </SSVStack>
         ) : null}
 
-        {step === 'psbt' ? (
+        {!pickingPriceDate && step === 'psbt' ? (
           <SSVStack gap="md" style={styles.sheet}>
             <SSText size="lg" weight="medium" center>
               {t('nostrIdentity.chat.request.psbt')}
@@ -785,7 +1069,7 @@ function SSChatRequestSheet({
           </SSVStack>
         ) : null}
 
-        {step === 'signRequest' ? (
+        {!pickingPriceDate && step === 'signRequest' ? (
           <SSVStack gap="md" style={styles.sheet}>
             <SSText size="lg" weight="medium" center>
               {t('nostrIdentity.chat.request.nostrSignature')}
@@ -867,6 +1151,9 @@ const styles = StyleSheet.create({
   },
   sheet: {
     width: '100%'
+  },
+  switchableAmount: {
+    textDecorationLine: 'underline'
   }
 })
 

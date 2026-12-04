@@ -45,5 +45,11 @@ describe('chat signing and request locale keys', () => {
         txid: 'abcd…1234'
       })
     ).toBe('abcd…1234 · 1/2 of 3 sigs')
+    expect(
+      t('nostrIdentity.chat.request.amountFiatOptional', { currency: 'USD' })
+    ).toBe('Amount in USD (optional)')
+    expect(
+      t('nostrIdentity.chat.request.amountFiatRequired', { currency: 'EUR' })
+    ).toBe('Amount in EUR')
   })
 })
