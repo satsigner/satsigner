@@ -171,6 +171,101 @@ async function resolveBitcoinReceiveAddress(account: Account): Promise<string> {
   return fallback
 }
 
+type ChatRequestDeps = {
+  accounts: Account[]
+  createLndInvoice: ReturnType<typeof useLND>['createInvoice']
+}
+
+async function generateChatRequest(
+  input: ChatRequestInput,
+  deps: ChatRequestDeps
+): Promise<string> {
+  if (input.kind === 'bitcoin') {
+    const account = deps.accounts.find((a) => a.id === input.accountId)
+    if (!account) {
+      throw new Error('Bitcoin account not found')
+    }
+    const address = await resolveBitcoinReceiveAddress(account)
+    return buildBitcoinPaymentUri({
+      address,
+      amountSats: input.amountSats,
+      label: input.label
+    })
+  }
+
+  if (input.kind === 'lightning') {
+    const invoice = await deps.createLndInvoice(
+      input.amountSats,
+      input.description ?? ''
+    )
+    if (!invoice.payment_request) {
+      throw new Error('Failed to create Lightning invoice')
+    }
+    return invoice.payment_request
+  }
+
+  if (input.kind === 'ark') {
+    const account = getArkAccountOrThrow(input.accountId)
+    await ensureArkWalletOpen(account.id)
+    const address = await newArkAddress(account.serverId, account.id)
+    return buildArkPaymentMessage({ address, label: input.label })
+  }
+
+  if (input.kind === 'arkLightning') {
+    const account = getArkAccountOrThrow(input.accountId)
+    await ensureArkWalletOpen(account.id)
+    const invoice = await createArkBolt11Invoice(
+      account.serverId,
+      account.id,
+      input.amountSats,
+      input.description
+    )
+    return invoice.invoice
+  }
+
+  if (input.kind === 'ecash') {
+    const options = await getEcashWalletOptions(input.accountId)
+    const quote = await createMintQuote(
+      input.accountId,
+      input.mintUrl,
+      input.amountSats,
+      options
+    )
+    const ecashStore = useEcashStore.getState()
+    ecashStore.addMintQuote(input.accountId, quote)
+    const transaction: EcashTransaction = {
+      amount: input.amountSats,
+      expiry: quote.expiry,
+      id: quote.quote,
+      label: input.memo,
+      memo: input.memo,
+      mintUrl: input.mintUrl,
+      quoteId: quote.quote,
+      status: 'pending',
+      timestamp: new Date().toISOString(),
+      type: 'mint'
+    }
+    ecashStore.addTransaction(input.accountId, transaction)
+    return quote.request
+  }
+
+  if (input.kind === 'psbt') {
+    const validated = validateChatPsbt(input.psbt)
+    if (!validated) {
+      throw new Error('Invalid PSBT')
+    }
+    return validated.psbtBase64
+  }
+
+  return buildNostrSignRequestMessage({
+    content: input.content,
+    label: input.label,
+    nowSeconds: Math.floor(Date.now() / MS_PER_SECOND),
+    peerPubkey: input.peerPubkey,
+    requestId: randomUuid()
+  })
+}
+
 function useChatRequestGenerator() {
   const [generating, setGenerating] = useState(false)
   const accounts = useAccountsStore((state) => state.accounts)
@@ -207,96 +302,13 @@ function useChatRequestGenerator() {
     lightningConfig
   })
 
-  async function generate(input: ChatRequestInput): Promise<string> {
+  // Promise.finally rather than try/finally: React Compiler cannot lower a
+  // try statement without a catch clause, and would skip this whole hook.
+  function generate(input: ChatRequestInput): Promise<string> {
     setGenerating(true)
-    try {
-      if (input.kind === 'bitcoin') {
-        const account = accounts.find((a) => a.id === input.accountId)
-        if (!account) {
-          throw new Error('Bitcoin account not found')
-        }
-        const address = await resolveBitcoinReceiveAddress(account)
-        return buildBitcoinPaymentUri({
-          address,
-          amountSats: input.amountSats,
-          label: input.label
-        })
-      }
-
-      if (input.kind === 'lightning') {
-        const invoice = await createLndInvoice(
-          input.amountSats,
-          input.description ?? ''
-        )
-        if (!invoice.payment_request) {
-          throw new Error('Failed to create Lightning invoice')
-        }
-        return invoice.payment_request
-      }
-
-      if (input.kind === 'ark') {
-        const account = getArkAccountOrThrow(input.accountId)
-        await ensureArkWalletOpen(account.id)
-        const address = await newArkAddress(account.serverId, account.id)
-        return buildArkPaymentMessage({ address, label: input.label })
-      }
-
-      if (input.kind === 'arkLightning') {
-        const account = getArkAccountOrThrow(input.accountId)
-        await ensureArkWalletOpen(account.id)
-        const invoice = await createArkBolt11Invoice(
-          account.serverId,
-          account.id,
-          input.amountSats,
-          input.description
-        )
-        return invoice.invoice
-      }
-
-      if (input.kind === 'ecash') {
-        const options = await getEcashWalletOptions(input.accountId)
-        const quote = await createMintQuote(
-          input.accountId,
-          input.mintUrl,
-          input.amountSats,
-          options
-        )
-        const ecashStore = useEcashStore.getState()
-        ecashStore.addMintQuote(input.accountId, quote)
-        const transaction: EcashTransaction = {
-          amount: input.amountSats,
-          expiry: quote.expiry,
-          id: quote.quote,
-          label: input.memo,
-          memo: input.memo,
-          mintUrl: input.mintUrl,
-          quoteId: quote.quote,
-          status: 'pending',
-          timestamp: new Date().toISOString(),
-          type: 'mint'
-        }
-        ecashStore.addTransaction(input.accountId, transaction)
-        return quote.request
-      }
-
-      if (input.kind === 'psbt') {
-        const validated = validateChatPsbt(input.psbt)
-        if (!validated) {
-          throw new Error('Invalid PSBT')
-        }
-        return validated.psbtBase64
-      }
-
-      return buildNostrSignRequestMessage({
-        content: input.content,
-        label: input.label,
-        nowSeconds: Math.floor(Date.now() / MS_PER_SECOND),
-        peerPubkey: input.peerPubkey,
-        requestId: randomUuid()
-      })
-    } finally {
-      setGenerating(false)
-    }
+    return generateChatRequest(input, { accounts, createLndInvoice }).finally(
+      () => setGenerating(false)
+    )
   }
 
   return {
