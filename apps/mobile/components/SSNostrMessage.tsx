@@ -53,8 +53,10 @@ type SSNostrMessageProps = {
   onLongPress?: (msgId: string) => void
   /** Render the text as markdown (DMs); the devices group chat keeps plain text. */
   renderMarkdown?: boolean
-  /** Extra content under the text, e.g. payment cards. */
+  /** Extra content under the text, e.g. payment cards or images. */
   attachments?: ReactNode
+  /** Overrides the displayed message text (e.g. after stripping inline image URLs). */
+  displayText?: string
   /**
    * The attachments already show what the text says (a decoded invoice), so
    * the text starts as one line with a "Show more" link.
@@ -193,6 +195,7 @@ function SSNostrMessage({
   onLongPress,
   renderMarkdown = false,
   attachments,
+  displayText,
   collapseText = false
 }: SSNostrMessageProps) {
   const {
@@ -239,6 +242,8 @@ function SSNostrMessage({
     sankey: false,
     status: false
   }
+
+  const renderedContent = displayText ?? messageContent
 
   if (error) {
     return (
@@ -314,7 +319,7 @@ function SSNostrMessage({
             </SSText>
           </Pressable>
         ) : null}
-        {hasSignFlow && transactionData && account ? (
+        {hasSignFlow && transactionData ? (
           <SSTransactionDetails
             transactionData={transactionData}
             account={account}
@@ -325,14 +330,14 @@ function SSNostrMessage({
             onGoToSignFlow={handleGoToSignFlow}
             onOpenLinkedTx={onOpenLinkedTx}
           />
-        ) : collapseText ? (
+        ) : renderedContent.length === 0 ? null : collapseText ? (
           <CollapsibleMessageText
-            content={messageContent}
+            content={renderedContent}
             markdown={renderMarkdown}
             messageId={msg.id}
           />
         ) : (
-          <MessageText content={messageContent} markdown={renderMarkdown} />
+          <MessageText content={renderedContent} markdown={renderMarkdown} />
         )}
         {attachments}
         {isContinuation && (msg.pending || failed) ? (

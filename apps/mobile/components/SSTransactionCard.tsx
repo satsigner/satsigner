@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
 
+import SSTransactionTypeIcon from '@/components/SSTransactionTypeIcon'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
@@ -22,8 +23,8 @@ import {
 import { parseLabel } from '@/utils/parse'
 import { getWalletTransactionEffect } from '@/utils/walletOwnership'
 
-import { SSIconIncoming, SSIconOutgoing } from './icons'
 import SSAmountDisplay from './SSAmountDisplay'
+import SSBrantaLogo from './SSBrantaLogo'
 import SSButton from './SSButton'
 import SSIconButton from './SSIconButton'
 import SSModal from './SSModal'
@@ -129,6 +130,10 @@ function SSTransactionCard({
   const parsedLabel = parseLabel(transaction.label || '')
   const { label } = parsedLabel
   const tags = [...new Set([...parsedLabel.tags, ...automaticTags])]
+  const payeeName = transaction.branta?.name
+  const historyLabel =
+    label || payeeName || t('transaction.noLabel').toUpperCase()
+  const historyLabelMuted = !label && !payeeName
 
   const { prices } = transaction
   const oldPrice = historicalFiatEnabled && prices ? prices[fiatCurrency] : null
@@ -229,18 +234,7 @@ function SSTransactionCard({
                 gap={smallView ? 'xs' : 'sm'}
                 style={{ alignItems: 'center' }}
               >
-                {type === 'receive' && (
-                  <SSIconIncoming
-                    height={smallView ? 12 : 21}
-                    width={smallView ? 12 : 21}
-                  />
-                )}
-                {type === 'send' && (
-                  <SSIconOutgoing
-                    height={smallView ? 12 : 21}
-                    width={smallView ? 12 : 21}
-                  />
-                )}
+                <SSTransactionTypeIcon type={type} compact={smallView} />
                 <SSHStack gap="xxs" style={{ alignItems: 'baseline' }}>
                   <SSAmountDisplay
                     privacyMode={privacyMode}
@@ -319,17 +313,22 @@ function SSTransactionCard({
                 </SSHStack>
               ) : null}
             </SSVStack>
-            <SSText
-              size={smallView ? 'xxs' : 'xs'}
-              style={[
-                styles.label,
-                { marginTop: 4 },
-                !label && { color: Colors.gray[500] }
-              ]}
-              numberOfLines={1}
-            >
-              {label || t('transaction.noLabel').toUpperCase()}
-            </SSText>
+            <SSHStack gap="xs" style={{ alignItems: 'center', marginTop: 4 }}>
+              <SSBrantaLogo
+                uri={transaction.branta?.logoUrl}
+                style={styles.payeeLogo}
+              />
+              <SSText
+                size={smallView ? 'xxs' : 'xs'}
+                style={[
+                  styles.label,
+                  historyLabelMuted && { color: Colors.gray[500] }
+                ]}
+                numberOfLines={1}
+              >
+                {historyLabel}
+              </SSText>
+            </SSHStack>
           </SSVStack>
           <SSVStack
             gap="none"
@@ -376,14 +375,17 @@ function SSTransactionCard({
                 </SSHStack>
                 {!privacyMode && balancePercentChange !== '' ? (
                   <SSText
-                    style={{
-                      color:
-                        balancePercentChange[0] === '+'
-                          ? Colors.softBarGreen
-                          : Colors.softBarRed,
-                      lineHeight: Sizes.text.fontSize[smallView ? 'xxs' : 'xs'],
-                      marginTop: -3
-                    }}
+                    style={[
+                      styles.balancePercentChange,
+                      {
+                        color:
+                          balancePercentChange[0] === '+'
+                            ? Colors.softBarGreen
+                            : Colors.softBarRed,
+                        lineHeight:
+                          Sizes.text.fontSize[smallView ? 'xxs' : 'xs']
+                      }
+                    ]}
                     size={smallView ? 'xxs' : 'xs'}
                   >
                     {balancePercentChange}
@@ -403,7 +405,6 @@ function SSTransactionCard({
                       styles.tag,
                       isAutomaticTag(tag) && styles.tagAutomatic
                     ]}
-                    uppercase
                     numberOfLines={1}
                   >
                     {tag}
@@ -432,10 +433,18 @@ function SSTransactionCard({
 }
 
 const styles = StyleSheet.create({
+  balancePercentChange: {
+    marginTop: Layout.vStack.gap.xs
+  },
   label: {
     flex: 1,
     marginRight: Layout.hStack.gap.sm,
     textAlign: 'left'
+  },
+  payeeLogo: {
+    borderRadius: 4,
+    height: 16,
+    width: 16
   },
   tag: {
     alignSelf: 'flex-start',

@@ -12,7 +12,7 @@ import {
 } from './constants/variant.cjs'
 import { getAndroidVersionCode } from './constants/versionCode.cjs'
 
-const APP_VERSION = '0.3.6'
+const APP_VERSION = '0.3.14'
 
 const projectId = process.env.EXPO_PROJECT_ID
 
@@ -47,6 +47,7 @@ function getExpoConfig({ config }: ConfigContext): ExpoConfig {
       typedRoutes: true
     },
     extra: {
+      brantaEnvironment: IS_DEV ? 'staging' : 'production',
       eas: { projectId },
       router: {
         origin: false
