@@ -217,8 +217,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   nestedRow: {
-    borderLeftColor: Colors.gray[700],
-    borderLeftWidth: 2,
     marginLeft: NESTED_INDENT,
     marginTop: 4,
     paddingVertical: 8
