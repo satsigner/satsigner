@@ -61,6 +61,7 @@ import SSIconHamburger from './SSIconHamburger'
 import SSIconHeart from './SSIconHeart'
 import SSIconHideWarning from './SSIconHideWarning'
 import SSIconHistoryChart from './SSIconHistoryChart'
+import SSIconHome from './SSIconHome'
 import SSIconIncoming from './SSIconIncoming'
 import SSIconIncomingLightning from './SSIconIncomingLightning'
 import SSIconInfo from './SSIconInfo'
@@ -179,6 +180,7 @@ export {
   SSIconHeart,
   SSIconHideWarning,
   SSIconHistoryChart,
+  SSIconHome,
   SSIconIncoming,
   SSIconIncomingLightning,
   SSIconInfo,
