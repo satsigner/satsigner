@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
 
+import SSTransactionTypeIcon from '@/components/SSTransactionTypeIcon'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
@@ -22,7 +23,6 @@ import {
 import { parseLabel } from '@/utils/parse'
 import { getWalletTransactionEffect } from '@/utils/walletOwnership'
 
-import { SSIconIncoming, SSIconOutgoing } from './icons'
 import SSAmountDisplay from './SSAmountDisplay'
 import SSBrantaLogo from './SSBrantaLogo'
 import SSButton from './SSButton'
@@ -95,7 +95,6 @@ type SSTransactionCardProps = DisplayPreferences & {
 
 const DEFAULT_STYLE: ViewStyle = {}
 const NO_AUTOMATIC_TAGS: string[] = []
-const TYPE_ICON_COLOR = Colors.gray[300]
 
 function SSTransactionCard({
   transaction,
@@ -235,20 +234,7 @@ function SSTransactionCard({
                 gap={smallView ? 'xs' : 'sm'}
                 style={{ alignItems: 'center' }}
               >
-                {type === 'receive' && (
-                  <SSIconIncoming
-                    height={smallView ? 12 : 21}
-                    width={smallView ? 12 : 21}
-                    color={TYPE_ICON_COLOR}
-                  />
-                )}
-                {type === 'send' && (
-                  <SSIconOutgoing
-                    height={smallView ? 12 : 21}
-                    width={smallView ? 12 : 21}
-                    color={TYPE_ICON_COLOR}
-                  />
-                )}
+                <SSTransactionTypeIcon type={type} compact={smallView} />
                 <SSHStack gap="xxs" style={{ alignItems: 'baseline' }}>
                   <SSAmountDisplay
                     privacyMode={privacyMode}
