@@ -386,14 +386,17 @@ function SSTransactionCard({
                 </SSHStack>
                 {!privacyMode && balancePercentChange !== '' ? (
                   <SSText
-                    style={{
-                      color:
-                        balancePercentChange[0] === '+'
-                          ? Colors.softBarGreen
-                          : Colors.softBarRed,
-                      lineHeight: Sizes.text.fontSize[smallView ? 'xxs' : 'xs'],
-                      marginTop: -3
-                    }}
+                    style={[
+                      styles.balancePercentChange,
+                      {
+                        color:
+                          balancePercentChange[0] === '+'
+                            ? Colors.softBarGreen
+                            : Colors.softBarRed,
+                        lineHeight:
+                          Sizes.text.fontSize[smallView ? 'xxs' : 'xs']
+                      }
+                    ]}
                     size={smallView ? 'xxs' : 'xs'}
                   >
                     {balancePercentChange}
@@ -442,6 +445,9 @@ function SSTransactionCard({
 }
 
 const styles = StyleSheet.create({
+  balancePercentChange: {
+    marginTop: Layout.vStack.gap.xs
+  },
   label: {
     flex: 1,
     marginRight: Layout.hStack.gap.sm,
