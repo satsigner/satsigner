@@ -576,7 +576,7 @@ export function buildConverterDashboardWidgets(
         estimatedHeight: 132,
         id: 'converter-block-time',
         kind: 'blockTime',
-        route: '/explorer/halving',
+        route: '/converter/time',
         size: 'half',
         tone: 'default'
       }
@@ -628,7 +628,7 @@ export function buildConverterDashboardWidgets(
       estimatedHeight: 120,
       id: 'converter-block-time',
       kind: 'blockTime',
-      route: '/explorer/halving',
+      route: '/converter/time',
       size: 'half',
       tone: 'default'
     }

@@ -13,6 +13,7 @@ import { SSIconCurrency, SSIconLightning, SSIconTime } from '@/components/icons'
 import SSText from '@/components/SSText'
 import { t } from '@/locales'
 import type { ConverterDashboardData } from '@/types/ui/dashboard'
+import { formatMonthYear } from '@/utils/bitcoinTime'
 import {
   buildConverterDashboardWidgets,
   EMPTY_VALUE,
@@ -190,17 +191,26 @@ function SSConverterDashboard({
           {data.blockHeight !== null ? (
             <SSDashboardAmount amount={plainAmount(data.blockHeight)} />
           ) : (
-            <SSText size="xl" weight="light">
-              {t('dashboard.converter.timeSoon')}
+            <SSText size="lg" weight="light">
+              {t('dashboard.explorer.awaitingBlock')}
             </SSText>
           )}
-          <SSDashboardMeta numberOfLines={1}>
-            {data.halvingRemainingBlocks !== null
-              ? t('dashboard.converter.blocksToHalving', {
+          <View style={styles.details}>
+            <SSDashboardMeta tone="secondary" numberOfLines={1}>
+              {data.nextHalvingTimestampSec !== null
+                ? t('dashboard.converter.nextHalvingOn', {
+                    date: formatMonthYear(data.nextHalvingTimestampSec)
+                  })
+                : t('dashboard.converter.blockClockLabel')}
+            </SSDashboardMeta>
+            {data.halvingRemainingBlocks !== null && (
+              <SSDashboardMeta tone="faint" numberOfLines={1}>
+                {t('dashboard.converter.blocksToHalving', {
                   blocks: data.halvingRemainingBlocks.toLocaleString('en-US')
-                })
-              : t('dashboard.converter.blockClockLabel')}
-          </SSDashboardMeta>
+                })}
+              </SSDashboardMeta>
+            )}
+          </View>
         </View>
       </SSDashboardCard>
     )
@@ -216,6 +226,9 @@ function SSConverterDashboard({
 }
 
 const styles = StyleSheet.create({
+  details: {
+    gap: 4
+  },
   fillHeight: {
     flex: 1
   },

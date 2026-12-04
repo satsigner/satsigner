@@ -517,6 +517,7 @@ export const CONVERTER_DESIGN_SCENARIOS: DashboardDesignScenario<ConverterDashbo
         fetchCurrentPrices: false,
         fiatCurrency: 'USD',
         halvingRemainingBlocks: null,
+        nextHalvingTimestampSec: null,
         quickPresets: DEFAULT_CONVERTER_PRESETS,
         satsPerFiatUnit: 0
       },
@@ -537,6 +538,7 @@ export const CONVERTER_DESIGN_SCENARIOS: DashboardDesignScenario<ConverterDashbo
         fetchCurrentPrices: true,
         fiatCurrency: 'USD',
         halvingRemainingBlocks: 155_688,
+        nextHalvingTimestampSec: 1_838_000_000,
         quickPresets: DEFAULT_CONVERTER_PRESETS,
         satsPerFiatUnit: Math.round(SATS_PER_BITCOIN / 94_200)
       },
@@ -557,6 +559,7 @@ export const CONVERTER_DESIGN_SCENARIOS: DashboardDesignScenario<ConverterDashbo
         fetchCurrentPrices: true,
         fiatCurrency: 'EUR',
         halvingRemainingBlocks: 155_682,
+        nextHalvingTimestampSec: 1_838_000_000,
         quickPresets: DEFAULT_CONVERTER_PRESETS,
         satsPerFiatUnit: Math.round(SATS_PER_BITCOIN / 87_650)
       },
@@ -578,6 +581,7 @@ export const CONVERTER_DESIGN_SCENARIOS: DashboardDesignScenario<ConverterDashbo
         fetchCurrentPrices: true,
         fiatCurrency: 'JPY',
         halvingRemainingBlocks: 155_600,
+        nextHalvingTimestampSec: 1_838_000_000,
         quickPresets: DEFAULT_CONVERTER_PRESETS,
         satsPerFiatUnit: Math.round(SATS_PER_BITCOIN / 14_320_000)
       },

@@ -168,6 +168,7 @@ export type ConverterDashboardData = {
   }
   blockHeight: number | null
   halvingRemainingBlocks: number | null
+  nextHalvingTimestampSec: number | null
 }
 
 export type DashboardDesignScenario<T> = {

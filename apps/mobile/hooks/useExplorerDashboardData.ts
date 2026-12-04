@@ -1,9 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useShallow } from 'zustand/react/shallow'
 
-import { fetchChainData } from '@/api/explorerChain'
 import { fetchMempoolBasicData } from '@/api/explorerMempool'
 import { MS_PER_SECOND } from '@/constants/time'
+import {
+  CHAIN_TIP_STALE_TIME_MS,
+  MAINNET_CHAIN_QUERY_PREFIX,
+  useChainTip
+} from '@/hooks/useChainTip'
 import { useBlockchainStore } from '@/store/blockchain'
 import { useSettingsStore } from '@/store/settings'
 import type {
@@ -12,17 +15,11 @@ import type {
 } from '@/types/ui/dashboard'
 import {
   computeDifficultySnapshot,
-  computeHalvingSnapshot,
-  resolveExplorerNetwork
+  computeHalvingSnapshot
 } from '@/utils/dashboardData'
 
-const EXPLORER_STALE_TIME_MS = 60_000
 const MEMPOOL_CAPACITY_VBYTES = 300_000_000
 const BYTES_PER_MB = 1_000_000
-
-function chainQueryKey(network: ExplorerNetwork, url: string) {
-  return ['dashboard', 'explorer', 'chain', network, url]
-}
 
 function shortenBlockHash(hash: string | null): string | null {
   if (!hash || hash.length < 14) {
@@ -32,46 +29,19 @@ function shortenBlockHash(hash: string | null): string | null {
 }
 
 export function useExplorerDashboardData(): ExplorerDashboardData {
-  const [selectedNetwork, configs, lastKnownBlockHeight, nextBlockFee] =
-    useBlockchainStore(
-      useShallow((state) => [
-        state.selectedNetwork,
-        state.configs,
-        state.lastKnownBlockHeight,
-        state.nextBlockFee
-      ])
-    )
-
-  const preferredNetwork = useSettingsStore((state) => state.explorerNetwork)
-
-  // Probes Mainnet even while Signet is shown, so the explorer returns to
-  // Mainnet as soon as it answers again. Only public chain data is fetched.
-  const mainnetServer = configs.bitcoin.server
-  const mainnetProbe = useQuery({
-    enabled: preferredNetwork === 'bitcoin' && Boolean(mainnetServer.url),
-    queryFn: () => fetchChainData(mainnetServer, 'bitcoin'),
-    queryKey: chainQueryKey('bitcoin', mainnetServer.url),
-    retry: false,
-    staleTime: EXPLORER_STALE_TIME_MS
-  })
-  const mainnetAvailable = Boolean(mainnetServer.url) && !mainnetProbe.isError
-  const { network, isFallback } = resolveExplorerNetwork(
+  const nextBlockFee = useBlockchainStore((state) => state.nextBlockFee)
+  const {
+    chainQuery,
+    height: blockHeight,
+    isFallback,
+    isWalletNetwork,
+    liveHeight,
+    network,
     preferredNetwork,
-    mainnetAvailable
-  )
-
-  const { server } = configs[network]
+    server,
+    timestampSec
+  } = useChainTip()
   const hasServerUrl = Boolean(server.url)
-  // The store's cached height and fee belong to the wallet's network.
-  const isWalletNetwork = network === selectedNetwork
-
-  const chainQuery = useQuery({
-    enabled: hasServerUrl,
-    queryFn: () => fetchChainData(server, network),
-    queryKey: chainQueryKey(network, server.url),
-    retry: false,
-    staleTime: EXPLORER_STALE_TIME_MS
-  })
 
   const mempoolQuery = useQuery({
     enabled: hasServerUrl,
@@ -84,14 +54,9 @@ export function useExplorerDashboardData(): ExplorerDashboardData {
       ),
     queryKey: ['dashboard', 'explorer', 'mempool', network, server.url],
     retry: false,
-    staleTime: EXPLORER_STALE_TIME_MS
+    staleTime: CHAIN_TIP_STALE_TIME_MS
   })
 
-  const liveHeight = chainQuery.data?.height ?? null
-  const cachedHeight =
-    isWalletNetwork && lastKnownBlockHeight > 0 ? lastKnownBlockHeight : null
-  const blockHeight = liveHeight ?? cachedHeight
-  const timestampSec = chainQuery.data?.timestamp ?? null
   const minutesSinceBlock =
     timestampSec !== null
       ? Math.max(
@@ -157,7 +122,7 @@ export function useExplorerNetworkSelection() {
       // Asking for Mainnet again retries it right away instead of waiting
       // for the failed probe to go stale.
       queryClient.resetQueries({
-        queryKey: ['dashboard', 'explorer', 'chain', 'bitcoin']
+        queryKey: MAINNET_CHAIN_QUERY_PREFIX
       })
     }
   }

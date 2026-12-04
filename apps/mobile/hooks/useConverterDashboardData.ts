@@ -1,11 +1,14 @@
 import { useShallow } from 'zustand/react/shallow'
 
 import { SATS_PER_BITCOIN } from '@/constants/btc'
-import { useBlockchainStore } from '@/store/blockchain'
+import { MS_PER_SECOND } from '@/constants/time'
+import { useChainTip } from '@/hooks/useChainTip'
 import { useEnergyStore } from '@/store/energy'
 import { usePriceStore } from '@/store/price'
 import { useSettingsStore } from '@/store/settings'
 import type { ConverterDashboardData } from '@/types/ui/dashboard'
+import { nextHalvingHeight } from '@/utils/bitcoin/consensus'
+import { estimateDateForHeight } from '@/utils/bitcoinTime'
 import { computeHalvingSnapshot } from '@/utils/dashboardData'
 
 const QUICK_PRESETS = [
@@ -29,12 +32,15 @@ export function useConverterDashboardData(): ConverterDashboardData {
       state.opReturnContent
     ])
   )
-  const lastKnownBlockHeight = useBlockchainStore(
-    (state) => state.lastKnownBlockHeight
-  )
-
-  const blockHeight = lastKnownBlockHeight > 0 ? lastKnownBlockHeight : null
+  const { height: blockHeight, timestampSec } = useChainTip()
   const halving = computeHalvingSnapshot(blockHeight)
+  const nextHalvingTimestampSec =
+    blockHeight !== null && timestampSec !== null
+      ? estimateDateForHeight(nextHalvingHeight(blockHeight), {
+          height: blockHeight,
+          timestampSec
+        }).getTime() / MS_PER_SECOND
+      : null
   const effectivePrice = fetchCurrentPrices ? btcPrice : 0
   const satsPerFiatUnit =
     effectivePrice > 0 ? Math.round(SATS_PER_BITCOIN / effectivePrice) : 0
@@ -51,6 +57,7 @@ export function useConverterDashboardData(): ConverterDashboardData {
     fetchCurrentPrices,
     fiatCurrency,
     halvingRemainingBlocks: halving.remainingBlocks,
+    nextHalvingTimestampSec,
     quickPresets: QUICK_PRESETS,
     satsPerFiatUnit
   }
