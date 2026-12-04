@@ -148,10 +148,10 @@ export const navMenuGroups: NavMenuGroup[] = [
       },
       {
         icon: SSIconTime,
-        isSoon: true,
+        isSoon: false,
         platform: PLATFORM.HYBRID,
         title: t('navigation.item.time'),
-        url: ''
+        url: '/converter/time'
       },
       {
         icon: SSIconLightning,

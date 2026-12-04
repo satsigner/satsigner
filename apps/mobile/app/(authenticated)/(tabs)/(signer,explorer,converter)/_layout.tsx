@@ -20,6 +20,7 @@ import {
 } from '@/components/icons'
 import SSIconBackArrow from '@/components/icons/SSIconBackArrow'
 import SSHeaderSettingsButton from '@/components/SSHeaderSettingsButton'
+import SSHeaderViewModeButton from '@/components/SSHeaderViewModeButton'
 import SSIconButton from '@/components/SSIconButton'
 import SSText from '@/components/SSText'
 import {
@@ -107,6 +108,15 @@ function HeaderLeft({ isShowNav }: { isShowNav: boolean }) {
   )
 }
 
+function HeaderRight({ isShowNav }: { isShowNav: boolean }) {
+  return (
+    <SSHStack gap="none" style={{ alignItems: 'center' }}>
+      {isShowNav && <SSHeaderViewModeButton />}
+      <SSHeaderSettingsButton />
+    </SSHStack>
+  )
+}
+
 export default function StackLayout(params: { segment?: string }) {
   const currentPath = usePathname()
   const segments = useSegments()
@@ -140,7 +150,7 @@ export default function StackLayout(params: { segment?: string }) {
             />
           ),
           headerLeft: () => <HeaderLeft isShowNav={isShowNav} />,
-          headerRight: () => <SSHeaderSettingsButton />,
+          headerRight: () => <HeaderRight isShowNav={isShowNav} />,
           // Native stack also applies the height; Expo's Stack typings only list backgroundColor.
           headerStyle: stackHeaderStyle,
           headerTintColor: Colors.gray[200],
