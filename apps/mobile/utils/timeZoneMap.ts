@@ -71,9 +71,10 @@ export function isNight(lat: number, lon: number, date: Date) {
 // Night side of the planet at the given instant, as a path in map units.
 export function getNightPath(date: Date) {
   const sun = getSubsolarPoint(date)
+  // Keep the sign: it decides which pole is dark.
   const declination =
     Math.abs(sun.lat) < MIN_DECLINATION_DEGREES
-      ? MIN_DECLINATION_DEGREES
+      ? Math.sign(sun.lat || 1) * MIN_DECLINATION_DEGREES
       : sun.lat
   const { width, height } = TIME_ZONE_MAP_SIZE
   const eastEdge = WEST_EDGE_LONGITUDE + FULL_TURN_DEGREES

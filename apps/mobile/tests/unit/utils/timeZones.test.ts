@@ -3,6 +3,7 @@ import {
   buildHourColumns,
   formatClockDate,
   formatClockTime,
+  formatHourCellLabel,
   formatOffsetDifference,
   getDeviceLocationId,
   getOffsetMinutes,
@@ -42,6 +43,17 @@ describe('timeZones', () => {
       time: '12:05'
     })
     expect(formatClockDate('Asia/Tokyo', SUMMER)).toBe('Mon, Jun 15')
+  })
+
+  it('speaks hour cells like they are shown, minutes only off the hour', () => {
+    const base = { dayStart: null, key: 'k', period: 'day' as const }
+    expect(formatHourCellLabel({ ...base, hour: 21, minute: 0 })).toBe('9 pm')
+    expect(formatHourCellLabel({ ...base, hour: 9, minute: 30 })).toBe(
+      '9:30 am'
+    )
+    expect(formatHourCellLabel({ ...base, hour: 0, minute: 45 })).toBe(
+      '12:45 am'
+    )
   })
 
   it('formats offset differences in hours', () => {
