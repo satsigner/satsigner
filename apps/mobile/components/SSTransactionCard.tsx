@@ -405,7 +405,6 @@ function SSTransactionCard({
                       styles.tag,
                       isAutomaticTag(tag) && styles.tagAutomatic
                     ]}
-                    uppercase
                     numberOfLines={1}
                   >
                     {tag}
