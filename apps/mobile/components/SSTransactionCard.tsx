@@ -95,6 +95,7 @@ type SSTransactionCardProps = DisplayPreferences & {
 
 const DEFAULT_STYLE: ViewStyle = {}
 const NO_AUTOMATIC_TAGS: string[] = []
+const TYPE_ICON_COLOR = Colors.gray[300]
 
 function SSTransactionCard({
   transaction,
@@ -238,12 +239,14 @@ function SSTransactionCard({
                   <SSIconIncoming
                     height={smallView ? 12 : 21}
                     width={smallView ? 12 : 21}
+                    color={TYPE_ICON_COLOR}
                   />
                 )}
                 {type === 'send' && (
                   <SSIconOutgoing
                     height={smallView ? 12 : 21}
                     width={smallView ? 12 : 21}
+                    color={TYPE_ICON_COLOR}
                   />
                 )}
                 <SSHStack gap="xxs" style={{ alignItems: 'baseline' }}>
