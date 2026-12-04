@@ -95,6 +95,7 @@ type SSTransactionCardProps = DisplayPreferences & {
 
 const DEFAULT_STYLE: ViewStyle = {}
 const NO_AUTOMATIC_TAGS: string[] = []
+const TYPE_ICON_COLOR = Colors.gray[300]
 
 function SSTransactionCard({
   transaction,
@@ -238,12 +239,14 @@ function SSTransactionCard({
                   <SSIconIncoming
                     height={smallView ? 12 : 21}
                     width={smallView ? 12 : 21}
+                    color={TYPE_ICON_COLOR}
                   />
                 )}
                 {type === 'send' && (
                   <SSIconOutgoing
                     height={smallView ? 12 : 21}
                     width={smallView ? 12 : 21}
+                    color={TYPE_ICON_COLOR}
                   />
                 )}
                 <SSHStack gap="xxs" style={{ alignItems: 'baseline' }}>
@@ -386,14 +389,17 @@ function SSTransactionCard({
                 </SSHStack>
                 {!privacyMode && balancePercentChange !== '' ? (
                   <SSText
-                    style={{
-                      color:
-                        balancePercentChange[0] === '+'
-                          ? Colors.softBarGreen
-                          : Colors.softBarRed,
-                      lineHeight: Sizes.text.fontSize[smallView ? 'xxs' : 'xs'],
-                      marginTop: -3
-                    }}
+                    style={[
+                      styles.balancePercentChange,
+                      {
+                        color:
+                          balancePercentChange[0] === '+'
+                            ? Colors.softBarGreen
+                            : Colors.softBarRed,
+                        lineHeight:
+                          Sizes.text.fontSize[smallView ? 'xxs' : 'xs']
+                      }
+                    ]}
                     size={smallView ? 'xxs' : 'xs'}
                   >
                     {balancePercentChange}
@@ -442,6 +448,9 @@ function SSTransactionCard({
 }
 
 const styles = StyleSheet.create({
+  balancePercentChange: {
+    marginTop: Layout.vStack.gap.xs
+  },
   label: {
     flex: 1,
     marginRight: Layout.hStack.gap.sm,
