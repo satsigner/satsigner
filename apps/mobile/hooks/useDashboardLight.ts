@@ -1,5 +1,5 @@
 import { createContext, use, useRef, useState } from 'react'
-import type { ComponentRef, RefObject } from 'react'
+import type { ComponentRef } from 'react'
 import type { LayoutChangeEvent, View } from 'react-native'
 
 import { isSameFrame } from '@/utils/dashboardLight'
@@ -8,7 +8,7 @@ import type { LightField, LightFrame } from '@/utils/dashboardLight'
 type ViewHandle = ComponentRef<typeof View>
 
 type DashboardLightFieldContext = {
-  fieldRef: RefObject<ViewHandle | null>
+  fieldNode: ViewHandle | null
   size: LightField | null
   // Surfaces re-measure when the field reflows, since a card can move inside
   // the grid without its own layout changing.
@@ -18,15 +18,18 @@ type DashboardLightFieldContext = {
 export const DashboardLightContext =
   createContext<DashboardLightFieldContext | null>(null)
 
+// The grid node and listener set live in state rather than refs so the
+// context value can be read during render without bailing out of the React
+// Compiler. The set is created once and only mutated from callbacks.
 export function useDashboardLightField() {
-  const fieldRef = useRef<ViewHandle | null>(null)
-  const listeners = useRef(new Set<() => void>())
+  const [fieldNode, setFieldNode] = useState<ViewHandle | null>(null)
+  const [listeners] = useState(() => new Set<() => void>())
   const [size, setSize] = useState<LightField | null>(null)
 
   function subscribe(listener: () => void) {
-    listeners.current.add(listener)
+    listeners.add(listener)
     return () => {
-      listeners.current.delete(listener)
+      listeners.delete(listener)
     }
   }
 
@@ -37,14 +40,14 @@ export function useDashboardLightField() {
         ? previous
         : { height, width }
     )
-    for (const listener of listeners.current) {
+    for (const listener of listeners) {
       listener()
     }
   }
 
   return {
-    context: { fieldRef, size, subscribe },
-    fieldRef,
+    context: { fieldNode, size, subscribe },
+    setFieldNode,
     onLayout
   }
 }
@@ -56,7 +59,7 @@ export function useDashboardLightFrame() {
 
   function measure() {
     const node = nodeRef.current
-    const fieldNode = field?.fieldRef.current
+    const fieldNode = field?.fieldNode
     if (!node || !fieldNode) {
       return
     }
