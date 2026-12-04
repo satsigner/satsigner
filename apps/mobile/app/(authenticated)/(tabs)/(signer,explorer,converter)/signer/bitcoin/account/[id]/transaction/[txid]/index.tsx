@@ -6,7 +6,6 @@ import { ActivityIndicator, ScrollView, StyleSheet } from 'react-native'
 import { useShallow } from 'zustand/react/shallow'
 
 import { getTransactionInputValues } from '@/api/bdk'
-import { SSIconIncoming, SSIconOutgoing } from '@/components/icons'
 import SSBrantaPayee from '@/components/SSBrantaPayee'
 import SSButton from '@/components/SSButton'
 import SSDetailsList from '@/components/SSDetailsList'
@@ -18,6 +17,7 @@ import SSText from '@/components/SSText'
 import SSTimeAgoText from '@/components/SSTimeAgoText'
 import SSTransactionChart from '@/components/SSTransactionChart'
 import SSTransactionDecoded from '@/components/SSTransactionDecoded'
+import SSTransactionTypeIcon from '@/components/SSTransactionTypeIcon'
 import SSTransactionVinList from '@/components/SSTransactionVinList'
 import SSTransactionVoutList from '@/components/SSTransactionVoutList'
 import { useFiatData } from '@/hooks/useFiatData'
@@ -464,8 +464,7 @@ export function SSTxDetailsHeader({
       {tx?.timestamp ? <SSTimeAgoText date={new Date(tx.timestamp)} /> : null}
       <SSVStack gap="xxs" itemsCenter>
         <SSHStack gap="sm" style={{ alignItems: 'center' }}>
-          {type === 'receive' && <SSIconIncoming height={12} width={12} />}
-          {type === 'send' && <SSIconOutgoing height={12} width={12} />}
+          <SSTransactionTypeIcon type={type} />
           <SSHStack gap="xs" style={{ alignItems: 'baseline', width: 'auto' }}>
             {amount !== 0 ? (
               <SSText
