@@ -2,24 +2,18 @@ import { useFocusEffect, useRouter } from 'expo-router'
 import type { Href } from 'expo-router'
 import { useCallback } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
-import Animated, {
-  cancelAnimation,
-  Extrapolation,
-  interpolate,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming
-} from 'react-native-reanimated'
-import type { SharedValue } from 'react-native-reanimated'
+import { useSharedValue } from 'react-native-reanimated'
 
 import SSConverterDashboard from '@/components/dashboard/SSConverterDashboard'
 import SSExplorerDashboard from '@/components/dashboard/SSExplorerDashboard'
 import SSSignerDashboard from '@/components/dashboard/SSSignerDashboard'
 import SSButton from '@/components/SSButton'
+import SSRevealItem from '@/components/SSRevealItem'
 import SSText from '@/components/SSText'
 import { navMenuGroups } from '@/constants/navItems'
 import { useConverterDashboardData } from '@/hooks/useConverterDashboardData'
 import { useExplorerDashboardData } from '@/hooks/useExplorerDashboardData'
+import { RevealContext } from '@/hooks/useReveal'
 import { useSignerDashboardData } from '@/hooks/useSignerDashboardData'
 import { useTabSegment } from '@/hooks/useTabSegment'
 import SSHStack from '@/layouts/SSHStack'
@@ -34,63 +28,14 @@ import {
   tabSegmentToDashboardSection
 } from '@/utils/tabSegment'
 
-const STAGGER_DELAY = 60
-const ITEM_DURATION = 150
-const STAGGER_SLIDE_UP = 24
+const LIST_BODY_OFFSET = 60
+const DASHBOARD_BODY_OFFSET = 28
 
 const BUTTON_ICON_SIZE = 16
 const BUTTON_ICON_OPACITY = 0.4
 const BUTTON_ICON_OPACITY_SOON = 0.18
 const BUTTON_ICON_GAP = 10
 const BUTTON_ICON_MARGIN_OFFSET = -8
-
-type StaggerItemProps = {
-  children: React.ReactNode
-  index: number
-  progress: SharedValue<number>
-  totalItems: number
-}
-
-function StaggerItem({
-  children,
-  index,
-  progress,
-  totalItems
-}: StaggerItemProps) {
-  const totalDuration = (totalItems - 1) * STAGGER_DELAY + ITEM_DURATION
-  const itemStart = (index * STAGGER_DELAY) / totalDuration
-  const itemEnd = (index * STAGGER_DELAY + ITEM_DURATION) / totalDuration
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(
-      progress.get(),
-      [itemStart, itemEnd],
-      [0, 1],
-      Extrapolation.CLAMP
-    ),
-    transform: [
-      {
-        translateY: interpolate(
-          progress.get(),
-          [itemStart, itemEnd],
-          [STAGGER_SLIDE_UP, 0],
-          Extrapolation.CLAMP
-        )
-      }
-    ]
-  }))
-
-  return (
-    <Animated.View
-      style={[
-        { opacity: 0, transform: [{ translateY: STAGGER_SLIDE_UP }] },
-        animatedStyle
-      ]}
-    >
-      {children}
-    </Animated.View>
-  )
-}
 
 function LiveSignerDashboard({
   onNavigate
@@ -139,40 +84,16 @@ export default function Home() {
   const tabSegment = useTabSegment()
   const tab = getTabSegmentLabel(tabSegment)
   const section = tabSegmentToDashboardSection(tabSegment)
-  const viewMode = useSettingsStore((state) => state.tabViewModes[section])
+  const viewMode = useSettingsStore((state) => state.tabViewMode)
   const router = useRouter()
   const pages = navMenuGroups.find((group) => group.title === tab)?.items
-  const totalItems = 1 + (pages?.length ?? 0)
-  const totalDuration = (totalItems - 1) * STAGGER_DELAY + ITEM_DURATION
-
-  const containerOpacity = useSharedValue(1)
-  const progress = useSharedValue(0)
+  const revealTrigger = useSharedValue(0)
 
   useFocusEffect(
     useCallback(() => {
-      cancelAnimation(containerOpacity)
-      cancelAnimation(progress)
-      containerOpacity.set(1)
-      progress.set(0)
-      progress.set(withTiming(1, { duration: totalDuration }))
-
-      const fallback = setTimeout(() => {
-        cancelAnimation(progress)
-        progress.set(1)
-      }, totalDuration + 100)
-
-      return () => {
-        clearTimeout(fallback)
-        cancelAnimation(progress)
-        cancelAnimation(containerOpacity)
-      }
-    }, [totalDuration, containerOpacity, progress])
+      revealTrigger.set(revealTrigger.get() + 1)
+    }, [revealTrigger])
   )
-
-  const containerStyle = useAnimatedStyle(() => ({
-    flex: 1,
-    opacity: containerOpacity.get()
-  }))
 
   const handlePress = useCallback(
     (page: NavMenuItem) => {
@@ -192,36 +113,13 @@ export default function Home() {
     router.navigate(route)
   }
 
-  if (viewMode === 'dashboard') {
-    return (
-      <ScrollView showsVerticalScrollIndicator={false}>
-        <SSMainLayout style={styles.dashboardLayout}>
-          <SSHStack>
-            <View style={styles.headerContainer}>
-              <SSText
-                uppercase
-                size="2xl"
-                weight="light"
-                style={styles.headerText}
-              >
-                {tab}
-              </SSText>
-            </View>
-          </SSHStack>
-          <LiveSectionDashboard
-            section={section}
-            onNavigate={handleNavigateRoute}
-          />
-        </SSMainLayout>
-      </ScrollView>
-    )
-  }
+  const isDashboard = viewMode === 'dashboard'
 
   return (
-    <Animated.View style={containerStyle}>
+    <RevealContext value={{ startIndex: 0, trigger: revealTrigger }}>
       <ScrollView showsVerticalScrollIndicator={false}>
         <SSMainLayout style={styles.mainLayout}>
-          <StaggerItem index={0} progress={progress} totalItems={totalItems}>
+          <SSRevealItem index={0}>
             <SSHStack>
               <View style={styles.headerContainer}>
                 <SSText
@@ -234,55 +132,64 @@ export default function Home() {
                 </SSText>
               </View>
             </SSHStack>
-          </StaggerItem>
-          <SSVStack>
-            {pages?.map((page, index) => (
-              <StaggerItem
-                key={`${index}-${tab}/${page.title}`}
-                index={index + 1}
-                progress={progress}
-                totalItems={totalItems}
-              >
-                <SSHStack>
-                  <View style={styles.buttonContainer}>
-                    <SSButton
-                      icon={
-                        <View style={styles.buttonContent}>
-                          <View
-                            style={[
-                              styles.buttonIcon,
-                              page.isSoon && styles.buttonIconSoon
-                            ]}
-                          >
-                            <page.icon
-                              width={BUTTON_ICON_SIZE}
-                              height={BUTTON_ICON_SIZE}
-                            />
+          </SSRevealItem>
+          {isDashboard ? (
+            <RevealContext value={{ startIndex: 1, trigger: revealTrigger }}>
+              <View style={styles.dashboardBody}>
+                <LiveSectionDashboard
+                  section={section}
+                  onNavigate={handleNavigateRoute}
+                />
+              </View>
+            </RevealContext>
+          ) : (
+            <SSVStack style={styles.listBody}>
+              {pages?.map((page, index) => (
+                <SSRevealItem
+                  key={`${index}-${tab}/${page.title}`}
+                  index={index + 1}
+                >
+                  <SSHStack>
+                    <View style={styles.buttonContainer}>
+                      <SSButton
+                        icon={
+                          <View style={styles.buttonContent}>
+                            <View
+                              style={[
+                                styles.buttonIcon,
+                                page.isSoon && styles.buttonIconSoon
+                              ]}
+                            >
+                              <page.icon
+                                width={BUTTON_ICON_SIZE}
+                                height={BUTTON_ICON_SIZE}
+                              />
+                            </View>
+                            <SSText
+                              uppercase
+                              style={[
+                                styles.buttonText,
+                                page.isSoon && styles.buttonTextSoon
+                              ]}
+                            >
+                              {page.title}
+                            </SSText>
                           </View>
-                          <SSText
-                            uppercase
-                            style={[
-                              styles.buttonText,
-                              page.isSoon && styles.buttonTextSoon
-                            ]}
-                          >
-                            {page.title}
-                          </SSText>
-                        </View>
-                      }
-                      onPress={() => handlePress(page)}
-                      variant="elevated"
-                      verticalIndex={index}
-                      totalButtonsVertical={pages.length}
-                    />
-                  </View>
-                </SSHStack>
-              </StaggerItem>
-            ))}
-          </SSVStack>
+                        }
+                        onPress={() => handlePress(page)}
+                        variant="elevated"
+                        verticalIndex={index}
+                        totalButtonsVertical={pages.length}
+                      />
+                    </View>
+                  </SSHStack>
+                </SSRevealItem>
+              ))}
+            </SSVStack>
+          )}
         </SSMainLayout>
       </ScrollView>
-    </Animated.View>
+    </RevealContext>
   )
 }
 
@@ -308,11 +215,8 @@ const styles = StyleSheet.create({
   buttonTextSoon: {
     color: Colors.gray[450]
   },
-  dashboardLayout: {
-    flexGrow: 1,
-    gap: 24,
-    marginBottom: 50,
-    paddingTop: 20
+  dashboardBody: {
+    marginTop: DASHBOARD_BODY_OFFSET
   },
   headerContainer: {
     alignItems: 'center',
@@ -326,9 +230,11 @@ const styles = StyleSheet.create({
     textShadowOffset: { height: 0, width: 0 },
     textShadowRadius: 10
   },
+  listBody: {
+    marginTop: LIST_BODY_OFFSET
+  },
   mainLayout: {
     flexGrow: 1,
-    gap: 60,
     marginBottom: 50,
     paddingTop: 50
   }

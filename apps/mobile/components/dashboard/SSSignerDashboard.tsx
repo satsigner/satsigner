@@ -14,6 +14,15 @@ import {
   SSIconTriangle
 } from '@/components/icons'
 import SSText from '@/components/SSText'
+import {
+  DASHBOARD_CHIP_FILL,
+  DASHBOARD_CHIP_RADIUS,
+  DASHBOARD_HAIRLINE,
+  DASHBOARD_HAIRLINE_STRONG,
+  DASHBOARD_LIVE_DOT_COLOR,
+  DASHBOARD_WARNING_ACCENT,
+  DASHBOARD_WARNING_HAIRLINE
+} from '@/constants/dashboard'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
@@ -32,8 +41,6 @@ import { planDashboardLayout } from '@/utils/dashboardLayout'
 
 const WIDGET_ICON_SIZE = 14
 const CHIP_ICON_SIZE = 12
-const WARNING_ACCENT = '#E67341'
-const LIVE_DOT_COLOR = '#6CCB8B'
 
 type SSSignerDashboardProps = {
   data: SignerDashboardData
@@ -690,9 +697,9 @@ const styles = StyleSheet.create({
   },
   calendarRow: {
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    borderColor: Colors.gray[850],
-    borderRadius: 4,
+    backgroundColor: DASHBOARD_CHIP_FILL,
+    borderColor: DASHBOARD_HAIRLINE,
+    borderRadius: DASHBOARD_CHIP_RADIUS,
     borderWidth: 1,
     gap: 10,
     paddingHorizontal: 10,
@@ -718,9 +725,9 @@ const styles = StyleSheet.create({
   },
   layerChip: {
     alignItems: 'center',
-    backgroundColor: Colors.gray[900],
-    borderColor: Colors.gray[800],
-    borderRadius: 4,
+    backgroundColor: DASHBOARD_CHIP_FILL,
+    borderColor: DASHBOARD_HAIRLINE,
+    borderRadius: DASHBOARD_CHIP_RADIUS,
     borderWidth: 1,
     flexDirection: 'row',
     gap: 6,
@@ -732,9 +739,9 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap'
   },
   microPill: {
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderColor: Colors.gray[850],
-    borderRadius: 4,
+    backgroundColor: DASHBOARD_CHIP_FILL,
+    borderColor: DASHBOARD_HAIRLINE,
+    borderRadius: DASHBOARD_CHIP_RADIUS,
     borderWidth: 1,
     flexDirection: 'row',
     gap: 6,
@@ -742,8 +749,8 @@ const styles = StyleSheet.create({
     paddingVertical: 4
   },
   networkBadge: {
-    borderColor: Colors.gray[700],
-    borderRadius: 3,
+    borderColor: DASHBOARD_HAIRLINE_STRONG,
+    borderRadius: DASHBOARD_CHIP_RADIUS,
     borderWidth: 1,
     paddingHorizontal: 6,
     paddingVertical: 1
@@ -763,20 +770,20 @@ const styles = StyleSheet.create({
     width: 7
   },
   statusDotLive: {
-    backgroundColor: LIVE_DOT_COLOR
+    backgroundColor: DASHBOARD_LIVE_DOT_COLOR
   },
   statusDotMuted: {
     backgroundColor: Colors.gray[600]
   },
   warningPill: {
-    borderColor: 'rgba(230,115,65,0.45)',
-    borderRadius: 3,
+    borderColor: DASHBOARD_WARNING_HAIRLINE,
+    borderRadius: DASHBOARD_CHIP_RADIUS,
     borderWidth: 1,
     paddingHorizontal: 6,
     paddingVertical: 2
   },
   warningText: {
-    color: WARNING_ACCENT
+    color: DASHBOARD_WARNING_ACCENT
   }
 })
 

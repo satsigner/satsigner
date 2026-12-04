@@ -16,6 +16,14 @@ import {
   SSIconTransaction
 } from '@/components/icons'
 import SSText from '@/components/SSText'
+import {
+  DASHBOARD_CHIP_FILL,
+  DASHBOARD_CHIP_RADIUS,
+  DASHBOARD_HAIRLINE,
+  DASHBOARD_HAIRLINE_STRONG,
+  DASHBOARD_LIVE_DOT_COLOR,
+  DASHBOARD_WARNING_ACCENT
+} from '@/constants/dashboard'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
@@ -26,8 +34,6 @@ import type { ExplorerWidgetDescriptor } from '@/utils/dashboardData'
 import { planDashboardLayout } from '@/utils/dashboardLayout'
 
 const WIDGET_ICON_SIZE = 14
-const WARNING_ACCENT = '#E67341'
-const LIVE_DOT_COLOR = '#6CCB8B'
 const PROGRESS_SEGMENTS = 20
 
 type SSExplorerDashboardProps = {
@@ -441,9 +447,9 @@ const styles = StyleSheet.create({
   },
   lookupChip: {
     alignItems: 'center',
-    backgroundColor: Colors.gray[900],
-    borderColor: Colors.gray[800],
-    borderRadius: 4,
+    backgroundColor: DASHBOARD_CHIP_FILL,
+    borderColor: DASHBOARD_HAIRLINE,
+    borderRadius: DASHBOARD_CHIP_RADIUS,
     borderWidth: 1,
     flexDirection: 'row',
     gap: 5,
@@ -451,8 +457,8 @@ const styles = StyleSheet.create({
     paddingVertical: 5
   },
   networkBadge: {
-    borderColor: Colors.gray[700],
-    borderRadius: 3,
+    borderColor: DASHBOARD_HAIRLINE_STRONG,
+    borderRadius: DASHBOARD_CHIP_RADIUS,
     borderWidth: 1,
     paddingHorizontal: 6,
     paddingVertical: 1
@@ -472,7 +478,7 @@ const styles = StyleSheet.create({
     width: '100%'
   },
   segmentWarning: {
-    backgroundColor: WARNING_ACCENT
+    backgroundColor: DASHBOARD_WARNING_ACCENT
   },
   spaceBetween: {
     flex: 1,
@@ -484,13 +490,13 @@ const styles = StyleSheet.create({
     width: 7
   },
   statusDotLive: {
-    backgroundColor: LIVE_DOT_COLOR
+    backgroundColor: DASHBOARD_LIVE_DOT_COLOR
   },
   statusDotWarn: {
-    backgroundColor: WARNING_ACCENT
+    backgroundColor: DASHBOARD_WARNING_ACCENT
   },
   warningText: {
-    color: WARNING_ACCENT
+    color: DASHBOARD_WARNING_ACCENT
   }
 })
 

@@ -7,8 +7,6 @@ export type DashboardSection = 'signer' | 'explorer' | 'converter'
 
 export type TabViewMode = 'dashboard' | 'list'
 
-export type TabViewModes = Record<DashboardSection, TabViewMode>
-
 export type DashboardWidgetSize =
   | 'full'
   | 'hero'

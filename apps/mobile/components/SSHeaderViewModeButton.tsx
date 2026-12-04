@@ -11,11 +11,6 @@ import {
 } from '@/constants/headerChrome'
 import { t } from '@/locales'
 import { useSettingsStore } from '@/store/settings'
-import type { DashboardSection } from '@/types/ui/dashboard'
-
-type SSHeaderViewModeButtonProps = {
-  section: DashboardSection
-}
 
 const IOS_STYLE = { marginRight: 10 }
 const ANDROID_STYLE = [
@@ -23,17 +18,10 @@ const ANDROID_STYLE = [
   { marginRight: -HEADER_CHROME_EYE_TUCK }
 ]
 
-function SSHeaderViewModeButton({ section }: SSHeaderViewModeButtonProps) {
+function SSHeaderViewModeButton() {
   const [viewMode, toggleTabViewMode] = useSettingsStore(
-    useShallow((state) => [
-      state.tabViewModes[section],
-      state.toggleTabViewMode
-    ])
+    useShallow((state) => [state.tabViewMode, state.toggleTabViewMode])
   )
-
-  function handlePress() {
-    toggleTabViewMode(section)
-  }
 
   const isDashboard = viewMode === 'dashboard'
 
@@ -45,7 +33,7 @@ function SSHeaderViewModeButton({ section }: SSHeaderViewModeButtonProps) {
           : t('dashboard.toggle.switchToDashboard')
       }
       style={Platform.OS === 'android' ? ANDROID_STYLE : IOS_STYLE}
-      onPress={handlePress}
+      onPress={toggleTabViewMode}
     >
       {isDashboard ? (
         <SSIconListRectangles

@@ -5,10 +5,14 @@ import SSDashboardCard from '@/components/dashboard/SSDashboardCard'
 import SSDashboardGrid from '@/components/dashboard/SSDashboardGrid'
 import { SSIconCurrency, SSIconLightning, SSIconTime } from '@/components/icons'
 import SSText from '@/components/SSText'
+import {
+  DASHBOARD_CHIP_FILL,
+  DASHBOARD_CHIP_RADIUS,
+  DASHBOARD_HAIRLINE
+} from '@/constants/dashboard'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { Colors } from '@/styles'
 import type { ConverterDashboardData } from '@/types/ui/dashboard'
 import {
   buildConverterDashboardWidgets,
@@ -245,9 +249,9 @@ const styles = StyleSheet.create({
     letterSpacing: 1
   },
   presetCell: {
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    borderColor: Colors.gray[850],
-    borderRadius: 4,
+    backgroundColor: DASHBOARD_CHIP_FILL,
+    borderColor: DASHBOARD_HAIRLINE,
+    borderRadius: DASHBOARD_CHIP_RADIUS,
     borderWidth: 1,
     flexBasis: '48%',
     flexGrow: 1,
