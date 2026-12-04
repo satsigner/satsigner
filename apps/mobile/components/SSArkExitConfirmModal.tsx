@@ -7,7 +7,7 @@ import SSModal from '@/components/SSModal'
 import SSText from '@/components/SSText'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { Colors } from '@/styles'
+import { Colors, Sizes } from '@/styles'
 import type { ArkEmergencyExitFee } from '@/types/models/Ark'
 import type { ArkExitFunding } from '@/utils/arkExit'
 import { formatMaskedSats } from '@/utils/format'
@@ -179,8 +179,8 @@ const styles = StyleSheet.create({
   notice: {
     backgroundColor: Colors.gray[900],
     borderColor: Colors.gray[800],
-    borderRadius: 8,
-    borderWidth: 1,
+    borderRadius: Sizes.panel.borderRadius,
+    borderWidth: Sizes.panel.borderWidth,
     padding: 12
   },
   warningText: {

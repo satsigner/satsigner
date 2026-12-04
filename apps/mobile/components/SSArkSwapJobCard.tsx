@@ -11,7 +11,7 @@ import { useNow } from '@/hooks/useNow'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { Colors, Typography } from '@/styles'
+import { Colors, Sizes, Typography } from '@/styles'
 import type { ArkSwapJob } from '@/types/models/ArkSwap'
 import { canDismissArkSwapJob, canSubmitArkSwapInvoice } from '@/utils/arkSwap'
 import { formatNumber } from '@/utils/format'
@@ -210,8 +210,8 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: Colors.gray[900],
     borderColor: Colors.gray[800],
-    borderRadius: 8,
-    borderWidth: 1,
+    borderRadius: Sizes.panel.borderRadius,
+    borderWidth: Sizes.panel.borderWidth,
     padding: 12
   },
   flex: {
@@ -233,8 +233,8 @@ const styles = StyleSheet.create({
   valueBox: {
     backgroundColor: Colors.gray[950],
     borderColor: Colors.gray[800],
-    borderRadius: 8,
-    borderWidth: 1,
+    borderRadius: Sizes.panel.borderRadius,
+    borderWidth: Sizes.panel.borderWidth,
     padding: 10
   }
 })
