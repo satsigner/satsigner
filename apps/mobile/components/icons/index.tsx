@@ -28,6 +28,7 @@ import SSIconContacts from './SSIconContacts'
 import SSIconConverter from './SSIconConverter'
 import SSIconConverterActive from './SSIconConverterActive'
 import SSIconCurrency from './SSIconCurrency'
+import SSIconDashboardGrid from './SSIconDashboardGrid'
 import SSIconDelete from './SSIconDelete'
 import SSIconDev from './SSIconDev'
 import SSIconDiceFive from './SSIconDiceFive'
@@ -68,6 +69,7 @@ import SSIconKeys from './SSIconKeys'
 import SSIconLightning from './SSIconLightning'
 import SSIconLiquid from './SSIconLiquid'
 import SSIconList from './SSIconList'
+import SSIconListRectangles from './SSIconListRectangles'
 import SSIconLNSettings from './SSIconLNSettings'
 import SSIconLock from './SSIconLock'
 import SSIconMempool from './SSIconMempool'
@@ -144,6 +146,7 @@ export {
   SSIconConverter,
   SSIconConverterActive,
   SSIconCurrency,
+  SSIconDashboardGrid,
   SSIconDelete,
   SSIconDev,
   SSIconDiceFive,
@@ -184,6 +187,7 @@ export {
   SSIconLightning,
   SSIconLiquid,
   SSIconList,
+  SSIconListRectangles,
   SSIconLNSettings,
   SSIconLock,
   SSIconMempool,
