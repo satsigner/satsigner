@@ -4,8 +4,8 @@ import { Network } from 'react-native-bdk-sdk'
 
 import SSBubbleChart from '@/components/SSBubbleChart'
 import SSCurrentTransactionChart from '@/components/SSCurrentTransactionChart'
-import { NostrCalendarPreview } from '@/components/SSDesignNostrCalendarPreview'
 import SSDesignBrantaPreview from '@/components/SSDesignBrantaPreview'
+import { NostrCalendarPreview } from '@/components/SSDesignNostrCalendarPreview'
 import {
   NostrChatPreview,
   NostrKeysPreview,
