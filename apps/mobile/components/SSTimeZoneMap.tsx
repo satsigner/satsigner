@@ -27,15 +27,6 @@ type SSTimeZoneMapProps = {
   highlightedOffsetsMinutes: number[]
 }
 
-// Zones alternate between two tones, like the source map's gray cycle, and
-// the zones of the user's locations light up, home brightest.
-const OCEAN_TONES = ['#0D0D0D', '#111111']
-const OCEAN_HIGHLIGHT = '#191919'
-const OCEAN_HOME = '#222222'
-const LAND_TONES = ['#2A2A2A', '#323232']
-const LAND_HIGHLIGHT = '#575757'
-const LAND_HOME = '#8C8C8C'
-const NIGHT_FILL = 'rgba(0,0,0,0.5)'
 const DATE_LINE_WIDTH = 0.8
 const MARKER_SIZE = 7
 const HOME_MARKER_SIZE = 9
@@ -64,14 +55,14 @@ function getFill(
 }
 
 const OCEAN_PALETTE = {
-  highlight: OCEAN_HIGHLIGHT,
-  home: OCEAN_HOME,
-  tones: OCEAN_TONES
+  highlight: Colors.timeZoneMap.oceanHighlight,
+  home: Colors.timeZoneMap.oceanHome,
+  tones: Colors.timeZoneMap.oceanTones
 }
 const LAND_PALETTE = {
-  highlight: LAND_HIGHLIGHT,
-  home: LAND_HOME,
-  tones: LAND_TONES
+  highlight: Colors.timeZoneMap.landHighlight,
+  home: Colors.timeZoneMap.landHome,
+  tones: Colors.timeZoneMap.landTones
 }
 
 function SSTimeZoneMap({
@@ -109,7 +100,7 @@ function SSTimeZoneMap({
             )}
           />
         ))}
-        <Path d={getNightPath(target)} fill={NIGHT_FILL} />
+        <Path d={getNightPath(target)} fill={Colors.timeZoneMap.night} />
         <Path
           d={TIME_ZONE_DATE_LINE}
           fill="none"

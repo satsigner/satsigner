@@ -57,4 +57,12 @@ describe('timeZoneMap', () => {
     expect(december.startsWith('M0 0')).toBe(true)
     expect(june.endsWith('Z')).toBe(true)
   })
+
+  it('keeps a near-zero southern declination closing over the north pole', () => {
+    const date = new Date('2026-09-21T20:00:00Z')
+    const sun = getSubsolarPoint(date)
+    expect(sun.lat).toBeLessThan(0)
+    expect(Math.abs(sun.lat)).toBeLessThan(0.1)
+    expect(getNightPath(date).startsWith('M0 0')).toBe(true)
+  })
 })

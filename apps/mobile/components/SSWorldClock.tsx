@@ -1,9 +1,14 @@
-import { Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import { SSIconCloseThin, SSIconHome } from '@/components/icons'
+import SSIconButton from '@/components/SSIconButton'
+import SSPressable from '@/components/SSPressable'
 import SSText from '@/components/SSText'
+import SSHStack from '@/layouts/SSHStack'
+import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
+import { formatHourCell, formatHourCellLabel } from '@/utils/timeZones'
 import type { HourCell, HourPeriod } from '@/utils/timeZones'
 import type { WorldClockRow } from '@/utils/worldClock'
 
@@ -19,8 +24,6 @@ type SSWorldClockProps = {
 const CELL_HEIGHT = 44
 const ACTION_ICON_SIZE = 14
 const HIT_SLOP = 10
-const MINUTE_DIGITS = 2
-const NOON = 12
 
 const PERIOD_FILL: Record<HourPeriod, string> = {
   day: Colors.gray[700],
@@ -31,10 +34,6 @@ const PERIOD_TEXT: Record<HourPeriod, string> = {
   day: Colors.white,
   night: Colors.gray[300],
   twilight: Colors.gray[75]
-}
-
-function hourLabel(cell: HourCell) {
-  return String(cell.hour % NOON || NOON)
 }
 
 function HourCellView({ cell }: { cell: HourCell }) {
@@ -51,18 +50,19 @@ function HourCellView({ cell }: { cell: HourCell }) {
     )
   }
 
+  const { hour, meridiem, minutes } = formatHourCell(cell)
   return (
     <View style={[styles.cell, { backgroundColor: PERIOD_FILL[cell.period] }]}>
       <SSText size="sm" style={{ color: PERIOD_TEXT[cell.period] }}>
-        {hourLabel(cell)}
-        {cell.minute !== 0 && (
+        {hour}
+        {minutes && (
           <SSText size="2xxs" style={{ color: PERIOD_TEXT[cell.period] }}>
-            {String(cell.minute).padStart(MINUTE_DIGITS, '0')}
+            {minutes}
           </SSText>
         )}
       </SSText>
       <SSText size="2xxs" style={styles.meridiem}>
-        {cell.hour < NOON ? 'am' : 'pm'}
+        {meridiem}
       </SSText>
     </View>
   )
@@ -88,9 +88,9 @@ function WorldClockLocationRow({
   const { location } = row
 
   return (
-    <View style={styles.row}>
-      <View style={styles.header}>
-        <Pressable
+    <SSVStack gap="sm" style={styles.row}>
+      <SSHStack gap="sm" style={styles.header}>
+        <SSIconButton
           accessibilityLabel={t('converter.time.world.setHome', {
             name: location.name
           })}
@@ -106,10 +106,10 @@ function WorldClockLocationRow({
             height={ACTION_ICON_SIZE}
             width={ACTION_ICON_SIZE}
           />
-        </Pressable>
+        </SSIconButton>
 
-        <View style={styles.place}>
-          <View style={styles.placeTitle}>
+        <SSVStack gap="xxs" style={styles.place}>
+          <SSHStack gap="xs" style={styles.placeTitle}>
             <SSText size="md" numberOfLines={1} style={styles.placeName}>
               {location.name}
             </SSText>
@@ -118,14 +118,14 @@ function WorldClockLocationRow({
                 {row.offsetLabel}
               </SSText>
             )}
-          </View>
+          </SSHStack>
           <SSText size="xxs" numberOfLines={1} style={styles.faint}>
             {row.abbreviation}
             {location.country ? ` · ${location.country}` : ''}
           </SSText>
-        </View>
+        </SSVStack>
 
-        <View style={styles.clock}>
+        <SSVStack gap="none" style={styles.clock}>
           <SSText size="xl" weight="light">
             {row.time}
             <SSText size="xs" style={styles.faint}>
@@ -138,10 +138,10 @@ function WorldClockLocationRow({
           >
             {row.date}
           </SSText>
-        </View>
+        </SSVStack>
 
         {canRemove && (
-          <Pressable
+          <SSIconButton
             accessibilityLabel={t('converter.time.world.remove', {
               name: location.name
             })}
@@ -155,15 +155,15 @@ function WorldClockLocationRow({
               height={ACTION_ICON_SIZE}
               width={ACTION_ICON_SIZE}
             />
-          </Pressable>
+          </SSIconButton>
         )}
-      </View>
+      </SSHStack>
 
-      <View style={styles.strip}>
+      <SSHStack gap="none" style={styles.strip}>
         {row.cells.map((cell, column) => (
-          <Pressable
+          <SSPressable
             key={cell.key}
-            accessibilityLabel={`${location.name} ${hourLabel(cell)} ${cell.hour < NOON ? 'am' : 'pm'}`}
+            accessibilityLabel={`${location.name} ${formatHourCellLabel(cell)}`}
             accessibilityRole="button"
             accessibilityState={{ selected: column === targetColumn }}
             onPress={() => onSelectColumn(column)}
@@ -173,10 +173,10 @@ function WorldClockLocationRow({
             ]}
           >
             <HourCellView cell={cell} />
-          </Pressable>
+          </SSPressable>
         ))}
-      </View>
-    </View>
+      </SSHStack>
+    </SSVStack>
   )
 }
 
@@ -241,9 +241,7 @@ const styles = StyleSheet.create({
     color: Colors.gray[450]
   },
   header: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 10
+    alignItems: 'center'
   },
   homeButton: {
     alignSelf: 'flex-start',
@@ -260,17 +258,14 @@ const styles = StyleSheet.create({
     color: Colors.white
   },
   place: {
-    flex: 1,
-    gap: 3
+    flex: 1
   },
   placeName: {
     color: Colors.white,
     flexShrink: 1
   },
   placeTitle: {
-    alignItems: 'baseline',
-    flexDirection: 'row',
-    gap: 6
+    alignItems: 'baseline'
   },
   removeButton: {
     alignSelf: 'flex-start',
@@ -279,12 +274,10 @@ const styles = StyleSheet.create({
   row: {
     borderBottomWidth: 1,
     borderColor: Colors.gray[875],
-    gap: 12,
     paddingHorizontal: 20,
     paddingVertical: 14
   },
   strip: {
-    flexDirection: 'row',
     gap: 3
   }
 })

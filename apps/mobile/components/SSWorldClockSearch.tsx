@@ -1,9 +1,12 @@
-import { Pressable, StyleSheet, TextInput, View } from 'react-native'
+import { StyleSheet } from 'react-native'
 
 import { SSIconSearch } from '@/components/icons'
+import SSPressable from '@/components/SSPressable'
 import SSText from '@/components/SSText'
+import SSTextInput from '@/components/SSTextInput'
+import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { Colors, Sizes, Typography } from '@/styles'
+import { Colors, Sizes } from '@/styles'
 import type { WorldClockLocation } from '@/utils/timeZones'
 
 type SSWorldClockSearchProps = {
@@ -22,38 +25,42 @@ function SSWorldClockSearch({
   onSelect
 }: SSWorldClockSearchProps) {
   return (
-    <View style={styles.container}>
-      <View style={styles.inputRow}>
-        <SSIconSearch height={SEARCH_ICON_SIZE} width={SEARCH_ICON_SIZE} />
-        <TextInput
+    <SSVStack gap="none" style={styles.container}>
+      <SSVStack gap="none" style={styles.inputRow}>
+        <SSTextInput
+          actionRight={
+            <SSIconSearch height={SEARCH_ICON_SIZE} width={SEARCH_ICON_SIZE} />
+          }
+          align="left"
           autoCapitalize="none"
-          autoCorrect={false}
           onChangeText={onChangeQuery}
           placeholder={t('converter.time.world.searchPlaceholder')}
-          placeholderTextColor={Colors.gray[500]}
           returnKeyType="search"
+          size="small"
           style={styles.input}
           value={query}
         />
-      </View>
+      </SSVStack>
       {results.map((location) => (
-        <Pressable
+        <SSPressable
           key={location.id}
           accessibilityRole="button"
           accessibilityLabel={t('converter.time.world.add', {
             name: location.name
           })}
           onPress={() => onSelect(location)}
-          style={({ pressed }) => [styles.result, pressed && styles.pressed]}
+          style={styles.result}
         >
-          <SSText size="sm">{location.name}</SSText>
-          <SSText size="xxs" numberOfLines={1} style={styles.resultMeta}>
-            {location.country ? `${location.country} · ` : ''}
-            {location.timeZone.replaceAll('_', ' ')}
-          </SSText>
-        </Pressable>
+          <SSVStack gap="xxs">
+            <SSText size="sm">{location.name}</SSText>
+            <SSText size="xxs" numberOfLines={1} style={styles.resultMeta}>
+              {location.country ? `${location.country} · ` : ''}
+              {location.timeZone.replaceAll('_', ' ')}
+            </SSText>
+          </SSVStack>
+        </SSPressable>
       ))}
-    </View>
+    </SSVStack>
   )
 }
 
@@ -63,25 +70,15 @@ const styles = StyleSheet.create({
     borderTopWidth: 1
   },
   input: {
-    color: Colors.white,
-    flex: 1,
-    fontFamily: Typography.geistRegular,
-    fontSize: Sizes.text.fontSize.sm,
-    paddingVertical: 12
+    fontSize: Sizes.text.fontSize.sm
   },
   inputRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 20
-  },
-  pressed: {
-    backgroundColor: Colors.gray[900]
+    paddingHorizontal: 20,
+    paddingVertical: 10
   },
   result: {
     borderColor: Colors.gray[875],
     borderTopWidth: 1,
-    gap: 2,
     paddingHorizontal: 20,
     paddingVertical: 10
   },

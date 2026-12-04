@@ -5,6 +5,7 @@ import {
 } from '@/constants/time'
 import { TIME_ZONE_CITIES } from '@/constants/timeZoneCities'
 import type { TimeZoneCity } from '@/constants/timeZoneCities'
+import { i18n, t } from '@/locales'
 
 export type WorldClockLocation = {
   id: string
@@ -37,7 +38,11 @@ const NIGHT_START_HOUR = 22
 const JANUARY = 0
 const JULY = 6
 const SEARCH_LIMIT = 6
-const LOCALE = 'en-US'
+// Parts are parsed with Number(), so they are read in a fixed numeric locale;
+// anything shown to the user follows the app's locale instead.
+const PARTS_LOCALE = 'en-US'
+const NOON = 12
+const MINUTE_DIGITS = 2
 
 type ZonedParts = {
   year: number
@@ -54,7 +59,7 @@ function getPartsFormatter(timeZone: string) {
   if (cached) {
     return cached
   }
-  const formatter = new Intl.DateTimeFormat(LOCALE, {
+  const formatter = new Intl.DateTimeFormat(PARTS_LOCALE, {
     day: 'numeric',
     hour: 'numeric',
     hour12: false,
@@ -102,23 +107,46 @@ export function getStandardOffsetMinutes(timeZone: string, date: Date) {
 }
 
 export function getZoneAbbreviation(timeZone: string, date: Date): string {
-  const parts = new Intl.DateTimeFormat(LOCALE, {
+  const parts = new Intl.DateTimeFormat(i18n.locale, {
     timeZone,
     timeZoneName: 'short'
   }).formatToParts(date)
   return parts.find((part) => part.type === 'timeZoneName')?.value ?? ''
 }
 
+export function getMeridiem(hour: number) {
+  return hour < NOON
+    ? t('converter.time.world.am')
+    : t('converter.time.world.pm')
+}
+
+export function formatHourCell(cell: HourCell) {
+  return {
+    hour: String(cell.hour % NOON || NOON),
+    meridiem: getMeridiem(cell.hour),
+    minutes:
+      cell.minute === 0
+        ? null
+        : String(cell.minute).padStart(MINUTE_DIGITS, '0')
+  }
+}
+
+// Spoken like the visible cell: "9 pm", or "9:30 pm" off the hour.
+export function formatHourCellLabel(cell: HourCell) {
+  const { hour, meridiem, minutes } = formatHourCell(cell)
+  return minutes ? `${hour}:${minutes} ${meridiem}` : `${hour} ${meridiem}`
+}
+
 export function formatClockTime(timeZone: string, date: Date) {
   const { hour, minute } = getZonedParts(timeZone, date)
   return {
-    meridiem: hour < 12 ? 'am' : 'pm',
-    time: `${hour % 12 || 12}:${String(minute).padStart(2, '0')}`
+    meridiem: getMeridiem(hour),
+    time: `${hour % NOON || NOON}:${String(minute).padStart(MINUTE_DIGITS, '0')}`
   }
 }
 
 export function formatClockDate(timeZone: string, date: Date) {
-  return new Intl.DateTimeFormat(LOCALE, {
+  return new Intl.DateTimeFormat(i18n.locale, {
     day: 'numeric',
     month: 'short',
     timeZone,
@@ -127,7 +155,7 @@ export function formatClockDate(timeZone: string, date: Date) {
 }
 
 function formatMonthShort(timeZone: string, date: Date) {
-  return new Intl.DateTimeFormat(LOCALE, { month: 'short', timeZone })
+  return new Intl.DateTimeFormat(i18n.locale, { month: 'short', timeZone })
     .format(date)
     .toUpperCase()
 }
@@ -185,7 +213,8 @@ export function buildHourCells(timeZone: string, columns: Date[]): HourCell[] {
 function isValidTimeZone(timeZone: string) {
   try {
     return Boolean(
-      new Intl.DateTimeFormat(LOCALE, { timeZone }).resolvedOptions().timeZone
+      new Intl.DateTimeFormat(PARTS_LOCALE, { timeZone }).resolvedOptions()
+        .timeZone
     )
   } catch {
     return false
