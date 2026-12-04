@@ -34,6 +34,7 @@ type ChatReactionRow = {
 
 type ChatConversationRow = {
   last_message_at: number
+  last_message_direction: string | null
   last_message_preview: string
   peer_pubkey: string
   session_id: string
@@ -87,6 +88,7 @@ const MESSAGE_CONVERSATIONS_SQL = `
          m.session_id,
          s.title,
          m.content AS last_message_preview,
+         m.direction AS last_message_direction,
          MAX(m.created_at) AS last_message_at,
          SUM(CASE WHEN m.read = 0 AND m.direction = 'in' THEN 1 ELSE 0 END)
            AS unread_count
@@ -102,7 +104,7 @@ const MESSAGE_CONVERSATIONS_SQL = `
 // A named session with no message yet, so it can be reopened from the list.
 const EMPTY_SESSIONS_SQL = `
   SELECT s.peer_pubkey, s.session_id, s.title, '' AS last_message_preview,
-         s.created_at AS last_message_at, 0 AS unread_count
+         NULL AS last_message_direction, s.created_at AS last_message_at, 0 AS unread_count
     FROM nostr_chat_sessions s
    WHERE s.identity_npub = ? AND s.archived = 0 AND s.session_id != ''
      AND NOT EXISTS (
@@ -119,6 +121,7 @@ const NIP04_CONVERSATIONS_SQL = `
          session_id,
          NULL AS title,
          content AS last_message_preview,
+         direction AS last_message_direction,
          MAX(created_at) AS last_message_at,
          SUM(CASE WHEN read = 0 AND direction = 'in' THEN 1 ELSE 0 END)
            AS unread_count
@@ -152,6 +155,9 @@ function listChatConversations(
 
   return rows._array.map((row) => ({
     lastMessageAt: row.last_message_at,
+    ...(row.last_message_direction === 'out'
+      ? { lastMessageFromMe: true }
+      : {}),
     lastMessagePreview: row.last_message_preview ?? '',
     peerPubkey: row.peer_pubkey,
     sessionId: row.session_id ?? '',
