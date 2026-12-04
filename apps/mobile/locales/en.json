@@ -3433,6 +3433,8 @@
     "path": "Path",
     "placeholder.label": "Enter label (saved automatically)",
     "placeholder.sats": "sats",
+    "share.amount": "Amount",
+    "share.payjoinEnabled": "Enabled",
     "stopNFC": "Stop NFC",
     "success.exportNFC": "Address exported via NFC",
     "payjoin.belowMinReceive": "Amount below %{count} sats — QR omits Payjoin (session stays ready).",
