@@ -35,6 +35,7 @@ const CARD_ICON_SIZE = 24
 
 const FEATURE_ICONS = {
   autocomplete: SSIconSearch,
+  branta: SSIconLock,
   decoded: SSIconScriptsP2pkh,
   devConsole: SSIconDev,
   historyChart: SSIconHistoryChart,

@@ -37,6 +37,46 @@ function allowLogosAlways() {
   setBrantaLogoSession('allow')
 }
 
+type SSBrantaLogoConsentModalProps = {
+  onAllowAlways: () => void
+  onAllowOnce: () => void
+  onDeny: () => void
+  visible: boolean
+}
+
+function SSBrantaLogoConsentModal({
+  onAllowAlways,
+  onAllowOnce,
+  onDeny,
+  visible
+}: SSBrantaLogoConsentModalProps) {
+  return (
+    <SSModal visible={visible} showLabel={false} onClose={onDeny}>
+      <SSVStack gap="md">
+        <SSText uppercase weight="medium">
+          {t('settings.branta.logoTitle')}
+        </SSText>
+        <SSText color="muted">{t('settings.branta.logoWarning')}</SSText>
+        <SSButton
+          label={t('settings.branta.logoCancel')}
+          variant="ghost"
+          onPress={onDeny}
+        />
+        <SSButton
+          label={t('settings.branta.logoFetch')}
+          variant="outline"
+          onPress={onAllowOnce}
+        />
+        <SSButton
+          label={t('settings.branta.logoFetchAlways')}
+          variant="outline"
+          onPress={onAllowAlways}
+        />
+      </SSVStack>
+    </SSModal>
+  )
+}
+
 function SSBrantaLogo({ style, uri }: SSBrantaLogoProps) {
   const ownerId = useId()
   const requestsBlocked = useSettingsStore(brantaRequestsBlocked)
@@ -69,29 +109,12 @@ function SSBrantaLogo({ style, uri }: SSBrantaLogoProps) {
   return (
     <View ref={waitForConsent} style={styles.promptAnchor}>
       {consent.ownerId === ownerId ? (
-        <SSModal visible showLabel={false} onClose={denyLogos}>
-          <SSVStack gap="md">
-            <SSText uppercase weight="medium">
-              {t('settings.branta.logoTitle')}
-            </SSText>
-            <SSText color="muted">{t('settings.branta.logoWarning')}</SSText>
-            <SSButton
-              label={t('settings.branta.logoCancel')}
-              variant="ghost"
-              onPress={denyLogos}
-            />
-            <SSButton
-              label={t('settings.branta.logoFetch')}
-              variant="outline"
-              onPress={allowLogosOnce}
-            />
-            <SSButton
-              label={t('settings.branta.logoFetchAlways')}
-              variant="outline"
-              onPress={allowLogosAlways}
-            />
-          </SSVStack>
-        </SSModal>
+        <SSBrantaLogoConsentModal
+          visible
+          onDeny={denyLogos}
+          onAllowOnce={allowLogosOnce}
+          onAllowAlways={allowLogosAlways}
+        />
       ) : null}
     </View>
   )
@@ -103,4 +126,5 @@ const styles = StyleSheet.create({
   }
 })
 
+export { SSBrantaLogoConsentModal }
 export default SSBrantaLogo

@@ -28,6 +28,9 @@ describe('design system locale keys', () => {
     expect(
       t(`settings.developer.designSystem.features.${feature}`)
     ).not.toMatch(/missing/i)
+    expect(
+      t(`settings.developer.designSystem.features.${feature}Description`)
+    ).not.toMatch(/missing/i)
   })
 
   it.each(ICON_GROUP_KEYS)('has a title for the %s icon group', (group) => {
@@ -48,7 +51,18 @@ describe('design system locale keys', () => {
     'sessionMenuDefault',
     'sessionMenuNamed',
     'nostrChatSignCards',
-    'nostrChatPsbtCards'
+    'nostrChatPsbtCards',
+    'brantaPayees',
+    'brantaPayeeFull',
+    'brantaPayeeNameOnly',
+    'brantaNotices',
+    'brantaNoticeTampered',
+    'brantaNoticeIncomplete',
+    'brantaNoticeUnavailable',
+    'brantaTransactionCard',
+    'brantaModals',
+    'brantaOpenLookupModal',
+    'brantaOpenLogoModal'
   ])('has a string for the %s preview key', (key) => {
     expect(
       t(`settings.developer.designSystem.features.${key}`, { count: 2 })
