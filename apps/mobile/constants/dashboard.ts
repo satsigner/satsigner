@@ -1,6 +1,27 @@
-export const DASHBOARD_WARNING_RGB = '230,115,65'
-export const DASHBOARD_WARNING_ACCENT = `rgb(${DASHBOARD_WARNING_RGB})`
-export const DASHBOARD_WARNING_HAIRLINE = `rgba(${DASHBOARD_WARNING_RGB},0.4)`
+import { Colors } from '@/styles'
+
+// Dashboards stay monochrome: attention reads as brighter and heavier text,
+// never as a hue.
+const {
+  100: DASHBOARD_TEXT_SECONDARY,
+  300: DASHBOARD_TEXT_MUTED,
+  400: DASHBOARD_UNIT_COLOR,
+  450: DASHBOARD_TEXT_FAINT
+} = Colors.gray
+
+export {
+  DASHBOARD_TEXT_FAINT,
+  DASHBOARD_TEXT_MUTED,
+  DASHBOARD_TEXT_SECONDARY,
+  DASHBOARD_UNIT_COLOR
+}
+export const DASHBOARD_TEXT_PRIMARY = Colors.white
+export const DASHBOARD_KICKER_COLOR = DASHBOARD_TEXT_MUTED
+export const DASHBOARD_KICKER_TRACKING = 1.6
+export const DASHBOARD_AMOUNT_TRACKING = -0.4
+
+export const DASHBOARD_ATTENTION_COLOR = Colors.white
+export const DASHBOARD_ATTENTION_HAIRLINE = 'rgba(255,255,255,0.32)'
 export const DASHBOARD_LIVE_DOT_COLOR = '#6CCB8B'
 
 export const DASHBOARD_HAIRLINE = 'rgba(255,255,255,0.06)'

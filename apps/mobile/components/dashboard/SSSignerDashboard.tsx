@@ -1,8 +1,14 @@
 import type { Href } from 'expo-router'
 import { Pressable, StyleSheet, View } from 'react-native'
 
+import SSDashboardAmount from '@/components/dashboard/SSDashboardAmount'
+import SSDashboardAmountSentence from '@/components/dashboard/SSDashboardAmountSentence'
 import SSDashboardCard from '@/components/dashboard/SSDashboardCard'
 import SSDashboardGrid from '@/components/dashboard/SSDashboardGrid'
+import SSDashboardKicker from '@/components/dashboard/SSDashboardKicker'
+import SSDashboardMeta from '@/components/dashboard/SSDashboardMeta'
+import SSDashboardStat from '@/components/dashboard/SSDashboardStat'
+import SSDashboardWidgetHeader from '@/components/dashboard/SSDashboardWidgetHeader'
 import {
   SSIconBitcoin,
   SSIconCalendar,
@@ -15,32 +21,37 @@ import {
 } from '@/components/icons'
 import SSText from '@/components/SSText'
 import {
+  DASHBOARD_ATTENTION_COLOR,
+  DASHBOARD_ATTENTION_HAIRLINE,
   DASHBOARD_CHIP_FILL,
   DASHBOARD_CHIP_RADIUS,
   DASHBOARD_HAIRLINE,
   DASHBOARD_HAIRLINE_STRONG,
   DASHBOARD_LIVE_DOT_COLOR,
-  DASHBOARD_WARNING_ACCENT,
-  DASHBOARD_WARNING_HAIRLINE
+  DASHBOARD_TEXT_FAINT,
+  DASHBOARD_TEXT_PRIMARY
 } from '@/constants/dashboard'
-import SSHStack from '@/layouts/SSHStack'
-import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
 import type { SignerDashboardData, SignerLayerKey } from '@/types/ui/dashboard'
 import {
+  AMOUNT_SLOT,
   buildSignerDashboardWidgets,
   countActiveSignerLayers,
   countSignerActionableAlerts,
-  formatFiatValue,
-  formatSatsCompact,
-  SIGNER_LAYER_ROUTES
+  plainAmount,
+  SIGNER_LAYER_ROUTES,
+  splitFiatAmount,
+  splitSatsAmount
 } from '@/utils/dashboardData'
 import type { SignerWidgetDescriptor } from '@/utils/dashboardData'
 import { planDashboardLayout } from '@/utils/dashboardLayout'
 
 const WIDGET_ICON_SIZE = 14
 const CHIP_ICON_SIZE = 12
+const LOCK_ICON_SIZE = 11
+const META_SEPARATOR = '  ·  '
+const CHIP_PRESSED_OPACITY = 0.7
 
 type SSSignerDashboardProps = {
   data: SignerDashboardData
@@ -75,6 +86,14 @@ function renderLayerIcon(layer: SignerLayerKey, size = WIDGET_ICON_SIZE) {
   return <SSIconNostr width={size} height={size} />
 }
 
+function StatusDot({ live }: { live: boolean }) {
+  return (
+    <View
+      style={[styles.statusDot, live ? styles.statusLive : styles.statusIdle]}
+    />
+  )
+}
+
 function SSSignerDashboard({
   data,
   layoutKey = 'signer-live',
@@ -84,6 +103,7 @@ function SSSignerDashboard({
   const bands = planDashboardLayout(widgets)
   const activeLayersCount = countActiveSignerLayers(data)
   const alertCount = countSignerActionableAlerts(data)
+  const sats = (amount: number) => splitSatsAmount(amount, data.privacyMode)
 
   function openRoute(route?: Href) {
     if (route && onNavigate) {
@@ -97,17 +117,17 @@ function SSSignerDashboard({
     if (widget.kind === 'onboarding') {
       return (
         <SSDashboardCard onPress={onPress} tone={widget.tone}>
-          <SSVStack gap="sm">
-            <SSText uppercase size="xxs" color="muted" style={styles.kicker}>
+          <View style={styles.stack}>
+            <SSDashboardKicker>
               {t('dashboard.signer.onboardingKicker')}
-            </SSText>
-            <SSText size="xl" weight="light">
+            </SSDashboardKicker>
+            <SSText size="2xl" weight="light" style={styles.title}>
               {t('dashboard.signer.onboardingTitle')}
             </SSText>
-            <SSText size="sm" color="muted">
+            <SSDashboardMeta>
               {t('dashboard.signer.onboardingDescription')}
-            </SSText>
-          </SSVStack>
+            </SSDashboardMeta>
+          </View>
         </SSDashboardCard>
       )
     }
@@ -150,80 +170,78 @@ function SSSignerDashboard({
           tone={widget.tone}
           style={styles.fillHeight}
         >
-          <SSVStack gap="sm" style={styles.spaceBetween}>
-            <SSVStack gap="xs">
-              <SSHStack justifyBetween style={styles.headerRow}>
-                <SSText
-                  uppercase
-                  size="xxs"
-                  color="muted"
-                  style={styles.kicker}
-                >
-                  {t('dashboard.signer.unifiedBalance')}
-                </SSText>
-                {data.network !== 'bitcoin' && (
-                  <View style={styles.networkBadge}>
-                    <SSText uppercase size="xxs" color="muted">
-                      {data.network}
-                    </SSText>
+          <View style={styles.spaceBetween}>
+            <View style={styles.stack}>
+              <SSDashboardWidgetHeader
+                label={t('dashboard.signer.unifiedBalance')}
+                trailing={
+                  data.network !== 'bitcoin' && (
+                    <View style={styles.networkBadge}>
+                      <SSDashboardMeta tone="faint">
+                        {data.network.toUpperCase()}
+                      </SSDashboardMeta>
+                    </View>
+                  )
+                }
+              />
+              <View style={styles.amountBlock}>
+                <SSDashboardAmount
+                  amount={sats(data.totalBalanceSats)}
+                  variant="hero"
+                />
+                <SSDashboardAmount
+                  amount={splitFiatAmount(
+                    data.totalBalanceSats,
+                    data.btcPrice,
+                    data.fiatCurrency,
+                    data.privacyMode
+                  )}
+                  variant="secondary"
+                />
+              </View>
+            </View>
+
+            {layerBreakdown.length > 1 && (
+              <View style={styles.ledger}>
+                {layerBreakdown.map((item) => (
+                  <View key={item.key} style={styles.ledgerRow}>
+                    <SSDashboardKicker>{item.label}</SSDashboardKicker>
+                    <SSDashboardAmount
+                      amount={sats(item.sats)}
+                      variant="compact"
+                    />
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {(data.watchOnlyBalanceSats > 0 ||
+              data.excludedPasswordProtectedCount > 0) && (
+              <View style={styles.footnotes}>
+                {data.watchOnlyBalanceSats > 0 && (
+                  <SSDashboardAmountSentence
+                    amount={sats(data.watchOnlyBalanceSats)}
+                    template={t('dashboard.signer.watchOnlyNote', {
+                      amount: AMOUNT_SLOT
+                    })}
+                  />
+                )}
+                {data.excludedPasswordProtectedCount > 0 && (
+                  <View style={styles.inlineRow}>
+                    <SSIconLock
+                      width={LOCK_ICON_SIZE}
+                      height={LOCK_ICON_SIZE}
+                    />
+                    <SSDashboardMeta tone="faint">
+                      {t('dashboard.signer.passwordProtectedExcluded', {
+                        count: data.excludedPasswordProtectedCount
+                      })}
+                    </SSDashboardMeta>
                   </View>
                 )}
-              </SSHStack>
-              <SSText
-                size={widget.size === 'hero' ? '2xl' : '3xl'}
-                weight="light"
-                numberOfLines={1}
-                adjustsFontSizeToFit
-              >
-                {formatSatsCompact(data.totalBalanceSats, data.privacyMode)}
-              </SSText>
-              <SSText size="sm" color="muted">
-                {formatFiatValue(
-                  data.totalBalanceSats,
-                  data.btcPrice,
-                  data.fiatCurrency,
-                  data.privacyMode
-                )}
-              </SSText>
-            </SSVStack>
-
-            <SSVStack gap="xs">
-              {data.watchOnlyBalanceSats > 0 && (
-                <SSText size="xs" color="muted">
-                  {t('dashboard.signer.watchOnlyNote', {
-                    amount: formatSatsCompact(
-                      data.watchOnlyBalanceSats,
-                      data.privacyMode
-                    )
-                  })}
-                </SSText>
-              )}
-              {data.excludedPasswordProtectedCount > 0 && (
-                <SSHStack gap="xs" style={styles.inlineRow}>
-                  <SSIconLock width={11} height={11} />
-                  <SSText size="xs" color="muted">
-                    {t('dashboard.signer.passwordProtectedExcluded', {
-                      count: data.excludedPasswordProtectedCount
-                    })}
-                  </SSText>
-                </SSHStack>
-              )}
-              {layerBreakdown.length > 1 && (
-                <View style={styles.pillWrap}>
-                  {layerBreakdown.map((item) => (
-                    <View key={item.key} style={styles.microPill}>
-                      <SSText size="xxs" color="muted" uppercase>
-                        {item.label}
-                      </SSText>
-                      <SSText size="xxs">
-                        {formatSatsCompact(item.sats, data.privacyMode)}
-                      </SSText>
-                    </View>
-                  ))}
-                </View>
-              )}
-            </SSVStack>
-          </SSVStack>
+              </View>
+            )}
+          </View>
         </SSDashboardCard>
       )
     }
@@ -231,14 +249,10 @@ function SSSignerDashboard({
     if (widget.kind === 'statLayers') {
       return (
         <SSDashboardCard tone={widget.tone} style={styles.fillHeight}>
-          <SSVStack gap="xs" style={styles.spaceBetween}>
-            <SSText size="2xl" weight="light">
-              {activeLayersCount}
-            </SSText>
-            <SSText uppercase size="xxs" color="muted" style={styles.kicker}>
-              {t('dashboard.signer.activeLayers')}
-            </SSText>
-          </SSVStack>
+          <SSDashboardStat
+            amount={plainAmount(activeLayersCount)}
+            label={t('dashboard.signer.activeLayers')}
+          />
         </SSDashboardCard>
       )
     }
@@ -250,20 +264,15 @@ function SSSignerDashboard({
           tone={widget.tone}
           style={styles.fillHeight}
         >
-          <SSVStack gap="xs" style={styles.spaceBetween}>
-            <SSText
-              size="2xl"
-              weight="light"
-              style={alertCount > 0 ? styles.warningText : undefined}
-            >
-              {alertCount}
-            </SSText>
-            <SSText uppercase size="xxs" color="muted" style={styles.kicker}>
-              {alertCount > 0
+          <SSDashboardStat
+            amount={plainAmount(alertCount)}
+            attention={alertCount > 0}
+            label={
+              alertCount > 0
                 ? t('dashboard.signer.attentionNeeded')
-                : t('dashboard.signer.allClear')}
-            </SSText>
-          </SSVStack>
+                : t('dashboard.signer.allClear')
+            }
+          />
         </SSDashboardCard>
       )
     }
@@ -271,61 +280,44 @@ function SSSignerDashboard({
     if (widget.kind === 'bitcoin') {
       return (
         <SSDashboardCard onPress={onPress} tone={widget.tone}>
-          <SSVStack gap="sm">
-            <SSHStack justifyBetween style={styles.headerRow}>
-              <SSHStack gap="xs" style={styles.inlineRow}>
-                {renderLayerIcon('bitcoin')}
-                <SSText
-                  uppercase
-                  size="xxs"
-                  color="muted"
-                  style={styles.kicker}
-                >
-                  {t('navigation.item.bitcoin')}
-                </SSText>
-              </SSHStack>
-              <SSText size="xxs" color="muted">
-                {t('dashboard.signer.accountsCount', {
-                  count: data.bitcoin.accountCount
-                })}
-              </SSText>
-            </SSHStack>
-            <SSText
-              size="xl"
-              weight="light"
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {formatSatsCompact(data.bitcoin.balanceSats, data.privacyMode)}
-            </SSText>
-            {data.bitcoin.topAccountName && (
-              <SSText size="xs" color="muted" numberOfLines={1}>
-                {data.bitcoin.topAccountName}
-              </SSText>
-            )}
-            <SSHStack gap="sm" style={styles.metaRow}>
-              <SSText size="xxs" color="muted">
-                {t('dashboard.signer.utxosCount', {
-                  count: data.bitcoin.utxoCount
-                })}
-              </SSText>
+          <View style={styles.stack}>
+            <SSDashboardWidgetHeader
+              icon={renderLayerIcon('bitcoin')}
+              label={t('navigation.item.bitcoin')}
+              trailing={t('dashboard.signer.accountsCount', {
+                count: data.bitcoin.accountCount
+              })}
+            />
+            <SSDashboardAmount amount={sats(data.bitcoin.balanceSats)} />
+            <View style={styles.details}>
+              {data.bitcoin.topAccountName && (
+                <SSDashboardMeta tone="secondary" numberOfLines={1}>
+                  {data.bitcoin.topAccountName}
+                </SSDashboardMeta>
+              )}
               {data.bitcoin.mempoolPendingSats > 0 && (
-                <SSText size="xxs" style={styles.warningText}>
-                  {t('dashboard.signer.mempoolPending', {
-                    amount: formatSatsCompact(
-                      data.bitcoin.mempoolPendingSats,
-                      data.privacyMode
-                    )
+                <SSDashboardAmountSentence
+                  attention
+                  amount={sats(data.bitcoin.mempoolPendingSats)}
+                  template={t('dashboard.signer.mempoolPending', {
+                    amount: AMOUNT_SLOT
                   })}
-                </SSText>
+                />
               )}
-              {data.bitcoin.syncingCount > 0 && (
-                <SSText size="xxs" color="muted">
-                  {t('dashboard.signer.syncing')}
-                </SSText>
-              )}
-            </SSHStack>
-          </SSVStack>
+              <SSDashboardMeta tone="faint">
+                {[
+                  t('dashboard.signer.utxosCount', {
+                    count: data.bitcoin.utxoCount
+                  }),
+                  data.bitcoin.syncingCount > 0
+                    ? t('dashboard.signer.syncing')
+                    : null
+                ]
+                  .filter((part) => part !== null)
+                  .join(META_SEPARATOR)}
+              </SSDashboardMeta>
+            </View>
+          </View>
         </SSDashboardCard>
       )
     }
@@ -333,54 +325,35 @@ function SSSignerDashboard({
     if (widget.kind === 'ark') {
       return (
         <SSDashboardCard onPress={onPress} tone={widget.tone}>
-          <SSVStack gap="sm">
-            <SSHStack justifyBetween style={styles.headerRow}>
-              <SSHStack gap="xs" style={styles.inlineRow}>
-                {renderLayerIcon('ark')}
-                <SSText
-                  uppercase
-                  size="xxs"
-                  color="muted"
-                  style={styles.kicker}
-                >
-                  {t('navigation.item.ark')}
-                </SSText>
-              </SSHStack>
-              <SSText size="xxs" color="muted">
-                {t('dashboard.signer.vtxosCount', {
-                  count: data.ark.vtxoCount
-                })}
-              </SSText>
-            </SSHStack>
-            <SSText
-              size="xl"
-              weight="light"
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {formatSatsCompact(data.ark.spendableSats, data.privacyMode)}
-            </SSText>
-            {data.ark.pendingSats > 0 && (
-              <SSText size="xs" color="muted">
-                {t('dashboard.signer.pendingAmount', {
-                  amount: formatSatsCompact(
-                    data.ark.pendingSats,
-                    data.privacyMode
-                  )
-                })}
-              </SSText>
-            )}
-            {data.ark.needsRefreshSats > 0 && (
-              <SSText size="xs" style={styles.warningText}>
-                {t('dashboard.signer.arkNeedsRefresh', {
-                  amount: formatSatsCompact(
-                    data.ark.needsRefreshSats,
-                    data.privacyMode
-                  )
-                })}
-              </SSText>
-            )}
-          </SSVStack>
+          <View style={styles.stack}>
+            <SSDashboardWidgetHeader
+              icon={renderLayerIcon('ark')}
+              label={t('navigation.item.ark')}
+              trailing={t('dashboard.signer.vtxosCount', {
+                count: data.ark.vtxoCount
+              })}
+            />
+            <SSDashboardAmount amount={sats(data.ark.spendableSats)} />
+            <View style={styles.details}>
+              {data.ark.pendingSats > 0 && (
+                <SSDashboardAmountSentence
+                  amount={sats(data.ark.pendingSats)}
+                  template={t('dashboard.signer.pendingAmount', {
+                    amount: AMOUNT_SLOT
+                  })}
+                />
+              )}
+              {data.ark.needsRefreshSats > 0 && (
+                <SSDashboardAmountSentence
+                  attention
+                  amount={sats(data.ark.needsRefreshSats)}
+                  template={t('dashboard.signer.arkNeedsRefresh', {
+                    amount: AMOUNT_SLOT
+                  })}
+                />
+              )}
+            </View>
+          </View>
         </SSDashboardCard>
       )
     }
@@ -388,40 +361,22 @@ function SSSignerDashboard({
     if (widget.kind === 'ecash') {
       return (
         <SSDashboardCard onPress={onPress} tone={widget.tone}>
-          <SSVStack gap="sm">
-            <SSHStack justifyBetween style={styles.headerRow}>
-              <SSHStack gap="xs" style={styles.inlineRow}>
-                {renderLayerIcon('ecash')}
-                <SSText
-                  uppercase
-                  size="xxs"
-                  color="muted"
-                  style={styles.kicker}
-                >
-                  {t('navigation.item.ecash')}
-                </SSText>
-              </SSHStack>
-              <SSText size="xxs" color="muted">
-                {t('dashboard.signer.mintsCount', {
-                  count: data.ecash.mintCount
-                })}
-              </SSText>
-            </SSHStack>
-            <SSText
-              size="xl"
-              weight="light"
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {formatSatsCompact(data.ecash.balanceSats, data.privacyMode)}
-            </SSText>
-            <SSText size="xs" color="muted">
+          <View style={styles.stack}>
+            <SSDashboardWidgetHeader
+              icon={renderLayerIcon('ecash')}
+              label={t('navigation.item.ecash')}
+              trailing={t('dashboard.signer.mintsCount', {
+                count: data.ecash.mintCount
+              })}
+            />
+            <SSDashboardAmount amount={sats(data.ecash.balanceSats)} />
+            <SSDashboardMeta>
               {t('dashboard.signer.mintsOnline', {
                 connected: data.ecash.connectedMints,
                 total: data.ecash.mintCount
               })}
-            </SSText>
-          </SSVStack>
+            </SSDashboardMeta>
+          </View>
         </SSDashboardCard>
       )
     }
@@ -429,96 +384,50 @@ function SSSignerDashboard({
     if (widget.kind === 'lightning') {
       return (
         <SSDashboardCard onPress={onPress} tone={widget.tone}>
-          <SSVStack gap="sm">
-            <SSHStack justifyBetween style={styles.headerRow}>
-              <SSHStack gap="xs" style={styles.inlineRow}>
-                {renderLayerIcon('lightning')}
-                <SSText
-                  uppercase
-                  size="xxs"
-                  color="muted"
-                  style={styles.kicker}
-                >
-                  {t('navigation.item.lightning')}
-                </SSText>
-              </SSHStack>
-              <View
-                style={[
-                  styles.statusDot,
-                  data.lightning.isConnected
-                    ? styles.statusDotLive
-                    : styles.statusDotMuted
-                ]}
-              />
-            </SSHStack>
-            <SSText
-              size="xl"
-              weight="light"
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {formatSatsCompact(data.lightning.balanceSats, data.privacyMode)}
-            </SSText>
-            <SSText size="xs" color="muted" numberOfLines={1}>
+          <View style={styles.stack}>
+            <SSDashboardWidgetHeader
+              icon={renderLayerIcon('lightning')}
+              label={t('navigation.item.lightning')}
+              trailing={<StatusDot live={data.lightning.isConnected} />}
+            />
+            <SSDashboardAmount amount={sats(data.lightning.balanceSats)} />
+            <SSDashboardMeta tone="secondary" numberOfLines={1}>
               {data.lightning.alias ??
                 t('dashboard.signer.channelsCount', {
                   count: data.lightning.channelCount
                 })}
-            </SSText>
-          </SSVStack>
+            </SSDashboardMeta>
+          </View>
         </SSDashboardCard>
       )
     }
 
     if (widget.kind === 'nostr') {
+      const hasPending = data.nostr.nip46PendingCount > 0
       return (
         <SSDashboardCard onPress={onPress} tone={widget.tone}>
-          <SSVStack gap="sm">
-            <SSHStack justifyBetween style={styles.headerRow}>
-              <SSHStack gap="xs" style={styles.inlineRow}>
-                {renderLayerIcon('nostr')}
-                <SSText
-                  uppercase
-                  size="xxs"
-                  color="muted"
-                  style={styles.kicker}
-                >
-                  {t('navigation.item.nostr')}
-                </SSText>
-              </SSHStack>
-              <View
-                style={[
-                  styles.statusDot,
-                  data.nostr.relayConnected
-                    ? styles.statusDotLive
-                    : styles.statusDotMuted
-                ]}
-              />
-            </SSHStack>
-            <SSText size="lg" weight="light" numberOfLines={1}>
+          <View style={styles.stack}>
+            <SSDashboardWidgetHeader
+              icon={renderLayerIcon('nostr')}
+              label={t('navigation.item.nostr')}
+              trailing={<StatusDot live={data.nostr.relayConnected} />}
+            />
+            <SSText size="xl" weight="light" numberOfLines={1}>
               {data.nostr.activeAlias ??
                 t('dashboard.signer.identitiesCount', {
                   count: data.nostr.identityCount
                 })}
             </SSText>
-            <SSText
-              size="xs"
-              color={data.nostr.nip46PendingCount > 0 ? undefined : 'muted'}
-              style={
-                data.nostr.nip46PendingCount > 0
-                  ? styles.warningText
-                  : undefined
-              }
-            >
-              {data.nostr.nip46PendingCount > 0
+            <SSDashboardMeta tone={hasPending ? 'attention' : 'muted'}>
+              {hasPending
                 ? t('dashboard.signer.nip46Pending', {
                     count: data.nostr.nip46PendingCount
                   })
                 : t('dashboard.signer.nip46Sessions', {
                     count: data.nostr.nip46SessionCount
                   })}
-            </SSText>
-          </SSVStack>
+            </SSDashboardMeta>
+          </View>
         </SSDashboardCard>
       )
     }
@@ -527,51 +436,56 @@ function SSSignerDashboard({
       const { summary } = data.agentSessions
       return (
         <SSDashboardCard onPress={onPress} tone={widget.tone}>
-          <SSVStack gap="sm">
-            <SSHStack justifyBetween style={styles.headerRow}>
-              <SSHStack gap="xs" style={styles.inlineRow}>
+          <View style={styles.stack}>
+            <SSDashboardWidgetHeader
+              icon={
                 <SSIconChatBubble
                   width={WIDGET_ICON_SIZE}
                   height={WIDGET_ICON_SIZE}
                 />
-                <SSText
-                  uppercase
-                  size="xxs"
-                  color="muted"
-                  style={styles.kicker}
-                >
-                  {t('dashboard.signer.agentSessionsTitle')}
-                </SSText>
-              </SSHStack>
-              {summary.pendingSignatures > 0 && (
-                <View style={styles.warningPill}>
-                  <SSText size="xxs" style={styles.warningText} uppercase>
-                    {t('dashboard.signer.pendingSignatures', {
-                      count: summary.pendingSignatures
-                    })}
-                  </SSText>
-                </View>
-              )}
-            </SSHStack>
+              }
+              label={t('dashboard.signer.agentSessionsTitle')}
+              trailing={
+                summary.pendingSignatures > 0 && (
+                  <View style={styles.attentionPill}>
+                    <SSText
+                      uppercase
+                      size="xxs"
+                      weight="medium"
+                      style={styles.attentionText}
+                    >
+                      {t('dashboard.signer.pendingSignatures', {
+                        count: summary.pendingSignatures
+                      })}
+                    </SSText>
+                  </View>
+                )
+              }
+            />
             <SSText size="lg" weight="light" numberOfLines={1}>
-              {summary.latestPeerName} · {summary.latestStatusLabel}
+              {summary.latestPeerName}
+              <SSText size="lg" weight="light" style={styles.faintText}>
+                {META_SEPARATOR}
+                {summary.latestStatusLabel}
+              </SSText>
             </SSText>
-            <SSHStack justifyBetween style={styles.headerRow}>
-              <SSText size="xs" color="muted">
+            <View style={styles.metaRow}>
+              <SSDashboardMeta tone="faint">
                 {t('dashboard.signer.activeSessionsMeta', {
                   active: summary.activeSessions,
                   working: summary.workingCount
                 })}
-              </SSText>
+              </SSDashboardMeta>
               {summary.lastReplyCostSats !== undefined && (
-                <SSText size="xs" color="muted">
-                  {t('dashboard.signer.lastReplyCost', {
-                    sats: summary.lastReplyCostSats
+                <SSDashboardAmountSentence
+                  amount={sats(summary.lastReplyCostSats)}
+                  template={t('dashboard.signer.lastReplyCost', {
+                    amount: AMOUNT_SLOT
                   })}
-                </SSText>
+                />
               )}
-            </SSHStack>
-          </SSVStack>
+            </View>
+          </View>
         </SSDashboardCard>
       )
     }
@@ -579,55 +493,42 @@ function SSSignerDashboard({
     if (widget.kind === 'calendar') {
       return (
         <SSDashboardCard onPress={onPress} tone={widget.tone}>
-          <SSVStack gap="sm">
-            <SSHStack justifyBetween style={styles.headerRow}>
-              <SSHStack gap="xs" style={styles.inlineRow}>
+          <View style={styles.stack}>
+            <SSDashboardWidgetHeader
+              icon={
                 <SSIconCalendar
                   width={WIDGET_ICON_SIZE}
                   height={WIDGET_ICON_SIZE}
                 />
-                <SSText
-                  uppercase
-                  size="xxs"
-                  color="muted"
-                  style={styles.kicker}
-                >
-                  {t('dashboard.signer.calendarTitle')}
-                </SSText>
-              </SSHStack>
-              <SSText size="xxs" color="muted">
-                {t('dashboard.signer.upcomingCount', {
-                  count: data.calendar.upcomingCount
-                })}
-              </SSText>
-            </SSHStack>
-            <SSVStack gap="xs">
+              }
+              label={t('dashboard.signer.calendarTitle')}
+              trailing={t('dashboard.signer.upcomingCount', {
+                count: data.calendar.upcomingCount
+              })}
+            />
+            <View style={styles.ledger}>
               {data.calendar.reminders.map((reminder) => (
-                <SSHStack
-                  key={reminder.id}
-                  justifyBetween
-                  style={styles.calendarRow}
-                >
-                  <View style={styles.calendarTimeBadge}>
-                    <SSText size="xxs" color="muted" uppercase>
-                      {reminder.dateLabel}
+                <View key={reminder.id} style={styles.calendarRow}>
+                  <View style={styles.calendarWhen}>
+                    <SSText size="md" type="mono" weight="light">
+                      {reminder.timeLabel}
                     </SSText>
-                    <SSText size="xs">{reminder.timeLabel}</SSText>
+                    <SSDashboardKicker>{reminder.dateLabel}</SSDashboardKicker>
                   </View>
-                  <SSVStack gap="none" style={styles.calendarBody}>
+                  <View style={styles.calendarBody}>
                     <SSText size="sm" numberOfLines={1}>
                       {reminder.title}
                     </SSText>
                     {reminder.invited && (
-                      <SSText size="xxs" color="muted">
+                      <SSDashboardMeta tone="faint">
                         {t('dashboard.signer.calendarInvited')}
-                      </SSText>
+                      </SSDashboardMeta>
                     )}
-                  </SSVStack>
-                </SSHStack>
+                  </View>
+                </View>
               ))}
-            </SSVStack>
-          </SSVStack>
+            </View>
+          </View>
         </SSDashboardCard>
       )
     }
@@ -635,31 +536,31 @@ function SSSignerDashboard({
     if (widget.kind === 'branta') {
       return (
         <SSDashboardCard onPress={onPress} tone={widget.tone}>
-          <SSVStack gap="xs">
-            <SSText uppercase size="xxs" color="muted" style={styles.kicker}>
-              {t('dashboard.signer.brantaTitle')}
-            </SSText>
-            <SSText size="md" weight="light" uppercase>
+          <View style={styles.stack}>
+            <SSDashboardWidgetHeader
+              label={t('dashboard.signer.brantaTitle')}
+            />
+            <SSText size="xl" weight="light" style={styles.capitalize}>
               {data.branta.mode}
             </SSText>
-            <SSText size="xs" color="muted">
+            <SSDashboardMeta>
               {data.branta.verifiedCount > 0
                 ? t('dashboard.signer.brantaVerified', {
                     count: data.branta.verifiedCount
                   })
                 : t('dashboard.signer.brantaReady')}
-            </SSText>
-          </SSVStack>
+            </SSDashboardMeta>
+          </View>
         </SSDashboardCard>
       )
     }
 
     return (
       <SSDashboardCard tone={widget.tone}>
-        <SSVStack gap="sm">
-          <SSText uppercase size="xxs" color="muted" style={styles.kicker}>
-            {t('dashboard.signer.exploreLayers')}
-          </SSText>
+        <View style={styles.stack}>
+          <SSDashboardWidgetHeader
+            label={t('dashboard.signer.exploreLayers')}
+          />
           <View style={styles.pillWrap}>
             {data.uncreatedLayers.map((layer) => (
               <Pressable
@@ -671,13 +572,16 @@ function SSSignerDashboard({
                 ]}
               >
                 {renderLayerIcon(layer, CHIP_ICON_SIZE)}
-                <SSText size="xs" uppercase>
-                  + {getLayerLabel(layer)}
+                <SSText size="xs" uppercase style={styles.chipLabel}>
+                  {getLayerLabel(layer)}
+                </SSText>
+                <SSText size="xs" style={styles.faintText}>
+                  +
                 </SSText>
               </Pressable>
             ))}
           </View>
-        </SSVStack>
+        </View>
       </SSDashboardCard>
     )
   }
@@ -692,36 +596,62 @@ function SSSignerDashboard({
 }
 
 const styles = StyleSheet.create({
+  amountBlock: {
+    gap: 4
+  },
+  attentionPill: {
+    borderColor: DASHBOARD_ATTENTION_HAIRLINE,
+    borderRadius: DASHBOARD_CHIP_RADIUS,
+    borderWidth: 1,
+    paddingHorizontal: 6,
+    paddingVertical: 2
+  },
+  attentionText: {
+    color: DASHBOARD_ATTENTION_COLOR,
+    letterSpacing: 0.6
+  },
   calendarBody: {
-    flex: 1
+    flex: 1,
+    gap: 2
   },
   calendarRow: {
     alignItems: 'center',
-    backgroundColor: DASHBOARD_CHIP_FILL,
-    borderColor: DASHBOARD_HAIRLINE,
-    borderRadius: DASHBOARD_CHIP_RADIUS,
-    borderWidth: 1,
-    gap: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 8
+    borderTopColor: DASHBOARD_HAIRLINE,
+    borderTopWidth: 1,
+    flexDirection: 'row',
+    gap: 14,
+    paddingTop: 10
   },
-  calendarTimeBadge: {
-    minWidth: 66
+  calendarWhen: {
+    gap: 2,
+    minWidth: 64
+  },
+  capitalize: {
+    textTransform: 'capitalize'
+  },
+  chipLabel: {
+    color: DASHBOARD_TEXT_PRIMARY,
+    letterSpacing: 0.8
   },
   chipPressed: {
-    opacity: 0.7
+    opacity: CHIP_PRESSED_OPACITY
+  },
+  details: {
+    gap: 4
+  },
+  faintText: {
+    color: DASHBOARD_TEXT_FAINT
   },
   fillHeight: {
     flex: 1
   },
-  headerRow: {
-    alignItems: 'center'
+  footnotes: {
+    gap: 4
   },
   inlineRow: {
-    alignItems: 'center'
-  },
-  kicker: {
-    letterSpacing: 1
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 6
   },
   layerChip: {
     alignItems: 'center',
@@ -732,21 +662,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 6,
     paddingHorizontal: 10,
-    paddingVertical: 6
+    paddingVertical: 7
+  },
+  ledger: {
+    gap: 10
+  },
+  ledgerRow: {
+    alignItems: 'baseline',
+    borderTopColor: DASHBOARD_HAIRLINE,
+    borderTopWidth: 1,
+    flexDirection: 'row',
+    gap: 8,
+    justifyContent: 'space-between',
+    paddingTop: 8
   },
   metaRow: {
-    alignItems: 'center',
-    flexWrap: 'wrap'
-  },
-  microPill: {
-    backgroundColor: DASHBOARD_CHIP_FILL,
-    borderColor: DASHBOARD_HAIRLINE,
-    borderRadius: DASHBOARD_CHIP_RADIUS,
-    borderWidth: 1,
+    alignItems: 'baseline',
     flexDirection: 'row',
-    gap: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4
+    flexWrap: 'wrap',
+    gap: 8,
+    justifyContent: 'space-between'
   },
   networkBadge: {
     borderColor: DASHBOARD_HAIRLINE_STRONG,
@@ -762,28 +697,26 @@ const styles = StyleSheet.create({
   },
   spaceBetween: {
     flex: 1,
+    gap: 18,
     justifyContent: 'space-between'
+  },
+  stack: {
+    gap: 12
   },
   statusDot: {
     borderRadius: 4,
     height: 7,
     width: 7
   },
-  statusDotLive: {
+  statusIdle: {
+    borderColor: Colors.gray[500],
+    borderWidth: 1
+  },
+  statusLive: {
     backgroundColor: DASHBOARD_LIVE_DOT_COLOR
   },
-  statusDotMuted: {
-    backgroundColor: Colors.gray[600]
-  },
-  warningPill: {
-    borderColor: DASHBOARD_WARNING_HAIRLINE,
-    borderRadius: DASHBOARD_CHIP_RADIUS,
-    borderWidth: 1,
-    paddingHorizontal: 6,
-    paddingVertical: 2
-  },
-  warningText: {
-    color: DASHBOARD_WARNING_ACCENT
+  title: {
+    color: DASHBOARD_TEXT_PRIMARY
   }
 })
 

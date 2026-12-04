@@ -4,9 +4,15 @@ import {
   buildSignerDashboardWidgets,
   computeDifficultySnapshot,
   computeHalvingSnapshot,
+  AMOUNT_SLOT,
+  formatBtcPrice,
   formatFiatValue,
   formatSatsCompact,
-  PRIVACY_MASK
+  PRIVACY_MASK,
+  splitAroundAmountSlot,
+  splitBtcPrice,
+  splitFiatAmount,
+  splitSatsAmount
 } from '@/utils/dashboardData'
 import {
   CONVERTER_DESIGN_SCENARIOS,
@@ -25,6 +31,48 @@ describe('dashboardData', () => {
   it('formats sats and BTC cleanly', () => {
     expect(formatSatsCompact(42_500)).toBe('42,500 sats')
     expect(formatSatsCompact(150_000_000)).toBe('1.5000 BTC')
+  })
+
+  it('splits amounts into a value and a unit so the unit can be muted', () => {
+    expect(splitSatsAmount(42_500)).toStrictEqual({
+      unit: 'sats',
+      value: '42,500'
+    })
+    expect(splitSatsAmount(150_000_000)).toStrictEqual({
+      unit: 'BTC',
+      value: '1.5000'
+    })
+    expect(splitFiatAmount(100_000, 95_000, 'USD')).toStrictEqual({
+      unit: 'USD',
+      value: '95.00'
+    })
+    expect(splitBtcPrice(95_000.4, 'EUR')).toStrictEqual({
+      unit: 'EUR',
+      value: '95,000'
+    })
+  })
+
+  it('hides the unit while masked and when there is no price', () => {
+    expect(splitSatsAmount(150_000_000, true)).toStrictEqual({
+      unit: '',
+      value: PRIVACY_MASK
+    })
+    expect(splitFiatAmount(100_000, 0, 'USD')).toStrictEqual({
+      unit: '',
+      value: '—'
+    })
+    expect(formatBtcPrice(0, 'USD')).toBe('—')
+  })
+
+  it('splits a translated sentence around the amount slot', () => {
+    expect(splitAroundAmountSlot(`${AMOUNT_SLOT} pending`)).toStrictEqual({
+      after: ' pending',
+      before: ''
+    })
+    expect(splitAroundAmountSlot('Includes nothing')).toStrictEqual({
+      after: '',
+      before: 'Includes nothing'
+    })
   })
 
   it('computes halving and difficulty progress from block height', () => {

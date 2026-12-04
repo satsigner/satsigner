@@ -76,15 +76,71 @@ export const SIGNER_LAYER_ROUTES: Record<SignerLayerKey, Href> = {
   nostr: '/signer/nostr'
 }
 
-export function formatSatsCompact(sats: number, privacyMode = false): string {
+export type SplitAmount = {
+  value: string
+  unit: string
+}
+
+export const EMPTY_VALUE = '—'
+// Marks where an amount node goes inside a translated sentence.
+export const AMOUNT_SLOT = '\u0000'
+
+// The unit stays hidden while masked: BTC versus sats would reveal magnitude.
+export function splitSatsAmount(
+  sats: number,
+  privacyMode = false
+): SplitAmount {
   if (privacyMode) {
-    return PRIVACY_MASK
+    return { unit: '', value: PRIVACY_MASK }
   }
-  const abs = Math.abs(sats)
-  if (abs >= SATS_PER_BITCOIN) {
-    return `${(sats / SATS_PER_BITCOIN).toFixed(4)} BTC`
+  if (Math.abs(sats) >= SATS_PER_BITCOIN) {
+    return { unit: 'BTC', value: (sats / SATS_PER_BITCOIN).toFixed(4) }
   }
-  return `${Math.round(sats).toLocaleString('en-US')} sats`
+  return { unit: 'sats', value: Math.round(sats).toLocaleString('en-US') }
+}
+
+export function splitFiatAmount(
+  sats: number,
+  btcPrice: number,
+  currency: string,
+  privacyMode = false
+): SplitAmount {
+  if (privacyMode) {
+    return { unit: '', value: PRIVACY_MASK }
+  }
+  if (btcPrice <= 0) {
+    return { unit: '', value: EMPTY_VALUE }
+  }
+  const fiat = (sats / SATS_PER_BITCOIN) * btcPrice
+  return {
+    unit: currency,
+    value: fiat.toLocaleString('en-US', {
+      maximumFractionDigits: 2,
+      minimumFractionDigits: 2
+    })
+  }
+}
+
+export function splitBtcPrice(price: number, currency: string): SplitAmount {
+  if (price <= 0) {
+    return { unit: '', value: EMPTY_VALUE }
+  }
+  return { unit: currency, value: Math.round(price).toLocaleString('en-US') }
+}
+
+export function plainAmount(value: string | number, unit = ''): SplitAmount {
+  return {
+    unit,
+    value: typeof value === 'number' ? value.toLocaleString('en-US') : value
+  }
+}
+
+function joinAmount({ value, unit }: SplitAmount) {
+  return unit ? `${value} ${unit}` : value
+}
+
+export function formatSatsCompact(sats: number, privacyMode = false): string {
+  return joinAmount(splitSatsAmount(sats, privacyMode))
 }
 
 export function formatFiatValue(
@@ -93,24 +149,22 @@ export function formatFiatValue(
   currency: string,
   privacyMode = false
 ): string {
-  if (privacyMode) {
-    return PRIVACY_MASK
-  }
-  if (btcPrice <= 0) {
-    return '—'
-  }
-  const fiat = (sats / SATS_PER_BITCOIN) * btcPrice
-  return `${fiat.toLocaleString('en-US', {
-    maximumFractionDigits: 2,
-    minimumFractionDigits: 2
-  })} ${currency}`
+  return joinAmount(splitFiatAmount(sats, btcPrice, currency, privacyMode))
 }
 
 export function formatBtcPrice(price: number, currency: string): string {
-  if (price <= 0) {
-    return '—'
+  return joinAmount(splitBtcPrice(price, currency))
+}
+
+export function splitAroundAmountSlot(text: string) {
+  const index = text.indexOf(AMOUNT_SLOT)
+  if (index === -1) {
+    return { after: '', before: text }
   }
-  return `${Math.round(price).toLocaleString('en-US')} ${currency}`
+  return {
+    after: text.slice(index + AMOUNT_SLOT.length),
+    before: text.slice(0, index)
+  }
 }
 
 export function computeHalvingSnapshot(blockHeight: number | null) {

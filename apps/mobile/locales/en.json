@@ -40,7 +40,7 @@
     "signer.channelsCount": "%{count} channels",
     "signer.exploreLayers": "Add or explore layers",
     "signer.identitiesCount": "%{count} identities",
-    "signer.lastReplyCost": "Last reply: %{sats} sats",
+    "signer.lastReplyCost": "Last reply: %{amount}",
     "signer.mempoolPending": "+%{amount} pending",
     "signer.mintsCount": "%{count} mints",
     "signer.mintsOnline": "%{connected}/%{total} mints online",

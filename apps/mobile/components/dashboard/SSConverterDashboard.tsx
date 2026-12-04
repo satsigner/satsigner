@@ -1,8 +1,13 @@
 import type { Href } from 'expo-router'
 import { StyleSheet, View } from 'react-native'
 
+import SSDashboardAmount from '@/components/dashboard/SSDashboardAmount'
 import SSDashboardCard from '@/components/dashboard/SSDashboardCard'
 import SSDashboardGrid from '@/components/dashboard/SSDashboardGrid'
+import SSDashboardKicker from '@/components/dashboard/SSDashboardKicker'
+import SSDashboardMeta from '@/components/dashboard/SSDashboardMeta'
+import SSDashboardStat from '@/components/dashboard/SSDashboardStat'
+import SSDashboardWidgetHeader from '@/components/dashboard/SSDashboardWidgetHeader'
 import { SSIconCurrency, SSIconLightning, SSIconTime } from '@/components/icons'
 import SSText from '@/components/SSText'
 import {
@@ -10,14 +15,14 @@ import {
   DASHBOARD_CHIP_RADIUS,
   DASHBOARD_HAIRLINE
 } from '@/constants/dashboard'
-import SSHStack from '@/layouts/SSHStack'
-import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import type { ConverterDashboardData } from '@/types/ui/dashboard'
 import {
   buildConverterDashboardWidgets,
-  formatBtcPrice,
-  formatFiatValue
+  EMPTY_VALUE,
+  plainAmount,
+  splitBtcPrice,
+  splitFiatAmount
 } from '@/utils/dashboardData'
 import type { ConverterWidgetDescriptor } from '@/utils/dashboardData'
 import { planDashboardLayout } from '@/utils/dashboardLayout'
@@ -47,6 +52,8 @@ function SSConverterDashboard({
 
   function renderWidget(widget: ConverterWidgetDescriptor) {
     const onPress = widget.route ? () => openRoute(widget.route) : undefined
+    const fiat = (sats: number) =>
+      splitFiatAmount(sats, data.btcPrice, data.fiatCurrency)
 
     if (widget.kind === 'btcPrice') {
       return (
@@ -55,32 +62,30 @@ function SSConverterDashboard({
           tone={widget.tone}
           style={styles.fillHeight}
         >
-          <SSVStack gap="sm" style={styles.spaceBetween}>
-            <SSHStack gap="xs" style={styles.inlineRow}>
-              <SSIconCurrency
-                width={WIDGET_ICON_SIZE}
-                height={WIDGET_ICON_SIZE}
-              />
-              <SSText uppercase size="xxs" color="muted" style={styles.kicker}>
-                {t('dashboard.converter.btcRate', {
+          <View style={styles.spaceBetween}>
+            <View style={styles.stack}>
+              <SSDashboardWidgetHeader
+                icon={
+                  <SSIconCurrency
+                    width={WIDGET_ICON_SIZE}
+                    height={WIDGET_ICON_SIZE}
+                  />
+                }
+                label={t('dashboard.converter.btcRate', {
                   currency: data.fiatCurrency
                 })}
-              </SSText>
-            </SSHStack>
-            <SSText
-              size="2xl"
-              weight="light"
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {formatBtcPrice(data.btcPrice, data.fiatCurrency)}
-            </SSText>
-            <SSText size="xs" color="muted">
+              />
+              <SSDashboardAmount
+                amount={splitBtcPrice(data.btcPrice, data.fiatCurrency)}
+                variant="hero"
+              />
+            </View>
+            <SSDashboardMeta tone="faint">
               {data.btcPrice > 0
                 ? t('dashboard.converter.tapToConvert')
                 : t('dashboard.converter.priceFetchOff')}
-            </SSText>
-          </SSVStack>
+            </SSDashboardMeta>
+          </View>
         </SSDashboardCard>
       )
     }
@@ -92,23 +97,16 @@ function SSConverterDashboard({
           tone={widget.tone}
           style={styles.fillHeight}
         >
-          <SSVStack gap="xs" style={styles.spaceBetween}>
-            <SSText
-              size="xl"
-              weight="light"
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {data.satsPerFiatUnit > 0
-                ? data.satsPerFiatUnit.toLocaleString('en-US')
-                : '—'}
-            </SSText>
-            <SSText uppercase size="xxs" color="muted" style={styles.kicker}>
-              {t('dashboard.converter.satsPerFiat', {
-                currency: data.fiatCurrency
-              })}
-            </SSText>
-          </SSVStack>
+          <SSDashboardStat
+            amount={
+              data.satsPerFiatUnit > 0
+                ? plainAmount(data.satsPerFiatUnit, t('bitcoin.sats'))
+                : plainAmount(EMPTY_VALUE)
+            }
+            label={t('dashboard.converter.satsPerFiat', {
+              currency: data.fiatCurrency
+            })}
+          />
         </SSDashboardCard>
       )
     }
@@ -120,23 +118,10 @@ function SSConverterDashboard({
           tone={widget.tone}
           style={styles.fillHeight}
         >
-          <SSVStack gap="xs" style={styles.spaceBetween}>
-            <SSText
-              size="lg"
-              weight="light"
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {formatFiatValue(
-                ONE_HUNDRED_K_SATS,
-                data.btcPrice,
-                data.fiatCurrency
-              )}
-            </SSText>
-            <SSText uppercase size="xxs" color="muted" style={styles.kicker}>
-              {t('dashboard.converter.oneHundredKSats')}
-            </SSText>
-          </SSVStack>
+          <SSDashboardStat
+            amount={fiat(ONE_HUNDRED_K_SATS)}
+            label={t('dashboard.converter.oneHundredKSats')}
+          />
         </SSDashboardCard>
       )
     }
@@ -144,27 +129,22 @@ function SSConverterDashboard({
     if (widget.kind === 'quickPresets') {
       return (
         <SSDashboardCard onPress={onPress} tone={widget.tone}>
-          <SSVStack gap="sm">
-            <SSText uppercase size="xxs" color="muted" style={styles.kicker}>
-              {t('dashboard.converter.quickReference')}
-            </SSText>
+          <View style={styles.stack}>
+            <SSDashboardWidgetHeader
+              label={t('dashboard.converter.quickReference')}
+            />
             <View style={styles.presetGrid}>
               {data.quickPresets.map((preset) => (
                 <View key={preset.label} style={styles.presetCell}>
-                  <SSText size="xxs" color="muted" uppercase>
-                    {preset.label}
-                  </SSText>
-                  <SSText size="xs" numberOfLines={1}>
-                    {formatFiatValue(
-                      preset.sats,
-                      data.btcPrice,
-                      data.fiatCurrency
-                    )}
-                  </SSText>
+                  <SSDashboardKicker>{preset.label}</SSDashboardKicker>
+                  <SSDashboardAmount
+                    amount={fiat(preset.sats)}
+                    variant="secondary"
+                  />
                 </View>
               ))}
             </View>
-          </SSVStack>
+          </View>
         </SSDashboardCard>
       )
     }
@@ -172,59 +152,60 @@ function SSConverterDashboard({
     if (widget.kind === 'energy') {
       return (
         <SSDashboardCard onPress={onPress} tone={widget.tone}>
-          <SSVStack gap="xs">
-            <SSHStack gap="xs" style={styles.inlineRow}>
-              <SSIconLightning
-                width={WIDGET_ICON_SIZE}
-                height={WIDGET_ICON_SIZE}
-              />
-              <SSText uppercase size="xxs" color="muted" style={styles.kicker}>
-                {t('navigation.item.energy')}
-              </SSText>
-            </SSHStack>
-            <SSText size="md" weight="light" numberOfLines={1}>
+          <View style={styles.stack}>
+            <SSDashboardWidgetHeader
+              icon={
+                <SSIconLightning
+                  width={WIDGET_ICON_SIZE}
+                  height={WIDGET_ICON_SIZE}
+                />
+              }
+              label={t('navigation.item.energy')}
+            />
+            <SSText size="lg" weight="light" numberOfLines={1}>
               {data.energy.configured
                 ? data.energy.opReturnContent ||
                   t('dashboard.converter.energyConfigured')
                 : t('dashboard.converter.energyNotConfigured')}
             </SSText>
-            <SSText size="xs" color="muted" numberOfLines={1}>
-              {data.energy.configured
-                ? data.energy.rpcUrl || data.energy.miningAddress
-                : t('dashboard.converter.energyHint')}
-            </SSText>
-          </SSVStack>
+            {data.energy.configured ? (
+              <SSDashboardMeta mono tone="faint" numberOfLines={1}>
+                {data.energy.rpcUrl || data.energy.miningAddress}
+              </SSDashboardMeta>
+            ) : (
+              <SSDashboardMeta numberOfLines={1}>
+                {t('dashboard.converter.energyHint')}
+              </SSDashboardMeta>
+            )}
+          </View>
         </SSDashboardCard>
       )
     }
 
     return (
       <SSDashboardCard onPress={onPress} tone={widget.tone}>
-        <SSVStack gap="xs">
-          <SSHStack gap="xs" style={styles.inlineRow}>
-            <SSIconTime width={WIDGET_ICON_SIZE} height={WIDGET_ICON_SIZE} />
-            <SSText uppercase size="xxs" color="muted" style={styles.kicker}>
-              {t('navigation.item.time')}
+        <View style={styles.stack}>
+          <SSDashboardWidgetHeader
+            icon={
+              <SSIconTime width={WIDGET_ICON_SIZE} height={WIDGET_ICON_SIZE} />
+            }
+            label={t('navigation.item.time')}
+          />
+          {data.blockHeight !== null ? (
+            <SSDashboardAmount amount={plainAmount(data.blockHeight)} />
+          ) : (
+            <SSText size="xl" weight="light">
+              {t('dashboard.converter.timeSoon')}
             </SSText>
-          </SSHStack>
-          <SSText
-            size="xl"
-            weight="light"
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          >
-            {data.blockHeight !== null
-              ? `#${data.blockHeight.toLocaleString('en-US')}`
-              : t('dashboard.converter.timeSoon')}
-          </SSText>
-          <SSText size="xs" color="muted" numberOfLines={1}>
+          )}
+          <SSDashboardMeta numberOfLines={1}>
             {data.halvingRemainingBlocks !== null
               ? t('dashboard.converter.blocksToHalving', {
                   blocks: data.halvingRemainingBlocks.toLocaleString('en-US')
                 })
               : t('dashboard.converter.blockClockLabel')}
-          </SSText>
-        </SSVStack>
+          </SSDashboardMeta>
+        </View>
       </SSDashboardCard>
     )
   }
@@ -242,12 +223,6 @@ const styles = StyleSheet.create({
   fillHeight: {
     flex: 1
   },
-  inlineRow: {
-    alignItems: 'center'
-  },
-  kicker: {
-    letterSpacing: 1
-  },
   presetCell: {
     backgroundColor: DASHBOARD_CHIP_FILL,
     borderColor: DASHBOARD_HAIRLINE,
@@ -255,9 +230,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     flexBasis: '48%',
     flexGrow: 1,
-    gap: 2,
+    gap: 6,
     paddingHorizontal: 10,
-    paddingVertical: 8
+    paddingVertical: 9
   },
   presetGrid: {
     flexDirection: 'row',
@@ -266,7 +241,11 @@ const styles = StyleSheet.create({
   },
   spaceBetween: {
     flex: 1,
+    gap: 18,
     justifyContent: 'space-between'
+  },
+  stack: {
+    gap: 12
   }
 })
 

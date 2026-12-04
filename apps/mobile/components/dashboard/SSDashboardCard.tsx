@@ -3,7 +3,6 @@ import type { ReactNode } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import type { StyleProp, ViewProps, ViewStyle } from 'react-native'
 
-import { DASHBOARD_WARNING_RGB } from '@/constants/dashboard'
 import { Colors, Sizes } from '@/styles'
 import type { DashboardWidgetTone } from '@/types/ui/dashboard'
 
@@ -17,13 +16,10 @@ type SSDashboardCardProps = {
 
 type ToneLight = {
   background: [string, string]
-  edgeRgb: string
   intensity: number
 }
 
 const DECORATION_POINTER_EVENTS: ViewProps['pointerEvents'] = 'none'
-
-const WHITE_RGB = '255,255,255'
 
 // Same key light as the elevated SSButton: it sits above the top-left corner,
 // so the top edge peaks left of centre, the left edge outshines the right and
@@ -43,23 +39,19 @@ const PRESSED_OPACITY = 0.6
 const TONE_LIGHTS: Record<DashboardWidgetTone, ToneLight> = {
   accent: {
     background: [Colors.gray[875], Colors.gray[900]],
-    edgeRgb: WHITE_RGB,
     intensity: 1.35
   },
   default: {
     background: [Colors.gray[890], Colors.gray[930]],
-    edgeRgb: WHITE_RGB,
     intensity: 1
   },
   elevated: {
     background: [Colors.gray[880], Colors.gray[920]],
-    edgeRgb: WHITE_RGB,
     intensity: 1.2
   },
   warning: {
-    background: ['#1A1311', Colors.gray[930]],
-    edgeRgb: DASHBOARD_WARNING_RGB,
-    intensity: 1.6
+    background: [Colors.gray[860], Colors.gray[900]],
+    intensity: 1.9
   }
 }
 
@@ -69,8 +61,8 @@ const GRADIENT_HORIZONTAL_START = { x: 0, y: 0 }
 const GRADIENT_HORIZONTAL_END = { x: 1, y: 0 }
 const BACKGROUND_END = { x: 0.6, y: 1 }
 
-function edgeColor(rgb: string, alpha: number) {
-  return `rgba(${rgb},${Math.min(alpha, 1).toFixed(3)})`
+function whiteAlpha(alpha: number) {
+  return `rgba(255,255,255,${Math.min(alpha, 1).toFixed(3)})`
 }
 
 function SSDashboardCard({
@@ -80,8 +72,8 @@ function SSDashboardCard({
   tone = 'default',
   accessibilityLabel
 }: SSDashboardCardProps) {
-  const { background, edgeRgb, intensity } = TONE_LIGHTS[tone]
-  const light = (alpha: number) => edgeColor(edgeRgb, alpha * intensity)
+  const { background, intensity } = TONE_LIGHTS[tone]
+  const light = (alpha: number) => whiteAlpha(alpha * intensity)
 
   const content = (
     <View style={[styles.card, style]}>
@@ -94,7 +86,7 @@ function SSDashboardCard({
       />
       <LinearGradient
         pointerEvents={DECORATION_POINTER_EVENTS}
-        colors={[light(INNER_WASH_PEAK), edgeColor(edgeRgb, 0)]}
+        colors={[light(INNER_WASH_PEAK), whiteAlpha(0)]}
         start={GRADIENT_VERTICAL_START}
         end={GRADIENT_VERTICAL_END}
         style={styles.innerWash}
