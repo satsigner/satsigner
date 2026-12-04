@@ -31,11 +31,13 @@ export type SignerWidgetKind =
   | 'agentSessions'
   | 'branta'
   | 'uncreatedLayers'
+  | 'layerSetup'
 
 export type SignerWidgetDescriptor = LayoutableWidget & {
   kind: SignerWidgetKind
   tone: DashboardWidgetTone
   route?: Href
+  layer?: SignerLayerKey
 }
 
 export type ExplorerWidgetKind =
@@ -230,6 +232,41 @@ export function countSignerActionableAlerts(data: SignerDashboardData): number {
   return arkExpiryAlert + nip46Alerts + agentSignAlerts + calendarAlerts
 }
 
+const LAYER_SETUP_HEIGHT = 140
+
+// The onboarding card leads with Bitcoin, so the setup tiles cover the rest.
+// An odd tile out spans the full width instead of leaving a hole in the grid.
+export function buildSignerOnboardingWidgets(
+  uncreatedLayers: SignerLayerKey[]
+): SignerWidgetDescriptor[] {
+  const setupLayers = uncreatedLayers.filter((layer) => layer !== 'bitcoin')
+  const hasOddTile = setupLayers.length % 2 === 1
+
+  const setupWidgets = setupLayers.map(
+    (layer, index): SignerWidgetDescriptor => ({
+      estimatedHeight: LAYER_SETUP_HEIGHT,
+      id: `signer-setup-${layer}`,
+      kind: 'layerSetup',
+      layer,
+      route: SIGNER_LAYER_ROUTES[layer],
+      size: hasOddTile && index === setupLayers.length - 1 ? 'full' : 'half',
+      tone: 'default'
+    })
+  )
+
+  return [
+    {
+      estimatedHeight: 236,
+      id: 'signer-onboarding',
+      kind: 'onboarding',
+      route: SIGNER_LAYER_ROUTES.bitcoin,
+      size: 'full',
+      tone: 'elevated'
+    },
+    ...setupWidgets
+  ]
+}
+
 export function buildSignerDashboardWidgets(
   data: SignerDashboardData
 ): SignerWidgetDescriptor[] {
@@ -238,24 +275,7 @@ export function buildSignerDashboardWidgets(
     activeLayersCount > 0 || data.calendar.active || data.agentSessions.active
 
   if (!hasAnyContent) {
-    const onboardingWidget: SignerWidgetDescriptor = {
-      estimatedHeight: 196,
-      id: 'signer-onboarding',
-      kind: 'onboarding',
-      route: SIGNER_LAYER_ROUTES.bitcoin,
-      size: 'full',
-      tone: 'elevated'
-    }
-    const uncreatedWidget: SignerWidgetDescriptor = {
-      estimatedHeight: 100,
-      id: 'signer-uncreated',
-      kind: 'uncreatedLayers',
-      size: 'full',
-      tone: 'default'
-    }
-    return data.uncreatedLayers.length > 0
-      ? [onboardingWidget, uncreatedWidget]
-      : [onboardingWidget]
+    return buildSignerOnboardingWidgets(data.uncreatedLayers)
   }
 
   const widgets: SignerWidgetDescriptor[] = []

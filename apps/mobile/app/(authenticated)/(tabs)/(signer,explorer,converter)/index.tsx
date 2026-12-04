@@ -28,8 +28,8 @@ import {
   tabSegmentToDashboardSection
 } from '@/utils/tabSegment'
 
-const LIST_BODY_OFFSET = 60
-const DASHBOARD_BODY_OFFSET = 28
+// Buttons and dashboards hang from the same line under the title.
+const BODY_OFFSET = 60
 
 const BUTTON_ICON_SIZE = 16
 const BUTTON_ICON_OPACITY = 0.4
@@ -135,7 +135,7 @@ export default function Home() {
           </SSRevealItem>
           {isDashboard ? (
             <RevealContext value={{ startIndex: 1, trigger: revealTrigger }}>
-              <View style={styles.dashboardBody}>
+              <View style={styles.body}>
                 <LiveSectionDashboard
                   section={section}
                   onNavigate={handleNavigateRoute}
@@ -143,7 +143,7 @@ export default function Home() {
               </View>
             </RevealContext>
           ) : (
-            <SSVStack style={styles.listBody}>
+            <SSVStack style={styles.body}>
               {pages?.map((page, index) => (
                 <SSRevealItem
                   key={`${index}-${tab}/${page.title}`}
@@ -194,6 +194,9 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
+  body: {
+    marginTop: BODY_OFFSET
+  },
   buttonContainer: {
     flex: 1
   },
@@ -215,9 +218,6 @@ const styles = StyleSheet.create({
   buttonTextSoon: {
     color: Colors.gray[450]
   },
-  dashboardBody: {
-    marginTop: DASHBOARD_BODY_OFFSET
-  },
   headerContainer: {
     alignItems: 'center',
     flex: 1
@@ -229,9 +229,6 @@ const styles = StyleSheet.create({
     textShadowColor: 'rgba(255,255,255,0.12)',
     textShadowOffset: { height: 0, width: 0 },
     textShadowRadius: 10
-  },
-  listBody: {
-    marginTop: LIST_BODY_OFFSET
   },
   mainLayout: {
     flexGrow: 1,

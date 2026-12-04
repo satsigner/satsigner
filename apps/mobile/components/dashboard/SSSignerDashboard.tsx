@@ -17,6 +17,7 @@ import {
   SSIconLightning,
   SSIconLock,
   SSIconNostr,
+  SSIconPlus,
   SSIconTriangle
 } from '@/components/icons'
 import SSText from '@/components/SSText'
@@ -32,7 +33,7 @@ import {
   DASHBOARD_TEXT_PRIMARY
 } from '@/constants/dashboard'
 import { t } from '@/locales'
-import { Colors } from '@/styles'
+import { Colors, Sizes } from '@/styles'
 import type { SignerDashboardData, SignerLayerKey } from '@/types/ui/dashboard'
 import {
   AMOUNT_SLOT,
@@ -50,6 +51,11 @@ import { planDashboardLayout } from '@/utils/dashboardLayout'
 const WIDGET_ICON_SIZE = 14
 const CHIP_ICON_SIZE = 12
 const LOCK_ICON_SIZE = 11
+const SETUP_ICON_SIZE = 18
+const PLUS_ICON_SIZE = 9
+const PLUS_ICON_OPACITY = 0.35
+const SETUP_PITCH_MIN_HEIGHT = 28
+const PRIMARY_ACTION_HEIGHT = 44
 const META_SEPARATOR = '  ·  '
 const CHIP_PRESSED_OPACITY = 0.7
 
@@ -68,6 +74,17 @@ function getLayerLabel(layer: SignerLayerKey): string {
     nostr: t('navigation.item.nostr')
   }
   return labels[layer]
+}
+
+function getLayerPitch(layer: SignerLayerKey): string {
+  const pitches: Record<SignerLayerKey, string> = {
+    ark: t('dashboard.signer.setupArk'),
+    bitcoin: t('dashboard.signer.onboardingCta'),
+    ecash: t('dashboard.signer.setupEcash'),
+    lightning: t('dashboard.signer.setupLightning'),
+    nostr: t('dashboard.signer.setupNostr')
+  }
+  return pitches[layer]
 }
 
 function renderLayerIcon(layer: SignerLayerKey, size = WIDGET_ICON_SIZE) {
@@ -117,16 +134,59 @@ function SSSignerDashboard({
     if (widget.kind === 'onboarding') {
       return (
         <SSDashboardCard onPress={onPress} tone={widget.tone}>
-          <View style={styles.stack}>
-            <SSDashboardKicker>
-              {t('dashboard.signer.onboardingKicker')}
-            </SSDashboardKicker>
-            <SSText size="2xl" weight="light" style={styles.title}>
-              {t('dashboard.signer.onboardingTitle')}
-            </SSText>
-            <SSDashboardMeta>
-              {t('dashboard.signer.onboardingDescription')}
-            </SSDashboardMeta>
+          <View style={styles.onboarding}>
+            <SSDashboardWidgetHeader
+              icon={renderLayerIcon('bitcoin')}
+              label={t('dashboard.signer.onboardingKicker')}
+            />
+            <View style={styles.onboardingCopy}>
+              <SSText size="3xl" weight="light" style={styles.title}>
+                {t('dashboard.signer.onboardingTitle')}
+              </SSText>
+              <SSDashboardMeta>
+                {t('dashboard.signer.onboardingDescription')}
+              </SSDashboardMeta>
+            </View>
+            <View style={styles.primaryAction}>
+              <SSText
+                uppercase
+                size="sm"
+                weight="medium"
+                style={styles.primaryActionLabel}
+              >
+                {t('dashboard.signer.onboardingCta')}
+              </SSText>
+            </View>
+          </View>
+        </SSDashboardCard>
+      )
+    }
+
+    if (widget.kind === 'layerSetup' && widget.layer) {
+      return (
+        <SSDashboardCard
+          accessibilityLabel={`${t('dashboard.signer.setupLayer')} ${getLayerLabel(widget.layer)}`}
+          onPress={onPress}
+          tone={widget.tone}
+          style={styles.fillHeight}
+        >
+          <View style={styles.setupTile}>
+            <View style={styles.setupTop}>
+              {renderLayerIcon(widget.layer, SETUP_ICON_SIZE)}
+              <View style={styles.setupPlus}>
+                <SSIconPlus width={PLUS_ICON_SIZE} height={PLUS_ICON_SIZE} />
+              </View>
+            </View>
+            <View style={styles.setupCopy}>
+              <SSText size="lg" weight="light">
+                {getLayerLabel(widget.layer)}
+              </SSText>
+              <View style={styles.setupPitch}>
+                <SSDashboardMeta numberOfLines={2}>
+                  {getLayerPitch(widget.layer)}
+                </SSDashboardMeta>
+              </View>
+            </View>
           </View>
         </SSDashboardCard>
       )
@@ -690,10 +750,46 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 1
   },
+  onboarding: {
+    gap: 18
+  },
+  onboardingCopy: {
+    gap: 8
+  },
   pillWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6
+  },
+  primaryAction: {
+    alignItems: 'center',
+    backgroundColor: Colors.white,
+    borderRadius: Sizes.button.borderRadius,
+    height: PRIMARY_ACTION_HEIGHT,
+    justifyContent: 'center'
+  },
+  primaryActionLabel: {
+    color: Colors.black,
+    letterSpacing: 1
+  },
+  setupCopy: {
+    gap: 4
+  },
+  setupPitch: {
+    minHeight: SETUP_PITCH_MIN_HEIGHT
+  },
+  setupPlus: {
+    opacity: PLUS_ICON_OPACITY
+  },
+  setupTile: {
+    flex: 1,
+    gap: 22,
+    justifyContent: 'space-between'
+  },
+  setupTop: {
+    alignItems: 'flex-start',
+    flexDirection: 'row',
+    justifyContent: 'space-between'
   },
   spaceBetween: {
     flex: 1,

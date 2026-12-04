@@ -2,6 +2,7 @@ import {
   buildConverterDashboardWidgets,
   buildExplorerDashboardWidgets,
   buildSignerDashboardWidgets,
+  buildSignerOnboardingWidgets,
   computeDifficultySnapshot,
   computeHalvingSnapshot,
   AMOUNT_SLOT,
@@ -89,9 +90,25 @@ describe('dashboardData', () => {
   it('renders onboarding layout for empty signer scenario', () => {
     const [emptyScenario] = SIGNER_DESIGN_SCENARIOS
     const widgets = buildSignerDashboardWidgets(emptyScenario.data)
-    expect(widgets.map((w) => w.kind)).toStrictEqual([
-      'onboarding',
-      'uncreatedLayers'
+    expect(widgets.map((w) => w.id)).toStrictEqual([
+      'signer-onboarding',
+      'signer-setup-ark',
+      'signer-setup-ecash',
+      'signer-setup-lightning',
+      'signer-setup-nostr'
+    ])
+    expect(planDashboardLayout(widgets).map((band) => band.kind)).toStrictEqual(
+      ['full', 'masonry']
+    )
+  })
+
+  it('spans the odd setup tile across the full width', () => {
+    const widgets = buildSignerOnboardingWidgets(['ark', 'ecash', 'nostr'])
+    expect(widgets.map((w) => w.size)).toStrictEqual([
+      'full',
+      'half',
+      'half',
+      'full'
     ])
   })
 
