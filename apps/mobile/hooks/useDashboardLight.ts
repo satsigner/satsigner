@@ -47,8 +47,8 @@ export function useDashboardLightField() {
 
   return {
     context: { fieldNode, size, subscribe },
-    setFieldNode,
-    onLayout
+    onLayout,
+    setFieldNode
   }
 }
 
