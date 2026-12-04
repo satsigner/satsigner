@@ -78,8 +78,8 @@ describe('worldClock', () => {
       target
     )
 
-    expect(columns).toHaveLength(24)
-    expect(targetColumn).toBe(8)
+    expect(columns).toHaveLength(7)
+    expect(targetColumn).toBe(3)
     expect(rows.map((row) => row.offsetLabel)).toStrictEqual([
       '',
       '+13',

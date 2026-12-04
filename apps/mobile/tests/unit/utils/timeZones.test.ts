@@ -51,25 +51,36 @@ describe('timeZones', () => {
     expect(formatOffsetDifference(345)).toBe('+5.75')
   })
 
-  it('lays out a day of home hours that contains the target', () => {
+  it('lays out hours around the target on home hour boundaries', () => {
+    const target = new Date(Date.UTC(2026, 5, 15, 12, 40))
     const { columns, targetColumn } = buildHourColumns(
       'America/New_York',
-      SUMMER
+      target
     )
-    expect(columns).toHaveLength(24)
-    expect(targetColumn).toBe(8)
-    expect(getOffsetMinutes('America/New_York', columns[0])).toBe(-240)
-    expect(columns[0].toISOString()).toBe('2026-06-15T04:00:00.000Z')
+    expect(columns).toHaveLength(7)
+    expect(targetColumn).toBe(3)
+    expect(columns[targetColumn].toISOString()).toBe('2026-06-15T12:00:00.000Z')
+    expect(columns[0].toISOString()).toBe('2026-06-15T09:00:00.000Z')
+  })
+
+  it('cuts hours on a half-hour home zone boundary', () => {
+    const target = new Date(Date.UTC(2026, 5, 15, 12, 10))
+    const { columns, targetColumn } = buildHourColumns('Asia/Kolkata', target)
+    expect(columns[targetColumn].toISOString()).toBe('2026-06-15T11:30:00.000Z')
   })
 
   it('marks local day starts and day periods for each row', () => {
-    const { columns } = buildHourColumns('America/New_York', SUMMER)
+    const { columns } = buildHourColumns(
+      'America/New_York',
+      new Date(Date.UTC(2026, 5, 15, 14, 0))
+    )
     const tokyo = buildHourCells('Asia/Tokyo', columns)
-    expect(tokyo[0].hour).toBe(13)
-    expect(tokyo[11].hour).toBe(0)
-    expect(tokyo[11].dayStart).toStrictEqual({ day: 16, month: 'JUN' })
-    expect(tokyo[11].period).toBe('night')
-    expect(tokyo[0].period).toBe('day')
+    expect(tokyo.map((cell) => cell.hour)).toStrictEqual([
+      20, 21, 22, 23, 0, 1, 2
+    ])
+    expect(tokyo[4].dayStart).toStrictEqual({ day: 16, month: 'JUN' })
+    expect(tokyo[4].period).toBe('night')
+    expect(tokyo[0].period).toBe('twilight')
 
     const delhi = buildHourCells('Asia/Kolkata', columns)
     expect(delhi[0].minute).toBe(30)

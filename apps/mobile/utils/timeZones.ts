@@ -28,7 +28,8 @@ export type HourCell = {
 
 const ZONE_ID_PREFIX = 'zone:'
 const MS_PER_HOUR = MINUTES_PER_HOUR * MS_PER_MINUTE
-const HOURS_IN_STRIP = HOURS_PER_DAY
+const HOURS_BEFORE_TARGET = 3
+const HOURS_AFTER_TARGET = 3
 const NIGHT_END_HOUR = 6
 const DAY_START_HOUR = 8
 const DAY_END_HOUR = 18
@@ -150,24 +151,19 @@ function getHourPeriod(hour: number): HourPeriod {
   return 'day'
 }
 
-// One column per hour of the home location's day that holds the target, so
-// every row lines up on the same instants.
+// A window of hours around the target, cut on the home location's hour
+// boundaries, so every row lines up on the same instants and the target sits
+// in the middle column.
 export function buildHourColumns(homeTimeZone: string, target: Date) {
-  const { hour, minute } = getZonedParts(homeTimeZone, target)
-  const minutesIntoDay = hour * MINUTES_PER_HOUR + minute
+  const { minute } = getZonedParts(homeTimeZone, target)
   const targetMinute = Math.floor(target.getTime() / MS_PER_MINUTE)
-  const startMs = (targetMinute - minutesIntoDay) * MS_PER_MINUTE
+  const targetHourStart = (targetMinute - minute) * MS_PER_MINUTE
   const columns = Array.from(
-    { length: HOURS_IN_STRIP },
-    (_, index) => new Date(startMs + index * MS_PER_HOUR)
+    { length: HOURS_BEFORE_TARGET + 1 + HOURS_AFTER_TARGET },
+    (_, index) =>
+      new Date(targetHourStart + (index - HOURS_BEFORE_TARGET) * MS_PER_HOUR)
   )
-  return {
-    columns,
-    targetColumn: Math.min(
-      HOURS_IN_STRIP - 1,
-      Math.floor((target.getTime() - startMs) / MS_PER_HOUR)
-    )
-  }
+  return { columns, targetColumn: HOURS_BEFORE_TARGET }
 }
 
 export function buildHourCells(timeZone: string, columns: Date[]): HourCell[] {

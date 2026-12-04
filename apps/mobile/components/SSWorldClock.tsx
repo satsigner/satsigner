@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 
 import { SSIconCloseThin, SSIconHome } from '@/components/icons'
 import SSText from '@/components/SSText'
@@ -16,14 +16,10 @@ type SSWorldClockProps = {
   onSetHome: (id: string) => void
 }
 
-const ROW_HEIGHT = 58
-const CELL_WIDTH = 34
-const CELL_GAP = 2
-const CELL_VERTICAL_INSET = 9
-const ACTION_ICON_SIZE = 13
-const HIT_SLOP = 8
-const STRIP_LEAD_COLUMNS = 2
-const HALF_HOUR_DIGITS = 2
+const CELL_HEIGHT = 44
+const ACTION_ICON_SIZE = 14
+const HIT_SLOP = 10
+const MINUTE_DIGITS = 2
 const NOON = 12
 
 const PERIOD_FILL: Record<HourPeriod, string> = {
@@ -61,7 +57,7 @@ function HourCellView({ cell }: { cell: HourCell }) {
         {hourLabel(cell)}
         {cell.minute !== 0 && (
           <SSText size="2xxs" style={{ color: PERIOD_TEXT[cell.period] }}>
-            {String(cell.minute).padStart(HALF_HOUR_DIGITS, '0')}
+            {String(cell.minute).padStart(MINUTE_DIGITS, '0')}
           </SSText>
         )}
       </SSText>
@@ -72,23 +68,28 @@ function HourCellView({ cell }: { cell: HourCell }) {
   )
 }
 
-type LocationCellProps = {
+type WorldClockLocationRowProps = {
   row: WorldClockRow
+  targetColumn: number
   canRemove: boolean
+  onSelectColumn: (column: number) => void
   onRemove: (id: string) => void
   onSetHome: (id: string) => void
 }
 
-function LocationCell({
+function WorldClockLocationRow({
   row,
+  targetColumn,
   canRemove,
+  onSelectColumn,
   onRemove,
   onSetHome
-}: LocationCellProps) {
+}: WorldClockLocationRowProps) {
   const { location } = row
+
   return (
-    <View style={styles.locationRow}>
-      <View style={styles.actions}>
+    <View style={styles.row}>
+      <View style={styles.header}>
         <Pressable
           accessibilityLabel={t('converter.time.world.setHome', {
             name: location.name
@@ -97,6 +98,7 @@ function LocationCell({
           accessibilityState={{ selected: row.isHome }}
           hitSlop={HIT_SLOP}
           onPress={() => onSetHome(location.id)}
+          style={styles.homeButton}
         >
           <SSIconHome
             color={row.isHome ? Colors.white : Colors.gray[500]}
@@ -105,6 +107,39 @@ function LocationCell({
             width={ACTION_ICON_SIZE}
           />
         </Pressable>
+
+        <View style={styles.place}>
+          <View style={styles.placeTitle}>
+            <SSText size="md" numberOfLines={1} style={styles.placeName}>
+              {location.name}
+            </SSText>
+            {row.offsetLabel !== '' && (
+              <SSText size="xs" style={styles.faint}>
+                {row.offsetLabel}
+              </SSText>
+            )}
+          </View>
+          <SSText size="xxs" numberOfLines={1} style={styles.faint}>
+            {row.abbreviation}
+            {location.country ? ` · ${location.country}` : ''}
+          </SSText>
+        </View>
+
+        <View style={styles.clock}>
+          <SSText size="xl" weight="light">
+            {row.time}
+            <SSText size="xs" style={styles.faint}>
+              {` ${row.meridiem}`}
+            </SSText>
+          </SSText>
+          <SSText
+            size="xxs"
+            style={row.isOtherDay ? styles.otherDay : styles.faint}
+          >
+            {row.date}
+          </SSText>
+        </View>
+
         {canRemove && (
           <Pressable
             accessibilityLabel={t('converter.time.world.remove', {
@@ -113,6 +148,7 @@ function LocationCell({
             accessibilityRole="button"
             hitSlop={HIT_SLOP}
             onPress={() => onRemove(location.id)}
+            style={styles.removeButton}
           >
             <SSIconCloseThin
               color={Colors.gray[500]}
@@ -122,35 +158,23 @@ function LocationCell({
           </Pressable>
         )}
       </View>
-      <View style={styles.place}>
-        <View style={styles.placeTitle}>
-          <SSText size="sm" numberOfLines={1} style={styles.placeName}>
-            {location.name}
-          </SSText>
-          {row.offsetLabel !== '' && (
-            <SSText size="xxs" style={styles.offset}>
-              {row.offsetLabel}
-            </SSText>
-          )}
-        </View>
-        <SSText size="xxs" numberOfLines={1} style={styles.faint}>
-          {row.abbreviation}
-          {location.country ? ` · ${location.country}` : ''}
-        </SSText>
-      </View>
-      <View style={styles.clock}>
-        <SSText size="md" weight="light">
-          {row.time}
-          <SSText size="xxs" style={styles.faint}>
-            {` ${row.meridiem}`}
-          </SSText>
-        </SSText>
-        <SSText
-          size="xxs"
-          style={row.isOtherDay ? styles.otherDay : styles.faint}
-        >
-          {row.date}
-        </SSText>
+
+      <View style={styles.strip}>
+        {row.cells.map((cell, column) => (
+          <Pressable
+            key={cell.key}
+            accessibilityLabel={`${location.name} ${hourLabel(cell)} ${cell.hour < NOON ? 'am' : 'pm'}`}
+            accessibilityRole="button"
+            accessibilityState={{ selected: column === targetColumn }}
+            onPress={() => onSelectColumn(column)}
+            style={[
+              styles.cellSlot,
+              column === targetColumn && styles.cellSlotTarget
+            ]}
+          >
+            <HourCellView cell={cell} />
+          </Pressable>
+        ))}
       </View>
     </View>
   )
@@ -164,65 +188,24 @@ function SSWorldClock({
   onRemove,
   onSetHome
 }: SSWorldClockProps) {
-  const leadOffset = Math.max(0, targetColumn - STRIP_LEAD_COLUMNS) * CELL_WIDTH
-
   return (
-    <View style={styles.table}>
-      <View style={styles.locations}>
-        {rows.map((row) => (
-          <LocationCell
-            key={row.location.id}
-            row={row}
-            canRemove={canRemove}
-            onRemove={onRemove}
-            onSetHome={onSetHome}
-          />
-        ))}
-      </View>
-      <ScrollView
-        horizontal
-        contentOffset={{ x: leadOffset, y: 0 }}
-        showsHorizontalScrollIndicator={false}
-        style={styles.stripScroll}
-      >
-        <View>
-          {rows.map((row) => (
-            <View key={row.location.id} style={styles.strip}>
-              {row.cells.map((cell, column) => (
-                <Pressable
-                  key={cell.key}
-                  accessibilityLabel={`${row.location.name} ${hourLabel(cell)}`}
-                  onPress={() => onSelectColumn(column)}
-                  style={styles.cellSlot}
-                >
-                  <HourCellView cell={cell} />
-                </Pressable>
-              ))}
-            </View>
-          ))}
-          <View
-            pointerEvents="none"
-            style={[
-              styles.targetColumn,
-              {
-                height: rows.length * ROW_HEIGHT,
-                left: targetColumn * CELL_WIDTH
-              }
-            ]}
-          />
-        </View>
-      </ScrollView>
+    <View style={styles.list}>
+      {rows.map((row) => (
+        <WorldClockLocationRow
+          key={row.location.id}
+          row={row}
+          targetColumn={targetColumn}
+          canRemove={canRemove}
+          onSelectColumn={onSelectColumn}
+          onRemove={onRemove}
+          onSetHome={onSetHome}
+        />
+      ))}
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  actions: {
-    alignItems: 'center',
-    gap: 10,
-    justifyContent: 'center',
-    width: 18
-  },
   cell: {
     alignItems: 'center',
     borderRadius: 2,
@@ -230,13 +213,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   cellSlot: {
-    paddingHorizontal: CELL_GAP / 2,
-    paddingVertical: CELL_VERTICAL_INSET,
-    width: CELL_WIDTH
+    borderColor: Colors.transparent,
+    borderRadius: 3,
+    borderWidth: 1,
+    flex: 1,
+    height: CELL_HEIGHT,
+    padding: 1
+  },
+  cellSlotTarget: {
+    borderColor: Colors.white
   },
   clock: {
-    alignItems: 'flex-end',
-    width: 66
+    alignItems: 'flex-end'
   },
   dayStartCell: {
     backgroundColor: Colors.gray[100]
@@ -252,22 +240,20 @@ const styles = StyleSheet.create({
   faint: {
     color: Colors.gray[450]
   },
-  locationRow: {
+  header: {
     alignItems: 'center',
-    borderBottomWidth: 1,
-    borderColor: Colors.gray[875],
     flexDirection: 'row',
-    gap: 8,
-    height: ROW_HEIGHT,
-    paddingRight: 8
+    gap: 10
   },
-  locations: {
-    flex: 1
+  homeButton: {
+    alignSelf: 'flex-start',
+    paddingTop: 3
+  },
+  list: {
+    borderColor: Colors.gray[875],
+    borderTopWidth: 1
   },
   meridiem: {
-    color: Colors.gray[450]
-  },
-  offset: {
     color: Colors.gray[450]
   },
   otherDay: {
@@ -275,7 +261,7 @@ const styles = StyleSheet.create({
   },
   place: {
     flex: 1,
-    gap: 2
+    gap: 3
   },
   placeName: {
     color: Colors.white,
@@ -284,30 +270,22 @@ const styles = StyleSheet.create({
   placeTitle: {
     alignItems: 'baseline',
     flexDirection: 'row',
-    gap: 5
+    gap: 6
   },
-  strip: {
+  removeButton: {
+    alignSelf: 'flex-start',
+    paddingTop: 3
+  },
+  row: {
     borderBottomWidth: 1,
     borderColor: Colors.gray[875],
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 14
+  },
+  strip: {
     flexDirection: 'row',
-    height: ROW_HEIGHT
-  },
-  stripScroll: {
-    flexGrow: 0,
-    width: CELL_WIDTH * 4.5
-  },
-  table: {
-    borderColor: Colors.gray[875],
-    borderTopWidth: 1,
-    flexDirection: 'row'
-  },
-  targetColumn: {
-    borderColor: Colors.white,
-    borderRadius: 3,
-    borderWidth: 1,
-    position: 'absolute',
-    top: 0,
-    width: CELL_WIDTH
+    gap: 3
   }
 })
 
