@@ -799,6 +799,7 @@ export type NostrChatConversation = Pick<
   /** Something in this session waits for the user's signature. */
   hasSignRequests?: boolean
   lastMessageAt: number
+  lastMessageFromMe?: boolean
   lastMessagePreview: string
   title?: string
   unreadCount: number

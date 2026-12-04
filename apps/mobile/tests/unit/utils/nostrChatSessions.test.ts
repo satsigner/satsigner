@@ -5,8 +5,9 @@ import {
   archiveChatSession,
   countSessionsByPeer,
   createChatSessionId,
+  formatConversationPreview,
   getConversationKey,
-  groupConversationSessions,
+  groupConversationsByPeer,
   isDefaultChatSession,
   labelConversationSessions,
   renameChatSessionTitle,
@@ -146,26 +147,44 @@ describe('nostrChatSessions', () => {
     ])
   })
 
-  it("groups a peer's sessions under its main one", () => {
-    const rows = groupConversationSessions([
-      conversation('peer-1', 'a'),
+  it("groups a peer's sessions behind its main one", () => {
+    const groups = groupConversationsByPeer([
+      { ...conversation('peer-1', 'a'), lastMessageAt: 9, unreadCount: 1 },
       conversation('peer-2', ''),
-      conversation('peer-1', ''),
+      { ...conversation('peer-1', ''), unreadCount: 2 },
       conversation('peer-1', 'b'),
       conversation('peer-3', 'c'),
       conversation('peer-3', 'd')
     ])
 
     expect(
-      rows.map((row) => `${getConversationKey(row)}${row.nested ? ' >' : ''}`)
+      groups.map((group) => group.sessions.map(getConversationKey))
     ).toStrictEqual([
-      'peer-1:',
-      'peer-1:a >',
-      'peer-1:b >',
-      'peer-2:',
-      'peer-3:c',
-      'peer-3:d >'
+      ['peer-1:', 'peer-1:a', 'peer-1:b'],
+      ['peer-2:'],
+      ['peer-3:c', 'peer-3:d']
     ])
+    expect(groups[0]).toMatchObject({
+      lastMessageAt: 9,
+      peerNpub: 'npub-peer-1',
+      unreadCount: 3
+    })
+  })
+
+  it('prefixes the preview when the last message is mine', () => {
+    const item = { ...conversation('peer-1', ''), lastMessagePreview: 'gm' }
+
+    expect(formatConversationPreview(item)).toBe('gm')
+    expect(
+      formatConversationPreview({ ...item, lastMessageFromMe: true })
+    ).toBe('You: gm')
+    expect(
+      formatConversationPreview({
+        ...item,
+        lastMessageFromMe: true,
+        lastMessagePreview: ''
+      })
+    ).toBe('')
   })
 
   it('masks session titles in privacy mode', () => {
