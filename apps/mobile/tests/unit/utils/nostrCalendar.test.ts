@@ -441,6 +441,30 @@ describe('calendar references', () => {
     expect(findCalendarEvent(data, `31922:${ME}:evt`)?.title).toBe('Timed now')
     expect(findCalendarEvent(data, `31922:${ME}:other`)).toBeUndefined()
   })
+
+  it("never swaps in another author's event of the other kind", () => {
+    const data = buildCalendarData({
+      deletions: [],
+      foreign: [
+        raw(
+          31_923,
+          [
+            ['d', 'weekly'],
+            ['title', 'Weekly call'],
+            ['start', '1800000000'],
+            ['p', ME]
+          ],
+          { pubkey: ALICE }
+        )
+      ],
+      own: [],
+      ownPubkey: ME
+    })
+    expect(findCalendarEvent(data, `31922:${ALICE}:weekly`)).toBeUndefined()
+    expect(findCalendarEvent(data, `31923:${ALICE}:weekly`)?.title).toBe(
+      'Weekly call'
+    )
+  })
 })
 
 describe('getCalendarRequests', () => {

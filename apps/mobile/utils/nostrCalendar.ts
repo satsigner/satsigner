@@ -532,15 +532,17 @@ export function removeCalendarItem(
 
 /**
  * Every known calendar event, own first, by coordinate. Switching all-day
- * moves an event to the other kind under the same `d` tag, so a coordinate
- * of the old kind still finds it.
+ * moves an own event to the other kind under the same `d` tag, so for own
+ * events a coordinate of the old kind still finds it. Others' events only
+ * match exactly: theirs may reuse a `d` tag for unrelated events.
  */
 export function findCalendarEvent(
   data: NostrCalendarData,
   coordinate: string
 ): NostrCalendarEvent | undefined {
-  const known = [...data.events, ...data.foreignEvents]
-  const exact = known.find((event) => event.coordinate === coordinate)
+  const exact = [...data.events, ...data.foreignEvents].find(
+    (event) => event.coordinate === coordinate
+  )
   if (exact) {
     return exact
   }
@@ -548,7 +550,7 @@ export function findCalendarEvent(
   if (!parts || !CALENDAR_EVENT_KINDS.has(parts.kind)) {
     return undefined
   }
-  return known.find(
+  return data.events.find(
     (event) => event.pubkey === parts.pubkey && event.dTag === parts.dTag
   )
 }
