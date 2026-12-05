@@ -6,6 +6,7 @@ import {
   countSessionsByPeer,
   createChatSessionId,
   formatConversationPreview,
+  getChatSessionTitle,
   getConversationKey,
   groupConversationsByPeer,
   isDefaultChatSession,
@@ -38,6 +39,12 @@ describe('nostrChatSessions', () => {
     getDb()
     execute.mockClear()
     execute.mockReturnValue(mockQueryResult())
+  })
+
+  it('names an untitled session by whether it is the main chat', () => {
+    expect(getChatSessionTitle(true)).toBe('Main chat')
+    expect(getChatSessionTitle(false)).toBe('Untitled session')
+    expect(getChatSessionTitle(true, 'Release')).toBe('Release')
   })
 
   it('creates random, well-formed session ids', () => {

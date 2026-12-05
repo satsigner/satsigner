@@ -81,6 +81,15 @@ function isDefaultChatSession(sessionId: string): boolean {
   return sessionId === NOSTR_CHAT_DEFAULT_SESSION_ID
 }
 
+function getChatSessionTitle(isDefault: boolean, title?: string): string {
+  if (title) {
+    return title
+  }
+  return isDefault
+    ? t('nostrIdentity.chat.sessions.defaultTitle')
+    : t('nostrIdentity.chat.sessions.untitled')
+}
+
 type LabeledConversation = NostrChatConversationItem & {
   sessionLabel?: string
 }
@@ -92,9 +101,7 @@ function getSessionLabel(
   if (conversation.title || peerSessionCount < 2) {
     return conversation.title
   }
-  return isDefaultChatSession(conversation.sessionId)
-    ? t('nostrIdentity.chat.sessions.defaultTitle')
-    : t('nostrIdentity.chat.sessions.untitled')
+  return getChatSessionTitle(isDefaultChatSession(conversation.sessionId))
 }
 
 /**
@@ -204,6 +211,7 @@ export {
   createChatSessionId,
   forgetChatSession,
   formatConversationPreview,
+  getChatSessionTitle,
   getConversationGroupKey,
   getConversationKey,
   groupConversationsByPeer,
