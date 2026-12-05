@@ -12,7 +12,10 @@ import {
   getPayjoinDeps,
   usePayjoinSessionsStore
 } from '@/store/payjoinSessions'
-import type { PayjoinWalletCallbacks } from '@/types/payjoin'
+import type {
+  PayjoinBoardDestination,
+  PayjoinWalletCallbacks
+} from '@/types/payjoin'
 import { resolveReceiverPollMode } from '@/utils/payjoinReceiverPoll'
 
 jest.mock<typeof import('@/api/ark')>('@/api/ark', () => ({
@@ -24,8 +27,8 @@ const boardArkPsbtMock = jest.mocked(boardArkPsbt)
 const BOARD_ADDRESS = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'
 const BOARD_DESTINATION = {
   expiryHeight: 900_000,
-  keypairIndex: 3,
-  serverId: 'second' as const
+  serverId: 'second' as const,
+  userPubkey: `02${'11'.repeat(32)}`
 }
 const PENDING_BOARD = {
   amountSats: 50_000,
@@ -78,11 +81,13 @@ function trackingFetch(calls: string[]): FetchLike {
   }
 }
 
-async function createBoardSessionWithOriginal() {
+async function createBoardSessionWithOriginal(
+  board: PayjoinBoardDestination = BOARD_DESTINATION
+) {
   const session = await createReceivePayjoinSession({
     accountId: 'ark1',
     address: BOARD_ADDRESS,
-    board: BOARD_DESTINATION,
+    board,
     deps: getPayjoinDeps(),
     network: 'signet'
   })
@@ -156,11 +161,33 @@ describe('payjoin ark boarding (zero-input receiver)', () => {
       BOARD_DESTINATION.serverId,
       'ark1',
       finalized.proposalPsbtBase64,
-      BOARD_DESTINATION.keypairIndex,
-      BOARD_DESTINATION.expiryHeight
+      { ...BOARD_DESTINATION, address: BOARD_ADDRESS }
     )
     expect(order[0]).toBe('boardPsbt')
     expect(order[1]).toMatch(/^post:/)
+  })
+
+  it('cosigns a session saved with a keypair index', async () => {
+    const legacyBoard = {
+      expiryHeight: 900_000,
+      keypairIndex: 3,
+      serverId: 'second' as const
+    }
+    const session = await createBoardSessionWithOriginal(legacyBoard)
+
+    const finalized = await finalizeBoardReceiverPayjoin({
+      deps: getPayjoinDeps(),
+      fetchImpl: trackingFetch([]),
+      session
+    })
+
+    expect(finalized.status).toBe('completed')
+    expect(boardArkPsbtMock).toHaveBeenCalledWith(
+      legacyBoard.serverId,
+      'ark1',
+      finalized.proposalPsbtBase64,
+      { ...legacyBoard, address: BOARD_ADDRESS }
+    )
   })
 
   it('ends the session when the board cosign fails and never retries the cosign', async () => {
