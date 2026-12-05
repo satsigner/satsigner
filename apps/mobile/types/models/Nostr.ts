@@ -15,6 +15,7 @@ import {
   NOSTR_CHAT_AGENT_UNIT
 } from '@/constants/nostr'
 import type { Account } from '@/types/models/Account'
+import { isRecord } from '@/utils/object'
 
 // ─── Schemas ────────────────────────────────────────────────────────────────
 
@@ -689,14 +690,11 @@ const NostrChatSessionStateFieldsSchema = z.object({
 })
 
 function readPath(value: unknown, path: string[]): unknown {
-  let current = value
-  for (const key of path) {
-    if (typeof current !== 'object' || current === null) {
-      return undefined
-    }
-    current = (current as Record<string, unknown>)[key]
+  if (path.length === 0) {
+    return value
   }
-  return current
+  const [key, ...rest] = path
+  return isRecord(value) ? readPath(value[key], rest) : undefined
 }
 
 const UNIT_PATHS = [
