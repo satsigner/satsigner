@@ -38,19 +38,23 @@ describe('isInboundMessageAllowed', () => {
   })
 })
 
-function conversation(peerPubkey: string): NostrChatConversationItem {
+function conversation(
+  peerPubkey: string,
+  sessionId = ''
+): NostrChatConversationItem {
   return {
     lastMessageAt: 0,
     lastMessagePreview: '',
     peerNpub: `npub-${peerPubkey}`,
     peerPubkey,
+    sessionId,
     unreadCount: 0
   }
 }
 
 describe('splitConversationsByFollows', () => {
   const conversations = ['followed', 'stranger', 'self', 'written'].map(
-    conversation
+    (peer) => conversation(peer)
   )
 
   it('splits followed, self and written-to peers from strangers', () => {
@@ -129,8 +133,8 @@ describe('getFollowedPubkeySet', () => {
 })
 
 describe('selectInboxConversations', () => {
-  const conversations = ['followed', 'stranger-1', 'stranger-2'].map(
-    conversation
+  const conversations = ['followed', 'stranger-1', 'stranger-2'].map((peer) =>
+    conversation(peer)
   )
   const base = {
     conversations,
@@ -172,5 +176,20 @@ describe('selectInboxConversations', () => {
 
     expect(visibleConversations).toStrictEqual(conversations)
     expect(othersCount).toBe(0)
+  })
+
+  it('counts a stranger with several sessions once, like the list card', () => {
+    const { othersCount, visibleConversations } = selectInboxConversations({
+      ...base,
+      conversations: [
+        ...conversations,
+        conversation('stranger-1', 'a'.repeat(32)),
+        conversation('stranger-1', 'b'.repeat(32))
+      ],
+      filter: 'others'
+    })
+
+    expect(visibleConversations).toHaveLength(4)
+    expect(othersCount).toBe(2)
   })
 })

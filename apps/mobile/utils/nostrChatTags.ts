@@ -1,6 +1,16 @@
 import * as nostrKinds from 'nostr-tools/kinds'
 
-import { NOSTR_HEX_PUBKEY_RE, NOSTR_REPLY_MARKER } from '@/constants/nostr'
+import {
+  NOSTR_CHAT_DEFAULT_SESSION_ID,
+  NOSTR_CHAT_SESSION_ID_RE,
+  NOSTR_CHAT_SESSION_TAG,
+  NOSTR_CHAT_SESSION_TITLE_MAX,
+  NOSTR_CHAT_SUBJECT_TAG,
+  NOSTR_HEX_PUBKEY_RE,
+  NOSTR_REPLY_MARKER
+} from '@/constants/nostr'
+import { getNostrTagValue } from '@/utils/nostrEvent'
+import { toSingleLinePreview } from '@/utils/string'
 
 function isEventTag(tag: unknown): tag is string[] {
   return (
@@ -36,13 +46,79 @@ function buildMessageDeletionTags(messageIds: string[]): string[][] {
   ]
 }
 
+/**
+ * Kind 5 tags for deleting a session: every sent message id plus the session
+ * tag so the peer (e.g. an agent) and our other devices can drop the session
+ * even when we have not sent any messages in it yet.
+ */
+function buildSessionDeletionTags(
+  sessionId: string,
+  messageIds: string[]
+): string[][] {
+  return [
+    ...(messageIds.length > 0 ? buildMessageDeletionTags(messageIds) : []),
+    ...(isChatSessionId(sessionId) ? [buildSessionTag(sessionId)] : [])
+  ]
+}
+
 function getDeletionTargetIds(tags: unknown): string[] {
   return getEventTags(tags).map((tag) => tag[1])
+}
+
+function isChatSessionId(value: string): boolean {
+  return NOSTR_CHAT_SESSION_ID_RE.test(value)
+}
+
+function buildSessionTag(sessionId: string): string[] {
+  return [NOSTR_CHAT_SESSION_TAG, sessionId]
+}
+
+function hasTag(tags: unknown, name: string): boolean {
+  return (
+    Array.isArray(tags) &&
+    tags.some((tag) => Array.isArray(tag) && tag[0] === name)
+  )
+}
+
+/**
+ * The session a message names: null when it has no session tag, the default
+ * session ('') when the tag is malformed (a peer picks the id), else the id.
+ * Only a message without a tag may inherit its reply parent's session.
+ */
+function getSessionId(tags: unknown): string | null {
+  if (!hasTag(tags, NOSTR_CHAT_SESSION_TAG)) {
+    return null
+  }
+  const value = getNostrTagValue(tags, NOSTR_CHAT_SESSION_TAG)
+  return value !== undefined && isChatSessionId(value)
+    ? value
+    : NOSTR_CHAT_DEFAULT_SESSION_ID
+}
+
+function normalizeSessionTitle(title: string): string | undefined {
+  const line = toSingleLinePreview(title, NOSTR_CHAT_SESSION_TITLE_MAX)
+  return line.length > 0 ? line : undefined
+}
+
+function buildSubjectTag(subject: string): string[] {
+  return [NOSTR_CHAT_SUBJECT_TAG, subject]
+}
+
+function getSubject(tags: unknown): string | undefined {
+  const value = getNostrTagValue(tags, NOSTR_CHAT_SUBJECT_TAG)
+  return value === undefined ? undefined : normalizeSessionTitle(value)
 }
 
 export {
   buildMessageDeletionTags,
   buildReplyTag,
+  buildSessionDeletionTags,
+  buildSessionTag,
+  buildSubjectTag,
   getDeletionTargetIds,
-  getReplyToId
+  getReplyToId,
+  getSessionId,
+  getSubject,
+  isChatSessionId,
+  normalizeSessionTitle
 }

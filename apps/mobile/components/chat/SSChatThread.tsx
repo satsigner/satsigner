@@ -9,6 +9,7 @@ import SSChatAccountPicker from '@/components/chat/SSChatAccountPicker'
 import SSChatComposer from '@/components/chat/SSChatComposer'
 import type { SSChatComposerReply } from '@/components/chat/SSChatComposer'
 import SSChatDaySeparator from '@/components/chat/SSChatDaySeparator'
+import SSChatImages from '@/components/chat/SSChatImages'
 import SSChatPaymentRequests from '@/components/chat/SSChatPaymentRequests'
 import type { ChatPaymentActions } from '@/components/chat/SSChatPaymentRequests'
 import SSChatReactions from '@/components/chat/SSChatReactions'
@@ -16,15 +17,15 @@ import SSNewMessagesPill from '@/components/chat/SSNewMessagesPill'
 import SSNostrMessage from '@/components/SSNostrMessage'
 import SSPaymentMethodPicker from '@/components/SSPaymentMethodPicker'
 import SSText from '@/components/SSText'
-import {
-  NOSTR_DM_MESSAGE_MAX_LENGTH,
-  NOSTR_GROUP_CHAT_AUTOSCROLL_THRESHOLD
-} from '@/constants/nostr'
+import { NOSTR_DM_MESSAGE_MAX_LENGTH } from '@/constants/nostr'
 import { useChatBitcoinRequestPay } from '@/hooks/useChatBitcoinRequestPay'
 import { useChatInvoicePay } from '@/hooks/useChatInvoicePay'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import { useLocalDayStart } from '@/hooks/useLocalDayStart'
-import { useNostrChatScroll } from '@/hooks/useNostrChatScroll'
+import {
+  CHAT_VISIBLE_CONTENT_POSITION,
+  useNostrChatScroll
+} from '@/hooks/useNostrChatScroll'
 import { getAuthorLabel } from '@/hooks/useNostrMessage'
 import type { AuthorDisplayInfo } from '@/hooks/useNostrMessage'
 import { useNow } from '@/hooks/useNow'
@@ -38,6 +39,7 @@ import {
 } from '@/utils/chatPaymentRequests'
 import type { ChatPaymentRequest } from '@/utils/chatPaymentRequests'
 import { getPubKeyHexFromNpub } from '@/utils/nostr'
+import { parseChatMessageImages } from '@/utils/nostrChatImages'
 import {
   getChatAgentStatus,
   summarizeChatReactions
@@ -104,7 +106,9 @@ function ChatThreadRow({ row }: { row: ChatRow<NostrChatThreadItem> }) {
   const preview = dm.replyToId
     ? buildReplyPreview(dm.replyToId, context.messagesById)
     : undefined
-  const paymentRequests = findChatPaymentRequests(getDmText(dm) ?? '')
+  const rawText = getDmText(dm) ?? ''
+  const { images, text } = parseChatMessageImages(rawText)
+  const paymentRequests = findChatPaymentRequests(text)
   return (
     <SSNostrMessage
       item={dm}
@@ -132,9 +136,14 @@ function ChatThreadRow({ row }: { row: ChatRow<NostrChatThreadItem> }) {
       onReplyPreviewPress={context.onReplyPreviewPress}
       onLongPress={context.onLongPress}
       renderMarkdown
+      displayText={images.length > 0 ? text : undefined}
       collapseText={hasChatInvoice(paymentRequests)}
       attachments={
         <>
+          <SSChatImages
+            images={images}
+            privacyMode={context.paymentActions.displayPreferences.privacyMode}
+          />
           <SSChatPaymentRequests
             actions={context.paymentActions}
             requests={paymentRequests}
@@ -221,8 +230,8 @@ export default function SSChatThread({
   const headerHeight = useHeaderHeight()
   const rows = buildChatRows(items, getThreadDm)
   const {
-    handleListScroll,
     listRef,
+    scrollHandlers,
     scrollToBottom,
     scrollToIndex,
     showNewMessages
@@ -341,16 +350,12 @@ export default function SSChatThread({
               keyExtractor={getChatRowKey}
               getItemType={getChatRowType}
               extraData={rowContext}
-              maintainVisibleContentPosition={{
-                autoscrollToBottomThreshold:
-                  NOSTR_GROUP_CHAT_AUTOSCROLL_THRESHOLD,
-                startRenderingFromBottom: true
-              }}
+              maintainVisibleContentPosition={CHAT_VISIBLE_CONTENT_POSITION}
               onStartReached={onLoadOlder}
               ListHeaderComponent={
                 loadingOlder ? <ActivityIndicator color={Colors.white} /> : null
               }
-              onScroll={handleListScroll}
+              {...scrollHandlers}
               scrollEventThrottle={16}
               contentContainerStyle={styles.listContent}
             />
