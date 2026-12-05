@@ -22,6 +22,7 @@ import type {
   NostrChatConversationItem,
   NostrChatSession
 } from '@/types/models/Nostr'
+import { isLentInChatSession } from '@/utils/nip46Bunker'
 import { normalizeSessionTitle } from '@/utils/nostrChatTags'
 
 function createChatSessionId(): string {
@@ -73,12 +74,8 @@ function renameChatSessionTitle(session: ChatSessionKey, title: string): void {
 /** A signer lent in a session goes with it: archiving or deleting revokes it. */
 function revokeLentSigners(session: ChatSessionKey): void {
   const store = useNip46Store.getState()
-  const lent = store.sessions.filter(
-    (candidate) =>
-      candidate.signerNpub === session.identityNpub &&
-      candidate.origin?.kind === 'chat' &&
-      candidate.origin.peerPubkey === session.peerPubkey &&
-      candidate.origin.sessionId === session.sessionId
+  const lent = store.sessions.filter((candidate) =>
+    isLentInChatSession(candidate, session)
   )
   for (const candidate of lent) {
     stopNip46Session(candidate.id)

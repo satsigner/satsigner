@@ -28,6 +28,7 @@ import {
   parseNostrConnectUri
 } from '@/utils/nip46'
 import { announceNip46Answer } from '@/utils/nip46AnswerToast'
+import { isLentFromChat } from '@/utils/nip46Bunker'
 
 type BunkerParams = {
   connectUri?: string
@@ -362,10 +363,8 @@ export default function NostrBunker() {
       <SSNip46ApprovalModal
         visible={currentRequest !== null}
         request={currentRequest}
-        askEveryTime={sessions.some(
-          (session) =>
-            session.id === currentRequest?.sessionId &&
-            session.origin?.kind === 'chat'
+        askEveryTime={isLentFromChat(
+          sessions.find((session) => session.id === currentRequest?.sessionId)
         )}
         onApprove={handleApproveRequest}
         onReject={handleRejectRequest}

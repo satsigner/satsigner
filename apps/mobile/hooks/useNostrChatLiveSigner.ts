@@ -4,22 +4,8 @@ import {
 } from '@/hooks/useNip46SessionManager'
 import { t } from '@/locales'
 import { useNip46Store } from '@/store/nip46'
-import type { Nip46Session } from '@/types/models/Nostr'
 import { announceNip46Answer } from '@/utils/nip46AnswerToast'
-
-function isLentToSession(
-  session: Nip46Session,
-  identityNpub: string,
-  peerPubkey: string,
-  sessionId: string
-): boolean {
-  return (
-    session.signerNpub === identityNpub &&
-    session.origin?.kind === 'chat' &&
-    session.origin.peerPubkey === peerPubkey &&
-    session.origin.sessionId === sessionId
-  )
-}
+import { isLentInChatSession } from '@/utils/nip46Bunker'
 
 /**
  * Live NIP-46 requests from a signer lent in this chat session, so they can
@@ -35,7 +21,7 @@ export function useNostrChatLiveSigner(
   const lentSessionIds = new Set(
     sessions
       .filter((session) =>
-        isLentToSession(session, identityNpub, peerPubkey, sessionId)
+        isLentInChatSession(session, { identityNpub, peerPubkey, sessionId })
       )
       .map((session) => session.id)
   )
