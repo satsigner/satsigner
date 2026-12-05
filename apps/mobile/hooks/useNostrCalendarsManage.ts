@@ -31,6 +31,8 @@ function useNostrCalendarsManage(npub: string) {
   })
   const [timezone] = useState(getDeviceTimezone)
   const [editor, setEditor] = useState<CalendarEditorState>()
+  const editorBusy =
+    publish.saveCalendar.isPending || publish.deleteItem.isPending
 
   const requests: CalendarRequest[] = data.requests.flatMap((event) =>
     data.calendars
@@ -71,7 +73,7 @@ function useNostrCalendarsManage(npub: string) {
   }
 
   function handleSaveEditor() {
-    if (!editor) {
+    if (!editor || editorBusy) {
       return
     }
     publish.saveCalendar.mutate(editor, { onSuccess: handleCloseEditor })
@@ -79,7 +81,7 @@ function useNostrCalendarsManage(npub: string) {
 
   function handleDeleteCalendar() {
     const target = editor?.calendar
-    if (!target) {
+    if (!target || editorBusy) {
       return
     }
     publish.deleteItem.mutate(
@@ -93,10 +95,14 @@ function useNostrCalendarsManage(npub: string) {
   }
 
   function handleAcceptRequest(request: CalendarRequest) {
+    if (publish.acceptRequest.isPending) {
+      return
+    }
     publish.acceptRequest.mutate(request)
   }
 
   return {
+    accepting: publish.acceptRequest.isPending,
     calendars: data.calendars,
     canWrite: calendar.canWrite,
     deleting: publish.deleteItem.isPending,

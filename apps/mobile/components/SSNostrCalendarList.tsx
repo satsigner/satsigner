@@ -20,6 +20,7 @@ type CalendarRequest = {
 }
 
 type SSNostrCalendarListProps = {
+  accepting?: boolean
   calendars: NostrCalendar[]
   canWrite: boolean
   requests: CalendarRequest[]
@@ -68,13 +69,20 @@ function CalendarRow({ calendar, canWrite, onEdit }: CalendarRowProps) {
 }
 
 type RequestRowProps = {
+  accepting: boolean
   canWrite: boolean
   request: CalendarRequest
   onAccept: (request: CalendarRequest) => void
   onOpen: (event: NostrCalendarEvent) => void
 }
 
-function RequestRow({ canWrite, request, onAccept, onOpen }: RequestRowProps) {
+function RequestRow({
+  accepting,
+  canWrite,
+  request,
+  onAccept,
+  onOpen
+}: RequestRowProps) {
   function handleOpen() {
     onOpen(request.event)
   }
@@ -104,6 +112,7 @@ function RequestRow({ canWrite, request, onAccept, onOpen }: RequestRowProps) {
         <SSButton
           label={t('nostrIdentity.calendar.acceptRequest')}
           variant="secondary"
+          disabled={accepting}
           onPress={handleAccept}
         />
       ) : null}
@@ -112,6 +121,7 @@ function RequestRow({ canWrite, request, onAccept, onOpen }: RequestRowProps) {
 }
 
 function SSNostrCalendarList({
+  accepting = false,
   calendars,
   canWrite,
   requests,
@@ -129,6 +139,7 @@ function SSNostrCalendarList({
           {requests.map((request) => (
             <RequestRow
               key={`${request.calendar.coordinate}|${request.event.coordinate}`}
+              accepting={accepting}
               canWrite={canWrite}
               request={request}
               onAccept={onAcceptRequest}
