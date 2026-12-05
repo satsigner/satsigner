@@ -582,6 +582,20 @@ export function getVisibleCalendarEvents(
     .toSorted(byStart)
 }
 
+/** Newest first; equal timestamps put the lowest id first, as NIP-01 does. */
+export function byNewestRevision(
+  a: { createdAt: number; id: string },
+  b: { createdAt: number; id: string }
+): number {
+  if (a.createdAt !== b.createdAt) {
+    return b.createdAt - a.createdAt
+  }
+  if (a.id === b.id) {
+    return 0
+  }
+  return a.id < b.id ? -1 : 1
+}
+
 /** RSVPs from many authors: each author's newest answer counts once. */
 export function summarizeRsvps(
   rsvps: NostrCalendarRsvp[]
@@ -589,7 +603,7 @@ export function summarizeRsvps(
   const latestByAuthor = new Map<string, NostrCalendarRsvp>()
   for (const rsvp of rsvps) {
     const current = latestByAuthor.get(rsvp.pubkey)
-    if (!current || rsvp.createdAt > current.createdAt) {
+    if (!current || byNewestRevision(rsvp, current) < 0) {
       latestByAuthor.set(rsvp.pubkey, rsvp)
     }
   }
@@ -614,7 +628,7 @@ export function findOwnRsvp(
       (rsvp) =>
         rsvp.eventCoordinate === eventCoordinate && rsvp.pubkey === ownPubkey
     )
-    .toSorted((a, b) => b.createdAt - a.createdAt)[0]
+    .toSorted(byNewestRevision)[0]
 }
 
 // ─── Dates and time zones ───────────────────────────────────────────────────

@@ -8,6 +8,7 @@ import type {
 } from '@/types/models/NostrCalendar'
 import {
   buildMonthGrid,
+  byNewestRevision,
   formatCalendarEventDays,
   formatCalendarEventTime,
   formatDayTitle,
@@ -44,10 +45,12 @@ function buildRows(
   withDate: boolean
 ): CalendarRowItem[] {
   const now = nowSeconds()
-  // Other clients give each answer a new `d` tag; the newest one must win.
+  // Other clients give each answer a new `d` tag; the newest one must win,
+  // so it goes last into the map.
   const rsvpByEvent = new Map(
     data.rsvps
-      .toSorted((a, b) => a.createdAt - b.createdAt)
+      .toSorted(byNewestRevision)
+      .toReversed()
       .map((rsvp) => [rsvp.eventCoordinate, rsvp.status])
   )
   return events.map((event) => {

@@ -6,7 +6,10 @@ jest.mock<typeof import('nostr-tools')>('nostr-tools', () =>
 import { nip19 } from 'nostr-tools'
 
 import { MS_PER_SECOND } from '@/constants/time'
-import type { NostrCalendarEventDraft } from '@/types/models/NostrCalendar'
+import type {
+  NostrCalendarEventDraft,
+  NostrCalendarRsvp
+} from '@/types/models/NostrCalendar'
 import {
   applyPublishedCalendarEvent,
   buildCalendarData,
@@ -20,6 +23,7 @@ import {
   draftFromCalendarEvent,
   emptyCalendarEventDraft,
   findCalendarEvent,
+  findOwnRsvp,
   formatCalendarEventDays,
   formatDateKeyLabel,
   formatDayTitle,
@@ -556,6 +560,20 @@ describe('summarizeRsvps', () => {
         { ...base, createdAt: 1, pubkey: ALICE, status: 'declined' }
       ])
     ).toStrictEqual({ accepted: 1, declined: 1, tentative: 0 })
+  })
+
+  it('breaks a timestamp tie by the lowest id, like findOwnRsvp', () => {
+    const base = { coordinate: 'c', dTag: 'd', eventCoordinate: 'e', note: '' }
+    const rsvps = [
+      { ...base, createdAt: 5, id: 'b', pubkey: ME, status: 'declined' },
+      { ...base, createdAt: 5, id: 'a', pubkey: ME, status: 'accepted' }
+    ] satisfies NostrCalendarRsvp[]
+    expect(summarizeRsvps(rsvps)).toStrictEqual({
+      accepted: 1,
+      declined: 0,
+      tentative: 0
+    })
+    expect(findOwnRsvp(rsvps, 'e', ME)?.status).toBe('accepted')
   })
 })
 
