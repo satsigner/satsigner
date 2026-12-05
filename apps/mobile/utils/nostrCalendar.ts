@@ -1025,11 +1025,19 @@ export function buildCalendarEventTemplate(
   }
 }
 
-/** A form draft prefilled from an existing event, for editing. */
+/**
+ * A form draft prefilled from an existing event, for editing. Calendars in
+ * `calendars` that list the event count as picked even when the event
+ * doesn't name them, so saving doesn't take it out of them.
+ */
 export function draftFromCalendarEvent(
   event: NostrCalendarEvent,
-  timezone: string
+  timezone: string,
+  calendars: NostrCalendar[] = []
 ): NostrCalendarEventDraft {
+  const listedIn = calendars
+    .filter((calendar) => calendar.eventCoordinates.includes(event.coordinate))
+    .map((calendar) => calendar.coordinate)
   // An unknown stored zone would make Intl throw; fall back to the device's.
   const zone =
     event.startTzid && isValidTimezone(event.startTzid)
@@ -1046,7 +1054,9 @@ export function draftFromCalendarEvent(
   const startDate = getDateKey(event.start, displayZone)
   return {
     allDay: event.allDay,
-    calendarCoordinates: event.calendarCoordinates,
+    calendarCoordinates: [
+      ...new Set([...event.calendarCoordinates, ...listedIn])
+    ],
     dTag: event.dTag,
     description: event.description,
     endDate: lastDay === startDate ? '' : lastDay,

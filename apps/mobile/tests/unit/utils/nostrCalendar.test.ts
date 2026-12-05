@@ -714,6 +714,31 @@ describe('buildCalendarEventTemplate', () => {
     )
   })
 
+  it('keeps calendars that list the event picked when editing', () => {
+    const event = parseCalendarEvent(
+      raw(31_922, [
+        ['d', 'trip'],
+        ['title', 'Trip'],
+        ['start', '2026-11-20'],
+        ['a', `31924:${ME}:home`]
+      ])
+    )
+    const listing = parseCalendar(
+      raw(31_924, [
+        ['d', 'work'],
+        ['a', `31922:${ME}:trip`]
+      ])
+    )
+    const unrelated = parseCalendar(raw(31_924, [['d', 'misc']]))
+    if (!event || !listing || !unrelated) {
+      throw new Error('not parsed')
+    }
+    expect(
+      draftFromCalendarEvent(event, 'UTC', [listing, unrelated])
+        .calendarCoordinates
+    ).toStrictEqual([`31924:${ME}:home`, `31924:${ME}:work`])
+  })
+
   it('normalises participants, hashtags and links', () => {
     const result = buildCalendarEventTemplate(
       draft({
