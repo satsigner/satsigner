@@ -405,10 +405,36 @@ CREATE TABLE IF NOT EXISTS nostr_chat_sessions (
 )
 `
 
+// NIP-46 requests a peer sent in a chat session, to be signed later. One
+// chat message is one batch. `result` keeps the signed answer so a resend
+// after a failed publish never signs again; nothing secret is stored.
+const SCHEMA_V16 = `
+CREATE TABLE IF NOT EXISTS nostr_sign_requests (
+  identity_npub TEXT NOT NULL,
+  peer_pubkey TEXT NOT NULL,
+  session_id TEXT NOT NULL,
+  message_id TEXT NOT NULL,
+  request_id TEXT NOT NULL,
+  method TEXT NOT NULL,
+  params TEXT NOT NULL,
+  label TEXT,
+  status TEXT NOT NULL,
+  result TEXT,
+  error TEXT,
+  answered INTEGER NOT NULL DEFAULT 0,
+  requested_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  PRIMARY KEY (identity_npub, message_id, request_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_nsr_session
+  ON nostr_sign_requests(identity_npub, peer_pubkey, session_id, status)
+`
+
 // What an agent peer reports. Each reply may carry its cost and model (JSON
 // copied from validated rumor tags). The session state table keeps the
 // newest document per session and author.
-const SCHEMA_V15 = `
+const SCHEMA_V17 = `
 ALTER TABLE nostr_chat_messages ADD COLUMN agent_cost TEXT;
 ALTER TABLE nostr_chat_messages ADD COLUMN agent_model TEXT;
 
@@ -438,7 +464,9 @@ const SCHEMAS = [
   SCHEMA_V12,
   SCHEMA_V13,
   SCHEMA_V14,
-  SCHEMA_V15
+  SCHEMA_V15,
+  SCHEMA_V16,
+  SCHEMA_V17
 ]
 const CURRENT_VERSION = SCHEMAS.length
 
