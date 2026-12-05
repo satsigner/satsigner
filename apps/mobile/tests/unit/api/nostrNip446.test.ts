@@ -193,6 +193,31 @@ describe('nip46 bunker service', () => {
     )
   })
 
+  it('keeps an open offer from swallowing a paired app request', async () => {
+    const offer = new Nip46BunkerService()
+    startedServices.push(offer)
+    const firstSocket = FakeRelaySocket.created.length
+    await offer.connect([RELAY_A])
+    offer.subscribeToOffer(
+      signerPubkey,
+      signerSecretKey,
+      () => false,
+      jest.fn()
+    )
+    const [offerSocket] = FakeRelaySocket.created.slice(firstSocket)
+    const client = generateSecretKey()
+    const onRequest = jest.fn()
+    const [pairedSocket] = await startBunker([RELAY_A], client, onRequest)
+    const request = requestFrom(client, 'for-paired')
+
+    offerSocket.deliver(request)
+    pairedSocket.deliver(request)
+
+    expect(onRequest).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'for-paired' })
+    )
+  })
+
   it('handles a request delivered by several relays once', async () => {
     const clientSecretKey = generateSecretKey()
     const onRequest = jest.fn()
