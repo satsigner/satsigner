@@ -635,7 +635,14 @@ export function getDateKey(unixSeconds: number, timezone = UTC_TIMEZONE) {
   return `${parts.year}-${pad(parts.month)}-${pad(parts.day)}`
 }
 
-function getZonedParts(ms: number, timezone: string) {
+const zonedPartsFormatters = new Map<string, Intl.DateTimeFormat>()
+
+/** Building a formatter is slow on Hermes, and the grid needs hundreds. */
+function getZonedPartsFormatter(timezone: string) {
+  const cached = zonedPartsFormatters.get(timezone)
+  if (cached) {
+    return cached
+  }
   const formatter = new Intl.DateTimeFormat('en-US', {
     day: 'numeric',
     hour: 'numeric',
@@ -646,8 +653,13 @@ function getZonedParts(ms: number, timezone: string) {
     timeZone: timezone,
     year: 'numeric'
   })
+  zonedPartsFormatters.set(timezone, formatter)
+  return formatter
+}
+
+function getZonedParts(ms: number, timezone: string) {
   const values = Object.fromEntries(
-    formatter
+    getZonedPartsFormatter(timezone)
       .formatToParts(new Date(ms))
       .filter((part) => part.type !== 'literal')
       .map((part) => [part.type, Number(part.value)])
