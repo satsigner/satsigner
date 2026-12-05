@@ -424,8 +424,9 @@ export async function startNip46Session(
   })
   try {
     await service.connect(session.relays)
-    // Locking stopped every bunker while this one was still connecting.
-    if (isAppLocked(useAuthStore.getState())) {
+    // Locking stopped every bunker, or the session was revoked (a lent
+    // signer whose chat was archived), while this one was still connecting.
+    if (isAppLocked(useAuthStore.getState()) || !getSessionById(session.id)) {
       service.disconnect()
       secretKey.fill(0)
       updateSession(session.id, { connectionStatus: 'disconnected' })
