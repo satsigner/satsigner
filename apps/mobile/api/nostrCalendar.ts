@@ -45,16 +45,18 @@ function getOwnCalendarCoordinates(own: NostrRawEvents) {
 }
 
 /**
- * Own NIP-52 events. RSVPs get their own request, so a long RSVP history
- * can't fill the limit and push older calendar events out.
+ * Own NIP-52 events. Each kind, RSVPs included, gets its own request, so
+ * many of one kind can't fill the limit and push another kind out.
  */
 async function fetchOwnEvents(api: NostrAPI, ownPubkey: string) {
   const lists = await Promise.all([
-    api.fetchEvents({
-      authors: [ownPubkey],
-      kinds: NOSTR_CALENDAR_OWN_KINDS,
-      limit: NOSTR_CALENDAR_FETCH_LIMIT
-    }),
+    ...NOSTR_CALENDAR_OWN_KINDS.map((kind) =>
+      api.fetchEvents({
+        authors: [ownPubkey],
+        kinds: [kind],
+        limit: NOSTR_CALENDAR_FETCH_LIMIT
+      })
+    ),
     api.fetchEvents({
       authors: [ownPubkey],
       kinds: [nostrKinds.CalendarEventRSVP],
