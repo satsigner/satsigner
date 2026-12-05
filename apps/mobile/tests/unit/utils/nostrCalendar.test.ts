@@ -159,6 +159,29 @@ describe('parseCalendarEvent', () => {
     })
   })
 
+  it('keeps each repeated location, link, hashtag and participant once', () => {
+    const event = parseCalendarEvent(
+      raw(31_922, [
+        ['d', 'dup'],
+        ['start', '2026-11-20'],
+        ['location', 'Riga'],
+        ['location', 'Riga'],
+        ['r', 'https://example.com'],
+        ['r', 'https://example.com'],
+        ['t', 'travel'],
+        ['t', 'travel'],
+        ['p', ALICE, '', 'host'],
+        ['p', ALICE.toUpperCase()]
+      ])
+    )
+    expect(event).toMatchObject({
+      hashtags: ['travel'],
+      locations: ['Riga'],
+      participants: [{ pubkey: ALICE, role: 'host' }],
+      references: ['https://example.com']
+    })
+  })
+
   it('drops an end that is not after the start', () => {
     const event = parseCalendarEvent(
       raw(31_923, [

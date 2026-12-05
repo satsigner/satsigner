@@ -60,6 +60,10 @@ function getTags(tags: string[][], name: string): string[] {
   return tags.flatMap((tag) => (tag[0] === name && tag[1] ? [tag[1]] : []))
 }
 
+function getUniqueTags(tags: string[][], name: string): string[] {
+  return [...new Set(getTags(tags, name))]
+}
+
 function isCalendarEventCoordinate(value: string): boolean {
   const [kind] = value.split(':')
   return CALENDAR_EVENT_KINDS.has(Number(kind))
@@ -115,19 +119,23 @@ export function getCalendarCoordinate(
 }
 
 function parseParticipants(tags: string[][]): NostrCalendarParticipant[] {
-  return tags.flatMap((tag) => {
+  const byPubkey = new Map<string, NostrCalendarParticipant>()
+  for (const tag of tags) {
     const pubkey = tag[1]?.toLowerCase()
-    if (tag[0] !== 'p' || !pubkey || !NOSTR_HEX_PUBKEY_RE.test(pubkey)) {
-      return []
-    }
-    return [
-      {
+    const isParticipant =
+      tag[0] === 'p' &&
+      pubkey !== undefined &&
+      NOSTR_HEX_PUBKEY_RE.test(pubkey) &&
+      !byPubkey.has(pubkey)
+    if (isParticipant) {
+      byPubkey.set(pubkey, {
         pubkey,
         ...(tag[2] ? { relay: tag[2] } : {}),
         ...(tag[3] ? { role: tag[3] } : {})
-      }
-    ]
-  })
+      })
+    }
+  }
+  return [...byPubkey.values()]
 }
 
 function parseEventTimes(event: NostrCalendarRawEvent) {
@@ -173,14 +181,14 @@ export function parseCalendarEvent(
     ...times,
     ...(isTime && endTzid ? { endTzid } : {}),
     ...(geohash ? { geohash } : {}),
-    hashtags: getTags(event.tags, 't'),
+    hashtags: getUniqueTags(event.tags, 't'),
     id: event.id,
     ...(image && isSafeHttpUrl(image) ? { image } : {}),
     kind: event.kind,
-    locations: getTags(event.tags, 'location'),
+    locations: getUniqueTags(event.tags, 'location'),
     participants: parseParticipants(event.tags),
     pubkey: event.pubkey,
-    references: getTags(event.tags, 'r').filter(isSafeHttpUrl),
+    references: getUniqueTags(event.tags, 'r').filter(isSafeHttpUrl),
     ...(isTime && startTzid ? { startTzid } : {}),
     ...(summary ? { summary } : {}),
     title: getTag(event.tags, 'title') || getTag(event.tags, 'name') || ''
@@ -200,7 +208,7 @@ export function parseCalendar(
     createdAt: event.created_at,
     dTag,
     description: event.content,
-    eventCoordinates: [...new Set(getTags(event.tags, 'a'))].filter(
+    eventCoordinates: getUniqueTags(event.tags, 'a').filter(
       isCalendarEventCoordinate
     ),
     id: event.id,
