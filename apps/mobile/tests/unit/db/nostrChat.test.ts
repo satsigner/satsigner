@@ -405,6 +405,22 @@ describe('nostr chat queries', () => {
         ])
       )
     })
+
+    it('leaves the NIP-04 thread that shares the default session id', () => {
+      deleteChatSession({
+        identityNpub: 'npub1me',
+        peerPubkey: 'peer-1',
+        sessionId: ''
+      })
+
+      const messageDeletes = execute.mock.calls
+        .map(([sql]) => sql)
+        .filter((sql) => sql.includes('FROM nostr_chat_messages'))
+      expect(messageDeletes).toHaveLength(2)
+      for (const sql of messageDeletes) {
+        expect(sql).toContain("protocol = 'nip17'")
+      }
+    })
   })
 
   describe('deleteChatMessagesForIdentity', () => {
