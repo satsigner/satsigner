@@ -12,6 +12,10 @@ import {
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import type { NostrChatSession } from '@/types/models/Nostr'
+import {
+  getChatSessionTitle,
+  isDefaultChatSession
+} from '@/utils/nostrChatSessions'
 
 type SSChatSessionMenuProps = {
   visible: boolean
@@ -49,7 +53,10 @@ function ArchivedSessionRow({
   function restore() {
     onRestore(session.sessionId)
   }
-  const title = session.title ?? t('nostrIdentity.chat.sessions.untitled')
+  const title = getChatSessionTitle(
+    isDefaultChatSession(session.sessionId),
+    session.title
+  )
   return (
     <SSButton
       label={t('nostrIdentity.chat.sessions.restoreNamed', {
@@ -91,11 +98,7 @@ function SSChatSessionMenu({
       setDraft('')
     }
   }
-  const shownTitle =
-    title ??
-    (isDefault
-      ? t('nostrIdentity.chat.sessions.defaultTitle')
-      : t('nostrIdentity.chat.sessions.untitled'))
+  const shownTitle = getChatSessionTitle(isDefault, title)
 
   function close() {
     if (deleting) {

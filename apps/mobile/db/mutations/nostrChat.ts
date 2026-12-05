@@ -133,7 +133,10 @@ function setChatSessionArchived(session: ChatSessionKey, archived: boolean) {
   )
 }
 
-/** Drops the session's messages and their reactions, then the session row. */
+/**
+ * Drops the session's messages and their reactions, then the session row.
+ * NIP-04 messages share the default session id, so they are left alone.
+ */
 function deleteChatSession(session: ChatSessionKey) {
   const params = sessionKeyParams(session)
   runTransaction((tx) => {
@@ -142,12 +145,14 @@ function deleteChatSession(session: ChatSessionKey) {
         WHERE identity_npub = ? AND message_id IN (
           SELECT id FROM nostr_chat_messages
            WHERE identity_npub = ? AND peer_pubkey = ? AND session_id = ?
+             AND protocol = 'nip17'
         )`,
       [session.identityNpub, ...params]
     )
     tx.execute(
       `DELETE FROM nostr_chat_messages
-        WHERE identity_npub = ? AND peer_pubkey = ? AND session_id = ?`,
+        WHERE identity_npub = ? AND peer_pubkey = ? AND session_id = ?
+          AND protocol = 'nip17'`,
       params
     )
     tx.execute(

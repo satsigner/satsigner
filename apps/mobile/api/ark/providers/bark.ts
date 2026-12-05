@@ -12,6 +12,7 @@ import {
   WalletNotifications
 } from '@secondts/bark-react-native'
 import type {
+  BoardFundingInfo,
   EmergencyExitFeeEstimate,
   ExitState,
   ExitTx,
@@ -29,8 +30,12 @@ import type {
 
 import { registerArkProvider } from '@/api/ark/registry'
 import {
+  ARK_BOARD_EXPIRY_HEIGHT,
   ARK_BOARD_PAYJOIN_NATIVE_MISSING,
   ARK_DAEMON_STOP_TIMEOUT_MS,
+  ARK_LEGACY_BOARD_FUNDING_MISMATCH,
+  ARK_LIGHTNING_INVOICE_EXPIRY_SECS,
+  ARK_LIGHTNING_INVOICE_TOKEN,
   ARK_LIGHTNING_RECEIVE_SETTLED_STATE,
   ARK_LIGHTNING_RETRY_FOR_SECS,
   ARK_LIGHTNING_SEND_WAIT,
@@ -44,6 +49,7 @@ import {
 } from '@/constants/ark'
 import type {
   ArkBalance,
+  ArkBoardFunding,
   ArkBoardFundingInfo,
   ArkBolt11Invoice,
   ArkDerivedAddress,
@@ -129,14 +135,15 @@ function buildConfig(server: ArkServer): Config {
 
 type BarkBoardPayjoinWallet = Pick<
   WalletLike,
-  'boardFundingAddress' | 'boardPsbt'
+  'boardFundingAddress' | 'boardPsbt' | 'legacyBoardFundingAddress'
 >
 
 function getBoardPayjoinWallet(accountId: string): BarkBoardPayjoinWallet {
   const wallet = getCachedWallet(accountId)
   if (
     typeof wallet.boardFundingAddress !== 'function' ||
-    typeof wallet.boardPsbt !== 'function'
+    typeof wallet.boardPsbt !== 'function' ||
+    typeof wallet.legacyBoardFundingAddress !== 'function'
   ) {
     throw new TypeError(ARK_BOARD_PAYJOIN_NATIVE_MISSING)
   }
@@ -467,7 +474,8 @@ async function createBolt11Invoice(
   const invoice = await wallet.bolt11Invoice(
     BigInt(amountSats),
     description,
-    undefined
+    ARK_LIGHTNING_INVOICE_TOKEN,
+    ARK_LIGHTNING_INVOICE_EXPIRY_SECS
   )
   return {
     amountSats: Number(invoice.amountSats),
@@ -1092,8 +1100,8 @@ async function board(
   const wallet = getCachedWallet(accountId)
   const pendingBoard =
     amountSats === undefined
-      ? await wallet.boardAll()
-      : await wallet.boardAmount(BigInt(amountSats))
+      ? await wallet.boardAll(ARK_BOARD_EXPIRY_HEIGHT)
+      : await wallet.boardAmount(BigInt(amountSats), ARK_BOARD_EXPIRY_HEIGHT)
   return mapPendingBoard(pendingBoard)
 }
 
@@ -1101,26 +1109,43 @@ async function boardFundingAddress(
   accountId: string
 ): Promise<ArkBoardFundingInfo> {
   const wallet = getBoardPayjoinWallet(accountId)
-  const info = await wallet.boardFundingAddress()
+  const info = await wallet.boardFundingAddress(ARK_BOARD_EXPIRY_HEIGHT)
   return {
     address: info.address,
     expiryHeight: info.expiryHeight,
-    keypairIndex: info.keypairIndex
+    userPubkey: info.userPubkey
   }
+}
+
+async function resolveBoardFundingInfo(
+  wallet: BarkBoardPayjoinWallet,
+  funding: ArkBoardFunding
+): Promise<BoardFundingInfo> {
+  if ('userPubkey' in funding) {
+    return {
+      address: funding.address,
+      expiryHeight: funding.expiryHeight,
+      userPubkey: funding.userPubkey
+    }
+  }
+  const rebuilt = await wallet.legacyBoardFundingAddress(
+    funding.keypairIndex,
+    funding.expiryHeight
+  )
+  if (rebuilt.address !== funding.address) {
+    throw new Error(ARK_LEGACY_BOARD_FUNDING_MISMATCH)
+  }
+  return rebuilt
 }
 
 async function boardPsbt(
   accountId: string,
   psbtBase64: string,
-  keypairIndex: number,
-  expiryHeight: number
+  funding: ArkBoardFunding
 ): Promise<ArkPendingBoard> {
   const wallet = getBoardPayjoinWallet(accountId)
-  const pendingBoard = await wallet.boardPsbt(
-    psbtBase64,
-    keypairIndex,
-    expiryHeight
-  )
+  const fundingInfo = await resolveBoardFundingInfo(wallet, funding)
+  const pendingBoard = await wallet.boardPsbt(psbtBase64, fundingInfo)
   return mapPendingBoard(pendingBoard)
 }
 

@@ -390,17 +390,20 @@ function conversation(
   }
 }
 
-/** Alice has two sessions: the named one is nested under her main chat. */
+/** Alice has two sessions: her card lists the main chat, then the named one. */
 export const DESIGN_NOSTR_FOLLOWING_CONVERSATIONS = [
   conversation(ALICE_HEX, 'Thanks 🙏', 10 * MINUTE, 2),
-  conversation(
-    ALICE_HEX,
-    'Fee rate looks right.',
-    3 * HOUR,
-    0,
-    DESIGN_SWEEP_SESSION_ID,
-    DESIGN_NOSTR_SWEEP_SESSION_TITLE
-  ),
+  {
+    ...conversation(
+      ALICE_HEX,
+      'Fee rate looks right.',
+      3 * HOUR,
+      0,
+      DESIGN_SWEEP_SESSION_ID,
+      DESIGN_NOSTR_SWEEP_SESSION_TITLE
+    ),
+    lastMessageFromMe: true
+  },
   conversation(BOB_HEX, LONG_TEXT, DAY, 0)
 ]
 

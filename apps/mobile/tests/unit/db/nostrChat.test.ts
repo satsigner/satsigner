@@ -38,6 +38,7 @@ describe('nostr chat queries', () => {
         mockQueryResult([
           {
             last_message_at: 1_700_000_002,
+            last_message_direction: 'in',
             last_message_preview: 'latest',
             peer_pubkey: 'peer-1',
             session_id: '',
@@ -46,6 +47,7 @@ describe('nostr chat queries', () => {
           },
           {
             last_message_at: 1_700_000_001,
+            last_message_direction: 'out',
             last_message_preview: 'older thread',
             peer_pubkey: 'peer-2',
             session_id: 'c'.repeat(32),
@@ -65,6 +67,7 @@ describe('nostr chat queries', () => {
         },
         {
           lastMessageAt: 1_700_000_001,
+          lastMessageFromMe: true,
           lastMessagePreview: 'older thread',
           peerPubkey: 'peer-2',
           sessionId: 'c'.repeat(32),
@@ -401,6 +404,22 @@ describe('nostr chat queries', () => {
           expect.stringContaining('DELETE FROM nostr_chat_sessions')
         ])
       )
+    })
+
+    it('leaves the NIP-04 thread that shares the default session id', () => {
+      deleteChatSession({
+        identityNpub: 'npub1me',
+        peerPubkey: 'peer-1',
+        sessionId: ''
+      })
+
+      const messageDeletes = execute.mock.calls
+        .map(([sql]) => sql)
+        .filter((sql) => sql.includes('FROM nostr_chat_messages'))
+      expect(messageDeletes).toHaveLength(2)
+      for (const sql of messageDeletes) {
+        expect(sql).toContain("protocol = 'nip17'")
+      }
     })
   })
 
