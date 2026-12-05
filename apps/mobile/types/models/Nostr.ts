@@ -772,6 +772,12 @@ export type NostrChatReactionSummary = {
 export type NostrChatProtocol = z.infer<typeof NostrChatProtocolSchema>
 export type NostrChatMessage = z.infer<typeof NostrChatMessageSchema>
 
+/** What the peer's agent reported for one reply. */
+export type NostrChatAgentReply = Pick<
+  NostrChatMessage,
+  'agentCost' | 'agentModel'
+>
+
 /** Names one thread: a session with a peer, over one protocol. */
 export type NostrChatThreadRef = Pick<
   NostrChatMessage,
@@ -843,7 +849,7 @@ export type NostrChatGiftWrap = NostrChatEventRef & {
 
 export type NostrChatThreadItem = {
   /** What the peer's agent reported for this reply; only on its messages. */
-  agent?: Pick<NostrChatMessage, 'agentCost' | 'agentModel'>
+  agent?: NostrChatAgentReply
   dm: NostrDM
   failed: boolean
   reactions: NostrChatReaction[]

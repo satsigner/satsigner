@@ -6,6 +6,7 @@ import {
   NostrChatSessionStateSchema
 } from '@/types/models/Nostr'
 import type {
+  NostrChatAgentReply,
   NostrChatConversation,
   NostrChatMessage,
   NostrChatProtocol,
@@ -114,9 +115,7 @@ function rowToChatMessage(row: ChatMessageRow): NostrChatMessage {
   }
 }
 
-function agentFields(
-  row: ChatMessageRow
-): Pick<NostrChatMessage, 'agentCost' | 'agentModel'> {
+function agentFields(row: ChatMessageRow): NostrChatAgentReply {
   const agentCost = parseStoredJson(row.agent_cost, NostrChatAgentCostSchema)
   const agentModel = parseStoredJson(row.agent_model, NostrChatAgentModelSchema)
   return {
