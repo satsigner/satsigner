@@ -383,6 +383,28 @@ const SCHEMA_V14 = `
 ALTER TABLE accounts ADD COLUMN last_full_check_at TEXT
 `
 
+// Parallel NIP-17 sessions with one peer. '' is the default session, so every
+// existing row keeps its thread. The sessions table keeps the title and
+// archive flag, and lets a session exist before its first message. A title
+// the user set or cleared is locked, so a peer's late subject can't change it.
+const SCHEMA_V15 = `
+ALTER TABLE nostr_chat_messages ADD COLUMN session_id TEXT NOT NULL DEFAULT '';
+
+CREATE INDEX IF NOT EXISTS idx_ncm_session_thread
+  ON nostr_chat_messages(identity_npub, protocol, peer_pubkey, session_id, created_at);
+
+CREATE TABLE IF NOT EXISTS nostr_chat_sessions (
+  identity_npub TEXT NOT NULL,
+  peer_pubkey TEXT NOT NULL,
+  session_id TEXT NOT NULL,
+  title TEXT,
+  title_locked INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  archived INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (identity_npub, peer_pubkey, session_id)
+)
+`
+
 const SCHEMAS = [
   SCHEMA_V1,
   SCHEMA_V2,
@@ -397,7 +419,8 @@ const SCHEMAS = [
   SCHEMA_V11,
   SCHEMA_V12,
   SCHEMA_V13,
-  SCHEMA_V14
+  SCHEMA_V14,
+  SCHEMA_V15
 ]
 const CURRENT_VERSION = SCHEMAS.length
 
