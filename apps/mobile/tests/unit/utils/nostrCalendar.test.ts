@@ -20,7 +20,9 @@ import {
   draftFromCalendarEvent,
   emptyCalendarEventDraft,
   findCalendarEvent,
+  formatCalendarEventDays,
   formatDateKeyLabel,
+  formatDayTitle,
   formatTimeKey,
   getDeletionFilters,
   getEventDayKeys,
@@ -431,6 +433,34 @@ describe('calendar references', () => {
     })
     expect(findCalendarEvent(data, `31922:${ME}:evt`)?.title).toBe('Timed now')
     expect(findCalendarEvent(data, `31922:${ME}:other`)).toBeUndefined()
+  })
+})
+
+describe('formatCalendarEventDays', () => {
+  const NOV_20 = Date.UTC(2026, 10, 20) / MS_PER_SECOND
+
+  it('names one day without times', () => {
+    expect(
+      formatCalendarEventDays(
+        { allDay: false, end: NOV_20 + 11 * 3600, start: NOV_20 + 10 * 3600 },
+        'UTC'
+      )
+    ).toBe(formatDayTitle('2026-11-20'))
+  })
+
+  it('names the first and last day, with an exclusive end', () => {
+    expect(
+      formatCalendarEventDays(
+        { allDay: true, end: NOV_20 + 3 * DAY, start: NOV_20 },
+        'UTC'
+      )
+    ).toBe(`${formatDayTitle('2026-11-20')} → ${formatDayTitle('2026-11-22')}`)
+    expect(
+      formatCalendarEventDays(
+        { allDay: true, end: NOV_20 + DAY, start: NOV_20 },
+        'UTC'
+      )
+    ).toBe(formatDayTitle('2026-11-20'))
   })
 })
 

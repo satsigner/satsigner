@@ -1270,6 +1270,22 @@ export function formatDayTitle(dateKey: string): string {
   return formatDay(parseCalendarDate(dateKey) ?? 0, UTC_TIMEZONE)
 }
 
+/** The day, or first and last day, of an event, without its times. */
+export function formatCalendarEventDays(
+  event: Pick<NostrCalendarEvent, 'allDay' | 'end' | 'start'>,
+  timezone: string
+): string {
+  const displayZone = event.allDay ? UTC_TIMEZONE : timezone
+  const first = getDateKey(event.start, displayZone)
+  const last =
+    event.end === undefined
+      ? first
+      : getDateKey(Math.max(event.start, event.end - 1), displayZone)
+  return first === last
+    ? formatDayTitle(first)
+    : `${formatDayTitle(first)} → ${formatDayTitle(last)}`
+}
+
 /** Whether an event is over, so agendas can split upcoming from past. */
 export function isCalendarEventPast(
   event: Pick<NostrCalendarEvent, 'allDay' | 'end' | 'start'>,

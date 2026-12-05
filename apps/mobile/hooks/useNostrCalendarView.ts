@@ -8,8 +8,8 @@ import type {
 } from '@/types/models/NostrCalendar'
 import {
   buildMonthGrid,
+  formatCalendarEventDays,
   formatCalendarEventTime,
-  formatCalendarEventWhen,
   formatDayTitle,
   formatMonthTitle,
   getDateKey,
@@ -52,10 +52,9 @@ function buildRows(
   )
   return events.map((event) => {
     const status = rsvpByEvent.get(event.coordinate)
-    const when = formatCalendarEventWhen(event, timezone)
     return {
       ...(withDate
-        ? { dateLabel: when.end ? `${when.start} → ${when.end}` : when.start }
+        ? { dateLabel: formatCalendarEventDays(event, timezone) }
         : {}),
       event,
       invited: event.pubkey !== ownPubkey,
