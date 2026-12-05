@@ -782,6 +782,7 @@ export type NostrChatConversation = Pick<
   'peerPubkey' | 'sessionId'
 > & {
   lastMessageAt: number
+  lastMessageFromMe?: boolean
   lastMessagePreview: string
   title?: string
   unreadCount: number
