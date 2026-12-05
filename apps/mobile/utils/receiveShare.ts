@@ -1,6 +1,5 @@
+import { ensureBitcoinPrefix } from '@/utils/parse'
 import { hasPayjoinParam } from '@/utils/payjoinUri'
-
-const BITCOIN_URI_SCHEME = 'bitcoin:'
 
 type ReceiveShareDetailsParams = {
   uri: string
@@ -16,13 +15,6 @@ type ReceiveShareDetails = {
   payjoin: boolean
 }
 
-function uriAdvertisesPayjoin(uri: string) {
-  const withScheme = uri.toLowerCase().startsWith(BITCOIN_URI_SCHEME)
-    ? uri
-    : `${BITCOIN_URI_SCHEME}${uri}`
-  return hasPayjoinParam(withScheme)
-}
-
 function getReceiveShareDetails({
   uri,
   label,
@@ -33,7 +25,7 @@ function getReceiveShareDetails({
   return {
     amountSats,
     label: includeLabel && trimmedLabel ? trimmedLabel : undefined,
-    payjoin: uriAdvertisesPayjoin(uri),
+    payjoin: hasPayjoinParam(ensureBitcoinPrefix(uri)),
     uri
   }
 }
