@@ -198,6 +198,7 @@ describe('parseCalendarEvent', () => {
         ['end', '50']
       ])
     )
+    expect(event?.start).toBe(100)
     expect(event?.end).toBeUndefined()
   })
 
