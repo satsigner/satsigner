@@ -5,6 +5,7 @@ import {
 import { MS_PER_SECOND, SECONDS_PER_DAY } from '@/constants/time'
 import { t } from '@/locales'
 import type { NostrDM } from '@/types/models/Nostr'
+import { isEncryptedChatImageContent } from '@/utils/nostrChatImages'
 import { toSingleLinePreview } from '@/utils/string'
 
 type ChatDayRow = { dayStart: number; key: string; kind: 'day' }
@@ -70,6 +71,13 @@ function buildChatRows<T>(
   })
 }
 
+function getReplyPreviewText(description: string): string {
+  if (isEncryptedChatImageContent(description)) {
+    return t('nostrIdentity.chat.imagePreview')
+  }
+  return toSingleLinePreview(description, NOSTR_CHAT_REPLY_PREVIEW_MAX_LENGTH)
+}
+
 /** Quote shown above a reply; text is null when the parent isn't loaded. */
 function buildReplyPreview(
   parentId: string,
@@ -79,12 +87,7 @@ function buildReplyPreview(
   return {
     authorKey: parent?.author ?? '',
     parentId,
-    text: parent
-      ? toSingleLinePreview(
-          parent.description,
-          NOSTR_CHAT_REPLY_PREVIEW_MAX_LENGTH
-        )
-      : null
+    text: parent ? getReplyPreviewText(parent.description) : null
   }
 }
 

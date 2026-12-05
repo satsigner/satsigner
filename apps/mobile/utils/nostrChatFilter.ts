@@ -105,8 +105,9 @@ function selectInboxConversations({
     ownPubkey,
     peersWrittenTo
   )
+  // The list shows one card per peer, however many sessions it has.
   return {
-    othersCount: others.length,
+    othersCount: new Set(others.map((item) => item.peerPubkey)).size,
     visibleConversations:
       followedPubkeys !== null && filter === 'others' ? others : following
   }
