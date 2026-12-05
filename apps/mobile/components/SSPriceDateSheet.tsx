@@ -16,8 +16,7 @@ const DATE_PICKER_HEIGHT = 160
 const DATE_PICKER_MARK_HEIGHT = 40
 const SHEET_SNAP_POINTS = ['62%']
 
-type SSPriceDateSheetProps = {
-  ref: React.Ref<BottomSheetMethods>
+type SSPriceDatePickerContentProps = {
   date: Date
   pickerKey: number
   currency: Currency
@@ -30,13 +29,17 @@ type SSPriceDateSheetProps = {
   onOpenPriceSettings: () => void
 }
 
+type SSPriceDateSheetProps = SSPriceDatePickerContentProps & {
+  ref: React.Ref<BottomSheetMethods>
+}
+
 function getRateMessage({
   currency,
   isHistoricalEnabled,
   isLoading,
   price
 }: Pick<
-  SSPriceDateSheetProps,
+  SSPriceDatePickerContentProps,
   'currency' | 'isHistoricalEnabled' | 'isLoading' | 'price'
 >) {
   if (!isHistoricalEnabled) {
@@ -54,8 +57,7 @@ function getRateMessage({
   })
 }
 
-function SSPriceDateSheet({
-  ref,
+function SSPriceDatePickerContent({
   date,
   pickerKey,
   currency,
@@ -66,7 +68,61 @@ function SSPriceDateSheet({
   onApply,
   onUseCurrentPrice,
   onOpenPriceSettings
-}: SSPriceDateSheetProps) {
+}: SSPriceDatePickerContentProps) {
+  return (
+    <SSVStack gap="md">
+      <View style={styles.pickerWrap}>
+        <SSDatePicker
+          key={pickerKey}
+          value={date}
+          onChange={onDateChange}
+          width="90%"
+          height={DATE_PICKER_HEIGHT}
+          fontSize={Sizes.text.fontSize.xl}
+          textColor={Colors.white}
+          fadeColor={Colors.gray[950]}
+          markColor={Colors.gray[950]}
+          markHeight={DATE_PICKER_MARK_HEIGHT}
+          startYear={PRICE_HISTORY_START_YEAR}
+        />
+      </View>
+      <SSVStack gap="xxs">
+        <SSText center color="muted" size="sm">
+          {formatDate(date)}
+        </SSText>
+        <SSText center>
+          {getRateMessage({
+            currency,
+            isHistoricalEnabled,
+            isLoading,
+            price
+          })}
+        </SSText>
+      </SSVStack>
+      {isHistoricalEnabled ? (
+        <SSButton
+          label={t('receive.priceDate.apply')}
+          variant="secondary"
+          disabled={price === undefined}
+          onPress={onApply}
+        />
+      ) : (
+        <SSButton
+          label={t('receive.priceDate.openSettings')}
+          variant="secondary"
+          onPress={onOpenPriceSettings}
+        />
+      )}
+      <SSButton
+        label={t('receive.priceDate.useCurrent')}
+        variant="ghost"
+        onPress={onUseCurrentPrice}
+      />
+    </SSVStack>
+  )
+}
+
+function SSPriceDateSheet({ ref, ...contentProps }: SSPriceDateSheetProps) {
   return (
     <SSBottomSheet
       ref={ref}
@@ -74,55 +130,7 @@ function SSPriceDateSheet({
       snapPoints={SHEET_SNAP_POINTS}
       scrollable={false}
     >
-      <SSVStack gap="md">
-        <View style={styles.pickerWrap}>
-          <SSDatePicker
-            key={pickerKey}
-            value={date}
-            onChange={onDateChange}
-            width="90%"
-            height={DATE_PICKER_HEIGHT}
-            fontSize={Sizes.text.fontSize.xl}
-            textColor={Colors.white}
-            fadeColor={Colors.gray[950]}
-            markColor={Colors.gray[950]}
-            markHeight={DATE_PICKER_MARK_HEIGHT}
-            startYear={PRICE_HISTORY_START_YEAR}
-          />
-        </View>
-        <SSVStack gap="xxs">
-          <SSText center color="muted" size="sm">
-            {formatDate(date)}
-          </SSText>
-          <SSText center>
-            {getRateMessage({
-              currency,
-              isHistoricalEnabled,
-              isLoading,
-              price
-            })}
-          </SSText>
-        </SSVStack>
-        {isHistoricalEnabled ? (
-          <SSButton
-            label={t('receive.priceDate.apply')}
-            variant="secondary"
-            disabled={price === undefined}
-            onPress={onApply}
-          />
-        ) : (
-          <SSButton
-            label={t('receive.priceDate.openSettings')}
-            variant="secondary"
-            onPress={onOpenPriceSettings}
-          />
-        )}
-        <SSButton
-          label={t('receive.priceDate.useCurrent')}
-          variant="ghost"
-          onPress={onUseCurrentPrice}
-        />
-      </SSVStack>
+      <SSPriceDatePickerContent {...contentProps} />
     </SSBottomSheet>
   )
 }
@@ -131,4 +139,5 @@ const styles = StyleSheet.create({
   pickerWrap: { alignItems: 'center' }
 })
 
+export { SSPriceDatePickerContent }
 export default SSPriceDateSheet

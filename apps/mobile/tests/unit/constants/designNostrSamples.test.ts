@@ -1,5 +1,7 @@
 import {
   DESIGN_CHAT_PAYMENT_CARDS,
+  DESIGN_CHAT_PSBT_CARDS,
+  DESIGN_CHAT_SIGN_CARDS,
   DESIGN_NOSTR_ARCHIVED_SESSIONS,
   DESIGN_NOSTR_FOLLOWING_CONVERSATIONS
 } from '@/constants/designNostrSamples'
@@ -8,11 +10,14 @@ import {
   getChatInvoiceTiming,
   isChatPaymentRequestExpired
 } from '@/utils/chatPaymentRequests'
+import { buildSignBatchView } from '@/utils/nip46EventSummary'
+import { parseNostrTransaction } from '@/utils/nostr'
 import {
   getConversationKey,
   labelConversationSessions
 } from '@/utils/nostrChatSessions'
 import { isChatSessionId } from '@/utils/nostrChatTags'
+import { parsePsbtDetails } from '@/utils/psbtDetails'
 
 function cardFor(labelKey: string) {
   const card = DESIGN_CHAT_PAYMENT_CARDS.find(
@@ -107,5 +112,88 @@ describe('design chat sessions', () => {
       expect(session.archived).toBe(true)
       expect(isChatSessionId(session.sessionId)).toBe(true)
     }
+  })
+})
+
+describe('design chat signature cards', () => {
+  const nowSeconds = Math.floor(Date.now() / MS_PER_SECOND)
+
+  function viewFor(labelKey: string) {
+    const card = DESIGN_CHAT_SIGN_CARDS.find(
+      (sample) => sample.labelKey === labelKey
+    )
+    if (!card) {
+      throw new Error(`missing design sign card ${labelKey}`)
+    }
+    return buildSignBatchView(card.batch, nowSeconds)
+  }
+
+  it('has one card per label', () => {
+    const keys = DESIGN_CHAT_SIGN_CARDS.map((card) => card.labelKey)
+    expect(new Set(keys).size).toBe(keys.length)
+  })
+
+  it.each([
+    ['signCardPending', 'pending'],
+    ['signCardNotSent', 'decided'],
+    ['signCardAnswered', 'answered'],
+    ['signCardInvalid', 'invalid'],
+    ['signCardExpired', 'expired']
+  ])('shows %s as %s', (labelKey, state) => {
+    expect(viewFor(labelKey).state).toBe(state)
+  })
+
+  it('keeps the release batch normal and flags the risky ones', () => {
+    expect(viewFor('signCardPending')).toMatchObject({
+      highRisk: false,
+      label: 'Publish 0.3.10'
+    })
+    expect(viewFor('signCardPending').items).toHaveLength(2)
+    expect(viewFor('signCardForeignCert').highRisk).toBe(true)
+    expect(viewFor('signCardHighRisk').highRisk).toBe(true)
+  })
+})
+
+describe('design chat PSBT cards', () => {
+  function psbtDetailsFor(labelKey: string) {
+    const card = DESIGN_CHAT_PSBT_CARDS.find(
+      (sample) => sample.labelKey === labelKey
+    )
+    if (!card) {
+      throw new Error(`missing design PSBT card ${labelKey}`)
+    }
+    const txData = parseNostrTransaction(card.message.description)
+    if (!txData) {
+      throw new Error(`design PSBT card ${labelKey} failed to parse`)
+    }
+    const details = parsePsbtDetails(txData.combinedPsbt)
+    if (!details) {
+      throw new Error(`design PSBT card ${labelKey} failed to decode`)
+    }
+    return details
+  }
+
+  it('has one card per label', () => {
+    const keys = DESIGN_CHAT_PSBT_CARDS.map((card) => card.labelKey)
+    expect(new Set(keys).size).toBe(keys.length)
+  })
+
+  it('includes a valid single-sig PSBT sample', () => {
+    const details = psbtDetailsFor('psbtCardSingleSig')
+    expect(details.txid).toHaveLength(64)
+    expect(details.keyCount).toBe(0)
+    expect(details.collectedSignatures).toStrictEqual([])
+  })
+
+  it('includes unsigned and partially signed 2-of-3 multisig PSBT samples', () => {
+    const unsigned = psbtDetailsFor('psbtCardMultisigUnsigned')
+    expect(unsigned.keyCount).toBe(3)
+    expect(unsigned.keysRequired).toBe(2)
+    expect(unsigned.collectedSignatures).toStrictEqual([])
+
+    const partial = psbtDetailsFor('psbtCardMultisigPartial')
+    expect(partial.keyCount).toBe(3)
+    expect(partial.keysRequired).toBe(2)
+    expect(partial.collectedSignatures).toHaveLength(1)
   })
 })
