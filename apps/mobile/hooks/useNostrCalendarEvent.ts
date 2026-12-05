@@ -48,7 +48,8 @@ function useNostrCalendarEvent(npub: string, coordinate: string) {
   const eventCoordinate = event?.coordinate ?? coordinate
   const { isLoading: rsvpsLoading, rsvps } = useNostrCalendarRsvpsFetch(
     event,
-    relays
+    relays,
+    calendar.relayConnected
   )
   const publish = useNostrCalendarPublish({
     nsec: calendar.identity?.nsec,

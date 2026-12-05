@@ -67,10 +67,11 @@ function useNostrCalendarFetch(npub: string | undefined) {
 
 function useNostrCalendarRsvpsFetch(
   event: NostrCalendarEvent | undefined,
-  relays: string[]
+  relays: string[],
+  relayConnected: boolean
 ) {
   const query = useQuery({
-    enabled: Boolean(event) && relays.length > 0,
+    enabled: Boolean(event) && relayConnected && relays.length > 0,
     queryFn: () =>
       event
         ? fetchNostrCalendarRsvps(relays, event)
