@@ -19,9 +19,9 @@ describe('syncProgressLabel', () => {
     ).toBe('0007/1000 addresses')
   })
 
-  it('counts addresses by default when unit is omitted', () => {
+  it('does not call unitless tasks addresses', () => {
     expect(syncProgressLabel({ tasksDone: 2, totalTasks: 45 })).toBe(
-      '02/45 addresses'
+      '2 / 45 — 4%'
     )
   })
 
