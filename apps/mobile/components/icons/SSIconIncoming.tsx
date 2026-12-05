@@ -1,6 +1,8 @@
 import Svg, { G, Path } from 'react-native-svg'
 import type { SvgProps } from 'react-native-svg'
 
+import { Colors } from '@/styles'
+
 type IconProps = Pick<SvgProps, 'width' | 'height'> & {
   color?: string
 }
@@ -8,7 +10,7 @@ type IconProps = Pick<SvgProps, 'width' | 'height'> & {
 export default function SSIconIncoming({
   width,
   height,
-  color = '#a7ffaf'
+  color = Colors.mainGreen
 }: IconProps) {
   return (
     <Svg width={width} height={height} viewBox="0 0 16 16">
