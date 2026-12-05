@@ -27,6 +27,8 @@ import { waitFor } from '../support/waitFor'
 
 const LIVE_WAIT_MS = 45_000
 const LIVE_TEST_TIMEOUT_MS = 90_000
+const THREAD_LIMIT = 10
+
 function defaultThread(identityNpub: string, peerPubkey: string) {
   return {
     identityNpub,
@@ -35,8 +37,6 @@ function defaultThread(identityNpub: string, peerPubkey: string) {
     sessionId: ''
   }
 }
-
-const THREAD_LIMIT = 10
 
 const reachableRelays = probeReachableRelaysSync(configuredLiveRelays())
 const describeWhenReachable =
