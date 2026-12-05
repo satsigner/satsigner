@@ -284,14 +284,12 @@ function executeChatSignRequest(
   }
 }
 
-type BatchDecision = SignRequestDecision
-
 function decideOne(
   request: NostrSignRequest,
   signerPubkeyHex: string,
   secretKey: Uint8Array,
   nowSeconds: number
-): BatchDecision {
+): SignRequestDecision {
   if (request.status !== 'pending') {
     return {
       error: request.error ?? 'not signable',
@@ -329,7 +327,7 @@ function approveSignRequestBatch(
   signerPubkeyHex: string,
   secretKey: Uint8Array,
   nowSeconds: number
-): BatchDecision[] {
+): SignRequestDecision[] {
   if (batch.some((request) => request.expiresAt <= nowSeconds)) {
     return batch.map((request) => ({
       error: 'expired',
@@ -343,7 +341,9 @@ function approveSignRequestBatch(
 }
 
 /** Declining closes the batch; an unsignable request keeps its reason. */
-function rejectSignRequestBatch(batch: NostrSignRequest[]): BatchDecision[] {
+function rejectSignRequestBatch(
+  batch: NostrSignRequest[]
+): SignRequestDecision[] {
   return batch.map((request) => ({
     error:
       request.status === 'invalid' && request.error
@@ -356,7 +356,7 @@ function rejectSignRequestBatch(batch: NostrSignRequest[]): BatchDecision[] {
 
 type SignResponsePayload = { error?: string; id: string; result?: string }
 
-function toResponsePayload(request: BatchDecision): SignResponsePayload {
+function toResponsePayload(request: SignRequestDecision): SignResponsePayload {
   return request.status === 'signed' && request.result !== undefined
     ? { id: request.requestId, result: request.result }
     : { error: request.error ?? request.status, id: request.requestId }
@@ -366,7 +366,7 @@ function toResponsePayload(request: BatchDecision): SignResponsePayload {
  * The answer as NIP-46 responses: one `sign_response` tag per request, and
  * the same JSON as a fenced block, so an agent that only reads text gets it.
  */
-function buildSignResponse(decisions: BatchDecision[]): {
+function buildSignResponse(decisions: SignRequestDecision[]): {
   content: string
   tags: string[][]
 } {
@@ -422,4 +422,4 @@ export {
   parseSignRequests,
   rejectSignRequestBatch
 }
-export type { BatchDecision, SignRequestContext }
+export type { SignRequestContext }

@@ -1,6 +1,5 @@
 import { FlashList } from '@shopify/flash-list'
 import type { ListRenderItemInfo } from '@shopify/flash-list'
-import { useRouter } from 'expo-router'
 import { useHeaderHeight } from 'expo-router/react-navigation'
 import { createContext, use, useState } from 'react'
 import { ActivityIndicator, StyleSheet, View } from 'react-native'
@@ -49,7 +48,7 @@ import {
 } from '@/utils/chatPaymentRequests'
 import type { ChatPaymentRequest } from '@/utils/chatPaymentRequests'
 import { buildSignBatchView } from '@/utils/nip46EventSummary'
-import { getPubKeyHexFromNpub, parseNostrTransaction } from '@/utils/nostr'
+import { getPubKeyHexFromNpub } from '@/utils/nostr'
 import { buildAgentReplyLabel } from '@/utils/nostrChatAgent'
 import { parseChatMessageImages } from '@/utils/nostrChatImages'
 import {
@@ -282,12 +281,11 @@ export default function SSChatThread({
     NO_VISIBLE_COMPONENTS
   )
   const [requestSheetVisible, setRequestSheetVisible] = useState(false)
-  const router = useRouter()
   const headerHeight = useHeaderHeight()
   const accounts = useAccountsStore((state) => state.accounts)
   const { data: keyFingerprintsByAccount = {} } =
     useAccountKeyFingerprints(accounts)
-  const { handleGoToSignFlow } = useNostrSignFlow()
+  const { openLinkedTransaction, openMessageSignFlow } = useNostrSignFlow()
   const {
     availableAccounts: requestAccounts,
     generate: generateRequest,
@@ -367,29 +365,6 @@ export default function SSChatThread({
     return request.kind === 'bitcoin' && canPayBitcoinRequest(request)
   }
 
-  async function goToSignFlowOrReport(messageContent: string) {
-    try {
-      const transactionData = parseNostrTransaction(messageContent)
-      if (!transactionData) {
-        toast.error(t('common.error.transactionDataParseFailed'))
-        return
-      }
-      await handleGoToSignFlow(transactionData)
-    } catch {
-      toast.error(t('common.error.openSignFlowFailed'))
-    }
-  }
-
-  function handleGoToSignFlowClick(messageContent: string) {
-    void goToSignFlowOrReport(messageContent)
-  }
-
-  function handleOpenLinkedTx(matchedAccountId: string, linkedTxId: string) {
-    router.push(
-      `/signer/bitcoin/account/${matchedAccountId}/transaction/${linkedTxId}`
-    )
-  }
-
   function handleOpenRequestSheet() {
     setRequestSheetVisible(true)
   }
@@ -420,9 +395,9 @@ export default function SSChatThread({
     keyFingerprintsByAccount,
     messagesById: new Map(items.map(({ dm }) => [dm.id, dm])),
     onAuthorPress,
-    onGoToSignFlow: handleGoToSignFlowClick,
+    onGoToSignFlow: openMessageSignFlow,
     onLongPress: onMessageLongPress,
-    onOpenLinkedTx: handleOpenLinkedTx,
+    onOpenLinkedTx: openLinkedTransaction,
     onRemoveReaction,
     onReplyPreviewPress: handleReplyPreviewPress,
     onToggleVisibility: handleToggleVisibility,

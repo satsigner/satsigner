@@ -57,19 +57,21 @@ function useNostrCalendarFetch(npub: string | undefined) {
   return {
     ...context,
     data: query.data ?? EMPTY_CALENDAR_DATA,
-    isError: query.isError,
     isLoading: query.isLoading,
     isRefetching: query.isRefetching,
+    /** No data to show; a failed refresh keeps the last data instead. */
+    loadFailed: query.isError && query.data === undefined,
     refetch: query.refetch
   }
 }
 
 function useNostrCalendarRsvpsFetch(
   event: NostrCalendarEvent | undefined,
-  relays: string[]
+  relays: string[],
+  relayConnected: boolean
 ) {
   const query = useQuery({
-    enabled: Boolean(event) && relays.length > 0,
+    enabled: Boolean(event) && relayConnected && relays.length > 0,
     queryFn: () =>
       event
         ? fetchNostrCalendarRsvps(relays, event)
@@ -80,7 +82,7 @@ function useNostrCalendarRsvpsFetch(
     ),
     staleTime: NOSTR_CALENDAR_STALE_TIME_MS
   })
-  return { isLoading: query.isLoading, rsvps: query.data ?? NO_RSVPS }
+  return { rsvps: query.data ?? NO_RSVPS, status: query.status }
 }
 
 export {

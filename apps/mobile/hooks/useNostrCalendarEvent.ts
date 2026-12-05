@@ -46,9 +46,10 @@ function useNostrCalendarEvent(npub: string, coordinate: string) {
   const { data, ownPubkey, relays } = calendar
   const event = findCalendarEvent(data, coordinate)
   const eventCoordinate = event?.coordinate ?? coordinate
-  const { isLoading: rsvpsLoading, rsvps } = useNostrCalendarRsvpsFetch(
+  const { rsvps, status: rsvpsStatus } = useNostrCalendarRsvpsFetch(
     event,
-    relays
+    relays,
+    calendar.relayConnected
   )
   const publish = useNostrCalendarPublish({
     nsec: calendar.identity?.nsec,
@@ -98,12 +99,13 @@ function useNostrCalendarEvent(npub: string, coordinate: string) {
   const profiles = useNostrProfilesFetch(profilePubkeys, relays)
 
   const isOwn = event?.pubkey === ownPubkey
-  const calendarTitles = data.calendars
-    .filter((item) => item.eventCoordinates.includes(eventCoordinate))
-    .map((item) => item.title)
+  const calendars = data.calendars.filter((item) =>
+    item.eventCoordinates.includes(eventCoordinate)
+  )
 
   function handleSubmitRsvp() {
-    if (!event || !status) {
+    // Until the saved answer is known, untouched fields would publish empty.
+    if (!event || !status || rsvpsStatus !== 'success') {
       return
     }
     publish.rsvp.mutate({ event, freeBusy, note, status })
@@ -127,7 +129,7 @@ function useNostrCalendarEvent(npub: string, coordinate: string) {
   }
 
   return {
-    calendarTitles,
+    calendars,
     canEdit: isOwn && calendar.canWrite,
     canRespond: calendar.canWrite,
     deleting: publish.deleteItem.isPending,
@@ -137,6 +139,7 @@ function useNostrCalendarEvent(npub: string, coordinate: string) {
     handleDelete,
     handleSubmitRsvp,
     isLoading: calendar.isLoading,
+    loadFailed: calendar.loadFailed,
     note,
     organizerLabel: event ? getProfileLabel(event.pubkey, profiles) : '',
     participants: (event?.participants ?? []).map((participant) => ({
@@ -144,8 +147,9 @@ function useNostrCalendarEvent(npub: string, coordinate: string) {
       pubkey: participant.pubkey,
       ...(participant.role ? { role: participant.role } : {})
     })),
+    refetch: calendar.refetch,
     rsvpSending: publish.rsvp.isPending,
-    rsvpsLoading,
+    rsvpsStatus,
     sentStatus: ownRsvp?.status,
     setFreeBusy,
     setNote,

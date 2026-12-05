@@ -31,6 +31,7 @@ type SSNostrCalendarViewProps = {
   mode: NostrCalendarViewMode
   monthTitle: string
   selectedKey: string
+  showToday: boolean
   todayKey: string
   onChangeFilter: (coordinate: string | undefined) => void
   onChangeMode: (mode: NostrCalendarViewMode) => void
@@ -103,6 +104,7 @@ function SSNostrCalendarView({
   mode,
   monthTitle,
   selectedKey,
+  showToday,
   todayKey,
   onChangeFilter,
   onChangeMode,
@@ -161,13 +163,13 @@ function SSNostrCalendarView({
             <SSText size="sm" weight="medium">
               {dayTitle}
             </SSText>
-            {selectedKey === todayKey ? null : (
+            {showToday ? (
               <SSPressable accessibilityRole="button" onPress={onToday}>
                 <SSText size="xs" color="muted" uppercase>
                   {t('date.today')}
                 </SSText>
               </SSPressable>
-            )}
+            ) : null}
           </SSHStack>
           {dayRows.length === 0 ? (
             <SSText size="sm" color="muted">

@@ -9,21 +9,18 @@ import { t } from '@/locales'
 import { Colors } from '@/styles'
 import type {
   NostrCalendar,
-  NostrCalendarEvent
+  NostrCalendarEvent,
+  NostrCalendarRequest
 } from '@/types/models/NostrCalendar'
-
-type CalendarRequest = {
-  calendar: NostrCalendar
-  event: NostrCalendarEvent
-  /** When the event happens, already formatted. */
-  whenLabel: string
-}
+import { getCalendarRequestKey } from '@/utils/nostrCalendar'
 
 type SSNostrCalendarListProps = {
+  /** Key of the request being accepted; the others wait meanwhile. */
+  acceptingKey?: string
   calendars: NostrCalendar[]
   canWrite: boolean
-  requests: CalendarRequest[]
-  onAcceptRequest: (request: CalendarRequest) => void
+  requests: NostrCalendarRequest[]
+  onAcceptRequest: (request: NostrCalendarRequest) => void
   onEditCalendar: (calendar: NostrCalendar) => void
   onOpenEvent: (event: NostrCalendarEvent) => void
 }
@@ -68,13 +65,22 @@ function CalendarRow({ calendar, canWrite, onEdit }: CalendarRowProps) {
 }
 
 type RequestRowProps = {
+  accepting: boolean
+  busy: boolean
   canWrite: boolean
-  request: CalendarRequest
-  onAccept: (request: CalendarRequest) => void
+  request: NostrCalendarRequest
+  onAccept: (request: NostrCalendarRequest) => void
   onOpen: (event: NostrCalendarEvent) => void
 }
 
-function RequestRow({ canWrite, request, onAccept, onOpen }: RequestRowProps) {
+function RequestRow({
+  accepting,
+  busy,
+  canWrite,
+  request,
+  onAccept,
+  onOpen
+}: RequestRowProps) {
   function handleOpen() {
     onOpen(request.event)
   }
@@ -95,7 +101,8 @@ function RequestRow({ canWrite, request, onAccept, onOpen }: RequestRowProps) {
           </SSText>
           <SSText size="xs" color="muted">
             {t('nostrIdentity.calendar.requestTo', {
-              calendar: request.calendar.title
+              calendar:
+                request.calendar.title || t('nostrIdentity.calendar.untitled')
             })}
           </SSText>
         </SSVStack>
@@ -104,6 +111,8 @@ function RequestRow({ canWrite, request, onAccept, onOpen }: RequestRowProps) {
         <SSButton
           label={t('nostrIdentity.calendar.acceptRequest')}
           variant="secondary"
+          disabled={busy}
+          loading={accepting}
           onPress={handleAccept}
         />
       ) : null}
@@ -112,6 +121,7 @@ function RequestRow({ canWrite, request, onAccept, onOpen }: RequestRowProps) {
 }
 
 function SSNostrCalendarList({
+  acceptingKey,
   calendars,
   canWrite,
   requests,
@@ -128,7 +138,9 @@ function SSNostrCalendarList({
           </SSText>
           {requests.map((request) => (
             <RequestRow
-              key={`${request.calendar.coordinate}|${request.event.coordinate}`}
+              key={getCalendarRequestKey(request)}
+              accepting={acceptingKey === getCalendarRequestKey(request)}
+              busy={acceptingKey !== undefined}
               canWrite={canWrite}
               request={request}
               onAccept={onAcceptRequest}
@@ -173,5 +185,4 @@ const styles = StyleSheet.create({
   }
 })
 
-export type { CalendarRequest }
 export default SSNostrCalendarList

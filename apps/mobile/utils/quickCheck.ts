@@ -134,28 +134,20 @@ function hasActivityChanged(
 }
 
 type CanQuickCheckParams = {
-  account: Pick<
-    Account,
-    'addresses' | 'lastFullCheckAt' | 'lastSyncedAt' | 'syncStatus'
-  >
+  account: Pick<Account, 'addresses' | 'lastSyncedAt' | 'syncStatus'>
 }
 
 /**
- * A quick check stands in for a sync once the account has completed a full
- * check (or already had a synced history from before `lastFullCheckAt` was
- * recorded). Assuming no address reuse, only UTXO addresses, unconfirmed
- * addresses, and unused addresses up to the stop gap can change — so a full
- * check is only re-run when the user asks for "Check all addresses" or when a
- * quick check detects a change.
+ * A quick check stands in for a sync once the account has synced: the first
+ * sync checks every address. Assuming no address reuse, only the addresses a
+ * quick check asks about can change, so every address is checked again only
+ * on "Check all addresses" or when a quick check finds a change.
  */
 function canQuickCheck({ account }: CanQuickCheckParams): boolean {
   if (account.syncStatus === 'unsynced' || account.addresses.length === 0) {
     return false
   }
-  const hasCompletedFullCheck = Boolean(
-    account.lastFullCheckAt || account.lastSyncedAt
-  )
-  return hasCompletedFullCheck
+  return Boolean(account.lastSyncedAt)
 }
 
 export { canQuickCheck, getQuickCheckAddresses, hasActivityChanged }

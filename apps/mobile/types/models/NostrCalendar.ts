@@ -84,6 +84,14 @@ export type NostrCalendarData = {
   rsvps: NostrCalendarRsvp[]
 }
 
+/** An event by someone else asking to join one of the own calendars. */
+export type NostrCalendarRequest = {
+  calendar: NostrCalendar
+  event: NostrCalendarEvent
+  /** When the event happens, already formatted. */
+  whenLabel: string
+}
+
 export type NostrCalendarRsvpSummary = Record<NostrCalendarRsvpStatus, number>
 
 /** Form state for creating or editing a calendar event. */
@@ -108,6 +116,8 @@ export type NostrCalendarEventDraft = {
   original?: { end?: number; start: number }
   /** npubs or hex pubkeys, separated by spaces, commas or lines. */
   participants: string
+  /** Relay hints and roles of the edited event's participants. */
+  participantDetails?: NostrCalendarParticipant[]
   /** One link per line. */
   references: string
   startDate: string
@@ -120,6 +130,7 @@ export type NostrCalendarEventDraft = {
 
 export type NostrCalendarDraftError =
   | 'endBeforeStart'
+  | 'endTimeRequired'
   | 'invalidEndDate'
   | 'invalidEndTime'
   | 'invalidImage'

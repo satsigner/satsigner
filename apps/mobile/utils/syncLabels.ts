@@ -19,20 +19,20 @@ function syncProgressLabel({
   if (tasksDone === undefined || totalTasks === undefined || totalTasks === 0) {
     return t('account.syncing')
   }
-  if (unit === 'blocks') {
-    const pct = Math.min(100, Math.round((tasksDone / totalTasks) * 100))
-    return t('account.syncProgressBlocks', {
-      current: tasksDone.toLocaleString(),
-      pct,
-      tip: totalTasks.toLocaleString()
+  if (unit === 'addresses') {
+    // Padding the count to the total's digits keeps the label one width,
+    // so the sync ticker doesn't resize as it counts up.
+    const total = String(totalTasks)
+    return t('account.syncProgressAddresses', {
+      current: String(tasksDone).padStart(total.length, '0'),
+      total
     })
   }
-  // Padding the count to the total's digits keeps the label one width,
-  // so the sync ticker doesn't resize as it counts up.
-  const total = String(totalTasks)
-  return t('account.syncProgressAddresses', {
-    current: String(tasksDone).padStart(total.length, '0'),
-    total
+  const pct = Math.min(100, Math.round((tasksDone / totalTasks) * 100))
+  return t('account.syncProgressBlocks', {
+    current: tasksDone.toLocaleString(),
+    pct,
+    tip: totalTasks.toLocaleString()
   })
 }
 

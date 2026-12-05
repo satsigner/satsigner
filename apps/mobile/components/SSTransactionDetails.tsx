@@ -7,7 +7,9 @@ import SSTransactionChart from '@/components/SSTransactionChart'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
+import { useBlockchainStore } from '@/store/blockchain'
 import type { Account } from '@/types/models/Account'
+import type { Network } from '@/types/settings/blockchain'
 import { getAccountAddressSets } from '@/utils/address'
 import { formatTxId } from '@/utils/format'
 import {
@@ -38,15 +40,17 @@ type SSTransactionDetailsProps = {
   onOpenLinkedTx?: (accountId: string, txId: string) => void
 }
 
+/** Without a matching account, the PSBT is read on the app's network. */
 function extractTransactionData(
   originalPsbt: string,
-  account: Account | undefined
+  account: Account | undefined,
+  fallbackNetwork: Network
 ) {
   try {
     if (account) {
       return extractTransactionDataFromPSBTEnhanced(originalPsbt, account)
     }
-    return extractTransactionDataFromPSBT(originalPsbt, 'bitcoin')
+    return extractTransactionDataFromPSBT(originalPsbt, fallbackNetwork)
   } catch {
     return null
   }
@@ -62,6 +66,7 @@ function SSTransactionDetails({
   onGoToSignFlow,
   onOpenLinkedTx
 }: SSTransactionDetailsProps) {
+  const selectedNetwork = useBlockchainStore((state) => state.selectedNetwork)
   const details = parsePsbtDetails(transactionData.combinedPsbt)
   const accountMatch = details
     ? findMatchingAccount(
@@ -104,7 +109,11 @@ function SSTransactionDetails({
   const { collectedSignatures, keyCount, keysRequired, originalPsbt, txid } =
     details
   const isMultisig = keyCount > 1
-  const extractedData = extractTransactionData(originalPsbt, matchedAccount)
+  const extractedData = extractTransactionData(
+    originalPsbt,
+    matchedAccount,
+    selectedNetwork
+  )
 
   const finalInputs = extractedData?.inputs || []
   const finalOutputs = extractedData?.outputs || []

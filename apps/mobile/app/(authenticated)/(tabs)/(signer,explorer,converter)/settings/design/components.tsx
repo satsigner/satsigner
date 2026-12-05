@@ -629,7 +629,8 @@ function DesignComponentsScreen() {
                 <SSCalendarDatePicker
                   label={tn('pickerOptionalDate')}
                   value={pickedEndDate}
-                  todayKey={pickedDate}
+                  todayKey={PICKER_TODAY_KEY}
+                  openOnKey={pickedDate}
                   clearable
                   placeholder={tn('pickerEmpty')}
                   onChange={setPickedEndDate}

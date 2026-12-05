@@ -8,8 +8,9 @@ import type {
 } from '@/types/models/NostrCalendar'
 import {
   buildMonthGrid,
+  byNewestRevision,
+  formatCalendarEventDays,
   formatCalendarEventTime,
-  formatCalendarEventWhen,
   formatDayTitle,
   formatMonthTitle,
   getDateKey,
@@ -44,15 +45,19 @@ function buildRows(
   withDate: boolean
 ): CalendarRowItem[] {
   const now = nowSeconds()
+  // Other clients give each answer a new `d` tag; the newest one must win,
+  // so it goes last into the map.
   const rsvpByEvent = new Map(
-    data.rsvps.map((rsvp) => [rsvp.eventCoordinate, rsvp.status])
+    data.rsvps
+      .toSorted(byNewestRevision)
+      .toReversed()
+      .map((rsvp) => [rsvp.eventCoordinate, rsvp.status])
   )
   return events.map((event) => {
     const status = rsvpByEvent.get(event.coordinate)
-    const when = formatCalendarEventWhen(event, timezone)
     return {
       ...(withDate
-        ? { dateLabel: when.end ? `${when.start} → ${when.end}` : when.start }
+        ? { dateLabel: formatCalendarEventDays(event, timezone) }
         : {}),
       event,
       invited: event.pubkey !== ownPubkey,
@@ -72,7 +77,12 @@ function useNostrCalendarView(data: NostrCalendarData, ownPubkey: string) {
   const [mode, setMode] = useState<NostrCalendarViewMode>('month')
   const [calendarFilter, setCalendarFilter] = useState<string>()
 
-  const visible = getVisibleCalendarEvents(data, calendarFilter)
+  const activeFilter = data.calendars.some(
+    (calendar) => calendar.coordinate === calendarFilter
+  )
+    ? calendarFilter
+    : undefined
+  const visible = getVisibleCalendarEvents(data, activeFilter)
   const byDay = groupEventsByDay(visible, timezone)
   const eventCounts = new Map(
     [...byDay].map(([key, events]) => [key, events.length])
@@ -84,6 +94,11 @@ function useNostrCalendarView(data: NostrCalendarData, ownPubkey: string) {
     timezone,
     false
   )
+  const todayMonth = getMonthOfDateKey(todayKey)
+  const showToday =
+    selectedKey !== todayKey ||
+    month.month !== todayMonth.month ||
+    month.year !== todayMonth.year
   const now = nowSeconds()
   const upcoming = visible.filter((event) => !isCalendarEventPast(event, now))
   const past = visible
@@ -110,7 +125,7 @@ function useNostrCalendarView(data: NostrCalendarData, ownPubkey: string) {
   return {
     agendaPastRows: buildRows(past, data, ownPubkey, timezone, true),
     agendaUpcomingRows: buildRows(upcoming, data, ownPubkey, timezone, true),
-    calendarFilter,
+    calendarFilter: activeFilter,
     dayRows,
     dayTitle: formatDayTitle(selectedKey),
     eventCounts,
@@ -124,6 +139,7 @@ function useNostrCalendarView(data: NostrCalendarData, ownPubkey: string) {
     selectedKey,
     setCalendarFilter,
     setMode,
+    showToday,
     timezone,
     todayKey
   }

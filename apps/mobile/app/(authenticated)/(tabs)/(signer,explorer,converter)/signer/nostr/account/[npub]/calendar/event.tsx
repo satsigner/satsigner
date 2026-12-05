@@ -61,6 +61,10 @@ export default function NostrCalendarEventScreen() {
     screen.handleDelete(() => router.back())
   }
 
+  function handleRetry() {
+    void screen.refetch()
+  }
+
   const header = (
     <Stack.Screen
       options={{
@@ -77,6 +81,24 @@ export default function NostrCalendarEventScreen() {
         {header}
         <SSVStack itemsCenter style={styles.center}>
           <ActivityIndicator color={Colors.gray[400]} />
+        </SSVStack>
+      </SSMainLayout>
+    )
+  }
+
+  if (!screen.event && screen.loadFailed) {
+    return (
+      <SSMainLayout>
+        {header}
+        <SSVStack itemsCenter gap="md" style={styles.center}>
+          <SSText color="muted" size="sm">
+            {t('nostrIdentity.account.relayAllFailed')}
+          </SSText>
+          <SSButton
+            label={t('common.retry')}
+            variant="secondary"
+            onPress={handleRetry}
+          />
         </SSVStack>
       </SSMainLayout>
     )
@@ -101,7 +123,7 @@ export default function NostrCalendarEventScreen() {
         contentContainerStyle={styles.content}
       >
         <SSNostrCalendarEventDetail
-          calendarTitles={screen.calendarTitles}
+          calendars={screen.calendars}
           event={screen.event}
           organizerLabel={screen.organizerLabel}
           participants={screen.participants}
@@ -118,6 +140,7 @@ export default function NostrCalendarEventScreen() {
           sentStatus={screen.sentStatus}
           status={screen.status}
           summary={screen.summary}
+          summaryStatus={screen.rsvpsStatus}
           onChangeFreeBusy={screen.setFreeBusy}
           onChangeNote={screen.setNote}
           onChangeStatus={screen.setStatus}

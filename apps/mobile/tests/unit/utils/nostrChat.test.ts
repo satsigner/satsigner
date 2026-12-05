@@ -241,14 +241,17 @@ import {
   NOSTR_CHAT_INITIAL_HISTORY_LIMIT,
   NOSTR_CHAT_KIND4_CLOCK_SKEW_SEC,
   NOSTR_CHAT_SESSIONS_PER_PEER_MAX,
-  NOSTR_GIFT_WRAP_TIMESTAMP_JITTER_SEC
+  NOSTR_GIFT_WRAP_TIMESTAMP_JITTER_SEC,
+  NOSTR_NIP46_DEFAULT_PERMISSIONS
 } from '@/constants/nostr'
 import {
   insertChatMessage,
   updateChatMessageStatus
 } from '@/db/mutations/nostrChat'
 import * as nostrMessageState from '@/db/nostrMessageState'
+import { queryClient } from '@/lib/queryClient'
 import { clearNostrFollowCache, setNostrFollowCache } from '@/storage/mmkv'
+import { useNip46Store } from '@/store/nip46'
 import { useNostrChatSettingsStore } from '@/store/nostrChatSettings'
 import type { NostrChatGiftWrap } from '@/types/models/Nostr'
 import { queueChatSignRequests } from '@/utils/chatSignRequests'
@@ -1527,6 +1530,7 @@ describe('nostrChat', () => {
       sessionStore.set(sessionId, { sessionId })
       const { api, captured } = createFakeChatApi()
       await subscribeToIdentityChat(api, sender)
+      const invalidate = jest.spyOn(queryClient, 'invalidateQueries')
       deliverRumor(captured.handlers, 'w-del-own', {
         content: '',
         created_at: 1_700_000_000,
@@ -1540,6 +1544,38 @@ describe('nostrChat', () => {
       })
 
       expect(sessionStore.has(sessionId)).toBe(false)
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: ['nostrChat', sender.npub]
+      })
+    })
+
+    it('revokes a signer lent in a session deleted from another device', async () => {
+      sessionStore.set(sessionId, { sessionId })
+      useNip46Store.getState().addSession({
+        clientPubkey: 'c'.repeat(64),
+        createdAt: 0,
+        id: 'lent-signer',
+        lastActiveAt: 0,
+        origin: { kind: 'chat', peerPubkey, sessionId },
+        permissions: { ...NOSTR_NIP46_DEFAULT_PERMISSIONS },
+        relays: [],
+        signerNpub: sender.npub
+      })
+      const { api, captured } = createFakeChatApi()
+      await subscribeToIdentityChat(api, sender)
+      deliverRumor(captured.handlers, 'w-del-lent', {
+        content: '',
+        created_at: 1_700_000_000,
+        id: 'f'.repeat(64),
+        kind: 5,
+        pubkey: senderPubkey,
+        tags: [
+          ['p', peerPubkey],
+          ['session', sessionId]
+        ]
+      })
+
+      expect(useNip46Store.getState().sessions).toStrictEqual([])
     })
 
     it('keeps the local session when a peer sends a session-tagged kind 5', async () => {

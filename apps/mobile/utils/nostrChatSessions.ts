@@ -22,6 +22,7 @@ import type {
   NostrChatConversationItem,
   NostrChatSession
 } from '@/types/models/Nostr'
+import { isLentInChatSession } from '@/utils/nip46Bunker'
 import { normalizeSessionTitle } from '@/utils/nostrChatTags'
 
 function createChatSessionId(): string {
@@ -73,12 +74,8 @@ function renameChatSessionTitle(session: ChatSessionKey, title: string): void {
 /** A signer lent in a session goes with it: archiving or deleting revokes it. */
 function revokeLentSigners(session: ChatSessionKey): void {
   const store = useNip46Store.getState()
-  const lent = store.sessions.filter(
-    (candidate) =>
-      candidate.signerNpub === session.identityNpub &&
-      candidate.origin?.kind === 'chat' &&
-      candidate.origin.peerPubkey === session.peerPubkey &&
-      candidate.origin.sessionId === session.sessionId
+  const lent = store.sessions.filter((candidate) =>
+    isLentInChatSession(candidate, session)
   )
   for (const candidate of lent) {
     stopNip46Session(candidate.id)
@@ -103,6 +100,15 @@ function isDefaultChatSession(sessionId: string): boolean {
   return sessionId === NOSTR_CHAT_DEFAULT_SESSION_ID
 }
 
+function getChatSessionTitle(isDefault: boolean, title?: string): string {
+  if (title) {
+    return title
+  }
+  return isDefault
+    ? t('nostrIdentity.chat.sessions.defaultTitle')
+    : t('nostrIdentity.chat.sessions.untitled')
+}
+
 type LabeledConversation = NostrChatConversationItem & {
   sessionLabel?: string
 }
@@ -114,9 +120,7 @@ function getSessionLabel(
   if (conversation.title || peerSessionCount < 2) {
     return conversation.title
   }
-  return isDefaultChatSession(conversation.sessionId)
-    ? t('nostrIdentity.chat.sessions.defaultTitle')
-    : t('nostrIdentity.chat.sessions.untitled')
+  return getChatSessionTitle(isDefaultChatSession(conversation.sessionId))
 }
 
 /**
@@ -155,60 +159,85 @@ function countSessionsByPeer(
   return counts
 }
 
-type ConversationRow = LabeledConversation & {
-  /** A further session with the same peer, shown under its main one. */
-  nested: boolean
+type ConversationGroup = {
+  lastMessageAt: number
+  peerNpub: string
+  peerPubkey: string
+  /** The main session first, then the others from most recent. */
+  sessions: LabeledConversation[]
+  unreadCount: number
+}
+
+function toConversationGroup(
+  sessions: LabeledConversation[]
+): ConversationGroup {
+  const main =
+    sessions.find((item) => isDefaultChatSession(item.sessionId)) ?? sessions[0]
+  return {
+    lastMessageAt: Math.max(...sessions.map((item) => item.lastMessageAt)),
+    peerNpub: main.peerNpub,
+    peerPubkey: main.peerPubkey,
+    sessions: [main, ...sessions.filter((item) => item !== main)],
+    unreadCount: sessions.reduce((sum, item) => sum + item.unreadCount, 0)
+  }
 }
 
 /**
- * Sessions grouped by peer: the main session first, the peer's other
- * sessions indented under it. Peers keep the order of their most recent
- * session, and sessions within a peer keep theirs. A peer whose main session
- * isn't listed is headed by its most recent session.
+ * One group per peer, in the order of the peer's most recent session. The
+ * main session leads its group; a peer whose main session isn't listed is
+ * led by its most recent one.
  */
-function groupConversationSessions(
+function groupConversationsByPeer(
   conversations: LabeledConversation[]
-): ConversationRow[] {
+): ConversationGroup[] {
   const byPeer = new Map<string, LabeledConversation[]>()
   for (const conversation of conversations) {
     const group = byPeer.get(conversation.peerPubkey) ?? []
     group.push(conversation)
     byPeer.set(conversation.peerPubkey, group)
   }
-  return [...byPeer.values()].flatMap((group) => {
-    const main =
-      group.find((item) => isDefaultChatSession(item.sessionId)) ?? group[0]
-    return [
-      { ...main, nested: false },
-      ...group
-        .filter((item) => item !== main)
-        .map((item) => ({ ...item, nested: true }))
-    ]
-  })
+  return [...byPeer.values()].map(toConversationGroup)
 }
 
-/** Labeled and grouped rows for the conversation list. */
-function buildConversationRows(
+/** Labeled sessions grouped by peer, for the conversation list. */
+function buildConversationGroups(
   conversations: NostrChatConversationItem[],
   privacyMode = false
-): ConversationRow[] {
-  return groupConversationSessions(
+): ConversationGroup[] {
+  return groupConversationsByPeer(
     labelConversationSessions(conversations, privacyMode)
   )
 }
 
+function getConversationGroupKey(group: ConversationGroup): string {
+  return group.peerPubkey
+}
+
+function formatConversationPreview(
+  conversation: NostrChatConversationItem
+): string {
+  const preview = conversation.lastMessagePreview
+  if (!conversation.lastMessageFromMe || !preview) {
+    return preview
+  }
+  return t('nostrIdentity.chat.previewFromMe', { preview })
+}
+
 export {
   archiveChatSession,
-  buildConversationRows,
+  buildConversationGroups,
   countSessionsByPeer,
   createChatSessionId,
   forgetChatSession,
+  formatConversationPreview,
+  getChatSessionTitle,
+  getConversationGroupKey,
   getConversationKey,
-  groupConversationSessions,
+  groupConversationsByPeer,
   isDefaultChatSession,
   labelConversationSessions,
   renameChatSessionTitle,
   revokeLentSigners,
   startChatSession
 }
-export type { ConversationRow, LabeledConversation }
+export type { ConversationGroup, LabeledConversation }

@@ -1,36 +1,11 @@
-import { toast } from 'sonner-native'
-
 import {
   approveNip46Request,
   rejectNip46Request
 } from '@/hooks/useNip46SessionManager'
-import type { Nip46AnswerResult } from '@/hooks/useNip46SessionManager'
 import { t } from '@/locales'
 import { useNip46Store } from '@/store/nip46'
-import type { Nip46Session } from '@/types/models/Nostr'
-
-function announce(result: Nip46AnswerResult, sentMessage: string) {
-  if (result === 'sent') {
-    toast.success(sentMessage)
-  }
-  if (result === 'failed') {
-    toast.error(t('nip46.responseFailed'))
-  }
-}
-
-function isLentToSession(
-  session: Nip46Session,
-  identityNpub: string,
-  peerPubkey: string,
-  sessionId: string
-): boolean {
-  return (
-    session.signerNpub === identityNpub &&
-    session.origin?.kind === 'chat' &&
-    session.origin.peerPubkey === peerPubkey &&
-    session.origin.sessionId === sessionId
-  )
-}
+import { announceNip46Answer } from '@/utils/nip46AnswerToast'
+import { isLentInChatSession } from '@/utils/nip46Bunker'
 
 /**
  * Live NIP-46 requests from a signer lent in this chat session, so they can
@@ -46,7 +21,7 @@ export function useNostrChatLiveSigner(
   const lentSessionIds = new Set(
     sessions
       .filter((session) =>
-        isLentToSession(session, identityNpub, peerPubkey, sessionId)
+        isLentInChatSession(session, { identityNpub, peerPubkey, sessionId })
       )
       .map((session) => session.id)
   )
@@ -55,14 +30,14 @@ export function useNostrChatLiveSigner(
     null
 
   async function approve(requestId: string, alwaysAllow: boolean) {
-    announce(
+    announceNip46Answer(
       await approveNip46Request(requestId, alwaysAllow),
       t('nip46.requestApproved')
     )
   }
 
   async function reject(requestId: string, alwaysReject: boolean) {
-    announce(
+    announceNip46Answer(
       await rejectNip46Request(requestId, alwaysReject),
       t('nip46.requestRejected')
     )
@@ -79,7 +54,6 @@ export function useNostrChatLiveSigner(
   return {
     currentRequest,
     handleApprove,
-    handleReject,
-    lentCount: lentSessionIds.size
+    handleReject
   }
 }

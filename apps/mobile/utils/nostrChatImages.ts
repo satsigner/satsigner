@@ -3,6 +3,7 @@ import QuickCrypto, {
 } from 'react-native-quick-crypto'
 import { z } from 'zod'
 
+import { getNostrTagValue } from '@/utils/nostrEvent'
 import {
   extractImageUrlsFromNote,
   stripImageUrlsFromContent
@@ -51,19 +52,6 @@ export type EncryptedChatImage = z.infer<typeof EncryptedChatImageSchema>
 export type ChatImageAttachment =
   | { kind: 'uri'; uri: string }
   | { kind: 'encrypted'; file: EncryptedChatImage }
-
-function getTagValue(tags: unknown, name: string): string | undefined {
-  if (!Array.isArray(tags)) {
-    return undefined
-  }
-  const tag = tags.find(
-    (candidate): candidate is string[] =>
-      Array.isArray(candidate) &&
-      candidate[0] === name &&
-      typeof candidate[1] === 'string'
-  )
-  return tag?.[1]
-}
 
 function getTagValues(tags: unknown, name: string): string[] {
   if (!Array.isArray(tags)) {
@@ -122,27 +110,27 @@ function parseNip17ImageRumor(
   if (!isHttpsUrl(url)) {
     return null
   }
-  const mime = (getTagValue(tags, 'file-type') ?? '').toLowerCase()
+  const mime = (getNostrTagValue(tags, 'file-type') ?? '').toLowerCase()
   if (!SUPPORTED_IMAGE_MIMES.has(mime)) {
     return null
   }
   const algorithm = (
-    getTagValue(tags, 'encryption-algorithm') ?? ''
+    getNostrTagValue(tags, 'encryption-algorithm') ?? ''
   ).toLowerCase()
   if (algorithm !== 'aes-gcm') {
     return null
   }
-  const key = getTagValue(tags, 'decryption-key') ?? ''
-  const nonce = getTagValue(tags, 'decryption-nonce') ?? ''
+  const key = getNostrTagValue(tags, 'decryption-key') ?? ''
+  const nonce = getNostrTagValue(tags, 'decryption-nonce') ?? ''
   if (
     !decodeKeyOrNonce(key, AES_GCM_KEY_BYTES) ||
     !decodeKeyOrNonce(nonce, AES_GCM_NONCE_BYTES)
   ) {
     return null
   }
-  const x = getTagValue(tags, 'x')?.toLowerCase()
-  const ox = getTagValue(tags, 'ox')?.toLowerCase()
-  const rawSize = Number(getTagValue(tags, 'size') ?? 0)
+  const x = getNostrTagValue(tags, 'x')?.toLowerCase()
+  const ox = getNostrTagValue(tags, 'ox')?.toLowerCase()
+  const rawSize = Number(getNostrTagValue(tags, 'size') ?? 0)
   const size = Number.isFinite(rawSize) && rawSize > 0 ? rawSize : undefined
   const fallbacks = getTagValues(tags, 'fallback').filter(isHttpsUrl)
   return {
@@ -287,11 +275,11 @@ function decryptAesGcmBytes(
   }
   const body = ciphertext.subarray(0, ciphertext.length - AES_GCM_TAG_BYTES)
   const authTag = ciphertext.subarray(ciphertext.length - AES_GCM_TAG_BYTES)
-  const algorithm = `aes-${key.length * 8}-gcm` as
-    | 'aes-128-gcm'
-    | 'aes-192-gcm'
-    | 'aes-256-gcm'
-  const decipher = QuickCrypto.createDecipheriv(algorithm, key, nonce)
+  const decipher = QuickCrypto.createDecipheriv(
+    `aes-${key.length * 8}-gcm`,
+    key,
+    nonce
+  )
   decipher.setAuthTag(QuickCryptoBuffer.from(authTag))
   const first = decipher.update(body)
   const rest = decipher.final()
@@ -326,6 +314,21 @@ async function fetchCiphertext(url: string): Promise<Uint8Array> {
   }
 }
 
+async function fetchFirstCiphertext(urls: string[]): Promise<Uint8Array> {
+  const errors: unknown[] = []
+  for (const url of urls) {
+    try {
+      return await fetchCiphertext(url)
+    } catch (error) {
+      errors.push(error)
+    }
+  }
+  const lastError = errors.at(-1)
+  throw lastError instanceof Error
+    ? lastError
+    : new Error('Could not download encrypted image')
+}
+
 /**
  * Downloads, hash-checks and decrypts a NIP-17 kind 15 encrypted image,
  * returning a `data:<mime>;base64,...` URI ready for `<Image>`.
@@ -341,22 +344,7 @@ async function fetchAndDecryptChatImage(
   if (file.size && file.size > CHAT_ENCRYPTED_IMAGE_MAX_BYTES) {
     throw new Error('Encrypted image exceeds size limit')
   }
-  const urls = [file.url, ...file.fallbacks]
-  let ciphertext: Uint8Array | null = null
-  let lastError: unknown = null
-  for (const url of urls) {
-    try {
-      ciphertext = await fetchCiphertext(url)
-      break
-    } catch (error) {
-      lastError = error
-    }
-  }
-  if (!ciphertext) {
-    throw lastError instanceof Error
-      ? lastError
-      : new Error('Could not download encrypted image')
-  }
+  const ciphertext = await fetchFirstCiphertext([file.url, ...file.fallbacks])
   if (file.x && sha256Hex(ciphertext) !== file.x) {
     throw new Error('Ciphertext hash mismatch')
   }

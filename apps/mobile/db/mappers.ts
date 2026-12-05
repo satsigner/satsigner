@@ -4,7 +4,6 @@ import type {
   Key,
   KeyMeta,
   PolicyType,
-  SyncProgress,
   SyncStatus
 } from '@/types/models/Account'
 import type { Address } from '@/types/models/Address'
@@ -37,6 +36,8 @@ type AccountRow = {
   last_full_check_at: string | null
   last_synced_at: string | null
   sync_status: SyncStatus
+  // Never read back: progress belongs to a running sync, and restored
+  // counts flashed in the sync ticker before the next sync's first update.
   sync_progress_total: number | null
   sync_progress_done: number | null
   birthday_date: string | null
@@ -249,11 +250,6 @@ function rowToAccount(
     ? new Date(row.last_synced_at)
     : undefined
 
-  // Sync progress is live-only for an in-flight run. Restoring stale counts
-  // from disk makes the next sync flash old numbers (with no `unit`, so
-  // rendered as "x / y — 0%") before the first progress callback arrives.
-  const syncProgress: SyncProgress | undefined = undefined
-
   const nostr: NostrAccount = {
     autoSync: row.nostr_auto_sync === 1,
     commonNpub: row.nostr_common_npub,
@@ -306,7 +302,6 @@ function rowToAccount(
       numberOfUtxos: row.num_utxos,
       satsInMempool: row.sats_in_mempool
     },
-    syncProgress,
     syncStatus: toRestoredSyncStatus(row.sync_status, lastSyncedAt),
     transactions,
     utxos

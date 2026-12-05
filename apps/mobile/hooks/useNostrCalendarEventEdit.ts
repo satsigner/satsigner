@@ -57,7 +57,7 @@ function useNostrCalendarEventEdit(
   const [edited, setEdited] = useState<NostrCalendarEventDraft | null>(null)
   const isEdit = Boolean(coordinate)
   const baseDraft = existing
-    ? draftFromCalendarEvent(existing, getDeviceTimezone())
+    ? draftFromCalendarEvent(existing, getDeviceTimezone(), data.calendars)
     : createDraft
   const draft = edited ?? baseDraft
   const canSave = !isEdit || Boolean(existing)

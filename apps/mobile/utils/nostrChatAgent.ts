@@ -18,8 +18,7 @@ import {
   NostrChatSessionStateSchema
 } from '@/types/models/Nostr'
 import type {
-  NostrChatAgentCost,
-  NostrChatAgentModel,
+  NostrChatAgentReply,
   NostrChatAgentTokens,
   NostrChatSessionState,
   NostrChatStoredSessionState
@@ -38,11 +37,6 @@ const SEPARATOR = ' · '
 type ContextTone = 'error' | 'normal' | 'warning'
 
 type AgentDetailRow = { key: string; label: string; value: string }
-
-type AgentReplyInfo = {
-  agentCost?: NostrChatAgentCost
-  agentModel?: NostrChatAgentModel
-}
 
 type SessionStateSummary = {
   busy: boolean
@@ -83,7 +77,7 @@ function parseCapped<T extends z.ZodType>(
 }
 
 /** The `agent_cost` and `agent_model` tags of a reply; a bad tag is ignored. */
-function parseAgentReplyTags(tags: unknown): AgentReplyInfo {
+function parseAgentReplyTags(tags: unknown): NostrChatAgentReply {
   const agentCost = parseCapped(
     getNostrTagValue(tags, NOSTR_CHAT_AGENT_COST_TAG),
     NOSTR_CHAT_AGENT_TAG_MAX_BYTES,
@@ -344,7 +338,7 @@ function buildSessionStateRows(
 
 /** Dim line under an agent reply: model · thinking · cost. */
 function buildAgentReplyLabel(
-  { agentCost, agentModel }: AgentReplyInfo,
+  { agentCost, agentModel }: NostrChatAgentReply,
   privacyMode: boolean
 ): string | undefined {
   const label = [
@@ -367,7 +361,7 @@ function formatDuration(ms: number): string {
 
 /** Cost and model of one reply, for the message detail page. */
 function buildAgentReplyRows(
-  { agentCost, agentModel }: AgentReplyInfo,
+  { agentCost, agentModel }: NostrChatAgentReply,
   display: AmountDisplay
 ): AgentDetailRow[] {
   const used = agentModel?.used ?? agentCost?.models
@@ -408,4 +402,4 @@ export {
   parseAgentReplyTags,
   parseSessionStateContent
 }
-export type { AgentDetailRow, AgentReplyInfo, ContextTone, SessionStateSummary }
+export type { AgentDetailRow, ContextTone, SessionStateSummary }

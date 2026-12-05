@@ -29,7 +29,11 @@ import {
   canAutoApproveRequest,
   getEventPreview
 } from '@/utils/nip46'
-import { claimsBunkerOffer, isOpenBunkerOffer } from '@/utils/nip46Bunker'
+import {
+  claimsBunkerOffer,
+  isLentFromChat,
+  isOpenBunkerOffer
+} from '@/utils/nip46Bunker'
 import {
   handleConnect,
   handleGetPublicKey,
@@ -114,7 +118,7 @@ function assertFreshEvent(
   session: Nip46Session | undefined,
   request: Nip46Request
 ) {
-  if (session?.origin?.kind !== 'chat' || request.method !== 'sign_event') {
+  if (!isLentFromChat(session) || request.method !== 'sign_event') {
     return
   }
   const createdAt = getEventPreview(request.params)?.createdAt
@@ -283,9 +287,7 @@ function canAutoApproveSessionRequest(
   method: Nip46Method,
   params: string[]
 ): boolean {
-  return (
-    session?.origin?.kind !== 'chat' && canAutoApproveRequest(method, params)
-  )
+  return !isLentFromChat(session) && canAutoApproveRequest(method, params)
 }
 
 function handleSessionRequest(
@@ -424,8 +426,9 @@ export async function startNip46Session(
   })
   try {
     await service.connect(session.relays)
-    // Locking stopped every bunker while this one was still connecting.
-    if (isAppLocked(useAuthStore.getState())) {
+    // Locking stopped every bunker, or the session was revoked (a lent
+    // signer whose chat was archived), while this one was still connecting.
+    if (isAppLocked(useAuthStore.getState()) || !getSessionById(session.id)) {
       service.disconnect()
       secretKey.fill(0)
       updateSession(session.id, { connectionStatus: 'disconnected' })
