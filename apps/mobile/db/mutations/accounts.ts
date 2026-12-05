@@ -209,17 +209,6 @@ function updateSyncStatus(id: string, syncStatus: Account['syncStatus']) {
   ])
 }
 
-function updateSyncProgress(
-  id: string,
-  progress: NonNullable<Account['syncProgress']>
-) {
-  const db = getDb()
-  db.execute(
-    'UPDATE accounts SET sync_progress_total = ?, sync_progress_done = ? WHERE id = ?',
-    [progress.totalTasks, progress.tasksDone, id]
-  )
-}
-
 function updateLastSyncedAt(id: string, date: Date) {
   const db = getDb()
   db.execute('UPDATE accounts SET last_synced_at = ? WHERE id = ?', [
@@ -247,7 +236,6 @@ export {
   updateAccountName,
   updateFullAccount,
   updateLastSyncedAt,
-  updateSyncProgress,
   updateSyncStatus,
   updateDisplayIndexes
 }

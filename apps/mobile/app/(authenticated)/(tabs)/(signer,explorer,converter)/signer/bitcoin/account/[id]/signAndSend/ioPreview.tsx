@@ -2029,7 +2029,7 @@ export default function IOPreview() {
         visible={syncWarningVisible}
         lastSyncedLabel={lastSyncedLabel(account.lastSyncedAt, time.now())}
         isChecking={isChecking}
-        isQuickCheck={canQuickCheck({ account, nowMs: time.now() })}
+        isQuickCheck={canQuickCheck({ account })}
         progressLabel={
           account.syncStatus === 'syncing'
             ? syncProgressLabel(account.syncProgress ?? {})
