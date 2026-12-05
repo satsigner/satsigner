@@ -73,7 +73,7 @@ export default function NostrCalendarsScreen() {
           {t('nostrIdentity.calendar.calendarsHint')}
         </SSText>
         <SSNostrCalendarList
-          accepting={screen.accepting}
+          acceptingKey={screen.acceptingKey}
           calendars={screen.calendars}
           canWrite={screen.canWrite}
           requests={screen.requests}

@@ -12,9 +12,11 @@ import type {
   NostrCalendarEvent,
   NostrCalendarRequest
 } from '@/types/models/NostrCalendar'
+import { getCalendarRequestKey } from '@/utils/nostrCalendar'
 
 type SSNostrCalendarListProps = {
-  accepting?: boolean
+  /** Key of the request being accepted; the others wait meanwhile. */
+  acceptingKey?: string
   calendars: NostrCalendar[]
   canWrite: boolean
   requests: NostrCalendarRequest[]
@@ -64,6 +66,7 @@ function CalendarRow({ calendar, canWrite, onEdit }: CalendarRowProps) {
 
 type RequestRowProps = {
   accepting: boolean
+  busy: boolean
   canWrite: boolean
   request: NostrCalendarRequest
   onAccept: (request: NostrCalendarRequest) => void
@@ -72,6 +75,7 @@ type RequestRowProps = {
 
 function RequestRow({
   accepting,
+  busy,
   canWrite,
   request,
   onAccept,
@@ -107,7 +111,8 @@ function RequestRow({
         <SSButton
           label={t('nostrIdentity.calendar.acceptRequest')}
           variant="secondary"
-          disabled={accepting}
+          disabled={busy}
+          loading={accepting}
           onPress={handleAccept}
         />
       ) : null}
@@ -116,7 +121,7 @@ function RequestRow({
 }
 
 function SSNostrCalendarList({
-  accepting = false,
+  acceptingKey,
   calendars,
   canWrite,
   requests,
@@ -133,8 +138,9 @@ function SSNostrCalendarList({
           </SSText>
           {requests.map((request) => (
             <RequestRow
-              key={`${request.calendar.coordinate}|${request.event.coordinate}`}
-              accepting={accepting}
+              key={getCalendarRequestKey(request)}
+              accepting={acceptingKey === getCalendarRequestKey(request)}
+              busy={acceptingKey !== undefined}
               canWrite={canWrite}
               request={request}
               onAccept={onAcceptRequest}

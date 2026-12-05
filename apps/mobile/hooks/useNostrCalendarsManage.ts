@@ -6,7 +6,11 @@ import type {
   NostrCalendarRequest
 } from '@/types/models/NostrCalendar'
 import { randomUuid } from '@/utils/crypto'
-import { getCalendarRequests, getDeviceTimezone } from '@/utils/nostrCalendar'
+import {
+  getCalendarRequestKey,
+  getCalendarRequests,
+  getDeviceTimezone
+} from '@/utils/nostrCalendar'
 
 import { useNostrCalendarFetch } from './useNostrCalendarFetch'
 import { useNostrCalendarPublish } from './useNostrCalendarPublish'
@@ -86,7 +90,10 @@ function useNostrCalendarsManage(npub: string) {
   }
 
   return {
-    accepting: publish.acceptRequest.isPending,
+    acceptingKey:
+      publish.acceptRequest.isPending && publish.acceptRequest.variables
+        ? getCalendarRequestKey(publish.acceptRequest.variables)
+        : undefined,
     calendars: data.calendars,
     canWrite: calendar.canWrite,
     deleting: publish.deleteItem.isPending,

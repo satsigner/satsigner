@@ -1243,6 +1243,12 @@ export function formatCalendarEventWhen(
   return { end, start }
 }
 
+export function getCalendarRequestKey(
+  request: Pick<NostrCalendarRequest, 'calendar' | 'event'>
+): string {
+  return `${request.calendar.coordinate}|${request.event.coordinate}`
+}
+
 /** One entry per pending request and own calendar it asks to join. */
 export function getCalendarRequests(
   data: Pick<NostrCalendarData, 'calendars' | 'requests'>,
