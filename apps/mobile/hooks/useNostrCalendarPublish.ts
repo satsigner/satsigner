@@ -275,7 +275,7 @@ function useNostrCalendarPublish({
 
   /**
    * Memberships come from the cache at submit time, not from the calendar
-   * the editor opened with: one accepted meanwhile must not be dropped.
+   * the screen rendered: one accepted meanwhile must not be dropped.
    */
   function getCurrentEventCoordinates(calendar: NostrCalendar | undefined) {
     if (!calendar) {
@@ -315,7 +315,16 @@ function useNostrCalendarPublish({
       event: NostrCalendarEvent
     }) =>
       publishAll([
-        templateOrThrow(toggleCalendarEvent(calendar, event.coordinate, true))
+        templateOrThrow(
+          toggleCalendarEvent(
+            {
+              ...calendar,
+              eventCoordinates: getCurrentEventCoordinates(calendar)
+            },
+            event.coordinate,
+            true
+          )
+        )
       ]),
     onError: handleError,
     onSuccess: async (published) => {
