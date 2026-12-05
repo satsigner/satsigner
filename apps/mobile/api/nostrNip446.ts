@@ -457,14 +457,14 @@ export class Nip46BunkerService {
       }
       const key = getConversationKey(signerSecretKey, event.pubkey)
       const request = readSignedRequest(event, key)
-      if (!request) {
+      // The signer key decrypts every client's request: only the claiming
+      // one is recorded, so the offer never hides another session's.
+      if (!request || !onOfferRequest(request, event.pubkey)) {
         return
       }
       markEventHandled(event.id)
-      if (onOfferRequest(request, event.pubkey)) {
-        owner.clientPubkey = event.pubkey
-        owner.key = key
-      }
+      owner.clientPubkey = event.pubkey
+      owner.key = key
     }
     this.subscription = { filter, onEvent }
     for (const ws of this.sockets) {
