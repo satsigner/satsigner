@@ -10,6 +10,7 @@ import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import { getKeyFingerprint } from '@/utils/account'
+import { parseNostrTransaction } from '@/utils/nostr'
 import {
   extractIndividualSignedPsbts,
   extractOriginalPsbt,
@@ -174,5 +175,27 @@ export function useNostrSignFlow() {
     return true
   }
 
-  return { handleGoToSignFlow }
+  async function goToSignFlowOrReport(messageContent: string) {
+    try {
+      const transactionData = parseNostrTransaction(messageContent)
+      if (!transactionData) {
+        toast.error(t('common.error.transactionDataParseFailed'))
+        return
+      }
+      await handleGoToSignFlow(transactionData)
+    } catch {
+      toast.error(t('common.error.openSignFlowFailed'))
+    }
+  }
+
+  /** Opens the sign flow for the PSBT a chat message carries. */
+  function openMessageSignFlow(messageContent: string) {
+    void goToSignFlowOrReport(messageContent)
+  }
+
+  function openLinkedTransaction(accountId: string, txId: string) {
+    router.push(`/signer/bitcoin/account/${accountId}/transaction/${txId}`)
+  }
+
+  return { openLinkedTransaction, openMessageSignFlow }
 }
