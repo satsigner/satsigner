@@ -99,6 +99,8 @@ function useNostrCalendarsManage(npub: string) {
     handleNewCalendar,
     handleSaveEditor,
     isLoading: calendar.isLoading,
+    loadFailed: calendar.loadFailed,
+    refetch: calendar.refetch,
     requests,
     saving: publish.saveCalendar.isPending
   }

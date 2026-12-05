@@ -139,6 +139,7 @@ function useNostrCalendarEvent(npub: string, coordinate: string) {
     handleDelete,
     handleSubmitRsvp,
     isLoading: calendar.isLoading,
+    loadFailed: calendar.loadFailed,
     note,
     organizerLabel: event ? getProfileLabel(event.pubkey, profiles) : '',
     participants: (event?.participants ?? []).map((participant) => ({
@@ -146,6 +147,7 @@ function useNostrCalendarEvent(npub: string, coordinate: string) {
       pubkey: participant.pubkey,
       ...(participant.role ? { role: participant.role } : {})
     })),
+    refetch: calendar.refetch,
     rsvpSending: publish.rsvp.isPending,
     rsvpsStatus,
     sentStatus: ownRsvp?.status,

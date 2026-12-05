@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { ActivityIndicator, RefreshControl, StyleSheet } from 'react-native'
 
 import { SSIconPlus, SSIconList } from '@/components/icons'
+import SSButton from '@/components/SSButton'
 import SSIconButton from '@/components/SSIconButton'
 import SSNostrCalendarView from '@/components/SSNostrCalendarView'
 import SSText from '@/components/SSText'
@@ -134,10 +135,17 @@ export default function NostrCalendarScreen() {
     return (
       <SSMainLayout>
         {header}
-        <SSVStack itemsCenter style={styles.center}>
+        <SSVStack itemsCenter gap="md" style={styles.center}>
           <SSText color="muted" size="sm">
             {statusMessage}
           </SSText>
+          {calendar.loadFailed ? (
+            <SSButton
+              label={t('common.retry')}
+              variant="secondary"
+              onPress={handleRefresh}
+            />
+          ) : null}
         </SSVStack>
       </SSMainLayout>
     )

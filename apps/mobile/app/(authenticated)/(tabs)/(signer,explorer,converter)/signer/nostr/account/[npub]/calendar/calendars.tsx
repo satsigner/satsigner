@@ -38,6 +38,60 @@ export default function NostrCalendarsScreen() {
     screen.handleChangeEditor({ description })
   }
 
+  function handleRetry() {
+    void screen.refetch()
+  }
+
+  function renderBody() {
+    if (screen.isLoading) {
+      return (
+        <SSVStack itemsCenter style={styles.center}>
+          <ActivityIndicator color={Colors.gray[400]} />
+        </SSVStack>
+      )
+    }
+    if (screen.loadFailed) {
+      return (
+        <SSVStack itemsCenter gap="md" style={styles.center}>
+          <SSText color="muted" size="sm">
+            {t('nostrIdentity.account.relayAllFailed')}
+          </SSText>
+          <SSButton
+            label={t('common.retry')}
+            variant="secondary"
+            onPress={handleRetry}
+          />
+        </SSVStack>
+      )
+    }
+    return (
+      <SSScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.content}
+      >
+        <SSText size="sm" color="muted">
+          {t('nostrIdentity.calendar.calendarsHint')}
+        </SSText>
+        <SSNostrCalendarList
+          accepting={screen.accepting}
+          calendars={screen.calendars}
+          canWrite={screen.canWrite}
+          requests={screen.requests}
+          onAcceptRequest={screen.handleAcceptRequest}
+          onEditCalendar={screen.handleEditCalendar}
+          onOpenEvent={handleOpenEvent}
+        />
+        {screen.canWrite ? (
+          <SSButton
+            label={t('nostrIdentity.calendar.newCalendar')}
+            variant="secondary"
+            onPress={screen.handleNewCalendar}
+          />
+        ) : null}
+      </SSScrollView>
+    )
+  }
+
   return (
     <SSMainLayout>
       <Stack.Screen
@@ -47,36 +101,7 @@ export default function NostrCalendarsScreen() {
           )
         }}
       />
-      {screen.isLoading ? (
-        <SSVStack itemsCenter style={styles.center}>
-          <ActivityIndicator color={Colors.gray[400]} />
-        </SSVStack>
-      ) : (
-        <SSScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.content}
-        >
-          <SSText size="sm" color="muted">
-            {t('nostrIdentity.calendar.calendarsHint')}
-          </SSText>
-          <SSNostrCalendarList
-            accepting={screen.accepting}
-            calendars={screen.calendars}
-            canWrite={screen.canWrite}
-            requests={screen.requests}
-            onAcceptRequest={screen.handleAcceptRequest}
-            onEditCalendar={screen.handleEditCalendar}
-            onOpenEvent={handleOpenEvent}
-          />
-          {screen.canWrite ? (
-            <SSButton
-              label={t('nostrIdentity.calendar.newCalendar')}
-              variant="secondary"
-              onPress={screen.handleNewCalendar}
-            />
-          ) : null}
-        </SSScrollView>
-      )}
+      {renderBody()}
       <SSModal
         visible={editor !== undefined}
         title={
