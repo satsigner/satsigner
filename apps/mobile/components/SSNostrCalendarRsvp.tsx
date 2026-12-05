@@ -27,6 +27,8 @@ type SSNostrCalendarRsvpProps = {
   /** Answer the user already published, if any. */
   sentStatus?: NostrCalendarRsvpStatus
   summary: NostrCalendarRsvpSummary
+  /** Whether the RSVPs behind summary and the saved answer have loaded. */
+  summaryStatus: 'error' | 'pending' | 'success'
   onChangeFreeBusy: (value: NostrCalendarFreeBusy) => void
   onChangeNote: (note: string) => void
   onChangeStatus: (status: NostrCalendarRsvpStatus) => void
@@ -72,6 +74,7 @@ function SSNostrCalendarRsvp({
   status,
   sentStatus,
   summary,
+  summaryStatus,
   onChangeFreeBusy,
   onChangeNote,
   onChangeStatus,
@@ -82,15 +85,23 @@ function SSNostrCalendarRsvp({
       <SSText size="xs" color="muted" uppercase>
         {t('nostrIdentity.calendar.rsvp.title')}
       </SSText>
-      <SSHStack gap="md">
-        {NOSTR_CALENDAR_RSVP_STATUSES.map((key) => (
-          <SSText key={key} size="xs" color="muted">
-            {t(`nostrIdentity.calendar.rsvp.count_${key}`, {
-              count: summary[key]
-            })}
-          </SSText>
-        ))}
-      </SSHStack>
+      {summaryStatus === 'success' ? (
+        <SSHStack gap="md">
+          {NOSTR_CALENDAR_RSVP_STATUSES.map((key) => (
+            <SSText key={key} size="xs" color="muted">
+              {t(`nostrIdentity.calendar.rsvp.count_${key}`, {
+                count: summary[key]
+              })}
+            </SSText>
+          ))}
+        </SSHStack>
+      ) : (
+        <SSText size="xs" color="muted">
+          {summaryStatus === 'error'
+            ? t('nostrIdentity.account.relayAllFailed')
+            : t('common.loading')}
+        </SSText>
+      )}
       {canRespond ? (
         <SSVStack gap="sm">
           <SSHStack gap="sm">
@@ -131,7 +142,7 @@ function SSNostrCalendarRsvp({
                 : t('nostrIdentity.calendar.rsvp.send')
             }
             variant="secondary"
-            disabled={!status || sending}
+            disabled={!status || sending || summaryStatus !== 'success'}
             loading={sending}
             onPress={onSubmit}
           />

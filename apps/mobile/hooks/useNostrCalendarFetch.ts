@@ -82,7 +82,7 @@ function useNostrCalendarRsvpsFetch(
     ),
     staleTime: NOSTR_CALENDAR_STALE_TIME_MS
   })
-  return { isLoading: query.isLoading, rsvps: query.data ?? NO_RSVPS }
+  return { rsvps: query.data ?? NO_RSVPS, status: query.status }
 }
 
 export {

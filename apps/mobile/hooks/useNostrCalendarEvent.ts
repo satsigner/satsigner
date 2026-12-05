@@ -46,7 +46,7 @@ function useNostrCalendarEvent(npub: string, coordinate: string) {
   const { data, ownPubkey, relays } = calendar
   const event = findCalendarEvent(data, coordinate)
   const eventCoordinate = event?.coordinate ?? coordinate
-  const { isLoading: rsvpsLoading, rsvps } = useNostrCalendarRsvpsFetch(
+  const { rsvps, status: rsvpsStatus } = useNostrCalendarRsvpsFetch(
     event,
     relays,
     calendar.relayConnected
@@ -104,7 +104,8 @@ function useNostrCalendarEvent(npub: string, coordinate: string) {
   )
 
   function handleSubmitRsvp() {
-    if (!event || !status) {
+    // Until the saved answer is known, untouched fields would publish empty.
+    if (!event || !status || rsvpsStatus !== 'success') {
       return
     }
     publish.rsvp.mutate({ event, freeBusy, note, status })
@@ -146,7 +147,7 @@ function useNostrCalendarEvent(npub: string, coordinate: string) {
       ...(participant.role ? { role: participant.role } : {})
     })),
     rsvpSending: publish.rsvp.isPending,
-    rsvpsLoading,
+    rsvpsStatus,
     sentStatus: ownRsvp?.status,
     setFreeBusy,
     setNote,

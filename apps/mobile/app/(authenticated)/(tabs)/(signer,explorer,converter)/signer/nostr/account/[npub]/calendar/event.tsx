@@ -118,6 +118,7 @@ export default function NostrCalendarEventScreen() {
           sentStatus={screen.sentStatus}
           status={screen.status}
           summary={screen.summary}
+          summaryStatus={screen.rsvpsStatus}
           onChangeFreeBusy={screen.setFreeBusy}
           onChangeNote={screen.setNote}
           onChangeStatus={screen.setStatus}

@@ -153,6 +153,7 @@ function NostrCalendarPreview({ setIndex }: SetPreviewProps) {
             sending={false}
             status={status}
             summary={summary}
+            summaryStatus="success"
             onChangeFreeBusy={setFreeBusy}
             onChangeNote={setNote}
             onChangeStatus={setStatus}
@@ -163,6 +164,7 @@ function NostrCalendarPreview({ setIndex }: SetPreviewProps) {
             note=""
             sending={false}
             summary={summary}
+            summaryStatus="success"
             onChangeFreeBusy={NOOP}
             onChangeNote={NOOP}
             onChangeStatus={NOOP}
