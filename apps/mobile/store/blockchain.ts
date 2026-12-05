@@ -4,12 +4,13 @@ import { immer } from 'zustand/middleware/immer'
 
 import {
   DEFAULT_CONNECTION_TEST_INTERVAL_SECONDS,
+  DEFAULT_MAINNET_ELECTRUM_NAME,
+  DEFAULT_MAINNET_ELECTRUM_URL,
   DEFAULT_RETRIES,
   DEFAULT_STOP_GAP,
   DEFAULT_TIME_DIFF_BEFORE_AUTO_SYNC_MINUTES,
   DEFAULT_TIME_OUT,
   getBlockchainConfig,
-  MEMPOOL_MAINNET_URL,
   MEMPOOL_SIGNET_URL,
   MEMPOOL_TESTNET_URL
 } from '@/config/servers'
@@ -84,12 +85,15 @@ const useBlockchainStore = create<BlockchainState & BlockchainAction>()(
         const { customServers } = get()
         set({ customServers: [...customServers, server] })
       },
+      // Defaults apply only to fresh installs. Never silently migrate a
+      // user's persisted server selection on upgrade without explicit consent:
+      // switching endpoints leaks wallet addresses to a party they did not choose.
       configs: {
         bitcoin: createDefaultNetworkConfig(
           'bitcoin',
-          'esplora',
-          MEMPOOL_MAINNET_URL,
-          'Mempool'
+          'electrum',
+          DEFAULT_MAINNET_ELECTRUM_URL,
+          DEFAULT_MAINNET_ELECTRUM_NAME
         ),
         signet: createDefaultNetworkConfig(
           'signet',

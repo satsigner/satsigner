@@ -25,6 +25,8 @@ GitHub is the main host. `origin` and `upstream` both point at `https://github.c
 
 Security is very important for Satsigner. Audit the code you write for possible security vulnerabilities.
 
+- Never silently change or migrate a user's persisted blockchain server selection on app upgrade without explicit user consent. Changing default servers only applies to fresh installs; switching an existing user to another server leaks their wallet addresses to a party they did not choose.
+
 ## Taste
 
 - Complexity belongs at the adapter boundary. Orchestration stays pure, UI stays dumb.
