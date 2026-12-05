@@ -18,7 +18,8 @@ export const NOSTR_CALENDAR_OWN_KINDS = [
 export const NOSTR_CALENDAR_FETCH_LIMIT = 500
 export const NOSTR_CALENDAR_RSVPS_FETCH_LIMIT = 500
 export const NOSTR_CALENDAR_INVITES_FETCH_LIMIT = 200
-export const NOSTR_CALENDAR_DELETIONS_FETCH_LIMIT = 200
+/** Per batch of targets; one target can have several deletions. */
+export const NOSTR_CALENDAR_DELETIONS_FETCH_LIMIT = 500
 /** Keeps `#a` and `authors` filters within what relays accept. */
 export const NOSTR_CALENDAR_MAX_FILTER_VALUES = 200
 /** Events by others listed in own calendars: one request per author and kind. */

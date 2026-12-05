@@ -20,6 +20,7 @@ import {
   buildCalendarData,
   getCalendarCoordinate,
   getCalendarDeletions,
+  getDeletionFilters,
   getReferencedEventFilters,
   parseCalendar,
   parseCalendarRsvp,
@@ -120,12 +121,21 @@ async function fetchForeignEvents(
   )
 }
 
-function fetchDeletions(api: NostrAPI, authors: string[]) {
-  return api.fetchEvents({
-    authors: authors.slice(0, NOSTR_CALENDAR_MAX_FILTER_VALUES),
-    kinds: [nostrKinds.EventDeletion],
-    limit: NOSTR_CALENDAR_DELETIONS_FETCH_LIMIT
-  })
+/**
+ * Deletions naming one of `events`, by coordinate or id. Asking by target
+ * keeps unrelated deletions by the same authors from filling the limit.
+ */
+async function fetchDeletionsOf(api: NostrAPI, events: NostrRawEvents) {
+  const lists = await Promise.all(
+    getDeletionFilters(events, NOSTR_CALENDAR_MAX_FILTER_VALUES).map((filter) =>
+      api.fetchEvents({
+        ...filter,
+        kinds: [nostrKinds.EventDeletion],
+        limit: NOSTR_CALENDAR_DELETIONS_FETCH_LIMIT
+      })
+    )
+  )
+  return lists.flat()
 }
 
 /**
@@ -141,18 +151,13 @@ export function fetchNostrCalendarData(
   ownPubkey: string
 ): Promise<NostrCalendarData> {
   return withApi(relays, async (api) => {
-    const [own, ownDeletions] = await Promise.all([
-      fetchOwnEvents(api, ownPubkey),
-      fetchDeletions(api, [ownPubkey])
-    ])
+    const own = await fetchOwnEvents(api, ownPubkey)
+    const ownDeletions = await fetchDeletionsOf(api, own)
     const foreign = await fetchForeignEvents(api, ownPubkey, own, ownDeletions)
-    const foreignAuthors = [
-      ...new Set(foreign.map((event) => event.pubkey.toLowerCase()))
-    ].filter((pubkey) => pubkey !== ownPubkey)
-    const foreignDeletions =
-      foreignAuthors.length === 0
-        ? NO_EVENTS
-        : await fetchDeletions(api, foreignAuthors)
+    const foreignDeletions = await fetchDeletionsOf(
+      api,
+      foreign.filter((event) => event.pubkey.toLowerCase() !== ownPubkey)
+    )
     return buildCalendarData({
       deletions: [...ownDeletions, ...foreignDeletions],
       foreign,
@@ -160,38 +165,6 @@ export function fetchNostrCalendarData(
       ownPubkey
     })
   })
-}
-
-/** Deletions naming one of `rsvps`, by id or by coordinate. */
-async function fetchRsvpDeletions(api: NostrAPI, rsvps: NostrRawEvents) {
-  if (rsvps.length === 0) {
-    return NO_EVENTS
-  }
-  const parsed = rsvps.flatMap((item) => {
-    const rsvp = parseCalendarRsvp(item)
-    return rsvp ? [rsvp] : []
-  })
-  const base = {
-    authors: [...new Set(parsed.map((rsvp) => rsvp.pubkey))].slice(
-      0,
-      NOSTR_CALENDAR_MAX_FILTER_VALUES
-    ),
-    kinds: [nostrKinds.EventDeletion],
-    limit: NOSTR_CALENDAR_DELETIONS_FETCH_LIMIT
-  }
-  const coordinates = [...new Set(parsed.map((rsvp) => rsvp.coordinate))]
-  const ids = parsed.map((rsvp) => rsvp.id)
-  const lists = await Promise.all([
-    api.fetchEvents({
-      ...base,
-      '#a': coordinates.slice(0, NOSTR_CALENDAR_MAX_FILTER_VALUES)
-    }),
-    api.fetchEvents({
-      ...base,
-      '#e': ids.slice(0, NOSTR_CALENDAR_MAX_FILTER_VALUES)
-    })
-  ])
-  return lists.flat()
 }
 
 /**
@@ -213,7 +186,7 @@ export function fetchNostrCalendarRsvps(
     const rsvps = raw.filter(
       (item) => parseCalendarRsvp(item)?.eventCoordinate === coordinate
     )
-    const deletions = await fetchRsvpDeletions(api, rsvps)
+    const deletions = await fetchDeletionsOf(api, rsvps)
     return parseLiveItems(
       rsvps,
       parseCalendarRsvp,

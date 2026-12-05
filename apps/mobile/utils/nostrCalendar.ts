@@ -31,6 +31,7 @@ import type {
   NostrCalendarRsvpSummary,
   NostrCalendarTemplateResult
 } from '@/types/models/NostrCalendar'
+import { chunk } from '@/utils/array'
 import { isSafeHttpUrl } from '@/utils/markdown'
 
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/
@@ -319,6 +320,36 @@ export function parseLiveItems<
   return keepLatestRevisions(parsed).filter(
     (item) => !isCalendarItemDeleted(item, deletions)
   )
+}
+
+/**
+ * NIP-09 deletion filters naming one of `events`, by coordinate (`#a`) or id
+ * (`#e`), restricted to their authors. Every list holds at most `maxValues`
+ * entries, so no event is left out of the lookup.
+ */
+export function getDeletionFilters(
+  events: NostrCalendarRawEvent[],
+  maxValues: number
+) {
+  const coordinates = events.flatMap((event) => {
+    const dTag = getTag(event.tags, 'd')
+    return dTag === undefined
+      ? []
+      : [getCalendarCoordinate(event.kind, event.pubkey, dTag)]
+  })
+  const authorBatches = chunk(
+    [...new Set(events.map((event) => event.pubkey))],
+    maxValues
+  )
+  const coordinateBatches = chunk([...new Set(coordinates)], maxValues)
+  const idBatches = chunk(
+    [...new Set(events.map((event) => event.id))],
+    maxValues
+  )
+  return authorBatches.flatMap((authors) => [
+    ...coordinateBatches.map((batch) => ({ '#a': batch, authors })),
+    ...idBatches.map((batch) => ({ '#e': batch, authors }))
+  ])
 }
 
 type CoordinateParts = { dTag: string; kind: number; pubkey: string }

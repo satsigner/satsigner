@@ -22,6 +22,7 @@ import {
   findCalendarEvent,
   formatDateKeyLabel,
   formatTimeKey,
+  getDeletionFilters,
   getEventDayKeys,
   getPickerMonth,
   getReferencedEventFilters,
@@ -393,6 +394,38 @@ describe('calendar references', () => {
     })
     expect(findCalendarEvent(data, `31922:${ME}:evt`)?.title).toBe('Timed now')
     expect(findCalendarEvent(data, `31922:${ME}:other`)).toBeUndefined()
+  })
+})
+
+describe('getDeletionFilters', () => {
+  it('asks for deletions by coordinate and id, by the authors only', () => {
+    const event = raw(31_923, [['d', 'evt']], { id: 'e'.repeat(64) })
+    expect(getDeletionFilters([event], 200)).toStrictEqual([
+      { '#a': [`31923:${ME}:evt`], authors: [ME] },
+      { '#e': ['e'.repeat(64)], authors: [ME] }
+    ])
+  })
+
+  it('splits long lists into batches instead of dropping targets', () => {
+    const events = ['one', 'two', 'three'].map((dTag, index) =>
+      raw(31_925, [['d', dTag]], {
+        id: String(index).repeat(64),
+        pubkey: index === 2 ? ALICE : ME
+      })
+    )
+    expect(getDeletionFilters(events, 2)).toStrictEqual([
+      {
+        '#a': [`31925:${ME}:one`, `31925:${ME}:two`],
+        authors: [ME, ALICE]
+      },
+      { '#a': [`31925:${ALICE}:three`], authors: [ME, ALICE] },
+      { '#e': ['0'.repeat(64), '1'.repeat(64)], authors: [ME, ALICE] },
+      { '#e': ['2'.repeat(64)], authors: [ME, ALICE] }
+    ])
+  })
+
+  it('needs no lookup without events', () => {
+    expect(getDeletionFilters([], 200)).toStrictEqual([])
   })
 })
 
