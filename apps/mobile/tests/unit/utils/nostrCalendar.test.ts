@@ -625,6 +625,10 @@ describe('buildCalendarEventTemplate', () => {
     [{ endDate: '2026-11-19' }, 'endBeforeStart'],
     [{ allDay: false, startTime: '25:00' }, 'invalidStartTime'],
     [{ allDay: false, endTime: '08:00', startTime: '09:00' }, 'endBeforeStart'],
+    [
+      { allDay: false, endDate: '2026-11-21', startTime: '09:00' },
+      'endTimeRequired'
+    ],
     [{ participants: 'npub1nope' }, 'invalidParticipant'],
     [{ image: UNSAFE_URL }, 'invalidImage'],
     [{ references: 'file:///etc/passwd' }, 'invalidLink']

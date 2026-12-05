@@ -120,6 +120,7 @@ export type NostrCalendarEventDraft = {
 
 export type NostrCalendarDraftError =
   | 'endBeforeStart'
+  | 'endTimeRequired'
   | 'invalidEndDate'
   | 'invalidEndTime'
   | 'invalidImage'

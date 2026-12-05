@@ -2516,6 +2516,7 @@
     "calendar.editEvent": "Edit event",
     "calendar.empty": "No calendar events found",
     "calendar.error.endBeforeStart": "The end must be after the start",
+    "calendar.error.endTimeRequired": "Pick an end time, or clear the end date",
     "calendar.error.invalidEndDate": "Enter the end date as YYYY-MM-DD",
     "calendar.error.invalidEndTime": "Enter the end time as HH:MM",
     "calendar.error.invalidImage": "The image must be an http or https link",

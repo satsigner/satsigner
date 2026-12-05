@@ -907,6 +907,9 @@ function buildTimeTags(draft: NostrCalendarEventDraft): DraftTimes {
   if (start === null) {
     return draftError('invalidStartTime')
   }
+  if (draft.endDate && !draft.endTime) {
+    return draftError('endTimeRequired')
+  }
   const hasEnd = Boolean(draft.endTime)
   const endDate = draft.endDate || draft.startDate
   if (hasEnd && !ISO_DATE_RE.test(endDate)) {
