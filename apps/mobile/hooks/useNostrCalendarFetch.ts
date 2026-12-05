@@ -57,9 +57,10 @@ function useNostrCalendarFetch(npub: string | undefined) {
   return {
     ...context,
     data: query.data ?? EMPTY_CALENDAR_DATA,
-    isError: query.isError,
     isLoading: query.isLoading,
     isRefetching: query.isRefetching,
+    /** No data to show; a failed refresh keeps the last data instead. */
+    loadFailed: query.isError && query.data === undefined,
     refetch: query.refetch
   }
 }

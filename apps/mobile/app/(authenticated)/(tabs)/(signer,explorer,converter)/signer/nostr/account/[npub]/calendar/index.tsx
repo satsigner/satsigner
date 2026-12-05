@@ -57,7 +57,7 @@ export default function NostrCalendarScreen() {
   const view = useNostrCalendarView(calendar.data, calendar.ownPubkey)
 
   const statusMessage = getStatusMessage({
-    isError: calendar.isError,
+    isError: calendar.loadFailed,
     relayConnected: calendar.relayConnected,
     relaysAvailable: calendar.relays.length > 0
   })
