@@ -364,30 +364,43 @@ function splitCoordinate(coordinate: string): CoordinateParts | null {
 }
 
 /**
- * Events by others that one of the own live calendars lists, grouped by
- * author and kind so each group is one relay filter (`authors`, `#d`).
+ * Relay filters for events by others that one of the own live calendars
+ * lists: per kind, every listed author and `d` tag, in batches of at most
+ * `maxValues`. A filter can also match unlisted events by those authors;
+ * they are handled like any other fetched event.
  */
 export function getReferencedEventFilters(
   own: NostrCalendarRawEvent[],
   ownPubkey: string,
-  deletions: NostrCalendarDeletion[]
-): CoordinateParts[][] {
+  deletions: NostrCalendarDeletion[],
+  maxValues: number
+) {
   const calendars = parseLiveItems(
     own.filter((event) => event.pubkey.toLowerCase() === ownPubkey),
     parseCalendar,
     getCalendarDeletions(deletions)
   )
-  const groups = new Map<string, CoordinateParts[]>()
-  for (const coordinate of new Set(
-    calendars.flatMap((calendar) => calendar.eventCoordinates)
+  const byKind = new Map<number, { authors: Set<string>; dTags: Set<string> }>()
+  for (const coordinate of calendars.flatMap(
+    (calendar) => calendar.eventCoordinates
   )) {
     const parts = splitCoordinate(coordinate)
     if (parts && parts.pubkey !== ownPubkey) {
-      const key = `${parts.kind}:${parts.pubkey}`
-      groups.set(key, [...(groups.get(key) ?? []), parts])
+      const group = byKind.get(parts.kind) ?? {
+        authors: new Set<string>(),
+        dTags: new Set<string>()
+      }
+      group.authors.add(parts.pubkey)
+      group.dTags.add(parts.dTag)
+      byKind.set(parts.kind, group)
     }
   }
-  return [...groups.values()]
+  return [...byKind].flatMap(([kind, group]) => {
+    const dTagBatches = chunk([...group.dTags], maxValues)
+    return chunk([...group.authors], maxValues).flatMap((authors) =>
+      dTagBatches.map((dTags) => ({ '#d': dTags, authors, kinds: [kind] }))
+    )
+  })
 }
 
 function byStart(a: NostrCalendarEvent, b: NostrCalendarEvent) {

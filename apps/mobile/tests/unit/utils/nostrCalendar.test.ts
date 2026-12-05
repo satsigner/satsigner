@@ -358,13 +358,27 @@ describe('calendar references', () => {
     ['a', `31923:${ME}:mine`]
   ])
 
-  it('groups events by others that own calendars list, by author and kind', () => {
-    expect(getReferencedEventFilters([listing], ME, [])).toStrictEqual([
-      [
-        { dTag: 'one', kind: 31_923, pubkey: ALICE },
-        { dTag: 'two', kind: 31_923, pubkey: ALICE }
-      ],
-      [{ dTag: 'three', kind: 31_922, pubkey: ALICE }]
+  it('asks for events by others that own calendars list, by kind', () => {
+    expect(getReferencedEventFilters([listing], ME, [], 200)).toStrictEqual([
+      { '#d': ['one', 'two'], authors: [ALICE], kinds: [31_923] },
+      { '#d': ['three'], authors: [ALICE], kinds: [31_922] }
+    ])
+  })
+
+  it('batches every listed author and d tag instead of dropping any', () => {
+    const BOB = 'b'.repeat(64)
+    const CAROL = 'c'.repeat(64)
+    const crowded = raw(31_924, [
+      ['d', 'crowded'],
+      ['a', `31923:${ALICE}:one`],
+      ['a', `31923:${BOB}:two`],
+      ['a', `31923:${CAROL}:three`]
+    ])
+    expect(getReferencedEventFilters([crowded], ME, [], 2)).toStrictEqual([
+      { '#d': ['one', 'two'], authors: [ALICE, BOB], kinds: [31_923] },
+      { '#d': ['three'], authors: [ALICE, BOB], kinds: [31_923] },
+      { '#d': ['one', 'two'], authors: [CAROL], kinds: [31_923] },
+      { '#d': ['three'], authors: [CAROL], kinds: [31_923] }
     ])
   })
 
@@ -374,9 +388,9 @@ describe('calendar references', () => {
       pubkey: ME,
       tags: [['a', `31924:${ME}:work`]]
     }
-    expect(getReferencedEventFilters([listing], ME, [deletion])).toStrictEqual(
-      []
-    )
+    expect(
+      getReferencedEventFilters([listing], ME, [deletion], 200)
+    ).toStrictEqual([])
   })
 
   it('finds an event under its other kind after switching all-day', () => {

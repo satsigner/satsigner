@@ -8,7 +8,6 @@ import {
   NOSTR_CALENDAR_INVITES_FETCH_LIMIT,
   NOSTR_CALENDAR_MAX_FILTER_VALUES,
   NOSTR_CALENDAR_OWN_KINDS,
-  NOSTR_CALENDAR_REFERENCED_FILTERS_MAX,
   NOSTR_CALENDAR_RSVPS_FETCH_LIMIT
 } from '@/constants/nostrCalendar'
 import type {
@@ -75,18 +74,14 @@ function fetchReferencedEvents(
   ownPubkey: string,
   deletions: NostrRawEvents
 ): Promise<NostrRawEvents>[] {
-  return getReferencedEventFilters(own, ownPubkey, deletions)
-    .slice(0, NOSTR_CALENDAR_REFERENCED_FILTERS_MAX)
-    .map((group) =>
-      api.fetchEvents({
-        '#d': group
-          .map((parts) => parts.dTag)
-          .slice(0, NOSTR_CALENDAR_MAX_FILTER_VALUES),
-        authors: [group[0].pubkey],
-        kinds: [group[0].kind],
-        limit: NOSTR_CALENDAR_INVITES_FETCH_LIMIT
-      })
-    )
+  return getReferencedEventFilters(
+    own,
+    ownPubkey,
+    deletions,
+    NOSTR_CALENDAR_MAX_FILTER_VALUES
+  ).map((filter) =>
+    api.fetchEvents({ ...filter, limit: NOSTR_CALENDAR_FETCH_LIMIT })
+  )
 }
 
 /**
