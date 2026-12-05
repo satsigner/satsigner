@@ -78,7 +78,7 @@ function SSReceiveShareCard({
           ) : null}
           {details.payjoin ? (
             <DetailRow
-              title={t('receive.payjoin.enable')}
+              title={t('receive.share.payjoin')}
               value={t('receive.share.payjoinEnabled')}
             />
           ) : null}

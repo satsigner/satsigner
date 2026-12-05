@@ -3434,6 +3434,7 @@
     "placeholder.label": "Enter label (saved automatically)",
     "placeholder.sats": "sats",
     "share.amount": "Amount",
+    "share.payjoin": "Payjoin",
     "share.payjoinEnabled": "Enabled",
     "stopNFC": "Stop NFC",
     "success.exportNFC": "Address exported via NFC",
