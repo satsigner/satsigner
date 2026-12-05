@@ -1,11 +1,14 @@
 import type { Network, Server } from '@/types/settings/blockchain'
 
 export const servers: Server[] = [
+  // BITCOIN (MAINNET)
+  // Every ssl:// Electrum preset must present a CA-verified certificate
+  // because VerifyingTLSSocket enforces rejectUnauthorized: true.
   {
-    backend: 'esplora',
-    name: 'Mempool',
+    backend: 'electrum',
+    name: 'Bull Bitcoin',
     network: 'bitcoin',
-    url: 'https://mempool.space/api'
+    url: 'ssl://electrum.bullbitcoin.com:50002'
   },
   {
     backend: 'electrum',
@@ -15,21 +18,39 @@ export const servers: Server[] = [
   },
   {
     backend: 'electrum',
-    name: 'Luke BitcoinJS',
+    name: 'Cake Wallet',
     network: 'bitcoin',
-    url: 'ssl://bitcoin.lu.ke:50002'
+    url: 'ssl://btc-electrum.cakewallet.com:50002'
   },
   {
     backend: 'electrum',
-    name: 'DIY Nodes',
+    name: 'ACINQ',
     network: 'bitcoin',
-    url: 'ssl://electrum.diynodes.com:50022'
+    url: 'ssl://electrum.acinq.co:50002'
   },
   {
     backend: 'electrum',
-    name: 'Seth For Privacy',
+    name: 'Stack Wallet',
     network: 'bitcoin',
-    url: 'ssl://fulcrum.sethforprivacy.com:50002'
+    url: 'ssl://bitcoin.stackwallet.com:50002'
+  },
+  {
+    backend: 'electrum',
+    name: 'BlueWallet',
+    network: 'bitcoin',
+    url: 'ssl://electrum2.bluewallet.io:443'
+  },
+  {
+    backend: 'esplora',
+    name: 'Mempool',
+    network: 'bitcoin',
+    url: 'https://mempool.space/api'
+  },
+  {
+    backend: 'esplora',
+    name: 'Blockstream',
+    network: 'bitcoin',
+    url: 'https://blockstream.info/api'
   },
   // SIGNET
   {
@@ -51,29 +72,23 @@ export const servers: Server[] = [
     url: 'https://blockstream.info/signet/api'
   },
   {
-    backend: 'electrum',
-    name: 'Blockstream',
+    backend: 'esplora',
+    name: 'Mutinynet',
     network: 'signet',
-    url: 'ssl://electrum.blockstream.info:60002'
+    url: 'https://mutinynet.com/api'
   },
   // TESTNET
+  {
+    backend: 'electrum',
+    name: 'Mempool Testnet4',
+    network: 'testnet',
+    url: 'ssl://mempool.space:40002'
+  },
   {
     backend: 'esplora',
     name: 'Mempool Testnet4',
     network: 'testnet',
     url: 'https://mempool.space/testnet4/api'
-  },
-  {
-    backend: 'esplora',
-    name: 'Blockstream Testnet4',
-    network: 'testnet',
-    url: 'https://blockstream.info/testnet/api'
-  },
-  {
-    backend: 'esplora',
-    name: 'Mutinynet',
-    network: 'signet',
-    url: 'https://mutinynet.com/api'
   }
 ]
 
