@@ -39,6 +39,7 @@ import {
   parseTimeKey,
   shiftMonth,
   summarizeRsvps,
+  toggleCalendarEvent,
   zonedTimeToUnix
 } from '@/utils/nostrCalendar'
 
@@ -801,6 +802,18 @@ describe('other templates', () => {
     expect(result.ok && result.template.tags).toStrictEqual([
       ['d', 'work'],
       ['title', 'Work'],
+      ['a', event.coordinate]
+    ])
+  })
+
+  it('updates the events of a calendar another client left untitled', () => {
+    const untitled = parseCalendar(raw(31_924, [['d', 'misc']]))
+    expect(untitled).not.toBeNull()
+    const result = untitled
+      ? toggleCalendarEvent(untitled, event.coordinate, true)
+      : undefined
+    expect(result?.ok && result.template.tags).toStrictEqual([
+      ['d', 'misc'],
       ['a', event.coordinate]
     ])
   })

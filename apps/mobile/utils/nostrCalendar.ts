@@ -1108,15 +1108,29 @@ export function buildCalendarTemplate({
   }
   return {
     ok: true,
-    template: {
-      content: description.trim(),
-      kind: nostrKinds.Calendar,
-      tags: [
-        ['d', dTag],
-        ['title', trimmed],
-        ...[...new Set(eventCoordinates)].map((coordinate) => ['a', coordinate])
-      ]
-    }
+    template: calendarTemplate({
+      dTag,
+      description: description.trim(),
+      eventCoordinates,
+      title: trimmed
+    })
+  }
+}
+
+function calendarTemplate({
+  description,
+  dTag,
+  eventCoordinates,
+  title
+}: Pick<NostrCalendar, 'description' | 'dTag' | 'eventCoordinates' | 'title'>) {
+  return {
+    content: description,
+    kind: nostrKinds.Calendar,
+    tags: [
+      ['d', dTag],
+      ...(title ? [['title', title]] : []),
+      ...[...new Set(eventCoordinates)].map((coordinate) => ['a', coordinate])
+    ]
   }
 }
 
@@ -1164,7 +1178,10 @@ export function buildCalendarDeletionTemplate(
   }
 }
 
-/** Calendar template with `eventCoordinate` added or removed. */
+/**
+ * Calendar template with `eventCoordinate` added or removed. The rest stays
+ * as published, so a calendar another client left untitled still updates.
+ */
 export function toggleCalendarEvent(
   calendar: NostrCalendar,
   eventCoordinate: string,
@@ -1173,12 +1190,13 @@ export function toggleCalendarEvent(
   const rest = calendar.eventCoordinates.filter(
     (coordinate) => coordinate !== eventCoordinate
   )
-  return buildCalendarTemplate({
-    dTag: calendar.dTag,
-    description: calendar.description,
-    eventCoordinates: include ? [...rest, eventCoordinate] : rest,
-    title: calendar.title
-  })
+  return {
+    ok: true,
+    template: calendarTemplate({
+      ...calendar,
+      eventCoordinates: include ? [...rest, eventCoordinate] : rest
+    })
+  }
 }
 
 /** `naddr` of an addressable calendar item, for sharing. */
