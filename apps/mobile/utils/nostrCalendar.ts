@@ -961,12 +961,34 @@ function buildTimeTags(draft: NostrCalendarEventDraft): DraftTimes {
   }
 }
 
-function buildParticipantTags(value: string): string[][] | null {
+function participantTag(
+  pubkey: string,
+  known: NostrCalendarParticipant | undefined
+): string[] {
+  if (known?.role) {
+    return ['p', pubkey, known.relay ?? '', known.role]
+  }
+  if (known?.relay) {
+    return ['p', pubkey, known.relay]
+  }
+  return ['p', pubkey]
+}
+
+/** `p` tags; participants still listed keep their relay hint and role. */
+function buildParticipantTags(
+  value: string,
+  details: NostrCalendarParticipant[] = []
+): string[][] | null {
   const pubkeys = splitList(value, LIST_SPLIT_RE).map(parsePubkey)
   if (pubkeys.some((pubkey) => pubkey === null)) {
     return null
   }
-  return [...new Set(pubkeys)].map((pubkey) => ['p', pubkey ?? ''])
+  return [...new Set(pubkeys)].map((pubkey) =>
+    participantTag(
+      pubkey ?? '',
+      details.find((participant) => participant.pubkey === pubkey)
+    )
+  )
 }
 
 /**
@@ -984,7 +1006,10 @@ export function buildCalendarEventTemplate(
   if (!times.ok) {
     return { error: times.error, ok: false }
   }
-  const participants = buildParticipantTags(draft.participants)
+  const participants = buildParticipantTags(
+    draft.participants,
+    draft.participantDetails
+  )
   if (!participants) {
     return { error: 'invalidParticipant', ok: false }
   }
@@ -1075,6 +1100,7 @@ export function draftFromCalendarEvent(
             start: event.start
           }
         }),
+    participantDetails: event.participants,
     participants: event.participants
       .map(({ pubkey }) => nip19.npubEncode(pubkey))
       .join('\n'),

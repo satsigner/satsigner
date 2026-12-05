@@ -116,6 +116,8 @@ export type NostrCalendarEventDraft = {
   original?: { end?: number; start: number }
   /** npubs or hex pubkeys, separated by spaces, commas or lines. */
   participants: string
+  /** Relay hints and roles of the edited event's participants. */
+  participantDetails?: NostrCalendarParticipant[]
   /** One link per line. */
   references: string
   startDate: string

@@ -714,6 +714,34 @@ describe('buildCalendarEventTemplate', () => {
     )
   })
 
+  it('keeps relay hints and roles of participants still listed', () => {
+    const BOB = 'b'.repeat(64)
+    const event = parseCalendarEvent(
+      raw(31_922, [
+        ['d', 'party'],
+        ['title', 'Party'],
+        ['start', '2026-11-20'],
+        ['p', ALICE, 'wss://relay.example', 'host'],
+        ['p', BOB, '', 'guest']
+      ])
+    )
+    if (!event) {
+      throw new Error('not parsed')
+    }
+    const edited = draftFromCalendarEvent(event, 'UTC')
+    const result = buildCalendarEventTemplate({
+      ...edited,
+      participants: `${edited.participants}\n${ME}`
+    })
+    expect(
+      result.ok && result.template.tags.filter(([name]) => name === 'p')
+    ).toStrictEqual([
+      ['p', ALICE, 'wss://relay.example', 'host'],
+      ['p', BOB, '', 'guest'],
+      ['p', ME]
+    ])
+  })
+
   it('keeps calendars that list the event picked when editing', () => {
     const event = parseCalendarEvent(
       raw(31_922, [
