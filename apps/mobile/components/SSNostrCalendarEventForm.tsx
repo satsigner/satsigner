@@ -181,7 +181,8 @@ function SSNostrCalendarEventForm({
               : t('nostrIdentity.calendar.form.endDate')
           }
           value={draft.endDate}
-          todayKey={draft.startDate || todayKey}
+          todayKey={todayKey}
+          openOnKey={draft.startDate || todayKey}
           clearable
           placeholder={t('nostrIdentity.calendar.form.sameDay')}
           onChange={handleEndDate}
