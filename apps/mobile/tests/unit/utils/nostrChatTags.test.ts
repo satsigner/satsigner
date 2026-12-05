@@ -1,8 +1,14 @@
 import {
   buildMessageDeletionTags,
   buildReplyTag,
+  buildSessionDeletionTags,
+  buildSessionTag,
+  buildSubjectTag,
   getDeletionTargetIds,
-  getReplyToId
+  getReplyToId,
+  getSessionId,
+  getSubject,
+  isChatSessionId
 } from '@/utils/nostrChatTags'
 
 const PARENT = 'a'.repeat(64)
@@ -45,5 +51,70 @@ describe('deletion tags', () => {
     expect(
       getDeletionTargetIds([...buildMessageDeletionTags([PARENT]), ['e', 'x']])
     ).toStrictEqual([PARENT])
+  })
+
+  it('builds session deletion tags with or without message ids', () => {
+    const SESSION = 'c'.repeat(32)
+    expect(buildSessionDeletionTags(SESSION, [PARENT])).toStrictEqual([
+      ['e', PARENT],
+      ['k', '14'],
+      ['session', SESSION]
+    ])
+    expect(buildSessionDeletionTags(SESSION, [])).toStrictEqual([
+      ['session', SESSION]
+    ])
+    expect(buildSessionDeletionTags('', [PARENT])).toStrictEqual([
+      ['e', PARENT],
+      ['k', '14']
+    ])
+    expect(buildSessionDeletionTags('', [])).toStrictEqual([])
+  })
+})
+
+describe('session tags', () => {
+  const SESSION = 'c'.repeat(32)
+
+  it('round-trips a session tag', () => {
+    expect(getSessionId([['p', OTHER], buildSessionTag(SESSION)])).toBe(SESSION)
+  })
+
+  it('reads a missing tag as no session, so a reply can inherit one', () => {
+    expect(getSessionId([['p', OTHER]])).toBeNull()
+    expect(getSessionId(undefined)).toBeNull()
+  })
+
+  it('reads a malformed id as the default session', () => {
+    expect(getSessionId([['session', 'C'.repeat(32)]])).toBe('')
+    expect(getSessionId([['session', 'c'.repeat(31)]])).toBe('')
+    expect(getSessionId([['session', `${SESSION}x`]])).toBe('')
+    expect(getSessionId([['session', '']])).toBe('')
+  })
+
+  it('reads a session tag without a value as the default session', () => {
+    expect(getSessionId([['session']])).toBe('')
+  })
+
+  it('accepts only 32 lowercase hex characters as a session id', () => {
+    expect(isChatSessionId(SESSION)).toBe(true)
+    expect(isChatSessionId('')).toBe(false)
+    expect(isChatSessionId('g'.repeat(32))).toBe(false)
+  })
+})
+
+describe('subject tags', () => {
+  it('round-trips a subject', () => {
+    expect(getSubject([buildSubjectTag('Release 1.4')])).toBe('Release 1.4')
+  })
+
+  it('flattens and caps a subject from a peer', () => {
+    expect(getSubject([['subject', '  line one\n\nline two ']])).toBe(
+      'line one line two'
+    )
+    expect(getSubject([['subject', 'x'.repeat(200)]])?.length).toBeLessThan(90)
+  })
+
+  it('ignores an empty subject', () => {
+    expect(getSubject([['subject', '   ']])).toBeUndefined()
+    expect(getSubject([])).toBeUndefined()
   })
 })
