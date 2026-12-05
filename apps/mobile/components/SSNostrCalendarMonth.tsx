@@ -115,7 +115,11 @@ function SSNostrCalendarMonth({
           style={styles.navButton}
           onPress={onNextMonth}
         >
-          <SSIconChevronRight width={CHEVRON_WIDTH} height={CHEVRON_HEIGHT} />
+          <SSIconChevronRight
+            width={CHEVRON_WIDTH}
+            height={CHEVRON_HEIGHT}
+            stroke={Colors.gray[100]}
+          />
         </SSIconButton>
       </SSHStack>
       <View style={styles.grid}>
