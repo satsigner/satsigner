@@ -44,8 +44,11 @@ function buildRows(
   withDate: boolean
 ): CalendarRowItem[] {
   const now = nowSeconds()
+  // Other clients give each answer a new `d` tag; the newest one must win.
   const rsvpByEvent = new Map(
-    data.rsvps.map((rsvp) => [rsvp.eventCoordinate, rsvp.status])
+    data.rsvps
+      .toSorted((a, b) => a.createdAt - b.createdAt)
+      .map((rsvp) => [rsvp.eventCoordinate, rsvp.status])
   )
   return events.map((event) => {
     const status = rsvpByEvent.get(event.coordinate)
