@@ -84,6 +84,14 @@ export type NostrCalendarData = {
   rsvps: NostrCalendarRsvp[]
 }
 
+/** An event by someone else asking to join one of the own calendars. */
+export type NostrCalendarRequest = {
+  calendar: NostrCalendar
+  event: NostrCalendarEvent
+  /** When the event happens, already formatted. */
+  whenLabel: string
+}
+
 export type NostrCalendarRsvpSummary = Record<NostrCalendarRsvpStatus, number>
 
 /** Form state for creating or editing a calendar event. */

@@ -1,13 +1,12 @@
 import * as nostrKinds from 'nostr-tools/kinds'
 import { useState } from 'react'
 
-import type { CalendarRequest } from '@/components/SSNostrCalendarList'
-import type { NostrCalendar } from '@/types/models/NostrCalendar'
+import type {
+  NostrCalendar,
+  NostrCalendarRequest
+} from '@/types/models/NostrCalendar'
 import { randomUuid } from '@/utils/crypto'
-import {
-  formatCalendarEventWhen,
-  getDeviceTimezone
-} from '@/utils/nostrCalendar'
+import { getCalendarRequests, getDeviceTimezone } from '@/utils/nostrCalendar'
 
 import { useNostrCalendarFetch } from './useNostrCalendarFetch'
 import { useNostrCalendarPublish } from './useNostrCalendarPublish'
@@ -34,22 +33,7 @@ function useNostrCalendarsManage(npub: string) {
   const editorBusy =
     publish.saveCalendar.isPending || publish.deleteItem.isPending
 
-  const requests: CalendarRequest[] = data.requests.flatMap((event) =>
-    data.calendars
-      .filter(
-        (item) =>
-          event.calendarCoordinates.includes(item.coordinate) &&
-          !item.eventCoordinates.includes(event.coordinate)
-      )
-      .map((item) => {
-        const when = formatCalendarEventWhen(event, timezone)
-        return {
-          calendar: item,
-          event,
-          whenLabel: when.end ? `${when.start} → ${when.end}` : when.start
-        }
-      })
-  )
+  const requests = getCalendarRequests(data, timezone)
 
   function handleNewCalendar() {
     setEditor({ dTag: randomUuid(), description: '', title: '' })
@@ -94,7 +78,7 @@ function useNostrCalendarsManage(npub: string) {
     )
   }
 
-  function handleAcceptRequest(request: CalendarRequest) {
+  function handleAcceptRequest(request: NostrCalendarRequest) {
     if (publish.acceptRequest.isPending) {
       return
     }

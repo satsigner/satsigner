@@ -9,22 +9,16 @@ import { t } from '@/locales'
 import { Colors } from '@/styles'
 import type {
   NostrCalendar,
-  NostrCalendarEvent
+  NostrCalendarEvent,
+  NostrCalendarRequest
 } from '@/types/models/NostrCalendar'
-
-type CalendarRequest = {
-  calendar: NostrCalendar
-  event: NostrCalendarEvent
-  /** When the event happens, already formatted. */
-  whenLabel: string
-}
 
 type SSNostrCalendarListProps = {
   accepting?: boolean
   calendars: NostrCalendar[]
   canWrite: boolean
-  requests: CalendarRequest[]
-  onAcceptRequest: (request: CalendarRequest) => void
+  requests: NostrCalendarRequest[]
+  onAcceptRequest: (request: NostrCalendarRequest) => void
   onEditCalendar: (calendar: NostrCalendar) => void
   onOpenEvent: (event: NostrCalendarEvent) => void
 }
@@ -71,8 +65,8 @@ function CalendarRow({ calendar, canWrite, onEdit }: CalendarRowProps) {
 type RequestRowProps = {
   accepting: boolean
   canWrite: boolean
-  request: CalendarRequest
-  onAccept: (request: CalendarRequest) => void
+  request: NostrCalendarRequest
+  onAccept: (request: NostrCalendarRequest) => void
   onOpen: (event: NostrCalendarEvent) => void
 }
 
@@ -185,5 +179,4 @@ const styles = StyleSheet.create({
   }
 })
 
-export type { CalendarRequest }
 export default SSNostrCalendarList

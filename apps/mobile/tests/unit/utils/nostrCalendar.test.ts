@@ -24,6 +24,7 @@ import {
   formatDateKeyLabel,
   formatDayTitle,
   formatTimeKey,
+  getCalendarRequests,
   getDeletionFilters,
   getEventDayKeys,
   getPickerMonth,
@@ -433,6 +434,48 @@ describe('calendar references', () => {
     })
     expect(findCalendarEvent(data, `31922:${ME}:evt`)?.title).toBe('Timed now')
     expect(findCalendarEvent(data, `31922:${ME}:other`)).toBeUndefined()
+  })
+})
+
+describe('getCalendarRequests', () => {
+  it('lists each own calendar a request asks to join and does not list it yet', () => {
+    const data = buildCalendarData({
+      deletions: [],
+      foreign: [
+        raw(
+          31_922,
+          [
+            ['d', 'hack'],
+            ['title', 'Hack day'],
+            ['start', '2026-11-20'],
+            ['a', `31924:${ME}:work`],
+            ['a', `31924:${ME}:home`]
+          ],
+          { pubkey: ALICE }
+        )
+      ],
+      own: [
+        raw(31_924, [
+          ['d', 'work'],
+          ['title', 'Work']
+        ]),
+        raw(
+          31_924,
+          [
+            ['d', 'home'],
+            ['title', 'Home'],
+            ['a', `31922:${ALICE}:hack`]
+          ],
+          { id: 'b'.repeat(64) }
+        )
+      ],
+      ownPubkey: ME
+    })
+    const requests = getCalendarRequests(data, 'UTC')
+    expect(requests.map((request) => request.calendar.dTag)).toStrictEqual([
+      'work'
+    ])
+    expect(requests[0].whenLabel).toBe(formatDayTitle('2026-11-20'))
   })
 })
 

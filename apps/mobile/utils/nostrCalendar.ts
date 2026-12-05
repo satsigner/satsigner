@@ -26,6 +26,7 @@ import type {
   NostrCalendarGridDay,
   NostrCalendarParticipant,
   NostrCalendarRawEvent,
+  NostrCalendarRequest,
   NostrCalendarRsvp,
   NostrCalendarRsvpStatus,
   NostrCalendarRsvpSummary,
@@ -1240,6 +1241,24 @@ export function formatCalendarEventWhen(
     ? formatTime(event.end, timezone)
     : `${formatDay(event.end, timezone)} ${formatTime(event.end, timezone)}`
   return { end, start }
+}
+
+/** One entry per pending request and own calendar it asks to join. */
+export function getCalendarRequests(
+  data: Pick<NostrCalendarData, 'calendars' | 'requests'>,
+  timezone: string
+): NostrCalendarRequest[] {
+  return data.requests.flatMap((event) => {
+    const when = formatCalendarEventWhen(event, timezone)
+    const whenLabel = when.end ? `${when.start} → ${when.end}` : when.start
+    return data.calendars
+      .filter(
+        (calendar) =>
+          event.calendarCoordinates.includes(calendar.coordinate) &&
+          !calendar.eventCoordinates.includes(event.coordinate)
+      )
+      .map((calendar) => ({ calendar, event, whenLabel }))
+  })
 }
 
 /** Short time label for an agenda row; empty for all-day events. */
