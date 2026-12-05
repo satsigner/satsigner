@@ -10,6 +10,7 @@ import {
 
 const STOP_GAP = 3
 const NOW_MS = Date.UTC(2026, 10, 24)
+const MONTHS_AGO = new Date(Date.UTC(2026, 7, 1))
 
 function makeAddress(
   keychain: 'external' | 'internal',
@@ -182,43 +183,23 @@ describe('hasActivityChanged', () => {
 describe('canQuickCheck', () => {
   const synced = {
     addresses: makeAccount().addresses,
-    lastFullCheckAt: new Date(NOW_MS - 60_000),
     lastSyncedAt: new Date(NOW_MS - 60_000),
     syncStatus: 'synced' as const
   }
 
-  it('allows a quick check after a full check', () => {
+  it('allows a quick check once the account has synced', () => {
     expect(canQuickCheck({ account: synced })).toBe(true)
   })
 
-  it('keeps using quick checks even when the full check is old', () => {
+  it('keeps using quick checks long after the last sync', () => {
     expect(
-      canQuickCheck({
-        account: {
-          ...synced,
-          lastFullCheckAt: new Date(NOW_MS - 90 * 24 * 60 * 60_000)
-        }
-      })
+      canQuickCheck({ account: { ...synced, lastSyncedAt: MONTHS_AGO } })
     ).toBe(true)
   })
 
-  it('allows a quick check for accounts synced before lastFullCheckAt existed', () => {
+  it('needs a prior sync first', () => {
     expect(
-      canQuickCheck({
-        account: { ...synced, lastFullCheckAt: undefined }
-      })
-    ).toBe(true)
-  })
-
-  it('needs a prior sync or full check first', () => {
-    expect(
-      canQuickCheck({
-        account: {
-          ...synced,
-          lastFullCheckAt: undefined,
-          lastSyncedAt: undefined
-        }
-      })
+      canQuickCheck({ account: { ...synced, lastSyncedAt: undefined } })
     ).toBe(false)
   })
 
