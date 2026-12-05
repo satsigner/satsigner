@@ -87,6 +87,11 @@ function useNostrCalendarView(data: NostrCalendarData, ownPubkey: string) {
     timezone,
     false
   )
+  const todayMonth = getMonthOfDateKey(todayKey)
+  const showToday =
+    selectedKey !== todayKey ||
+    month.month !== todayMonth.month ||
+    month.year !== todayMonth.year
   const now = nowSeconds()
   const upcoming = visible.filter((event) => !isCalendarEventPast(event, now))
   const past = visible
@@ -127,6 +132,7 @@ function useNostrCalendarView(data: NostrCalendarData, ownPubkey: string) {
     selectedKey,
     setCalendarFilter,
     setMode,
+    showToday,
     timezone,
     todayKey
   }

@@ -89,6 +89,7 @@ function NostrCalendarPreview({ setIndex }: SetPreviewProps) {
             mode={view.mode}
             monthTitle={view.monthTitle}
             selectedKey={view.selectedKey}
+            showToday={view.showToday}
             todayKey={view.todayKey}
             onChangeFilter={view.setCalendarFilter}
             onChangeMode={view.setMode}
