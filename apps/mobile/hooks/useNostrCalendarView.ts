@@ -74,7 +74,12 @@ function useNostrCalendarView(data: NostrCalendarData, ownPubkey: string) {
   const [mode, setMode] = useState<NostrCalendarViewMode>('month')
   const [calendarFilter, setCalendarFilter] = useState<string>()
 
-  const visible = getVisibleCalendarEvents(data, calendarFilter)
+  const activeFilter = data.calendars.some(
+    (calendar) => calendar.coordinate === calendarFilter
+  )
+    ? calendarFilter
+    : undefined
+  const visible = getVisibleCalendarEvents(data, activeFilter)
   const byDay = groupEventsByDay(visible, timezone)
   const eventCounts = new Map(
     [...byDay].map(([key, events]) => [key, events.length])
@@ -117,7 +122,7 @@ function useNostrCalendarView(data: NostrCalendarData, ownPubkey: string) {
   return {
     agendaPastRows: buildRows(past, data, ownPubkey, timezone, true),
     agendaUpcomingRows: buildRows(upcoming, data, ownPubkey, timezone, true),
-    calendarFilter,
+    calendarFilter: activeFilter,
     dayRows,
     dayTitle: formatDayTitle(selectedKey),
     eventCounts,
