@@ -1,12 +1,10 @@
 import { useState } from 'react'
-import { KeychainKind } from 'react-native-bdk-sdk'
-import type { BdkWallet } from 'react-native-bdk-sdk'
 
 import { createArkBolt11Invoice, newArkAddress } from '@/api/ark'
-import { getWalletData } from '@/api/bdk'
 import { createMintQuote } from '@/api/ecash'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useLND } from '@/hooks/useLND'
+import { reserveFreshReceiveAddress } from '@/services/accountReceiveAddress'
 import { ensureArkWalletOpen } from '@/services/arkWallet'
 import { getEcashWalletOptions } from '@/services/ecash/walletOptions'
 import { useAccountsStore } from '@/store/accounts'
@@ -14,10 +12,8 @@ import { getArkAccountOrThrow, useArkStore } from '@/store/ark'
 import { useEcashStore } from '@/store/ecash'
 import { useLightningStore } from '@/store/lightning'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
-import { useWalletsStore } from '@/store/wallets'
 import type { Account } from '@/types/models/Account'
 import type { EcashTransaction } from '@/types/models/Ecash'
-import { appNetworkToBdkNetwork } from '@/utils/bitcoin'
 import {
   buildArkPaymentMessage,
   buildBitcoinPaymentUri,
@@ -27,10 +23,6 @@ import {
   validateChatPsbt
 } from '@/utils/chatRequestBuilder'
 import { randomUuid } from '@/utils/crypto'
-import { getAccountWithDecryptedKeys } from '@/utils/decryption'
-import { peekDerivedAddress } from '@/utils/derivedAddress'
-
-const MAX_UNUSED_ADDRESS_LOOKAHEAD = 200
 
 type BitcoinRequestInput = {
   kind: 'bitcoin'
@@ -87,88 +79,16 @@ type ChatRequestInput =
   | PsbtRequestInput
   | SignRequestInput
 
-function buildUsedAddressSet(account: Account): Set<string> {
-  const used = new Set<string>()
-  for (const tx of account.transactions) {
-    for (const output of tx.vout) {
-      if (output.address) {
-        used.add(output.address)
-      }
-    }
-  }
-  return used
-}
-
-function findFirstUnusedDerivedAddress(
-  wallet: BdkWallet,
-  used: ReadonlySet<string>,
-  index = 0
-): string | null {
-  if (index >= MAX_UNUSED_ADDRESS_LOOKAHEAD) {
-    return null
-  }
-  const peeked = peekDerivedAddress(wallet, KeychainKind.External, index)
-  if (!peeked?.address) {
-    return null
-  }
-  if (!used.has(peeked.address)) {
-    return peeked.address
-  }
-  return findFirstUnusedDerivedAddress(wallet, used, index + 1)
-}
-
-async function loadAccountWalletForReceive(
-  account: Account
-): Promise<BdkWallet | undefined> {
-  const existingWallet = useWalletsStore.getState().wallets[account.id]
-  if (existingWallet) {
-    return existingWallet
-  }
-  const decrypted = await getAccountWithDecryptedKeys(account)
-  const walletData = await getWalletData(
-    decrypted,
-    appNetworkToBdkNetwork(account.network)
-  )
-  if (!walletData) {
-    return undefined
-  }
-  useWalletsStore
-    .getState()
-    .addAccountWallet(account.id, walletData.wallet, walletData.dbPath)
-  return walletData.wallet
-}
-
+/** Each request gets its own address, so two peers never share one. */
 async function resolveBitcoinReceiveAddress(account: Account): Promise<string> {
-  if (account.keys[0]?.creationType === 'importAddress') {
-    const imported = account.addresses[0]?.address
-    if (!imported) {
-      throw new Error('No address available for this account')
-    }
-    return imported
+  if (account.keys[0]?.creationType !== 'importAddress') {
+    return await reserveFreshReceiveAddress(account)
   }
-
-  const used = buildUsedAddressSet(account)
-  const wallet = await loadAccountWalletForReceive(account)
-
-  if (wallet) {
-    const derived = findFirstUnusedDerivedAddress(wallet, used)
-    if (derived) {
-      return derived
-    }
-  }
-
-  const cachedUnused = account.addresses.find(
-    (addr) => addr.keychain === 'external' && !used.has(addr.address)
-  )?.address
-  if (cachedUnused) {
-    return cachedUnused
-  }
-
-  const fallback = account.addresses[0]?.address
-  if (!fallback) {
+  const imported = account.addresses[0]?.address
+  if (!imported) {
     throw new Error('No address available for this account')
   }
-  return fallback
+  return imported
 }
 
 type ChatRequestDeps = {
