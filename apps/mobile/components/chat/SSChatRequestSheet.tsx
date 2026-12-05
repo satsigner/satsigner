@@ -130,6 +130,44 @@ function SelectableAccountRow({
   )
 }
 
+type PsbtSummary = Pick<
+  ChatRequestDraftPsbt,
+  'collectedCount' | 'keyCount' | 'keysRequired' | 'txid'
+>
+
+function formatPsbtSummary({
+  collectedCount,
+  keyCount,
+  keysRequired,
+  txid
+}: PsbtSummary): string {
+  if (keyCount <= 1) {
+    return formatTxId(txid)
+  }
+  return t('nostrIdentity.chat.request.psbtMultisigSummary', {
+    collected: collectedCount,
+    required: keysRequired,
+    total: keyCount,
+    txid: formatTxId(txid)
+  })
+}
+
+function getAmountToggleLabel(
+  amountMode: ChatRequestAmountMode,
+  fiatPreview: string,
+  parsedAmount: number,
+  fiatCurrency: Currency
+): string {
+  if (amountMode === 'sats') {
+    return fiatPreview
+      ? `≈ ${fiatPreview} ${fiatCurrency}`
+      : `${t('receive.enterIn')} ${fiatCurrency}`
+  }
+  return parsedAmount > 0
+    ? `≈ ${parsedAmount.toLocaleString()} ${t('bitcoin.sats')}`
+    : `${t('receive.enterIn')} ${t('bitcoin.sats')}`
+}
+
 type DraftPsbtRowProps = {
   draft: ChatRequestDraftPsbt
   onPick: (psbtBase64: string) => void
@@ -140,19 +178,10 @@ function DraftPsbtRow({ draft, onPick }: DraftPsbtRowProps) {
     onPick(draft.psbtBase64)
   }
 
-  const subtitle = draft.isMultisig
-    ? t('nostrIdentity.chat.request.psbtMultisigSummary', {
-        collected: draft.collectedCount,
-        required: draft.keysRequired,
-        total: draft.keyCount,
-        txid: formatTxId(draft.txid)
-      })
-    : formatTxId(draft.txid)
-
   return (
     <OptionRow
       title={draft.accountName}
-      subtitle={subtitle}
+      subtitle={formatPsbtSummary(draft)}
       onPress={handlePress}
     />
   )
@@ -205,14 +234,12 @@ function AmountInputSection({
       ? convertChatRequestSatsToFiatInput(parsedAmount, conversionPrice)
       : ''
 
-  const toggleLabel =
-    amountMode === 'sats'
-      ? fiatPreview
-        ? `≈ ${fiatPreview} ${fiatCurrency}`
-        : `${t('receive.enterIn')} ${fiatCurrency}`
-      : parsedAmount > 0
-        ? `≈ ${parsedAmount.toLocaleString()} ${t('bitcoin.sats')}`
-        : `${t('receive.enterIn')} ${t('bitcoin.sats')}`
+  const toggleLabel = getAmountToggleLabel(
+    amountMode,
+    fiatPreview,
+    parsedAmount,
+    fiatCurrency
+  )
 
   return (
     <SSVStack gap="xs">
@@ -422,6 +449,14 @@ function SSChatRequestSheet({
     satsInput: amountInput
   })
   const validatedPsbt = step === 'psbt' ? validateChatPsbt(psbtInput) : null
+  const psbtPreview = validatedPsbt
+    ? formatPsbtSummary({
+        collectedCount: validatedPsbt.details.collectedSignatures.length,
+        keyCount: validatedPsbt.details.keyCount,
+        keysRequired: validatedPsbt.details.keysRequired,
+        txid: validatedPsbt.details.txid
+      })
+    : t('account.nostrSync.devicesGroupChat.invalidPsbt')
   const selectedEcashAccount = accounts.ecash.find(
     (a) => a.id === selectedAccountId
   )
@@ -1034,17 +1069,7 @@ function SSChatRequestSheet({
                   color={validatedPsbt ? 'white' : 'muted'}
                   type="mono"
                 >
-                  {validatedPsbt
-                    ? validatedPsbt.details.keyCount > 1
-                      ? t('nostrIdentity.chat.request.psbtMultisigSummary', {
-                          collected:
-                            validatedPsbt.details.collectedSignatures.length,
-                          required: validatedPsbt.details.keysRequired,
-                          total: validatedPsbt.details.keyCount,
-                          txid: formatTxId(validatedPsbt.details.txid)
-                        })
-                      : formatTxId(validatedPsbt.details.txid)
-                    : t('account.nostrSync.devicesGroupChat.invalidPsbt')}
+                  {psbtPreview}
                 </SSText>
               ) : null}
               <SSButton
