@@ -98,9 +98,9 @@ function useNostrCalendarEvent(npub: string, coordinate: string) {
   const profiles = useNostrProfilesFetch(profilePubkeys, relays)
 
   const isOwn = event?.pubkey === ownPubkey
-  const calendarTitles = data.calendars
-    .filter((item) => item.eventCoordinates.includes(eventCoordinate))
-    .map((item) => item.title)
+  const calendars = data.calendars.filter((item) =>
+    item.eventCoordinates.includes(eventCoordinate)
+  )
 
   function handleSubmitRsvp() {
     if (!event || !status) {
@@ -127,7 +127,7 @@ function useNostrCalendarEvent(npub: string, coordinate: string) {
   }
 
   return {
-    calendarTitles,
+    calendars,
     canEdit: isOwn && calendar.canWrite,
     canRespond: calendar.canWrite,
     deleting: publish.deleteItem.isPending,

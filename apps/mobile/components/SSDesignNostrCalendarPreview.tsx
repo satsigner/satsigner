@@ -140,7 +140,7 @@ function NostrCalendarPreview({ setIndex }: SetPreviewProps) {
         <SSSeparator />
         <SSDesignSection title={tn('nostrCalendarDetail')}>
           <SSNostrCalendarEventDetail
-            calendarTitles={data.calendars.map((calendar) => calendar.title)}
+            calendars={data.calendars}
             event={detail}
             organizerLabel={labelOf(detail.pubkey)}
             participants={detail.participants.map((participant) => ({

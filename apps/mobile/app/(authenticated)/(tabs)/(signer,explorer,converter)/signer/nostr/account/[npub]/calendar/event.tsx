@@ -101,7 +101,7 @@ export default function NostrCalendarEventScreen() {
         contentContainerStyle={styles.content}
       >
         <SSNostrCalendarEventDetail
-          calendarTitles={screen.calendarTitles}
+          calendars={screen.calendars}
           event={screen.event}
           organizerLabel={screen.organizerLabel}
           participants={screen.participants}

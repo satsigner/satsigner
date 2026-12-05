@@ -103,7 +103,8 @@ function RequestRow({
           </SSText>
           <SSText size="xs" color="muted">
             {t('nostrIdentity.calendar.requestTo', {
-              calendar: request.calendar.title
+              calendar:
+                request.calendar.title || t('nostrIdentity.calendar.untitled')
             })}
           </SSText>
         </SSVStack>
