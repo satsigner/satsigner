@@ -217,6 +217,7 @@ import {
   updateChatMessageStatus
 } from '@/db/mutations/nostrChat'
 import * as nostrMessageState from '@/db/nostrMessageState'
+import { queryClient } from '@/lib/queryClient'
 import { clearNostrFollowCache, setNostrFollowCache } from '@/storage/mmkv'
 import { useNostrChatSettingsStore } from '@/store/nostrChatSettings'
 import type { NostrChatGiftWrap } from '@/types/models/Nostr'
@@ -1492,6 +1493,7 @@ describe('nostrChat', () => {
       sessionStore.set(sessionId, { sessionId })
       const { api, captured } = createFakeChatApi()
       await subscribeToIdentityChat(api, sender)
+      const invalidate = jest.spyOn(queryClient, 'invalidateQueries')
       deliverRumor(captured.handlers, 'w-del-own', {
         content: '',
         created_at: 1_700_000_000,
@@ -1505,6 +1507,9 @@ describe('nostrChat', () => {
       })
 
       expect(sessionStore.has(sessionId)).toBe(false)
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: ['nostrChat', sender.npub]
+      })
     })
 
     it('keeps the local session when a peer sends a session-tagged kind 5', async () => {

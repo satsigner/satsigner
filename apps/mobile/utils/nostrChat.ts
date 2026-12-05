@@ -975,6 +975,7 @@ function applyChatDeletionRumor(
   const peerPubkey = getChatPeerFromRumor(rumor, ownHex)
   if (sessionId !== null && isChatSessionId(sessionId) && peerPubkey !== null) {
     deleteChatSession({ identityNpub, peerPubkey, sessionId })
+    invalidateChatQueries(identityNpub)
   }
 }
 
