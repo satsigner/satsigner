@@ -21,6 +21,18 @@ type SigningIdentity = {
 
 type SignAnswer = typeof approveChatSignRequests
 
+/** A storage error throws before any promise exists; it must not stick the card busy. */
+async function answerOrNotSent(
+  answer: SignAnswer,
+  ...args: Parameters<SignAnswer>
+): Promise<SignAnswerOutcome> {
+  try {
+    return await answer(...args)
+  } catch {
+    return 'not_sent'
+  }
+}
+
 function announce(outcome: SignAnswerOutcome, success: string) {
   if (outcome === 'answered') {
     toast.success(success)
@@ -50,11 +62,12 @@ export function useNostrChatSignRequests(
     const pipelineApi = getChatPipelineApi(identity.npub)
     const api =
       pipelineApi ?? new NostrAPI(getNostrContactsRelays(identity.relays))
-    const outcome = await answer(
+    const outcome = await answerOrNotSent(
+      answer,
       api,
       { npub: identity.npub, nsec, relays: identity.relays },
       messageId
-    ).catch((): SignAnswerOutcome => 'not_sent')
+    )
     if (!pipelineApi) {
       api.closeAllSubscriptions()
     }
