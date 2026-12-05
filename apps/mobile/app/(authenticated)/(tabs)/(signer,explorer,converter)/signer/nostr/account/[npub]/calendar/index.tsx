@@ -108,75 +108,91 @@ export default function NostrCalendarScreen() {
     )
   }
 
-  return (
-    <SSMainLayout>
-      <Stack.Screen
-        options={{
-          headerRight: renderHeaderRight,
-          headerTitle: () => (
-            <SSText uppercase>{t('nostrIdentity.calendar.title')}</SSText>
-          )
-        }}
-      />
-      {calendar.isLoading ? (
+  const header = (
+    <Stack.Screen
+      options={{
+        headerRight: renderHeaderRight,
+        headerTitle: () => (
+          <SSText uppercase>{t('nostrIdentity.calendar.title')}</SSText>
+        )
+      }}
+    />
+  )
+
+  if (calendar.isLoading) {
+    return (
+      <SSMainLayout>
+        {header}
         <SSVStack itemsCenter style={styles.center}>
           <ActivityIndicator color={Colors.gray[400]} />
         </SSVStack>
-      ) : statusMessage ? (
+      </SSMainLayout>
+    )
+  }
+
+  if (statusMessage) {
+    return (
+      <SSMainLayout>
+        {header}
         <SSVStack itemsCenter style={styles.center}>
           <SSText color="muted" size="sm">
             {statusMessage}
           </SSText>
         </SSVStack>
-      ) : (
-        <SSScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.content}
-          refreshControl={
-            <RefreshControl
-              refreshing={calendar.isRefetching}
-              tintColor={Colors.gray[400]}
-              onRefresh={handleRefresh}
-            />
-          }
-        >
-          {pendingRequests > 0 ? (
-            <SSIconButton
-              accessibilityRole="button"
-              style={styles.requests}
-              onPress={handleOpenCalendars}
-            >
-              <SSText size="xs" uppercase>
-                {t('nostrIdentity.calendar.pendingRequests', {
-                  count: pendingRequests
-                })}
-              </SSText>
-            </SSIconButton>
-          ) : null}
-          <SSNostrCalendarView
-            agendaPastRows={view.agendaPastRows}
-            agendaUpcomingRows={view.agendaUpcomingRows}
-            calendarFilter={view.calendarFilter}
-            calendars={calendar.data.calendars}
-            dayRows={view.dayRows}
-            dayTitle={view.dayTitle}
-            eventCounts={view.eventCounts}
-            gridDays={view.gridDays}
-            mode={view.mode}
-            monthTitle={view.monthTitle}
-            selectedKey={view.selectedKey}
-            showToday={view.showToday}
-            todayKey={view.todayKey}
-            onChangeFilter={view.setCalendarFilter}
-            onChangeMode={view.setMode}
-            onNextMonth={view.handleNextMonth}
-            onOpenEvent={handleOpenEvent}
-            onPreviousMonth={view.handlePreviousMonth}
-            onSelectDay={view.handleSelectDay}
-            onToday={view.handleToday}
+      </SSMainLayout>
+    )
+  }
+
+  return (
+    <SSMainLayout>
+      {header}
+      <SSScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={calendar.isRefetching}
+            tintColor={Colors.gray[400]}
+            onRefresh={handleRefresh}
           />
-        </SSScrollView>
-      )}
+        }
+      >
+        {pendingRequests > 0 ? (
+          <SSIconButton
+            accessibilityRole="button"
+            style={styles.requests}
+            onPress={handleOpenCalendars}
+          >
+            <SSText size="xs" uppercase>
+              {t('nostrIdentity.calendar.pendingRequests', {
+                count: pendingRequests
+              })}
+            </SSText>
+          </SSIconButton>
+        ) : null}
+        <SSNostrCalendarView
+          agendaPastRows={view.agendaPastRows}
+          agendaUpcomingRows={view.agendaUpcomingRows}
+          calendarFilter={view.calendarFilter}
+          calendars={calendar.data.calendars}
+          dayRows={view.dayRows}
+          dayTitle={view.dayTitle}
+          eventCounts={view.eventCounts}
+          gridDays={view.gridDays}
+          mode={view.mode}
+          monthTitle={view.monthTitle}
+          selectedKey={view.selectedKey}
+          showToday={view.showToday}
+          todayKey={view.todayKey}
+          onChangeFilter={view.setCalendarFilter}
+          onChangeMode={view.setMode}
+          onNextMonth={view.handleNextMonth}
+          onOpenEvent={handleOpenEvent}
+          onPreviousMonth={view.handlePreviousMonth}
+          onSelectDay={view.handleSelectDay}
+          onToday={view.handleToday}
+        />
+      </SSScrollView>
     </SSMainLayout>
   )
 }
