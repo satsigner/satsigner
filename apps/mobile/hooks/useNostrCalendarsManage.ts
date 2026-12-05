@@ -34,8 +34,11 @@ function useNostrCalendarsManage(npub: string) {
   })
   const [timezone] = useState(getDeviceTimezone)
   const [editor, setEditor] = useState<CalendarEditorState>()
-  const editorBusy =
-    publish.saveCalendar.isPending || publish.deleteItem.isPending
+  // One calendar write at a time: each one reads memberships when it starts.
+  const calendarBusy =
+    publish.saveCalendar.isPending ||
+    publish.deleteItem.isPending ||
+    publish.acceptRequest.isPending
 
   const requests = getCalendarRequests(data, timezone)
 
@@ -60,16 +63,25 @@ function useNostrCalendarsManage(npub: string) {
     setEditor(undefined)
   }
 
+  /** Closes the editor that submitted, not one opened since. */
+  function closeEditorOf(submitted: CalendarEditorState) {
+    return () => {
+      setEditor((current) =>
+        current?.dTag === submitted.dTag ? undefined : current
+      )
+    }
+  }
+
   function handleSaveEditor() {
-    if (!editor || editorBusy) {
+    if (!editor || calendarBusy) {
       return
     }
-    publish.saveCalendar.mutate(editor, { onSuccess: handleCloseEditor })
+    publish.saveCalendar.mutate(editor, { onSuccess: closeEditorOf(editor) })
   }
 
   function handleDeleteCalendar() {
     const target = editor?.calendar
-    if (!target || editorBusy) {
+    if (!editor || !target || calendarBusy) {
       return
     }
     publish.deleteItem.mutate(
@@ -78,12 +90,12 @@ function useNostrCalendarsManage(npub: string) {
         id: target.id,
         kind: nostrKinds.Calendar
       },
-      { onSuccess: handleCloseEditor }
+      { onSuccess: closeEditorOf(editor) }
     )
   }
 
   function handleAcceptRequest(request: NostrCalendarRequest) {
-    if (publish.acceptRequest.isPending) {
+    if (calendarBusy) {
       return
     }
     publish.acceptRequest.mutate(request)
