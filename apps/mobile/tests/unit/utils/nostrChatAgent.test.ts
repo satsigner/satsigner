@@ -1,4 +1,9 @@
-import type { NostrChatStoredSessionState } from '@/types/models/Nostr'
+import type {
+  NostrChatAgentCost,
+  NostrChatAgentModel,
+  NostrChatAgentTokens,
+  NostrChatStoredSessionState
+} from '@/types/models/Nostr'
 import { formatNumber } from '@/utils/format'
 import {
   buildAgentReplyLabel,
@@ -14,17 +19,24 @@ import {
 } from '@/utils/nostrChatAgent'
 
 // The shapes pinned by pi-nip17-bridge docs/satsigner-agent-cost.md.
-const COST = {
+const TOKENS: NostrChatAgentTokens = {
+  cacheRead: 431_002,
+  cacheWrite: 6120,
+  input: 18,
+  output: 5210
+}
+
+const COST: NostrChatAgentCost = {
   amount: 271.67,
   durationMs: 84_210,
   models: ['claude-opus-5.5'],
   requests: 9,
-  tokens: { cacheRead: 431_002, cacheWrite: 6120, input: 18, output: 5210 },
+  tokens: TOKENS,
   unit: 'sat',
   v: 1
 }
 
-const MODEL = {
+const MODEL: NostrChatAgentModel = {
   id: 'claude-opus-5.5',
   name: 'Anthropic: Claude Opus 5.5',
   provider: 'routstr',
@@ -235,7 +247,7 @@ describe('formatting', () => {
   })
 
   it('formats token usage, skipping what is missing', () => {
-    expect(formatAgentTokenUsage(COST.tokens)).toBe('↑18 ↓5.2k R431k W6.1k')
+    expect(formatAgentTokenUsage(TOKENS)).toBe('↑18 ↓5.2k R431k W6.1k')
     expect(formatAgentTokenUsage({ output: 3000 })).toBe('↓3k')
   })
 

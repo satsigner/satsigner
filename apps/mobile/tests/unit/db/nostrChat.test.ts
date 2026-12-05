@@ -23,6 +23,10 @@ import {
   listOwnChatSessionMessageIds,
   listPeersWrittenTo
 } from '@/db/queries/nostrChat'
+import type {
+  NostrChatAgentCost,
+  NostrChatAgentModel
+} from '@/types/models/Nostr'
 
 import { mockQueryResult } from './queryResult'
 
@@ -429,8 +433,17 @@ describe('nostr chat queries', () => {
   })
 
   describe('agent reports', () => {
-    const cost = { amount: 272, requests: 9, unit: 'sat', v: 1 }
-    const model = { id: 'claude-opus-5.5', provider: 'routstr', v: 1 }
+    const cost: NostrChatAgentCost = {
+      amount: 272,
+      requests: 9,
+      unit: 'sat',
+      v: 1
+    }
+    const model: NostrChatAgentModel = {
+      id: 'claude-opus-5.5',
+      provider: 'routstr',
+      v: 1
+    }
     const messageRow = {
       content: 'done',
       created_at: 10,
