@@ -12,7 +12,6 @@ import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
 import { useNip46Connect } from '@/hooks/useNip46Connect'
 import { useNip46SessionManager } from '@/hooks/useNip46SessionManager'
-import type { Nip46AnswerResult } from '@/hooks/useNip46SessionManager'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
@@ -28,19 +27,11 @@ import {
   getNip46SessionName,
   parseNostrConnectUri
 } from '@/utils/nip46'
+import { announceNip46Answer } from '@/utils/nip46AnswerToast'
 
 type BunkerParams = {
   connectUri?: string
   npub: string
-}
-
-function announceNip46Answer(result: Nip46AnswerResult, sentMessage: string) {
-  if (result === 'sent') {
-    toast.success(sentMessage)
-  }
-  if (result === 'failed') {
-    toast.error(t('nip46.responseFailed'))
-  }
 }
 
 export default function NostrBunker() {
