@@ -107,6 +107,7 @@ import { useSettingsStore } from '@/store/settings'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import { useUtxoListControlsStore } from '@/store/utxoListControls'
 import { Colors, Sizes, Typography } from '@/styles'
+import { addressTableStyles } from '@/styles/addressTable'
 import type { Direction } from '@/types/logic/sort'
 import type { Account } from '@/types/models/Account'
 import type { Address } from '@/types/models/Address'
@@ -1070,46 +1071,52 @@ function SSAddressTable({
     <ScrollView style={{ marginTop: 10 }} horizontal>
       <SSVStack gap="none" style={{ width: ADDRESS_TABLE_WIDTH }}>
         <SSHStack
-          style={[addressListStyles.headerRow, { width: ADDRESS_TABLE_WIDTH }]}
+          style={[addressTableStyles.headerRow, { width: ADDRESS_TABLE_WIDTH }]}
         >
           <SSText
             style={[
-              addressListStyles.headerText,
-              addressListStyles.columnIndex
+              addressTableStyles.headerText,
+              addressTableStyles.columnIndex
             ]}
           >
             #
           </SSText>
           <SSText
             style={[
-              addressListStyles.headerText,
-              addressListStyles.columnAddress
+              addressTableStyles.headerText,
+              addressTableStyles.columnAddress
             ]}
           >
             {t('bitcoin.address')}
           </SSText>
           <SSText
             style={[
-              addressListStyles.headerText,
-              addressListStyles.columnLabel
+              addressTableStyles.headerText,
+              addressTableStyles.columnLabel
             ]}
           >
             {t('common.label')}
           </SSText>
           <SSText
-            style={[addressListStyles.headerText, addressListStyles.columnSats]}
+            style={[
+              addressTableStyles.headerText,
+              addressTableStyles.columnSats
+            ]}
           >
             {t('address.list.table.balance')}
           </SSText>
           <SSText
-            style={[addressListStyles.headerText, addressListStyles.columnTxs]}
+            style={[
+              addressTableStyles.headerText,
+              addressTableStyles.columnTxs
+            ]}
           >
             {t('address.list.table.tx')}
           </SSText>
           <SSText
             style={[
-              addressListStyles.headerText,
-              addressListStyles.columnUtxos
+              addressTableStyles.headerText,
+              addressTableStyles.columnUtxos
             ]}
           >
             {t('address.list.table.utxo')}
@@ -1431,24 +1438,24 @@ function DerivedAddresses({
         )
       }
     >
-      <SSHStack style={addressListStyles.row}>
+      <SSHStack style={addressTableStyles.row}>
         <SSText
-          style={[addressListStyles.indexText, addressListStyles.columnIndex]}
+          style={[addressTableStyles.indexText, addressTableStyles.columnIndex]}
         >
           {item.index}
         </SSText>
         <SSText
           type="mono"
           style={[
-            addressListStyles.addressText,
-            addressListStyles.columnAddress
+            addressTableStyles.addressText,
+            addressTableStyles.columnAddress
           ]}
         >
           {formatAddress(item.address, 'default')}
         </SSText>
         <SSText
           style={[
-            addressListStyles.columnLabel,
+            addressTableStyles.columnLabel,
             { color: item.label ? '#fff' : '#333' }
           ]}
         >
@@ -1456,7 +1463,7 @@ function DerivedAddresses({
         </SSText>
         <SSText
           style={[
-            addressListStyles.columnSats,
+            addressTableStyles.columnSats,
             { color: item.summary.balance === 0 ? '#333' : '#fff' }
           ]}
         >
@@ -1468,7 +1475,7 @@ function DerivedAddresses({
         </SSText>
         <SSText
           style={[
-            addressListStyles.columnTxs,
+            addressTableStyles.columnTxs,
             { color: item.summary.transactions === 0 ? '#333' : '#fff' }
           ]}
         >
@@ -1476,7 +1483,7 @@ function DerivedAddresses({
         </SSText>
         <SSText
           style={[
-            addressListStyles.columnUtxos,
+            addressTableStyles.columnUtxos,
             { color: item.summary.utxos === 0 ? '#333' : '#fff' }
           ]}
         >
@@ -1487,7 +1494,7 @@ function DerivedAddresses({
   )
 
   return (
-    <View style={addressListStyles.container}>
+    <View style={addressTableStyles.container}>
       <SSHStack justifyBetween style={addressListStyles.header}>
         <SSHStack>
           <SSIconButton onPress={refreshAddresses}>
@@ -2793,71 +2800,13 @@ const styles = StyleSheet.create({
 })
 
 const addressListStyles = StyleSheet.create({
-  addressText: {
-    color: '#fff',
-    flexWrap: 'nowrap'
-  },
-  columnAddress: {
-    width: '25%'
-  },
-  columnIndex: {
-    textAlign: 'center',
-    width: '5%'
-  },
-  columnLabel: {
-    width: '15%'
-  },
-  columnSats: {
-    flexWrap: 'nowrap',
-    textAlign: 'center',
-    width: '18%'
-  },
-  columnTxs: {
-    textAlign: 'center',
-    width: '10%'
-  },
-  columnUtxos: {
-    textAlign: 'center',
-    width: '10%'
-  },
-  container: {
-    paddingBottom: 10,
-    paddingHorizontal: '6%',
-    paddingTop: 10
-  },
   header: {
     paddingVertical: 4
-  },
-  headerRow: {
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderColor: '#333',
-    justifyContent: 'space-between',
-    paddingBottom: 10,
-    paddingHorizontal: 4,
-    paddingTop: 10
-  },
-  headerText: {
-    color: '#777',
-    textTransform: 'uppercase'
-  },
-  indexText: {
-    color: '#fff',
-    fontWeight: 'bold',
-    textAlign: 'center'
   },
   receiveChangeContainer: {
     display: 'flex',
     marginTop: 10,
     width: '100%'
-  },
-  row: {
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderColor: '#333',
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
-    paddingVertical: 12
   },
   unreadBadgeDot: {
     backgroundColor: Colors.error,

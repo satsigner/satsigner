@@ -20,7 +20,8 @@ export const DESIGN_FEATURE_IDS = [
   'nostrMessageDetail',
   'nostrReactions',
   'nostrKeys',
-  'nostrCalendar'
+  'nostrCalendar',
+  'branta'
 ] as const
 
 export type DesignFeatureId = (typeof DESIGN_FEATURE_IDS)[number]

@@ -1,6 +1,6 @@
 # Plan: Agent Chat Sessions and Remote Signing
 
-**Status**: Part A implemented on `feat/nostr-chat-sessions`; Part B implemented on `feat/nostr-chat-signing` (no grants yet); Part C (§12) is research only
+**Status**: Part A implemented on `feat/nostr-chat-sessions`; Part B implemented on `feat/nostr-chat-signing` (no grants yet); Part C (§12) phase 2 on `feat/nostr-chat-session-state`
 **Date**: 2026-11-24
 **Scope**: `apps/mobile` (identity chat, NIP-17 only, and the NIP-46 signer), plus a small upstream change to the agent bridge (`@pi-nostr/durable-nip17`)
 
@@ -822,7 +822,7 @@ so a peer can't fill the table with made-up session ids.
 
 - **Per reply.** `parseAgentReplyTags` (zod, capped) on incoming kind 14
   only, never our self copies. Nullable `agent_cost` / `agent_model` JSON
-  columns on `nostr_chat_messages` (`SCHEMA_V15`). A dim
+  columns on `nostr_chat_messages` (`SCHEMA_V17` in the release stack, `SCHEMA_V15` on its own branch). A dim
   `model · thinking · 272 sats` line under the bubble (`≥`/`+` when
   partial, masked in privacy mode), and a "Reported by the agent" block on
   the message detail page: model, models used, cost with fiat, requests,

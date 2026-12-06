@@ -19,6 +19,7 @@ import SSLoader from '@/components/SSLoader'
 import SSNumberInput from '@/components/SSNumberInput'
 import SSPriceDateSheet from '@/components/SSPriceDateSheet'
 import SSPsbtTransport from '@/components/SSPsbtTransport'
+import SSReceiveShareCard from '@/components/SSReceiveShareCard'
 import SSShareableQR from '@/components/SSShareableQR'
 import SSShareButton from '@/components/SSShareButton'
 import SSText from '@/components/SSText'
@@ -77,6 +78,7 @@ import {
   parseReceiveAmountSats,
   shouldIncludePayjoinInUri
 } from '@/utils/receiveQrUri'
+import { getReceiveShareDetails } from '@/utils/receiveShare'
 
 function amountSatsFromPayjoinSession(
   session?: PayjoinSession | null
@@ -235,7 +237,7 @@ export default function Receive() {
   // Distinguishes "user turned Payjoin off" from "we auto-disabled while UTXOs
   // were still empty on first paint" so we can re-enable once coins appear.
   const userSetPayjoinRef = useRef(false)
-  const qrRef = useRef<ViewInstance>(null)
+  const shareCardRef = useRef<ViewInstance>(null)
 
   // Master switch is read-only here; per-invoice control is local `includePayjoin`.
   const payjoinEnabled = useSettingsStore((state) => state.payjoinEnabled)
@@ -436,6 +438,9 @@ export default function Receive() {
     payjoinSessionUri: payjoinSession?.uri,
     payjoinUri
   })
+
+  // BIP77 pj= URIs are long — H ecl overflows and yields no QR.
+  const qrEcl = localFinalAddressQR.toLowerCase().includes('pj=') ? 'L' : 'H'
 
   const { addressInfo } = useGetFirstUnusedAddress(wallet!, account!)
 
@@ -786,13 +791,7 @@ export default function Receive() {
               localFinalAddressQR && (
                 <SSVStack itemsCenter gap="md">
                   <SSShareableQR
-                    qrRef={qrRef}
-                    // BIP77 pj= URIs are long — H ecl overflows and yields no QR.
-                    ecl={
-                      localFinalAddressQR.toLowerCase().includes('pj=')
-                        ? 'L'
-                        : 'H'
-                    }
+                    ecl={qrEcl}
                     value={localFinalAddressQR}
                     key={localFinalAddressQR}
                     hideShareButton
@@ -834,7 +833,17 @@ export default function Receive() {
                   variant="secondary"
                   onPress={() => copyToClipboard(localFinalAddressQR)}
                 />
-                <SSShareButton qrRef={qrRef} />
+                <SSShareButton qrRef={shareCardRef} />
+                <SSReceiveShareCard
+                  viewRef={shareCardRef}
+                  ecl={qrEcl}
+                  details={getReceiveShareDetails({
+                    amountSats: amountSatsForPayjoin,
+                    includeLabel,
+                    label: localLabel,
+                    uri: localFinalAddressQR
+                  })}
+                />
                 <SSHStack gap="sm" style={styles.uriActionsRow}>
                   <SSButton
                     label={

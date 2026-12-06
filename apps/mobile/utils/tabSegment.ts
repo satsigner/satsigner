@@ -1,6 +1,7 @@
 import { t } from '@/locales'
 import { DEFAULT_TAB_SEGMENT, TAB_SEGMENTS } from '@/types/navigation/tabs'
 import type { TabSegment } from '@/types/navigation/tabs'
+import type { DashboardSection } from '@/types/ui/dashboard'
 
 /**
  * Whether a route segment is one of the bottom tabs. Pass it to
@@ -24,4 +25,15 @@ export function getTabSegmentLabel(segment: TabSegment): string {
     '(signer)': t('navigation.label.signer')
   }
   return labels[segment]
+}
+
+export function tabSegmentToDashboardSection(
+  segment: TabSegment
+): DashboardSection {
+  const map: Record<TabSegment, DashboardSection> = {
+    '(converter)': 'converter',
+    '(explorer)': 'explorer',
+    '(signer)': 'signer'
+  }
+  return map[segment]
 }

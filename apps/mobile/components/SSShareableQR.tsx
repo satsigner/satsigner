@@ -4,12 +4,13 @@ import { View } from 'react-native'
 import type { StyleProp, ViewStyle, ViewInstance } from 'react-native'
 
 import SSQRCode from './SSQRCode'
+import type { QRErrorCorrectionLevel } from './SSQRCode'
 import SSShareButton from './SSShareButton'
 
 type SSShareableQRProps = {
   value: string
   size?: number
-  ecl?: 'H' | 'Q' | 'M' | 'L'
+  ecl?: QRErrorCorrectionLevel
   color?: string
   backgroundColor?: string
   containerStyle?: StyleProp<ViewStyle>

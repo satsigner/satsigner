@@ -453,3 +453,68 @@ describe('getSentOutputVouts', () => {
     ).toStrictEqual([undefined, undefined])
   })
 })
+
+describe('sent transaction with a Branta payee', () => {
+  const branta = {
+    description: '',
+    logoUrl: '',
+    name: 'Acme',
+    verifyUrl: 'https://branta.example/verify'
+  }
+
+  function makeBrantaSent(includePayeeName: boolean) {
+    return makeSent({
+      includePayeeName,
+      outputs: [
+        makeOutput({ amount: 1000, branta, label: 'rent', localId: 'pay' }),
+        makeOutput({
+          amount: 8800,
+          label: 'Change',
+          localId: 'change',
+          to: CHANGE
+        })
+      ]
+    })
+  }
+
+  it('adds the payee name to the labels when label sync is on', () => {
+    expect(buildSentTransactionLabels(makeBrantaSent(true))).toStrictEqual([
+      { label: 'rent,Acme', ref: `${TXID}:0`, type: 'output' },
+      { label: 'rent,Acme', ref: PAYEE, type: 'addr' },
+      { label: 'rent,Acme', ref: TXID, type: 'tx' },
+      { label: '[change] rent,Acme', ref: `${TXID}:1`, type: 'output' },
+      { label: '[change] rent,Acme', ref: CHANGE, type: 'addr' }
+    ])
+  })
+
+  it('keeps the payee name out of the labels when label sync is off', () => {
+    const labels = buildSentTransactionLabels(makeBrantaSent(false))
+    expect(labels.map((label) => label.label)).not.toContain('rent,Acme')
+  })
+
+  it('puts the payee on the optimistic transaction', () => {
+    const updated = addSentTransactionToAccount(
+      makeAccount(),
+      makeBrantaSent(false)
+    )
+    expect(updated?.transactions[0].branta).toStrictEqual(branta)
+  })
+
+  it('adds a missing payee to a transaction the sync already added', () => {
+    const account = makeAccount({
+      transactions: [
+        {
+          id: TXID,
+          label: '',
+          lockTimeEnabled: false,
+          prices: {},
+          received: 0,
+          sent: 0,
+          type: 'send'
+        }
+      ]
+    })
+    const updated = addSentTransactionToAccount(account, makeBrantaSent(false))
+    expect(updated?.transactions[0].branta).toStrictEqual(branta)
+  })
+})

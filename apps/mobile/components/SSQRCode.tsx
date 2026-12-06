@@ -2,10 +2,12 @@ import QRCode from 'react-native-qrcode-svg'
 
 import { Colors } from '@/styles'
 
+type QRErrorCorrectionLevel = 'H' | 'Q' | 'M' | 'L'
+
 type SSQRCodeProps = {
   value: string
   size?: number
-  ecl?: 'H' | 'Q' | 'M' | 'L'
+  ecl?: QRErrorCorrectionLevel
   color?: string
   backgroundColor?: string
 }
@@ -35,3 +37,4 @@ function SSQRCode({
 }
 
 export default SSQRCode
+export type { QRErrorCorrectionLevel }

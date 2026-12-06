@@ -575,7 +575,6 @@ const styles = StyleSheet.create({
   },
   container: {
     paddingBottom: 60,
-    paddingHorizontal: 20,
     paddingTop: 20
   },
   error: {
