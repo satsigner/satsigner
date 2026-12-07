@@ -194,10 +194,14 @@ export function buildHourColumns(homeTimeZone: string, target: Date) {
   return { columns, targetColumn: HOURS_BEFORE_TARGET }
 }
 
+// Where daylight saving skips midnight, the new day starts on a later hour,
+// so a change of date marks it too.
 export function buildHourCells(timeZone: string, columns: Date[]): HourCell[] {
+  const zonedColumns = columns.map((column) => getZonedParts(timeZone, column))
   return columns.map((column, index) => {
-    const { day, hour, minute } = getZonedParts(timeZone, column)
-    const startsDay = hour === 0
+    const { day, hour, minute } = zonedColumns[index]
+    const startsDay =
+      hour === 0 || (index > 0 && zonedColumns[index - 1].day !== day)
     return {
       dayStart: startsDay
         ? { day, month: formatMonthShort(timeZone, column) }
