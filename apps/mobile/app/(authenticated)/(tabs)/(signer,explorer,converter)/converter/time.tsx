@@ -362,7 +362,7 @@ function TimeConverter({ tip, isFallback }: TimeConverterProps) {
 }
 
 export default function TimeConverterScreen() {
-  const { height, timestampSec, isFallback } = useChainTip()
+  const { height, timestampSec, isFallback, network } = useChainTip()
 
   return (
     <>
@@ -373,7 +373,10 @@ export default function TimeConverterScreen() {
           showsVerticalScrollIndicator={false}
         >
           {height !== null && timestampSec !== null ? (
+            // Heights only mean a date on their own chain, so a network
+            // switch starts the converter over from the new tip.
             <TimeConverter
+              key={network}
               isFallback={isFallback}
               tip={{ height, timestampSec }}
             />
