@@ -316,7 +316,10 @@ export function searchLocations(
         (a.rank ?? 0) - (b.rank ?? 0) || a.city.name.localeCompare(b.city.name)
     )
     .map(({ city }) => fromCity(city))
+    .slice(0, SEARCH_LIMIT)
 
+  // Resolving a zone builds an Intl formatter, so only the zones that fit in
+  // the results are resolved.
   const coveredZones = new Set(cities.map((city) => city.timeZone))
   const zones = availableTimeZones
     .filter(
@@ -325,8 +328,9 @@ export function searchLocations(
         !excluded.has(zoneLocationId(timeZone)) &&
         normalize(timeZone).includes(needle)
     )
+    .slice(0, SEARCH_LIMIT - cities.length)
     .map((timeZone) => resolveLocation(zoneLocationId(timeZone)))
     .filter((location) => location !== null)
 
-  return [...cities, ...zones].slice(0, SEARCH_LIMIT)
+  return [...cities, ...zones]
 }
