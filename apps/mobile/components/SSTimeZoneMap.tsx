@@ -10,15 +10,8 @@ import {
   TIME_ZONE_OCEAN_BANDS
 } from '@/constants/timeZoneMap'
 import { Colors } from '@/styles'
+import type { TimeZoneMapMarker } from '@/types/ui/timeZoneMap'
 import { getNightPath, projectToMap } from '@/utils/timeZoneMap'
-
-export type TimeZoneMapMarker = {
-  id: string
-  label: string
-  lat: number
-  lon: number
-  isHome: boolean
-}
 
 type SSTimeZoneMapProps = {
   target: Date
