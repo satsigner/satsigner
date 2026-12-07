@@ -24,6 +24,10 @@ const DATE_LINE_WIDTH = 0.8
 const MARKER_SIZE = 7
 const HOME_MARKER_SIZE = 9
 const LABEL_OFFSET = 6
+const LABEL_WIDTH = 90
+// Past this share of the width a label would run off the right edge, so it
+// sits left of its marker instead.
+const LABEL_FLIP_FRACTION = 0.7
 
 const VIEW_BOX = `0 0 ${TIME_ZONE_MAP_SIZE.width} ${TIME_ZONE_MAP_SIZE.height}`
 const ASPECT_RATIO = TIME_ZONE_MAP_SIZE.width / TIME_ZONE_MAP_SIZE.height
@@ -104,6 +108,10 @@ function SSTimeZoneMap({
       {markers.map((marker) => {
         const { x, y } = projectToMap(marker.lat, marker.lon)
         const size = marker.isHome ? HOME_MARKER_SIZE : MARKER_SIZE
+        const labelSide =
+          x / TIME_ZONE_MAP_SIZE.width > LABEL_FLIP_FRACTION
+            ? styles.labelLeft
+            : styles.labelRight
         return (
           <View
             key={marker.id}
@@ -132,7 +140,11 @@ function SSTimeZoneMap({
             <SSText
               size="xxs"
               numberOfLines={1}
-              style={[styles.label, marker.isHome && styles.homeLabel]}
+              style={[
+                styles.label,
+                labelSide,
+                marker.isHome && styles.homeLabel
+              ]}
             >
               {marker.label}
             </SSText>
@@ -163,16 +175,24 @@ const styles = StyleSheet.create({
   },
   label: {
     color: Colors.gray[100],
-    left: LABEL_OFFSET,
     position: 'absolute',
     textShadowColor: Colors.black,
     textShadowOffset: { height: 0, width: 0 },
     textShadowRadius: 3,
     top: -LABEL_OFFSET,
-    width: 90
+    width: LABEL_WIDTH
   },
+  labelLeft: {
+    right: LABEL_OFFSET,
+    textAlign: 'right'
+  },
+  labelRight: {
+    left: LABEL_OFFSET
+  },
+  // Zero width puts both label sides at the same distance from the point.
   marker: {
-    position: 'absolute'
+    position: 'absolute',
+    width: 0
   }
 })
 
