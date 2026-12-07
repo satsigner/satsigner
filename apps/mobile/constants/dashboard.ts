@@ -1,4 +1,5 @@
 import { Colors } from '@/styles'
+import type { ConverterQuickPreset } from '@/types/ui/dashboard'
 
 // Dashboards stay monochrome: attention reads as brighter and heavier text,
 // never as a hue.
@@ -28,3 +29,10 @@ export const DASHBOARD_HAIRLINE = 'rgba(255,255,255,0.06)'
 export const DASHBOARD_HAIRLINE_STRONG = 'rgba(255,255,255,0.12)'
 // One step under the card's 3px radius so nested chips sit inside its curve.
 export const DASHBOARD_CHIP_RADIUS = 2
+
+export const CONVERTER_QUICK_PRESETS: ConverterQuickPreset[] = [
+  { label: '10k sats', sats: 10_000 },
+  { label: '100k sats', sats: 100_000 },
+  { label: '1M sats', sats: 1_000_000 },
+  { label: '0.1 BTC', sats: 10_000_000 }
+]

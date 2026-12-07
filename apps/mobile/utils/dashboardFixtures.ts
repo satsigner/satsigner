@@ -1,17 +1,11 @@
 import { SATS_PER_BITCOIN } from '@/constants/btc'
+import { CONVERTER_QUICK_PRESETS } from '@/constants/dashboard'
 import type {
   ConverterDashboardData,
   DashboardDesignScenario,
   ExplorerDashboardData,
   SignerDashboardData
 } from '@/types/ui/dashboard'
-
-const DEFAULT_CONVERTER_PRESETS = [
-  { label: '10k sats', sats: 10_000 },
-  { label: '100k sats', sats: 100_000 },
-  { label: '1M sats', sats: 1_000_000 },
-  { label: '0.1 BTC', sats: 10_000_000 }
-]
 
 export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardData>[] =
   [
@@ -518,7 +512,7 @@ export const CONVERTER_DESIGN_SCENARIOS: DashboardDesignScenario<ConverterDashbo
         fiatCurrency: 'USD',
         halvingRemainingBlocks: null,
         nextHalvingTimestampSec: null,
-        quickPresets: DEFAULT_CONVERTER_PRESETS,
+        quickPresets: CONVERTER_QUICK_PRESETS,
         satsPerFiatUnit: 0
       },
       id: 'converter-offline',
@@ -539,7 +533,7 @@ export const CONVERTER_DESIGN_SCENARIOS: DashboardDesignScenario<ConverterDashbo
         fiatCurrency: 'USD',
         halvingRemainingBlocks: 155_688,
         nextHalvingTimestampSec: 1_838_000_000,
-        quickPresets: DEFAULT_CONVERTER_PRESETS,
+        quickPresets: CONVERTER_QUICK_PRESETS,
         satsPerFiatUnit: Math.round(SATS_PER_BITCOIN / 94_200)
       },
       id: 'converter-usd',
@@ -560,7 +554,7 @@ export const CONVERTER_DESIGN_SCENARIOS: DashboardDesignScenario<ConverterDashbo
         fiatCurrency: 'EUR',
         halvingRemainingBlocks: 155_682,
         nextHalvingTimestampSec: 1_838_000_000,
-        quickPresets: DEFAULT_CONVERTER_PRESETS,
+        quickPresets: CONVERTER_QUICK_PRESETS,
         satsPerFiatUnit: Math.round(SATS_PER_BITCOIN / 87_650)
       },
       id: 'converter-eur-energy',
@@ -582,7 +576,7 @@ export const CONVERTER_DESIGN_SCENARIOS: DashboardDesignScenario<ConverterDashbo
         fiatCurrency: 'JPY',
         halvingRemainingBlocks: 155_600,
         nextHalvingTimestampSec: 1_838_000_000,
-        quickPresets: DEFAULT_CONVERTER_PRESETS,
+        quickPresets: CONVERTER_QUICK_PRESETS,
         satsPerFiatUnit: Math.round(SATS_PER_BITCOIN / 14_320_000)
       },
       id: 'converter-jpy',
