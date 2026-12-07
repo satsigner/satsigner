@@ -39,6 +39,8 @@ export function useChainTip() {
     enabled: preferredNetwork === 'bitcoin' && Boolean(mainnetServer.url),
     queryFn: () => fetchChainData(mainnetServer, 'bitcoin'),
     queryKey: chainQueryKey('bitcoin', mainnetServer.url),
+    refetchInterval: (query) =>
+      query.state.status === 'error' ? CHAIN_TIP_STALE_TIME_MS : false,
     retry: false,
     staleTime: CHAIN_TIP_STALE_TIME_MS
   })
