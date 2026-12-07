@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { StyleSheet } from 'react-native'
 
 import SSText from '@/components/SSText'
+import type { SSTextProps } from '@/components/SSText'
 import {
   DASHBOARD_ATTENTION_COLOR,
   DASHBOARD_TEXT_FAINT,
@@ -16,16 +17,19 @@ type SSDashboardMetaProps = {
   tone?: DashboardMetaTone
   mono?: boolean
   numberOfLines?: number
+  ellipsizeMode?: SSTextProps['ellipsizeMode']
 }
 
 function SSDashboardMeta({
   children,
   tone = 'muted',
   mono = false,
-  numberOfLines
+  numberOfLines,
+  ellipsizeMode
 }: SSDashboardMetaProps) {
   return (
     <SSText
+      ellipsizeMode={ellipsizeMode}
       numberOfLines={numberOfLines}
       size={tone === 'faint' ? 'xxs' : 'xs'}
       type={mono ? 'mono' : 'sans-serif'}
