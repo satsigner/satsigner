@@ -3,6 +3,7 @@ import {
   addLocation,
   buildWorldClock,
   getDefaultSelection,
+  getEffectiveSelection,
   removeLocation,
   resolveSelection,
   setHome
@@ -17,6 +18,14 @@ describe('worldClock', () => {
     expect(getDefaultSelection('Pacific/Pago_Pago').homeId).toBe(
       zoneLocationId('Pacific/Pago_Pago')
     )
+  })
+
+  it('keeps an edited list and falls back to the defaults when empty', () => {
+    const edited = { homeId: 'lima', locationIds: ['lima'] }
+    expect(getEffectiveSelection(edited, 'Asia/Tokyo')).toBe(edited)
+    expect(
+      getEffectiveSelection({ homeId: '', locationIds: [] }, 'Asia/Tokyo')
+    ).toStrictEqual(getDefaultSelection('Asia/Tokyo'))
   })
 
   it('uses the defaults until the list is edited', () => {
