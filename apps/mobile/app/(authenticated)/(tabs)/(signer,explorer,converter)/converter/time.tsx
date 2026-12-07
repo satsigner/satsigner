@@ -370,6 +370,7 @@ export default function TimeConverterScreen() {
       <SSMainLayout style={styles.mainLayout}>
         <ScrollView
           contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           {height !== null && timestampSec !== null ? (
