@@ -5,7 +5,7 @@ import { fetchChainData } from '@/api/explorerChain'
 import { useBlockchainStore } from '@/store/blockchain'
 import { useSettingsStore } from '@/store/settings'
 import type { ExplorerNetwork } from '@/types/ui/dashboard'
-import { resolveExplorerNetwork } from '@/utils/dashboardData'
+import { didLastFetchFail, resolveExplorerNetwork } from '@/utils/dashboardData'
 
 export const CHAIN_TIP_STALE_TIME_MS = 60_000
 export const MAINNET_CHAIN_QUERY_PREFIX = [
@@ -39,10 +39,13 @@ export function useChainTip() {
     enabled: preferredNetwork === 'bitcoin' && Boolean(mainnetServer.url),
     queryFn: () => fetchChainData(mainnetServer, 'bitcoin'),
     queryKey: chainQueryKey('bitcoin', mainnetServer.url),
+    refetchInterval: (query) =>
+      didLastFetchFail(query.state) ? CHAIN_TIP_STALE_TIME_MS : false,
     retry: false,
     staleTime: CHAIN_TIP_STALE_TIME_MS
   })
-  const mainnetAvailable = Boolean(mainnetServer.url) && !mainnetProbe.isError
+  const mainnetAvailable =
+    Boolean(mainnetServer.url) && !didLastFetchFail(mainnetProbe)
   const { network, isFallback } = resolveExplorerNetwork(
     preferredNetwork,
     mainnetAvailable

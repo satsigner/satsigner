@@ -194,10 +194,14 @@ export function buildHourColumns(homeTimeZone: string, target: Date) {
   return { columns, targetColumn: HOURS_BEFORE_TARGET }
 }
 
+// Where daylight saving skips midnight, the new day starts on a later hour,
+// so a change of date marks it too.
 export function buildHourCells(timeZone: string, columns: Date[]): HourCell[] {
+  const zonedColumns = columns.map((column) => getZonedParts(timeZone, column))
   return columns.map((column, index) => {
-    const { day, hour, minute } = getZonedParts(timeZone, column)
-    const startsDay = hour === 0
+    const { day, hour, minute } = zonedColumns[index]
+    const startsDay =
+      hour === 0 || (index > 0 && zonedColumns[index - 1].day !== day)
     return {
       dayStart: startsDay
         ? { day, month: formatMonthShort(timeZone, column) }
@@ -316,8 +320,18 @@ export function searchLocations(
         (a.rank ?? 0) - (b.rank ?? 0) || a.city.name.localeCompare(b.city.name)
     )
     .map(({ city }) => fromCity(city))
+    .slice(0, SEARCH_LIMIT)
 
-  const coveredZones = new Set(cities.map((city) => city.timeZone))
+  // A raw zone is offered only when no listed or saved city shows it already.
+  // Resolving one builds an Intl formatter, so only the zones that fit in the
+  // results are resolved.
+  const savedCityZones = TIME_ZONE_CITIES.filter((city) =>
+    excluded.has(city.id)
+  ).map((city) => city.timeZone)
+  const coveredZones = new Set([
+    ...savedCityZones,
+    ...cities.map((city) => city.timeZone)
+  ])
   const zones = availableTimeZones
     .filter(
       (timeZone) =>
@@ -325,8 +339,9 @@ export function searchLocations(
         !excluded.has(zoneLocationId(timeZone)) &&
         normalize(timeZone).includes(needle)
     )
+    .slice(0, SEARCH_LIMIT - cities.length)
     .map((timeZone) => resolveLocation(zoneLocationId(timeZone)))
     .filter((location) => location !== null)
 
-  return [...cities, ...zones].slice(0, SEARCH_LIMIT)
+  return [...cities, ...zones]
 }

@@ -26,11 +26,13 @@ import type {
   NostrCalendarGridDay,
   NostrCalendarParticipant,
   NostrCalendarRawEvent,
+  NostrCalendarRequest,
   NostrCalendarRsvp,
   NostrCalendarRsvpStatus,
   NostrCalendarRsvpSummary,
   NostrCalendarTemplateResult
 } from '@/types/models/NostrCalendar'
+import { chunk } from '@/utils/array'
 import { isSafeHttpUrl } from '@/utils/markdown'
 
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/
@@ -57,6 +59,10 @@ function getTag(tags: string[][], name: string): string | undefined {
 
 function getTags(tags: string[][], name: string): string[] {
   return tags.flatMap((tag) => (tag[0] === name && tag[1] ? [tag[1]] : []))
+}
+
+function getUniqueTags(tags: string[][], name: string): string[] {
+  return [...new Set(getTags(tags, name))]
 }
 
 function isCalendarEventCoordinate(value: string): boolean {
@@ -114,19 +120,23 @@ export function getCalendarCoordinate(
 }
 
 function parseParticipants(tags: string[][]): NostrCalendarParticipant[] {
-  return tags.flatMap((tag) => {
+  const byPubkey = new Map<string, NostrCalendarParticipant>()
+  for (const tag of tags) {
     const pubkey = tag[1]?.toLowerCase()
-    if (tag[0] !== 'p' || !pubkey || !NOSTR_HEX_PUBKEY_RE.test(pubkey)) {
-      return []
-    }
-    return [
-      {
+    const isParticipant =
+      tag[0] === 'p' &&
+      pubkey !== undefined &&
+      NOSTR_HEX_PUBKEY_RE.test(pubkey) &&
+      !byPubkey.has(pubkey)
+    if (isParticipant) {
+      byPubkey.set(pubkey, {
         pubkey,
         ...(tag[2] ? { relay: tag[2] } : {}),
         ...(tag[3] ? { role: tag[3] } : {})
-      }
-    ]
-  })
+      })
+    }
+  }
+  return [...byPubkey.values()]
 }
 
 function parseEventTimes(event: NostrCalendarRawEvent) {
@@ -172,14 +182,14 @@ export function parseCalendarEvent(
     ...times,
     ...(isTime && endTzid ? { endTzid } : {}),
     ...(geohash ? { geohash } : {}),
-    hashtags: getTags(event.tags, 't'),
+    hashtags: getUniqueTags(event.tags, 't'),
     id: event.id,
     ...(image && isSafeHttpUrl(image) ? { image } : {}),
     kind: event.kind,
-    locations: getTags(event.tags, 'location'),
+    locations: getUniqueTags(event.tags, 'location'),
     participants: parseParticipants(event.tags),
     pubkey: event.pubkey,
-    references: getTags(event.tags, 'r').filter(isSafeHttpUrl),
+    references: getUniqueTags(event.tags, 'r').filter(isSafeHttpUrl),
     ...(isTime && startTzid ? { startTzid } : {}),
     ...(summary ? { summary } : {}),
     title: getTag(event.tags, 'title') || getTag(event.tags, 'name') || ''
@@ -199,7 +209,7 @@ export function parseCalendar(
     createdAt: event.created_at,
     dTag,
     description: event.content,
-    eventCoordinates: [...new Set(getTags(event.tags, 'a'))].filter(
+    eventCoordinates: getUniqueTags(event.tags, 'a').filter(
       isCalendarEventCoordinate
     ),
     id: event.id,
@@ -321,6 +331,36 @@ export function parseLiveItems<
   )
 }
 
+/**
+ * NIP-09 deletion filters naming one of `events`, by coordinate (`#a`) or id
+ * (`#e`), restricted to their authors. Every list holds at most `maxValues`
+ * entries, so no event is left out of the lookup.
+ */
+export function getDeletionFilters(
+  events: NostrCalendarRawEvent[],
+  maxValues: number
+) {
+  const coordinates = events.flatMap((event) => {
+    const dTag = getTag(event.tags, 'd')
+    return dTag === undefined
+      ? []
+      : [getCalendarCoordinate(event.kind, event.pubkey, dTag)]
+  })
+  const authorBatches = chunk(
+    [...new Set(events.map((event) => event.pubkey))],
+    maxValues
+  )
+  const coordinateBatches = chunk([...new Set(coordinates)], maxValues)
+  const idBatches = chunk(
+    [...new Set(events.map((event) => event.id))],
+    maxValues
+  )
+  return authorBatches.flatMap((authors) => [
+    ...coordinateBatches.map((batch) => ({ '#a': batch, authors })),
+    ...idBatches.map((batch) => ({ '#e': batch, authors }))
+  ])
+}
+
 type CoordinateParts = { dTag: string; kind: number; pubkey: string }
 
 function splitCoordinate(coordinate: string): CoordinateParts | null {
@@ -333,30 +373,43 @@ function splitCoordinate(coordinate: string): CoordinateParts | null {
 }
 
 /**
- * Events by others that one of the own live calendars lists, grouped by
- * author and kind so each group is one relay filter (`authors`, `#d`).
+ * Relay filters for events by others that one of the own live calendars
+ * lists: per kind, every listed author and `d` tag, in batches of at most
+ * `maxValues`. A filter can also match unlisted events by those authors;
+ * they are handled like any other fetched event.
  */
 export function getReferencedEventFilters(
   own: NostrCalendarRawEvent[],
   ownPubkey: string,
-  deletions: NostrCalendarDeletion[]
-): CoordinateParts[][] {
+  deletions: NostrCalendarDeletion[],
+  maxValues: number
+) {
   const calendars = parseLiveItems(
     own.filter((event) => event.pubkey.toLowerCase() === ownPubkey),
     parseCalendar,
     getCalendarDeletions(deletions)
   )
-  const groups = new Map<string, CoordinateParts[]>()
-  for (const coordinate of new Set(
-    calendars.flatMap((calendar) => calendar.eventCoordinates)
+  const byKind = new Map<number, { authors: Set<string>; dTags: Set<string> }>()
+  for (const coordinate of calendars.flatMap(
+    (calendar) => calendar.eventCoordinates
   )) {
     const parts = splitCoordinate(coordinate)
     if (parts && parts.pubkey !== ownPubkey) {
-      const key = `${parts.kind}:${parts.pubkey}`
-      groups.set(key, [...(groups.get(key) ?? []), parts])
+      const group = byKind.get(parts.kind) ?? {
+        authors: new Set<string>(),
+        dTags: new Set<string>()
+      }
+      group.authors.add(parts.pubkey)
+      group.dTags.add(parts.dTag)
+      byKind.set(parts.kind, group)
     }
   }
-  return [...groups.values()]
+  return [...byKind].flatMap(([kind, group]) => {
+    const dTagBatches = chunk([...group.dTags], maxValues)
+    return chunk([...group.authors], maxValues).flatMap((authors) =>
+      dTagBatches.map((dTags) => ({ '#d': dTags, authors, kinds: [kind] }))
+    )
+  })
 }
 
 function byStart(a: NostrCalendarEvent, b: NostrCalendarEvent) {
@@ -479,15 +532,17 @@ export function removeCalendarItem(
 
 /**
  * Every known calendar event, own first, by coordinate. Switching all-day
- * moves an event to the other kind under the same `d` tag, so a coordinate
- * of the old kind still finds it.
+ * moves an own event to the other kind under the same `d` tag, so for own
+ * events a coordinate of the old kind still finds it. Others' events only
+ * match exactly: theirs may reuse a `d` tag for unrelated events.
  */
 export function findCalendarEvent(
   data: NostrCalendarData,
   coordinate: string
 ): NostrCalendarEvent | undefined {
-  const known = [...data.events, ...data.foreignEvents]
-  const exact = known.find((event) => event.coordinate === coordinate)
+  const exact = [...data.events, ...data.foreignEvents].find(
+    (event) => event.coordinate === coordinate
+  )
   if (exact) {
     return exact
   }
@@ -495,7 +550,7 @@ export function findCalendarEvent(
   if (!parts || !CALENDAR_EVENT_KINDS.has(parts.kind)) {
     return undefined
   }
-  return known.find(
+  return data.events.find(
     (event) => event.pubkey === parts.pubkey && event.dTag === parts.dTag
   )
 }
@@ -529,6 +584,20 @@ export function getVisibleCalendarEvents(
     .toSorted(byStart)
 }
 
+/** Newest first; equal timestamps put the lowest id first, as NIP-01 does. */
+export function byNewestRevision(
+  a: { createdAt: number; id: string },
+  b: { createdAt: number; id: string }
+): number {
+  if (a.createdAt !== b.createdAt) {
+    return b.createdAt - a.createdAt
+  }
+  if (a.id === b.id) {
+    return 0
+  }
+  return a.id < b.id ? -1 : 1
+}
+
 /** RSVPs from many authors: each author's newest answer counts once. */
 export function summarizeRsvps(
   rsvps: NostrCalendarRsvp[]
@@ -536,7 +605,7 @@ export function summarizeRsvps(
   const latestByAuthor = new Map<string, NostrCalendarRsvp>()
   for (const rsvp of rsvps) {
     const current = latestByAuthor.get(rsvp.pubkey)
-    if (!current || rsvp.createdAt > current.createdAt) {
+    if (!current || byNewestRevision(rsvp, current) < 0) {
       latestByAuthor.set(rsvp.pubkey, rsvp)
     }
   }
@@ -561,7 +630,7 @@ export function findOwnRsvp(
       (rsvp) =>
         rsvp.eventCoordinate === eventCoordinate && rsvp.pubkey === ownPubkey
     )
-    .toSorted((a, b) => b.createdAt - a.createdAt)[0]
+    .toSorted(byNewestRevision)[0]
 }
 
 // ─── Dates and time zones ───────────────────────────────────────────────────
@@ -591,7 +660,14 @@ export function getDateKey(unixSeconds: number, timezone = UTC_TIMEZONE) {
   return `${parts.year}-${pad(parts.month)}-${pad(parts.day)}`
 }
 
-function getZonedParts(ms: number, timezone: string) {
+const zonedPartsFormatters = new Map<string, Intl.DateTimeFormat>()
+
+/** Building a formatter is slow on Hermes, and the grid needs hundreds. */
+function getZonedPartsFormatter(timezone: string) {
+  const cached = zonedPartsFormatters.get(timezone)
+  if (cached) {
+    return cached
+  }
   const formatter = new Intl.DateTimeFormat('en-US', {
     day: 'numeric',
     hour: 'numeric',
@@ -602,8 +678,13 @@ function getZonedParts(ms: number, timezone: string) {
     timeZone: timezone,
     year: 'numeric'
   })
+  zonedPartsFormatters.set(timezone, formatter)
+  return formatter
+}
+
+function getZonedParts(ms: number, timezone: string) {
   const values = Object.fromEntries(
-    formatter
+    getZonedPartsFormatter(timezone)
       .formatToParts(new Date(ms))
       .filter((part) => part.type !== 'literal')
       .map((part) => [part.type, Number(part.value)])
@@ -843,6 +924,9 @@ function buildTimeTags(draft: NostrCalendarEventDraft): DraftTimes {
   if (start === null) {
     return draftError('invalidStartTime')
   }
+  if (draft.endDate && !draft.endTime) {
+    return draftError('endTimeRequired')
+  }
   const hasEnd = Boolean(draft.endTime)
   const endDate = draft.endDate || draft.startDate
   if (hasEnd && !ISO_DATE_RE.test(endDate)) {
@@ -877,12 +961,34 @@ function buildTimeTags(draft: NostrCalendarEventDraft): DraftTimes {
   }
 }
 
-function buildParticipantTags(value: string): string[][] | null {
+function participantTag(
+  pubkey: string,
+  known: NostrCalendarParticipant | undefined
+): string[] {
+  if (known?.role) {
+    return ['p', pubkey, known.relay ?? '', known.role]
+  }
+  if (known?.relay) {
+    return ['p', pubkey, known.relay]
+  }
+  return ['p', pubkey]
+}
+
+/** `p` tags; participants still listed keep their relay hint and role. */
+function buildParticipantTags(
+  value: string,
+  details: NostrCalendarParticipant[] = []
+): string[][] | null {
   const pubkeys = splitList(value, LIST_SPLIT_RE).map(parsePubkey)
   if (pubkeys.some((pubkey) => pubkey === null)) {
     return null
   }
-  return [...new Set(pubkeys)].map((pubkey) => ['p', pubkey ?? ''])
+  return [...new Set(pubkeys)].map((pubkey) =>
+    participantTag(
+      pubkey ?? '',
+      details.find((participant) => participant.pubkey === pubkey)
+    )
+  )
 }
 
 /**
@@ -900,7 +1006,10 @@ export function buildCalendarEventTemplate(
   if (!times.ok) {
     return { error: times.error, ok: false }
   }
-  const participants = buildParticipantTags(draft.participants)
+  const participants = buildParticipantTags(
+    draft.participants,
+    draft.participantDetails
+  )
   if (!participants) {
     return { error: 'invalidParticipant', ok: false }
   }
@@ -941,11 +1050,19 @@ export function buildCalendarEventTemplate(
   }
 }
 
-/** A form draft prefilled from an existing event, for editing. */
+/**
+ * A form draft prefilled from an existing event, for editing. Calendars in
+ * `calendars` that list the event count as picked even when the event
+ * doesn't name them, so saving doesn't take it out of them.
+ */
 export function draftFromCalendarEvent(
   event: NostrCalendarEvent,
-  timezone: string
+  timezone: string,
+  calendars: NostrCalendar[] = []
 ): NostrCalendarEventDraft {
+  const listedIn = calendars
+    .filter((calendar) => calendar.eventCoordinates.includes(event.coordinate))
+    .map((calendar) => calendar.coordinate)
   // An unknown stored zone would make Intl throw; fall back to the device's.
   const zone =
     event.startTzid && isValidTimezone(event.startTzid)
@@ -962,7 +1079,9 @@ export function draftFromCalendarEvent(
   const startDate = getDateKey(event.start, displayZone)
   return {
     allDay: event.allDay,
-    calendarCoordinates: event.calendarCoordinates,
+    calendarCoordinates: [
+      ...new Set([...event.calendarCoordinates, ...listedIn])
+    ],
     dTag: event.dTag,
     description: event.description,
     endDate: lastDay === startDate ? '' : lastDay,
@@ -981,6 +1100,7 @@ export function draftFromCalendarEvent(
             start: event.start
           }
         }),
+    participantDetails: event.participants,
     participants: event.participants
       .map(({ pubkey }) => nip19.npubEncode(pubkey))
       .join('\n'),
@@ -1040,15 +1160,29 @@ export function buildCalendarTemplate({
   }
   return {
     ok: true,
-    template: {
-      content: description.trim(),
-      kind: nostrKinds.Calendar,
-      tags: [
-        ['d', dTag],
-        ['title', trimmed],
-        ...[...new Set(eventCoordinates)].map((coordinate) => ['a', coordinate])
-      ]
-    }
+    template: calendarTemplate({
+      dTag,
+      description: description.trim(),
+      eventCoordinates,
+      title: trimmed
+    })
+  }
+}
+
+function calendarTemplate({
+  description,
+  dTag,
+  eventCoordinates,
+  title
+}: Pick<NostrCalendar, 'description' | 'dTag' | 'eventCoordinates' | 'title'>) {
+  return {
+    content: description,
+    kind: nostrKinds.Calendar,
+    tags: [
+      ['d', dTag],
+      ...(title ? [['title', title]] : []),
+      ...[...new Set(eventCoordinates)].map((coordinate) => ['a', coordinate])
+    ]
   }
 }
 
@@ -1096,7 +1230,10 @@ export function buildCalendarDeletionTemplate(
   }
 }
 
-/** Calendar template with `eventCoordinate` added or removed. */
+/**
+ * Calendar template with `eventCoordinate` added or removed. The rest stays
+ * as published, so a calendar another client left untitled still updates.
+ */
 export function toggleCalendarEvent(
   calendar: NostrCalendar,
   eventCoordinate: string,
@@ -1105,12 +1242,13 @@ export function toggleCalendarEvent(
   const rest = calendar.eventCoordinates.filter(
     (coordinate) => coordinate !== eventCoordinate
   )
-  return buildCalendarTemplate({
-    dTag: calendar.dTag,
-    description: calendar.description,
-    eventCoordinates: include ? [...rest, eventCoordinate] : rest,
-    title: calendar.title
-  })
+  return {
+    ok: true,
+    template: calendarTemplate({
+      ...calendar,
+      eventCoordinates: include ? [...rest, eventCoordinate] : rest
+    })
+  }
 }
 
 /** `naddr` of an addressable calendar item, for sharing. */
@@ -1175,6 +1313,30 @@ export function formatCalendarEventWhen(
   return { end, start }
 }
 
+export function getCalendarRequestKey(
+  request: Pick<NostrCalendarRequest, 'calendar' | 'event'>
+): string {
+  return `${request.calendar.coordinate}|${request.event.coordinate}`
+}
+
+/** One entry per pending request and own calendar it asks to join. */
+export function getCalendarRequests(
+  data: Pick<NostrCalendarData, 'calendars' | 'requests'>,
+  timezone: string
+): NostrCalendarRequest[] {
+  return data.requests.flatMap((event) => {
+    const when = formatCalendarEventWhen(event, timezone)
+    const whenLabel = when.end ? `${when.start} → ${when.end}` : when.start
+    return data.calendars
+      .filter(
+        (calendar) =>
+          event.calendarCoordinates.includes(calendar.coordinate) &&
+          !calendar.eventCoordinates.includes(event.coordinate)
+      )
+      .map((calendar) => ({ calendar, event, whenLabel }))
+  })
+}
+
 /** Short time label for an agenda row; empty for all-day events. */
 export function formatCalendarEventTime(
   event: Pick<NostrCalendarEvent, 'allDay' | 'end' | 'start'>,
@@ -1201,6 +1363,22 @@ export function formatMonthTitle({ month, year }: NostrCalendarMonth): string {
 
 export function formatDayTitle(dateKey: string): string {
   return formatDay(parseCalendarDate(dateKey) ?? 0, UTC_TIMEZONE)
+}
+
+/** The day, or first and last day, of an event, without its times. */
+export function formatCalendarEventDays(
+  event: Pick<NostrCalendarEvent, 'allDay' | 'end' | 'start'>,
+  timezone: string
+): string {
+  const displayZone = event.allDay ? UTC_TIMEZONE : timezone
+  const first = getDateKey(event.start, displayZone)
+  const last =
+    event.end === undefined
+      ? first
+      : getDateKey(Math.max(event.start, event.end - 1), displayZone)
+  return first === last
+    ? formatDayTitle(first)
+    : `${formatDayTitle(first)} → ${formatDayTitle(last)}`
 }
 
 /** Whether an event is over, so agendas can split upcoming from past. */

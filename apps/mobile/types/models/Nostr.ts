@@ -15,6 +15,7 @@ import {
   NOSTR_CHAT_AGENT_UNIT
 } from '@/constants/nostr'
 import type { Account } from '@/types/models/Account'
+import { isRecord } from '@/utils/object'
 
 // ─── Schemas ────────────────────────────────────────────────────────────────
 
@@ -689,14 +690,11 @@ const NostrChatSessionStateFieldsSchema = z.object({
 })
 
 function readPath(value: unknown, path: string[]): unknown {
-  let current = value
-  for (const key of path) {
-    if (typeof current !== 'object' || current === null) {
-      return undefined
-    }
-    current = (current as Record<string, unknown>)[key]
+  if (path.length === 0) {
+    return value
   }
-  return current
+  const [key, ...rest] = path
+  return isRecord(value) ? readPath(value[key], rest) : undefined
 }
 
 const UNIT_PATHS = [
@@ -774,6 +772,12 @@ export type NostrChatReactionSummary = {
 export type NostrChatProtocol = z.infer<typeof NostrChatProtocolSchema>
 export type NostrChatMessage = z.infer<typeof NostrChatMessageSchema>
 
+/** What the peer's agent reported for one reply. */
+export type NostrChatAgentReply = Pick<
+  NostrChatMessage,
+  'agentCost' | 'agentModel'
+>
+
 /** Names one thread: a session with a peer, over one protocol. */
 export type NostrChatThreadRef = Pick<
   NostrChatMessage,
@@ -845,7 +849,7 @@ export type NostrChatGiftWrap = NostrChatEventRef & {
 
 export type NostrChatThreadItem = {
   /** What the peer's agent reported for this reply; only on its messages. */
-  agent?: Pick<NostrChatMessage, 'agentCost' | 'agentModel'>
+  agent?: NostrChatAgentReply
   dm: NostrDM
   failed: boolean
   reactions: NostrChatReaction[]

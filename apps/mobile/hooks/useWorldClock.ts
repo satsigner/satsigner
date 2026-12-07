@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 
-import type { TimeZoneMapMarker } from '@/components/SSTimeZoneMap'
 import { useWorldClockStore } from '@/store/worldClock'
+import type { TimeZoneMapMarker } from '@/types/ui/timeZoneMap'
 import { searchLocations } from '@/utils/timeZones'
 import type { WorldClockLocation } from '@/utils/timeZones'
 import { buildWorldClock, resolveSelection } from '@/utils/worldClock'

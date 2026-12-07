@@ -23,6 +23,10 @@ import {
   listOwnChatSessionMessageIds,
   listPeersWrittenTo
 } from '@/db/queries/nostrChat'
+import type {
+  NostrChatAgentCost,
+  NostrChatAgentModel
+} from '@/types/models/Nostr'
 
 import { mockQueryResult } from './queryResult'
 
@@ -410,11 +414,36 @@ describe('nostr chat queries', () => {
         ])
       )
     })
+
+    it('leaves the NIP-04 thread that shares the default session id', () => {
+      deleteChatSession({
+        identityNpub: 'npub1me',
+        peerPubkey: 'peer-1',
+        sessionId: ''
+      })
+
+      const messageDeletes = execute.mock.calls
+        .map(([sql]) => sql)
+        .filter((sql) => sql.includes('FROM nostr_chat_messages'))
+      expect(messageDeletes).toHaveLength(2)
+      for (const sql of messageDeletes) {
+        expect(sql).toContain("protocol = 'nip17'")
+      }
+    })
   })
 
   describe('agent reports', () => {
-    const cost = { amount: 272, requests: 9, unit: 'sat', v: 1 }
-    const model = { id: 'claude-opus-5.5', provider: 'routstr', v: 1 }
+    const cost: NostrChatAgentCost = {
+      amount: 272,
+      requests: 9,
+      unit: 'sat',
+      v: 1
+    }
+    const model: NostrChatAgentModel = {
+      id: 'claude-opus-5.5',
+      provider: 'routstr',
+      v: 1
+    }
     const messageRow = {
       content: 'done',
       created_at: 10,

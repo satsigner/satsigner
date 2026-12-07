@@ -119,10 +119,13 @@ function TimeConverter({ tip, isFallback }: TimeConverterProps) {
     setPickerKey(dayKey(next.estimatedDate))
   }
 
+  // A height, date or hour anchor derives its own side of the tip, so a
+  // distance typed next must stay on the side the screen shows.
   function handleFieldChange(field: TimeField, value: number) {
     const nextAnchor = { field, value }
     setAnchor(nextAnchor)
-    syncPicker(nextAnchor)
+    setDirection(view.direction)
+    syncPicker(nextAnchor, view.direction)
   }
 
   function handleDirectionChange(nextDirection: TimeDirection) {
@@ -155,7 +158,7 @@ function TimeConverter({ tip, isFallback }: TimeConverterProps) {
       new Date(columnStart.getTime() + minutesIntoHour),
       tip
     )
-    const nextAnchor = { field: 'height' as const, value: height }
+    const nextAnchor: TimeAnchor = { field: 'height', value: height }
     setAnchor(nextAnchor)
     syncPicker(nextAnchor)
   }
@@ -359,7 +362,7 @@ function TimeConverter({ tip, isFallback }: TimeConverterProps) {
 }
 
 export default function TimeConverterScreen() {
-  const { height, timestampSec, isFallback } = useChainTip()
+  const { height, timestampSec, isFallback, network } = useChainTip()
 
   return (
     <>
@@ -367,10 +370,14 @@ export default function TimeConverterScreen() {
       <SSMainLayout style={styles.mainLayout}>
         <ScrollView
           contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           {height !== null && timestampSec !== null ? (
+            // Heights only mean a date on their own chain, so a network
+            // switch starts the converter over from the new tip.
             <TimeConverter
+              key={network}
               isFallback={isFallback}
               tip={{ height, timestampSec }}
             />

@@ -98,6 +98,19 @@ describe('timeZones', () => {
     expect(delhi[0].minute).toBe(30)
   })
 
+  it('marks the new day where daylight saving skips midnight', () => {
+    const { columns } = buildHourColumns(
+      'UTC',
+      new Date(Date.UTC(2026, 8, 6, 4, 0))
+    )
+    const santiago = buildHourCells('America/Santiago', columns)
+    expect(santiago.map((cell) => cell.hour)).toStrictEqual([
+      21, 22, 23, 1, 2, 3, 4
+    ])
+    expect(santiago[3].dayStart).toStrictEqual({ day: 6, month: 'SEP' })
+    expect(santiago.filter((cell) => cell.dayStart)).toHaveLength(1)
+  })
+
   it('resolves cities and raw IANA zones', () => {
     expect(resolveLocation('tokyo')?.timeZone).toBe('Asia/Tokyo')
     expect(
@@ -128,6 +141,9 @@ describe('timeZones', () => {
       'tokyo'
     ])
     expect(searchLocations('tokyo', ['tokyo'])).toStrictEqual([])
+    expect(searchLocations('tokyo', ['tokyo'], ['Asia/Tokyo'])).toStrictEqual(
+      []
+    )
     expect(
       searchLocations('ushuaia', [], ['America/Argentina/Ushuaia']).map(
         (l) => l.id

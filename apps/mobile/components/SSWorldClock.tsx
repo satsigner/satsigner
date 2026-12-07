@@ -98,7 +98,7 @@ function WorldClockLocationRow({
           accessibilityState={{ selected: row.isHome }}
           hitSlop={HIT_SLOP}
           onPress={() => onSetHome(location.id)}
-          style={styles.homeButton}
+          style={styles.actionButton}
         >
           <SSIconHome
             color={row.isHome ? Colors.white : Colors.gray[500]}
@@ -148,7 +148,7 @@ function WorldClockLocationRow({
             accessibilityRole="button"
             hitSlop={HIT_SLOP}
             onPress={() => onRemove(location.id)}
-            style={styles.removeButton}
+            style={styles.actionButton}
           >
             <SSIconCloseThin
               color={Colors.gray[500]}
@@ -206,6 +206,10 @@ function SSWorldClock({
 }
 
 const styles = StyleSheet.create({
+  actionButton: {
+    alignSelf: 'flex-start',
+    paddingTop: 3
+  },
   cell: {
     alignItems: 'center',
     borderRadius: 2,
@@ -243,10 +247,6 @@ const styles = StyleSheet.create({
   header: {
     alignItems: 'center'
   },
-  homeButton: {
-    alignSelf: 'flex-start',
-    paddingTop: 3
-  },
   list: {
     borderColor: Colors.gray[875],
     borderTopWidth: 1
@@ -266,10 +266,6 @@ const styles = StyleSheet.create({
   },
   placeTitle: {
     alignItems: 'baseline'
-  },
-  removeButton: {
-    alignSelf: 'flex-start',
-    paddingTop: 3
   },
   row: {
     borderBottomWidth: 1,

@@ -34,21 +34,29 @@ export function getDefaultSelection(
   }
 }
 
+// An empty list means the user never edited it, so the defaults follow the
+// device's zone until the first change.
+export function getEffectiveSelection(
+  selection: WorldClockSelection,
+  deviceTimeZone: string
+): WorldClockSelection {
+  return selection.locationIds.length > 0
+    ? selection
+    : getDefaultSelection(deviceTimeZone)
+}
+
 export function resolveSelection(
   selection: WorldClockSelection,
   deviceTimeZone: string
 ) {
-  const effective =
-    selection.locationIds.length > 0
-      ? selection
-      : getDefaultSelection(deviceTimeZone)
+  const effective = getEffectiveSelection(selection, deviceTimeZone)
   const locations = effective.locationIds
     .map(resolveLocation)
     .filter((location) => location !== null)
   const home =
     locations.find((location) => location.id === effective.homeId) ??
     locations[0]
-  return { effective, home, locations }
+  return { home, locations }
 }
 
 export function addLocation(

@@ -13,6 +13,7 @@ import type {
   Nip46Session,
   NostrIdentity
 } from '@/types/models/Nostr'
+import { isLentFromChat, isOpenBunkerOffer } from '@/utils/nip46Bunker'
 import { isNostrTags } from '@/utils/nostrEvent'
 import { isRecord } from '@/utils/object'
 
@@ -200,10 +201,10 @@ export function canNostrIdentitySignRemotely(
 
 /** What the sessions list calls a client, before and after it connects. */
 export function getNip46SessionName(session: Nip46Session): string {
-  if (session.clientPubkey === '') {
+  if (isOpenBunkerOffer(session)) {
     return t('nip46.offerWaiting')
   }
-  if (session.origin?.kind === 'chat') {
+  if (isLentFromChat(session)) {
     return session.clientName ?? t('nip46.lentFromChat')
   }
   return session.clientName ?? t('nip46.unknownApp')

@@ -26,8 +26,10 @@ type SSCalendarDatePickerProps = {
   label: string
   /** YYYY-MM-DD, or empty when not set. */
   value: string
-  /** Day the picker opens on when there is no value, YYYY-MM-DD. */
+  /** YYYY-MM-DD, marked as today in the grid. */
   todayKey: string
+  /** Day the picker opens on when there is no value; today by default. */
+  openOnKey?: string
   /** Shows a clear action, for optional dates. */
   clearable?: boolean
   placeholder?: string
@@ -39,16 +41,17 @@ function SSCalendarDatePicker({
   label,
   value,
   todayKey,
+  openOnKey = todayKey,
   clearable = false,
   placeholder,
   onChange
 }: SSCalendarDatePickerProps) {
   const [open, setOpen] = useState(false)
-  const [month, setMonth] = useState(() => getPickerMonth(value, todayKey))
+  const [month, setMonth] = useState(() => getPickerMonth(value, openOnKey))
   const valueLabel = formatDateKeyLabel(value)
 
   function handleOpen() {
-    setMonth(getPickerMonth(value, todayKey))
+    setMonth(getPickerMonth(value, openOnKey))
     setOpen(true)
   }
 

@@ -423,15 +423,6 @@ describe('rowToAccount', () => {
     expect(result.syncProgress).toBeUndefined()
   })
 
-  it('sets syncProgress undefined when total is null', () => {
-    const row = makeAccountRow({
-      sync_progress_done: null,
-      sync_progress_total: null
-    })
-    const result = rowToAccount(row, [], [], [], {}, [], [], [])
-    expect(result.syncProgress).toBeUndefined()
-  })
-
   it('defaults lastSyncedAt to undefined when null', () => {
     const row = makeAccountRow({ last_synced_at: null })
     const result = rowToAccount(row, [], [], [], {}, [], [], [])

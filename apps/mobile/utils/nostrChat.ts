@@ -123,6 +123,7 @@ import {
   groupReactionsByMessage,
   parseReactionEmoji
 } from '@/utils/nostrChatReactions'
+import { revokeLentSigners } from '@/utils/nostrChatSessions'
 import {
   buildMessageDeletionTags,
   buildReplyTag,
@@ -1010,7 +1011,9 @@ function applyChatDeletionRumor(
   const sessionId = getSessionId(rumor.tags)
   const peerPubkey = getChatPeerFromRumor(rumor, ownHex)
   if (sessionId !== null && isChatSessionId(sessionId) && peerPubkey !== null) {
+    revokeLentSigners({ identityNpub, peerPubkey, sessionId })
     deleteChatSession({ identityNpub, peerPubkey, sessionId })
+    invalidateChatQueries(identityNpub)
   }
 }
 

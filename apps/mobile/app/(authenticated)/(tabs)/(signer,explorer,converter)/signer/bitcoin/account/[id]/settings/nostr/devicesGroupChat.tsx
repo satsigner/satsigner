@@ -58,7 +58,6 @@ import { Colors } from '@/styles'
 import type { Account } from '@/types/models/Account'
 import type { NostrDM } from '@/types/models/Nostr'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
-import { parseNostrTransaction } from '@/utils/nostr'
 import {
   buildAuthorDisplayMap,
   getAuthorsMissingProfiles
@@ -172,7 +171,7 @@ export default function DevicesGroupChat() {
   const { id: accountId } = useLocalSearchParams<AccountSearchParams>()
   const headerHeight = useHeaderHeight()
   const { sendPSBT } = useNostrPublish()
-  const { handleGoToSignFlow } = useNostrSignFlow()
+  const { openLinkedTransaction, openMessageSignFlow } = useNostrSignFlow()
 
   const account = useAccountsStore((state) =>
     state.accounts.find((acc) => acc.id === accountId)
@@ -372,19 +371,6 @@ export default function DevicesGroupChat() {
     retryingIds.current.delete(messageId)
   }
 
-  async function handleGoToSignFlowClick(messageContent: string) {
-    try {
-      const transactionData = parseNostrTransaction(messageContent)
-      if (!transactionData) {
-        toast.error(t('common.error.transactionDataParseFailed'))
-        return
-      }
-      await handleGoToSignFlow(transactionData)
-    } catch {
-      toast.error(t('common.error.openSignFlowFailed'))
-    }
-  }
-
   function handleToggleVisibility(
     msgId: string,
     component: 'sankey' | 'status'
@@ -402,12 +388,6 @@ export default function DevicesGroupChat() {
       params: { id: accountId, npub },
       pathname: '/signer/bitcoin/account/[id]/settings/nostr/device/[npub]'
     })
-  }
-
-  function handleOpenLinkedTx(matchedAccountId: string, linkedTxId: string) {
-    router.push(
-      `/signer/bitcoin/account/${matchedAccountId}/transaction/${linkedTxId}`
-    )
   }
 
   async function handleShareInChat() {
@@ -474,9 +454,9 @@ export default function DevicesGroupChat() {
     keyFingerprintsByAccount,
     messagesById: new Map(messages.map((dm) => [dm.id, dm])),
     onAuthorPress: handleAuthorPress,
-    onGoToSignFlow: handleGoToSignFlowClick,
+    onGoToSignFlow: openMessageSignFlow,
     onLongPress: messageActions.openActions,
-    onOpenLinkedTx: handleOpenLinkedTx,
+    onOpenLinkedTx: openLinkedTransaction,
     onReplyPreviewPress: handleReplyPreviewPress,
     onRetry: handleRetry,
     onToggleVisibility: handleToggleVisibility,

@@ -273,6 +273,20 @@ function useNostrCalendarPublish({
     }
   })
 
+  /**
+   * Memberships come from the cache at submit time, not from the calendar
+   * the screen rendered: one accepted meanwhile must not be dropped.
+   */
+  function getCurrentEventCoordinates(calendar: NostrCalendar | undefined) {
+    if (!calendar) {
+      return []
+    }
+    const current = getData().calendars.find(
+      (item) => item.coordinate === calendar.coordinate
+    )
+    return (current ?? calendar).eventCoordinates
+  }
+
   const saveCalendar = useMutation({
     mutationFn: (input: CalendarInput) =>
       publishAll([
@@ -280,7 +294,7 @@ function useNostrCalendarPublish({
           buildCalendarTemplate({
             dTag: input.calendar?.dTag ?? input.dTag,
             description: input.description,
-            eventCoordinates: input.calendar?.eventCoordinates ?? [],
+            eventCoordinates: getCurrentEventCoordinates(input.calendar),
             title: input.title
           })
         )
@@ -301,7 +315,16 @@ function useNostrCalendarPublish({
       event: NostrCalendarEvent
     }) =>
       publishAll([
-        templateOrThrow(toggleCalendarEvent(calendar, event.coordinate, true))
+        templateOrThrow(
+          toggleCalendarEvent(
+            {
+              ...calendar,
+              eventCoordinates: getCurrentEventCoordinates(calendar)
+            },
+            event.coordinate,
+            true
+          )
+        )
       ]),
     onError: handleError,
     onSuccess: async (published) => {

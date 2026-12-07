@@ -140,5 +140,4 @@ const styles = StyleSheet.create({
 })
 
 export { SSPriceDatePickerContent }
-export type { SSPriceDatePickerContentProps }
 export default SSPriceDateSheet

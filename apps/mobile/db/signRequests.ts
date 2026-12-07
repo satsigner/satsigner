@@ -223,29 +223,9 @@ function pruneSignRequests(identityNpub: string, olderThanSeconds: number) {
   )
 }
 
-function deleteSignRequestsForSession(
-  identityNpub: string,
-  peerPubkey: string,
-  sessionId: string
-) {
-  getDb().execute(
-    `DELETE FROM nostr_sign_requests
-      WHERE identity_npub = ? AND peer_pubkey = ? AND session_id = ?`,
-    [identityNpub, peerPubkey, sessionId]
-  )
-}
-
-function deleteSignRequestsForIdentity(identityNpub: string) {
-  getDb().execute('DELETE FROM nostr_sign_requests WHERE identity_npub = ?', [
-    identityNpub
-  ])
-}
-
 export {
   countPendingSignRequests,
   decideSignRequestBatch,
-  deleteSignRequestsForIdentity,
-  deleteSignRequestsForSession,
   expireSignRequests,
   insertSignRequests,
   listSignRequestBatch,

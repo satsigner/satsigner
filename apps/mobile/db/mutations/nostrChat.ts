@@ -140,7 +140,10 @@ function setChatSessionArchived(session: ChatSessionKey, archived: boolean) {
   )
 }
 
-/** Drops the session's messages and their reactions, then the session row. */
+/**
+ * Drops the session's messages and their reactions, then the session row.
+ * NIP-04 messages share the default session id, so they are left alone.
+ */
 function deleteChatSession(session: ChatSessionKey) {
   const params = sessionKeyParams(session)
   runTransaction((tx) => {
@@ -149,12 +152,14 @@ function deleteChatSession(session: ChatSessionKey) {
         WHERE identity_npub = ? AND message_id IN (
           SELECT id FROM nostr_chat_messages
            WHERE identity_npub = ? AND peer_pubkey = ? AND session_id = ?
+             AND protocol = 'nip17'
         )`,
       [session.identityNpub, ...params]
     )
     tx.execute(
       `DELETE FROM nostr_chat_messages
-        WHERE identity_npub = ? AND peer_pubkey = ? AND session_id = ?`,
+        WHERE identity_npub = ? AND peer_pubkey = ? AND session_id = ?
+          AND protocol = 'nip17'`,
       params
     )
     tx.execute(
@@ -163,12 +168,12 @@ function deleteChatSession(session: ChatSessionKey) {
       params
     )
     tx.execute(
-      `DELETE FROM nostr_sign_requests
+      `DELETE FROM nostr_chat_session_states
         WHERE identity_npub = ? AND peer_pubkey = ? AND session_id = ?`,
       params
     )
     tx.execute(
-      `DELETE FROM nostr_chat_session_states
+      `DELETE FROM nostr_sign_requests
         WHERE identity_npub = ? AND peer_pubkey = ? AND session_id = ?`,
       params
     )
@@ -271,13 +276,13 @@ function deleteChatMessagesForIdentity(identityNpub: string) {
   getDb().execute('DELETE FROM nostr_chat_sessions WHERE identity_npub = ?', [
     identityNpub
   ])
-  getDb().execute('DELETE FROM nostr_sign_requests WHERE identity_npub = ?', [
-    identityNpub
-  ])
   getDb().execute(
     'DELETE FROM nostr_chat_session_states WHERE identity_npub = ?',
     [identityNpub]
   )
+  getDb().execute('DELETE FROM nostr_sign_requests WHERE identity_npub = ?', [
+    identityNpub
+  ])
   clearNostrProcessedEvents(chatProcessedScope(identityNpub))
   clearMessageState(chatProcessedScope(identityNpub))
 }

@@ -5,7 +5,6 @@ import SSDesignSection from '@/components/SSDesignSection'
 import SSNostrCalendarEventDetail from '@/components/SSNostrCalendarEventDetail'
 import SSNostrCalendarEventForm from '@/components/SSNostrCalendarEventForm'
 import SSNostrCalendarEventRow from '@/components/SSNostrCalendarEventRow'
-import type { CalendarRequest } from '@/components/SSNostrCalendarList'
 import SSNostrCalendarList from '@/components/SSNostrCalendarList'
 import SSNostrCalendarRsvp from '@/components/SSNostrCalendarRsvp'
 import SSNostrCalendarView from '@/components/SSNostrCalendarView'
@@ -25,7 +24,8 @@ import { safeNpubEncode } from '@/utils/nostr'
 import {
   draftFromCalendarEvent,
   formatCalendarEventTime,
-  formatCalendarEventWhen
+  formatCalendarEventWhen,
+  getCalendarRequests
 } from '@/utils/nostrCalendar'
 
 const tn = _tn('settings.developer.designSystem.features')
@@ -59,17 +59,7 @@ function NostrCalendarPreview({ setIndex }: SetPreviewProps) {
     setDraft((current) => ({ ...current, ...changes }))
   }
 
-  const requests: CalendarRequest[] = data.requests.flatMap((event) =>
-    data.calendars
-      .filter((calendar) =>
-        event.calendarCoordinates.includes(calendar.coordinate)
-      )
-      .map((calendar) => ({
-        calendar,
-        event,
-        whenLabel: formatCalendarEventWhen(event, PREVIEW_TIMEZONE).start
-      }))
-  )
+  const requests = getCalendarRequests(data, PREVIEW_TIMEZONE)
   const [firstEvent] = data.events
   const [firstInvite] = data.invites
 
@@ -89,6 +79,7 @@ function NostrCalendarPreview({ setIndex }: SetPreviewProps) {
             mode={view.mode}
             monthTitle={view.monthTitle}
             selectedKey={view.selectedKey}
+            showToday={view.showToday}
             todayKey={view.todayKey}
             onChangeFilter={view.setCalendarFilter}
             onChangeMode={view.setMode}
@@ -139,7 +130,7 @@ function NostrCalendarPreview({ setIndex }: SetPreviewProps) {
         <SSSeparator />
         <SSDesignSection title={tn('nostrCalendarDetail')}>
           <SSNostrCalendarEventDetail
-            calendarTitles={data.calendars.map((calendar) => calendar.title)}
+            calendars={data.calendars}
             event={detail}
             organizerLabel={labelOf(detail.pubkey)}
             participants={detail.participants.map((participant) => ({
@@ -162,6 +153,7 @@ function NostrCalendarPreview({ setIndex }: SetPreviewProps) {
             sending={false}
             status={status}
             summary={summary}
+            summaryStatus="success"
             onChangeFreeBusy={setFreeBusy}
             onChangeNote={setNote}
             onChangeStatus={setStatus}
@@ -172,6 +164,7 @@ function NostrCalendarPreview({ setIndex }: SetPreviewProps) {
             note=""
             sending={false}
             summary={summary}
+            summaryStatus="success"
             onChangeFreeBusy={NOOP}
             onChangeNote={NOOP}
             onChangeStatus={NOOP}

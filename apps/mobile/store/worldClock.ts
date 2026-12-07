@@ -4,7 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import { mmkvStorage } from '@/storage/mmkv'
 import {
   addLocation,
-  getDefaultSelection,
+  getEffectiveSelection,
   removeLocation,
   setHome
 } from '@/utils/worldClock'
@@ -16,25 +16,23 @@ type WorldClockAction = {
   setHome: (id: string, deviceTimeZone: string) => void
 }
 
-// An empty list means the user never edited it, so the defaults follow the
-// device's zone until the first change.
-function current(state: WorldClockSelection, deviceTimeZone: string) {
-  return state.locationIds.length > 0
-    ? state
-    : getDefaultSelection(deviceTimeZone)
-}
-
 const useWorldClockStore = create<WorldClockSelection & WorldClockAction>()(
   persist(
     (set) => ({
       addLocation: (id, deviceTimeZone) =>
-        set((state) => addLocation(current(state, deviceTimeZone), id)),
+        set((state) =>
+          addLocation(getEffectiveSelection(state, deviceTimeZone), id)
+        ),
       homeId: '',
       locationIds: [],
       removeLocation: (id, deviceTimeZone) =>
-        set((state) => removeLocation(current(state, deviceTimeZone), id)),
+        set((state) =>
+          removeLocation(getEffectiveSelection(state, deviceTimeZone), id)
+        ),
       setHome: (id, deviceTimeZone) =>
-        set((state) => setHome(current(state, deviceTimeZone), id))
+        set((state) =>
+          setHome(getEffectiveSelection(state, deviceTimeZone), id)
+        )
     }),
     {
       name: 'world-clock-store',

@@ -6,7 +6,10 @@ jest.mock<typeof import('nostr-tools')>('nostr-tools', () =>
 import { nip19 } from 'nostr-tools'
 
 import { MS_PER_SECOND } from '@/constants/time'
-import type { NostrCalendarEventDraft } from '@/types/models/NostrCalendar'
+import type {
+  NostrCalendarEventDraft,
+  NostrCalendarRsvp
+} from '@/types/models/NostrCalendar'
 import {
   applyPublishedCalendarEvent,
   buildCalendarData,
@@ -20,8 +23,13 @@ import {
   draftFromCalendarEvent,
   emptyCalendarEventDraft,
   findCalendarEvent,
+  findOwnRsvp,
+  formatCalendarEventDays,
   formatDateKeyLabel,
+  formatDayTitle,
   formatTimeKey,
+  getCalendarRequests,
+  getDeletionFilters,
   getEventDayKeys,
   getPickerMonth,
   getReferencedEventFilters,
@@ -35,6 +43,7 @@ import {
   parseTimeKey,
   shiftMonth,
   summarizeRsvps,
+  toggleCalendarEvent,
   zonedTimeToUnix
 } from '@/utils/nostrCalendar'
 
@@ -158,6 +167,29 @@ describe('parseCalendarEvent', () => {
     })
   })
 
+  it('keeps each repeated location, link, hashtag and participant once', () => {
+    const event = parseCalendarEvent(
+      raw(31_922, [
+        ['d', 'dup'],
+        ['start', '2026-11-20'],
+        ['location', 'Riga'],
+        ['location', 'Riga'],
+        ['r', 'https://example.com'],
+        ['r', 'https://example.com'],
+        ['t', 'travel'],
+        ['t', 'travel'],
+        ['p', ALICE, '', 'host'],
+        ['p', ALICE.toUpperCase()]
+      ])
+    )
+    expect(event).toMatchObject({
+      hashtags: ['travel'],
+      locations: ['Riga'],
+      participants: [{ pubkey: ALICE, role: 'host' }],
+      references: ['https://example.com']
+    })
+  })
+
   it('drops an end that is not after the start', () => {
     const event = parseCalendarEvent(
       raw(31_923, [
@@ -166,6 +198,7 @@ describe('parseCalendarEvent', () => {
         ['end', '50']
       ])
     )
+    expect(event?.start).toBe(100)
     expect(event?.end).toBeUndefined()
   })
 
@@ -357,13 +390,27 @@ describe('calendar references', () => {
     ['a', `31923:${ME}:mine`]
   ])
 
-  it('groups events by others that own calendars list, by author and kind', () => {
-    expect(getReferencedEventFilters([listing], ME, [])).toStrictEqual([
-      [
-        { dTag: 'one', kind: 31_923, pubkey: ALICE },
-        { dTag: 'two', kind: 31_923, pubkey: ALICE }
-      ],
-      [{ dTag: 'three', kind: 31_922, pubkey: ALICE }]
+  it('asks for events by others that own calendars list, by kind', () => {
+    expect(getReferencedEventFilters([listing], ME, [], 200)).toStrictEqual([
+      { '#d': ['one', 'two'], authors: [ALICE], kinds: [31_923] },
+      { '#d': ['three'], authors: [ALICE], kinds: [31_922] }
+    ])
+  })
+
+  it('batches every listed author and d tag instead of dropping any', () => {
+    const BOB = 'b'.repeat(64)
+    const CAROL = 'c'.repeat(64)
+    const crowded = raw(31_924, [
+      ['d', 'crowded'],
+      ['a', `31923:${ALICE}:one`],
+      ['a', `31923:${BOB}:two`],
+      ['a', `31923:${CAROL}:three`]
+    ])
+    expect(getReferencedEventFilters([crowded], ME, [], 2)).toStrictEqual([
+      { '#d': ['one', 'two'], authors: [ALICE, BOB], kinds: [31_923] },
+      { '#d': ['three'], authors: [ALICE, BOB], kinds: [31_923] },
+      { '#d': ['one', 'two'], authors: [CAROL], kinds: [31_923] },
+      { '#d': ['three'], authors: [CAROL], kinds: [31_923] }
     ])
   })
 
@@ -373,9 +420,9 @@ describe('calendar references', () => {
       pubkey: ME,
       tags: [['a', `31924:${ME}:work`]]
     }
-    expect(getReferencedEventFilters([listing], ME, [deletion])).toStrictEqual(
-      []
-    )
+    expect(
+      getReferencedEventFilters([listing], ME, [deletion], 200)
+    ).toStrictEqual([])
   })
 
   it('finds an event under its other kind after switching all-day', () => {
@@ -393,6 +440,132 @@ describe('calendar references', () => {
     })
     expect(findCalendarEvent(data, `31922:${ME}:evt`)?.title).toBe('Timed now')
     expect(findCalendarEvent(data, `31922:${ME}:other`)).toBeUndefined()
+  })
+
+  it("never swaps in another author's event of the other kind", () => {
+    const data = buildCalendarData({
+      deletions: [],
+      foreign: [
+        raw(
+          31_923,
+          [
+            ['d', 'weekly'],
+            ['title', 'Weekly call'],
+            ['start', '1800000000'],
+            ['p', ME]
+          ],
+          { pubkey: ALICE }
+        )
+      ],
+      own: [],
+      ownPubkey: ME
+    })
+    expect(findCalendarEvent(data, `31922:${ALICE}:weekly`)).toBeUndefined()
+    expect(findCalendarEvent(data, `31923:${ALICE}:weekly`)?.title).toBe(
+      'Weekly call'
+    )
+  })
+})
+
+describe('getCalendarRequests', () => {
+  it('lists each own calendar a request asks to join and does not list it yet', () => {
+    const data = buildCalendarData({
+      deletions: [],
+      foreign: [
+        raw(
+          31_922,
+          [
+            ['d', 'hack'],
+            ['title', 'Hack day'],
+            ['start', '2026-11-20'],
+            ['a', `31924:${ME}:work`],
+            ['a', `31924:${ME}:home`]
+          ],
+          { pubkey: ALICE }
+        )
+      ],
+      own: [
+        raw(31_924, [
+          ['d', 'work'],
+          ['title', 'Work']
+        ]),
+        raw(
+          31_924,
+          [
+            ['d', 'home'],
+            ['title', 'Home'],
+            ['a', `31922:${ALICE}:hack`]
+          ],
+          { id: 'b'.repeat(64) }
+        )
+      ],
+      ownPubkey: ME
+    })
+    const requests = getCalendarRequests(data, 'UTC')
+    expect(requests.map((request) => request.calendar.dTag)).toStrictEqual([
+      'work'
+    ])
+    expect(requests[0].whenLabel).toBe(formatDayTitle('2026-11-20'))
+  })
+})
+
+describe('formatCalendarEventDays', () => {
+  const NOV_20 = Date.UTC(2026, 10, 20) / MS_PER_SECOND
+
+  it('names one day without times', () => {
+    expect(
+      formatCalendarEventDays(
+        { allDay: false, end: NOV_20 + 11 * 3600, start: NOV_20 + 10 * 3600 },
+        'UTC'
+      )
+    ).toBe(formatDayTitle('2026-11-20'))
+  })
+
+  it('names the first and last day, with an exclusive end', () => {
+    expect(
+      formatCalendarEventDays(
+        { allDay: true, end: NOV_20 + 3 * DAY, start: NOV_20 },
+        'UTC'
+      )
+    ).toBe(`${formatDayTitle('2026-11-20')} → ${formatDayTitle('2026-11-22')}`)
+    expect(
+      formatCalendarEventDays(
+        { allDay: true, end: NOV_20 + DAY, start: NOV_20 },
+        'UTC'
+      )
+    ).toBe(formatDayTitle('2026-11-20'))
+  })
+})
+
+describe('getDeletionFilters', () => {
+  it('asks for deletions by coordinate and id, by the authors only', () => {
+    const event = raw(31_923, [['d', 'evt']], { id: 'e'.repeat(64) })
+    expect(getDeletionFilters([event], 200)).toStrictEqual([
+      { '#a': [`31923:${ME}:evt`], authors: [ME] },
+      { '#e': ['e'.repeat(64)], authors: [ME] }
+    ])
+  })
+
+  it('splits long lists into batches instead of dropping targets', () => {
+    const events = ['one', 'two', 'three'].map((dTag, index) =>
+      raw(31_925, [['d', dTag]], {
+        id: String(index).repeat(64),
+        pubkey: index === 2 ? ALICE : ME
+      })
+    )
+    expect(getDeletionFilters(events, 2)).toStrictEqual([
+      {
+        '#a': [`31925:${ME}:one`, `31925:${ME}:two`],
+        authors: [ME, ALICE]
+      },
+      { '#a': [`31925:${ALICE}:three`], authors: [ME, ALICE] },
+      { '#e': ['0'.repeat(64), '1'.repeat(64)], authors: [ME, ALICE] },
+      { '#e': ['2'.repeat(64)], authors: [ME, ALICE] }
+    ])
+  })
+
+  it('needs no lookup without events', () => {
+    expect(getDeletionFilters([], 200)).toStrictEqual([])
   })
 })
 
@@ -412,6 +585,20 @@ describe('summarizeRsvps', () => {
         { ...base, createdAt: 1, pubkey: ALICE, status: 'declined' }
       ])
     ).toStrictEqual({ accepted: 1, declined: 1, tentative: 0 })
+  })
+
+  it('breaks a timestamp tie by the lowest id, like findOwnRsvp', () => {
+    const base = { coordinate: 'c', dTag: 'd', eventCoordinate: 'e', note: '' }
+    const rsvps = [
+      { ...base, createdAt: 5, id: 'b', pubkey: ME, status: 'declined' },
+      { ...base, createdAt: 5, id: 'a', pubkey: ME, status: 'accepted' }
+    ] satisfies NostrCalendarRsvp[]
+    expect(summarizeRsvps(rsvps)).toStrictEqual({
+      accepted: 1,
+      declined: 0,
+      tentative: 0
+    })
+    expect(findOwnRsvp(rsvps, 'e', ME)?.status).toBe('accepted')
   })
 })
 
@@ -527,6 +714,59 @@ describe('buildCalendarEventTemplate', () => {
     )
   })
 
+  it('keeps relay hints and roles of participants still listed', () => {
+    const BOB = 'b'.repeat(64)
+    const event = parseCalendarEvent(
+      raw(31_922, [
+        ['d', 'party'],
+        ['title', 'Party'],
+        ['start', '2026-11-20'],
+        ['p', ALICE, 'wss://relay.example', 'host'],
+        ['p', BOB, '', 'guest']
+      ])
+    )
+    if (!event) {
+      throw new Error('not parsed')
+    }
+    const edited = draftFromCalendarEvent(event, 'UTC')
+    const result = buildCalendarEventTemplate({
+      ...edited,
+      participants: `${edited.participants}\n${ME}`
+    })
+    expect(
+      result.ok && result.template.tags.filter(([name]) => name === 'p')
+    ).toStrictEqual([
+      ['p', ALICE, 'wss://relay.example', 'host'],
+      ['p', BOB, '', 'guest'],
+      ['p', ME]
+    ])
+  })
+
+  it('keeps calendars that list the event picked when editing', () => {
+    const event = parseCalendarEvent(
+      raw(31_922, [
+        ['d', 'trip'],
+        ['title', 'Trip'],
+        ['start', '2026-11-20'],
+        ['a', `31924:${ME}:home`]
+      ])
+    )
+    const listing = parseCalendar(
+      raw(31_924, [
+        ['d', 'work'],
+        ['a', `31922:${ME}:trip`]
+      ])
+    )
+    const unrelated = parseCalendar(raw(31_924, [['d', 'misc']]))
+    if (!event || !listing || !unrelated) {
+      throw new Error('not parsed')
+    }
+    expect(
+      draftFromCalendarEvent(event, 'UTC', [listing, unrelated])
+        .calendarCoordinates
+    ).toStrictEqual([`31924:${ME}:home`, `31924:${ME}:work`])
+  })
+
   it('normalises participants, hashtags and links', () => {
     const result = buildCalendarEventTemplate(
       draft({
@@ -555,6 +795,10 @@ describe('buildCalendarEventTemplate', () => {
     [{ endDate: '2026-11-19' }, 'endBeforeStart'],
     [{ allDay: false, startTime: '25:00' }, 'invalidStartTime'],
     [{ allDay: false, endTime: '08:00', startTime: '09:00' }, 'endBeforeStart'],
+    [
+      { allDay: false, endDate: '2026-11-21', startTime: '09:00' },
+      'endTimeRequired'
+    ],
     [{ participants: 'npub1nope' }, 'invalidParticipant'],
     [{ image: UNSAFE_URL }, 'invalidImage'],
     [{ references: 'file:///etc/passwd' }, 'invalidLink']
@@ -654,6 +898,18 @@ describe('other templates', () => {
     expect(result.ok && result.template.tags).toStrictEqual([
       ['d', 'work'],
       ['title', 'Work'],
+      ['a', event.coordinate]
+    ])
+  })
+
+  it('updates the events of a calendar another client left untitled', () => {
+    const untitled = parseCalendar(raw(31_924, [['d', 'misc']]))
+    expect(untitled).not.toBeNull()
+    const result = untitled
+      ? toggleCalendarEvent(untitled, event.coordinate, true)
+      : undefined
+    expect(result?.ok && result.template.tags).toStrictEqual([
+      ['d', 'misc'],
       ['a', event.coordinate]
     ])
   })

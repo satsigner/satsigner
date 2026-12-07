@@ -10,7 +10,10 @@ import { t } from '@/locales'
 import { useNostrStore } from '@/store/nostr'
 import { identityChatKey, useNostrChatReplyStore } from '@/store/nostrChatReply'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
-import type { NostrChatThreadItem } from '@/types/models/Nostr'
+import type {
+  NostrChatAgentReply,
+  NostrChatThreadItem
+} from '@/types/models/Nostr'
 import { formatNpub } from '@/utils/format'
 import { safeNpubEncode } from '@/utils/nostr'
 import {
@@ -43,9 +46,7 @@ type AuthorLabelResolver = (authorNpub: string) => string
 type ChatMessageViewOptions = {
   canSign: boolean
   labelFor: AuthorLabelResolver
-  toAgentRows: (
-    agent: NonNullable<NostrChatThreadItem['agent']>
-  ) => AgentDetailRow[]
+  toAgentRows: (agent: NostrChatAgentReply) => AgentDetailRow[]
 }
 
 function buildChatMessageView(
@@ -131,7 +132,7 @@ export function useNostrChatMessageDetail(
   }
 
   const nsec = identity?.nsec
-  function toAgentRows(agent: NonNullable<NostrChatThreadItem['agent']>) {
+  function toAgentRows(agent: NostrChatAgentReply) {
     return buildAgentReplyRows(agent, display)
   }
 

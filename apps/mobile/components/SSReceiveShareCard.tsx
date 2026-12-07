@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native'
 import type { ViewInstance } from 'react-native'
 
 import SSQRCode from '@/components/SSQRCode'
+import type { QRErrorCorrectionLevel } from '@/components/SSQRCode'
 import SSText from '@/components/SSText'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
@@ -18,7 +19,7 @@ const OFFSCREEN_OFFSET = -10_000
 
 type SSReceiveShareCardProps = {
   details: ReceiveShareDetails
-  ecl: 'H' | 'Q' | 'M' | 'L'
+  ecl: QRErrorCorrectionLevel
   viewRef: RefObject<ViewInstance | null>
 }
 
@@ -77,7 +78,7 @@ function SSReceiveShareCard({
           ) : null}
           {details.payjoin ? (
             <DetailRow
-              title={t('receive.payjoin.enable')}
+              title={t('receive.share.payjoin')}
               value={t('receive.share.payjoinEnabled')}
             />
           ) : null}

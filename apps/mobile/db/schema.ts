@@ -379,11 +379,17 @@ CREATE INDEX IF NOT EXISTS idx_ncr_message
   ON nostr_chat_reactions(identity_npub, message_id)
 `
 
+const SCHEMA_V14 = `
+ALTER TABLE accounts ADD COLUMN last_full_check_at TEXT;
+UPDATE accounts SET last_full_check_at = last_synced_at
+  WHERE last_full_check_at IS NULL AND last_synced_at IS NOT NULL
+`
+
 // Parallel NIP-17 sessions with one peer. '' is the default session, so every
 // existing row keeps its thread. The sessions table keeps the title and
 // archive flag, and lets a session exist before its first message. A title
 // the user set or cleared is locked, so a peer's late subject can't change it.
-const SCHEMA_V14 = `
+const SCHEMA_V15 = `
 ALTER TABLE nostr_chat_messages ADD COLUMN session_id TEXT NOT NULL DEFAULT '';
 
 CREATE INDEX IF NOT EXISTS idx_ncm_session_thread
@@ -404,7 +410,7 @@ CREATE TABLE IF NOT EXISTS nostr_chat_sessions (
 // NIP-46 requests a peer sent in a chat session, to be signed later. One
 // chat message is one batch. `result` keeps the signed answer so a resend
 // after a failed publish never signs again; nothing secret is stored.
-const SCHEMA_V15 = `
+const SCHEMA_V16 = `
 CREATE TABLE IF NOT EXISTS nostr_sign_requests (
   identity_npub TEXT NOT NULL,
   peer_pubkey TEXT NOT NULL,
@@ -425,12 +431,6 @@ CREATE TABLE IF NOT EXISTS nostr_sign_requests (
 
 CREATE INDEX IF NOT EXISTS idx_nsr_session
   ON nostr_sign_requests(identity_npub, peer_pubkey, session_id, status)
-`
-
-const SCHEMA_V16 = `
-ALTER TABLE accounts ADD COLUMN last_full_check_at TEXT;
-UPDATE accounts SET last_full_check_at = last_synced_at
-  WHERE last_full_check_at IS NULL AND last_synced_at IS NOT NULL
 `
 
 // What an agent peer reports. Each reply may carry its cost and model (JSON

@@ -7,7 +7,10 @@ import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
-import type { NostrCalendarEvent } from '@/types/models/NostrCalendar'
+import type {
+  NostrCalendar,
+  NostrCalendarEvent
+} from '@/types/models/NostrCalendar'
 
 type ParticipantLabel = {
   label: string
@@ -16,7 +19,7 @@ type ParticipantLabel = {
 }
 
 type SSNostrCalendarEventDetailProps = {
-  calendarTitles: string[]
+  calendars: Pick<NostrCalendar, 'coordinate' | 'title'>[]
   event: NostrCalendarEvent
   organizerLabel: string
   participants: ParticipantLabel[]
@@ -86,7 +89,7 @@ function Participant({ participant, onOpen }: ParticipantProps) {
 }
 
 function SSNostrCalendarEventDetail({
-  calendarTitles,
+  calendars,
   event,
   organizerLabel,
   participants,
@@ -175,11 +178,14 @@ function SSNostrCalendarEventDetail({
           ))}
         </SSHStack>
       ) : null}
-      {calendarTitles.length > 0 ? (
+      {calendars.length > 0 ? (
         <Field label={t('nostrIdentity.calendar.calendars')}>
           <SSHStack gap="xs" style={styles.wrap}>
-            {calendarTitles.map((title) => (
-              <SSTagChip key={title} tag={title} />
+            {calendars.map((calendar) => (
+              <SSTagChip
+                key={calendar.coordinate}
+                tag={calendar.title || t('nostrIdentity.calendar.untitled')}
+              />
             ))}
           </SSHStack>
         </Field>

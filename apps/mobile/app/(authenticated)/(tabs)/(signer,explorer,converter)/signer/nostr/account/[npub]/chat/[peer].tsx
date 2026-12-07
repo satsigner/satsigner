@@ -121,6 +121,12 @@ export default function NostrChatThread() {
     protocol,
     sessionId
   })
+  const sessionState = useNostrChatSessionState({
+    identityNpub: identity?.npub,
+    peerPubkey,
+    protocol,
+    sessionId
+  })
   const signRequests = useNostrChatSignRequests(identity)
   const lendSigner = useNostrChatLendSigner({
     identity,
@@ -134,12 +140,6 @@ export default function NostrChatThread() {
     sessionId
   )
   const nowMs = useNow()
-  const sessionState = useNostrChatSessionState({
-    identityNpub: identity?.npub,
-    peerPubkey,
-    protocol,
-    sessionId
-  })
   const canReply = protocol === 'nip17'
   const reactions = useNostrChatReactions(identity, peerNpub)
   const canReact = canReply && reactions.canReact

@@ -8,6 +8,7 @@ import {
   NOSTR_NIP46_OFFER_SECRET_BYTES,
   NOSTR_NIP46_OFFER_TTL_MS
 } from '@/constants/nostr'
+import type { ChatSessionKey } from '@/db/mutations/nostrChat'
 import type {
   Nip46IncomingRequest,
   Nip46Session,
@@ -74,6 +75,22 @@ function isOpenBunkerOffer(session: Nip46Session): boolean {
   return session.clientPubkey === ''
 }
 
+function isLentFromChat(session: Nip46Session | undefined): boolean {
+  return session?.origin?.kind === 'chat'
+}
+
+function isLentInChatSession(
+  session: Nip46Session,
+  chat: ChatSessionKey
+): boolean {
+  return (
+    session.signerNpub === chat.identityNpub &&
+    session.origin?.kind === 'chat' &&
+    session.origin.peerPubkey === chat.peerPubkey &&
+    session.origin.sessionId === chat.sessionId
+  )
+}
+
 /** Compares without leaking, through timing, how much of the secret matched. */
 function secretsMatch(given: string, expected: string): boolean {
   if (given.length !== expected.length || expected.length === 0) {
@@ -117,6 +134,8 @@ export {
   buildBunkerUrl,
   claimsBunkerOffer,
   createBunkerOffer,
+  isLentFromChat,
+  isLentInChatSession,
   isOpenBunkerOffer,
   secretsMatch
 }

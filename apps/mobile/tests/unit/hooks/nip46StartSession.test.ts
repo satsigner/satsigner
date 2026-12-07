@@ -71,6 +71,29 @@ describe('startNip46Session', () => {
     expect(storedStatus()).toBe('disconnected')
   })
 
+  it('drops a bunker whose session was removed while it was connecting', async () => {
+    const signerSecretKey = generateSecretKey()
+    const session = useNip46Store
+      .getState()
+      .addSession(buildSession(signerSecretKey))
+    jest
+      .spyOn(Nip46BunkerService.prototype, 'connect')
+      .mockImplementation(() => {
+        useNip46Store.getState().removeSession(SESSION_ID)
+        return Promise.resolve()
+      })
+    const disconnect = jest
+      .spyOn(Nip46BunkerService.prototype, 'disconnect')
+      .mockReturnValue()
+    const subscribe = jest.spyOn(Nip46BunkerService.prototype, 'subscribe')
+
+    await startNip46Session(session, nip19.nsecEncode(signerSecretKey))
+
+    expect(disconnect).toHaveBeenCalledTimes(1)
+    expect(subscribe).not.toHaveBeenCalled()
+    expect(getNip46Runtime(SESSION_ID)).toBeNull()
+  })
+
   describe('bunker offers', () => {
     afterEach(() => {
       teardownAllNip46Sessions()

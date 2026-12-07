@@ -31,7 +31,6 @@ type SSChatComposerProps = {
   replyTo?: SSChatComposerReply
   onCancelReply?: () => void
   onAddPress?: () => void
-  addAccessibilityLabel?: string
 }
 
 function SSChatComposer({
@@ -45,8 +44,7 @@ function SSChatComposer({
   loading = false,
   replyTo,
   onCancelReply,
-  onAddPress,
-  addAccessibilityLabel
+  onAddPress
 }: SSChatComposerProps) {
   return (
     <SSVStack gap="xs" style={styles.container}>
@@ -74,9 +72,7 @@ function SSChatComposer({
       <SSHStack gap="sm" style={styles.inputRow}>
         {onAddPress ? (
           <Pressable
-            accessibilityLabel={
-              addAccessibilityLabel ?? t('nostrIdentity.chat.request.openMenu')
-            }
+            accessibilityLabel={t('nostrIdentity.chat.request.openMenu')}
             accessibilityRole="button"
             disabled={disabled}
             onPress={onAddPress}

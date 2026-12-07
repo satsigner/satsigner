@@ -1,6 +1,7 @@
 import { useShallow } from 'zustand/react/shallow'
 
 import { SATS_PER_BITCOIN } from '@/constants/btc'
+import { CONVERTER_QUICK_PRESETS } from '@/constants/dashboard'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useChainTip } from '@/hooks/useChainTip'
 import { useEnergyStore } from '@/store/energy'
@@ -10,13 +11,6 @@ import type { ConverterDashboardData } from '@/types/ui/dashboard'
 import { nextHalvingHeight } from '@/utils/bitcoin/consensus'
 import { estimateDateForHeight } from '@/utils/bitcoinTime'
 import { computeHalvingSnapshot } from '@/utils/dashboardData'
-
-const QUICK_PRESETS = [
-  { label: '10k sats', sats: 10_000 },
-  { label: '100k sats', sats: 100_000 },
-  { label: '1M sats', sats: 1_000_000 },
-  { label: '0.1 BTC', sats: 10_000_000 }
-]
 
 export function useConverterDashboardData(): ConverterDashboardData {
   const [btcPrice, fiatCurrency] = usePriceStore(
@@ -58,7 +52,7 @@ export function useConverterDashboardData(): ConverterDashboardData {
     fiatCurrency,
     halvingRemainingBlocks: halving.remainingBlocks,
     nextHalvingTimestampSec,
-    quickPresets: QUICK_PRESETS,
+    quickPresets: CONVERTER_QUICK_PRESETS,
     satsPerFiatUnit
   }
 }

@@ -6,6 +6,7 @@ import {
   NostrChatSessionStateSchema
 } from '@/types/models/Nostr'
 import type {
+  NostrChatAgentReply,
   NostrChatConversation,
   NostrChatMessage,
   NostrChatProtocol,
@@ -114,6 +115,15 @@ function rowToChatMessage(row: ChatMessageRow): NostrChatMessage {
   }
 }
 
+function agentFields(row: ChatMessageRow): NostrChatAgentReply {
+  const agentCost = parseStoredJson(row.agent_cost, NostrChatAgentCostSchema)
+  const agentModel = parseStoredJson(row.agent_model, NostrChatAgentModelSchema)
+  return {
+    ...(agentCost ? { agentCost } : {}),
+    ...(agentModel ? { agentModel } : {})
+  }
+}
+
 // Whether the session (alias m) waits for the user's signature.
 const HAS_SIGN_REQUESTS_SQL = `EXISTS (
   SELECT 1 FROM nostr_sign_requests r
@@ -122,17 +132,6 @@ const HAS_SIGN_REQUESTS_SQL = `EXISTS (
      AND r.session_id = m.session_id
      AND r.status = 'pending'
 )`
-
-function agentFields(
-  row: ChatMessageRow
-): Pick<NostrChatMessage, 'agentCost' | 'agentModel'> {
-  const agentCost = parseStoredJson(row.agent_cost, NostrChatAgentCostSchema)
-  const agentModel = parseStoredJson(row.agent_model, NostrChatAgentModelSchema)
-  return {
-    ...(agentCost ? { agentCost } : {}),
-    ...(agentModel ? { agentModel } : {})
-  }
-}
 
 // SQLite fills bare columns (content) from the row that produced MAX(), so
 // one grouped query yields each conversation's latest preview.
@@ -158,8 +157,8 @@ const MESSAGE_CONVERSATIONS_SQL = `
 // A named session with no message yet, so it can be reopened from the list.
 const EMPTY_SESSIONS_SQL = `
   SELECT s.peer_pubkey, s.session_id, s.title, '' AS last_message_preview,
-         NULL AS last_message_direction, s.created_at AS last_message_at, 0 AS unread_count,
-         0 AS has_sign_requests
+         NULL AS last_message_direction, s.created_at AS last_message_at,
+         0 AS unread_count, 0 AS has_sign_requests
     FROM nostr_chat_sessions s
    WHERE s.identity_npub = ? AND s.archived = 0 AND s.session_id != ''
      AND NOT EXISTS (
