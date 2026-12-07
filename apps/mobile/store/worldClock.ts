@@ -30,7 +30,9 @@ const useWorldClockStore = create<WorldClockSelection & WorldClockAction>()(
           removeLocation(getEffectiveSelection(state, deviceTimeZone), id)
         ),
       setHome: (id, deviceTimeZone) =>
-        set((state) => setHome(getEffectiveSelection(state, deviceTimeZone), id))
+        set((state) =>
+          setHome(getEffectiveSelection(state, deviceTimeZone), id)
+        )
     }),
     {
       name: 'world-clock-store',
