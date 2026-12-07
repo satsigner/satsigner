@@ -19,7 +19,7 @@ import { t } from '@/locales'
 import { useArkStore } from '@/store/ark'
 import { usePriceStore } from '@/store/price'
 import { useZapFlowStore } from '@/store/zapFlow'
-import { Colors, Typography } from '@/styles'
+import { Colors, Sizes, Typography } from '@/styles'
 import type { ArkFeeEstimate } from '@/types/models/Ark'
 import { truncateArkCounterparty } from '@/utils/arkMovement'
 import { getBolt11Network } from '@/utils/bolt11Network'
@@ -274,8 +274,8 @@ export const styles = StyleSheet.create({
   destinationBox: {
     backgroundColor: Colors.gray[900],
     borderColor: Colors.gray[800],
-    borderRadius: 8,
-    borderWidth: 1,
+    borderRadius: Sizes.panel.borderRadius,
+    borderWidth: Sizes.panel.borderWidth,
     padding: 12
   },
   monospace: {

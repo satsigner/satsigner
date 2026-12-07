@@ -1,4 +1,3 @@
-import { FULL_ADDRESS_CHECK_AFTER_MS } from '@/constants/sync'
 import type { Account } from '@/types/models/Account'
 import type { Address } from '@/types/models/Address'
 import type { Transaction } from '@/types/models/Transaction'
@@ -11,6 +10,7 @@ import {
 
 const STOP_GAP = 3
 const NOW_MS = Date.UTC(2026, 10, 24)
+const MONTHS_AGO = new Date(Date.UTC(2026, 7, 1))
 
 function makeAddress(
   keychain: 'external' | 'internal',
@@ -183,54 +183,32 @@ describe('hasActivityChanged', () => {
 describe('canQuickCheck', () => {
   const synced = {
     addresses: makeAccount().addresses,
-    lastFullCheckAt: new Date(NOW_MS - 60_000),
     lastSyncedAt: new Date(NOW_MS - 60_000),
     syncStatus: 'synced' as const
   }
 
-  it('allows a quick check soon after a full check', () => {
-    expect(canQuickCheck({ account: synced, nowMs: NOW_MS })).toBe(true)
+  it('allows a quick check once the account has synced', () => {
+    expect(canQuickCheck({ account: synced })).toBe(true)
   })
 
-  it('needs a full check first', () => {
+  it('keeps using quick checks long after the last sync', () => {
     expect(
-      canQuickCheck({
-        account: { ...synced, lastFullCheckAt: undefined },
-        nowMs: NOW_MS
-      })
-    ).toBe(false)
+      canQuickCheck({ account: { ...synced, lastSyncedAt: MONTHS_AGO } })
+    ).toBe(true)
   })
 
-  it('checks every address again once the full check is old', () => {
+  it('needs a prior sync first', () => {
     expect(
-      canQuickCheck({
-        account: {
-          ...synced,
-          lastFullCheckAt: new Date(NOW_MS - FULL_ADDRESS_CHECK_AFTER_MS)
-        },
-        nowMs: NOW_MS
-      })
+      canQuickCheck({ account: { ...synced, lastSyncedAt: undefined } })
     ).toBe(false)
   })
 
   it('does not quick check an unsynced account or one without addresses', () => {
     expect(
       canQuickCheck({
-        account: { ...synced, syncStatus: 'unsynced' },
-        nowMs: NOW_MS
+        account: { ...synced, syncStatus: 'unsynced' }
       })
     ).toBe(false)
-    expect(
-      canQuickCheck({ account: { ...synced, addresses: [] }, nowMs: NOW_MS })
-    ).toBe(false)
-  })
-
-  it('does not trust a full check dated in the future', () => {
-    expect(
-      canQuickCheck({
-        account: { ...synced, lastFullCheckAt: new Date(NOW_MS + 60_000) },
-        nowMs: NOW_MS
-      })
-    ).toBe(false)
+    expect(canQuickCheck({ account: { ...synced, addresses: [] } })).toBe(false)
   })
 })

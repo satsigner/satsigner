@@ -380,7 +380,9 @@ CREATE INDEX IF NOT EXISTS idx_ncr_message
 `
 
 const SCHEMA_V14 = `
-ALTER TABLE accounts ADD COLUMN last_full_check_at TEXT
+ALTER TABLE accounts ADD COLUMN last_full_check_at TEXT;
+UPDATE accounts SET last_full_check_at = last_synced_at
+  WHERE last_full_check_at IS NULL AND last_synced_at IS NOT NULL
 `
 
 // Parallel NIP-17 sessions with one peer. '' is the default session, so every
@@ -405,6 +407,65 @@ CREATE TABLE IF NOT EXISTS nostr_chat_sessions (
 )
 `
 
+// NIP-46 requests a peer sent in a chat session, to be signed later. One
+// chat message is one batch. `result` keeps the signed answer so a resend
+// after a failed publish never signs again; nothing secret is stored.
+const SCHEMA_V16 = `
+CREATE TABLE IF NOT EXISTS nostr_sign_requests (
+  identity_npub TEXT NOT NULL,
+  peer_pubkey TEXT NOT NULL,
+  session_id TEXT NOT NULL,
+  message_id TEXT NOT NULL,
+  request_id TEXT NOT NULL,
+  method TEXT NOT NULL,
+  params TEXT NOT NULL,
+  label TEXT,
+  status TEXT NOT NULL,
+  result TEXT,
+  error TEXT,
+  answered INTEGER NOT NULL DEFAULT 0,
+  requested_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  PRIMARY KEY (identity_npub, message_id, request_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_nsr_session
+  ON nostr_sign_requests(identity_npub, peer_pubkey, session_id, status)
+`
+
+// What an agent peer reports. Each reply may carry its cost and model (JSON
+// copied from validated rumor tags). The session state table keeps the
+// newest document per session and author.
+const SCHEMA_V17 = `
+ALTER TABLE nostr_chat_messages ADD COLUMN agent_cost TEXT;
+ALTER TABLE nostr_chat_messages ADD COLUMN agent_model TEXT;
+
+CREATE TABLE IF NOT EXISTS nostr_chat_session_states (
+  identity_npub TEXT NOT NULL,
+  peer_pubkey TEXT NOT NULL,
+  session_id TEXT NOT NULL,
+  author TEXT NOT NULL,
+  content TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (identity_npub, peer_pubkey, session_id, author)
+)
+`
+
+const SCHEMA_V18 = `
+CREATE TABLE IF NOT EXISTS branta_payees (
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  tx_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  logo_url TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  verify_url TEXT NOT NULL,
+  parent_logo_url TEXT,
+  PRIMARY KEY (account_id, tx_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_branta_payees_account ON branta_payees(account_id)
+`
+
 const SCHEMAS = [
   SCHEMA_V1,
   SCHEMA_V2,
@@ -420,7 +481,10 @@ const SCHEMAS = [
   SCHEMA_V12,
   SCHEMA_V13,
   SCHEMA_V14,
-  SCHEMA_V15
+  SCHEMA_V15,
+  SCHEMA_V16,
+  SCHEMA_V17,
+  SCHEMA_V18
 ]
 const CURRENT_VERSION = SCHEMAS.length
 

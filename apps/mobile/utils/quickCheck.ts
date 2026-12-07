@@ -1,4 +1,3 @@
-import { FULL_ADDRESS_CHECK_AFTER_MS } from '@/constants/sync'
 import type { Account } from '@/types/models/Account'
 
 type Keychain = NonNullable<Account['addresses'][number]['keychain']>
@@ -135,31 +134,20 @@ function hasActivityChanged(
 }
 
 type CanQuickCheckParams = {
-  account: Pick<
-    Account,
-    'addresses' | 'lastFullCheckAt' | 'lastSyncedAt' | 'syncStatus'
-  >
-  nowMs: number
+  account: Pick<Account, 'addresses' | 'lastSyncedAt' | 'syncStatus'>
 }
 
 /**
- * A quick check stands in for a sync only after one that checked every
- * address, and for at most FULL_ADDRESS_CHECK_AFTER_MS after it: a payment
- * to a reused address is only found by a full check.
+ * A quick check stands in for a sync once the account has synced: the first
+ * sync checks every address. Assuming no address reuse, only the addresses a
+ * quick check asks about can change, so every address is checked again only
+ * on "Check all addresses" or when a quick check finds a change.
  */
-function canQuickCheck({ account, nowMs }: CanQuickCheckParams): boolean {
+function canQuickCheck({ account }: CanQuickCheckParams): boolean {
   if (account.syncStatus === 'unsynced' || account.addresses.length === 0) {
     return false
   }
-  if (!account.lastSyncedAt || !account.lastFullCheckAt) {
-    return false
-  }
-  const sinceFullCheckMs = nowMs - new Date(account.lastFullCheckAt).getTime()
-  return (
-    !Number.isNaN(sinceFullCheckMs) &&
-    sinceFullCheckMs >= 0 &&
-    sinceFullCheckMs < FULL_ADDRESS_CHECK_AFTER_MS
-  )
+  return Boolean(account.lastSyncedAt)
 }
 
 export { canQuickCheck, getQuickCheckAddresses, hasActivityChanged }

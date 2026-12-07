@@ -11,7 +11,6 @@ import {
   updateDisplayIndexes as updateDisplayIndexesDb,
   updateFullAccount as updateFullAccountDb,
   updateLastSyncedAt as updateLastSyncedAtDb,
-  updateSyncProgress as updateSyncProgressDb,
   updateSyncStatus as updateSyncStatusDb
 } from '@/db/mutations/accounts'
 import {
@@ -448,7 +447,6 @@ const useAccountsStore = create<AccountsState & AccountsAction>()(
       })
     },
     setSyncProgress: (id, syncProgress) => {
-      updateSyncProgressDb(id, syncProgress)
       set((state) => {
         const index = state.accounts.findIndex((account) => account.id === id)
         if (index !== -1) {

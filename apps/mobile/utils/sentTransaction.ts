@@ -10,6 +10,11 @@ import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
 import type { Network } from '@/types/settings/blockchain'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
+import {
+  labelWithPayeeName,
+  paymentHistoryLabel,
+  selectTransactionPayee
+} from '@/utils/brantaPayee'
 import { removeReplacedTransaction } from '@/utils/feeReplacement'
 import { getRawTransactionSizes } from '@/utils/transaction'
 import { annotateTransactionsWithWalletOwnership } from '@/utils/walletOwnership'
@@ -27,6 +32,8 @@ type SentTransaction = {
   rbf: boolean
   replacesTxid?: string
   signedTx?: string
+  /** Adds the Branta payee name to the labels that leave the device. */
+  includePayeeName?: boolean
 }
 
 type ScriptAmount = {
@@ -165,8 +172,27 @@ function makeOptimisticAddress(
   }
 }
 
+function payeeOutputLabel(
+  output: Pick<Output, 'branta' | 'label'>,
+  includePayeeName = false
+) {
+  return includePayeeName
+    ? labelWithPayeeName(output.label, output.branta?.name ?? '')
+    : output.label
+}
+
 /** The transaction label: every payment output label, comma separated. */
-function getSentTransactionLabel(outputs: Pick<Output, 'label'>[]) {
+function getSentTransactionLabel(
+  outputs: Pick<Output, 'branta' | 'kind' | 'label'>[],
+  includePayeeName = false
+) {
+  if (includePayeeName) {
+    return paymentHistoryLabel(
+      outputs,
+      t('sign.changeAddressLabelDefault'),
+      true
+    )
+  }
   return outputs
     .filter((output) => !isDefaultChangeOutput(output))
     .map((output) => output.label)
@@ -192,19 +218,24 @@ function outputLabels(
  * and applied when the wallet data is fetched.
  */
 function buildSentTransactionLabels({
+  includePayeeName,
   outputs,
   txid,
   vouts
-}: Pick<SentTransaction, 'outputs' | 'txid' | 'vouts'>): Label[] {
-  const txLabel = getSentTransactionLabel(outputs)
+}: Pick<
+  SentTransaction,
+  'includePayeeName' | 'outputs' | 'txid' | 'vouts'
+>): Label[] {
+  const txLabel = getSentTransactionLabel(outputs, includePayeeName)
   const labels: Label[] = []
 
   for (const [index, output] of outputs.entries()) {
     if (isDefaultChangeOutput(output)) {
       continue
     }
-    labels.push(...outputLabels(txid, vouts[index], output.label), {
-      label: output.label,
+    const label = payeeOutputLabel(output, includePayeeName)
+    labels.push(...outputLabels(txid, vouts[index], label), {
+      label,
       ref: output.to,
       type: 'addr'
     })
@@ -238,18 +269,47 @@ function orderBySentVout<T>(outputs: T[], vouts: (number | undefined)[]) {
     .map(({ output }) => output)
 }
 
+/** Puts the payee on a transaction the account already has, if it lacks one. */
+function attachPayeeToExisting(
+  account: Account,
+  txid: string,
+  branta: Transaction['branta']
+): Account | undefined {
+  const existing = account.transactions.find((tx) => tx.id === txid)
+  if (!branta || existing?.branta) {
+    return undefined
+  }
+  return {
+    ...account,
+    transactions: account.transactions.map((tx) =>
+      tx.id === txid ? { ...tx, branta } : tx
+    )
+  }
+}
+
 /**
  * The account with the sent transaction applied, so it shows before the next
- * sync. Undefined when the account already has the transaction.
+ * sync. When the account already has it, only a missing payee is added;
+ * undefined when nothing changes.
  */
 function addSentTransactionToAccount(
   account: Account,
   sent: SentTransaction
 ): Account | undefined {
-  const { fee, inputs, rbf, replacesTxid, signedTx, txid, vouts } = sent
+  const {
+    fee,
+    includePayeeName,
+    inputs,
+    rbf,
+    replacesTxid,
+    signedTx,
+    txid,
+    vouts
+  } = sent
+  const branta = selectTransactionPayee(sent.outputs)
 
   if (account.transactions.some((tx) => tx.id === txid)) {
-    return undefined
+    return attachPayeeToExisting(account, txid, branta)
   }
 
   // A payjoin receiver can change output amounts, so each output takes the
@@ -272,10 +332,11 @@ function addSentTransactionToAccount(
   const receivedReturned = outputs
     .filter((output) => isReturnedBuilderOutput(output, ownAddresses))
     .reduce((sum, output) => sum + output.amount, 0)
-  const txLabel = getSentTransactionLabel(outputs)
+  const txLabel = getSentTransactionLabel(outputs, includePayeeName)
 
   const optimisticTx: Transaction = {
     blockHeight: undefined,
+    branta,
     fee,
     id: txid,
     label: txLabel || undefined,
@@ -296,7 +357,10 @@ function addSentTransactionToAccount(
     vout: orderBySentVout(outputs, vouts).map((output) => ({
       address: output.to,
       kind: output.kind,
-      label: sentOutputLabel(output, txLabel),
+      label: sentOutputLabel(
+        { label: payeeOutputLabel(output, includePayeeName) },
+        txLabel
+      ),
       script: '',
       value: output.amount
     })),

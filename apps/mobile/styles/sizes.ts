@@ -42,6 +42,11 @@ export const button = {
   height: 58
 }
 
+export const panel = {
+  borderRadius: 3,
+  borderWidth: 1
+}
+
 export const actionButton = {
   fontSize: text.fontSize.md,
   height: 62

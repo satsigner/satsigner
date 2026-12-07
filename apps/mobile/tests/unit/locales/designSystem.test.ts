@@ -1,4 +1,8 @@
 import {
+  DESIGN_CHAT_PSBT_CARDS,
+  DESIGN_CHAT_SIGN_CARDS
+} from '@/constants/designNostrSamples'
+import {
   DESIGN_SAMPLE_SET_LABEL_KEYS,
   DESIGN_TAG_STATES,
   DESIGN_TRANSACTION_CARD_STATES,
@@ -24,6 +28,9 @@ describe('design system locale keys', () => {
     expect(
       t(`settings.developer.designSystem.features.${feature}`)
     ).not.toMatch(/missing/i)
+    expect(
+      t(`settings.developer.designSystem.features.${feature}Description`)
+    ).not.toMatch(/missing/i)
   })
 
   it.each(ICON_GROUP_KEYS)('has a title for the %s icon group', (group) => {
@@ -37,10 +44,25 @@ describe('design system locale keys', () => {
     ...DESIGN_TRANSACTION_CARD_STATES.map((state) => state.title),
     ...DESIGN_TAG_STATES.map((state) => state.title),
     ...DESIGN_WORD_STATES.map((state) => state.title),
+    ...DESIGN_CHAT_SIGN_CARDS.map((card) => card.labelKey),
+    ...DESIGN_CHAT_PSBT_CARDS.map((card) => card.labelKey),
     'refreshData',
     'nostrChatSessionMenu',
     'sessionMenuDefault',
-    'sessionMenuNamed'
+    'sessionMenuNamed',
+    'nostrChatSignCards',
+    'nostrChatPsbtCards',
+    'brantaPayees',
+    'brantaPayeeFull',
+    'brantaPayeeNameOnly',
+    'brantaNotices',
+    'brantaNoticeTampered',
+    'brantaNoticeIncomplete',
+    'brantaNoticeUnavailable',
+    'brantaTransactionCard',
+    'brantaModals',
+    'brantaOpenLookupModal',
+    'brantaOpenLogoModal'
   ])('has a string for the %s preview key', (key) => {
     expect(
       t(`settings.developer.designSystem.features.${key}`, { count: 2 })
