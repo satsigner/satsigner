@@ -119,10 +119,13 @@ function TimeConverter({ tip, isFallback }: TimeConverterProps) {
     setPickerKey(dayKey(next.estimatedDate))
   }
 
+  // A height, date or hour anchor derives its own side of the tip, so a
+  // distance typed next must stay on the side the screen shows.
   function handleFieldChange(field: TimeField, value: number) {
     const nextAnchor = { field, value }
     setAnchor(nextAnchor)
-    syncPicker(nextAnchor)
+    setDirection(view.direction)
+    syncPicker(nextAnchor, view.direction)
   }
 
   function handleDirectionChange(nextDirection: TimeDirection) {
