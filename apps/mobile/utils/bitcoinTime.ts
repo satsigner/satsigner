@@ -140,7 +140,11 @@ function roundForDisplay(value: number) {
   return Math.round(value * DISPLAY_DECIMALS_FACTOR) / DISPLAY_DECIMALS_FACTOR
 }
 
-export function resolveTargetHeight(
+// About 19,000 years of blocks: far enough for any input, near enough that the
+// estimated date stays inside the range a JS Date can hold.
+export const MAX_TARGET_HEIGHT = 1_000_000_000
+
+function requestedHeight(
   anchor: TimeAnchor,
   direction: TimeDirection,
   tipHeight: number
@@ -153,6 +157,17 @@ export function resolveTargetHeight(
       ? Math.round(Math.abs(anchor.value))
       : durationToBlocks(anchor.field, anchor.value)
   return applyDirection(tipHeight, blocks, direction)
+}
+
+export function resolveTargetHeight(
+  anchor: TimeAnchor,
+  direction: TimeDirection,
+  tipHeight: number
+): number {
+  return Math.min(
+    MAX_TARGET_HEIGHT,
+    requestedHeight(anchor, direction, tipHeight)
+  )
 }
 
 // Every field shows the value derived from the target height, except the

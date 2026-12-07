@@ -7,6 +7,7 @@ import {
   estimateDateForHeight,
   estimateHeightForDate,
   getDirection,
+  MAX_TARGET_HEIGHT,
   resolveTargetHeight,
   TIME_UNITS
 } from '@/utils/bitcoinTime'
@@ -75,6 +76,21 @@ describe('bitcoinTime', () => {
     expect(
       resolveTargetHeight({ field: 'hours', value: 1 }, 'future', 100)
     ).toBe(106)
+  })
+
+  it('caps the target so its estimated date stays valid', () => {
+    expect(
+      resolveTargetHeight({ field: 'height', value: 1e16 }, 'future', 100)
+    ).toBe(MAX_TARGET_HEIGHT)
+    expect(
+      resolveTargetHeight({ field: 'years', value: 1e9 }, 'future', 100)
+    ).toBe(MAX_TARGET_HEIGHT)
+    const view = buildTimeConversion(
+      { field: 'blocks', value: 1e16 },
+      'future',
+      TIP
+    )
+    expect(Number.isNaN(view.estimatedDate.getTime())).toBe(false)
   })
 
   it('starts at the tip with every distance at zero', () => {

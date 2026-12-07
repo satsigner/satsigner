@@ -6,8 +6,12 @@ import SSButton from '@/components/SSButton'
 import SSCurrencyInput from '@/components/SSCurrencyInput'
 import SSDatePicker from '@/components/SSDatePicker'
 import SSText from '@/components/SSText'
+import SSTimeZoneMap from '@/components/SSTimeZoneMap'
+import SSWorldClock from '@/components/SSWorldClock'
+import SSWorldClockSearch from '@/components/SSWorldClockSearch'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useChainTip } from '@/hooks/useChainTip'
+import { useWorldClock } from '@/hooks/useWorldClock'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
@@ -105,6 +109,7 @@ function TimeConverter({ tip, isFallback }: TimeConverterProps) {
   )
 
   const view = buildTimeConversion(anchor, direction, tip)
+  const worldClock = useWorldClock(view.estimatedDate)
 
   function syncPicker(
     nextAnchor: TimeAnchor | null,
@@ -114,10 +119,13 @@ function TimeConverter({ tip, isFallback }: TimeConverterProps) {
     setPickerKey(dayKey(next.estimatedDate))
   }
 
+  // A height, date or hour anchor derives its own side of the tip, so a
+  // distance typed next must stay on the side the screen shows.
   function handleFieldChange(field: TimeField, value: number) {
     const nextAnchor = { field, value }
     setAnchor(nextAnchor)
-    syncPicker(nextAnchor)
+    setDirection(view.direction)
+    syncPicker(nextAnchor, view.direction)
   }
 
   function handleDirectionChange(nextDirection: TimeDirection) {
@@ -135,6 +143,24 @@ function TimeConverter({ tip, isFallback }: TimeConverterProps) {
   function handleDateChange(date: Date) {
     const height = estimateHeightForDate(withTipTimeOfDay(date, tip), tip)
     setAnchor({ field: 'height', value: height })
+  }
+
+  // Keeps the minutes past the hour, so tapping an hour moves by whole hours.
+  function handleSelectColumn(column: number) {
+    const targetColumnStart = worldClock.columns[worldClock.targetColumn]
+    const columnStart = worldClock.columns[column]
+    if (!targetColumnStart || !columnStart) {
+      return
+    }
+    const minutesIntoHour =
+      view.estimatedDate.getTime() - targetColumnStart.getTime()
+    const height = estimateHeightForDate(
+      new Date(columnStart.getTime() + minutesIntoHour),
+      tip
+    )
+    const nextAnchor: TimeAnchor = { field: 'height', value: height }
+    setAnchor(nextAnchor)
+    syncPicker(nextAnchor)
   }
 
   function handleNowPress() {
@@ -266,6 +292,38 @@ function TimeConverter({ tip, isFallback }: TimeConverterProps) {
             })}
           />
         </SSVStack>
+
+        <SSVStack gap="none" style={styles.worldSection}>
+          <SSText size="xs" color="muted" uppercase style={styles.sectionTitle}>
+            {t('converter.time.world.title')}
+          </SSText>
+          <SSTimeZoneMap
+            highlightedOffsetsMinutes={worldClock.map.highlightedOffsetsMinutes}
+            homeOffsetMinutes={worldClock.map.homeOffsetMinutes}
+            markers={worldClock.map.markers}
+            target={view.estimatedDate}
+          />
+          <SSText size="2xxs" style={styles.attribution}>
+            {t('converter.time.world.mapAttribution')}
+          </SSText>
+          <SSWorldClockSearch
+            query={worldClock.query}
+            results={worldClock.results}
+            onChangeQuery={worldClock.setQuery}
+            onSelect={worldClock.selectResult}
+          />
+          <SSWorldClock
+            canRemove={worldClock.canRemove}
+            rows={worldClock.rows}
+            targetColumn={worldClock.targetColumn}
+            onRemove={worldClock.remove}
+            onSelectColumn={handleSelectColumn}
+            onSetHome={worldClock.setHome}
+          />
+          <SSText size="xxs" color="muted" style={styles.worldHint}>
+            {t('converter.time.world.hint')}
+          </SSText>
+        </SSVStack>
       </SSVStack>
 
       <SSVStack style={styles.dateContainer} gap="sm">
@@ -304,7 +362,7 @@ function TimeConverter({ tip, isFallback }: TimeConverterProps) {
 }
 
 export default function TimeConverterScreen() {
-  const { height, timestampSec, isFallback } = useChainTip()
+  const { height, timestampSec, isFallback, network } = useChainTip()
 
   return (
     <>
@@ -312,10 +370,14 @@ export default function TimeConverterScreen() {
       <SSMainLayout style={styles.mainLayout}>
         <ScrollView
           contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           {height !== null && timestampSec !== null ? (
+            // Heights only mean a date on their own chain, so a network
+            // switch starts the converter over from the new tip.
             <TimeConverter
+              key={network}
               isFallback={isFallback}
               tip={{ height, timestampSec }}
             />
@@ -331,6 +393,11 @@ export default function TimeConverterScreen() {
 }
 
 const styles = StyleSheet.create({
+  attribution: {
+    color: Colors.gray[500],
+    paddingHorizontal: 20,
+    paddingVertical: 8
+  },
   dateContainer: {
     alignItems: 'center',
     flexGrow: 1,
@@ -415,6 +482,11 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1
   },
+  sectionTitle: {
+    letterSpacing: 1,
+    paddingBottom: 12,
+    paddingHorizontal: 20
+  },
   unitBlock: {
     borderColor: Colors.gray[875],
     borderRightWidth: 1,
@@ -435,5 +507,12 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     padding: 40
+  },
+  worldHint: {
+    paddingHorizontal: 20,
+    paddingTop: 10
+  },
+  worldSection: {
+    marginTop: 32
   }
 })

@@ -166,7 +166,12 @@ function SSConverterDashboard({
                 : t('dashboard.converter.energyNotConfigured')}
             </SSText>
             {data.energy.configured ? (
-              <SSDashboardMeta mono tone="faint" numberOfLines={1}>
+              <SSDashboardMeta
+                ellipsizeMode="middle"
+                mono
+                numberOfLines={1}
+                tone="faint"
+              >
                 {data.energy.rpcUrl || data.energy.miningAddress}
               </SSDashboardMeta>
             ) : (

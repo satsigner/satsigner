@@ -179,14 +179,14 @@ function SSDatePicker({
 
   const getOrder = () => {
     const now = new Date()
-    const isCurrentYear = selectedYear === now.getFullYear()
-    const isCurrentMonth = selectedMonth === now.getMonth() + 1
+    const capsAtThisYear = !allowFuture && selectedYear === now.getFullYear()
+    const capsAtThisMonth =
+      capsAtThisYear && selectedMonth === now.getMonth() + 1
 
-    const maxMonth = isCurrentYear ? now.getMonth() + 1 : 12
-    const maxDay =
-      isCurrentYear && isCurrentMonth
-        ? now.getDate()
-        : getDaysInMonth(selectedMonth, selectedYear)
+    const maxMonth = capsAtThisYear ? now.getMonth() + 1 : 12
+    const maxDay = capsAtThisMonth
+      ? now.getDate()
+      : getDaysInMonth(selectedMonth, selectedYear)
 
     const filteredMonths = months.filter((m) => m <= maxMonth)
     const filteredDays = days.filter((d) => d <= maxDay)
