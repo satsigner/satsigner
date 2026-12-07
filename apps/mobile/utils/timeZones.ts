@@ -322,9 +322,16 @@ export function searchLocations(
     .map(({ city }) => fromCity(city))
     .slice(0, SEARCH_LIMIT)
 
-  // Resolving a zone builds an Intl formatter, so only the zones that fit in
-  // the results are resolved.
-  const coveredZones = new Set(cities.map((city) => city.timeZone))
+  // A raw zone is offered only when no listed or saved city shows it already.
+  // Resolving one builds an Intl formatter, so only the zones that fit in the
+  // results are resolved.
+  const savedCityZones = TIME_ZONE_CITIES.filter((city) =>
+    excluded.has(city.id)
+  ).map((city) => city.timeZone)
+  const coveredZones = new Set([
+    ...savedCityZones,
+    ...cities.map((city) => city.timeZone)
+  ])
   const zones = availableTimeZones
     .filter(
       (timeZone) =>

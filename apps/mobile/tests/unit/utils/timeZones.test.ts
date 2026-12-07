@@ -141,6 +141,9 @@ describe('timeZones', () => {
       'tokyo'
     ])
     expect(searchLocations('tokyo', ['tokyo'])).toStrictEqual([])
+    expect(searchLocations('tokyo', ['tokyo'], ['Asia/Tokyo'])).toStrictEqual(
+      []
+    )
     expect(
       searchLocations('ushuaia', [], ['America/Argentina/Ushuaia']).map(
         (l) => l.id
