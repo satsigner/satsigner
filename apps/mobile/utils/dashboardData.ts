@@ -432,6 +432,15 @@ export function buildSignerDashboardWidgets(
 
 // The explorer reads public chain data only, so it can always prefer Mainnet;
 // Signet steps in only when Mainnet has no server or does not answer.
+// A refetch of a query without data reports `pending`, not `error`, so the
+// last outcome is read from the update times, which a refetch keeps.
+export function didLastFetchFail(state: {
+  dataUpdatedAt: number
+  errorUpdatedAt: number
+}) {
+  return state.errorUpdatedAt > state.dataUpdatedAt
+}
+
 export function resolveExplorerNetwork(
   preferred: ExplorerNetwork,
   mainnetAvailable: boolean

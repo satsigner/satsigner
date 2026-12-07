@@ -6,6 +6,7 @@ import {
   computeDifficultySnapshot,
   computeHalvingSnapshot,
   AMOUNT_SLOT,
+  didLastFetchFail,
   formatBtcPrice,
   formatFiatValue,
   formatSatsCompact,
@@ -170,6 +171,21 @@ describe('dashboardData', () => {
       isFallback: false,
       network: 'signet'
     })
+  })
+
+  it('reads a probe as failing until a fetch succeeds again', () => {
+    expect(didLastFetchFail({ dataUpdatedAt: 0, errorUpdatedAt: 0 })).toBe(
+      false
+    )
+    expect(didLastFetchFail({ dataUpdatedAt: 0, errorUpdatedAt: 1000 })).toBe(
+      true
+    )
+    expect(
+      didLastFetchFail({ dataUpdatedAt: 2000, errorUpdatedAt: 1000 })
+    ).toBe(false)
+    expect(
+      didLastFetchFail({ dataUpdatedAt: 2000, errorUpdatedAt: 3000 })
+    ).toBe(true)
   })
 
   it('builds asymmetric chaintip + fee companion top band for connected explorer scenario', () => {
