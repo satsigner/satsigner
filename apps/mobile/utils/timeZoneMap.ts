@@ -16,6 +16,8 @@ const DAYS_PER_YEAR = 365
 const SOLSTICE_OFFSET_DAYS = 10
 const MS_PER_DAY = 86_400_000
 const TERMINATOR_STEP_DEGREES = 2
+// Both map edges are included, so the terminator spans the full turn.
+const TERMINATOR_POINT_COUNT = FULL_TURN_DEGREES / TERMINATOR_STEP_DEGREES + 1
 // Keeps the terminator finite at the equinoxes, when it would run pole to pole.
 const MIN_DECLINATION_DEGREES = 0.1
 
@@ -77,14 +79,9 @@ export function getNightPath(date: Date) {
       ? Math.sign(sun.lat || 1) * MIN_DECLINATION_DEGREES
       : sun.lat
   const { width, height } = TIME_ZONE_MAP_SIZE
-  const eastEdge = WEST_EDGE_LONGITUDE + FULL_TURN_DEGREES
 
-  const points: string[] = []
-  for (
-    let lon = WEST_EDGE_LONGITUDE;
-    lon <= eastEdge;
-    lon += TERMINATOR_STEP_DEGREES
-  ) {
+  const points = Array.from({ length: TERMINATOR_POINT_COUNT }, (_, index) => {
+    const lon = WEST_EDGE_LONGITUDE + index * TERMINATOR_STEP_DEGREES
     const lat =
       DEGREES_PER_RADIAN *
       Math.atan(
@@ -94,10 +91,8 @@ export function getNightPath(date: Date) {
       TIME_ZONE_MAP_PROJECTION.lon0X +
       lon * TIME_ZONE_MAP_PROJECTION.pxPerDegree
     const { y } = projectToMap(lat, 0)
-    points.push(
-      `${x.toFixed(1)} ${Math.min(height, Math.max(0, y)).toFixed(1)}`
-    )
-  }
+    return `${x.toFixed(1)} ${Math.min(height, Math.max(0, y)).toFixed(1)}`
+  })
 
   // With the sun north of the equator the south pole is dark, so the night
   // side closes along the bottom edge, and the top edge otherwise.
