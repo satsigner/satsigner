@@ -7,10 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.3.14] - 2026-12-03
+## [0.3.15] - 2026-12-04
 
 ### Added
 
+- Dynamic bento/masonry dashboards for Signer, Explorer, and Converter with a
+  header list/dashboard toggle, unified Signer balance widget, Converter time
+  page with world clock and time zone map, and refreshable scenarios in
+  Settings > Developer > Design.
+- Share the receive QR as a card with label, amount, and payjoin details.
+- PSBT rendering and signing in Nostr chat, with a plus menu for payment,
+  PSBT, and signature requests, historical price date selection in payment
+  requests, and collapsible grouped peer session cards.
 - Nostr calendar (NIP-52): month and agenda views, and creating, editing
   and deleting all-day and timed events with locations, participants,
   hashtags, links and an image. Timed events keep their time zone, and
@@ -39,10 +47,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Bring Ark pages in line with the brand and polish transaction card icons,
+  tags, and balance percent change layout.
 - Default mainnet server switched to Bull Bitcoin Electrum, with refreshed
   server presets.
 - Avoid unnecessary full syncs and stale sync ticker progress.
-
 - The "Ensure wallet data is updated" screen before sending lets you
   continue instead of looping back.
 - Scrolling up in a chat no longer snaps back to the newest message.
