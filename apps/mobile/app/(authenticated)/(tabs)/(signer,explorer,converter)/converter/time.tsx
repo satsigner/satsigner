@@ -158,7 +158,7 @@ function TimeConverter({ tip, isFallback }: TimeConverterProps) {
       new Date(columnStart.getTime() + minutesIntoHour),
       tip
     )
-    const nextAnchor = { field: 'height' as const, value: height }
+    const nextAnchor: TimeAnchor = { field: 'height', value: height }
     setAnchor(nextAnchor)
     syncPicker(nextAnchor)
   }
