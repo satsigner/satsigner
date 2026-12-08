@@ -269,17 +269,22 @@ Where the code differs from the plan above:
   defaults, so older installs get `pinTriesPolicy: 'wipe'` without a
   migration. Switching back to `wipe` clamps the failures counted while
   unlimited, so the next correct PIN cannot wipe.
-- **B2**: the envelope seals the **whole** original secret, not only the
-  private fields, so removing a password restores it byte for byte. Readable
-  next to it: the xpub, the fingerprint, and for singlesig the wallet's
-  public receive and change descriptors (`walletDescriptors`).
+- **B2**: the envelope seals the **whole** original secret (including xpubs,
+  descriptors, and fingerprints) with nothing left readable outside the
+  envelope. All account metadata, balances, addresses, transactions, UTXOs,
+  and labels are encrypted in SQLite `accounts.locked_data` under the same
+  password-derived key, and plaintext child tables + BDK DB files are
+  scrubbed while locked. Only the account name and lock badge are accessible
+  with PIN alone; unlocking loads the vault into an in-memory session that
+  clears automatically on lock or app lock.
 - **B4**: the journal holds only the next secrets and is itself encrypted
   under the PIN, because removing a password writes the open seed into it.
-  A PIN change settles any pending journal before it re-keys.
-- **B5**: the BDK database name hashes the descriptors, so private and
-  public descriptors name different files. Setting or removing a password
-  moves the file to the new name (`moveWalletDb`) instead of rescanning.
-  Multisig needed no change: it already builds from xpubs.
+  A PIN change settles any pending journal before it re-keys, and probes
+  key slots for locked stubs whose `key_count` is hidden from SQLite.
+- **B5**: locked accounts are never opened in BDK or auto-synced; setting a
+  password or locking an account deletes its BDK database file on disk.
+  Once unlocked, the full wallet opens in memory and signing/key export
+  continue to prompt for the password on every operation.
 - **B5a**: no `'awaiting_password'` status. `pollOnce` already holds
   `pollingRef` for the whole poll, signing included, so prompts cannot
   stack. A cancelled signature throws `SigningCancelledError`, which the
