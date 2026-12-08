@@ -9,7 +9,8 @@ import {
 import {
   applyPendingPinRekey,
   clearPinRekeyJournal,
-  clearPinRekeyJournalFor
+  clearPinRekeyJournalFor,
+  hasPendingPinRekey
 } from '@/utils/pinRekey'
 import { setSessionPinDigest } from '@/utils/pinSession'
 import {
@@ -38,7 +39,8 @@ jest.mock<typeof import('@/utils/pinKdf')>('@/utils/pinKdf', () => ({
 jest.mock<typeof import('@/utils/pinRekey')>('@/utils/pinRekey', () => ({
   applyPendingPinRekey: jest.fn(),
   clearPinRekeyJournal: jest.fn(),
-  clearPinRekeyJournalFor: jest.fn()
+  clearPinRekeyJournalFor: jest.fn(),
+  hasPendingPinRekey: jest.fn()
 }))
 
 jest.mock<typeof import('@/utils/reEncryptPinSecrets')>(
@@ -87,6 +89,7 @@ describe('finalizePinAuthSuccess', () => {
     jest.mocked(applyPendingPinRekey).mockResolvedValue(undefined)
     jest.mocked(clearPinRekeyJournal).mockResolvedValue(undefined)
     jest.mocked(clearPinRekeyJournalFor).mockResolvedValue(undefined)
+    jest.mocked(hasPendingPinRekey).mockResolvedValue(false)
   })
 
   it('rejects when onSuccess rejects', async () => {
@@ -136,6 +139,17 @@ describe('finalizePinAuthSuccess', () => {
     await finalizePinAuthSuccess('1234', 'salt', 'stored', jest.fn())
 
     expect(clearPinRekeyJournalFor).not.toHaveBeenCalled()
+  })
+
+  it('does not probe or promote an upgraded digest while a re-key journal is still pending', async () => {
+    jest.mocked(hasPendingPinRekey).mockResolvedValue(true)
+    const onSuccess = jest.fn().mockResolvedValue(undefined)
+
+    await finalizePinAuthSuccess('1234', 'salt', 'stored', onSuccess)
+
+    expect(recoverWorkingPinDigest).not.toHaveBeenCalled()
+    expect(setSessionPinDigest).toHaveBeenCalledWith('stored')
+    expect(onSuccess).toHaveBeenCalledWith()
   })
 
   it('reconciles pending re-key and stays unlocked when the KDF upgrade throws', async () => {

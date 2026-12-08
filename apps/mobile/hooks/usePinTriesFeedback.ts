@@ -7,6 +7,7 @@ import { error, gray, warning } from '@/styles/colors'
 import {
   formatPinLockoutRemaining,
   getPinLockoutRemainingMs,
+  normalizeMaxTries,
   toPinAttempts
 } from '@/utils/pinAttempts'
 import type { PinAttempts } from '@/utils/pinAttempts'
@@ -45,11 +46,12 @@ function getWipeFeedback(
   attempts: PinAttempts,
   pinMaxTries: number
 ): PinTriesFeedback {
+  const safeMaxTries = normalizeMaxTries(pinMaxTries)
   const triesLeft = attempts.status === 'counting' ? attempts.left : 0
   return {
     feedbackBold: triesLeft <= ERASE_WARNING_TRIES_LEFT,
     feedbackColor: getWarningColor(triesLeft),
-    feedbackText: getWarningText(triesLeft, pinMaxTries)
+    feedbackText: getWarningText(triesLeft, safeMaxTries)
   }
 }
 

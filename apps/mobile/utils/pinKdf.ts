@@ -264,6 +264,19 @@ export async function migratePinKdfIfNeeded(
   return newDigest
 }
 
+async function deriveCandidateDigest(
+  pin: string,
+  salt: string,
+  config: PinKdfConfig
+): Promise<string | null> {
+  try {
+    return await derivePinDigest(pin, salt, config)
+  } catch {
+    markKdfUnavailable(config)
+    return null
+  }
+}
+
 /**
  * If a previous KDF upgrade re-encrypted secrets and then crashed before
  * swapping PIN_KEY, storedDigest no longer opens them. Probe the upgraded
@@ -288,17 +301,15 @@ export async function recoverWorkingPinDigest(
     if (!isKdfAvailable(config)) {
       continue
     }
-    try {
-      const upgradedDigest = await derivePinDigest(pin, salt, config)
-      if (safeEqualHex(upgradedDigest, activeDigest)) {
-        continue
-      }
-      if (await pinDigestOpensSecret(upgradedDigest, probe)) {
-        await persistPinDigestAndKdf(upgradedDigest, config)
-        return upgradedDigest
-      }
-    } catch {
-      markKdfUnavailable(config)
+    const upgradedDigest = await deriveCandidateDigest(pin, salt, config)
+    if (!upgradedDigest || safeEqualHex(upgradedDigest, activeDigest)) {
+      continue
+    }
+    if (await pinDigestOpensSecret(upgradedDigest, probe)) {
+      await persistPinDigestAndKdf(upgradedDigest, config).catch(
+        () => undefined
+      )
+      return upgradedDigest
     }
   }
   return activeDigest

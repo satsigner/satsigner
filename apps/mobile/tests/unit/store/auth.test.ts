@@ -177,6 +177,16 @@ describe('auth store PIN tries', () => {
 
     expect(useAuthStore.getState().pinLockedUntil).toBe(0)
   })
+
+  it('incrementPinTries normalizes invalid stored limits', () => {
+    useAuthStore.setState({ pinMaxTries: 0, pinTries: 0 })
+
+    const result = useAuthStore.getState().incrementPinTries()
+    expect(result.status).toBe('counting')
+    if (result.status === 'counting') {
+      expect(result.left).toBeGreaterThan(0)
+    }
+  })
 })
 
 describe('auth store - setPinTriesPolicy', () => {

@@ -99,6 +99,7 @@ export {
   getPinLockoutRemainingMs,
   getPinLockoutSeconds,
   nextPinLockedUntil,
+  normalizeMaxTries,
   type PinAttempts,
   type PinTriesPolicy,
   toPinAttempts

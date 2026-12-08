@@ -30,6 +30,7 @@ type PinAuthResult = 'error' | 'duress' | 'fail' | 'success'
 
 type UsePinAuthProps = {
   onSuccess: () => void | Promise<void>
+  onFail?: () => void
   onTriesOver?: () => void
   maxTries?: number
 }
@@ -124,7 +125,12 @@ async function verifyPin(
   }
 }
 
-function usePinAuth({ onSuccess, onTriesOver, maxTries }: UsePinAuthProps) {
+function usePinAuth({
+  onSuccess,
+  onFail,
+  onTriesOver,
+  maxTries
+}: UsePinAuthProps) {
   const pinLength = useStoredPinLength()
   const [enteredPin, setEnteredPin] = useState<string[] | null>(null)
   const [tries, setTries] = useState(0)
@@ -174,6 +180,7 @@ function usePinAuth({ onSuccess, onTriesOver, maxTries }: UsePinAuthProps) {
     if (!isPinAttemptsExhausted(attempts)) {
       verifyingRef.current = false
       setVerifying(false)
+      onFail?.()
       return
     }
     await wipeAfterMaxTries()
@@ -202,9 +209,7 @@ function usePinAuth({ onSuccess, onTriesOver, maxTries }: UsePinAuthProps) {
     }
 
     const { duressPinEnabled } = useAuthStore.getState()
-    let pinMatched = false
     const result = await verifyPin(inputPin, duressPinEnabled, async () => {
-      pinMatched = true
       useAuthStore.getState().resetPinTries()
       setEnteredPin(null)
       setTries(0)
@@ -224,9 +229,7 @@ function usePinAuth({ onSuccess, onTriesOver, maxTries }: UsePinAuthProps) {
       verifyingRef.current = false
       setVerifying(false)
       setEnteredPin(null)
-      if (!pinMatched) {
-        toast.error(t('auth.pinRetrieveFailed'))
-      }
+      toast.error(t('auth.pinRetrieveFailed'))
       return
     }
 
