@@ -47,12 +47,16 @@ async function signAccountPsbt(params: {
  * when the user cancels.
  */
 async function resolveKeySecret(params: {
-  account: Pick<Account, 'id' | 'keys'>
+  account: Pick<Account, 'id' | 'keys' | 'passwordProtected'>
   keyIndex: number
   reason: string
   requestSecrets: SecretsRequest
 }): Promise<UnlockedSecret | null> {
   const { account, keyIndex, reason, requestSecrets } = params
+  if (account.passwordProtected) {
+    const secrets = await requestSecrets(account, reason)
+    return secrets?.[keyIndex] ?? null
+  }
   const secret = await decryptAccountKeySecret(account.id, keyIndex)
   if (!secret.locked) {
     return secret

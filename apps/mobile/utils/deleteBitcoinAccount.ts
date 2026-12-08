@@ -1,6 +1,7 @@
 import { deleteWalletDb } from '@/api/bdk'
 import { SUPERSEDED_SYNC_WAIT_TIMEOUT_MS } from '@/constants/sync'
 import { useAccountsStore } from '@/store/accounts'
+import { useAccountVaultSessionStore } from '@/store/accountVaultSession'
 import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
 import { useWalletsStore } from '@/store/wallets'
 import type { Account } from '@/types/models/Account'
@@ -21,6 +22,7 @@ async function deleteBitcoinAccount(accountId: Account['id']): Promise<void> {
   await waitForAccountSyncWork(accountId, SUPERSEDED_SYNC_WAIT_TIMEOUT_MS)
 
   const dbPath = useWalletsStore.getState().dbPaths[accountId]
+  useAccountVaultSessionStore.getState().lockAccountVaultState(accountId)
   useAccountsStore.getState().deleteAccount(accountId)
   useWalletsStore.getState().removeAccountWallet(accountId)
   removeAccountPayjoinSessions(accountId)
