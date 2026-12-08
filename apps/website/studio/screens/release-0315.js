@@ -12,14 +12,12 @@
    Fixture data only. Registered with registerScreen() from screens.js. */
 
 const r15State = {
-  // Time converter
-  blockTarget: 895000,
-  direction: 'future',
-  cities: [
-    { id: 'utc', city: 'UTC', zone: 'UTC', time: '14:20', date: 'Thu, Dec 10', home: true },
-    { id: 'nyc', city: 'New York', zone: 'EST · UTC-5', time: '09:20', date: 'Thu, Dec 10', home: false },
-    { id: 'tyo', city: 'Tokyo', zone: 'JST · UTC+9', time: '23:20', date: 'Thu, Dec 10', home: false }
-  ],
+  // Time converter (mirrors apps/mobile/app/.../converter/time.tsx + useWorldClock)
+  timeAnchor: null,
+  timeDirection: 'future',
+  timeQuery: '',
+  timeLocationIds: null,
+  timeHomeId: null,
   // Branta
   brantaMode: 'ask',
   brantaLogos: false,
@@ -47,75 +45,658 @@ const r15State = {
 
 // --- Converter: Time (converter/time.tsx) -----------------------------------------
 
+const CT_TARGET_BLOCK_SEC = 600
+const CT_HALVING_INTERVAL = 210000
+const CT_DIFFICULTY_INTERVAL = 2016
+const CT_INITIAL_SUBSIDY_SATS = 5000000000
+const CT_MAX_HEIGHT = 1000000000
+const CT_DAYS_PER_MEAN_YEAR = 365.2425
+const CT_MINUTES_PER_UNIT = {
+  minutes: 1,
+  hours: 60,
+  days: 1440,
+  weeks: 10080,
+  months: (1440 * CT_DAYS_PER_MEAN_YEAR) / 12,
+  years: 1440 * CT_DAYS_PER_MEAN_YEAR
+}
+const CT_UNIT_ROWS = [
+  ['minutes', 'hours'],
+  ['days', 'weeks'],
+  ['months', 'years']
+]
+const CT_DEFAULT_HOME_ID = 'london'
+const CT_DEFAULT_COMPANIONS = ['london', 'new-york', 'tokyo']
+const CT_MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const ctPartsFormatters = new Map()
+
+function ctTip() {
+  const height = typeof BLOCK_HEIGHT === 'number' && BLOCK_HEIGHT > 0 ? BLOCK_HEIGHT : 892418
+  return { height, timestampSec: Math.floor(Date.now() / 1000) }
+}
+
+function ctFormatNumber(num, decimal) {
+  const raw = String(num).replace(/[^\d.]/g, '')
+  if (!raw) return '0'
+  if (raw.includes('.')) {
+    let [i, f] = raw.split('.')
+    i = i.replace(/^0+/, '') || '0'
+    f = f.slice(0, decimal)
+    const fmt = i.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+    return decimal > 0 ? `${fmt}.${f}` : fmt
+  }
+  const clean = raw.replace(/^0+/, '') || '0'
+  return clean.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+}
+
+function ctFormatSatsCompact(sats) {
+  if (Math.abs(sats) >= 100000000) return `${(sats / 100000000).toFixed(4)} BTC`
+  return `${Math.round(sats).toLocaleString('en-US')} sats`
+}
+
+function ctFormatDateShort(date) {
+  return date.toLocaleString('en-US', {
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  })
+}
+
+function ctBuildConversion(anchor, direction, tip) {
+  let targetHeight = tip.height
+  if (anchor) {
+    if (anchor.field === 'height') {
+      targetHeight = Math.max(0, Math.round(anchor.value))
+    } else {
+      const blocks = anchor.field === 'blocks'
+        ? Math.round(Math.abs(anchor.value))
+        : Math.round((Math.abs(anchor.value) * CT_MINUTES_PER_UNIT[anchor.field]) / 10)
+      targetHeight = Math.max(0, direction === 'future' ? tip.height + blocks : tip.height - blocks)
+    }
+    targetHeight = Math.min(CT_MAX_HEIGHT, targetHeight)
+  }
+  const distance = Math.abs(targetHeight - tip.height)
+  const minutes = distance * 10
+  const round2 = (v) => Math.round(v * 100) / 100
+  const derived = {
+    height: targetHeight,
+    blocks: distance,
+    minutes: round2(minutes),
+    hours: round2(minutes / CT_MINUTES_PER_UNIT.hours),
+    days: round2(minutes / CT_MINUTES_PER_UNIT.days),
+    weeks: round2(minutes / CT_MINUTES_PER_UNIT.weeks),
+    months: round2(minutes / CT_MINUTES_PER_UNIT.months),
+    years: round2(minutes / CT_MINUTES_PER_UNIT.years)
+  }
+  const values = anchor ? { ...derived, [anchor.field]: anchor.value } : derived
+  const halvingEpoch = Math.floor(targetHeight / CT_HALVING_INTERVAL)
+  const subsidySats = Math.floor(CT_INITIAL_SUBSIDY_SATS / Math.pow(2, halvingEpoch))
+  const blocksToHalving = (halvingEpoch + 1) * CT_HALVING_INTERVAL - targetHeight
+  const difficultyEpoch = Math.floor(targetHeight / CT_DIFFICULTY_INTERVAL)
+  const blocksToRetarget = CT_DIFFICULTY_INTERVAL - (targetHeight % CT_DIFFICULTY_INTERVAL)
+  const estimatedDate = new Date((tip.timestampSec + (targetHeight - tip.height) * CT_TARGET_BLOCK_SEC) * 1000)
+  return {
+    targetHeight,
+    distance,
+    isTip: distance === 0,
+    direction: anchor && anchor.field === 'height' ? (targetHeight < tip.height ? 'past' : 'future') : direction,
+    values,
+    estimatedDate,
+    halvingEpoch,
+    subsidySats,
+    blocksToHalving,
+    difficultyEpoch,
+    blocksToRetarget
+  }
+}
+
+function ctEstimateHeightForDate(date, tip) {
+  const deltaSec = date.getTime() / 1000 - tip.timestampSec
+  return Math.max(0, Math.min(CT_MAX_HEIGHT, tip.height + Math.round(deltaSec / CT_TARGET_BLOCK_SEC)))
+}
+
+function ctZonedParts(timeZone, date) {
+  let fmt = ctPartsFormatters.get(timeZone)
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat('en-US', {
+      day: 'numeric',
+      hour: 'numeric',
+      hour12: false,
+      minute: 'numeric',
+      month: 'numeric',
+      timeZone,
+      year: 'numeric'
+    })
+    ctPartsFormatters.set(timeZone, fmt)
+  }
+  const vals = {}
+  for (const part of fmt.formatToParts(date)) {
+    if (part.type !== 'literal') vals[part.type] = Number(part.value)
+  }
+  return {
+    year: vals.year,
+    month: vals.month,
+    day: vals.day,
+    hour: vals.hour % 24,
+    minute: vals.minute
+  }
+}
+
+function ctOffsetMinutes(timeZone, date) {
+  const p = ctZonedParts(timeZone, date)
+  const wallUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute)
+  const instant = Math.floor(date.getTime() / 60000) * 60000
+  return Math.round((wallUtc - instant) / 60000)
+}
+
+function ctStandardOffsetMinutes(timeZone, date) {
+  const y = date.getUTCFullYear()
+  return Math.min(
+    ctOffsetMinutes(timeZone, new Date(Date.UTC(y, 0, 1))),
+    ctOffsetMinutes(timeZone, new Date(Date.UTC(y, 6, 1)))
+  )
+}
+
+function ctZoneAbbr(timeZone, date) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'short' }).formatToParts(date)
+    return (parts.find((p) => p.type === 'timeZoneName') || {}).value || ''
+  } catch (e) {
+    return ''
+  }
+}
+
+function ctFormatOffsetDiff(minutes) {
+  if (minutes === 0) return ''
+  const sign = minutes > 0 ? '+' : '−'
+  const hrs = Math.abs(minutes) / 60
+  return `${sign}${Number.isInteger(hrs) ? hrs : hrs.toFixed(2).replace(/0$/, '')}`
+}
+
+function ctCities() {
+  return typeof ssTimeZoneData !== 'undefined' && Array.isArray(ssTimeZoneData.cities) ? ssTimeZoneData.cities : []
+}
+
+function ctResolveLocation(id) {
+  const city = ctCities().find((c) => c.id === id)
+  if (city) return city
+  if (typeof id === 'string' && id.startsWith('zone:')) {
+    const tz = id.slice(5)
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: tz })
+      return {
+        id,
+        name: (tz.split('/').pop() || tz).replace(/_/g, ' '),
+        country: tz.split('/')[0].replace(/_/g, ' '),
+        timeZone: tz,
+        lat: null,
+        lon: null
+      }
+    } catch (e) {
+      return null
+    }
+  }
+  return null
+}
+
+function ctEnsureSelection() {
+  if (r15State.timeLocationIds && r15State.timeLocationIds.length) return
+  r15State.timeHomeId = CT_DEFAULT_HOME_ID
+  r15State.timeLocationIds = [...CT_DEFAULT_COMPANIONS]
+}
+
+function ctNormalize(s) {
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/_/g, ' ').toLowerCase()
+}
+
+function ctSearchLocations(query, excludeIds) {
+  const needle = ctNormalize(query.trim())
+  if (!needle) return []
+  const excluded = new Set(excludeIds)
+  const scored = []
+  for (const c of ctCities()) {
+    if (excluded.has(c.id)) continue
+    const name = ctNormalize(c.name)
+    let rank = null
+    if (name.startsWith(needle)) rank = 0
+    else if (name.includes(needle)) rank = 1
+    else if (ctNormalize(c.country).includes(needle)) rank = 2
+    else if (ctNormalize(c.timeZone).includes(needle)) rank = 3
+    if (rank !== null) scored.push({ city: c, rank })
+  }
+  scored.sort((a, b) => a.rank - b.rank || a.city.name.localeCompare(b.city.name))
+  const cities = scored.slice(0, 6).map((s) => s.city)
+  if (cities.length >= 6 || typeof Intl.supportedValuesOf !== 'function') return cities
+  const covered = new Set([
+    ...ctCities().filter((c) => excluded.has(c.id)).map((c) => c.timeZone),
+    ...cities.map((c) => c.timeZone)
+  ])
+  const zones = []
+  try {
+    for (const tz of Intl.supportedValuesOf('timeZone')) {
+      if (zones.length + cities.length >= 6) break
+      const zid = `zone:${tz}`
+      if (!covered.has(tz) && !excluded.has(zid) && ctNormalize(tz).includes(needle)) {
+        const loc = ctResolveLocation(zid)
+        if (loc) zones.push(loc)
+      }
+    }
+  } catch (e) {}
+  return [...cities, ...zones]
+}
+
+function ctBuildWorldClock(target) {
+  ctEnsureSelection()
+  const locations = r15State.timeLocationIds.map(ctResolveLocation).filter(Boolean)
+  const home = locations.find((l) => l.id === r15State.timeHomeId) || locations[0]
+  if (!home) return { columns: [], targetColumn: 3, rows: [], markers: [], homeOffsetMinutes: null, highlightedOffsetsMinutes: [] }
+  const homeParts = ctZonedParts(home.timeZone, target)
+  const targetMin = Math.floor(target.getTime() / 60000)
+  const targetHourStart = (targetMin - homeParts.minute) * 60000
+  const columns = Array.from({ length: 7 }, (_, i) => new Date(targetHourStart + (i - 3) * 3600000))
+  const homeOffset = ctOffsetMinutes(home.timeZone, target)
+  const dateFmt = (tz, d) =>
+    new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', timeZone: tz, weekday: 'short' }).format(d)
+  const monthFmt = (tz, d) =>
+    new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: tz }).format(d).toUpperCase()
+  const homeDate = dateFmt(home.timeZone, target)
+
+  const rows = locations.map((loc) => {
+    const p = ctZonedParts(loc.timeZone, target)
+    const hr12 = p.hour % 12 || 12
+    const time = `${hr12}:${String(p.minute).padStart(2, '0')}`
+    const meridiem = p.hour < 12 ? t('converter.time.world.am') : t('converter.time.world.pm')
+    const date = dateFmt(loc.timeZone, target)
+    const zonedCols = columns.map((col) => ctZonedParts(loc.timeZone, col))
+    const cells = columns.map((col, idx) => {
+      const zp = zonedCols[idx]
+      const startsDay = zp.hour === 0 || (idx > 0 && zonedCols[idx - 1].day !== zp.day)
+      const period = zp.hour < 6 || zp.hour >= 22 ? 'night' : zp.hour < 8 || zp.hour >= 18 ? 'twilight' : 'day'
+      return {
+        hour: zp.hour,
+        minute: zp.minute,
+        period,
+        dayStart: startsDay ? { month: monthFmt(loc.timeZone, col), day: zp.day } : null
+      }
+    })
+    return {
+      location: loc,
+      isHome: loc.id === home.id,
+      abbreviation: ctZoneAbbr(loc.timeZone, target),
+      offsetLabel: ctFormatOffsetDiff(ctOffsetMinutes(loc.timeZone, target) - homeOffset),
+      standardOffsetMinutes: ctStandardOffsetMinutes(loc.timeZone, target),
+      time,
+      meridiem,
+      date,
+      isOtherDay: date !== homeDate,
+      cells
+    }
+  })
+
+  const homeRow = rows.find((r) => r.isHome)
+  const markers = rows
+    .filter((r) => r.location.lat !== null && r.location.lon !== null)
+    .map((r) => ({
+      id: r.location.id,
+      isHome: r.isHome,
+      label: r.location.name,
+      lat: r.location.lat,
+      lon: r.location.lon
+    }))
+
+  return {
+    columns,
+    targetColumn: 3,
+    rows,
+    markers,
+    homeOffsetMinutes: homeRow ? homeRow.standardOffsetMinutes : null,
+    highlightedOffsetsMinutes: rows.map((r) => r.standardOffsetMinutes),
+    canRemove: locations.length > 1,
+    results: ctSearchLocations(r15State.timeQuery, locations.map((l) => l.id))
+  }
+}
+
+function ctRenderDateWheel(date) {
+  const year = date.getFullYear()
+  const month = date.getMonth() // 0..11
+  const day = date.getDate()
+  const maxYear = new Date().getFullYear() + 50
+  const daysInMonth = new Date(year, month + 1, 0).getDate()
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+  const wheelCol = (type, items) =>
+    `<div class="ss-date-wheel" data-ct-wheel="${type}">${items
+      .map((it) =>
+        it === null
+          ? `<span class="ss-date-wheel-item"></span>`
+          : `<button type="button" class="ss-date-wheel-item${it.selected ? ' is-selected' : ''}" data-ct-pick="${type}" data-ct-val="${it.value}">${ss.esc(it.label)}</button>`
+      )
+      .join('')}</div>`
+
+  const dayItems = [-1, 0, 1].map((d) => {
+    const v = day + d
+    if (v < 1 || v > daysInMonth) return null
+    return { value: v, label: String(v).padStart(2, '0'), selected: d === 0 }
+  })
+  const monthItems = [-1, 0, 1].map((d) => {
+    const v = month + d
+    if (v < 0 || v > 11) return null
+    return { value: v, label: CT_MONTH_NAMES[v], selected: d === 0 }
+  })
+  const yearItems = [-1, 0, 1].map((d) => {
+    const v = clamp(year + d, 2009, maxYear)
+    if (year + d < 2009 || year + d > maxYear) return null
+    return { value: v, label: String(v), selected: d === 0 }
+  })
+
+  return `<div class="ss-date-wheels">` +
+    `<div class="ss-date-wheels-mark"></div>` +
+    `<div class="ss-date-wheels-fade-top"></div>` +
+    `<div class="ss-date-wheels-fade-bottom"></div>` +
+    wheelCol('day', dayItems) +
+    wheelCol('month', monthItems) +
+    wheelCol('year', yearItems) +
+    `</div>`
+}
+
+function ctHomeIcon(filled) {
+  return `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true"><path d="M4 11L12 4L20 11V20H14.5V14.5H9.5V20H4V11Z" fill="${filled ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>`
+}
+
 registerScreen('converter-time', {
   source: 'app/(authenticated)/(tabs)/(signer,explorer,converter)/converter/time.tsx',
   title: () => t('navigation.item.time'),
   back: 'converter',
   render: () => {
-    const tipHeight = 892418
-    const deltaBlocks = Math.abs(r15State.blockTarget - tipHeight)
-    const minutes = deltaBlocks * 10
-    const hours = (minutes / 60).toFixed(1)
-    const days = (minutes / 1440).toFixed(2)
-    const weeks = (minutes / 10080).toFixed(2)
-    return ss.vstack({ gap: 'md', style: 'padding-bottom:32px' },
-      ss.dashboardCard({ tone: 'accent' },
-        ss.dashboardHeader({ icon: ss.icon('chaintip', { size: 14 }), label: 'Chain tip', trailing: ss.dashboardChip({}, '#892,418') }),
-        ss.dashboardAmount({ value: r15State.blockTarget.toLocaleString('en-US'), unit: 'target block', variant: 'primary' }),
-        ss.dashboardMeta({}, r15State.direction === 'past' ? 'Mined around Nov 22, 2026' : 'Expected around Dec 28, 2026')),
-      ss.hstack({ gap: 'sm' },
-        ss.button({ label: 'Past', variant: r15State.direction === 'past' ? 'secondary' : 'outline', data: { 'r15-dir': 'past' }, style: 'flex:1;height:42px' }),
-        ss.button({ label: 'Future', variant: r15State.direction === 'future' ? 'secondary' : 'outline', data: { 'r15-dir': 'future' }, style: 'flex:1;height:42px' })),
-      ss.textInput({ value: String(r15State.blockTarget), placeholder: 'Block height', inputMode: 'numeric', id: 'r15-block-input' }),
-      `<div class="ss-dash-band-pair">
-        ${ss.dashboardCard({}, ss.dashboardStat({ label: 'Minutes', value: minutes.toLocaleString('en-US'), variant: 'secondary' }))}
-        ${ss.dashboardCard({}, ss.dashboardStat({ label: 'Hours', value: hours, variant: 'secondary' }))}
-        ${ss.dashboardCard({}, ss.dashboardStat({ label: 'Days', value: days, variant: 'secondary' }))}
-        ${ss.dashboardCard({}, ss.dashboardStat({ label: 'Weeks', value: weeks, variant: 'secondary' }))}
-      </div>`,
-      ss.vstack({ gap: 'sm' },
-        ss.text({ size: 'xs', color: 'muted', uppercase: true }, 'Time zone map'),
-        ss.timeZoneMap({})),
-      ss.vstack({ gap: 'sm' },
-        ss.hstack({ justifyBetween: true },
-          ss.text({ size: 'xs', color: 'muted', uppercase: true }, 'World clock'),
-          ss.dashboardChip({ clickable: true, id: 'r15-add-city' }, '+ Add city')),
-        ...r15State.cities.map(
-          (c) =>
-            `<div class="ss-world-clock-row${c.home ? ' is-home' : ''}">${ss.hstack({ justifyBetween: true },
-              ss.hstack({ gap: 'xs' }, ss.text({ weight: 'medium' }, c.city), c.home ? ss.icon('home', { size: 12 }) : ''),
-              ss.text({ size: 'lg', weight: 'light' }, c.time))}${ss.hstack({ justifyBetween: true },
-              ss.text({ size: 'xs', color: 'muted' }, c.zone),
-              ss.text({ size: 'xs', color: 'muted' }, c.date))}</div>`
-        )))
+    const tip = ctTip()
+    const view = ctBuildConversion(r15State.timeAnchor, r15State.timeDirection, tip)
+    const wc = ctBuildWorldClock(view.estimatedDate)
+    const dateLabel = view.isTip
+      ? t('converter.time.tipNow')
+      : view.direction === 'past'
+        ? t('converter.time.minedAround')
+        : t('converter.time.expectedAround')
+    const infoRow = (label, value) =>
+      `<div class="ss-time-info-row"><span class="ss-time-info-label">${ss.esc(label)}</span><span class="ss-time-info-value">${ss.esc(value)}</span></div>`
+
+    const unitsHtml = CT_UNIT_ROWS.map(
+      ([left, right]) =>
+        `<div class="ss-time-unit-row">${[left, right]
+          .map(
+            (unit) =>
+              `<label class="ss-time-unit-cell">` +
+              `<input class="ss-time-input-small" inputmode="decimal" data-ct-field="${unit}" value="${ss.esc(ctFormatNumber(view.values[unit], 2))}">` +
+              `<span class="ss-time-unit-label">${ss.esc(t(`converter.time.unit.${unit}`))}</span>` +
+              `</label>`
+          )
+          .join('')}</div>`
+    ).join('')
+
+    const searchResultsHtml = wc.results
+      .map(
+        (loc) =>
+          `<button type="button" class="ss-wc-search-result" data-ct-add="${ss.esc(loc.id)}">` +
+          `<span>${ss.esc(loc.name)}</span>` +
+          `<span class="ss-wc-search-result-meta">${ss.esc((loc.country ? `${loc.country} · ` : '') + loc.timeZone.replace(/_/g, ' '))}</span>` +
+          `</button>`
+      )
+      .join('')
+
+    const wcRowsHtml = wc.rows
+      .map((row) => {
+        const loc = row.location
+        const cellsHtml = row.cells
+          .map((cell, col) => {
+            const isTarget = col === wc.targetColumn
+            let inner
+            if (cell.dayStart) {
+              inner =
+                `<div class="ss-wc-cell is-day-start">` +
+                `<span class="ss-wc-cell-month">${ss.esc(cell.dayStart.month)}</span>` +
+                `<span class="ss-wc-cell-day">${cell.dayStart.day}</span>` +
+                `</div>`
+            } else {
+              const hr = cell.hour % 12 || 12
+              const min = cell.minute === 0 ? '' : `<span class="ss-wc-cell-min">${String(cell.minute).padStart(2, '0')}</span>`
+              const mer = cell.hour < 12 ? t('converter.time.world.am') : t('converter.time.world.pm')
+              inner =
+                `<div class="ss-wc-cell is-${cell.period}">` +
+                `<span class="ss-wc-cell-hour">${hr}${min}</span>` +
+                `<span class="ss-wc-cell-mer">${ss.esc(mer)}</span>` +
+                `</div>`
+            }
+            return `<button type="button" class="ss-wc-cell-slot${isTarget ? ' is-target' : ''}" data-ct-col="${col}" aria-pressed="${isTarget}">${inner}</button>`
+          })
+          .join('')
+
+        return `<div class="ss-wc-row">` +
+          `<div class="ss-wc-header">` +
+          `<button type="button" class="ss-wc-action${row.isHome ? ' is-home' : ''}" data-ct-home="${ss.esc(loc.id)}" aria-label="${ss.esc(t('converter.time.world.setHome', { name: loc.name }))}">${ctHomeIcon(row.isHome)}</button>` +
+          `<div class="ss-wc-place">` +
+          `<div class="ss-wc-place-title"><span class="ss-wc-place-name">${ss.esc(loc.name)}</span>${row.offsetLabel ? `<span class="ss-wc-faint" style="font-size:12px">${ss.esc(row.offsetLabel)}</span>` : ''}</div>` +
+          `<span class="ss-wc-faint" style="font-size:11px">${ss.esc(row.abbreviation + (loc.country ? ` · ${loc.country}` : ''))}</span>` +
+          `</div>` +
+          `<div class="ss-wc-clock">` +
+          `<span class="ss-wc-time">${ss.esc(row.time)}<span class="ss-wc-meridiem"> ${ss.esc(row.meridiem)}</span></span>` +
+          `<span class="ss-wc-date${row.isOtherDay ? ' is-other-day' : ''}">${ss.esc(row.date)}</span>` +
+          `</div>` +
+          (wc.canRemove
+            ? `<button type="button" class="ss-wc-action" data-ct-remove="${ss.esc(loc.id)}" aria-label="${ss.esc(t('converter.time.world.remove', { name: loc.name }))}">${ss.icon('closeThin', { size: 14 })}</button>`
+            : '') +
+          `</div>` +
+          `<div class="ss-wc-strip">${cellsHtml}</div>` +
+          `</div>`
+      })
+      .join('')
+
+    return `<div class="ss-time-screen">` +
+      `<label class="ss-time-input-box">` +
+      `<input class="ss-time-input-large" inputmode="numeric" data-ct-field="height" value="${ss.esc(ctFormatNumber(view.values.height, 0))}">` +
+      `<span class="ss-time-label-large">${ss.esc(t('converter.time.blockHeight'))}</span>` +
+      `</label>` +
+      `<div class="ss-time-input-box">` +
+      `<input class="ss-time-input-large" inputmode="numeric" data-ct-field="blocks" value="${ss.esc(ctFormatNumber(view.values.blocks, 0))}">` +
+      `<span class="ss-time-label-large">${ss.esc(t('converter.time.blocksAway'))}</span>` +
+      `<div class="ss-time-dir-row">` +
+      ss.button({
+        label: t('converter.time.past'),
+        variant: 'outline',
+        className: view.direction === 'past' && !view.isTip ? 'is-active' : '',
+        data: { 'ct-dir': 'past' }
+      }) +
+      ss.button({
+        label: t('converter.time.future'),
+        variant: 'outline',
+        className: view.direction === 'future' && !view.isTip ? 'is-active' : '',
+        data: { 'ct-dir': 'future' }
+      }) +
+      `</div>` +
+      `</div>` +
+      `<div class="ss-time-units">${unitsHtml}</div>` +
+      `<div class="ss-time-info">` +
+      infoRow(dateLabel, ctFormatDateShort(view.estimatedDate)) +
+      infoRow(t('converter.time.halvingEpoch'), `#${view.halvingEpoch}`) +
+      infoRow(t('converter.time.subsidy'), ctFormatSatsCompact(view.subsidySats)) +
+      infoRow(t('converter.time.toHalving'), t('converter.time.blocksCount', { blocks: view.blocksToHalving.toLocaleString('en-US') })) +
+      infoRow(t('converter.time.difficultyEpoch'), `#${view.difficultyEpoch}`) +
+      infoRow(t('converter.time.toRetarget'), t('converter.time.blocksCount', { blocks: view.blocksToRetarget.toLocaleString('en-US') })) +
+      `</div>` +
+      `<div class="ss-time-world">` +
+      `<div class="ss-time-section-title">${ss.esc(t('converter.time.world.title'))}</div>` +
+      ss.timeZoneMap({
+        target: view.estimatedDate,
+        markers: wc.markers,
+        homeOffsetMinutes: wc.homeOffsetMinutes,
+        highlightedOffsetsMinutes: wc.highlightedOffsetsMinutes
+      }) +
+      `<div class="ss-time-attribution">${ss.esc(t('converter.time.world.mapAttribution'))}</div>` +
+      `<div class="ss-wc-search">` +
+      `<div class="ss-wc-search-row"><div class="ss-wc-search-box">` +
+      `<input class="ss-wc-search-input" type="search" id="ct-wc-search" placeholder="${ss.esc(t('converter.time.world.searchPlaceholder'))}" value="${ss.esc(r15State.timeQuery)}">` +
+      `<span class="ss-wc-search-icon">${ss.icon('search', { size: 14 })}</span>` +
+      `</div></div>` +
+      searchResultsHtml +
+      `</div>` +
+      `<div class="ss-wc-list">${wcRowsHtml}</div>` +
+      `<div class="ss-time-world-hint">${ss.esc(t('converter.time.world.hint'))}</div>` +
+      `</div>` +
+      `<div class="ss-time-date-section">` +
+      ctRenderDateWheel(view.estimatedDate) +
+      `<div class="ss-time-now-wrap">` +
+      ss.button({
+        label: t('converter.time.now'),
+        variant: 'outline',
+        disabled: view.isTip,
+        id: 'ct-now-btn'
+      }) +
+      `</div>` +
+      `<div class="ss-time-note">${ss.esc(t('converter.time.estimateNote', { height: tip.height.toLocaleString('en-US') }))}</div>` +
+      `</div>` +
+      `</div>`
   },
   bind: (body) => {
-    body.querySelectorAll('[data-r15-dir]').forEach((btn) => {
-      btn.onclick = () => {
-        r15State.direction = btn.dataset.r15Dir
-        r15State.blockTarget = r15State.direction === 'past' ? 890000 : 895000
-        openKitScreen('converter-time')
-      }
-    })
-    const input = body.querySelector('#r15-block-input input')
-    if (input) {
-      input.onchange = () => {
-        const n = parseInt(input.value.replace(/\D/g, ''), 10)
-        if (n > 0) {
-          r15State.blockTarget = n
-          openKitScreen('converter-time')
+    let rerendering = false
+    const rerenderKeepScroll = (focusSelector) => {
+      if (rerendering) return
+      rerendering = true
+      const y = body.scrollTop
+      openKitScreen('converter-time')
+      const nextBody = document.getElementById('kit-body')
+      if (nextBody) {
+        nextBody.scrollTop = y
+        if (focusSelector) {
+          const el = nextBody.querySelector(focusSelector)
+          if (el) {
+            el.focus()
+            if (el.setSelectionRange) {
+              const len = el.value.length
+              el.setSelectionRange(len, len)
+            }
+          }
         }
       }
     }
-    const add = body.querySelector('#r15-add-city')
-    if (add) {
-      add.onclick = () => {
-        if (!r15State.cities.some((c) => c.id === 'lis')) {
-          r15State.cities.push({ id: 'lis', city: 'Lisbon', zone: 'WET · UTC+0', time: '14:20', date: 'Thu, Dec 10', home: false })
-          openKitScreen('converter-time')
-        } else {
-          ss.toast('Lisbon already added')
+
+    body.querySelectorAll('[data-ct-field]').forEach((input) => {
+      const commit = () => {
+        if (rerendering) return
+        const field = input.dataset.ctField
+        const raw = input.value.replace(/,/g, '').trim()
+        const num = raw === '' ? 0 : Number.parseFloat(raw)
+        if (!Number.isFinite(num) || num < 0) return
+        const tip = ctTip()
+        const view = ctBuildConversion(r15State.timeAnchor, r15State.timeDirection, tip)
+        r15State.timeAnchor = { field, value: num }
+        r15State.timeDirection = view.direction
+        rerenderKeepScroll()
+      }
+      input.onchange = commit
+      input.onkeydown = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          commit()
         }
+      }
+    })
+
+    body.querySelectorAll('[data-ct-dir]').forEach((btn) => {
+      btn.onclick = () => {
+        const nextDir = btn.dataset.ctDir
+        const tip = ctTip()
+        const view = ctBuildConversion(r15State.timeAnchor, r15State.timeDirection, tip)
+        if (r15State.timeAnchor && r15State.timeAnchor.field === 'height') {
+          r15State.timeAnchor = { field: 'blocks', value: view.distance }
+        }
+        r15State.timeDirection = nextDir
+        rerenderKeepScroll()
+      }
+    })
+
+    body.querySelectorAll('[data-ct-col]').forEach((btn) => {
+      btn.onclick = () => {
+        const col = Number(btn.dataset.ctCol)
+        const tip = ctTip()
+        const view = ctBuildConversion(r15State.timeAnchor, r15State.timeDirection, tip)
+        const wc = ctBuildWorldClock(view.estimatedDate)
+        const targetStart = wc.columns[wc.targetColumn]
+        const colStart = wc.columns[col]
+        if (!targetStart || !colStart) return
+        const minutesIntoHour = view.estimatedDate.getTime() - targetStart.getTime()
+        const nextDate = new Date(colStart.getTime() + minutesIntoHour)
+        r15State.timeAnchor = { field: 'height', value: ctEstimateHeightForDate(nextDate, tip) }
+        rerenderKeepScroll()
+      }
+    })
+
+    body.querySelectorAll('[data-ct-home]').forEach((btn) => {
+      btn.onclick = () => {
+        const id = btn.dataset.ctHome
+        ctEnsureSelection()
+        if (!r15State.timeLocationIds.includes(id)) return
+        r15State.timeHomeId = id
+        r15State.timeLocationIds = [id, ...r15State.timeLocationIds.filter((x) => x !== id)]
+        rerenderKeepScroll()
+      }
+    })
+
+    body.querySelectorAll('[data-ct-remove]').forEach((btn) => {
+      btn.onclick = () => {
+        const id = btn.dataset.ctRemove
+        ctEnsureSelection()
+        const next = r15State.timeLocationIds.filter((x) => x !== id)
+        if (!next.length) return
+        r15State.timeLocationIds = next
+        if (r15State.timeHomeId === id) r15State.timeHomeId = next[0]
+        rerenderKeepScroll()
+      }
+    })
+
+    body.querySelectorAll('[data-ct-add]').forEach((btn) => {
+      btn.onclick = () => {
+        const id = btn.dataset.ctAdd
+        ctEnsureSelection()
+        if (!r15State.timeLocationIds.includes(id)) {
+          r15State.timeLocationIds = [...r15State.timeLocationIds, id]
+        }
+        r15State.timeQuery = ''
+        rerenderKeepScroll()
+      }
+    })
+
+    const searchInput = body.querySelector('#ct-wc-search')
+    if (searchInput) {
+      searchInput.oninput = () => {
+        r15State.timeQuery = searchInput.value
+        rerenderKeepScroll('#ct-wc-search')
+      }
+    }
+
+    body.querySelectorAll('[data-ct-pick]').forEach((btn) => {
+      btn.onclick = () => {
+        const kind = btn.dataset.ctPick
+        const val = Number(btn.dataset.ctVal)
+        const tip = ctTip()
+        const view = ctBuildConversion(r15State.timeAnchor, r15State.timeDirection, tip)
+        const tipDate = new Date(tip.timestampSec * 1000)
+        const cur = new Date(view.estimatedDate)
+        let y = cur.getFullYear()
+        let m = cur.getMonth()
+        let d = cur.getDate()
+        if (kind === 'year') y = val
+        if (kind === 'month') m = val
+        if (kind === 'day') d = val
+        const maxDay = new Date(y, m + 1, 0).getDate()
+        const next = new Date(y, m, Math.min(d, maxDay), tipDate.getHours(), tipDate.getMinutes(), 0, 0)
+        r15State.timeAnchor = { field: 'height', value: ctEstimateHeightForDate(next, tip) }
+        rerenderKeepScroll()
+      }
+    })
+
+    const nowBtn = body.querySelector('#ct-now-btn')
+    if (nowBtn) {
+      nowBtn.onclick = () => {
+        r15State.timeAnchor = null
+        rerenderKeepScroll()
       }
     }
   }
