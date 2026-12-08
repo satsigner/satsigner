@@ -32,6 +32,8 @@ import {
   DASHBOARD_TEXT_MUTED,
   DASHBOARD_TEXT_PRIMARY
 } from '@/constants/dashboard'
+import SSHStack from '@/layouts/SSHStack'
+import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
 import type {
@@ -136,7 +138,7 @@ function SSExplorerDashboard({
     if (widget.kind === 'networkToggle') {
       return (
         <SSDashboardCard tone={widget.tone}>
-          <View style={styles.stack}>
+          <SSVStack gap="sm">
             <SSDashboardWidgetHeader
               icon={
                 <SSIconNetwork
@@ -153,7 +155,7 @@ function SSExplorerDashboard({
                 )
               }
             />
-            <View style={styles.segmentedControl}>
+            <SSHStack gap="sm">
               {EXPLORER_NETWORKS.map((network) => (
                 <View key={network} style={styles.segmentedOption}>
                   <SSDashboardChip
@@ -177,13 +179,13 @@ function SSExplorerDashboard({
                   </SSDashboardChip>
                 </View>
               ))}
-            </View>
+            </SSHStack>
             <SSDashboardMeta
               tone={data.networkFallback ? 'attention' : 'faint'}
             >
               {getNetworkNote(data)}
             </SSDashboardMeta>
-          </View>
+          </SSVStack>
         </SSDashboardCard>
       )
     }
@@ -195,8 +197,8 @@ function SSExplorerDashboard({
           : null
       return (
         <SSDashboardCard onPress={onPress} tone={widget.tone}>
-          <View style={styles.spaceBetween}>
-            <View style={styles.stack}>
+          <SSVStack gap="md" justifyBetween>
+            <SSVStack gap="sm">
               <SSDashboardWidgetHeader
                 icon={
                   <SSIconChainTip
@@ -219,15 +221,15 @@ function SSExplorerDashboard({
                 amount={plainAmount(data.blockHeight ?? EMPTY_VALUE)}
                 variant="hero"
               />
-            </View>
-            <View style={styles.details}>
+            </SSVStack>
+            <SSVStack gap="xs">
               {cadenceProgress !== null && (
                 <SSDashboardBar
                   height={3}
                   progress={cadenceProgress}
                   fillColor={
                     (data.minutesSinceBlock ?? 0) > MINUTES_PER_BLOCK
-                      ? Colors.warning
+                      ? DASHBOARD_ATTENTION_COLOR
                       : Colors.gray[200]
                   }
                 />
@@ -246,8 +248,8 @@ function SSExplorerDashboard({
                   </SSDashboardMeta>
                 )}
               </View>
-            </View>
-          </View>
+            </SSVStack>
+          </SSVStack>
         </SSDashboardCard>
       )
     }
@@ -259,7 +261,7 @@ function SSExplorerDashboard({
       const isHigh = isFast && (rate ?? 0) >= HIGH_FEE_RATE
       return (
         <SSDashboardCard onPress={onPress} tone={widget.tone}>
-          <View style={styles.spaceBetweenTight}>
+          <SSVStack gap="sm" justifyBetween>
             <SSDashboardStat
               amount={
                 rate !== null
@@ -278,13 +280,13 @@ function SSExplorerDashboard({
               progress={barProgress}
               fillColor={
                 isHigh
-                  ? Colors.warning
+                  ? DASHBOARD_ATTENTION_COLOR
                   : isFast
                     ? Colors.gray[100]
                     : Colors.gray[400]
               }
             />
-          </View>
+          </SSVStack>
         </SSDashboardCard>
       )
     }
@@ -300,7 +302,7 @@ function SSExplorerDashboard({
 
       return (
         <SSDashboardCard onPress={onPress} tone={widget.tone}>
-          <View style={styles.stack}>
+          <SSVStack gap="sm">
             <SSDashboardWidgetHeader
               icon={
                 <SSIconMempool
@@ -316,7 +318,7 @@ function SSExplorerDashboard({
               }
               attention={isCongested}
             />
-            <View style={styles.segmentBlock}>
+            <SSVStack gap="xs">
               <View style={styles.segmentTrack}>
                 {Array.from({ length: PROGRESS_SEGMENTS }).map((_, index) => (
                   <View
@@ -331,7 +333,7 @@ function SSExplorerDashboard({
                   />
                 ))}
               </View>
-              <View style={styles.scaleRow}>
+              <SSHStack gap="none" justifyBetween>
                 <SSDashboardMeta mono tone="faint">
                   0
                 </SSDashboardMeta>
@@ -341,8 +343,8 @@ function SSExplorerDashboard({
                 <SSDashboardMeta mono tone="faint">
                   300 vMB
                 </SSDashboardMeta>
-              </View>
-            </View>
+              </SSHStack>
+            </SSVStack>
             <View style={styles.metaRow}>
               <SSDashboardMeta>
                 {data.mempool.txCount !== null
@@ -358,7 +360,7 @@ function SSExplorerDashboard({
                 />
               )}
             </View>
-          </View>
+          </SSVStack>
         </SSDashboardCard>
       )
     }
@@ -370,8 +372,8 @@ function SSExplorerDashboard({
           : null
       return (
         <SSDashboardCard onPress={onPress} tone={widget.tone}>
-          <View style={styles.spaceBetweenTight}>
-            <View style={styles.stack}>
+          <SSVStack gap="sm" justifyBetween>
+            <SSVStack gap="sm">
               <SSDashboardWidgetHeader
                 icon={
                   <SSIconDifficult
@@ -388,8 +390,8 @@ function SSExplorerDashboard({
                     : plainAmount(EMPTY_VALUE)
                 }
               />
-            </View>
-            <View style={styles.details}>
+            </SSVStack>
+            <SSVStack gap="xs">
               <SSDashboardBar height={3} progress={progress} />
               <SSDashboardMeta>
                 {data.difficulty.remainingBlocks !== null
@@ -399,8 +401,8 @@ function SSExplorerDashboard({
                     })
                   : EMPTY_VALUE}
               </SSDashboardMeta>
-            </View>
-          </View>
+            </SSVStack>
+          </SSVStack>
         </SSDashboardCard>
       )
     }
@@ -412,8 +414,8 @@ function SSExplorerDashboard({
           : null
       return (
         <SSDashboardCard onPress={onPress} tone={widget.tone}>
-          <View style={styles.spaceBetweenTight}>
-            <View style={styles.stack}>
+          <SSVStack gap="sm" justifyBetween>
+            <SSVStack gap="sm">
               <SSDashboardWidgetHeader
                 icon={
                   <SSIconHalving
@@ -428,8 +430,8 @@ function SSExplorerDashboard({
                   data.halving.remainingBlocks ?? EMPTY_VALUE
                 )}
               />
-            </View>
-            <View style={styles.details}>
+            </SSVStack>
+            <SSVStack gap="xs">
               <SSDashboardBar height={3} progress={progress} />
               <SSDashboardMeta>
                 {data.halving.estimatedDays !== null
@@ -438,8 +440,8 @@ function SSExplorerDashboard({
                     })
                   : EMPTY_VALUE}
               </SSDashboardMeta>
-            </View>
-          </View>
+            </SSVStack>
+          </SSVStack>
         </SSDashboardCard>
       )
     }
@@ -451,8 +453,8 @@ function SSExplorerDashboard({
       )
       return (
         <SSDashboardCard onPress={onPress} tone={widget.tone}>
-          <View style={styles.spaceBetweenTight}>
-            <View style={styles.stack}>
+          <SSVStack gap="sm" justifyBetween>
+            <SSVStack gap="sm">
               <SSDashboardWidgetHeader
                 icon={
                   <SSIconServer
@@ -470,7 +472,7 @@ function SSExplorerDashboard({
               <SSText size="lg" weight="light" numberOfLines={1}>
                 {data.serverName || data.backend.toUpperCase()}
               </SSText>
-            </View>
+            </SSVStack>
             {data.connected ? (
               <SSDashboardMeta mono tone="faint" numberOfLines={1}>
                 {data.backend.toUpperCase()}
@@ -480,7 +482,7 @@ function SSExplorerDashboard({
                 {t('dashboard.explorer.disconnectedHint')}
               </SSDashboardMeta>
             )}
-          </View>
+          </SSVStack>
         </SSDashboardCard>
       )
     }
@@ -521,14 +523,6 @@ const styles = StyleSheet.create({
     color: DASHBOARD_TEXT_MUTED,
     letterSpacing: 0.8
   },
-  chipWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6
-  },
-  details: {
-    gap: 6
-  },
   metaRow: {
     alignItems: 'baseline',
     flexDirection: 'row',
@@ -543,10 +537,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 1
   },
-  scaleRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between'
-  },
   segment: {
     backgroundColor: Colors.gray[850],
     borderRadius: 1,
@@ -559,9 +549,6 @@ const styles = StyleSheet.create({
   segmentAttention: {
     backgroundColor: DASHBOARD_ATTENTION_COLOR
   },
-  segmentBlock: {
-    gap: 4
-  },
   segmentTrack: {
     flexDirection: 'row',
     gap: 2,
@@ -571,25 +558,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 10
   },
-  segmentedControl: {
-    flexDirection: 'row',
-    gap: 8
-  },
   segmentedOption: {
     flex: 1
-  },
-  spaceBetween: {
-    flex: 1,
-    gap: 16,
-    justifyContent: 'space-between'
-  },
-  spaceBetweenTight: {
-    flex: 1,
-    gap: 12,
-    justifyContent: 'space-between'
-  },
-  stack: {
-    gap: 10
   },
   statusDot: {
     borderRadius: 4,

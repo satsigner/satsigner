@@ -104,6 +104,7 @@ export type SignerDashboardData = {
     active: boolean
     identityCount: number
     activeAlias?: string
+    activeNpub?: string
     relayConnected: boolean
     nip46PendingCount: number
     nip46SessionCount: number
@@ -163,7 +164,7 @@ export type ExplorerDashboardData = {
 
 export type ConverterQuickPreset = {
   sats: number
-  label: string
+  labelKey: string
 }
 
 export type ConverterPriceChartSource = 'remote' | 'local' | 'none'

@@ -7,6 +7,7 @@ import SSAmountDisplay from '@/components/SSAmountDisplay'
 import SSButton from '@/components/SSButton'
 import SSClipboardCopy from '@/components/SSClipboardCopy'
 import SSText from '@/components/SSText'
+import { PRIVACY_MASK } from '@/constants/privacy'
 import { useArkBalance } from '@/hooks/useArkBalance'
 import { useArkFeeEstimate } from '@/hooks/useArkFeeEstimate'
 import { useArkWallet } from '@/hooks/useArkWallet'
@@ -186,6 +187,7 @@ export default function ArkPayInvoicePage() {
             fiatCurrency={fiatCurrency}
             feeSats={feeSats}
             feeEstimateQuery={feeEstimateQuery}
+            privacyMode={privacyMode}
           />
           <SSHStack gap="sm" style={styles.actions}>
             <SSButton
@@ -216,6 +218,7 @@ type ArkInvoiceStatsProps = {
   feeEstimateQuery: UseQueryResult<ArkFeeEstimate, Error>
   feeSats?: number
   fiatCurrency: string
+  privacyMode: boolean
   totalSats?: number
 }
 
@@ -225,7 +228,8 @@ export function ArkInvoiceStats({
   btcPrice,
   fiatCurrency,
   feeSats,
-  feeEstimateQuery
+  feeEstimateQuery,
+  privacyMode
 }: ArkInvoiceStatsProps) {
   if (amountSats <= 0) {
     return null
@@ -238,7 +242,7 @@ export function ArkInvoiceStats({
         </SSText>
         {feeSats !== undefined ? (
           <SSText size="sm">
-            {formatNumber(feeSats)}{' '}
+            {privacyMode ? PRIVACY_MASK : formatNumber(feeSats)}{' '}
             <SSText color="muted" size="xs">
               {t('bitcoin.sats')}
             </SSText>
@@ -264,14 +268,16 @@ export function ArkInvoiceStats({
           </SSText>
           <SSVStack gap="none" style={styles.totalRightColumn}>
             <SSText size="md" weight="medium">
-              {formatNumber(totalSats)}{' '}
+              {privacyMode ? PRIVACY_MASK : formatNumber(totalSats)}{' '}
               <SSText color="muted" size="xs" weight="regular">
                 {t('bitcoin.sats')}
               </SSText>
             </SSText>
             {btcPrice > 0 && (
               <SSText color="muted" size="xs">
-                {formatFiatPrice(totalSats, btcPrice)} {fiatCurrency}
+                {privacyMode
+                  ? `${PRIVACY_MASK} ${fiatCurrency}`
+                  : `${formatFiatPrice(totalSats, btcPrice)} ${fiatCurrency}`}
               </SSText>
             )}
           </SSVStack>

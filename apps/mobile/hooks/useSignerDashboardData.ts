@@ -143,7 +143,15 @@ export function useSignerDashboardData(): SignerDashboardData {
     const breakdown = getArkBalanceBreakdown(balance, onchainBalance)
     const spendable = balance?.spendableSats ?? 0
     const needsRefresh = balance?.needsRefreshSats ?? 0
-    const pending = Math.max(0, breakdown.totalSats - spendable - needsRefresh)
+    const pending =
+      (onchainBalance?.pendingSats ?? 0) +
+      (balance?.pendingBoardSats ?? 0) +
+      (balance?.pendingInRoundSats ?? 0) +
+      (balance?.pendingArkoorSendSats ?? 0) +
+      (balance?.pendingLightningSendSats ?? 0) +
+      (balance?.claimableLightningReceiveSats ?? 0) +
+      (balance?.pendingOffboardSats ?? 0) +
+      (balance?.pendingExitSats ?? 0)
 
     arkTotals.totalSats += breakdown.totalSats
     arkTotals.spendableSats += spendable
@@ -195,17 +203,24 @@ export function useSignerDashboardData(): SignerDashboardData {
 
   const lightningActive = lightningConfig !== null
   const lightningChannels = lightningStatus.channels ?? []
+  const closedLndState = queryClient.getQueryState<CachedLndDashboard>([
+    'lnd',
+    'node-dashboard',
+    false
+  ])
+  const openLndState = queryClient.getQueryState<CachedLndDashboard>([
+    'lnd',
+    'node-dashboard',
+    true
+  ])
+  const closedUpdatedAt = closedLndState?.data
+    ? closedLndState.dataUpdatedAt
+    : -1
+  const openUpdatedAt = openLndState?.data ? openLndState.dataUpdatedAt : -1
   const cachedLnd =
-    queryClient.getQueryData<CachedLndDashboard>([
-      'lnd',
-      'node-dashboard',
-      false
-    ]) ??
-    queryClient.getQueryData<CachedLndDashboard>([
-      'lnd',
-      'node-dashboard',
-      true
-    ])
+    openUpdatedAt > closedUpdatedAt
+      ? openLndState?.data
+      : (closedLndState?.data ?? openLndState?.data)
   const channelLocalSats = lightningChannels.reduce(
     (sum, channel) => sum + Number(channel.local_balance ?? 0),
     0
@@ -247,7 +262,8 @@ export function useSignerDashboardData(): SignerDashboardData {
     for (const account of networkBtcAccounts) {
       for (const tx of account.transactions) {
         btcLabelTotals.total += 1
-        const txLabel = (tx.label ?? account.labels[tx.id]?.label ?? '').trim()
+        const txLabel =
+          tx.label?.trim() || account.labels[tx.id]?.label?.trim() || ''
         if (txLabel.length > 0) {
           btcLabelTotals.labeled += 1
         }
@@ -278,9 +294,16 @@ export function useSignerDashboardData(): SignerDashboardData {
   }
   if (activeLayerFlags.lightning) {
     const lndTxs = cachedLnd?.transactions ?? []
-    const lndLabeled = lndTxs.filter(
-      (tx) => (tx.description ?? '').trim().length > 0
-    ).length
+    const rawInvoices = cachedLnd?.rawInvoices ?? {}
+    const lndLabeled = lndTxs.filter((tx) => {
+      if (tx.type === 'lightning_receive') {
+        const raw = rawInvoices[tx.id]
+        if (raw) {
+          return (raw.description || raw.memo || '').trim().length > 0
+        }
+      }
+      return (tx.description ?? '').trim().length > 0
+    }).length
     txLabels.push({
       labeled: lndLabeled,
       protocol: 'lightning',
@@ -370,6 +393,7 @@ export function useSignerDashboardData(): SignerDashboardData {
     nostr: {
       active: activeLayerFlags.nostr,
       activeAlias: activeNostrIdentity?.displayName,
+      activeNpub: activeNostrIdentity?.npub,
       identityCount: nostrIdentities.length,
       nip46PendingCount: nip46PendingRequests.length,
       nip46SessionCount: nip46Sessions.length,

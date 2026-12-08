@@ -15,6 +15,8 @@ import {
   DASHBOARD_TEXT_FAINT,
   DASHBOARD_TEXT_PRIMARY
 } from '@/constants/dashboard'
+import SSHStack from '@/layouts/SSHStack'
+import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
 import type { ConverterPriceChartData } from '@/types/ui/dashboard'
@@ -39,10 +41,16 @@ function buildChartPaths(points: ConverterPriceChartData['points']) {
   const span = max - min
   const usableHeight = CHART_HEIGHT - CHART_PADDING_Y * 2
 
+  const firstTime = points[0]?.time ?? 0
+  const lastTime = points.at(-1)?.time ?? firstTime
+  const timeSpan = lastTime - firstTime
+
   const coords = points.map((point, index) => {
     const x =
       points.length > 1
-        ? (index / (points.length - 1)) * CHART_WIDTH
+        ? timeSpan > 0
+          ? ((point.time - firstTime) / timeSpan) * CHART_WIDTH
+          : (index / (points.length - 1)) * CHART_WIDTH
         : CHART_WIDTH / 2
     const normalized = span > 0 ? (point.price - min) / span : 0.5
     const y = CHART_PADDING_Y + (1 - normalized) * usableHeight
@@ -131,7 +139,7 @@ function SSDashboardPriceChart({
       : PRIVACY_MASK
 
   return (
-    <View style={styles.chartWrapper}>
+    <SSVStack gap="xs">
       <Svg
         width="100%"
         height={CHART_HEIGHT}
@@ -177,7 +185,7 @@ function SSDashboardPriceChart({
           />
         )}
       </Svg>
-      <View style={styles.footerRow}>
+      <SSHStack justifyBetween style={styles.footerRow}>
         <SSDashboardMeta mono tone="faint">
           {t('dashboard.converter.chartRange', {
             high: highFormatted,
@@ -196,18 +204,16 @@ function SSDashboardPriceChart({
                   : Colors.mutedRed
             }}
           >
-            {changeLabel} ({chart.periodDays}d)
+            {changeLabel}{' '}
+            {t('dashboard.converter.chartPeriod', { days: chart.periodDays })}
           </SSText>
         )}
-      </View>
-    </View>
+      </SSHStack>
+    </SSVStack>
   )
 }
 
 const styles = StyleSheet.create({
-  chartWrapper: {
-    gap: 6
-  },
   emptyBox: {
     justifyContent: 'center',
     position: 'relative'
@@ -223,9 +229,7 @@ const styles = StyleSheet.create({
     color: Colors.gray[200]
   },
   footerRow: {
-    alignItems: 'baseline',
-    flexDirection: 'row',
-    justifyContent: 'space-between'
+    alignItems: 'baseline'
   }
 })
 

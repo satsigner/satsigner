@@ -26,6 +26,8 @@ type PriceState = {
   /** Price in the current fiat currency */
   btcPrice: number
   priceSource: PriceSource
+  pricesSource: PriceSource
+  priceProviderUrl: string | null
 }
 
 type PriceAction = {
@@ -51,8 +53,10 @@ const usePriceStore = create<PriceState & PriceAction>()(
           const btcPrice = prices[fiatCurrency] ?? 0
           set({
             btcPrice,
+            priceProviderUrl: mempoolUrl,
             priceSource: btcPrice > 0 ? 'remote' : 'none',
-            prices
+            prices,
+            pricesSource: 'remote'
           })
         } catch {
           if (get().btcPrice > 0) {
@@ -62,21 +66,35 @@ const usePriceStore = create<PriceState & PriceAction>()(
           const { fiatCurrency } = get()
           const btcPrice = localPrices[fiatCurrency]
           if (btcPrice === undefined) {
-            set({ priceSource: 'none' })
+            set({
+              priceProviderUrl: null,
+              priceSource: 'none',
+              pricesSource: 'none'
+            })
             return
           }
           set({
             btcPrice,
+            priceProviderUrl: null,
             priceSource: 'local',
-            prices: { ...EMPTY_PRICES, ...localPrices }
+            prices: { ...EMPTY_PRICES, ...localPrices },
+            pricesSource: 'local'
           })
         }
       },
       fiatCurrency: 'USD',
+      priceProviderUrl: null,
       priceSource: 'none',
       prices: { ...EMPTY_PRICES },
+      pricesSource: 'none',
       resetCurrentPrices: () => {
-        set({ btcPrice: 0, priceSource: 'none', prices: { ...EMPTY_PRICES } })
+        set({
+          btcPrice: 0,
+          priceProviderUrl: null,
+          priceSource: 'none',
+          prices: { ...EMPTY_PRICES },
+          pricesSource: 'none'
+        })
       },
       satsToFiat: (sats, btcPrice = 0) =>
         satsToFiat(
@@ -87,7 +105,11 @@ const usePriceStore = create<PriceState & PriceAction>()(
       setFiatCurrency: (currency: Currency) => {
         const { fetchCurrentPrices } = useSettingsStore.getState()
         if (!fetchCurrentPrices) {
-          set({ btcPrice: 0, fiatCurrency: currency, priceSource: 'none' })
+          set({
+            btcPrice: 0,
+            fiatCurrency: currency,
+            priceSource: 'none'
+          })
           return
         }
         const { prices } = get()
@@ -95,7 +117,7 @@ const usePriceStore = create<PriceState & PriceAction>()(
         set((state) => ({
           btcPrice: nextPrice,
           fiatCurrency: currency,
-          priceSource: nextPrice > 0 ? state.priceSource : 'none'
+          priceSource: nextPrice > 0 ? state.pricesSource : 'none'
         }))
       }
     }),

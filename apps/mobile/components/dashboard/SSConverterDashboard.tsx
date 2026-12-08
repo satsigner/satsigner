@@ -25,6 +25,7 @@ import {
   DASHBOARD_HAIRLINE_STRONG,
   DASHBOARD_LIVE_DOT_COLOR
 } from '@/constants/dashboard'
+import SSHStack from '@/layouts/SSHStack'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
 import type {
@@ -66,14 +67,14 @@ function SourceBadge({
     source === 'remote'
       ? DASHBOARD_LIVE_DOT_COLOR
       : source === 'local'
-        ? Colors.warning
+        ? Colors.gray[200]
         : Colors.gray[600]
 
   return (
-    <View style={styles.sourceBadge}>
+    <SSHStack gap="xs" style={styles.sourceBadge}>
       <View style={[styles.sourceDot, { backgroundColor: dotColor }]} />
       <SSDashboardMeta tone="faint">{displayLabel}</SSDashboardMeta>
-    </View>
+    </SSHStack>
   )
 }
 
@@ -198,8 +199,11 @@ function SSConverterDashboard({
             />
             <View style={styles.presetGrid}>
               {data.quickPresets.map((preset) => (
-                <SSDashboardChip key={preset.label} style={styles.presetCell}>
-                  <SSDashboardKicker>{preset.label}</SSDashboardKicker>
+                <SSDashboardChip
+                  key={preset.labelKey}
+                  style={styles.presetCell}
+                >
+                  <SSDashboardKicker>{t(preset.labelKey)}</SSDashboardKicker>
                   <SSDashboardAmount
                     amount={fiat(preset.sats)}
                     variant="secondary"
@@ -299,7 +303,7 @@ function SSConverterDashboard({
             <SSIconFiat width={size} height={size} color={color} />
           ),
           id: 'fiat-settings',
-          label: t('navigation.item.fiat'),
+          label: t('settings.fiat.title'),
           onPress: () => openRoute('/settings/fiat')
         }
       ]
@@ -386,12 +390,9 @@ const styles = StyleSheet.create({
     gap: 8
   },
   sourceBadge: {
-    alignItems: 'center',
     borderColor: DASHBOARD_HAIRLINE_STRONG,
     borderRadius: DASHBOARD_CHIP_RADIUS,
     borderWidth: 1,
-    flexDirection: 'row',
-    gap: 5,
     paddingHorizontal: 6,
     paddingVertical: 1
   },

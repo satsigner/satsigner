@@ -1,5 +1,5 @@
 import type { Href } from 'expo-router'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import SSDashboardAmount from '@/components/dashboard/SSDashboardAmount'
 import SSDashboardAmountSentence from '@/components/dashboard/SSDashboardAmountSentence'
@@ -26,6 +26,7 @@ import {
   SSIconQR,
   SSIconTriangle
 } from '@/components/icons'
+import SSPressable from '@/components/SSPressable'
 import SSText from '@/components/SSText'
 import {
   DASHBOARD_ATTENTION_COLOR,
@@ -52,6 +53,7 @@ import {
 } from '@/utils/dashboardData'
 import type { SignerWidgetDescriptor } from '@/utils/dashboardData'
 import { planDashboardLayout } from '@/utils/dashboardLayout'
+import { nostrAccountHref } from '@/utils/nostrNavigation'
 
 const WIDGET_ICON_SIZE = 14
 const CHIP_ICON_SIZE = 12
@@ -384,7 +386,7 @@ function SSSignerDashboard({
                       value: confirmedSats
                     },
                     {
-                      color: Colors.warning,
+                      color: DASHBOARD_ATTENTION_COLOR,
                       key: 'mempool',
                       value: data.bitcoin.mempoolPendingSats
                     }
@@ -454,7 +456,7 @@ function SSSignerDashboard({
                       value: data.ark.pendingSats
                     },
                     {
-                      color: Colors.warning,
+                      color: DASHBOARD_ATTENTION_COLOR,
                       key: 'refresh',
                       value: data.ark.needsRefreshSats
                     }
@@ -578,7 +580,7 @@ function SSSignerDashboard({
               )}
               {!data.lightning.includedInTotal && (
                 <SSDashboardMeta tone="faint">
-                  {t('dashboard.signer.mainnetOnlyNote', {
+                  {t('dashboard.signer.lightningNetworkExcluded', {
                     network: data.network
                   })}
                 </SSDashboardMeta>
@@ -654,7 +656,7 @@ function SSSignerDashboard({
             />
             <View style={styles.ledger}>
               {data.txLabels.map((row) => (
-                <Pressable
+                <SSPressable
                   key={row.protocol}
                   onPress={() => openRoute(SIGNER_LAYER_ROUTES[row.protocol])}
                   style={styles.labelRow}
@@ -696,7 +698,7 @@ function SSSignerDashboard({
                         : []
                     }
                   />
-                </Pressable>
+                </SSPressable>
               ))}
             </View>
           </View>
@@ -839,6 +841,12 @@ function SSSignerDashboard({
             : data.ecash.active
               ? SIGNER_LAYER_ROUTES.ecash
               : SIGNER_LAYER_ROUTES.bitcoin
+      const chatRoute: Href = data.nostr.activeNpub
+        ? nostrAccountHref(data.nostr.activeNpub, 'chat')
+        : SIGNER_LAYER_ROUTES.nostr
+      const calendarRoute: Href = data.nostr.activeNpub
+        ? nostrAccountHref(data.nostr.activeNpub, 'calendar')
+        : SIGNER_LAYER_ROUTES.nostr
       const actions: DashboardQuickActionItem[] = [
         {
           icon: (color, size) => (
@@ -863,7 +871,7 @@ function SSSignerDashboard({
           ),
           id: 'chat',
           label: t('dashboard.signer.actionChat'),
-          onPress: () => openRoute(SIGNER_LAYER_ROUTES.nostr)
+          onPress: () => openRoute(chatRoute)
         },
         {
           icon: (color, size) => (
@@ -871,7 +879,7 @@ function SSSignerDashboard({
           ),
           id: 'calendar',
           label: t('dashboard.signer.actionCalendar'),
-          onPress: () => openRoute(SIGNER_LAYER_ROUTES.nostr)
+          onPress: () => openRoute(calendarRoute)
         }
       ]
       return (

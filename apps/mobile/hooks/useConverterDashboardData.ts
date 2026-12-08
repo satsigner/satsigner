@@ -3,8 +3,10 @@ import { useShallow } from 'zustand/react/shallow'
 import { getLocalPriceSeries } from '@/api/localPrices'
 import { SATS_PER_BITCOIN } from '@/constants/btc'
 import { CONVERTER_QUICK_PRESETS } from '@/constants/dashboard'
+import { DEFAULT_FIAT_PRICE_API_URL } from '@/constants/fiatPriceApi'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useChainTip } from '@/hooks/useChainTip'
+import { t } from '@/locales'
 import { useEnergyStore } from '@/store/energy'
 import { usePriceStore } from '@/store/price'
 import { useSettingsStore } from '@/store/settings'
@@ -21,21 +23,15 @@ import { computeHalvingSnapshot } from '@/utils/dashboardData'
 const PRICE_CHART_PERIOD_DAYS = 90
 const SECONDS_PER_DAY = 86_400
 
-function getRemoteProviderLabel(
-  provider: 'mempool' | 'custom',
-  customUrl: string
-): string {
-  if (provider !== 'custom') {
+function getRemoteProviderLabel(providerUrl: string | null): string {
+  const trimmed = providerUrl?.trim() ?? ''
+  if (!trimmed || trimmed === DEFAULT_FIAT_PRICE_API_URL) {
     return 'Mempool'
-  }
-  const trimmed = customUrl.trim()
-  if (!trimmed) {
-    return 'Custom'
   }
   try {
     return new URL(trimmed).hostname
   } catch {
-    return 'Custom'
+    return t('dashboard.converter.sourceCustom')
   }
 }
 
@@ -98,16 +94,28 @@ function buildPriceChartData({
   const periodChangePercent =
     firstPrice > 0 ? ((latestPrice - firstPrice) / firstPrice) * 100 : null
 
+  const firstTime = points[0].time
+  const latestTime = points.at(-1)?.time ?? firstTime
+  const periodDays = Math.max(
+    1,
+    Math.round((latestTime - firstTime) / SECONDS_PER_DAY)
+  )
+
   const source: ConverterPriceChartSource =
     priceSource === 'remote' && fetchCurrentPrices ? 'remote' : 'local'
   const sourceLabel =
-    source === 'remote' ? `${remoteProviderLabel} + Local` : 'Local bundle'
+    source === 'remote'
+      ? t('dashboard.converter.sourceCombined', {
+          local: t('dashboard.converter.sourceLocal'),
+          remote: remoteProviderLabel
+        })
+      : t('dashboard.converter.sourceLocalBundle')
 
   return {
     maxPrice,
     minPrice,
     periodChangePercent,
-    periodDays: PRICE_CHART_PERIOD_DAYS,
+    periodDays,
     points,
     source,
     sourceLabel
@@ -115,28 +123,23 @@ function buildPriceChartData({
 }
 
 export function useConverterDashboardData(): ConverterDashboardData {
-  const [btcPrice, fiatCurrency, storePriceSource] = usePriceStore(
-    useShallow((state) => [
-      state.btcPrice,
-      state.fiatCurrency,
-      state.priceSource
-    ])
-  )
-  const [
-    fetchCurrentPrices,
-    fetchHistoricalPrices,
-    privacyMode,
-    fiatPriceProvider,
-    fiatPriceApiUrl
-  ] = useSettingsStore(
-    useShallow((state) => [
-      state.fetchCurrentPrices,
-      state.fetchHistoricalPrices,
-      state.privacyMode,
-      state.fiatPriceProvider,
-      state.fiatPriceApiUrl
-    ])
-  )
+  const [btcPrice, fiatCurrency, storePriceSource, priceProviderUrl] =
+    usePriceStore(
+      useShallow((state) => [
+        state.btcPrice,
+        state.fiatCurrency,
+        state.priceSource,
+        state.priceProviderUrl
+      ])
+    )
+  const [fetchCurrentPrices, fetchHistoricalPrices, privacyMode] =
+    useSettingsStore(
+      useShallow((state) => [
+        state.fetchCurrentPrices,
+        state.fetchHistoricalPrices,
+        state.privacyMode
+      ])
+    )
   const [rpcUrl, miningAddress, opReturnContent] = useEnergyStore(
     useShallow((state) => [
       state.rpcUrl,
@@ -156,15 +159,12 @@ export function useConverterDashboardData(): ConverterDashboardData {
   const effectivePrice = fetchCurrentPrices ? btcPrice : 0
   const effectiveSource: ConverterPriceChartSource =
     effectivePrice > 0 ? storePriceSource : 'none'
-  const remoteProviderLabel = getRemoteProviderLabel(
-    fiatPriceProvider,
-    fiatPriceApiUrl
-  )
+  const remoteProviderLabel = getRemoteProviderLabel(priceProviderUrl)
   const priceSourceLabel =
     effectiveSource === 'remote'
       ? remoteProviderLabel
       : effectiveSource === 'local'
-        ? 'Local bundle'
+        ? t('dashboard.converter.sourceLocalBundle')
         : ''
   const satsPerFiatUnit =
     effectivePrice > 0 ? SATS_PER_BITCOIN / effectivePrice : 0
