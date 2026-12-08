@@ -1,5 +1,5 @@
 import * as Clipboard from 'expo-clipboard'
-import { Stack } from 'expo-router'
+import { Stack, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { StyleSheet } from 'react-native'
 import { toast } from 'sonner-native'
@@ -9,6 +9,7 @@ import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
+import { SATS_PER_BITCOIN } from '@/constants/btc'
 import { PRIVACY_MASK } from '@/constants/privacy'
 import { useEcashAccountState } from '@/hooks/useEcashAccountState'
 import SSHStack from '@/layouts/SSHStack'
@@ -21,9 +22,13 @@ import { Colors, Typography } from '@/styles'
 import { buildEcashBackupPayload } from '@/utils/ecashBackup'
 import { formatNumber } from '@/utils/format'
 
+const BTC_DECIMALS = 8
+
 export default function EcashBackupPage() {
+  const { id } = useLocalSearchParams<{ id?: string | string[] }>()
+  const routeAccountId = Array.isArray(id) ? id[0] : id
   const { activeAccountId, mints, proofs, transactions } =
-    useEcashAccountState()
+    useEcashAccountState(routeAccountId)
   const [currencyUnit, privacyMode, useZeroPadding] = useSettingsStore(
     useShallow((state) => [
       state.currencyUnit,
@@ -32,6 +37,15 @@ export default function EcashBackupPage() {
     ])
   )
   const zeroPadding = useZeroPadding || currencyUnit === 'btc'
+  const totalBalanceSats = proofs.reduce((sum, proof) => sum + proof.amount, 0)
+  const formattedBalance =
+    currencyUnit === 'btc'
+      ? formatNumber(
+          totalBalanceSats / SATS_PER_BITCOIN,
+          BTC_DECIMALS,
+          zeroPadding
+        )
+      : formatNumber(totalBalanceSats, 0, zeroPadding)
   const [showBackupData, setShowBackupData] = useState(false)
   const [backupData, setBackupData] = useState('')
   const [includeTokenProofs, setIncludeTokenProofs] = useState(true)
@@ -39,10 +53,15 @@ export default function EcashBackupPage() {
   const [includeTransactionHistory, setIncludeTransactionHistory] =
     useState(true)
   const [isGenerating, setIsGenerating] = useState(false)
+  const hasSelectedOption =
+    includeTokenProofs || includeMintInformation || includeTransactionHistory
 
   function generateBackupData() {
+    if (!hasSelectedOption) {
+      return
+    }
     setIsGenerating(true)
-    const accountId = activeAccountId ?? undefined
+    const accountId = routeAccountId ?? activeAccountId ?? undefined
     try {
       const jsonData = JSON.stringify(
         buildEcashBackupPayload({
@@ -120,13 +139,7 @@ export default function EcashBackupPage() {
                   {t('ecash.backup.totalBalance')}:
                 </SSText>
                 <SSText weight="medium">
-                  {privacyMode
-                    ? PRIVACY_MASK
-                    : formatNumber(
-                        proofs.reduce((sum, proof) => sum + proof.amount, 0),
-                        0,
-                        zeroPadding
-                      )}{' '}
+                  {privacyMode ? PRIVACY_MASK : formattedBalance}{' '}
                   {currencyUnit === 'btc'
                     ? t('bitcoin.btc')
                     : t('bitcoin.sats')}
@@ -179,6 +192,7 @@ export default function EcashBackupPage() {
             onPress={generateBackupData}
             variant="gradient"
             gradientType="special"
+            disabled={!hasSelectedOption}
             loading={isGenerating}
           />
           {showBackupData && (

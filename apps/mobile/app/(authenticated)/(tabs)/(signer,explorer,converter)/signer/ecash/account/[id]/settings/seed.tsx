@@ -15,31 +15,41 @@ import { getEcashMnemonic } from '@/storage/encrypted'
 import { Colors } from '@/styles'
 
 export default function EcashSeedPage() {
-  const { id } = useLocalSearchParams<{ id: string }>()
+  const { id } = useLocalSearchParams<{ id?: string | string[] }>()
+  const accountId = Array.isArray(id) ? id[0] : id
   const [mnemonic, setMnemonic] = useState<string | null>(null)
   const [isRevealed, setIsRevealed] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [showPinEntry, setShowPinEntry] = useState(false)
 
-  async function loadStoredMnemonic(accountId: string) {
-    const storedMnemonic = await getEcashMnemonic(accountId)
-    if (!storedMnemonic) {
-      toast.error(t('ecash.account.seedDisplayWarning'))
-      return
+  async function loadStoredMnemonic(targetAccountId: string) {
+    try {
+      const storedMnemonic = await getEcashMnemonic(targetAccountId)
+      const normalized = storedMnemonic?.trim()
+      if (!normalized) {
+        toast.error(t('account.seed.noSeedAvailable'))
+        return
+      }
+      setMnemonic(normalized)
+      setIsRevealed(true)
+    } catch {
+      toast.error(t('account.seed.unableToDecrypt'))
     }
-    setMnemonic(storedMnemonic)
-    setIsRevealed(true)
   }
 
   async function revealSeed() {
-    if (!id) {
+    if (!accountId) {
+      setShowPinEntry(false)
+      toast.error(t('account.seed.noSeedAvailable'))
       return
     }
     setIsLoading(true)
-    await loadStoredMnemonic(id).finally(() => {
+    try {
+      await loadStoredMnemonic(accountId)
+    } finally {
       setIsLoading(false)
       setShowPinEntry(false)
-    })
+    }
   }
 
   async function handleSuccessPin() {
@@ -55,7 +65,7 @@ export default function EcashSeedPage() {
     setIsRevealed(false)
   }
 
-  const words = mnemonic?.trim().split(/\s+/) ?? []
+  const words = mnemonic ? mnemonic.trim().split(/\s+/).filter(Boolean) : []
 
   return (
     <SSMainLayout>

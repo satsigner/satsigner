@@ -79,4 +79,37 @@ describe('crypto-output descriptors', () => {
       /^pkh\(\[d34db33f\/44'\/0'\/0'\]xpub[a-zA-Z0-9]+\/<0;1>\/\*\)$/
     )
   })
+
+  it('does not append /<0;1>/* inside BCR-2023-010 output-descriptor v3 placeholders', () => {
+    // source = "wpkh(@0/<0;1>/*)" (16 chars = 0x70) with 1 HD key that has origin but no children
+    const hdkeyWithoutChildren = VECTOR_4_HEX.slice(12)
+      .replace('a5035821', 'a4035821')
+      .replace('07d90130a1018401f480f4', '')
+    const sourceHex = Buffer.from('wpkh(@0/<0;1>/*)', 'utf8').toString('hex')
+    const cborHex = `d99d74a20170${sourceHex}0281d9012f${hdkeyWithoutChildren}`
+    const descriptor = decodeCryptoOutputCbor(Buffer.from(cborHex, 'hex'))
+    expect(descriptor).toMatch(
+      /^wpkh\(\[d34db33f\/44'\/0'\/0'\]xpub[a-zA-Z0-9]+\/<0;1>\/\*\)$/
+    )
+  })
+
+  it('rejects output-descriptor v3 when a placeholder index is missing', () => {
+    // source = "pk(@1)" (6 chars = 0x66) with only 1 key in keys array
+    const missingKeyHex = OUTPUT_DESCRIPTOR_V3_PK_HEX.replace('4030', '4031')
+    expect(decodeCryptoOutputCbor(Buffer.from(missingKeyHex, 'hex'))).toBeNull()
+  })
+
+  it('rejects private EC keys inside TAG_TAPROOT instead of emitting raw private hex', () => {
+    // TAG_TAPROOT (0x0199) -> TAG_ECKEY (0x0132) -> { 2: true, 3: 32-byte private key }
+    const privKeyHex = '11'.repeat(32)
+    const cborHex = `d90199d90132a202f5035820${privKeyHex}`
+    expect(decodeCryptoOutputCbor(Buffer.from(cborHex, 'hex'))).toBeNull()
+  })
+
+  it('rejects non-secp256k1 EC keys', () => {
+    // TAG_PUBLIC_KEY_HASH (0x0193) -> TAG_ECKEY (0x0132) -> { 1: 1 (non-secp256k1), 3: 33-byte pubkey }
+    const pubKeyHex = `02${'22'.repeat(32)}`
+    const cborHex = `d90193d90132a20101035821${pubKeyHex}`
+    expect(decodeCryptoOutputCbor(Buffer.from(cborHex, 'hex'))).toBeNull()
+  })
 })
