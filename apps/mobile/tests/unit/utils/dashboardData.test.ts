@@ -1,11 +1,13 @@
+import { doesLndMatchNetwork } from '@/hooks/useSignerDashboardData'
 import {
+  AMOUNT_SLOT,
   buildConverterDashboardWidgets,
   buildExplorerDashboardWidgets,
   buildSignerDashboardWidgets,
   buildSignerOnboardingWidgets,
   computeDifficultySnapshot,
   computeHalvingSnapshot,
-  AMOUNT_SLOT,
+  countSignerBalanceAccounts,
   didLastFetchFail,
   formatBtcPrice,
   formatFiatValue,
@@ -15,7 +17,8 @@ import {
   splitAroundAmountSlot,
   splitBtcPrice,
   splitFiatAmount,
-  splitSatsAmount
+  splitSatsAmount,
+  splitSatsPerFiat
 } from '@/utils/dashboardData'
 import {
   CONVERTER_DESIGN_SCENARIOS,
@@ -31,9 +34,29 @@ describe('dashboardData', () => {
     expect(formatFiatValue(250_000, 95_000, 'USD', true)).toBe(PRIVACY_MASK)
   })
 
-  it('formats sats and BTC cleanly', () => {
+  it('formats sats and BTC cleanly and respects currencyUnit', () => {
     expect(formatSatsCompact(42_500)).toBe('42,500 sats')
     expect(formatSatsCompact(150_000_000)).toBe('1.5000 BTC')
+    expect(formatSatsCompact(42_500, false, 'btc')).toBe('0.0004 BTC')
+  })
+
+  it('formats sats per fiat with decimals for high-nominal currencies', () => {
+    expect(splitSatsPerFiat(0, 'sats')).toStrictEqual({
+      unit: '',
+      value: '—'
+    })
+    expect(splitSatsPerFiat(1062.4, 'sats')).toStrictEqual({
+      unit: 'sats',
+      value: '1,062'
+    })
+    expect(splitSatsPerFiat(6.98, 'sats')).toStrictEqual({
+      unit: 'sats',
+      value: '6.98'
+    })
+    expect(splitSatsPerFiat(0.42, 'sats')).toStrictEqual({
+      unit: 'sats',
+      value: '0.42'
+    })
   })
 
   it('splits amounts into a value and a unit so the unit can be muted', () => {
@@ -89,7 +112,7 @@ describe('dashboardData', () => {
     expect(difficulty.remainingBlocks).toBeLessThanOrEqual(2016)
   })
 
-  it('renders onboarding layout for empty signer scenario', () => {
+  it('renders onboarding layout in regular full/pair bands for empty signer scenario', () => {
     const [emptyScenario] = SIGNER_DESIGN_SCENARIOS
     const widgets = buildSignerDashboardWidgets(emptyScenario.data)
     expect(widgets.map((w) => w.id)).toStrictEqual([
@@ -100,30 +123,32 @@ describe('dashboardData', () => {
       'signer-setup-nostr'
     ])
     expect(planDashboardLayout(widgets).map((band) => band.kind)).toStrictEqual(
-      ['full', 'masonry']
+      ['full', 'pair', 'pair']
     )
   })
 
-  it('spans the odd setup tile across the full width', () => {
+  it('promotes the odd setup tile to full width in planDashboardLayout', () => {
     const widgets = buildSignerOnboardingWidgets(['ark', 'ecash', 'nostr'])
-    expect(widgets.map((w) => w.size)).toStrictEqual([
+    expect(planDashboardLayout(widgets).map((b) => b.kind)).toStrictEqual([
       'full',
-      'half',
-      'half',
+      'pair',
       'full'
     ])
   })
 
-  it('expands Bitcoin to full width when it is the only active signer layer', () => {
+  it('hides unified balance when there is only 1 account and expands Bitcoin to full', () => {
     const [, minimalBtc] = SIGNER_DESIGN_SCENARIOS
+    expect(countSignerBalanceAccounts(minimalBtc.data)).toBe(1)
     const widgets = buildSignerDashboardWidgets(minimalBtc.data)
-    const balanceWidget = widgets.find((w) => w.kind === 'unifiedBalance')
-    const btcWidget = widgets.find((w) => w.kind === 'bitcoin')
-    expect(balanceWidget?.size).toBe('full')
-    expect(btcWidget?.size).toBe('full')
+    expect(widgets.find((w) => w.kind === 'unifiedBalance')).toBeUndefined()
+    const bands = planDashboardLayout(widgets)
+    expect(bands[0]).toStrictEqual({
+      kind: 'full',
+      widget: expect.objectContaining({ kind: 'bitcoin' })
+    })
   })
 
-  it('builds asymmetric hero + calendar + agent sessions + branta for power user signer scenario', () => {
+  it('shows unified balance, txLabels, calendar, agent sessions, and branta for power user', () => {
     const powerUser = SIGNER_DESIGN_SCENARIOS.at(-1)
     expect(powerUser).toBeDefined()
     const widgets = buildSignerDashboardWidgets(powerUser!.data)
@@ -132,6 +157,7 @@ describe('dashboardData', () => {
     expect(kinds).toStrictEqual(
       expect.arrayContaining([
         'unifiedBalance',
+        'txLabels',
         'agentSessions',
         'calendar',
         'branta',
@@ -145,7 +171,22 @@ describe('dashboardData', () => {
     expect(powerUser!.data.excludedPasswordProtectedCount).toBeGreaterThan(0)
 
     const bands = planDashboardLayout(widgets)
-    expect(bands[0].kind).toBe('asymmetric')
+    expect(bands[0].kind).toBe('full')
+    expect(bands[1].kind).toBe('pair')
+  })
+
+  it('matches LND chains against selected Bitcoin network', () => {
+    expect(
+      doesLndMatchNetwork([{ chain: 'bitcoin', network: 'mainnet' }], 'bitcoin')
+    ).toBe(true)
+    expect(
+      doesLndMatchNetwork([{ chain: 'bitcoin', network: 'mainnet' }], 'signet')
+    ).toBe(false)
+    expect(
+      doesLndMatchNetwork([{ chain: 'bitcoin', network: 'signet' }], 'signet')
+    ).toBe(true)
+    expect(doesLndMatchNetwork(undefined, 'bitcoin')).toBe(true)
+    expect(doesLndMatchNetwork(undefined, 'signet')).toBe(false)
   })
 
   it('builds minimal offline fallback for disconnected explorer scenario', () => {
@@ -188,28 +229,33 @@ describe('dashboardData', () => {
     ).toBe(true)
   })
 
-  it('builds asymmetric chaintip + fee companion top band for connected explorer scenario', () => {
+  it('builds regular full chaintip + fee pair top bands for connected explorer scenario', () => {
     const [, calm] = EXPLORER_DESIGN_SCENARIOS
     const widgets = buildExplorerDashboardWidgets(calm.data)
     const bands = planDashboardLayout(widgets)
-    expect(bands[0].kind).toBe('asymmetric')
+    expect(bands[0].kind).toBe('full')
+    expect(bands[1].kind).toBe('pair')
   })
 
-  it('adapts converter dashboard between offline and live price states', () => {
+  it('always includes priceChart on converter and adapts between offline and live states', () => {
     const offlineWidgets = buildConverterDashboardWidgets(
       CONVERTER_DESIGN_SCENARIOS[0].data
     )
     expect(offlineWidgets.map((w) => w.kind)).toStrictEqual([
       'btcPrice',
+      'priceChart',
       'energy',
-      'blockTime'
+      'blockTime',
+      'quickActions'
     ])
 
     const liveWidgets = buildConverterDashboardWidgets(
       CONVERTER_DESIGN_SCENARIOS[1].data
     )
+    expect(liveWidgets.map((w) => w.kind)).toContain('priceChart')
     const bands = planDashboardLayout(liveWidgets)
-    expect(bands[0].kind).toBe('asymmetric')
+    expect(bands[0].kind).toBe('full')
+    expect(bands[1].kind).toBe('pair')
   })
 
   it('cycles scenario indices cleanly', () => {

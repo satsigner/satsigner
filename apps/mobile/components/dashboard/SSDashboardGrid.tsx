@@ -51,33 +51,11 @@ function EnteringBand({ children, index, style }: BandProps) {
   )
 }
 
-function bandKey<T extends LayoutableWidget>(
-  band: DashboardLayoutBand<T>,
-  bandIndex: number
-) {
+function bandKey<T extends LayoutableWidget>(band: DashboardLayoutBand<T>) {
   if (band.kind === 'full') {
     return `full-${band.widget.id}`
   }
-  if (band.kind === 'asymmetric') {
-    return `asym-${band.hero.id}`
-  }
-  if (band.kind === 'pair') {
-    return `pair-${band.left.id}-${band.right.id}`
-  }
-  return `masonry-${bandIndex}`
-}
-
-function bandStyle<T extends LayoutableWidget>(band: DashboardLayoutBand<T>) {
-  if (band.kind === 'full') {
-    return styles.fullRow
-  }
-  if (band.kind === 'asymmetric') {
-    return styles.asymmetricRow
-  }
-  if (band.kind === 'pair') {
-    return styles.pairRow
-  }
-  return styles.masonryRow
+  return `pair-${band.left.id}-${band.right.id}`
 }
 
 function SSDashboardGrid<T extends LayoutableWidget>({
@@ -92,52 +70,6 @@ function SSDashboardGrid<T extends LayoutableWidget>({
     setFieldNode
   } = useDashboardLightField()
 
-  function renderBandContent(band: DashboardLayoutBand<T>) {
-    if (band.kind === 'full') {
-      return renderWidget(band.widget)
-    }
-
-    if (band.kind === 'asymmetric') {
-      return (
-        <>
-          <View style={styles.heroColumn}>{renderWidget(band.hero)}</View>
-          <View style={styles.companionColumn}>
-            <View style={styles.companionCell}>
-              {renderWidget(band.companions[0])}
-            </View>
-            <View style={styles.companionCell}>
-              {renderWidget(band.companions[1])}
-            </View>
-          </View>
-        </>
-      )
-    }
-
-    if (band.kind === 'pair') {
-      return (
-        <>
-          <View style={styles.equalColumn}>{renderWidget(band.left)}</View>
-          <View style={styles.equalColumn}>{renderWidget(band.right)}</View>
-        </>
-      )
-    }
-
-    return (
-      <>
-        <View style={styles.masonryColumn}>
-          {band.left.map((item) => (
-            <View key={`${layoutKey}-${item.id}`}>{renderWidget(item)}</View>
-          ))}
-        </View>
-        <View style={styles.masonryColumn}>
-          {band.right.map((item) => (
-            <View key={`${layoutKey}-${item.id}`}>{renderWidget(item)}</View>
-          ))}
-        </View>
-      </>
-    )
-  }
-
   return (
     <DashboardLightContext value={lightContext}>
       <View
@@ -148,10 +80,21 @@ function SSDashboardGrid<T extends LayoutableWidget>({
         {bands.map((band, bandIndex) => (
           <Band
             index={bandIndex}
-            key={`${layoutKey}-${bandKey(band, bandIndex)}`}
-            style={bandStyle(band)}
+            key={`${layoutKey}-${bandKey(band)}`}
+            style={band.kind === 'full' ? styles.fullRow : styles.pairRow}
           >
-            {renderBandContent(band)}
+            {band.kind === 'full' ? (
+              renderWidget(band.widget)
+            ) : (
+              <>
+                <View style={styles.equalColumn}>
+                  {renderWidget(band.left)}
+                </View>
+                <View style={styles.equalColumn}>
+                  {renderWidget(band.right)}
+                </View>
+              </>
+            )}
           </Band>
         ))}
       </View>
@@ -160,17 +103,6 @@ function SSDashboardGrid<T extends LayoutableWidget>({
 }
 
 const styles = StyleSheet.create({
-  asymmetricRow: {
-    flexDirection: 'row',
-    gap: GRID_GAP
-  },
-  companionCell: {
-    flex: 1
-  },
-  companionColumn: {
-    flex: 1,
-    gap: GRID_GAP
-  },
   container: {
     gap: GRID_GAP,
     width: '100%'
@@ -181,19 +113,8 @@ const styles = StyleSheet.create({
   fullRow: {
     width: '100%'
   },
-  heroColumn: {
-    flex: 1.55
-  },
-  masonryColumn: {
-    flex: 1,
-    gap: GRID_GAP
-  },
-  masonryRow: {
-    alignItems: 'flex-start',
-    flexDirection: 'row',
-    gap: GRID_GAP
-  },
   pairRow: {
+    alignItems: 'stretch',
     flexDirection: 'row',
     gap: GRID_GAP
   }

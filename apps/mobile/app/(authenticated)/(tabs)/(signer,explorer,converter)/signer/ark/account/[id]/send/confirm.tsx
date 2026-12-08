@@ -3,8 +3,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
 import { toast } from 'sonner-native'
-import { useShallow } from 'zustand/react/shallow'
 
+import SSAmountDisplay from '@/components/SSAmountDisplay'
 import SSBrantaLookupModal from '@/components/SSBrantaLookupModal'
 import SSBrantaLookupNotice from '@/components/SSBrantaLookupNotice'
 import SSBrantaPayee from '@/components/SSBrantaPayee'
@@ -22,14 +22,14 @@ import { useArkLnurlPayDetails } from '@/hooks/useArkLnurlPay'
 import { useArkSend } from '@/hooks/useArkSend'
 import { useBrantaPayeeLookup } from '@/hooks/useBrantaPayeeLookup'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useArkStore } from '@/store/ark'
-import { usePriceStore } from '@/store/price'
-import { Colors } from '@/styles'
+import { Colors, Typography } from '@/styles'
 import type {
   ArkSendInput,
   ArkSendOutcome,
@@ -91,9 +91,8 @@ export default function ArkSendConfirmPage() {
     state.accounts.find((a) => a.id === id)
   )
 
-  const [fiatCurrency, btcPrice] = usePriceStore(
-    useShallow((state) => [state.fiatCurrency, state.btcPrice])
-  )
+  const { btcPrice, currencyUnit, fiatCurrency, privacyMode, useZeroPadding } =
+    useDisplayPreferences()
 
   const draft = parsedQuery.data
   const spendableSats = balanceQuery.data?.spendableSats ?? 0
@@ -213,7 +212,7 @@ export default function ArkSendConfirmPage() {
                 </SSText>
                 <View style={styles.destinationBox}>
                   <SSClipboardCopy text={destinationSource(draft)}>
-                    <SSText size="sm" style={styles.monospace}>
+                    <SSText color="muted" size="xs" style={styles.monospace}>
                       {destinationDisplay(draft)}
                     </SSText>
                   </SSClipboardCopy>
@@ -241,12 +240,14 @@ export default function ArkSendConfirmPage() {
                   <SSText color="muted" size="xs" uppercase>
                     {t('common.description')}
                   </SSText>
-                  <SSText>{draft.description}</SSText>
+                  <SSText size="md">{draft.description}</SSText>
                 </SSVStack>
               )}
               <SSVStack gap="xs">
                 <SSText color="muted" size="xs" uppercase>
-                  {t('ark.send.amount')} ({t('bitcoin.sats')})
+                  {amountIsEditable
+                    ? `${t('ark.send.amount')} (${t('bitcoin.sats')})`
+                    : t('ark.send.amount')}
                 </SSText>
                 {lnurlDetailsLoading && (
                   <SSText color="muted" size="xs">
@@ -283,16 +284,32 @@ export default function ArkSendConfirmPage() {
                     keyboardType="numeric"
                   />
                 ) : (
-                  <SSText size="lg">{formatNumber(amountSats)}</SSText>
+                  <SSHStack gap="xs" style={styles.heroAmountRow}>
+                    <SSAmountDisplay
+                      privacyMode={privacyMode}
+                      amount={amountSats}
+                      decimals={0}
+                      useZeroPadding={useZeroPadding}
+                      currency={currencyUnit}
+                      textSize="4xl"
+                      unitSize="sm"
+                      weight="ultralight"
+                      letterSpacing={Typography.amountLetterSpacing.header}
+                      noColor
+                      showSign={false}
+                    />
+                  </SSHStack>
                 )}
                 {btcPrice > 0 && amountSats > 0 && (
-                  <SSText color="muted" size="xs">
-                    {formatFiatPrice(amountSats, btcPrice)} {fiatCurrency}
+                  <SSText color="muted" size={amountIsEditable ? 'sm' : 'md'}>
+                    {privacyMode
+                      ? `•••• ${fiatCurrency}`
+                      : `${formatFiatPrice(amountSats, btcPrice)} ${fiatCurrency}`}
                   </SSText>
                 )}
                 <SSText color="muted" size="xs">
                   {t('ark.send.spendable', {
-                    amount: formatNumber(spendableSats)
+                    amount: privacyMode ? '••••' : formatNumber(spendableSats)
                   })}
                 </SSText>
                 {exceedsBalance && !sendMutation.isPending && (

@@ -2,8 +2,8 @@ import type { UseQueryResult } from '@tanstack/react-query'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
-import { useShallow } from 'zustand/react/shallow'
 
+import SSAmountDisplay from '@/components/SSAmountDisplay'
 import SSButton from '@/components/SSButton'
 import SSClipboardCopy from '@/components/SSClipboardCopy'
 import SSText from '@/components/SSText'
@@ -12,12 +12,12 @@ import { useArkFeeEstimate } from '@/hooks/useArkFeeEstimate'
 import { useArkWallet } from '@/hooks/useArkWallet'
 import { useArkZapPay } from '@/hooks/useArkZapPay'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useArkStore } from '@/store/ark'
-import { usePriceStore } from '@/store/price'
 import { useZapFlowStore } from '@/store/zapFlow'
 import { Colors, Sizes, Typography } from '@/styles'
 import type { ArkFeeEstimate } from '@/types/models/Ark'
@@ -50,9 +50,8 @@ export default function ArkPayInvoicePage() {
   const balanceQuery = useArkBalance(id)
   const payMutation = useArkZapPay(id)
 
-  const [fiatCurrency, btcPrice] = usePriceStore(
-    useShallow((state) => [state.fiatCurrency, state.btcPrice])
-  )
+  const { btcPrice, currencyUnit, fiatCurrency, privacyMode, useZeroPadding } =
+    useDisplayPreferences()
 
   const debouncedAmountSats = useDebouncedValue(amountSats)
   const feeEstimateQuery = useArkFeeEstimate({
@@ -118,12 +117,53 @@ export default function ArkPayInvoicePage() {
         <SSVStack gap="lg" style={styles.container}>
           <SSVStack gap="xs">
             <SSText color="muted" size="xs" uppercase>
+              {t('ark.send.amount')}
+            </SSText>
+            <SSHStack gap="xs" style={styles.heroAmountRow}>
+              <SSAmountDisplay
+                privacyMode={privacyMode}
+                amount={amountSats}
+                decimals={0}
+                useZeroPadding={useZeroPadding}
+                currency={currencyUnit}
+                textSize="4xl"
+                unitSize="sm"
+                weight="ultralight"
+                letterSpacing={Typography.amountLetterSpacing.header}
+                noColor
+                showSign={false}
+              />
+            </SSHStack>
+            {btcPrice > 0 && amountSats > 0 && (
+              <SSText color="muted" size="md">
+                {privacyMode
+                  ? `•••• ${fiatCurrency}`
+                  : `${formatFiatPrice(amountSats, btcPrice)} ${fiatCurrency}`}
+              </SSText>
+            )}
+            <SSText color="muted" size="xs">
+              {t('ark.send.spendable', {
+                amount: privacyMode ? '••••' : formatNumber(spendableSats)
+              })}
+            </SSText>
+            {exceedsBalance && !payMutation.isPending && (
+              <SSText size="xs" style={{ color: Colors.warning }}>
+                {t(
+                  feeSats === undefined
+                    ? 'ark.send.error.insufficientBalance'
+                    : 'ark.send.error.insufficientBalanceWithFee'
+                )}
+              </SSText>
+            )}
+          </SSVStack>
+          <SSVStack gap="xs">
+            <SSText color="muted" size="xs" uppercase>
               {t('ark.pay.zapLabel')}
             </SSText>
             {invoice ? (
               <View style={styles.destinationBox}>
                 <SSClipboardCopy text={invoice}>
-                  <SSText size="sm" style={styles.monospace}>
+                  <SSText color="muted" size="xs" style={styles.monospace}>
                     {truncateArkCounterparty(invoice, INVOICE_TRUNCATE_CHARS)}
                   </SSText>
                 </SSClipboardCopy>
@@ -136,31 +176,6 @@ export default function ArkPayInvoicePage() {
             {!networkValid && (
               <SSText size="xs" style={{ color: Colors.warning }}>
                 {t('ark.send.error.addressNetworkMismatch')}
-              </SSText>
-            )}
-          </SSVStack>
-          <SSVStack gap="xs">
-            <SSText color="muted" size="xs" uppercase>
-              {t('ark.send.amount')} ({t('bitcoin.sats')})
-            </SSText>
-            <SSText size="lg">{formatNumber(amountSats)}</SSText>
-            {btcPrice > 0 && amountSats > 0 && (
-              <SSText color="muted" size="xs">
-                {formatFiatPrice(amountSats, btcPrice)} {fiatCurrency}
-              </SSText>
-            )}
-            <SSText color="muted" size="xs">
-              {t('ark.send.spendable', {
-                amount: formatNumber(spendableSats)
-              })}
-            </SSText>
-            {exceedsBalance && !payMutation.isPending && (
-              <SSText size="xs" style={{ color: Colors.warning }}>
-                {t(
-                  feeSats === undefined
-                    ? 'ark.send.error.insufficientBalance'
-                    : 'ark.send.error.insufficientBalanceWithFee'
-                )}
               </SSText>
             )}
           </SSVStack>
@@ -216,22 +231,25 @@ export function ArkInvoiceStats({
     return null
   }
   return (
-    <SSVStack gap="xs">
-      <SSHStack justifyBetween>
+    <SSVStack gap="sm" style={styles.statsSection}>
+      <SSHStack justifyBetween style={styles.statRow}>
         <SSText color="muted" size="xs" uppercase>
           {t('ark.send.fee')}
         </SSText>
         {feeSats !== undefined ? (
-          <SSText size="xs">
-            {formatNumber(feeSats)} {t('bitcoin.sats')}
+          <SSText size="sm">
+            {formatNumber(feeSats)}{' '}
+            <SSText color="muted" size="xs">
+              {t('bitcoin.sats')}
+            </SSText>
           </SSText>
         ) : feeEstimateQuery.isPending ? (
-          <SSText color="muted" size="xs">
+          <SSText color="muted" size="sm">
             {t('ark.send.feeEstimating')}
           </SSText>
         ) : feeEstimateQuery.error ? (
           <SSText
-            size="xs"
+            size="sm"
             style={{ color: Colors.warning }}
             onPress={() => feeEstimateQuery.refetch()}
           >
@@ -240,13 +258,16 @@ export function ArkInvoiceStats({
         ) : null}
       </SSHStack>
       {totalSats !== undefined && (
-        <SSHStack justifyBetween>
+        <SSHStack justifyBetween style={styles.totalRow}>
           <SSText color="muted" size="xs" uppercase>
             {t('ark.send.total')}
           </SSText>
           <SSVStack gap="none" style={styles.totalRightColumn}>
-            <SSText size="xs">
-              {formatNumber(totalSats)} {t('bitcoin.sats')}
+            <SSText size="md" weight="medium">
+              {formatNumber(totalSats)}{' '}
+              <SSText color="muted" size="xs" weight="regular">
+                {t('bitcoin.sats')}
+              </SSText>
             </SSText>
             {btcPrice > 0 && (
               <SSText color="muted" size="xs">
@@ -278,10 +299,27 @@ export const styles = StyleSheet.create({
     borderWidth: Sizes.panel.borderWidth,
     padding: 12
   },
+  heroAmountRow: {
+    alignItems: 'baseline'
+  },
   monospace: {
     fontFamily: Typography.geistMonoRegular
   },
+  statRow: {
+    alignItems: 'center'
+  },
+  statsSection: {
+    borderColor: Colors.gray[800],
+    borderTopWidth: 1,
+    paddingTop: 12
+  },
   totalRightColumn: {
     alignItems: 'flex-end'
+  },
+  totalRow: {
+    alignItems: 'flex-start',
+    borderColor: Colors.gray[800],
+    borderTopWidth: 1,
+    paddingTop: 10
   }
 })

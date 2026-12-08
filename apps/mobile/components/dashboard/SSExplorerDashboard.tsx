@@ -3,10 +3,13 @@ import { StyleSheet, View } from 'react-native'
 
 import SSDashboardAmount from '@/components/dashboard/SSDashboardAmount'
 import SSDashboardAmountSentence from '@/components/dashboard/SSDashboardAmountSentence'
+import SSDashboardBar from '@/components/dashboard/SSDashboardBar'
 import SSDashboardCard from '@/components/dashboard/SSDashboardCard'
 import SSDashboardChip from '@/components/dashboard/SSDashboardChip'
 import SSDashboardGrid from '@/components/dashboard/SSDashboardGrid'
 import SSDashboardMeta from '@/components/dashboard/SSDashboardMeta'
+import SSDashboardQuickActions from '@/components/dashboard/SSDashboardQuickActions'
+import type { DashboardQuickActionItem } from '@/components/dashboard/SSDashboardQuickActions'
 import SSDashboardStat from '@/components/dashboard/SSDashboardStat'
 import SSDashboardWidgetHeader from '@/components/dashboard/SSDashboardWidgetHeader'
 import {
@@ -26,7 +29,6 @@ import {
   DASHBOARD_ATTENTION_COLOR,
   DASHBOARD_CHIP_RADIUS,
   DASHBOARD_HAIRLINE_STRONG,
-  DASHBOARD_LIVE_DOT_COLOR,
   DASHBOARD_TEXT_MUTED,
   DASHBOARD_TEXT_PRIMARY
 } from '@/constants/dashboard'
@@ -40,10 +42,12 @@ import {
   AMOUNT_SLOT,
   buildExplorerDashboardWidgets,
   EMPTY_VALUE,
+  MINUTES_PER_BLOCK,
   plainAmount
 } from '@/utils/dashboardData'
 import type { ExplorerWidgetDescriptor } from '@/utils/dashboardData'
 import { planDashboardLayout } from '@/utils/dashboardLayout'
+import { serverStatusDotColor } from '@/utils/serverStatusDisplay'
 
 const WIDGET_ICON_SIZE = 14
 const PROGRESS_SEGMENTS = 20
@@ -75,30 +79,26 @@ function getNetworkNote(data: ExplorerDashboardData) {
   return t('dashboard.explorer.networkNoteDefault')
 }
 
-type QuickLookupKey = 'block' | 'transaction' | 'address' | 'chain' | 'network'
+type QuickLookupKey = 'block' | 'transaction' | 'address' | 'chain'
 
 const QUICK_LOOKUP_ITEMS: { key: QuickLookupKey; route: Href }[] = [
   { key: 'block', route: '/explorer/block' },
   { key: 'transaction', route: '/explorer/transaction' },
   { key: 'address', route: '/explorer/address' },
-  { key: 'chain', route: '/explorer/chain' },
-  { key: 'network', route: '/explorer/network' }
+  { key: 'chain', route: '/explorer/chain' }
 ]
 
-function renderLookupIcon(key: QuickLookupKey) {
+function renderLookupIcon(key: QuickLookupKey, color: string, size: number) {
   if (key === 'block') {
-    return <SSIconBlock width={12} height={12} />
+    return <SSIconBlock width={size} height={size} color={color} />
   }
   if (key === 'transaction') {
-    return <SSIconTransaction width={12} height={12} />
+    return <SSIconTransaction width={size} height={size} color={color} />
   }
   if (key === 'address') {
-    return <SSIconBubbles width={12} height={12} />
+    return <SSIconBubbles width={size} height={size} color={color} />
   }
-  if (key === 'chain') {
-    return <SSIconChain width={12} height={12} />
-  }
-  return <SSIconNetwork width={12} height={12} />
+  return <SSIconChain width={size} height={size} color={color} />
 }
 
 function getLookupLabel(key: QuickLookupKey) {
@@ -111,10 +111,7 @@ function getLookupLabel(key: QuickLookupKey) {
   if (key === 'address') {
     return t('navigation.item.address')
   }
-  if (key === 'chain') {
-    return t('navigation.item.chain')
-  }
-  return t('navigation.item.network')
+  return t('navigation.item.chain')
 }
 
 function SSExplorerDashboard({
@@ -125,6 +122,7 @@ function SSExplorerDashboard({
 }: SSExplorerDashboardProps) {
   const widgets = buildExplorerDashboardWidgets(data)
   const bands = planDashboardLayout(widgets)
+  const maxFee = Math.max(data.fees.fast ?? 0, data.fees.economy ?? 0, 1)
 
   function openRoute(route?: Href) {
     if (route && onNavigate) {
@@ -191,12 +189,12 @@ function SSExplorerDashboard({
     }
 
     if (widget.kind === 'chaintip') {
+      const cadenceProgress =
+        data.minutesSinceBlock !== null
+          ? Math.min(1, data.minutesSinceBlock / MINUTES_PER_BLOCK)
+          : null
       return (
-        <SSDashboardCard
-          onPress={onPress}
-          tone={widget.tone}
-          style={styles.fillHeight}
-        >
+        <SSDashboardCard onPress={onPress} tone={widget.tone}>
           <View style={styles.spaceBetween}>
             <View style={styles.stack}>
               <SSDashboardWidgetHeader
@@ -223,18 +221,31 @@ function SSExplorerDashboard({
               />
             </View>
             <View style={styles.details}>
-              <SSDashboardMeta tone="secondary">
-                {data.minutesSinceBlock !== null
-                  ? t('dashboard.explorer.minutesAgo', {
-                      minutes: data.minutesSinceBlock
-                    })
-                  : t('dashboard.explorer.awaitingBlock')}
-              </SSDashboardMeta>
-              {data.blockHashShort && (
-                <SSDashboardMeta mono tone="faint" numberOfLines={1}>
-                  {data.blockHashShort}
-                </SSDashboardMeta>
+              {cadenceProgress !== null && (
+                <SSDashboardBar
+                  height={3}
+                  progress={cadenceProgress}
+                  fillColor={
+                    (data.minutesSinceBlock ?? 0) > MINUTES_PER_BLOCK
+                      ? Colors.warning
+                      : Colors.gray[200]
+                  }
+                />
               )}
+              <View style={styles.metaRow}>
+                <SSDashboardMeta tone="secondary">
+                  {data.minutesSinceBlock !== null
+                    ? t('dashboard.explorer.minutesAgo', {
+                        minutes: data.minutesSinceBlock
+                      })
+                    : t('dashboard.explorer.awaitingBlock')}
+                </SSDashboardMeta>
+                {data.blockHashShort && (
+                  <SSDashboardMeta mono tone="faint" numberOfLines={1}>
+                    {data.blockHashShort}
+                  </SSDashboardMeta>
+                )}
+              </View>
             </View>
           </View>
         </SSDashboardCard>
@@ -244,35 +255,48 @@ function SSExplorerDashboard({
     if (widget.kind === 'feeFast' || widget.kind === 'feeEconomy') {
       const isFast = widget.kind === 'feeFast'
       const rate = isFast ? data.fees.fast : data.fees.economy
+      const barProgress = rate !== null ? Math.min(1, rate / maxFee) : null
+      const isHigh = isFast && (rate ?? 0) >= HIGH_FEE_RATE
       return (
-        <SSDashboardCard
-          onPress={onPress}
-          tone={widget.tone}
-          style={styles.fillHeight}
-        >
-          <SSDashboardStat
-            amount={
-              rate !== null
-                ? plainAmount(rate, t('dashboard.explorer.satPerVb'))
-                : plainAmount(EMPTY_VALUE)
-            }
-            attention={isFast && (rate ?? 0) >= HIGH_FEE_RATE}
-            label={
-              isFast
-                ? t('dashboard.explorer.nextBlock')
-                : t('dashboard.explorer.economyFee')
-            }
-          />
+        <SSDashboardCard onPress={onPress} tone={widget.tone}>
+          <View style={styles.spaceBetweenTight}>
+            <SSDashboardStat
+              amount={
+                rate !== null
+                  ? plainAmount(rate, t('dashboard.explorer.satPerVb'))
+                  : plainAmount(EMPTY_VALUE)
+              }
+              attention={isHigh}
+              label={
+                isFast
+                  ? t('dashboard.explorer.nextBlock')
+                  : t('dashboard.explorer.economyFee')
+              }
+            />
+            <SSDashboardBar
+              height={3}
+              progress={barProgress}
+              fillColor={
+                isHigh
+                  ? Colors.warning
+                  : isFast
+                    ? Colors.gray[100]
+                    : Colors.gray[400]
+              }
+            />
+          </View>
         </SSDashboardCard>
       )
     }
 
     if (widget.kind === 'mempool') {
-      const filledSegments = Math.round(
-        Math.min(1, Math.max(0, data.mempool.fillRatio)) * PROGRESS_SEGMENTS
-      )
-      const percent = Math.round(data.mempool.fillRatio * 100)
-      const isCongested = data.mempool.fillRatio >= CONGESTED_RATIO
+      const hasFill = data.mempool.fillRatio !== null
+      const ratio = data.mempool.fillRatio ?? 0
+      const filledSegments = hasFill
+        ? Math.round(Math.min(1, Math.max(0, ratio)) * PROGRESS_SEGMENTS)
+        : 0
+      const percent = Math.round(ratio * 100)
+      const isCongested = hasFill && ratio >= CONGESTED_RATIO
 
       return (
         <SSDashboardCard onPress={onPress} tone={widget.tone}>
@@ -287,22 +311,37 @@ function SSExplorerDashboard({
               label={t('dashboard.explorer.mempoolPressure')}
             />
             <SSDashboardAmount
-              amount={plainAmount(percent, '%')}
+              amount={
+                hasFill ? plainAmount(percent, '%') : plainAmount(EMPTY_VALUE)
+              }
               attention={isCongested}
             />
-            <View style={styles.segmentTrack}>
-              {Array.from({ length: PROGRESS_SEGMENTS }).map((_, index) => (
-                <View
-                  key={index}
-                  style={[
-                    styles.segment,
-                    index < filledSegments &&
-                      (isCongested
-                        ? styles.segmentAttention
-                        : styles.segmentActive)
-                  ]}
-                />
-              ))}
+            <View style={styles.segmentBlock}>
+              <View style={styles.segmentTrack}>
+                {Array.from({ length: PROGRESS_SEGMENTS }).map((_, index) => (
+                  <View
+                    key={index}
+                    style={[
+                      styles.segment,
+                      index < filledSegments &&
+                        (isCongested
+                          ? styles.segmentAttention
+                          : styles.segmentActive)
+                    ]}
+                  />
+                ))}
+              </View>
+              <View style={styles.scaleRow}>
+                <SSDashboardMeta mono tone="faint">
+                  0
+                </SSDashboardMeta>
+                <SSDashboardMeta mono tone="faint">
+                  150
+                </SSDashboardMeta>
+                <SSDashboardMeta mono tone="faint">
+                  300 vMB
+                </SSDashboardMeta>
+              </View>
             </View>
             <View style={styles.metaRow}>
               <SSDashboardMeta>
@@ -325,86 +364,113 @@ function SSExplorerDashboard({
     }
 
     if (widget.kind === 'difficulty') {
+      const progress =
+        data.difficulty.remainingBlocks !== null
+          ? data.difficulty.progressPercent / 100
+          : null
       return (
         <SSDashboardCard onPress={onPress} tone={widget.tone}>
-          <View style={styles.stack}>
-            <SSDashboardWidgetHeader
-              icon={
-                <SSIconDifficult
-                  width={WIDGET_ICON_SIZE}
-                  height={WIDGET_ICON_SIZE}
-                />
-              }
-              label={t('navigation.item.difficulty')}
-            />
-            <SSDashboardAmount
-              amount={plainAmount(data.difficulty.progressPercent, '%')}
-            />
-            <SSDashboardMeta>
-              {data.difficulty.remainingBlocks !== null
-                ? t('dashboard.explorer.blocksLeft', {
-                    blocks:
-                      data.difficulty.remainingBlocks.toLocaleString('en-US')
-                  })
-                : EMPTY_VALUE}
-            </SSDashboardMeta>
+          <View style={styles.spaceBetweenTight}>
+            <View style={styles.stack}>
+              <SSDashboardWidgetHeader
+                icon={
+                  <SSIconDifficult
+                    width={WIDGET_ICON_SIZE}
+                    height={WIDGET_ICON_SIZE}
+                  />
+                }
+                label={t('navigation.item.difficulty')}
+              />
+              <SSDashboardAmount
+                amount={
+                  data.difficulty.remainingBlocks !== null
+                    ? plainAmount(data.difficulty.progressPercent, '%')
+                    : plainAmount(EMPTY_VALUE)
+                }
+              />
+            </View>
+            <View style={styles.details}>
+              <SSDashboardBar height={3} progress={progress} />
+              <SSDashboardMeta>
+                {data.difficulty.remainingBlocks !== null
+                  ? t('dashboard.explorer.blocksLeft', {
+                      blocks:
+                        data.difficulty.remainingBlocks.toLocaleString('en-US')
+                    })
+                  : EMPTY_VALUE}
+              </SSDashboardMeta>
+            </View>
           </View>
         </SSDashboardCard>
       )
     }
 
     if (widget.kind === 'halving') {
+      const progress =
+        data.halving.remainingBlocks !== null
+          ? data.halving.progressPercent / 100
+          : null
       return (
         <SSDashboardCard onPress={onPress} tone={widget.tone}>
-          <View style={styles.stack}>
-            <SSDashboardWidgetHeader
-              icon={
-                <SSIconHalving
-                  width={WIDGET_ICON_SIZE}
-                  height={WIDGET_ICON_SIZE}
-                />
-              }
-              label={t('navigation.item.halving')}
-            />
-            <SSDashboardAmount
-              amount={plainAmount(data.halving.remainingBlocks ?? EMPTY_VALUE)}
-            />
-            <SSDashboardMeta>
-              {data.halving.estimatedDays !== null
-                ? t('dashboard.explorer.estimatedDays', {
-                    days: data.halving.estimatedDays.toLocaleString('en-US')
-                  })
-                : EMPTY_VALUE}
-            </SSDashboardMeta>
+          <View style={styles.spaceBetweenTight}>
+            <View style={styles.stack}>
+              <SSDashboardWidgetHeader
+                icon={
+                  <SSIconHalving
+                    width={WIDGET_ICON_SIZE}
+                    height={WIDGET_ICON_SIZE}
+                  />
+                }
+                label={t('navigation.item.halving')}
+              />
+              <SSDashboardAmount
+                amount={plainAmount(
+                  data.halving.remainingBlocks ?? EMPTY_VALUE
+                )}
+              />
+            </View>
+            <View style={styles.details}>
+              <SSDashboardBar height={3} progress={progress} />
+              <SSDashboardMeta>
+                {data.halving.estimatedDays !== null
+                  ? t('dashboard.explorer.estimatedDays', {
+                      days: data.halving.estimatedDays.toLocaleString('en-US')
+                    })
+                  : EMPTY_VALUE}
+              </SSDashboardMeta>
+            </View>
           </View>
         </SSDashboardCard>
       )
     }
 
     if (widget.kind === 'nodeStatus') {
+      const dotColor = serverStatusDotColor(
+        data.connected ? 'connected' : 'failed',
+        data.serverPrivacy
+      )
       return (
         <SSDashboardCard onPress={onPress} tone={widget.tone}>
-          <View style={styles.stack}>
-            <SSDashboardWidgetHeader
-              icon={
-                <SSIconServer
-                  width={WIDGET_ICON_SIZE}
-                  height={WIDGET_ICON_SIZE}
-                />
-              }
-              label={t('navigation.item.node')}
-              trailing={
-                <View
-                  style={[
-                    styles.statusDot,
-                    data.connected ? styles.statusLive : styles.statusIdle
-                  ]}
-                />
-              }
-            />
-            <SSText size="lg" weight="light" numberOfLines={1}>
-              {data.serverName || data.backend.toUpperCase()}
-            </SSText>
+          <View style={styles.spaceBetweenTight}>
+            <View style={styles.stack}>
+              <SSDashboardWidgetHeader
+                icon={
+                  <SSIconServer
+                    width={WIDGET_ICON_SIZE}
+                    height={WIDGET_ICON_SIZE}
+                  />
+                }
+                label={t('navigation.item.node')}
+                trailing={
+                  <View
+                    style={[styles.statusDot, { backgroundColor: dotColor }]}
+                  />
+                }
+              />
+              <SSText size="lg" weight="light" numberOfLines={1}>
+                {data.serverName || data.backend.toUpperCase()}
+              </SSText>
+            </View>
             {data.connected ? (
               <SSDashboardMeta mono tone="faint" numberOfLines={1}>
                 {data.backend.toUpperCase()}
@@ -419,28 +485,21 @@ function SSExplorerDashboard({
       )
     }
 
+    const lookupActions: DashboardQuickActionItem[] = QUICK_LOOKUP_ITEMS.map(
+      (item, index) => ({
+        icon: (color, size) => renderLookupIcon(item.key, color, size),
+        id: item.key,
+        label: getLookupLabel(item.key),
+        onPress: () => openRoute(item.route),
+        primary: index === 0
+      })
+    )
+
     return (
-      <SSDashboardCard tone={widget.tone}>
-        <View style={styles.stack}>
-          <SSDashboardWidgetHeader
-            label={t('dashboard.explorer.quickLookup')}
-          />
-          <View style={styles.chipWrap}>
-            {QUICK_LOOKUP_ITEMS.map((item) => (
-              <SSDashboardChip
-                key={item.key}
-                accessibilityLabel={getLookupLabel(item.key)}
-                onPress={() => openRoute(item.route)}
-              >
-                {renderLookupIcon(item.key)}
-                <SSText size="xxs" uppercase style={styles.chipLabel}>
-                  {getLookupLabel(item.key)}
-                </SSText>
-              </SSDashboardChip>
-            ))}
-          </View>
-        </View>
-      </SSDashboardCard>
+      <SSDashboardQuickActions
+        title={t('dashboard.explorer.quickLookup')}
+        actions={lookupActions}
+      />
     )
   }
 
@@ -468,10 +527,7 @@ const styles = StyleSheet.create({
     gap: 6
   },
   details: {
-    gap: 4
-  },
-  fillHeight: {
-    flex: 1
+    gap: 6
   },
   metaRow: {
     alignItems: 'baseline',
@@ -487,6 +543,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 1
   },
+  scaleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between'
+  },
   segment: {
     backgroundColor: Colors.gray[850],
     borderRadius: 1,
@@ -498,6 +558,9 @@ const styles = StyleSheet.create({
   },
   segmentAttention: {
     backgroundColor: DASHBOARD_ATTENTION_COLOR
+  },
+  segmentBlock: {
+    gap: 4
   },
   segmentTrack: {
     flexDirection: 'row',
@@ -517,23 +580,21 @@ const styles = StyleSheet.create({
   },
   spaceBetween: {
     flex: 1,
-    gap: 18,
+    gap: 16,
+    justifyContent: 'space-between'
+  },
+  spaceBetweenTight: {
+    flex: 1,
+    gap: 12,
     justifyContent: 'space-between'
   },
   stack: {
-    gap: 12
+    gap: 10
   },
   statusDot: {
     borderRadius: 4,
     height: 7,
     width: 7
-  },
-  statusIdle: {
-    borderColor: Colors.gray[500],
-    borderWidth: 1
-  },
-  statusLive: {
-    backgroundColor: DASHBOARD_LIVE_DOT_COLOR
   }
 })
 
