@@ -638,12 +638,20 @@ const ss = (() => {
 
   function dashboardAmount(p = {}) {
     const variant = p.variant || 'primary'
-    return `<p class="ss-dash-amount v-${esc(variant)}"><span>${esc(p.value)}</span>${p.unit ? `<span class="ss-dash-amount-unit">${esc(p.unit)}</span>` : ''}</p>`
+    return `<p class="${cls('ss-dash-amount', `v-${variant}`, p.attention && 'is-attention', p.className)}"><span>${esc(p.value)}</span>${p.unit ? `<span class="ss-dash-amount-unit">${esc(p.unit)}</span>` : ''}</p>`
   }
 
   function dashboardMeta(p = {}, ...children) {
     if (typeof p === 'string') return dashboardMeta({}, p)
-    return `<p class="${cls('ss-dash-meta', p.tone === 'faint' && 'is-faint', p.tone === 'primary' && 'is-primary', p.className)}"${attrs(p)}>${children.length ? kids(children) : esc(p.text)}</p>`
+    return `<p class="${cls(
+      'ss-dash-meta',
+      p.tone === 'faint' && 'is-faint',
+      p.tone === 'secondary' && 'is-secondary',
+      p.tone === 'primary' && 'is-primary',
+      p.tone === 'attention' && 'is-attention',
+      p.mono && 'is-mono',
+      p.className
+    )}"${attrs(p)}>${children.length ? kids(children) : esc(p.text)}</p>`
   }
 
   function dashboardChip(p = {}, ...children) {
@@ -653,7 +661,105 @@ const ss = (() => {
   }
 
   function dashboardStat(p = {}) {
-    return `<div class="ss-dash-stat">${dashboardHeader({ icon: p.icon, label: p.label, trailing: p.trailing })}${dashboardAmount({ value: p.value, unit: p.unit, variant: p.variant || 'primary' })}${p.meta ? dashboardMeta({ tone: 'faint' }, p.meta) : ''}</div>`
+    return `<div class="ss-dash-stat">${dashboardHeader({ icon: p.icon, label: p.label, trailing: p.trailing })}${dashboardAmount({ value: p.value, unit: p.unit, variant: p.variant || 'primary', attention: p.attention })}${p.meta ? dashboardMeta({ tone: 'faint' }, p.meta) : ''}</div>`
+  }
+
+  const DASH_BAR_SHADES = ['var(--white)', 'var(--gray-200)', 'var(--gray-400)', 'var(--gray-600)']
+
+  function dashboardBar(p = {}) {
+    const h = p.height ?? 4
+    if (Array.isArray(p.segments)) {
+      const positive = p.segments.filter((s) => s && s.value > 0)
+      const total = positive.reduce((sum, s) => sum + s.value, 0)
+      if (total <= 0) return `<div class="ss-dash-bar-track" style="height:${h}px"></div>`
+      return `<div class="ss-dash-bar-segments" style="height:${h}px">${positive
+        .map((s, i) => `<span class="ss-dash-bar-seg" style="flex:${s.value};background:${s.color || DASH_BAR_SHADES[i % DASH_BAR_SHADES.length]}"></span>`)
+        .join('')}</div>`
+    }
+    const pct = p.progress == null ? 0 : Math.round(Math.min(1, Math.max(0, p.progress)) * 100)
+    const fill = p.fillColor || 'var(--gray-200)'
+    return `<div class="ss-dash-bar-track" style="height:${h}px">${pct > 0 ? `<span class="ss-dash-bar-fill" style="width:${pct}%;background:${fill}"></span>` : ''}</div>`
+  }
+
+  function dashboardQuickActions(p = {}) {
+    const actions = p.actions || []
+    return `<div class="ss-dash-qa">
+      <p class="ss-dash-kicker">${esc(p.title || 'Quick actions')}</p>
+      <div class="ss-dash-qa-row">
+        ${actions
+          .map((a) => {
+            const isPrimary = a.primary === true
+            return `<button type="button" class="${cls('ss-dash-chip', 'ss-dash-qa-tile', isPrimary && 'is-solid')}"${attrs({ go: a.go, id: a.id, data: a.data, aria: { label: a.label } })}>
+              <span class="ss-dash-qa-icon">${a.icon || ''}</span>
+              <span class="ss-dash-qa-label">${esc(a.label)}</span>
+            </button>`
+          })
+          .join('')}
+      </div>
+    </div>`
+  }
+
+  function dashboardPriceChart(p = {}) {
+    const chart = p.chart || { source: 'none', points: [] }
+    const privacyMode = Boolean(p.privacyMode)
+    const w = 300
+    const h = 76
+    const padY = 8
+    const pts = chart.points || []
+    const hasSeries = chart.source !== 'none' && pts.length >= 2
+
+    if (!hasSeries) {
+      return `<div class="ss-dash-chart-empty">
+        <svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" aria-hidden="true">
+          <line x1="0" y1="${h / 2}" x2="${w}" y2="${h / 2}" stroke="var(--gray-700)" stroke-dasharray="4,4" stroke-width="1" />
+        </svg>
+        <div class="ss-dash-chart-empty-overlay">
+          <span class="ss-dash-chart-empty-title">No price history available</span>
+          ${dashboardMeta({ tone: 'faint' }, 'Enable price fetching or sync historical rates')}
+        </div>
+      </div>`
+    }
+
+    const prices = pts.map((pt) => pt.price)
+    const min = Math.min(...prices)
+    const max = Math.max(...prices)
+    const span = max - min
+    const usable = h - padY * 2
+    const coords = pts.map((pt, idx) => {
+      const x = pts.length > 1 ? (idx / (pts.length - 1)) * w : w / 2
+      const norm = span > 0 ? (pt.price - min) / span : 0.5
+      const y = padY + (1 - norm) * usable
+      return { x, y }
+    })
+    const linePath = coords.map((c, idx) => `${idx === 0 ? 'M' : 'L'}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ')
+    const first = coords[0]
+    const last = coords[coords.length - 1]
+    const areaPath = `${linePath} L${last.x.toFixed(1)},${h} L${first.x.toFixed(1)},${h} Z`
+    const change = chart.periodChangePercent
+    const isPos = (change ?? 0) >= 0
+    const changeText = privacyMode ? PRIVACY_MASK : change == null ? '' : `${change > 0 ? '+' : ''}${change.toFixed(1)}%`
+    const fmtVal = (v) => (privacyMode ? PRIVACY_MASK : Math.round(v).toLocaleString('en-US'))
+    const gradId = `ssPriceChartFill-${Math.round(min)}-${pts.length}`
+
+    return `<div class="ss-dash-chart">
+      <svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" aria-label="Price history chart">
+        <defs>
+          <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.16" />
+            <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+        <line x1="0" y1="${padY}" x2="${w}" y2="${padY}" stroke="rgba(255,255,255,0.06)" stroke-width="1" />
+        <line x1="0" y1="${h - padY}" x2="${w}" y2="${h - padY}" stroke="rgba(255,255,255,0.06)" stroke-width="1" />
+        <path d="${areaPath}" fill="url(#${gradId})" />
+        <path d="${linePath}" fill="none" stroke="rgba(255,255,255,0.92)" stroke-width="1.5" stroke-linejoin="round" />
+        <circle cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="2.5" fill="rgba(255,255,255,0.92)" />
+      </svg>
+      <div class="ss-dash-chart-footer">
+        ${dashboardMeta({ tone: 'faint', mono: true }, `${fmtVal(min)} – ${fmtVal(max)}`)}
+        ${changeText ? `<span class="ss-dash-chart-change${privacyMode ? ' is-faint' : isPos ? ' is-up' : ' is-down'}">${esc(changeText)} (${chart.periodDays || 30}d)</span>` : ''}
+      </div>
+    </div>`
   }
 
   function brantaPayee(p = {}) {
@@ -662,9 +768,24 @@ const ss = (() => {
       text({ size: 'xs', color: 'muted' }, esc(p.detail || 'Checked via Branta')))}<span class="ss-branta-badge">${esc(p.status || 'Verified')}</span></div>`
   }
 
+  const TX_FONT_SIZES = { xxs: 10, xs: 12, sm: 14, md: 16, lg: 18, xl: 20, '2xl': 24, '3xl': 28, '4xl': 34 }
+
   function txTypeIcon(p = {}) {
     const dir = p.type === 'send' ? 'out' : 'in'
-    return `<span class="${cls('ss-tx-type-icon', `is-${dir}`, p.className)}">${icon(dir === 'in' ? 'incoming' : 'outgoing', { size: p.size || 16 })}</span>`
+    const textSize = p.textSize || (p.compact ? 'xl' : '4xl')
+    const px = p.size ?? Math.round((TX_FONT_SIZES[textSize] || 20) * 0.72)
+    const iconName = p.lightning
+      ? dir === 'in'
+        ? 'incomingLightning'
+        : 'outgoingLightning'
+      : dir === 'in'
+        ? 'incoming'
+        : 'outgoing'
+    let svg = (typeof ssIcons !== 'undefined' && ssIcons[iconName]) || ''
+    if (p.lightning && svg) {
+      svg = svg.replace(/stroke="#(?:a7ffaf|ff7171|ffeb3b)"/gi, 'stroke="currentColor"')
+    }
+    return `<span class="${cls('ss-tx-type-icon', p.neutral ? 'is-neutral' : `is-${dir}`, p.className)}" style="width:${px}px;height:${px}px" aria-hidden="true">${svg}</span>`
   }
 
   function receiveShareCard(p = {}) {
@@ -712,6 +833,7 @@ const ss = (() => {
 
   return {
     dashboardCard, syncDashboardLight, dashboardHeader, dashboardAmount, dashboardMeta, dashboardChip, dashboardStat,
+    dashboardBar, dashboardQuickActions, dashboardPriceChart,
     brantaPayee, txTypeIcon, receiveShareCard, timeZoneMap,
     settingsCard, bottomSheet, feeInput, orbitLoader, successCheck, txid, shortId, price, PRIVACY_MASK, moneyText, moneyUnit, moneySize, styledSat, amountDisplay, addressDisplay, detailsList, actionButton, qr, shareableQR, amountInput, esc, icon, text, button, iconButton, vstack, hstack, mainLayout, textInput, checkbox, radio, separator, form, loader, modal, clipboardCopy, toast, open, close
   }
