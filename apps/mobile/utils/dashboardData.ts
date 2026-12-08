@@ -103,7 +103,9 @@ export function splitSatsAmount(
     return { unit: '', value: PRIVACY_MASK }
   }
   if (currencyUnit === 'btc') {
-    return { unit: 'BTC', value: (sats / SATS_PER_BITCOIN).toFixed(4) }
+    const btc = sats / SATS_PER_BITCOIN
+    const decimals = Math.abs(sats) > 0 && Math.abs(btc) < 0.0001 ? 8 : 4
+    return { unit: 'BTC', value: btc.toFixed(decimals) }
   }
   if (Math.abs(sats) >= SATS_PER_BITCOIN) {
     return { unit: 'BTC', value: (sats / SATS_PER_BITCOIN).toFixed(4) }

@@ -185,10 +185,11 @@ export default function Home() {
         applyEdgeRubberBand(event.translationX, hasPrevTab, hasNextTab)
       )
     })
-    .onEnd((event) => {
+    .onEnd((event, success) => {
       'worklet'
       const target = getAdjacentTabSegment(tabSegment, event.translationX)
       if (
+        success &&
         target &&
         shouldCommitTabSwipe(event.translationX, event.velocityX, screenWidth)
       ) {

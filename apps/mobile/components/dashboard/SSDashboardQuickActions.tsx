@@ -5,6 +5,8 @@ import SSDashboardChip from '@/components/dashboard/SSDashboardChip'
 import SSDashboardKicker from '@/components/dashboard/SSDashboardKicker'
 import SSText from '@/components/SSText'
 import { DASHBOARD_TEXT_SECONDARY } from '@/constants/dashboard'
+import SSHStack from '@/layouts/SSHStack'
+import SSVStack from '@/layouts/SSVStack'
 import { Colors } from '@/styles'
 
 export type DashboardQuickActionItem = {
@@ -23,16 +25,15 @@ type SSDashboardQuickActionsProps = {
 const ACTION_ICON_SIZE = 18
 const ACTION_TILE_HEIGHT = 72
 const ACTION_TILE_RADIUS = 8
-const ACTION_GAP = 8
 
 function SSDashboardQuickActions({
   title,
   actions
 }: SSDashboardQuickActionsProps) {
   return (
-    <View style={styles.section}>
+    <SSVStack gap="sm" widthFull style={styles.section}>
       <SSDashboardKicker>{title}</SSDashboardKicker>
-      <View style={styles.row}>
+      <SSHStack gap="sm" style={styles.row}>
         {actions.map((action) => {
           const isPrimary = action.primary === true
           const iconColor = isPrimary ? Colors.black : Colors.white
@@ -59,8 +60,8 @@ function SSDashboardQuickActions({
             </View>
           )
         })}
-      </View>
-    </View>
+      </SSHStack>
+    </SSVStack>
   )
 }
 
@@ -77,14 +78,10 @@ const styles = StyleSheet.create({
     color: Colors.black
   },
   row: {
-    flexDirection: 'row',
-    gap: ACTION_GAP,
     width: '100%'
   },
   section: {
-    gap: 10,
-    paddingTop: 4,
-    width: '100%'
+    paddingTop: 4
   },
   slot: {
     flex: 1

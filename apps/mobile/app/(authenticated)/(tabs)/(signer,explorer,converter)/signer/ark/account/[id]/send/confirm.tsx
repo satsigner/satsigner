@@ -339,6 +339,7 @@ export default function ArkSendConfirmPage() {
                 fiatCurrency={fiatCurrency}
                 feeSats={feeSats}
                 feeEstimateQuery={feeEstimateQuery}
+                privacyMode={privacyMode}
               />
               {showCommentField &&
                 (draft.kind !== 'lnurl' || (lnurlCommentAllowed ?? 0) > 0) && (

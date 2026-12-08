@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native'
 
+import SSHStack from '@/layouts/SSHStack'
 import { Colors } from '@/styles'
 
 export type DashboardBarSegment = {
@@ -17,7 +18,6 @@ type SSDashboardBarProps = {
 }
 
 const DEFAULT_HEIGHT = 4
-const SEGMENT_GAP = 2
 const DEFAULT_SHADES = [
   Colors.white,
   Colors.gray[200],
@@ -40,7 +40,7 @@ function SSDashboardBar({
     }
 
     return (
-      <View style={[styles.segmentRow, { height }]}>
+      <SSHStack gap="xxs" style={[styles.segmentRow, { height }]}>
         {positive.map((segment, index) => (
           <View
             key={segment.key}
@@ -55,7 +55,7 @@ function SSDashboardBar({
             ]}
           />
         ))}
-      </View>
+      </SSHStack>
     )
   }
 
@@ -91,8 +91,7 @@ const styles = StyleSheet.create({
     height: '100%'
   },
   segmentRow: {
-    flexDirection: 'row',
-    gap: SEGMENT_GAP,
+    alignItems: 'stretch',
     overflow: 'hidden',
     width: '100%'
   },

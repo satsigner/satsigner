@@ -38,6 +38,8 @@ describe('dashboardData', () => {
     expect(formatSatsCompact(42_500)).toBe('42,500 sats')
     expect(formatSatsCompact(150_000_000)).toBe('1.5000 BTC')
     expect(formatSatsCompact(42_500, false, 'btc')).toBe('0.0004 BTC')
+    expect(formatSatsCompact(1000, false, 'btc')).toBe('0.00001000 BTC')
+    expect(formatSatsCompact(0, false, 'btc')).toBe('0.0000 BTC')
   })
 
   it('formats sats per fiat with decimals for high-nominal currencies', () => {
