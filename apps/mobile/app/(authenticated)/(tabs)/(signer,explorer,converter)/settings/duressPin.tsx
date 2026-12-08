@@ -77,20 +77,25 @@ function SetDuressPinForm({ pinLength }: { pinLength: number }) {
   }
 
   async function persistDuressPin(pin: string) {
-    const result = await setDuressPinSafely(pin)
-    if (result === 'mainPinMissing') {
-      toast.error(t('auth.pinMustBeSetBeforeDuress'))
-    }
-    if (result === 'matchesMainPin') {
-      toast.error(t('auth.pinMatchDuressPin'))
-      setPinArray(emptyPin(pinLength))
-      setConfirmationPinArray(emptyPin(pinLength))
-      setStage('set')
-    }
-    if (result === 'failed') {
+    try {
+      const result = await setDuressPinSafely(pin)
+      if (result === 'mainPinMissing') {
+        toast.error(t('auth.pinMustBeSetBeforeDuress'))
+      }
+      if (result === 'matchesMainPin') {
+        toast.error(t('auth.pinMatchDuressPin'))
+        setPinArray(emptyPin(pinLength))
+        setConfirmationPinArray(emptyPin(pinLength))
+        setStage('set')
+      }
+      if (result === 'failed') {
+        toast.error(t('auth.duressPinSetFailed'))
+      }
+      return result === 'set'
+    } catch {
       toast.error(t('auth.duressPinSetFailed'))
+      return false
     }
-    return result === 'set'
   }
 
   function handleSetPinLater() {
@@ -113,15 +118,9 @@ function SetDuressPinForm({ pinLength }: { pinLength: number }) {
 
     submitting.current = true
     setLoading(true)
-    let isPinSet = false
-    try {
-      isPinSet = await persistDuressPin(pinArray.join(''))
-    } catch {
-      toast.error(t('auth.duressPinSetFailed'))
-    } finally {
-      submitting.current = false
-      setLoading(false)
-    }
+    const isPinSet = await persistDuressPin(pinArray.join(''))
+    submitting.current = false
+    setLoading(false)
 
     if (!isPinSet) {
       return

@@ -61,14 +61,15 @@ export default function SetPin() {
   // Latch the resolved initial form props once hydrated so post-commit auth
   // flag updates inside SetPinForm cannot unmount the form mid-flow (e.g.
   // while displaying a duress-cleared notice).
-  const latchedFormProps = useRef<SetPinFormProps | null>(null)
+  const [latchedFormProps, setLatchedFormProps] =
+    useState<SetPinFormProps | null>(null)
   if (!hydrated) {
     return null
   }
   if (isPinSetupLocked({ firstTime, lockTriggered, requiresAuth, skipPin })) {
     return <Redirect href="/unlock" />
   }
-  if (!latchedFormProps.current) {
+  if (!latchedFormProps) {
     const start = getPinSetupStart({ firstTime, requirePinMigration, skipPin })
     // The current PIN can only be typed at its stored length.
     const initialPinLength =
@@ -76,12 +77,19 @@ export default function SetPin() {
     if (initialPinLength === undefined) {
       return null
     }
-    latchedFormProps.current = { initialPinLength, start }
+    const resolved = { initialPinLength, start }
+    setLatchedFormProps(resolved)
+    return (
+      <SetPinForm
+        initialPinLength={resolved.initialPinLength}
+        start={resolved.start}
+      />
+    )
   }
   return (
     <SetPinForm
-      initialPinLength={latchedFormProps.current.initialPinLength}
-      start={latchedFormProps.current.start}
+      initialPinLength={latchedFormProps.initialPinLength}
+      start={latchedFormProps.start}
     />
   )
 }
@@ -311,10 +319,14 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
         { currentPin: currentPinArray.join(''), newPin: pinArray.join('') },
         reEncryptAccounts
       )
-    } finally {
+    } catch {
       settingPin.current = false
       setLoading(false)
+      toast.error(t('auth.pinChangeError'))
+      return
     }
+    settingPin.current = false
+    setLoading(false)
 
     if (result === 'currentPinRejected') {
       restartAtVerify()
