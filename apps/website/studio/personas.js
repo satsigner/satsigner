@@ -52,11 +52,14 @@ const STUDIO_PERSONAS = [
     ],
     attacks: ['A swapped descriptor note', 'A helper who photographs a metal plate', 'A watch-only wallet that turns out to be spendable', 'Inheritance papers that include the passphrase'],
     fears: ['Moving coins by mistake', 'A fire that takes both plates', 'Someone treating the blue envelope as the whole key'],
+    tradeoffs: [
+      'Slow to spend — any move requires pulling out offline signers and passing PSBTs',
+      'No instant layers (Lightning, Ark, eCash) on the phone for small spends',
+      'Zero social recovery; losing both plates or the passphrase is permanent'
+    ],
     images: [
       { src: '/imgs/studio/personas/mira-study.jpg', alt: 'Photorealistic scene of Mira Voss in a wood-paneled study, checking the wallet on her phone at an oak desk.' },
-      { src: '/imgs/studio/personas/mira-photo.jpg', alt: 'Photorealistic studio photo of Mira Voss: short silver hair, charcoal coat, dark backdrop.' },
-      { src: '/imgs/studio/personas/mira-cartoon.jpg', alt: 'Flat cartoon sticker of Mira Voss: silver hair, simple coat shape, thick outline.' },
-      { src: '/imgs/studio/personas/mira-print.jpg', alt: 'Black-and-white linocut of Mira Voss: carved marks, high contrast, paper grain.' }
+      { src: '/imgs/studio/personas/mira-app.jpg', alt: 'Photorealistic over-the-shoulder shot of Mira Voss at a wooden desk selecting spendable UTXO bubbles on SatSigner.' }
     ],
     accounts: [
       {
@@ -138,11 +141,14 @@ const STUDIO_PERSONAS = [
     ],
     attacks: ['Address reuse after a coinjoin', 'A relay that logs the device group', 'A cosigner who broadcasts before the second signature', 'A phone backup that includes the seed'],
     fears: ['A clean coin falling back into the hot wallet', 'A legal name leaking through a nip-05', 'Losing one cosigner and stalling the 2-of-3'],
+    tradeoffs: [
+      'High cognitive load — juggling UTXO piles, BIP-329 labels, channels, VTXOs, and mints',
+      'Hot keys and Nostr bunker live on a daily-driver phone',
+      'CoinJoin rounds, on-chain fees, and cosigner coordination add friction and cost'
+    ],
     images: [
       { src: '/imgs/studio/personas/nyx-room.jpg', alt: 'Photorealistic scene of Nyx in a computer room, hood up, holding a phone among monitors and servers.' },
-      { src: '/imgs/studio/personas/nyx-photo.jpg', alt: 'Photorealistic night photo of Nyx: black hair, silver hoop, hoodie, thin green rim light.' },
-      { src: '/imgs/studio/personas/nyx-cartoon.jpg', alt: 'Chunky cartoon of Nyx: spiky hair, hoop, flat neon-green glow on a dark field.' },
-      { src: '/imgs/studio/personas/nyx-pixel.jpg', alt: 'Pixel-art bust of Nyx: blocky black hair, hoop, hoodie, green edge pixels.' }
+      { src: '/imgs/studio/personas/nyx-app.jpg', alt: 'Photorealistic over-the-shoulder shot of Nyx in a hoodie at a workstation opening a Lightning channel on SatSigner.' }
     ],
     accounts: [
       {
@@ -290,11 +296,14 @@ const STUDIO_PERSONAS = [
     ],
     attacks: ['A fake wallet app', 'A market QR that is not the stall’s', 'The seed saved in a notes app', 'A friend who says to screenshot the words'],
     fears: ['Sending to the wrong address', 'Losing the paper seed', 'Looking lost in front of the vendor'],
+    tradeoffs: [
+      'Single hot key on one phone — no multisig or air-gapped cold storage',
+      'Small eCash and Lightning balances carry mint and channel-partner trust',
+      'No coin-control discipline yet; change outputs mix together over time'
+    ],
     images: [
       { src: '/imgs/studio/personas/leo-market.jpg?v=3', alt: 'Photorealistic scene of Leo Park from behind, olive cap, confirming a 5,000 sat payment at a farmers market.' },
-      { src: '/imgs/studio/personas/leo-photo.jpg', alt: 'Photorealistic photo of Leo Park: brown hair, shy smile, grey t-shirt, warm indoor light.' },
-      { src: '/imgs/studio/personas/leo-cartoon.jpg', alt: 'Round cartoon of Leo Park: messy brown hair, shy smile, flat grey shirt, thick outlines.' },
-      { src: '/imgs/studio/personas/leo-wash.jpg', alt: 'Loose watercolor and ink sketch of Leo Park: brown hair, grey shirt, visible paper.' }
+      { src: '/imgs/studio/personas/leo-app.jpg', alt: 'Photorealistic over-the-shoulder shot of Leo Park at a farmers market checking the SatSigner dashboard before paying a Bitcoin QR stall.' }
     ],
     accounts: [
       {
@@ -354,28 +363,33 @@ const STUDIO_PERSONAS = [
   },
   {
     id: 'agent',
-    name: 'Kestrel',
-    role: 'AI agent',
-    personality: 'Autonomous, budget-capped, asks before signing anything above its allowance.',
-    bio: 'Kestrel runs headless coding and research tasks over NIP-17 chat sessions, paying per-call inference costs from a small Lightning and Ark allowance. It never holds the human’s cold keys—when a task needs a Nostr signature or PSBT sign-off, it sends a signature request card into the chat or asks for a one-time bunker:// session.',
-    motivation: 'Pay for compute, relays, and API calls autonomously while keeping custody and final sign-off strictly with the human operator.',
+    name: 'Samira Okafor',
+    role: 'Agent operator',
+    personality: 'Delegates the busywork, never the keys. Reviews every spend on her phone.',
+    bio: 'Samira uses SatSigner as the human-in-the-loop boundary for Kestrel, her coding and bitcoin assistant. Kestrel only sees a watch-only operating account and a small capped allowance—it drafts PSBTs, batches invoices, and prepares Nostr events, then sends inline signature requests over NIP-17 chat for Samira to inspect and sign.',
+    motivation: 'Let an agent handle routine bitcoin prep—fee checks, UTXO selection, invoices, and release signing—while keeping full visibility of her treasury and final signing authority strictly on her own device.',
     useCases: [
-      'Budget-capped Lightning & Ark allowance for pay-per-call compute (Routstr)',
-      'Cashu eCash tokens for anonymous API & Blossom storage payments',
-      'NIP-17 encrypted agent chat sessions with inline sign-request cards',
-      'One-time NIP-46 bunker:// sessions & PSBT handoff to human signer'
+      'Watch-only scope & capped Lightning/Ark allowance for the agent',
+      'Reviewing & signing agent-drafted PSBTs on the phone before broadcast',
+      'NIP-17 encrypted agent chat with inline signature-request cards',
+      'One-time NIP-46 bunker:// sessions scoped to a single task & kind allowlist'
     ],
     layers: [
-      { layer: 'Lightning', name: 'Routstr budget', balance: 185000, detail: 'Pay-per-call LLM inference' },
-      { layer: 'Ark', name: 'Agent VTXOs', balance: 300000, detail: '2 VTXOs · fast top-ups' },
+      { layer: 'Lightning', name: 'Agent allowance', balance: 185000, detail: 'Capped budget · pay-per-call compute' },
+      { layer: 'Ark', name: 'Operating VTXOs', balance: 300000, detail: '2 VTXOs · instant top-ups' },
       { layer: 'eCash', name: 'API mint', balance: 18400, detail: 'Cashu proofs for relays & Blossom' },
-      { layer: 'Nostr', name: 'kestrel', detail: 'pi-nip17-bridge · NIP-17 chat & NIP-46 sign requests' }
+      { layer: 'Nostr', name: 'samira', detail: 'NIP-17 chat with Kestrel · one-time NIP-46 bunker' }
     ],
-    attacks: ['Prompt injection trying to drain the allowance', 'A spoofed NIP-17 peer requesting a blind signature', 'Unbounded tool loops burning sats on inference', 'A leaked one-time bunker:// URI reused after the session ends'],
-    fears: ['Exceeding the session budget mid-task', 'Signing an event outside the approved kind allowlist', 'Losing relay connectivity and dropping a pending sign request'],
+    attacks: ['Prompt injection tricking the agent into drafting a bad output', 'A spoofed NIP-17 peer impersonating Kestrel with a blind sign request', 'Agent draining the capped allowance in a runaway tool loop', 'A leaked one-time bunker:// URI reused after the session ends'],
+    fears: ['Rubber-stamping a PSBT without checking the recipient or fee', 'Exposing her full cold balance by leaking the wrong xpub to the agent', 'A stale bunker session staying authorized longer than the task'],
+    tradeoffs: [
+      'Manual approval bottleneck — anything above the small allowance waits on her phone',
+      'The agent sees metadata (labels, amounts, peers) for every scoped account it touches',
+      'Must actively inspect PSBT outputs and Nostr event kinds; convenience invites blind signing'
+    ],
     images: [
-      { src: '/imgs/studio/personas/kestrel-terminal.svg', alt: 'Dark monochrome terminal session for Kestrel, showing NIP-17 relay, allowance, and queued PSBT sign request.' },
-      { src: '/imgs/studio/personas/kestrel-rack.svg', alt: 'Minimal monochrome server rack illustration representing Kestrel’s headless signet node.' }
+      { src: '/imgs/studio/personas/kestrel-terminal.svg', alt: 'Dark monochrome terminal showing Samira’s assistant Kestrel connected over NIP-17 with a capped allowance and a PSBT queued for her signature.' },
+      { src: '/imgs/studio/personas/kestrel-rack.svg', alt: 'Minimal monochrome server rack illustration representing the headless host where Samira’s agent runs.' }
     ],
     accounts: [
       {
@@ -388,7 +402,7 @@ const STUDIO_PERSONAS = [
         stats: [['14', 'Transactions'], ['11', 'Addresses'], ['5', 'Outputs'], ['1200', 'Mempool']]
       },
       {
-        name: 'Treasury (watch)',
+        name: 'Treasury (isolated)',
         network: 'signet',
         balance: 12400000,
         fiat: '12,400.00',
@@ -399,7 +413,7 @@ const STUDIO_PERSONAS = [
     ],
     activity: {
       a9e041c2: [
-        personaTx({ type: 'receive', label: 'Operator top-up', tags: ['allowance'], amount: 500000, fiat: '500.00', ago: '3 days ago', txid: 'agent01aa11bb22cc33dd44ee55ff66778899aabbccddeeff00112233445566', conf: 420, block: 891998, balance: 500000, fee: 180 }),
+        personaTx({ type: 'receive', label: 'Allowance top-up', tags: ['allowance'], amount: 500000, fiat: '500.00', ago: '3 days ago', txid: 'agent01aa11bb22cc33dd44ee55ff66778899aabbccddeeff00112233445566', conf: 420, block: 891998, balance: 500000, fee: 180 }),
         personaTx({ type: 'send', label: 'Routstr inference', tags: ['compute'], amount: 8400, fiat: '8.40', ago: '14 hours ago', txid: 'agent02bb22cc33dd44ee55ff66778899aabbccddeeff001122334455667788', conf: 82, block: 892336, balance: 491600, fee: 140 }),
         personaTx({ type: 'send', label: 'Blossom storage', tags: ['nostr'], amount: 6400, fiat: '6.40', ago: '2 hours ago', txid: 'agent03cc33dd44ee55ff66778899aabbccddeeff00112233445566778899', conf: 12, block: 892406, balance: 485200, fee: 120 })
       ],
@@ -408,15 +422,15 @@ const STUDIO_PERSONAS = [
       ]
     },
     nostr: {
-      meName: 'kestrel',
-      meExtra: { nip05: 'kestrel@satsigner.com', lud16: 'kestrel@satsigner.com', about: 'Autonomous coding agent. Pays per-call sats; asks human for NIP-46/PSBT signatures.' },
+      meName: 'samira',
+      meExtra: { nip05: 'samira@satsigner.com', lud16: 'samira@satsigner.com', about: 'Uses SatSigner to supervise Kestrel. Agent drafts PSBTs & events; phone holds the keys.' },
       mnemonic: 'agent orbit signal relay cipher budget token verify anchor session clock bridge',
       contacts: [
-        { name: 'Operator', about: 'Human signer. Approves PSBT and NIP-46 signature requests.' },
+        { name: 'Kestrel', about: 'Coding & bitcoin assistant. Watch-only scope, capped allowance, requests signatures over NIP-17.' },
         { name: 'Routstr', about: 'Pay-per-request LLM inference gateway.' }
       ],
       notes: [
-        { me: true, id: 'n1', kind: 1, hours: 6, content: 'Session #04 complete. Spent 420 sats on inference, 1 PSBT signature requested and approved.' }
+        { me: true, id: 'n1', kind: 1, hours: 6, content: 'Kestrel drafted the vendor payout PSBT and fee estimate. Verified recipient on phone and signed.' }
       ],
       zaps: [
         { id: 'z1', fromMe: true, to: 1, sats: 420, hours: 6, comment: 'Routstr inference session #04', note: 'n1', incoming: false }
@@ -425,19 +439,19 @@ const STUDIO_PERSONAS = [
         { name: 'release-0.3.15.psbt', ext: 'psbt', mime: 'application/octet-stream', category: 'document', size: 2480, days: 1 }
       ],
       calendar: [
-        { title: 'Weekly dependency audit', days: 2, hours: 1, location: 'NIP-17 session' }
+        { title: 'Rotate agent allowance cap', days: 2, hours: 1, location: 'NIP-17 session' }
       ],
       chats: [
         { contact: 0, lines: [
-          { them: true, hours: 5, text: 'Sync the website Studio with 0.3.15 and prepare the release notes.' },
-          { hours: 4.5, text: 'Extracted 195 routes. Requesting signature for the Zapstore release event.' },
-          { them: true, hours: 4, text: 'Approved via one-time bunker session.' }
+          { hours: 5, text: 'Draft a PSBT to pay the relay host 25,000 sats from the allowance account. Target 2 sat/vB.' },
+          { them: true, hours: 4.5, text: 'PSBT ready (1 input, 2 outputs, 282 sat fee). Sent sign request card—no access to Treasury.' },
+          { hours: 4, text: 'Verified address and change output. Signed and broadcast from phone.' }
         ]}
       ],
       relays: ['wss://relay.damus.io', 'wss://relay.primal.net', 'wss://auth.nostr1.com'],
       customRelays: [],
       sessions: [
-        { name: 'pi-nip17-bridge', relay: 'wss://auth.nostr1.com', status: 'connected', hours: 4 }
+        { name: 'Kestrel (one-time)', relay: 'wss://auth.nostr1.com', status: 'connected', hours: 4 }
       ],
       cache: { ownNotes: 1, ownZaps: 1, feedNotes: 8, zapReceipts: 1, profiles: 3 },
       presets: [100, 500, 2100],
@@ -679,6 +693,10 @@ function renderPersonasPage() {
             <div class="dash-persona-block">
               <h4>Fears</h4>
               <ul class="dash-persona-points">${p.fears.map((item) => `<li>${ss.esc(item)}</li>`).join('')}</ul>
+            </div>
+            <div class="dash-persona-block">
+              <h4>Tradeoffs</h4>
+              <ul class="dash-persona-points">${(p.tradeoffs || []).map((item) => `<li>${ss.esc(item)}</li>`).join('')}</ul>
             </div>
             <div class="dash-persona-block">
               <h4>Wallets &amp; layers</h4>

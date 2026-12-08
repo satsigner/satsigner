@@ -55,23 +55,136 @@ document.head.insertAdjacentHTML(
   .no-zap-amount.is-in { color: var(--main-green); }
   .no-zap-amount.is-out { color: var(--main-red); }
 
-  /* Chat (SSNostrConversationList, SSChatThread, SSNostrMessage) */
-  .no-convo { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 0; border: 0; border-bottom: 1px solid var(--gray-875); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-  .no-convo:active { background: var(--gray-900); }
-  .no-convo-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-  .no-convo-text .ss-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .no-convo-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-  .no-unread { min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 5px; border-radius: 9px; background: var(--white); color: var(--black); font-size: var(--sizes-text-font-size-xs); line-height: 18px; text-align: center; }
-  .no-thread { display: flex; flex-direction: column; height: 100%; }
-  .no-messages { flex: 1; min-height: 0; overflow: auto; padding-bottom: 8px; }
-  .no-msg { margin-top: 8px; padding: 5px 10px 15px; border-radius: 8px; background: var(--gray-900); }
+  /* Chat (SSNostrConversationList, SSChatThread, SSNostrMessage, Agent Mode) */
+  #view-kit[data-screen="nostr-chat-peer"] .stack-header { height: auto; min-height: 48px; padding-top: 6px; padding-bottom: 6px; }
+  #view-kit[data-screen="nostr-chat-peer"] #kit-title { display: flex; flex-direction: column; align-items: center; gap: 1px; line-height: 1.25; text-transform: none; letter-spacing: 0; }
+  .no-hdr-peer { font-size: var(--sizes-text-font-size-sm); letter-spacing: 1px; text-transform: uppercase; color: var(--white); }
+  .no-hdr-session { font-size: var(--sizes-text-font-size-xs); color: var(--gray-300); max-width: 240px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .no-hdr-agent { display: inline-flex; align-items: center; justify-content: center; gap: 5px; max-width: 260px; padding: 2px 4px; border: 0; background: none; color: var(--gray-300); font: inherit; font-size: var(--sizes-text-font-size-xxs); line-height: 1.3; text-align: center; cursor: pointer; }
+  .no-hdr-agent:active { opacity: 0.6; }
+  .no-hdr-agent.is-stale { opacity: 0.5; }
+  .no-hdr-agent.is-warning { color: var(--warning); }
+  .no-hdr-agent.is-error { color: var(--error); }
+  .no-hdr-spin { display: inline-block; width: 10px; height: 10px; flex: none; border: 1.5px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: no-spin 0.8s linear infinite; }
+  @keyframes no-spin { to { transform: rotate(360deg); } }
+
+  /* SSPairedTabs (Following / Others) */
+  .no-paired { display: flex; gap: 4px; padding: 3px; border-radius: 8px; background: var(--gray-925); border: 1px solid var(--gray-850); }
+  .no-paired-btn { flex: 1; height: 32px; border: 0; border-radius: 6px; background: none; color: var(--gray-300); font: inherit; font-size: var(--sizes-text-font-size-xs); font-weight: var(--sizes-text-font-weight-medium); cursor: pointer; }
+  .no-paired-btn.is-on { background: var(--gray-800); color: var(--white); }
+
+  /* SSNostrConversationList */
+  .no-peer-card { margin-top: 8px; border-radius: 12px; background: var(--gray-900); overflow: hidden; }
+  .no-peer-head { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 12px; border: 0; background: var(--gray-850); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .no-peer-head:active, .no-sess-row:active { opacity: 0.7; }
+  .no-peer-content { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .no-peer-content .ss-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .no-peer-aside { display: flex; align-items: center; gap: 10px; flex: none; }
+  .no-peer-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: none; }
+  .no-peer-sessions { padding: 4px 0; }
+  .no-sess-row { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 10px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .no-sess-bullet { width: 4px; height: 4px; flex: none; border-radius: 2px; background: var(--gray-400); }
+  .no-agent-pill { display: inline-block; margin-left: 6px; padding: 1px 5px; border: 1px solid var(--gray-700); border-radius: 4px; font-size: 9px; letter-spacing: 0.5px; text-transform: uppercase; color: var(--gray-200); vertical-align: middle; }
+  .no-unread { min-width: 20px; height: 18px; box-sizing: border-box; padding: 0 5px; border-radius: 10px; background: var(--white); color: var(--black); font-size: var(--sizes-text-font-size-xs); font-weight: 600; line-height: 18px; text-align: center; }
+
+  /* SSChatThread + SSNostrMessage */
+  #kit-body:has(.no-thread) { display: flex; flex-direction: column; overflow: hidden; padding-top: 0; padding-bottom: 0; }
+  .no-thread { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .no-messages { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 0 10px; }
+  .no-day-sep { display: flex; align-items: center; justify-content: center; margin: 12px 0 4px; }
+  .no-day-sep span { padding: 2px 10px; border-radius: 10px; background: var(--gray-925); color: var(--gray-300); font-size: var(--sizes-text-font-size-xxs); }
+  .no-msg { position: relative; margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--gray-900); }
+  .no-msg.is-cont { margin-top: 2px; }
   .no-msg.is-own { background: var(--gray-800); }
-  .no-msg-author { display: flex; align-items: center; gap: 6px; }
-  .no-msg-body { padding-left: 30px; }
-  .no-composer { display: flex; gap: 8px; padding-bottom: 16px; }
-  .no-composer textarea { flex: 0.8; min-height: 60px; box-sizing: border-box; padding: 10px; border: 0; border-radius: 8px; background: var(--gray-900); color: var(--white); font: inherit; resize: none; outline: none; }
+  .no-msg.is-highlight { outline: 1px solid var(--white); }
+  .no-msg-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+  .no-msg-author { display: flex; align-items: center; gap: 8px; min-width: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .no-msg-author-info { display: flex; flex-direction: column; min-width: 0; }
+  .no-msg-author-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .no-msg-status { display: flex; align-items: center; gap: 4px; flex: none; }
+  .no-msg-menu-btn { border: 0; padding: 2px 4px; background: none; color: var(--gray-400); font: inherit; font-size: var(--sizes-text-font-size-xs); line-height: 1; cursor: pointer; }
+  .no-msg-menu-btn:hover { color: var(--white); }
+  .no-msg-body { display: flex; flex-direction: column; gap: 4px; padding-left: 32px; }
+  .no-reply-quote { display: flex; flex-direction: column; gap: 1px; width: 100%; box-sizing: border-box; padding: 4px 8px; margin-bottom: 2px; border: 0; border-left: 2px solid var(--gray-500); border-radius: 4px; background: var(--gray-850); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .no-reply-quote:active { opacity: 0.7; }
+  .no-reply-quote-text { color: var(--gray-300); font-size: var(--sizes-text-font-size-sm); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .no-collapse-line { font-size: var(--sizes-text-font-size-sm); color: var(--gray-300); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .no-show-more { align-self: flex-start; border: 0; padding: 0; background: none; color: var(--gray-75); font: inherit; font-size: var(--sizes-text-font-size-xs); text-decoration: underline; cursor: pointer; }
+
+  /* SSMarkdown inside chat messages */
+  .no-md { font-size: var(--sizes-text-font-size-sm); line-height: 1.5; color: var(--white); word-break: break-word; }
+  .no-md > :first-child { margin-top: 0; }
+  .no-md > :last-child { margin-bottom: 0; }
+  .no-md p { margin: 0 0 8px; }
+  .no-md h1, .no-md h2, .no-md h3, .no-md h4 { margin: 12px 0 4px; font-weight: var(--sizes-text-font-weight-medium); color: var(--white); line-height: 1.3; }
+  .no-md h1 { font-size: 17px; }
+  .no-md h2 { font-size: 15px; }
+  .no-md h3, .no-md h4 { font-size: 14px; }
+  .no-md strong { font-weight: 600; color: var(--white); }
+  .no-md em { font-style: italic; }
+  .no-md code { padding: 1px 4px; border-radius: 3px; background: var(--gray-950); color: var(--gray-75); font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; }
+  .no-md pre { margin: 6px 0 8px; padding: 8px 10px; border: 1px solid var(--gray-800); border-radius: 6px; background: var(--gray-950); overflow-x: auto; }
+  .no-md pre code { padding: 0; background: none; font-size: 11px; line-height: 1.45; white-space: pre; }
+  .no-md ul, .no-md ol { margin: 4px 0 8px; padding-left: 18px; }
+  .no-md li { margin: 2px 0; }
+  .no-md blockquote { margin: 6px 0 8px; padding: 2px 0 2px 10px; border-left: 2px solid var(--gray-500); color: var(--gray-200); }
+  .no-md a { color: var(--gray-75); text-decoration: underline; }
+  .no-md hr { margin: 8px 0; border: 0; border-top: 1px solid var(--gray-800); }
+
+  /* SSChatPaymentRequestCard, PSBT & SSChatSignRequestCard */
+  .no-pay-card, .no-sign-card { margin-top: 4px; padding: 12px; border: 1px solid var(--gray-700); border-radius: 8px; background: var(--gray-925); display: flex; flex-direction: column; gap: 8px; }
+  .no-pay-card.is-expired { opacity: 0.6; }
+  .no-sign-card { background: var(--gray-900); }
+  .no-sign-card.is-high-risk { border-color: var(--error); }
+  .no-pay-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .no-pay-title { display: flex; align-items: center; gap: 6px; }
+  .no-btc-badge { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: var(--white); color: var(--black); font-size: 10px; font-weight: 700; }
+  .no-net-badge { padding: 1px 6px; border: 1px solid var(--warning); border-radius: 4px; color: var(--warning); font-size: var(--sizes-text-font-size-xxs); text-transform: uppercase; }
+  .no-pay-amt { display: flex; align-items: baseline; gap: 5px; }
+  .no-pay-amt-num { font-size: 24px; font-weight: 300; letter-spacing: 0.5px; color: var(--white); }
+  .no-pay-btns { display: flex; gap: 8px; }
+  .no-pay-btns > * { flex: 1; min-width: 0; }
+  .no-pay-btns .ss-button { height: 42px; }
+  .no-sign-item { display: flex; flex-direction: column; gap: 3px; padding-top: 6px; border-top: 1px solid var(--gray-800); }
+  .no-sign-raw { padding: 8px; border-radius: 4px; background: var(--gray-950); font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10px; color: var(--gray-200); word-break: break-all; white-space: pre-wrap; }
+  .no-sign-card .ss-button { height: 42px; }
+  .no-sign-toggle { align-self: flex-start; border: 0; padding: 2px 0; background: none; color: var(--gray-300); font: inherit; font-size: var(--sizes-text-font-size-xs); text-decoration: underline; cursor: pointer; }
+
+  /* SSChatAgentReply + SSChatReactions */
+  .no-agent-reply { margin-top: 2px; font-size: var(--sizes-text-font-size-xxs); color: var(--gray-300); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .no-reactions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+  .no-agent-status { font-size: var(--sizes-text-font-size-xs); color: var(--gray-300); }
+  .no-agent-status.is-error { color: var(--warning); }
+  .no-react-chip { display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; border: 1px solid var(--gray-700); border-radius: 10px; background: var(--gray-850); color: var(--white); font: inherit; font-size: var(--sizes-text-font-size-xs); cursor: pointer; }
+  .no-react-chip.is-own { border-color: var(--gray-300); }
+
+  /* SSChatComposer */
+  .no-composer-wrap { display: flex; flex-direction: column; gap: 6px; padding: 6px 0 14px; }
+  .no-reply-bar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-left: 2px solid var(--gray-500); border-radius: 4px; background: var(--gray-900); }
+  .no-reply-bar-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .no-reply-bar-text .ss-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .no-composer { display: flex; align-items: flex-end; gap: 8px; }
+  .no-add-btn { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 52px; border: 1px solid var(--gray-700); border-radius: 8px; background: var(--gray-900); color: var(--white); cursor: pointer; }
+  .no-add-btn:active { opacity: 0.6; }
+  .no-composer textarea { flex: 1; min-width: 0; min-height: 52px; max-height: 112px; box-sizing: border-box; padding: 10px; border: 0; border-radius: 8px; background: var(--gray-900); color: var(--white); font: inherit; font-size: var(--sizes-text-font-size-sm); resize: none; outline: none; }
   .no-composer textarea::placeholder { color: var(--gray-500); }
-  .no-composer .ss-button { flex: 0.2; height: auto; min-height: 60px; }
+  .no-composer .ss-button { width: 22%; min-width: 68px; height: 52px; padding: 0 8px; }
+
+  /* SSChatRequestSheet + SSChatSessionStateSheet + SSMessageActionsModal */
+  .no-sheet-scroll { max-height: 62vh; overflow-y: auto; width: 100%; }
+  .no-opt-row { display: flex; flex-direction: column; gap: 2px; width: 100%; box-sizing: border-box; padding: 11px 14px; border: 1px solid var(--gray-800); border-radius: 6px; background: var(--gray-925); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .no-opt-row:active { opacity: 0.65; }
+  .no-opt-row.is-sel { border-color: var(--white); background: var(--gray-900); }
+  .no-opt-row[disabled] { opacity: 0.45; cursor: default; }
+  .no-detail-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--gray-875); }
+  .no-detail-row > :first-child { flex: none; }
+  .no-detail-row > :last-child { text-align: right; min-width: 0; word-break: break-word; }
+  .no-emoji-bar { display: flex; justify-content: space-between; gap: 4px; }
+  .no-emoji-btn { flex: 1; height: 40px; border: 1px solid var(--gray-800); border-radius: 8px; background: var(--gray-900); font-size: 18px; cursor: pointer; }
+  .no-emoji-btn:active { background: var(--gray-800); }
+  .no-msg-detail-card { padding: 12px; border-radius: 8px; background: var(--gray-900); display: flex; flex-direction: column; gap: 6px; }
+  .no-msg-preview-box { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid var(--gray-800); border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .no-warn-text { color: var(--warning); }
 
   /* calendar.tsx, files list, cache rows */
   .no-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--gray-875); }
@@ -168,7 +281,7 @@ const noShort = (npub, size) => (size === 'xs' ? npub.slice(0, 10) + '…' + npu
 const noColorOf = (npub) => ['#A7FFAF', '#FF7171', '#DCBB13', '#7FB4FF', '#C79BFF', '#FFB36B'][parseInt(demoTxid(npub).slice(0, 2), 16) % 6]
 
 function noPerson(name, extra = {}) {
-  return { name, npub: noBech('npub', name), nip05: extra.nip05 ?? name.toLowerCase().replace(/\s+/g, '') + '@nostr.example', lud16: extra.lud16 ?? name.toLowerCase().replace(/\s+/g, '') + '@getalby.com', about: extra.about || '' }
+  return { name, npub: noBech('npub', name), nip05: extra.nip05 ?? name.toLowerCase().replace(/\s+/g, '') + '@nostr.example', lud16: extra.lud16 ?? name.toLowerCase().replace(/\s+/g, '') + '@getalby.com', about: extra.about || '', isAgent: Boolean(extra.isAgent) }
 }
 
 const noMe = {
@@ -178,6 +291,7 @@ const noMe = {
 }
 
 const noContacts = [
+  noPerson('pi', { nip05: 'pi@agent.example', lud16: 'pi@getalby.com', about: 'Autonomous coding & bitcoin signing agent over NIP-17.', isAgent: true }),
   noPerson('Hal', { about: 'Running bitcoin.' }),
   noPerson('Adam Back', { nip05: 'adam@blockstream.example' }),
   noPerson('Lyn', { about: 'Macro and money.' }),
@@ -190,6 +304,280 @@ const noContacts = [
 const noByNpub = (npub) => (npub === noMe.npub ? noMe : noContacts.find((c) => c.npub === npub) || noPerson('Unknown'))
 
 const noNow = Date.UTC(2026, 9, 20, 15, 0)
+
+function noBuildAgentThreads(me, contacts) {
+  const agent = contacts.find((c) => c.isAgent) || contacts[0]
+  const peer1 = contacts.find((c) => c !== agent) || agent
+  const peer2 = contacts.find((c) => c !== agent && c !== peer1) || peer1
+  const peer3 = contacts.find((c) => c !== agent && c !== peer1 && c !== peer2) || peer2
+  const threads = []
+  if (agent) {
+    threads.push(
+      {
+        peer: agent.npub,
+        protocol: 'nip17',
+        sessionId: 'sess-release',
+        title: 'Zapstore release',
+        archived: false,
+        following: true,
+        unread: 1,
+        agentState: {
+          model: { id: 'claude-sonnet-4', name: 'Claude Sonnet 4', provider: 'anthropic' },
+          thinkingLevel: 'high',
+          context: { tokens: 84200, window: 200000, autoCompact: true },
+          tokens: { input: 84200, output: 6200, cacheRead: 61000, cacheWrite: 4800 },
+          cacheHitRate: 0.726,
+          spent: { amount: 1240, partial: false },
+          balance: { wallet: 32500, apiKeys: 16000, low: false },
+          busy: false,
+          sharedModel: true,
+          updatedAt: noNow - 12e4
+        },
+        messages: [
+          {
+            id: 'ag-r1',
+            from: me.npub,
+            text: 'Build the Android arm64 release APK for `v0.9.4` and send the Blossom upload auth + release event for signing.',
+            at: noNow - 864e5 + 36e5,
+            agentStatus: 'answered',
+            reactions: [{ emoji: '👍', count: 1, own: false }]
+          },
+          {
+            id: 'ag-r2',
+            from: agent.npub,
+            replyToId: 'ag-r1',
+            text:
+              '## Release build ready\n\nBuilt `satsigner-0.9.4-arm64-v8a.apk` cleanly.\n\n- **SHA-256:** `9b4e1a8f…7c2d08`\n- **Size:** 41.8 MB\n- **Target:** `cdn.zapstore.dev`\n\n```sh\nshasum -a 256 android/app/build/outputs/apk/release/app-arm64-v8a-release.apk\n```\n\n> Check the event hashes below before signing.',
+            at: noNow - 864e5 + 36e5 + 18e4,
+            agent: {
+              agentModel: { id: 'claude-sonnet-4', name: 'Claude Sonnet 4', provider: 'anthropic', thinkingLevel: 'high', used: ['claude-sonnet-4'] },
+              agentCost: { amount: 42, partial: false, requests: 2, durationMs: 4200, tokens: { input: 12400, output: 840, cacheRead: 9200, cacheWrite: 1100 } }
+            },
+            reactions: [{ emoji: '⚡', count: 2, own: true }]
+          },
+          {
+            id: 'ag-r3',
+            from: agent.npub,
+            text: 'Please sign the Blossom upload auth and Zapstore release event to publish **v0.9.4**.',
+            at: noNow - 6e5,
+            agent: {
+              agentModel: { id: 'claude-sonnet-4', name: 'Claude Sonnet 4', provider: 'anthropic', thinkingLevel: 'medium', used: ['claude-sonnet-4'] },
+              agentCost: { amount: 18, partial: false, requests: 1, durationMs: 1900, tokens: { input: 6100, output: 310, cacheRead: 4800, cacheWrite: 400 } }
+            },
+            signRequests: {
+              label: 'Publish Zapstore release v0.9.4',
+              highRisk: false,
+              state: 'pending',
+              items: [
+                {
+                  id: 'sr-blossom',
+                  method: 'sign_event',
+                  title: 'Blossom upload auth (kind 24242)',
+                  lines: [
+                    { label: 'Server', value: 'https://cdn.zapstore.dev' },
+                    { label: 'SHA-256', value: '9b4e1a8f…7c2d08' }
+                  ],
+                  params: ['{"kind":24242,"created_at":1792508400,"tags":[["t","upload"],["x","9b4e1a8f2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7c2d08"]],"content":"Upload satsigner-0.9.4-arm64-v8a.apk"}']
+                },
+                {
+                  id: 'sr-release',
+                  method: 'sign_event',
+                  title: 'App release event (kind 30063)',
+                  lines: [
+                    { label: 'App', value: 'com.satsigner.app' },
+                    { label: 'Version', value: '0.9.4' }
+                  ],
+                  params: ['{"kind":30063,"created_at":1792508401,"tags":[["d","com.satsigner.app@0.9.4"],["version","0.9.4"]],"content":"SatSigner v0.9.4 — NIP-17 agent mode, chat payment requests, and storage hardening."}']
+                }
+              ]
+            }
+          },
+          {
+            id: 'ag-r4',
+            from: agent.npub,
+            text: 'lnbc250u1pj9demo0agent0topup0satsigner0nip170q8w4e6r8t0y2u4i6o8p0a2s4d6f8g0h2j4k6l8',
+            at: noNow - 24e4,
+            collapseText: true,
+            agent: {
+              agentModel: { id: 'claude-sonnet-4', name: 'Claude Sonnet 4', provider: 'anthropic', thinkingLevel: 'low', used: ['claude-sonnet-4'] },
+              agentCost: { amount: 9, partial: false, requests: 1, durationMs: 1100, tokens: { input: 3400, output: 190, cacheRead: 2900, cacheWrite: 0 } }
+            },
+            paymentRequest: {
+              kind: 'lightning',
+              amountSats: 25000,
+              description: 'Agent API balance top-up',
+              invoice: 'lnbc250u1pj9demo0agent0topup0satsigner0nip170q8w4e6r8t0y2u4i6o8p0a2s4d6f8g0h2j4k6l8',
+              network: 'bitcoin',
+              expiresAt: noNow + 27e5
+            }
+          }
+        ]
+      },
+      {
+        peer: agent.npub,
+        protocol: 'nip17',
+        sessionId: 'default',
+        title: 'Main',
+        archived: false,
+        following: true,
+        unread: 0,
+        agentState: {
+          model: { id: 'claude-sonnet-4', name: 'Claude Sonnet 4', provider: 'anthropic' },
+          thinkingLevel: 'medium',
+          context: { tokens: 28400, window: 200000, autoCompact: true },
+          tokens: { input: 28400, output: 2900, cacheRead: 19000, cacheWrite: 2200 },
+          cacheHitRate: 0.669,
+          spent: { amount: 310, partial: false },
+          balance: { wallet: 32500, apiKeys: 16000, low: false },
+          busy: false,
+          sharedModel: true,
+          updatedAt: noNow - 36e5
+        },
+        messages: [
+          {
+            id: 'ag-m1',
+            from: me.npub,
+            text: 'Check fee rates and summarize my UTXO consolidation options.',
+            at: noNow - 36e5 * 4,
+            agentStatus: 'answered'
+          },
+          {
+            id: 'ag-m2',
+            from: agent.npub,
+            text:
+              '### Mempool snapshot\n\n1. Next block: **4 sat/vB**\n2. 1-hour target: **2 sat/vB**\n3. Economy: **1 sat/vB**\n\nConsolidating 5 small UTXOs now saves ~`1,840 sats` vs a 15 sat/vB spike.',
+            at: noNow - 36e5 * 3.9,
+            agent: {
+              agentModel: { id: 'claude-sonnet-4', name: 'Claude Sonnet 4', provider: 'anthropic', thinkingLevel: 'medium', used: ['claude-sonnet-4'] },
+              agentCost: { amount: 24, partial: false, requests: 1, durationMs: 2600, tokens: { input: 8200, output: 520, cacheRead: 5400, cacheWrite: 600 } }
+            }
+          }
+        ]
+      },
+      {
+        peer: agent.npub,
+        protocol: 'nip17',
+        sessionId: 'sess-utxo',
+        title: 'UTXO audit',
+        archived: false,
+        following: true,
+        unread: 0,
+        agentState: {
+          model: { id: 'claude-sonnet-4', name: 'Claude Sonnet 4', provider: 'anthropic' },
+          thinkingLevel: 'high',
+          context: { tokens: 168000, window: 200000, autoCompact: true },
+          tokens: { input: 168000, output: 11400, cacheRead: 120000, cacheWrite: 9600 },
+          cacheHitRate: 0.714,
+          spent: { amount: 2890, partial: false },
+          balance: { wallet: 32500, apiKeys: 16000, low: false },
+          busy: false,
+          sharedModel: true,
+          updatedAt: noNow - 72e5
+        },
+        messages: [
+          {
+            id: 'ag-u1',
+            from: agent.npub,
+            text: 'Here is the cold-storage consolidation address with the **BIP-329** label attached.',
+            at: noNow - 72e5,
+            agent: {
+              agentModel: { id: 'claude-sonnet-4', name: 'Claude Sonnet 4', provider: 'anthropic', thinkingLevel: 'high', used: ['claude-sonnet-4'] },
+              agentCost: { amount: 31, partial: false, requests: 1, durationMs: 3100, tokens: { input: 14100, output: 640, cacheRead: 11000, cacheWrite: 300 } }
+            },
+            paymentRequest: {
+              kind: 'bitcoin',
+              amountSats: 250000,
+              label: 'Cold vault consolidation · 2026-10',
+              message: 'Single output sweep from 4 labeled coins',
+              address: 'bc1q9v8x2m4k7p5r3t6w8y0z2a4c6e8g0j2l4n6q8s',
+              network: 'bitcoin',
+              hasLightningFallback: true
+            }
+          }
+        ]
+      },
+      {
+        peer: agent.npub,
+        protocol: 'nip17',
+        sessionId: 'sess-archived',
+        title: 'Signet test run',
+        archived: true,
+        following: true,
+        unread: 0,
+        messages: [
+          { id: 'ag-a1', from: agent.npub, text: 'Signet roundtrip passed (3/3 relays).', at: noNow - 864e5 * 5 }
+        ]
+      }
+    )
+  }
+  if (peer1 && peer1 !== agent) {
+    threads.push({
+      peer: peer1.npub,
+      protocol: 'nip17',
+      sessionId: 'default',
+      title: 'Council multisig',
+      archived: false,
+      following: true,
+      unread: 1,
+      messages: [
+        {
+          id: 'p1-1',
+          from: peer1.npub,
+          text: 'Shared the **2-of-3** vault rebalance PSBT. Key 1 is signed, ready for your signature.',
+          at: noNow - 36e5 * 2,
+          psbt: {
+            accountName: 'Council 2-of-3',
+            txid: 'a4f8c2d9e1b074c3f58291b3e0',
+            collected: 1,
+            required: 2,
+            total: 3,
+            amountSats: 450000,
+            feeSats: 640,
+            label: 'Vault rebalance'
+          }
+        },
+        {
+          id: 'p1-2',
+          from: me.npub,
+          replyToId: 'p1-1',
+          text: 'Reviewing the change output on hardware now.',
+          at: noNow - 36e5 * 1.8,
+          reactions: [{ emoji: '👌', count: 1, own: false }]
+        }
+      ]
+    })
+  }
+  if (peer2 && peer2 !== agent) {
+    threads.push({
+      peer: peer2.npub,
+      protocol: 'nip04',
+      sessionId: 'default',
+      title: '',
+      archived: false,
+      following: true,
+      unread: 0,
+      messages: [
+        { id: 'p2-1', from: peer2.npub, text: 'Did the payjoin go through?', at: noNow - 36e5 * 6 },
+        { id: 'p2-2', from: me.npub, text: 'Yes, receiver contributed an input cleanly.', at: noNow - 36e5 * 5.8 }
+      ]
+    })
+  }
+  if (peer3 && peer3 !== agent) {
+    threads.push({
+      peer: peer3.npub,
+      protocol: 'nip17',
+      sessionId: 'default',
+      title: '',
+      archived: false,
+      following: false,
+      unread: 1,
+      messages: [
+        { id: 'p3-1', from: peer3.npub, text: 'Hey, are you joining the Payjoin workshop on Friday?', at: noNow - 36e5 * 12 }
+      ]
+    })
+  }
+  return threads
+}
 const noNotes = [
   { id: 'n1', author: noContacts[0], kind: 1, at: noNow - 36e5 * 2, content: 'Running bitcoin. Studio prototype notes are fixtures, so zap away.' },
   { id: 'n2', author: noMe, kind: 1, at: noNow - 36e5 * 5, content: 'Testing payjoin in the SatSigner Studio prototype. Every send here is fake.' },
@@ -243,22 +631,29 @@ const noState = {
   zap: 'z1',
   file: noFiles[0].sha256,
   fileFilter: 'all',
-  chatTab: 0,
+  chatTab: 1,
+  chatFilter: 'following',
+  chatProtocol: 'nip17',
+  chatSessionId: 'sess-release',
+  chatCollapsed: {},
+  chatReplyTo: null,
+  chatMessageId: null,
+  chatThreads: noBuildAgentThreads(noMe, noContacts),
   feedTab: 'notes',
   importTab: 0,
   chats: {
-    [noContacts[0].npub]: [
-      { from: noContacts[0].npub, text: 'Did the payjoin go through?', at: noNow - 36e5 * 3 },
+    [noContacts[1].npub]: [
+      { from: noContacts[1].npub, text: 'Did the payjoin go through?', at: noNow - 36e5 * 3 },
       { from: noMe.npub, text: 'Yes, receiver added a coin. Fixture data though.', at: noNow - 36e5 * 2.9 },
-      { from: noContacts[0].npub, text: 'Nice. Running studio now.', at: noNow - 36e5 * 2.5 }
+      { from: noContacts[1].npub, text: 'Nice. Running studio now.', at: noNow - 36e5 * 2.5 }
     ],
-    [noContacts[2].npub]: [{ from: noContacts[2].npub, text: 'Can you cosign the vault spend?', at: noNow - 864e5 }],
-    [noContacts[5].npub]: [
+    [noContacts[3].npub]: [{ from: noContacts[3].npub, text: 'Can you cosign the vault spend?', at: noNow - 864e5 }],
+    [noContacts[6].npub]: [
       { from: noMe.npub, text: 'Sent the PSBT over the device group.', at: noNow - 864e5 * 3 },
-      { from: noContacts[5].npub, text: 'Signed 👍', at: noNow - 864e5 * 3 + 6e5 }
+      { from: noContacts[6].npub, text: 'Signed 👍', at: noNow - 864e5 * 3 + 6e5 }
     ]
   },
-  unread: { [noContacts[0].npub]: 1, [noContacts[2].npub]: 1 },
+  unread: { [noContacts[1].npub]: 1, [noContacts[3].npub]: 1 },
   profile: { displayName: noMe.name, picture: '', banner: '', nip05: noMe.nip05, lud16: noMe.lud16 },
   blossom: ['https://blossom.primal.net', 'https://cdn.satellite.earth'],
   presets: [21, 100, 500, 1000, 5000],

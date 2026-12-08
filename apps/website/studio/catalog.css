@@ -495,14 +495,20 @@ html[data-theme="light"] .screen-preview::after {
   opacity: 1;
 }
 
-#card-height {
+.screens-controls {
   position: fixed;
   top: 1.25rem;
   right: calc(1.5rem + 2.05rem + 0.5rem);
   z-index: 7;
+  display: flex;
+  gap: 0.35rem;
 }
 
-body:not(:has(#list-view:not([hidden]))) #card-height {
+body:not(:has(#list-view:not([hidden]), #table-view:not([hidden]))) .screens-controls {
+  display: none;
+}
+
+body:has(#table-view:not([hidden])) #card-height {
   display: none;
 }
 
@@ -591,8 +597,14 @@ body.is-full-cards .screen-card {
 }
 
 .flow-scroll {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  min-height: 100vh;
+  box-sizing: border-box;
   overflow: visible;
   padding: calc(1.25rem + 4rem + 1.5rem) 1.5rem 3rem;
+  touch-action: pan-x pan-y;
 }
 
 .flow-zoom {
@@ -625,18 +637,38 @@ body.is-full-cards .screen-card {
 .flow-node.has-thumb {
   justify-content: flex-start;
   gap: 0.35rem;
-  padding: 0.45rem;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.flow-node.has-thumb.is-hot,
+.flow-node.has-thumb:hover,
+.flow-node.has-thumb:focus-visible {
+  border-color: transparent;
+  background: transparent;
+  outline: none;
 }
 
 .flow-node-thumb {
   position: relative;
   width: 100%;
   aspect-ratio: 390 / 844;
-  border-radius: 10px;
+  border-radius: 17.143% / 7.921%;
   overflow: hidden;
   background: #000;
-  border: 1px solid var(--line);
+  box-shadow: 0 0 0 1px var(--line-strong);
+  transition: box-shadow 0.2s ease;
   pointer-events: none;
+}
+
+.flow-node.has-thumb.is-hot .flow-node-thumb,
+.flow-node.has-thumb:hover .flow-node-thumb,
+.flow-node.has-thumb:focus-visible .flow-node-thumb {
+  box-shadow:
+    0 0 0 1.5px var(--line-hot),
+    0 0 22px var(--glow);
 }
 
 .flow-node-thumb iframe {
@@ -646,13 +678,16 @@ body.is-full-cards .screen-card {
   width: 390px;
   height: 844px;
   border: 0;
-  transform: scale(0.35897);
+  border-radius: 17.143% / 7.921%;
+  transform: scale(0.358974);
   transform-origin: top left;
   pointer-events: none;
 }
 
 .flow-scale {
   position: relative;
+  flex: none;
+  margin: auto;
 }
 
 .flow-canvas {

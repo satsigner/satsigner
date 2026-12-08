@@ -449,7 +449,22 @@ function placeFlow(node, left, row, slots, edges) {
   })
 }
 
-let flowShowScreens = false
+function flowScreensFromUrl() {
+  const params = new URLSearchParams(location.search)
+  if (!params.has('screens')) return false
+  const val = params.get('screens')
+  return val === '' || val === '1' || val === 'true'
+}
+
+function syncFlowScreensUrl() {
+  const url = new URL(location.href)
+  if (flowShowScreens) url.searchParams.set('screens', '1')
+  else url.searchParams.delete('screens')
+  history.replaceState(null, '', url)
+}
+
+let flowShowScreens = flowScreensFromUrl()
+let flowZoom = 1
 
 function renderFlow() {
   const root = document.getElementById('flow-view')
@@ -493,6 +508,7 @@ function renderFlow() {
   screensToggle.setAttribute('aria-pressed', String(flowShowScreens))
   screensToggle.addEventListener('click', () => {
     flowShowScreens = !flowShowScreens
+    syncFlowScreensUrl()
     renderFlow()
   })
   const zoomOut = document.createElement('button')
@@ -513,17 +529,33 @@ function renderFlow() {
   canvas.className = 'flow-canvas'
   canvas.style.width = width + 'px'
   canvas.style.height = height + 'px'
-  let zoom = 1
   function applyZoom() {
-    zoom = Math.min(1.8, Math.max(0.1, Math.round(zoom * 20) / 20))
-    canvas.style.transform = 'scale(' + zoom + ')'
-    scale.style.width = width * zoom + 'px'
-    scale.style.height = height * zoom + 'px'
-    zoomLabel.textContent = Math.round(zoom * 100) + '%'
+    flowZoom = Math.min(1.8, Math.max(0.1, flowZoom))
+    canvas.style.transform = 'scale(' + flowZoom + ')'
+    scale.style.width = width * flowZoom + 'px'
+    scale.style.height = height * flowZoom + 'px'
+    zoomLabel.textContent = Math.round(flowZoom * 100) + '%'
   }
-  zoomOut.addEventListener('click', () => { zoom -= 0.1; applyZoom() })
-  zoomIn.addEventListener('click', () => { zoom += 0.1; applyZoom() })
-  zoomLabel.addEventListener('click', () => { zoom = 1; applyZoom() })
+  function setZoom(next, clientX, clientY) {
+    const prev = flowZoom
+    const clamped = Math.min(1.8, Math.max(0.1, next))
+    if (clamped === prev) return
+    const focusX = clientX !== undefined ? clientX : window.innerWidth / 2
+    const focusY = clientY !== undefined ? clientY : window.innerHeight / 2
+    const rect = scale.getBoundingClientRect()
+    const anchorX = focusX - rect.left
+    const anchorY = focusY - rect.top
+    flowZoom = clamped
+    applyZoom()
+    const ratio = flowZoom / prev
+    const nextRect = scale.getBoundingClientRect()
+    const doc = document.scrollingElement
+    doc.scrollLeft += nextRect.left + anchorX * ratio - focusX
+    doc.scrollTop += nextRect.top + anchorY * ratio - focusY
+  }
+  zoomOut.addEventListener('click', () => setZoom(Math.round((flowZoom - 0.1) * 10) / 10))
+  zoomIn.addEventListener('click', () => setZoom(Math.round((flowZoom + 0.1) * 10) / 10))
+  zoomLabel.addEventListener('click', () => setZoom(1))
   applyZoom()
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height)
@@ -577,6 +609,54 @@ function renderFlow() {
   const scroller = document.createElement('div')
   scroller.className = 'flow-scroll'
   scroller.appendChild(scale)
+
+  let gestureStartZoom = null
+  scroller.addEventListener('wheel', (e) => {
+    if (!e.ctrlKey || gestureStartZoom !== null) return
+    e.preventDefault()
+    const rawDelta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY
+    const delta = Math.max(-35, Math.min(35, rawDelta))
+    setZoom(flowZoom * Math.exp(-delta * 0.008), e.clientX, e.clientY)
+  }, { passive: false })
+
+  scroller.addEventListener('gesturestart', (e) => {
+    e.preventDefault()
+    gestureStartZoom = flowZoom
+  })
+  scroller.addEventListener('gesturechange', (e) => {
+    if (gestureStartZoom === null) return
+    e.preventDefault()
+    setZoom(gestureStartZoom * e.scale, e.clientX, e.clientY)
+  })
+  scroller.addEventListener('gestureend', (e) => {
+    e.preventDefault()
+    gestureStartZoom = null
+  })
+
+  let pinchDist = 0
+  let pinchZoom = 1
+  scroller.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 2) {
+      const [a, b] = e.touches
+      pinchDist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+      pinchZoom = flowZoom
+    }
+  }, { passive: true })
+  scroller.addEventListener('touchmove', (e) => {
+    if (e.touches.length !== 2 || !pinchDist) return
+    e.preventDefault()
+    const [a, b] = e.touches
+    const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+    const cx = (a.clientX + b.clientX) / 2
+    const cy = (a.clientY + b.clientY) / 2
+    setZoom(pinchZoom * (dist / pinchDist), cx, cy)
+  }, { passive: false })
+  const endPinch = (e) => {
+    if (e.touches.length < 2) pinchDist = 0
+  }
+  scroller.addEventListener('touchend', endPinch, { passive: true })
+  scroller.addEventListener('touchcancel', endPinch, { passive: true })
+
   root.append(zoomBar, scroller)
 }
 
@@ -963,6 +1043,8 @@ function viewFromUrl() {
   return isLayoutMode(mode) ? mode : null
 }
 
+const screensTableToggle = document.getElementById('screens-table-toggle')
+
 function setView(mode, updateUrl) {
   mode = viewAliases[mode] || mode
   if (!isLayoutMode(mode)) mode = 'dashboard'
@@ -975,13 +1057,21 @@ function setView(mode, updateUrl) {
   dashboardView.hidden = mode !== 'dashboard'
   if (personasView) personasView.hidden = mode !== 'personas'
   if (catalog) catalog.hidden = mode === 'prototype'
+  const activeNav = mode === 'table' ? 'screens' : mode
   buttons.forEach((button) => {
-    button.classList.toggle('is-active', button.getAttribute('data-view') === mode)
+    button.classList.toggle('is-active', button.getAttribute('data-view') === activeNav)
   })
+  if (screensTableToggle) {
+    const isTable = mode === 'table'
+    screensTableToggle.classList.toggle('is-active', isTable)
+    screensTableToggle.setAttribute('aria-pressed', isTable ? 'true' : 'false')
+  }
   writePreference('screen-catalog-view', mode)
   if (updateUrl) {
     const url = new URL(location.href)
     url.searchParams.set('view', mode)
+    if (mode === 'map' && flowShowScreens) url.searchParams.set('screens', '1')
+    else url.searchParams.delete('screens')
     history.replaceState(null, '', url)
   }
   if (mode === 'map') centerIntro()
@@ -999,6 +1089,12 @@ function centerIntro() {
 buttons.forEach((button) => {
   button.addEventListener('click', () => setView(button.getAttribute('data-view'), true))
 })
+
+if (screensTableToggle) {
+  screensTableToggle.addEventListener('click', () => {
+    setView(table.hidden ? 'table' : 'screens', true)
+  })
+}
 
 const cardHeight = document.getElementById('card-height')
 cardHeight.addEventListener('click', () => {
