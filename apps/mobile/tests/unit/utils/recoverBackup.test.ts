@@ -1430,4 +1430,101 @@ describe('performRecoverOverwrite restore', () => {
     )
     expect(deleteLeftoverArkDatadirs).toHaveBeenCalledWith(['old-ark'])
   })
+
+  it('restores a legacy v1 backup with no passwordProtected or lockedData fields', async () => {
+    const legacyBackup = JSON.stringify({
+      accounts: [
+        {
+          id: 'legacy-1',
+          keys: [
+            {
+              creationType: 'importMnemonic',
+              index: 0,
+              name: 'Key 1',
+              scriptVersion: 'P2WPKH',
+              seedWords:
+                'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
+            }
+          ],
+          labels: {
+            tx1: { label: 'Coffee', ref: 'tx1', type: 'tx' }
+          },
+          name: 'Legacy Mainnet',
+          network: 'bitcoin',
+          policyType: 'singlesig'
+        }
+      ],
+      settings: {
+        currencyUnit: 'sats',
+        mnemonicWordList: 'english',
+        useZeroPadding: false
+      },
+      version: 1
+    })
+
+    const result = await performRecoverOverwrite(legacyBackup)
+
+    expect(result).toStrictEqual({ success: true })
+    expect(addAccount).toHaveBeenCalledTimes(1)
+    const restored = addAccount.mock.calls[0][0] as {
+      id: string
+      name: string
+      passwordProtected: boolean
+      labels: Record<string, { label: string }>
+    }
+    expect(restored.id).toBe('legacy-1')
+    expect(restored.name).toBe('Legacy Mainnet')
+    expect(restored.passwordProtected).toBe(false)
+    expect(restored.labels.tx1?.label).toBe('Coffee')
+  })
+
+  it('restores a pre-vault password-protected backup that has lockedSecret without lockedData', async () => {
+    const preVaultLockedBackup = JSON.stringify({
+      accounts: [
+        {
+          id: 'locked-legacy-1',
+          keys: [
+            {
+              creationType: 'importMnemonic',
+              index: 0,
+              lockedSecret: {
+                extendedPublicKey: 'xpub-old',
+                locked: {
+                  cipher: 'sealed',
+                  iv: 'iv',
+                  kdf: 'pbkdf2:i=600000',
+                  salt: 'salt',
+                  tag: 'tag',
+                  v: 1
+                },
+                walletDescriptors: ['wpkh(xpub/0/*)', 'wpkh(xpub/1/*)']
+              },
+              name: 'Key 1',
+              scriptVersion: 'P2WPKH'
+            }
+          ],
+          name: 'Protected Legacy',
+          network: 'bitcoin',
+          policyType: 'singlesig'
+        }
+      ],
+      settings: {
+        currencyUnit: 'sats',
+        mnemonicWordList: 'english',
+        useZeroPadding: false
+      },
+      version: 1
+    })
+
+    const result = await performRecoverOverwrite(preVaultLockedBackup)
+
+    expect(result).toStrictEqual({ success: true })
+    expect(addAccount).toHaveBeenCalledTimes(1)
+    const restored = addAccount.mock.calls[0][0] as {
+      id: string
+      passwordProtected: boolean
+    }
+    expect(restored.id).toBe('locked-legacy-1')
+    expect(restored.passwordProtected).toBe(true)
+  })
 })

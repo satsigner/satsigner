@@ -1,7 +1,7 @@
 import { deleteWalletDb } from '@/api/bdk'
 import { SUPERSEDED_SYNC_WAIT_TIMEOUT_MS } from '@/constants/sync'
 import { writeLockedAccount } from '@/db/mutations/accounts'
-import { getAccountLockedData } from '@/db/queries/accounts'
+import { getAccountById, getAccountLockedData } from '@/db/queries/accounts'
 import { useAccountsStore } from '@/store/accounts'
 import { useAccountVaultSessionStore } from '@/store/accountVaultSession'
 import { useWalletsStore } from '@/store/wallets'
@@ -69,9 +69,15 @@ async function unlockAccountVaultFlow(
     useAccountsStore.getState().hydrateUnlockedAccountInStore(hydrated)
     return hydrated
   }
-  // Fallback if an account was protected before locked_data existed.
+  // Legacy password-protected account (restored from a backup or upgrade that
+  // predates locked_data): hydrate from its SQLite row now that the password
+  // is verified, then immediately migrate it into locked_data and scrub plaintext.
   useAccountVaultSessionStore.getState().setUnlockedVault(accountId, vault)
-  return account
+  const legacyHydrated = getAccountById(accountId) ?? account
+  const migratedEnvelope = sealAccountData(legacyHydrated, vault.passwordKey)
+  writeLockedAccount(legacyHydrated, JSON.stringify(migratedEnvelope))
+  useAccountsStore.getState().hydrateUnlockedAccountInStore(legacyHydrated)
+  return legacyHydrated
 }
 
 async function lockAccountVaultFlow(accountId: string): Promise<void> {

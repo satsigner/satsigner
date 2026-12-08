@@ -81,7 +81,9 @@ function hydratePasswordProtectedAccount(row: AccountRow): Account {
   }
   const envelope = parseLockedEnvelope(row.locked_data)
   if (!envelope) {
-    return createLockedAccountStub(stubBase)
+    // Legacy password-protected row (pre-locked_data): fall back to its
+    // plaintext columns once the password has been verified.
+    return hydratePlaintextAccount(row)
   }
   const data = openAccountData(envelope, vault.passwordKey.key)
   if (!data) {
@@ -94,7 +96,10 @@ function hydrateAccount(row: AccountRow): Account {
   if (row.password_protected === 1) {
     return hydratePasswordProtectedAccount(row)
   }
+  return hydratePlaintextAccount(row)
+}
 
+function hydratePlaintextAccount(row: AccountRow): Account {
   const db = getDb()
   const accountId = row.id
 
