@@ -171,14 +171,8 @@ export default function AccountList() {
     { key: 'testnet' },
     { key: 'signet' }
   ]
-  const [tabIndex, setTabIndex] = useState(() => {
-    const index = tabs.findIndex((tab) => tab.key === network)
-    return Math.max(index, 0)
-  })
 
-  const filteredAccounts = accounts.filter(
-    (acc) => acc.network === tabs[tabIndex].key
-  )
+  const filteredAccounts = accounts.filter((acc) => acc.network === network)
   const fingerprints = useAccountsFingerprints(filteredAccounts)
 
   const totalBalance = useMemo(
@@ -210,13 +204,6 @@ export default function AccountList() {
     useVerifyConnection()
   const { blockHeight, nextBlockFee, blockHeightSource } = useNetworkInfo()
 
-  useEffect(() => {
-    const currentNetwork = tabs[tabIndex].key
-    if (currentNetwork !== network) {
-      setSelectedNetwork(currentNetwork)
-    }
-  }, [tabIndex]) // eslint-disable-line react-hooks/exhaustive-deps
-
   async function syncAccounts() {
     if (connectionMode !== 'auto') {
       return
@@ -225,7 +212,7 @@ export default function AccountList() {
     const now = time.now()
 
     const eligibleAccounts = accounts.filter((account) => {
-      if (account.network !== tabs[tabIndex].key) {
+      if (account.network !== network) {
         return false
       }
       if (account.syncStatus === 'syncing' || isAccountSyncing(account.id)) {
@@ -288,7 +275,7 @@ export default function AccountList() {
   }
 
   async function handleLoadSampleWallet(type: SampleWallet) {
-    if (isSampleWalletLoaded(type, tabs[tabIndex].key, accounts, addresses)) {
+    if (isSampleWalletLoaded(type, network, accounts, addresses)) {
       toast.info(t('accounts.sampleAlreadyLoaded'))
       return
     }
@@ -311,15 +298,9 @@ export default function AccountList() {
     setKeyCount(1)
     setKeysRequired(1)
 
-    const currentNetwork = tabs[tabIndex].key
+    const bdkNetwork = appNetworkToBdkNetwork(network)
 
-    const bdkNetwork = appNetworkToBdkNetwork(currentNetwork)
-
-    setNetwork(currentNetwork)
-
-    if (currentNetwork !== network) {
-      setSelectedNetwork(currentNetwork)
-    }
+    setNetwork(network)
 
     switch (type) {
       case 'segwit': {
@@ -550,9 +531,7 @@ export default function AccountList() {
   }
 
   function handleReorderAccounts(reorderedAccounts: Account[]) {
-    const otherNetworkAccounts = accounts.filter(
-      (a) => a.network !== tabs[tabIndex].key
-    )
+    const otherNetworkAccounts = accounts.filter((a) => a.network !== network)
     const newAccounts = [...otherNetworkAccounts, ...reorderedAccounts]
     setAccounts(newAccounts)
   }
@@ -567,11 +546,11 @@ export default function AccountList() {
         paddingVertical: 0
       }}
     >
-      {tabs.map((tab, index) => (
+      {tabs.map((tab) => (
         <SSActionButton
           key={tab.key}
           style={{ height: 48, width: '30%' }}
-          onPress={() => setTabIndex(index)}
+          onPress={() => setSelectedNetwork(tab.key)}
         >
           <SSVStack gap="none">
             <SSText
@@ -581,7 +560,7 @@ export default function AccountList() {
             >
               {tab.key}
             </SSText>
-            {tabIndex === index && (
+            {tab.key === network && (
               <View
                 style={{
                   alignSelf: 'center',
