@@ -79,7 +79,7 @@ const STUDIO_PERSONAS = [
       'Zero social recovery; losing both plates or the passphrase is permanent'
     ],
     images: [
-      { src: '/imgs/studio/personas/mira-study.jpg', alt: 'Photorealistic scene of Mira Voss in a wood-paneled study, checking the wallet on her phone at an oak desk.' },
+      { src: '/imgs/studio/personas/mira-study.jpg?v=2', alt: 'Photorealistic scene of Mira Voss in a wood-paneled study, checking the wallet on her phone at an oak desk.' },
       { src: '/imgs/studio/personas/mira-app.jpg', alt: 'Photorealistic over-the-shoulder shot of Mira Voss at a wooden desk selecting spendable UTXO bubbles on SatSigner.' }
     ],
     accounts: [
@@ -146,7 +146,7 @@ const STUDIO_PERSONAS = [
     name: 'Nyx',
     role: 'Cypherpunk',
     personality: 'Fast, opinionated, treats the phone as a signing device.',
-    bio: 'Nyx runs a hot wallet for the week, a 2-of-3 with two friends, and a Nostr identity that is the device group. Coinjoin, payjoin, and OP_RETURN labels are how they remember which coins are still clean. The feed is busy. The legal name is not on the profile.',
+    bio: 'Nyx runs a hot wallet for the week, a 2-of-3 with two friends, and a Nostr identity that is the device group. Coinjoin and payjoin labels are how they remember which coins are still clean. The feed is busy. The legal name is not on the profile.',
     motivation: 'Spend without a name on the coins, and keep the council stash out of the wallet that pays for the week.',
     useCases: [
       'CoinJoin / Payjoin UTXO isolation & BIP-329 labels',
@@ -560,18 +560,18 @@ const STUDIO_PERSONAS = [
       'Must actively inspect PSBT outputs and Nostr event kinds; convenience invites blind signing'
     ],
     images: [
-      { src: '/imgs/studio/personas/samira-desk.jpg', alt: 'Photorealistic over-the-shoulder shot of Samira Okafor at her office desk, checking the Agent Allowance wallet on her phone.' },
-      { src: '/imgs/studio/personas/samira-app.jpg', alt: 'Photorealistic close-up of Samira Okafor reviewing Kestrel’s NIP-17 signature requests and a 25,000 sat Lightning invoice on SatSigner.' }
+      { src: '/imgs/studio/personas/samira-desk.jpg?v=2', alt: 'Photorealistic over-the-shoulder shot of Samira Okafor at her office desk, checking the Agent Allowance wallet on her phone.' },
+      { src: '/imgs/studio/personas/samira-app.jpg?v=2', alt: 'Photorealistic close-up of Samira Okafor reviewing Kestrel’s NIP-17 signature requests and a 25,000 sat Lightning invoice on SatSigner.' }
     ],
     accounts: [
       {
         name: 'Agent allowance',
         network: 'signet',
-        balance: 485200,
-        fiat: '485.20',
+        balance: 684500,
+        fiat: '684.50',
         fingerprint: 'a9e041c2',
         watchOnly: false,
-        stats: [['14', 'Transactions'], ['11', 'Addresses'], ['5', 'Outputs'], ['1200', 'Mempool']]
+        stats: [['16', 'Transactions'], ['14', 'Addresses'], ['5', 'Outputs'], ['1200', 'Mempool']]
       },
       {
         name: 'Treasury (isolated)',
@@ -585,9 +585,22 @@ const STUDIO_PERSONAS = [
     ],
     activity: {
       a9e041c2: [
-        personaTx({ type: 'receive', label: 'Allowance top-up', tags: ['allowance'], amount: 500000, fiat: '500.00', ago: '3 days ago', txid: 'agent01aa11bb22cc33dd44ee55ff66778899aabbccddeeff00112233445566', conf: 420, block: 891998, balance: 500000, fee: 180 }),
-        personaTx({ type: 'send', label: 'Routstr inference', tags: ['compute'], amount: 8400, fiat: '8.40', ago: '14 hours ago', txid: 'agent02bb22cc33dd44ee55ff66778899aabbccddeeff001122334455667788', conf: 82, block: 892336, balance: 491600, fee: 140 }),
-        personaTx({ type: 'send', label: 'Blossom storage', tags: ['nostr'], amount: 6400, fiat: '6.40', ago: '2 hours ago', txid: 'agent03cc33dd44ee55ff66778899aabbccddeeff00112233445566778899', conf: 12, block: 892406, balance: 485200, fee: 120 })
+        personaTx({ type: 'receive', label: 'Initial allowance', tags: ['allowance'], amount: 95000, fiat: '95.00', historical: '64.06', priceChange: '+13%', ago: '10 months ago', txid: 'agent01aa11bb22cc33dd44ee55ff66778899aabbccddeeff00112233445566', conf: 43200, block: 849218, balance: 95000, fee: 180 }),
+        personaTx({ type: 'receive', label: 'Q1 budget top-up', tags: ['allowance'], amount: 215000, fiat: '215.00', historical: '149.89', priceChange: '+10%', ago: '9 months ago', txid: 'agent02bb22cc33dd44ee55ff66778899aabbccddeeff001122334455667788', conf: 39400, block: 853018, balance: 310000, fee: 210 }),
+        personaTx({ type: 'send', label: 'GPU cluster run', tags: ['compute'], amount: 84000, fiat: '84.00', historical: '56.30', priceChange: '+14%', ago: '8 months ago', txid: 'agent03cc33dd44ee55ff66778899aabbccddeeff00112233445566778899', conf: 36100, block: 856318, balance: 226000, fee: 320 }),
+        personaTx({ type: 'send', label: 'Routstr inference', tags: ['compute'], amount: 58000, fiat: '58.00', historical: '45.62', priceChange: '-3%', ago: '7 months ago', txid: 'agent04dd44ee55ff66778899aabbccddeeff00112233445566778899aabb', conf: 33200, block: 859218, balance: 168000, fee: 190 }),
+        personaTx({ type: 'receive', label: 'Audit bounty', tags: ['bounty'], amount: 145000, fiat: '145.00', historical: '113.33', priceChange: '-2%', ago: '7 months ago', txid: 'agent05ee55ff66778899aabbccddeeff00112233445566778899aabbccdd', conf: 29800, block: 862618, balance: 313000, fee: 240 }),
+        personaTx({ type: 'receive', label: 'Allowance top-up', tags: ['allowance'], amount: 130000, fiat: '130.00', historical: '82.45', priceChange: '+20%', ago: '6 months ago', txid: 'agent06ff66778899aabbccddeeff00112233445566778899aabbccddeeff', conf: 26400, block: 866018, balance: 443000, fee: 170 }),
+        personaTx({ type: 'send', label: 'Dedicated relay', tags: ['nostr'], amount: 148000, fiat: '148.00', historical: '86.62', priceChange: '+30%', ago: '5 months ago', txid: 'agent0700112233445566778899aabbccddeeff00112233445566778899aa', conf: 23200, block: 869218, balance: 295000, fee: 410 }),
+        personaTx({ type: 'send', label: 'Blossom storage', tags: ['nostr'], amount: 42000, fiat: '42.00', historical: '27.03', priceChange: '+19%', ago: '4 months ago', txid: 'agent08112233445566778899aabbccddeeff00112233445566778899aabb', conf: 19600, block: 872818, balance: 253000, fee: 150 }),
+        personaTx({ type: 'receive', label: 'Grant milestone', tags: ['bounty'], amount: 265000, fiat: '265.00', historical: '170.23', priceChange: '+19%', ago: '4 months ago', txid: 'agent092233445566778899aabbccddeeff00112233445566778899aabbcc', conf: 16400, block: 876018, balance: 518000, fee: 260 }),
+        personaTx({ type: 'send', label: 'Routstr inference', tags: ['compute'], amount: 64000, fiat: '64.00', historical: '50.27', priceChange: '-3%', ago: '3 months ago', txid: 'agent1033445566778899aabbccddeeff00112233445566778899aabbccdd', conf: 13200, block: 879218, balance: 454000, fee: 180 }),
+        personaTx({ type: 'send', label: 'Zap pool refill', tags: ['nostr'], amount: 31000, fiat: '31.00', ago: '2 months ago', txid: 'agent11445566778899aabbccddeeff00112233445566778899aabbccddee', conf: 9800, block: 882618, balance: 423000, fee: 140 }),
+        personaTx({ type: 'receive', label: 'Client retainer', tags: ['revenue'], amount: 185000, fiat: '185.00', ago: '6 weeks ago', txid: 'agent125566778899aabbccddeeff00112233445566778899aabbccddeeff', conf: 6600, block: 885818, balance: 608000, fee: 220 }),
+        personaTx({ type: 'send', label: 'Compute cluster', tags: ['compute'], amount: 92000, fiat: '92.00', ago: '3 weeks ago', txid: 'agent1366778899aabbccddeeff00112233445566778899aabbccddeeff00', conf: 3400, block: 889018, balance: 516000, fee: 290 }),
+        personaTx({ type: 'receive', label: 'Bounty settlement', tags: ['bounty'], amount: 128500, fiat: '128.50', ago: '8 days ago', txid: 'agent14778899aabbccddeeff00112233445566778899aabbccddeeff0011', conf: 1200, block: 891218, balance: 644500, fee: 190 }),
+        personaTx({ type: 'send', label: 'Relay host payout', tags: ['nostr'], amount: 25000, fiat: '25.00', ago: '3 days ago', txid: 'agent158899aabbccddeeff00112233445566778899aabbccddeeff001122', conf: 380, block: 892038, balance: 619500, fee: 282 }),
+        personaTx({ type: 'receive', label: 'Allowance top-up', tags: ['allowance'], amount: 65000, fiat: '65.00', ago: '2 hours ago', txid: 'agent1699aabbccddeeff00112233445566778899aabbccddeeff00112233', conf: 12, block: 892406, balance: 684500, fee: 160 })
       ],
       '0f7c3318': [
         personaTx({ type: 'receive', label: 'Operating reserve', tags: ['treasury'], amount: 12400000, fiat: '12,400.00', ago: '2 months ago', txid: 'agent04dd44ee55ff66778899aabbccddeeff00112233445566778899aabb', conf: 8600, block: 883818, balance: 12400000, fee: 320 })
@@ -915,27 +928,34 @@ function mountPersonaPicker() {
   picker.addEventListener('change', () => applyPersona(picker.value))
 }
 
+const PERSONA_LAYER_ICONS = {
+  Bitcoin: 'bitcoin',
+  Lightning: 'lightning',
+  Ark: 'triangle',
+  eCash: 'eCash',
+  Nostr: 'nostr'
+}
+
+function renderPersonaLayerIcon(layer) {
+  const iconName = PERSONA_LAYER_ICONS[layer] || 'bitcoin'
+  return `<span class="dash-persona-layer-icon" title="${ss.esc(layer)}" aria-label="${ss.esc(layer)}">${ss.icon(iconName, { size: 14 })}</span>`
+}
+
 function renderPersonasPage() {
   const root = document.getElementById('personas-view')
   if (!root) return
   root.innerHTML = `
-    <section class="dash-hero">
-      <p class="dash-eyebrow">SatSigner Studio</p>
-      <h1>Demo personas</h1>
-      <p class="dash-lede">Four fixture sets for the prototype. Each one swaps wallets, labels, and the Nostr identity. Nothing here is a real key.</p>
-    </section>
     <section class="dash-personas" aria-label="Demo personas">
       <div class="dash-persona-grid">
         ${STUDIO_PERSONAS.map((p) => {
-          const built = materializePersona(p)
           const labels = personaLabels(p)
           const btcWallets = p.accounts.map((a) => {
             const kind = a.watchOnly ? 'Watch-only' : a.multisig ? 'Multisig' : 'Spending'
-            return `<li><span class="dash-persona-layer">Bitcoin</span> <strong>${ss.esc(a.name)}</strong> <code>${a.fingerprint}</code> <span>${a.balance.toLocaleString('en-US')} sats · ${kind}</span></li>`
+            return `<li>${renderPersonaLayerIcon('Bitcoin')}<div class="dash-persona-wallet-body"><strong>${ss.esc(a.name)}</strong> <code>${a.fingerprint}</code> <span>${a.balance.toLocaleString('en-US')} sats · ${kind}</span></div></li>`
           })
           const layerWallets = (p.layers || []).map((l) => {
             const amt = typeof l.balance === 'number' ? `${l.balance.toLocaleString('en-US')} sats · ` : ''
-            return `<li><span class="dash-persona-layer">${ss.esc(l.layer)}</span> <strong>${ss.esc(l.name)}</strong> <span>${amt}${ss.esc(l.detail)}</span></li>`
+            return `<li>${renderPersonaLayerIcon(l.layer)}<div class="dash-persona-wallet-body"><strong>${ss.esc(l.name)}</strong> <span>${amt}${ss.esc(l.detail)}</span></div></li>`
           })
           const wallets = btcWallets.concat(layerWallets).join('')
           const shot = personaShot(p)
@@ -981,10 +1001,6 @@ function renderPersonasPage() {
               <h4>Labels</h4>
               <p class="dash-persona-labels">${labels.map((l) => `<span>${ss.esc(l)}</span>`).join('')}</p>
             </div>
-            <div class="dash-persona-block">
-              <h4>Nostr</h4>
-              <p class="dash-persona-nostr"><img src="${ss.esc(shot.src)}" alt="${ss.esc(shot.alt)}"> <span><strong>${ss.esc(built.me.name)}</strong> ${ss.esc(built.me.nip05 || 'no nip-05')}<br>${ss.esc(built.me.about)}<br>${built.notes.length} notes · ${built.zaps.length} zaps · ${built.contacts.length} contacts</span></p>
-            </div>
             <button type="button" data-load-persona="${p.id}">Load in prototype</button>
           </article>`
         }).join('')}
@@ -1002,9 +1018,6 @@ function renderPersonasPage() {
       const frame = card.querySelector('.dash-persona-slider img')
       frame.src = shot.src
       frame.alt = shot.alt
-      const thumb = card.querySelector('.dash-persona-nostr img')
-      thumb.src = shot.src
-      thumb.alt = shot.alt
       card.querySelectorAll('[data-shot]').forEach((dot) => dot.classList.toggle('is-on', +dot.dataset.shot === persona.shot))
       if (activePersonaId === persona.id) {
         noMe.picture = shot.src

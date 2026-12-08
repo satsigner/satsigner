@@ -12,11 +12,11 @@
 .dash-actions .dash-cta { background: var(--ink); color: var(--page); border-color: var(--ink); }
 .dashboard section + section { margin-top: 56px; }
 #personas-view.dashboard { max-width: none; width: 100%; box-sizing: border-box; padding: 28px 0 96px; }
-.dash-persona-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 16px; row-gap: 14px; align-items: start; }
+.dash-persona-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 16px; row-gap: 18px; align-items: start; }
 @media (max-width: 1280px) {
   .dash-persona-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-.dash-persona { display: grid; grid-template-rows: subgrid; grid-row: span 13; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+.dash-persona { display: grid; grid-template-rows: subgrid; grid-row: span 12; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
 .dash-persona-slider { position: relative; width: 100%; aspect-ratio: 1; }
 .dash-persona-slider > img { width: 100%; height: 100%; object-fit: cover; object-position: center 18%; border-radius: 8px; display: block; }
 .dash-persona-nav { position: absolute; top: 50%; display: grid; place-items: center; width: 22px; height: 22px; margin-top: -11px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; opacity: 0.4; }
@@ -32,20 +32,20 @@
 .dash-persona-dot.is-on { background: rgba(255,255,255,0.92); }
 .dash-persona h3 { margin: 0; font-size: 22px; font-weight: 400; }
 .dash-persona h4 { margin: 0 0 6px; font-size: 11px; font-weight: 500; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-muted); }
+.dash-persona-block { margin-bottom: 14px; }
 .dash-persona p { margin: 0; color: var(--ink-soft); font-size: 14px; line-height: 1.5; }
 .dash-persona-role { margin: 0 0 4px; color: var(--ink-muted); font-size: 12px; letter-spacing: 1.4px; text-transform: uppercase; }
 .dash-persona-personality { color: var(--ink); }
 .dash-persona-points { margin: 0; padding: 0 0 0 1.1em; color: var(--ink-soft); font-size: 14px; line-height: 1.5; }
 .dash-persona-points li + li { margin-top: 4px; }
 .dash-persona-wallets { margin: 0; padding: 0; list-style: none; }
-.dash-persona-wallets li { display: grid; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; overflow-wrap: anywhere; }
+.dash-persona-wallets li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; overflow-wrap: anywhere; }
+.dash-persona-wallet-body { display: grid; gap: 2px; min-width: 0; }
 .dash-persona-wallets span { color: var(--ink-muted); }
-.dash-persona-wallets .dash-persona-layer { justify-self: start; padding: 1px 6px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink-soft); font-size: 10px; letter-spacing: 0.8px; text-transform: uppercase; }
+.dash-persona-wallets .dash-persona-layer-icon { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-top: 1px; color: var(--ink-soft); }
 .dash-persona-wallets code { font-size: 12px; }
 .dash-persona-labels { display: flex; flex-wrap: wrap; gap: 6px; }
 .dash-persona-labels span { padding: 2px 8px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink); font-size: 12px; }
-.dash-persona-nostr { display: flex; gap: 12px; align-items: flex-start; }
-.dash-persona-nostr img { width: 40px; height: 40px; object-fit: cover; border-radius: 50%; }
 .dash-persona [data-load-persona] { justify-self: start; align-self: end; height: 32px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--ink); color: var(--page); font: inherit; font-size: 13px; cursor: pointer; }
 @media (max-width: 1024px) {
   .dash-persona-grid { grid-template-columns: 1fr; }
