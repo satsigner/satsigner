@@ -57,10 +57,10 @@ document.head.insertAdjacentHTML(
 
   /* Chat (SSNostrConversationList, SSChatThread, SSNostrMessage, Agent Mode) */
   #view-kit[data-screen="nostr-chat-peer"] .stack-header { height: auto; min-height: 48px; padding-top: 6px; padding-bottom: 6px; }
-  #view-kit[data-screen="nostr-chat-peer"] #kit-title { display: flex; flex-direction: column; align-items: center; gap: 1px; line-height: 1.25; text-transform: none; letter-spacing: 0; }
+  #view-kit[data-screen="nostr-chat-peer"] #kit-title { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; line-height: 1.25; text-transform: none; letter-spacing: 0; }
   .no-hdr-peer { font-size: var(--sizes-text-font-size-sm); letter-spacing: 1px; text-transform: uppercase; color: var(--white); }
-  .no-hdr-session { font-size: var(--sizes-text-font-size-xs); color: var(--gray-300); max-width: 240px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .no-hdr-agent { display: inline-flex; align-items: center; justify-content: center; gap: 5px; max-width: 260px; padding: 2px 4px; border: 0; background: none; color: var(--gray-300); font: inherit; font-size: var(--sizes-text-font-size-xxs); line-height: 1.3; text-align: center; cursor: pointer; }
+  .no-hdr-session { font-size: var(--sizes-text-font-size-xs); color: var(--gray-300); max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .no-hdr-agent { display: inline-flex; align-items: center; justify-content: center; gap: 5px; max-width: 100%; padding: 2px 4px; border: 0; background: none; color: var(--gray-300); font: inherit; font-size: var(--sizes-text-font-size-xxs); line-height: 1.3; text-align: center; cursor: pointer; }
   .no-hdr-agent:active { opacity: 0.6; }
   .no-hdr-agent.is-stale { opacity: 0.5; }
   .no-hdr-agent.is-warning { color: var(--warning); }
@@ -144,6 +144,8 @@ document.head.insertAdjacentHTML(
   .no-pay-amt-num { font-size: 24px; font-weight: 300; letter-spacing: 0.5px; color: var(--white); }
   .no-pay-btns { display: flex; gap: 8px; }
   .no-pay-btns > * { flex: 1; min-width: 0; }
+  .no-pay-btns .ss-copy { display: flex; }
+  .no-pay-btns .ss-copy > .ss-button { width: 100%; }
   .no-pay-btns .ss-button { height: 42px; }
   .no-sign-item { display: flex; flex-direction: column; gap: 3px; padding-top: 6px; border-top: 1px solid var(--gray-800); }
   .no-sign-raw { padding: 8px; border-radius: 4px; background: var(--gray-950); font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10px; color: var(--gray-200); word-break: break-all; white-space: pre-wrap; }
@@ -159,16 +161,16 @@ document.head.insertAdjacentHTML(
   .no-react-chip.is-own { border-color: var(--gray-300); }
 
   /* SSChatComposer */
-  .no-composer-wrap { display: flex; flex-direction: column; gap: 6px; padding: 6px 0 14px; }
+  .no-composer-wrap { display: flex; flex-direction: column; gap: 6px; padding: 8px 0 24px; }
   .no-reply-bar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-left: 2px solid var(--gray-500); border-radius: 4px; background: var(--gray-900); }
   .no-reply-bar-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
   .no-reply-bar-text .ss-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .no-composer { display: flex; align-items: flex-end; gap: 8px; }
   .no-add-btn { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 52px; border: 1px solid var(--gray-700); border-radius: 8px; background: var(--gray-900); color: var(--white); cursor: pointer; }
   .no-add-btn:active { opacity: 0.6; }
-  .no-composer textarea { flex: 1; min-width: 0; min-height: 52px; max-height: 112px; box-sizing: border-box; padding: 10px; border: 0; border-radius: 8px; background: var(--gray-900); color: var(--white); font: inherit; font-size: var(--sizes-text-font-size-sm); resize: none; outline: none; }
+  .no-composer textarea { flex: 1; min-width: 0; height: 52px; min-height: 52px; max-height: 112px; box-sizing: border-box; padding: 10px; border: 0; border-radius: 8px; background: var(--gray-900); color: var(--white); font: inherit; font-size: var(--sizes-text-font-size-sm); resize: none; outline: none; }
   .no-composer textarea::placeholder { color: var(--gray-500); }
-  .no-composer .ss-button { width: 22%; min-width: 68px; height: 52px; padding: 0 8px; }
+  .no-composer .ss-button { flex: none; width: auto; min-width: 76px; height: 52px; padding: 0 14px; }
 
   /* SSChatRequestSheet + SSChatSessionStateSheet + SSMessageActionsModal */
   .no-sheet-scroll { max-height: 62vh; overflow-y: auto; width: 100%; }
@@ -639,6 +641,7 @@ const noState = {
   chatReplyTo: null,
   chatMessageId: null,
   chatThreads: noBuildAgentThreads(noMe, noContacts),
+  chatMeta: {},
   feedTab: 'notes',
   importTab: 0,
   chats: {
@@ -900,12 +903,16 @@ registerScreen('nostr-chat', {
               .map(({ peer, last }) => {
                 const p = noByNpub(peer)
                 const unread = noState.unread[peer] || 0
-                return `<button type="button" class="no-convo" data-peer="${peer}">${noAvatar(p, 44)}<span class="no-convo-text">${ss.text({ weight: 'medium', as: 'span' }, ss.esc(p.name))}${ss.text(
+                const meta = noPeerChatMeta(peer)
+                const sessionTitle = meta && meta.sessionTitle ? meta.sessionTitle : ''
+                return `<div class="no-peer-card"><button type="button" class="no-peer-head" data-peer="${peer}">${noAvatar(p, 44)}<span class="no-peer-content"><span class="ss-text s-sm w-medium">${ss.esc(noMask(p.name))}${
+                  p.isAgent ? '<span class="no-agent-pill">Agent</span>' : ''
+                }</span>${ss.text({ size: 'xs', color: 'muted', as: 'span' }, noMask(noShort(p.npub)))}${
+                  sessionTitle ? ss.text({ size: 'xs', as: 'span' }, ss.esc(noMask(sessionTitle))) : ''
+                }${ss.text({ size: 'sm', color: 'muted', as: 'span' }, ss.esc(noMask(last.text)))}</span><span class="no-peer-meta">${ss.text(
                   { size: 'xs', color: 'muted', as: 'span' },
-                  noShort(p.npub)
-                )}${ss.text({ color: 'muted', as: 'span' }, ss.esc(last.text))}</span><span class="no-convo-meta">${ss.text({ size: 'xs', color: 'muted', as: 'span' }, noAgo(last.at))}${
-                  unread ? `<span class="no-unread">${unread}</span>` : ''
-                }</span></button>`
+                  noAgo(last.at)
+                )}${unread ? `<span class="no-unread">${unread}</span>` : ''}</span></button></div>`
               })
               .join('')}</div>`
           : `<div class="no-empty">${ss.text({ color: 'muted', as: 'span' }, nt('chat.noConversations'))}</div>`,
@@ -929,18 +936,266 @@ registerScreen('nostr-chat', {
     })
 })
 
-// --- chat/[peer].tsx (SSChatThread) ------------------------------------------------
+// --- chat/[peer].tsx (SSChatThread, SSChatSessionState, SSChatAgentReply) ----------
 
-function noMessage(m) {
+const noPrivacyOn = () => typeof privacyMode !== 'undefined' && Boolean(privacyMode)
+const noMask = (v) => (noPrivacyOn() ? ss.PRIVACY_MASK : v)
+
+function noTrimDecimal(value) {
+  const rounded = value < 10 ? Math.round(value * 10) / 10 : Math.round(value)
+  return String(rounded)
+}
+
+function noFormatAgentTokens(count) {
+  if (count < 1000) return String(count)
+  if (count < 1e6) return `${noTrimDecimal(count / 1000)}k`
+  return `${noTrimDecimal(count / 1e6)}M`
+}
+
+function noFormatAgentPercent(ratio) {
+  return `${Math.round(ratio * 1000) / 10}%`
+}
+
+function noFormatShortSats(amount, lowerBound = false) {
+  if (noPrivacyOn()) return ss.PRIVACY_MASK
+  const round = lowerBound ? Math.floor : Math.round
+  const sats = Math.max(0, round(amount))
+  const plus = lowerBound ? '+' : ''
+  const unit = t('bitcoin.sats')
+  if (sats < 1000) return `${sats}${plus} ${unit}`
+  if (sats < 10000) {
+    const scaled = round(sats / 100) / 10
+    return `${Number.isInteger(scaled) ? scaled : scaled.toFixed(1)}k${plus} ${unit}`
+  }
+  const thousands = round(sats / 1000)
+  if (thousands < 1000) return `${thousands}k${plus} ${unit}`
+  const m = round(sats / 1e5) / 10
+  return `${Number.isInteger(m) ? m : m.toFixed(1)}m${plus} ${unit}`
+}
+
+function noFormatAgentTokenUsage(tokens) {
+  if (!tokens) return ''
+  return [
+    ['↑', tokens.input],
+    ['↓', tokens.output],
+    ['R', tokens.cacheRead],
+    ['W', tokens.cacheWrite]
+  ]
+    .filter(([, count]) => count !== undefined)
+    .map(([prefix, count]) => `${prefix}${noFormatAgentTokens(count)}`)
+    .join(' ')
+}
+
+function noAgentReplyLabel(agent) {
+  if (!agent) return ''
+  const { agentModel, agentCost } = agent
+  return [
+    agentModel?.id,
+    agentModel?.thinkingLevel,
+    agentCost ? noFormatShortSats(agentCost.amount, agentCost.partial) : ''
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+function noPeerChatMeta(peer) {
+  if (noState.chatMeta && noState.chatMeta[peer]) return noState.chatMeta[peer]
+  const tMatch = (noState.chatThreads || []).find((th) => th.peer === peer && (th.title || th.agentState))
+  if (tMatch) return { sessionTitle: tMatch.title || '', agentState: tMatch.agentState || null }
+  return null
+}
+
+function noSessionStateSummary(state) {
+  if (!state) return null
+  const ratio = state.context && state.context.tokens !== undefined && state.context.window ? state.context.tokens / state.context.window : undefined
+  const contextShare =
+    ratio !== undefined
+      ? nt('chat.agent.contextShare', { percent: noFormatAgentPercent(ratio), window: noFormatAgentTokens(state.context.window) })
+      : ''
+  const balance =
+    state.balance && (state.balance.wallet !== undefined || state.balance.apiKeys !== undefined)
+      ? (state.balance.wallet || 0) + (state.balance.apiKeys || 0)
+      : undefined
+  const line = [
+    state.model?.id,
+    state.thinkingLevel,
+    contextShare,
+    state.spent ? nt('chat.agent.spentShort', { amount: noFormatShortSats(state.spent.amount, state.spent.partial) }) : '',
+    balance !== undefined ? nt('chat.agent.balanceShort', { amount: noFormatShortSats(balance) }) : ''
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  const tone = ratio === undefined || ratio < 0.7 ? 'normal' : ratio < 0.9 ? 'warning' : 'error'
+  const updated = state.updatedAt ? noAgo(state.updatedAt) + ' ago' : ''
+  return {
+    busy: state.busy === true,
+    tone,
+    line: line || nt('chat.agent.title'),
+    lowBalance: state.balance?.low === true,
+    stale: Boolean(state.updatedAt && noNow - state.updatedAt > 36e5),
+    sharedModel: Boolean(state.sharedModel),
+    updated
+  }
+}
+
+function noSessionStateRows(state) {
+  if (!state) return []
+  const rows = []
+  const add = (key, value) => {
+    if (value) rows.push({ key, label: nt('chat.agent.rows.' + key), value })
+  }
+  if (state.model) add('model', `${state.model.name || state.model.id} (${state.model.provider})`)
+  add('thinking', state.thinkingLevel)
+  if (state.context && state.context.tokens !== undefined) {
+    const used = noFormatAgentTokens(state.context.tokens)
+    const ratio = state.context.window ? state.context.tokens / state.context.window : undefined
+    const share = ratio !== undefined ? nt('chat.agent.contextShare', { percent: noFormatAgentPercent(ratio), window: noFormatAgentTokens(state.context.window) }) : ''
+    let val = share ? `${used} (${share})` : used
+    if (state.context.autoCompact) val += ' · ' + nt('chat.agent.autoCompact')
+    add('context', val)
+  }
+  add('tokens', noFormatAgentTokenUsage(state.tokens))
+  if (state.cacheHitRate !== undefined) add('cacheHit', noFormatAgentPercent(state.cacheHitRate))
+  if (state.spent) {
+    const amt = noPrivacyOn() ? ss.PRIVACY_MASK : `${state.spent.partial ? '≥ ' : ''}${Math.round(state.spent.amount).toLocaleString('en-US')} ${t('bitcoin.sats')}`
+    add('spent', amt)
+  }
+  if (state.balance && (state.balance.wallet !== undefined || state.balance.apiKeys !== undefined)) {
+    const total = (state.balance.wallet || 0) + (state.balance.apiKeys || 0)
+    add('balance', noPrivacyOn() ? ss.PRIVACY_MASK : `${Math.round(total).toLocaleString('en-US')} ${t('bitcoin.sats')}`)
+  }
+  if (state.busy !== undefined) add('status', state.busy ? nt('chat.agent.working') : nt('chat.agent.idle'))
+  if (state.updatedAt) add('updated', noAgo(state.updatedAt) + ' ago')
+  return rows
+}
+
+function noSessionHeaderHtml(peer) {
+  const peerName = noMask(noByNpub(peer).name)
+  const meta = noPeerChatMeta(peer)
+  const sessionTitle = meta && meta.sessionTitle ? noMask(meta.sessionTitle) : ''
+  const summary = meta && meta.agentState ? noSessionStateSummary(meta.agentState) : null
+  const cls = summary
+    ? ['no-hdr-agent', summary.stale ? 'is-stale' : '', summary.tone === 'warning' ? 'is-warning' : summary.tone === 'error' ? 'is-error' : '']
+        .filter(Boolean)
+        .join(' ')
+    : ''
+  return (
+    `<span class="no-hdr-peer">${ss.esc(peerName)}</span>` +
+    (sessionTitle ? `<span class="no-hdr-session">${ss.esc(sessionTitle)}</span>` : '') +
+    (summary
+      ? `<button type="button" class="${cls}" id="no-agent-state-btn" aria-label="${ss.esc(nt('chat.agent.open'))}">${
+          summary.busy ? '<span class="no-hdr-spin" aria-hidden="true"></span>' : ''
+        }<span>${ss.esc(summary.line)}</span></button>`
+      : '')
+  )
+}
+
+function noShortInvoice(str) {
+  if (!str || str.length <= 28) return str || ''
+  return str.slice(0, 14) + '…' + str.slice(-14)
+}
+
+function noPaymentRequestCard(m, idx) {
+  const req = m.paymentRequest
+  if (!req) return ''
+  const isLn = req.kind === 'lightning'
+  const title = isLn ? nt('chat.invoice.title') : nt('chat.payment.bitcoinRequest')
+  const badge = isLn ? ss.icon('lightning', { size: 14 }) : '<span class="no-btc-badge">₿</span>'
+  const netBadge = req.network && req.network !== 'bitcoin' ? `<span class="no-net-badge">${ss.esc(req.network)}</span>` : ''
+  const amtText = noPrivacyOn()
+    ? ss.PRIVACY_MASK
+    : req.amountSats > 0
+      ? `${req.amountSats.toLocaleString('en-US')}`
+      : nt('chat.invoice.anyAmount')
+  const copyValue = req.invoice || req.address || ''
+  const preview = noShortInvoice(copyValue)
+  const statusNote = req.paid
+    ? ss.text({ size: 'xs', style: 'color:var(--main-green)' }, 'Paid')
+    : req.expiresInMinutes
+      ? ss.text({ size: 'xxs', color: 'muted' }, nt('chat.payment.expires', { relative: `in ${req.expiresInMinutes}m` }))
+      : ''
+  return `<div class="no-pay-card">
+    <div class="no-pay-head">
+      <div class="no-pay-title">${badge}${ss.text({ size: 'xs', color: 'muted', uppercase: true, as: 'span' }, ss.esc(title))}</div>
+      ${netBadge}
+    </div>
+    <div class="no-pay-amt"><span class="no-pay-amt-num">${ss.esc(amtText)}</span>${req.amountSats > 0 && !noPrivacyOn() ? ss.text({ size: 'xs', color: 'muted', as: 'span' }, t('bitcoin.sats')) : ''}</div>
+    ${req.description || req.label ? ss.text({ size: 'xs' }, ss.esc(noMask(req.description || req.label))) : ''}
+    ${preview ? ss.text({ size: 'xxs', color: 'muted', type: 'mono' }, ss.esc(noMask(preview))) : ''}
+    ${statusNote}
+    <div class="no-pay-btns">
+      ${ss.button({
+        label: req.paid ? 'Paid' : nt('chat.invoice.pay'),
+        variant: req.paid ? 'outline' : 'secondary',
+        disabled: Boolean(req.paid),
+        data: { 'pay-msg': String(idx) }
+      })}
+      ${ss.clipboardCopy({ text: copyValue }, ss.button({ label: t('common.copy'), variant: 'outline' }))}
+    </div>
+  </div>`
+}
+
+function noSignRequestCard(m, idx) {
+  const sr = m.signRequests
+  if (!sr || !sr.items || !sr.items.length) return ''
+  const count = sr.items.length
+  const title = count === 1 ? noT('nip46.chat.title.one') : noT('nip46.chat.title.other', { count })
+  const stateMap = {
+    pending: noT('nip46.chat.statePending'),
+    answered: noT('nip46.chat.signed'),
+    rejected: noT('nip46.chat.rejected'),
+    expired: noT('nip46.chat.stateExpired')
+  }
+  const stateText = stateMap[sr.state] || noT('nip46.chat.statePending')
+  const stateColor = sr.state === 'answered' ? 'color:var(--main-green)' : sr.state === 'rejected' ? 'color:var(--error)' : ''
+  const itemsHtml = sr.items
+    .map((item, itemIdx) => {
+      const key = `${idx}:${itemIdx}`
+      const open = Boolean(noState.chatExpandedSign && noState.chatExpandedSign[key])
+      const lines = (item.lines || [])
+        .map((l) => ss.text({ size: 'xs', color: 'muted' }, ss.esc(`${l.label}: ${noMask(l.value)}`)))
+        .join('')
+      const raw = open
+        ? `<div class="no-sign-raw">${ss.esc(item.method)}\n${(item.params || []).map((p) => ss.esc(p)).join('\n')}</div>`
+        : ''
+      return `<div class="no-sign-item">
+        ${ss.text({ size: 'sm', weight: 'medium' }, ss.esc(item.title))}
+        ${lines}
+        <button type="button" class="no-sign-toggle" data-sign-toggle="${key}">${ss.esc(open ? noT('nip46.chat.hideDetails') : noT('nip46.chat.showDetails'))}</button>
+        ${raw}
+      </div>`
+    })
+    .join('')
+  const approveLabel = count === 1 ? noT('nip46.chat.approve.one') : noT('nip46.chat.approve.other', { count })
+  const actionsHtml =
+    sr.state === 'pending'
+      ? `<div class="no-pay-btns">
+          ${ss.button({ label: approveLabel, variant: 'secondary', data: { 'sign-approve': String(idx) } })}
+          ${ss.button({ label: noT('nip46.approval.reject'), variant: 'outline', data: { 'sign-reject': String(idx) } })}
+        </div>`
+      : ''
+  return `<div class="no-sign-card${sr.highRisk ? ' is-high-risk' : ''}">
+    <div class="no-pay-head">
+      ${ss.text({ size: 'xs', color: 'muted', uppercase: true, as: 'span' }, ss.esc(title))}
+      ${ss.text({ size: 'xxs', color: 'muted', as: 'span', style: stateColor }, ss.esc(stateText))}
+    </div>
+    ${ss.text({ size: 'xs', color: 'muted' }, ss.esc(noT('nip46.chat.signer', { name: noMask(noTitle()) })))}
+    ${itemsHtml}
+    ${actionsHtml}
+  </div>`
+}
+
+function noMessage(m, idx) {
   const author = noByNpub(m.from)
   const own = m.from === noMe.npub
+  const agentLabel = !own && m.agent ? noAgentReplyLabel(m.agent) : ''
   return `<div class="no-msg${own ? ' is-own' : ''}"><button type="button" class="no-msg-author no-link" style="text-decoration:none" data-author="${m.from}">${noAvatar(author, 24)}${ss.text(
     { weight: 'medium', as: 'span' },
-    ss.esc(own ? noTitle() : author.name)
-  )}${ss.text({ size: 'xxs', color: 'muted', type: 'mono', as: 'span' }, noShort(author.npub, 'xs'))}</button><div class="no-msg-body">${ss.text({ style: 'white-space:pre-wrap' }, ss.esc(m.text))}${ss.text(
+    ss.esc(noMask(own ? noTitle() : author.name))
+  )}${ss.text({ size: 'xxs', color: 'muted', type: 'mono', as: 'span' }, noMask(noShort(author.npub, 'xs')))}</button><div class="no-msg-body">${ss.text({ style: 'white-space:pre-wrap' }, ss.esc(noMask(m.text)))}${noSignRequestCard(m, idx)}${noPaymentRequestCard(m, idx)}${ss.text(
     { size: 'xxs', color: 'muted' },
     noDate(m.at) + (m.failed ? ' · ' + nt('chat.status.failed') : '')
-  )}</div></div>`
+  )}${agentLabel ? `<div class="no-agent-reply">${ss.esc(agentLabel)}</div>` : ''}</div></div>`
 }
 
 registerScreen('nostr-chat-peer', {
@@ -952,14 +1207,72 @@ registerScreen('nostr-chat-peer', {
     noState.unread[noState.peer] = 0
     const msgs = noState.chats[noState.peer] || []
     return `<div class="no-thread"><div class="no-messages" id="no-messages">${
-      msgs.length ? msgs.map(noMessage).join('') : `<div class="no-empty">${ss.text({ color: 'muted', as: 'span' }, nt('chat.noMessages'))}</div>`
-    }</div><div class="no-composer"><textarea id="no-chat-input" maxlength="500" placeholder="${ss.esc(nt('chat.messagePlaceholder'))}"></textarea>${ss.button({
+      msgs.length ? msgs.map((m, idx) => noMessage(m, idx)).join('') : `<div class="no-empty">${ss.text({ color: 'muted', as: 'span' }, nt('chat.noMessages'))}</div>`
+    }</div><div class="no-composer-wrap"><div class="no-composer"><button type="button" class="no-add-btn" id="no-chat-add" aria-label="${ss.esc(nt('chat.request.openMenu'))}">${ss.icon('plus', { size: 16 })}</button><textarea id="no-chat-input" maxlength="500" placeholder="${ss.esc(nt('chat.messagePlaceholder'))}"></textarea>${ss.button({
       label: nt('chat.send'),
       id: 'no-chat-send',
       disabled: true
-    })}</div></div>`
+    })}</div></div></div>`
+  },
+  overlays: () => {
+    const meta = noPeerChatMeta(noState.peer)
+    let html = ''
+    if (meta && meta.agentState) {
+      const summary = noSessionStateSummary(meta.agentState)
+      const rows = noSessionStateRows(meta.agentState)
+      html += ss.modal(
+        { id: 'no-agent-state-modal', title: nt('chat.agent.title'), label: t('common.close') },
+        `<div class="no-sheet-scroll">${ss.vstack(
+          { gap: 'sm', widthFull: true },
+          `<div>${rows
+            .map(
+              (r) =>
+                `<div class="no-detail-row">${ss.text({ size: 'xs', color: 'muted', as: 'span' }, ss.esc(r.label))}${ss.text(
+                  { size: 'xs', as: 'span' },
+                  ss.esc(r.value)
+                )}</div>`
+            )
+            .join('')}</div>`,
+          summary.stale ? ss.text({ size: 'xs', color: 'muted' }, ss.esc(nt('chat.agent.stale', { updated: summary.updated }))) : '',
+          summary.sharedModel ? ss.text({ size: 'xs', color: 'muted' }, ss.esc(nt('chat.agent.sharedModel'))) : '',
+          summary.lowBalance ? ss.text({ size: 'xs', className: 'no-warn-text' }, ss.esc(nt('chat.agent.lowBalance'))) : '',
+          ss.text({ size: 'xs', color: 'muted' }, ss.esc(nt('chat.agent.reportedByAgent')))
+        )}</div>`
+      )
+    }
+    const optRow = (type, label, subtitle) =>
+      `<button type="button" class="no-opt-row" data-req-type="${type}">${ss.text({ weight: 'medium', as: 'span' }, ss.esc(label))}${
+        subtitle ? ss.text({ size: 'xs', color: 'muted', as: 'span' }, ss.esc(subtitle)) : ''
+      }</button>`
+    html += ss.bottomSheet(
+      { id: 'no-chat-request-sheet', title: nt('chat.request.title'), height: '65%' },
+      `<div class="no-sheet-scroll">${ss.vstack(
+        { gap: 'md', widthFull: true },
+        ss.vstack(
+          { gap: 'xs', widthFull: true },
+          ss.text({ size: 'xs', color: 'muted', uppercase: true }, ss.esc(nt('chat.request.sectionPayments'))),
+          optRow('lightning', nt('chat.request.lightning'), 'Request a Lightning invoice payment'),
+          optRow('bitcoin', nt('chat.request.bitcoin'), 'Share an on-chain payment request'),
+          optRow('ark', nt('chat.request.ark'), 'Request an Ark VTXO payment'),
+          optRow('ecash', nt('chat.request.ecash'), 'Request Cashu ecash tokens')
+        ),
+        ss.vstack(
+          { gap: 'xs', widthFull: true },
+          ss.text({ size: 'xs', color: 'muted', uppercase: true }, ss.esc(nt('chat.request.sectionSigning'))),
+          optRow('psbt', nt('chat.request.psbt'), nt('chat.request.psbtSubtitle')),
+          optRow('nostr-sign', nt('chat.request.nostrSignature'), nt('chat.request.nostrSignatureSubtitle'))
+        )
+      )}</div>`
+    )
+    return html
   },
   bind: (body) => {
+    const titleEl = document.getElementById('kit-title')
+    if (titleEl) {
+      titleEl.innerHTML = noSessionHeaderHtml(noState.peer)
+      const stateBtn = titleEl.querySelector('#no-agent-state-btn')
+      if (stateBtn) stateBtn.onclick = () => ss.open('no-agent-state-modal')
+    }
     const list = body.querySelector('#no-messages')
     list.scrollTop = list.scrollHeight
     const input = body.querySelector('#no-chat-input')
@@ -971,6 +1284,111 @@ registerScreen('nostr-chat-peer', {
         noState.contact = author.dataset.author
         go('nostr-contact')
       }
+      if (e.target.closest('#no-chat-add')) {
+        return ss.open('no-chat-request-sheet')
+      }
+      const reqBtn = e.target.closest('[data-req-type]')
+      if (reqBtn) {
+        const type = reqBtn.dataset.reqType
+        const peer = noState.peer
+        const listArr = (noState.chats[peer] = noState.chats[peer] || [])
+        if (type === 'lightning' || type === 'ark' || type === 'ecash') {
+          listArr.push({
+            from: noMe.npub,
+            text: `Sent a ${type} payment request.`,
+            at: Date.now(),
+            paymentRequest: {
+              kind: 'lightning',
+              amountSats: 21000,
+              description: type === 'lightning' ? 'Lightning payment request' : `${type.toUpperCase()} payment request`,
+              invoice: 'lnbc210u1pj9demo0studio0request0satsigner0nip170q8w4e6r8t0y2u4i6o8p0a2s4d6f8g0h2j4k6l8',
+              network: 'bitcoin',
+              expiresInMinutes: 60
+            }
+          })
+        } else if (type === 'bitcoin') {
+          listArr.push({
+            from: noMe.npub,
+            text: 'Sent a Bitcoin payment request.',
+            at: Date.now(),
+            paymentRequest: {
+              kind: 'bitcoin',
+              amountSats: 100000,
+              label: 'Settlement address',
+              address: 'bc1q9v8x2m4k7p5r3t6w8y0z2a4c6e8g0j2l4n6q8s',
+              network: 'bitcoin'
+            }
+          })
+        } else if (type === 'nostr-sign') {
+          listArr.push({
+            from: noMe.npub,
+            text: 'Sent a Nostr signature request.',
+            at: Date.now(),
+            signRequests: {
+              label: 'Sign Nostr event',
+              highRisk: false,
+              state: 'pending',
+              items: [
+                {
+                  id: 'sr-custom-' + Date.now(),
+                  method: 'sign_event',
+                  title: 'Public note (kind 1)',
+                  lines: [{ label: 'Content', value: 'Signed from SatSigner Studio chat.' }],
+                  params: ['{"kind":1,"tags":[],"content":"Signed from SatSigner Studio chat."}']
+                }
+              ]
+            }
+          })
+        } else {
+          listArr.push({
+            from: noMe.npub,
+            text: 'Shared draft PSBT (1 input, 2 outputs, 2 sat/vB).',
+            at: Date.now()
+          })
+        }
+        return openKitScreen('nostr-chat-peer')
+      }
+      const payBtn = e.target.closest('[data-pay-msg]')
+      if (payBtn && !payBtn.disabled) {
+        const msg = (noState.chats[noState.peer] || [])[+payBtn.dataset.payMsg]
+        if (msg && msg.paymentRequest && !msg.paymentRequest.paid) {
+          msg.paymentRequest.paid = true
+          const meta = noPeerChatMeta(noState.peer)
+          if (meta && meta.agentState && meta.agentState.balance && msg.paymentRequest.amountSats) {
+            meta.agentState.balance = {
+              ...meta.agentState.balance,
+              apiKeys: (meta.agentState.balance.apiKeys || 0) + msg.paymentRequest.amountSats
+            }
+          }
+          ss.toast(`⚡ Paid ${(msg.paymentRequest.amountSats || 0).toLocaleString('en-US')} sats (demo)`, document.getElementById('view-kit'))
+          return openKitScreen('nostr-chat-peer')
+        }
+      }
+      const signToggle = e.target.closest('[data-sign-toggle]')
+      if (signToggle) {
+        noState.chatExpandedSign = noState.chatExpandedSign || {}
+        const k = signToggle.dataset.signToggle
+        noState.chatExpandedSign[k] = !noState.chatExpandedSign[k]
+        return openKitScreen('nostr-chat-peer')
+      }
+      const signApprove = e.target.closest('[data-sign-approve]')
+      if (signApprove) {
+        const msg = (noState.chats[noState.peer] || [])[+signApprove.dataset.signApprove]
+        if (msg && msg.signRequests) {
+          msg.signRequests.state = 'answered'
+          ss.toast(noT('nip46.chat.signed'), document.getElementById('view-kit'))
+          return openKitScreen('nostr-chat-peer')
+        }
+      }
+      const signReject = e.target.closest('[data-sign-reject]')
+      if (signReject) {
+        const msg = (noState.chats[noState.peer] || [])[+signReject.dataset.signReject]
+        if (msg && msg.signRequests) {
+          msg.signRequests.state = 'rejected'
+          ss.toast(noT('nip46.chat.rejected'), document.getElementById('view-kit'))
+          return openKitScreen('nostr-chat-peer')
+        }
+      }
       if (e.target.closest('#no-chat-send') && input.value.trim()) {
         const peer = noState.peer
         ;(noState.chats[peer] = noState.chats[peer] || []).push({ from: noMe.npub, text: input.value.trim(), at: Date.now() })
@@ -979,7 +1397,18 @@ registerScreen('nostr-chat-peer', {
         const generation = noPersonaGeneration()
         setTimeout(() => {
           if (generation !== noPersonaGeneration() || !noState.chats[peer]) return
-          noState.chats[peer].push({ from: peer, text: 'Got it (demo reply).', at: Date.now() })
+          const meta = noPeerChatMeta(peer)
+          const agent =
+            meta && meta.agentState && meta.agentState.model
+              ? {
+                  agentModel: { ...meta.agentState.model, thinkingLevel: meta.agentState.thinkingLevel || 'medium' },
+                  agentCost: { amount: 12, partial: false, requests: 1, durationMs: 1400 }
+                }
+              : undefined
+          if (meta && meta.agentState && meta.agentState.spent) {
+            meta.agentState.spent = { ...meta.agentState.spent, amount: meta.agentState.spent.amount + 12 }
+          }
+          noState.chats[peer].push({ from: peer, text: 'Got it (demo reply).', at: Date.now(), ...(agent ? { agent } : {}) })
           if (kitCurrent === 'nostr-chat-peer' && noState.peer === peer) openKitScreen('nostr-chat-peer')
         }, 1400)
       }
