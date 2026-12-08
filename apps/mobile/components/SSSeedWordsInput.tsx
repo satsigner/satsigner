@@ -29,6 +29,23 @@ import {
 import type { DetectedContent } from '@/utils/contentDetector'
 import { estimatePassphraseStrength } from '@/utils/passphraseStrength'
 
+async function deriveElectrumFingerprint(
+  mnemonic: string,
+  passphrase: string
+): Promise<string | null> {
+  try {
+    const seed = await mnemonicToSeedElectrum(mnemonic, passphrase)
+    const seedBytes = new Uint8Array(seed)
+    try {
+      return getFingerprintFromSeed(seedBytes)
+    } finally {
+      seedBytes.fill(0)
+    }
+  } catch {
+    return null
+  }
+}
+
 type SeedWordInfo = {
   value: string
   valid: boolean
@@ -227,31 +244,23 @@ export default function SSSeedWordsInput({
 
       setElectrumSeedType(null)
       setIsDerivingSeed(true)
-      try {
-        const seed = await mnemonicToSeedElectrum(mnemonic, activePassphrase)
-        const seedBytes = new Uint8Array(seed)
-        try {
-          if (evaluation !== mnemonicEvaluationRef.current) {
-            return
-          }
-          const fingerprintResult = getFingerprintFromSeed(seedBytes)
-          setElectrumSeedType(electrumType)
-          setFingerprint(fingerprintResult)
-          onMnemonicValid?.(mnemonic, fingerprintResult, activePassphrase)
-        } finally {
-          seedBytes.fill(0)
-        }
-      } catch {
-        if (evaluation === mnemonicEvaluationRef.current) {
-          setElectrumSeedType(null)
-          setFingerprint('')
-          onMnemonicInvalid?.()
-        }
-      } finally {
-        if (evaluation === mnemonicEvaluationRef.current) {
-          setIsDerivingSeed(false)
-        }
+      const fingerprintResult = await deriveElectrumFingerprint(
+        mnemonic,
+        activePassphrase
+      )
+      if (evaluation !== mnemonicEvaluationRef.current) {
+        return
       }
+      if (fingerprintResult) {
+        setElectrumSeedType(electrumType)
+        setFingerprint(fingerprintResult)
+        onMnemonicValid?.(mnemonic, fingerprintResult, activePassphrase)
+      } else {
+        setElectrumSeedType(null)
+        setFingerprint('')
+        onMnemonicInvalid?.()
+      }
+      setIsDerivingSeed(false)
     },
     [wordCount, wordListName, onMnemonicValid, onMnemonicInvalid]
   )
