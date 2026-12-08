@@ -434,7 +434,7 @@ function encodeOutputDescriptorV3(value: CborValue) {
   }
   const keys = asArray(mapGet(map, 2))
   if (!keys || keys.length === 0) {
-    return source
+    return source.includes('@') ? null : source
   }
   const matches = [...source.matchAll(/@(\d+)/g)]
   const replacements = new Map<string, string>()

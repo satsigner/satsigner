@@ -99,6 +99,26 @@ describe('crypto-output descriptors', () => {
     expect(decodeCryptoOutputCbor(Buffer.from(missingKeyHex, 'hex'))).toBeNull()
   })
 
+  it('rejects output-descriptor v3 with unresolved placeholders when keys are empty or omitted', () => {
+    // TAG_OUTPUT_DESCRIPTOR_V3 (0x9d74) -> { 1: "pk(@0)", 2: [] }
+    const emptyKeysHex = 'd99d74a20166706b284030290280'
+    expect(decodeCryptoOutputCbor(Buffer.from(emptyKeysHex, 'hex'))).toBeNull()
+
+    // TAG_OUTPUT_DESCRIPTOR_V3 (0x9d74) -> { 1: "pk(@0)" } (field 2 omitted)
+    const omittedKeysHex = 'd99d74a10166706b28403029'
+    expect(
+      decodeCryptoOutputCbor(Buffer.from(omittedKeysHex, 'hex'))
+    ).toBeNull()
+  })
+
+  it('preserves literal output-descriptor v3 without placeholders when keys are omitted', () => {
+    // TAG_OUTPUT_DESCRIPTOR_V3 (0x9d74) -> { 1: "raw(51)" }
+    const literalHex = `d99d74a10167${Buffer.from('raw(51)', 'utf8').toString('hex')}`
+    expect(decodeCryptoOutputCbor(Buffer.from(literalHex, 'hex'))).toBe(
+      'raw(51)'
+    )
+  })
+
   it('rejects private EC keys inside TAG_TAPROOT instead of emitting raw private hex', () => {
     // TAG_TAPROOT (0x0199) -> TAG_ECKEY (0x0132) -> { 2: true, 3: 32-byte private key }
     const privKeyHex = '11'.repeat(32)

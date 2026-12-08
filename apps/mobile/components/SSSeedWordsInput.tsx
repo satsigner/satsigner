@@ -35,11 +35,10 @@ async function deriveElectrumFingerprint(
 ): Promise<string | null> {
   try {
     const seed = await mnemonicToSeedElectrum(mnemonic, passphrase)
-    const seedBytes = new Uint8Array(seed)
     try {
-      return getFingerprintFromSeed(seedBytes)
+      return getFingerprintFromSeed(seed)
     } finally {
-      seedBytes.fill(0)
+      seed.fill(0)
     }
   } catch {
     return null
@@ -201,12 +200,17 @@ export default function SSSeedWordsInput({
   )
 
   const evaluateMnemonic = useCallback(
-    async (wordsInfo: SeedWordInfo[], activePassphrase: string) => {
+    async (
+      wordsInfo: SeedWordInfo[],
+      activePassphrase: string
+    ): Promise<boolean> => {
       mnemonicEvaluationRef.current += 1
       const evaluation = mnemonicEvaluationRef.current
       const allWordsFilled =
         wordsInfo.length === wordCount &&
-        wordsInfo.every((info) => info.value.length > 0)
+        wordsInfo.every(
+          (info) => info.value.length > 0 && !/\s/.test(info.value)
+        )
 
       if (!allWordsFilled) {
         setChecksumValid(false)
@@ -214,7 +218,7 @@ export default function SSSeedWordsInput({
         setIsDerivingSeed(false)
         setFingerprint('')
         onMnemonicInvalid?.()
-        return
+        return true
       }
 
       const mnemonic = wordsInfo.map((info) => info.value).join(' ')
@@ -230,7 +234,7 @@ export default function SSSeedWordsInput({
         )
         setFingerprint(fingerprintResult)
         onMnemonicValid?.(mnemonic, fingerprintResult, activePassphrase)
-        return
+        return true
       }
 
       const electrumType = detectElectrumSeed(mnemonic)
@@ -239,7 +243,7 @@ export default function SSSeedWordsInput({
         setIsDerivingSeed(false)
         setFingerprint('')
         onMnemonicInvalid?.()
-        return
+        return true
       }
 
       setElectrumSeedType(null)
@@ -249,18 +253,20 @@ export default function SSSeedWordsInput({
         activePassphrase
       )
       if (evaluation !== mnemonicEvaluationRef.current) {
-        return
+        return true
       }
+      setIsDerivingSeed(false)
       if (fingerprintResult) {
         setElectrumSeedType(electrumType)
         setFingerprint(fingerprintResult)
         onMnemonicValid?.(mnemonic, fingerprintResult, activePassphrase)
-      } else {
-        setElectrumSeedType(null)
-        setFingerprint('')
-        onMnemonicInvalid?.()
+        return true
       }
-      setIsDerivingSeed(false)
+      setElectrumSeedType(null)
+      setFingerprint('')
+      onMnemonicInvalid?.()
+      toast.error(t('account.import.error.electrumDerivationFailed'))
+      return false
     },
     [wordCount, wordListName, onMnemonicValid, onMnemonicInvalid]
   )
@@ -342,7 +348,7 @@ export default function SSSeedWordsInput({
   )
 
   const fillOutSeedWords = useCallback(
-    async (seed: string[]) => {
+    async (seed: string[]): Promise<boolean> => {
       const newSeedWordsInfo = seed.map((value) => ({
         dirty: false,
         valid: true,
@@ -350,7 +356,7 @@ export default function SSSeedWordsInput({
       }))
 
       setSeedWordsInfo(newSeedWordsInfo)
-      await evaluateMnemonic(newSeedWordsInfo, passphrase)
+      return await evaluateMnemonic(newSeedWordsInfo, passphrase)
     },
     [passphrase, evaluateMnemonic]
   )
@@ -364,8 +370,10 @@ export default function SSSeedWordsInput({
         const text = clipboardText.trim()
         const seed = checkClipboardForSeed(text)
         if (seed.length > 0) {
-          await fillOutSeedWords(seed)
-          toast.success(t('account.import.clipboard.seedPasted'))
+          const evaluated = await fillOutSeedWords(seed)
+          if (evaluated) {
+            toast.success(t('account.import.clipboard.seedPasted'))
+          }
         } else if (reportMiss) {
           toast.error(t('account.import.clipboard.noSeed'))
         }

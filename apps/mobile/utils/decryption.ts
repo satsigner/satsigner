@@ -139,6 +139,14 @@ export async function decryptAccountKeySecrets(account: Account) {
   }
 }
 
+async function tryGetPin(): Promise<string | null> {
+  try {
+    return await getPin()
+  } catch {
+    return null
+  }
+}
+
 /**
  * Decrypts every key secret of the account. A key that fails to decrypt is
  * returned unchanged, so signing can still use the keys that did.
@@ -146,7 +154,10 @@ export async function decryptAccountKeySecrets(account: Account) {
 export async function decryptAccountKeysOrFallback(
   account: Pick<Account, 'id' | 'keys'>
 ) {
-  const pin = await getPin()
+  const pin = await tryGetPin()
+  if (pin === null) {
+    return account.keys
+  }
   return Promise.all(
     account.keys.map(async (key) => {
       try {

@@ -7,9 +7,9 @@ import { useShallow } from 'zustand/react/shallow'
 
 import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
+import SSStyledSatText from '@/components/SSStyledSatText'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
-import { SATS_PER_BITCOIN } from '@/constants/btc'
 import { PRIVACY_MASK } from '@/constants/privacy'
 import { useEcashAccountState } from '@/hooks/useEcashAccountState'
 import SSHStack from '@/layouts/SSHStack'
@@ -20,9 +20,6 @@ import { t } from '@/locales'
 import { useSettingsStore } from '@/store/settings'
 import { Colors, Typography } from '@/styles'
 import { buildEcashBackupPayload } from '@/utils/ecashBackup'
-import { formatNumber } from '@/utils/format'
-
-const BTC_DECIMALS = 8
 
 export default function EcashBackupPage() {
   const { id } = useLocalSearchParams<{ id?: string | string[] }>()
@@ -36,16 +33,7 @@ export default function EcashBackupPage() {
       state.useZeroPadding
     ])
   )
-  const zeroPadding = useZeroPadding || currencyUnit === 'btc'
   const totalBalanceSats = proofs.reduce((sum, proof) => sum + proof.amount, 0)
-  const formattedBalance =
-    currencyUnit === 'btc'
-      ? formatNumber(
-          totalBalanceSats / SATS_PER_BITCOIN,
-          BTC_DECIMALS,
-          zeroPadding
-        )
-      : formatNumber(totalBalanceSats, 0, zeroPadding)
   const [showBackupData, setShowBackupData] = useState(false)
   const [backupData, setBackupData] = useState('')
   const [includeTokenProofs, setIncludeTokenProofs] = useState(true)
@@ -138,12 +126,26 @@ export default function EcashBackupPage() {
                 <SSText color="muted" style={{ flex: 1 }}>
                   {t('ecash.backup.totalBalance')}:
                 </SSText>
-                <SSText weight="medium">
-                  {privacyMode ? PRIVACY_MASK : formattedBalance}{' '}
-                  {currencyUnit === 'btc'
-                    ? t('bitcoin.btc')
-                    : t('bitcoin.sats')}
-                </SSText>
+                <SSHStack gap="xs">
+                  {privacyMode ? (
+                    <SSText weight="medium">{PRIVACY_MASK}</SSText>
+                  ) : (
+                    <SSStyledSatText
+                      amount={totalBalanceSats}
+                      decimals={0}
+                      useZeroPadding={useZeroPadding}
+                      currency={currencyUnit}
+                      showSign={false}
+                      textSize="md"
+                      weight="medium"
+                    />
+                  )}
+                  <SSText weight="medium">
+                    {currencyUnit === 'btc'
+                      ? t('bitcoin.btc')
+                      : t('bitcoin.sats')}
+                  </SSText>
+                </SSHStack>
               </SSHStack>
               <SSHStack>
                 <SSText color="muted" style={{ flex: 1 }}>
