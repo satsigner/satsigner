@@ -889,6 +889,42 @@ svg text {
   animation: rise 150ms ease forwards;
 }
 
+.menu-list.is-no-reveal .menu-item {
+  opacity: 1;
+  transform: none;
+  animation: none;
+}
+
+@keyframes tabSlideFromRight {
+  from {
+    opacity: 0.35;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes tabSlideFromLeft {
+  from {
+    opacity: 0.35;
+    transform: translateX(-28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.menu-list.is-slide-left {
+  animation: tabSlideFromRight 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.menu-list.is-slide-right {
+  animation: tabSlideFromLeft 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 .menu-button {
   position: relative;
   width: 100%;
@@ -1905,9 +1941,17 @@ svg text {
 }
 
 .tx-flow {
-  width: 16px;
-  height: 16px;
+  width: 24px;
+  height: 24px;
   flex: none;
+}
+
+.tx-amount.receive .tx-flow {
+  color: var(--muted-green);
+}
+
+.tx-amount.send .tx-flow {
+  color: var(--muted-red);
 }
 
 .tx-main {
