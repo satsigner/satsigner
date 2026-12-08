@@ -91,3 +91,51 @@ describe('blockchain store - setSelectedNetwork', () => {
     expect(useBlockchainStore.getState().nextBlockFee).toBe(3)
   })
 })
+
+describe('blockchain store - removeCustomServer', () => {
+  beforeEach(() => {
+    useBlockchainStore.setState(useBlockchainStore.getInitialState(), true)
+  })
+
+  it('removes an inactive custom server and returns true', () => {
+    const customServer: Server = {
+      backend: 'electrum',
+      name: 'QA del',
+      network: 'signet',
+      url: 'tcp://mempool.space:60603'
+    }
+    const store = useBlockchainStore.getState()
+    store.addCustomServer(customServer)
+
+    const removed = useBlockchainStore
+      .getState()
+      .removeCustomServer({ ...customServer })
+
+    expect(removed).toBe(true)
+    expect(useBlockchainStore.getState().customServers).toStrictEqual([])
+  })
+
+  it('refuses to remove the active custom server for its network', () => {
+    const customServer: Server = {
+      backend: 'electrum',
+      name: 'QA del',
+      network: 'signet',
+      url: 'tcp://mempool.space:60603'
+    }
+    const store = useBlockchainStore.getState()
+    store.addCustomServer(customServer)
+    store.updateServer('signet', customServer)
+
+    const removed = useBlockchainStore
+      .getState()
+      .removeCustomServer(customServer)
+
+    expect(removed).toBe(false)
+    expect(useBlockchainStore.getState().customServers).toStrictEqual([
+      customServer
+    ])
+    expect(useBlockchainStore.getState().configs.signet.server).toStrictEqual(
+      customServer
+    )
+  })
+})

@@ -24,6 +24,7 @@ import type {
   Network,
   Server
 } from '@/types/settings/blockchain'
+import { isSameServer } from '@/utils/server'
 import { persistRpcCredentialsSafe } from '@/utils/serviceSecrets'
 
 const NETWORKS: Network[] = NetworkSchema.options
@@ -48,7 +49,7 @@ type BlockchainAction = {
   updateConfig: (network: Network, config: Config) => void
   updateConfigMempool: (network: Network, url: Server['url']) => void
   addCustomServer: (server: Server) => void
-  removeCustomServer: (server: Server) => void
+  removeCustomServer: (server: Server) => boolean
   stripAllRpcCredentials: () => void
   updateCustomServer: (oldServer: Server, newServer: Server) => void
   getBlockchain: (network?: Network) => BlockchainConfig
@@ -121,10 +122,17 @@ const useBlockchainStore = create<BlockchainState & BlockchainAction>()(
       lastKnownBlockHeight: 0,
       nextBlockFee: null,
       removeCustomServer: (server) => {
-        const { customServers } = get()
+        const { configs, customServers } = get()
+        const activeServer = configs[server.network]?.server
+        if (activeServer && isSameServer(activeServer, server)) {
+          return false
+        }
         set({
-          customServers: customServers.filter((sv) => sv !== server)
+          customServers: customServers.filter(
+            (sv) => !(sv.network === server.network && isSameServer(sv, server))
+          )
         })
+        return true
       },
       selectedNetwork: 'signet',
       setLastKnownBlockHeight: (height: number) => {
