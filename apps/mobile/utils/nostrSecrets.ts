@@ -345,19 +345,31 @@ async function migrateAndHydrateNostrSecrets(): Promise<void> {
   }
 }
 
+type NostrWipeFailureResult = {
+  failedAccountIds: string[]
+  failedIdentityNpubs: string[]
+}
+
 async function deleteAllNostrSecretsForWipe(
   identityNpubs: string[],
   accountIds: string[]
-): Promise<void> {
-  await Promise.all([
-    ...identityNpubs.map((npub) =>
-      deleteNostrIdentitySecret(npub).catch(() => undefined)
+): Promise<NostrWipeFailureResult> {
+  const [identityResults, accountResults] = await Promise.all([
+    Promise.allSettled(
+      identityNpubs.map((npub) => deleteNostrIdentitySecret(npub))
     ),
-    ...accountIds.map((accountId) =>
-      deleteNostrAccountSecret(accountId).catch(() => undefined)
+    Promise.allSettled(
+      accountIds.map((accountId) => deleteNostrAccountSecret(accountId))
     )
   ])
   clearNostrSecretsCaches()
+  const failedIdentityNpubs = identityNpubs.filter(
+    (_, index) => identityResults[index]?.status === 'rejected'
+  )
+  const failedAccountIds = accountIds.filter(
+    (_, index) => accountResults[index]?.status === 'rejected'
+  )
+  return { failedAccountIds, failedIdentityNpubs }
 }
 
 export {

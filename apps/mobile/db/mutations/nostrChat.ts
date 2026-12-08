@@ -287,8 +287,17 @@ function deleteChatMessagesForIdentity(identityNpub: string) {
   clearMessageState(chatProcessedScope(identityNpub))
 }
 
+function deleteAllChatMessages(): void {
+  getDb().execute('DELETE FROM nostr_chat_messages')
+  getDb().execute('DELETE FROM nostr_chat_reactions')
+  getDb().execute('DELETE FROM nostr_chat_sessions')
+  getDb().execute('DELETE FROM nostr_chat_session_states')
+  getDb().execute('DELETE FROM nostr_sign_requests')
+}
+
 export {
   adoptChatSessionSubject,
+  deleteAllChatMessages,
   deleteChatMessages,
   deleteChatMessagesForIdentity,
   deleteChatReactions,
