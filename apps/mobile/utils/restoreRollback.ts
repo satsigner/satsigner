@@ -1,6 +1,8 @@
 import {
   deleteArkMnemonic,
   deleteEcashMnemonic,
+  deleteKeySecret,
+  deleteNostrAccountSecret,
   deleteNostrIdentitySecret,
   getArkMnemonic,
   getEcashMnemonic,
@@ -47,18 +49,25 @@ export type PersistedSnapshot = {
   nostrIdentitySecrets: StoredNostrIdentitySecret[]
 }
 
+export type RestoredAccountSlots = {
+  id: string
+  keyIndexes: number[]
+}
+
 export type RestoredIds = {
   arkAccountIds: string[]
   ecashAccountIds: string[]
   nostrIdentityNpubs: string[]
+  restoredAccounts?: RestoredAccountSlots[]
 }
 
 async function readKeySecrets(account: Account): Promise<StoredKeySecret[]> {
-  const indexes = account.keys.map((_, index) => index)
   const secrets = await Promise.all(
-    indexes.map(async (index) => {
-      const stored = await getKeySecret(account.id, index)
-      return stored ? { accountId: account.id, index, ...stored } : null
+    account.keys.map(async (key) => {
+      const stored = await getKeySecret(account.id, key.index)
+      return stored
+        ? { accountId: account.id, index: key.index, ...stored }
+        : null
     })
   )
   return secrets.filter((secret) => secret !== null)
@@ -153,7 +162,29 @@ export async function rollbackPersistedState(
     await storeKeySecret(accountId, index, secret, iv)
   }
   const snapshotNpubs = snapshot.nostrIdentitySecrets.map(({ npub }) => npub)
+  const snapshotKeySecretKeys = new Set(
+    snapshot.keySecrets.map(({ accountId, index }) => `${accountId}:${index}`)
+  )
+  const snapshotNostrAccountIds = new Set(
+    snapshot.nostrAccountSecrets.map(({ accountId }) => accountId)
+  )
+  const restoredAccounts = restored.restoredAccounts ?? []
+  const keySecretsToDelete = restoredAccounts.flatMap(({ id, keyIndexes }) =>
+    keyIndexes
+      .filter((index) => !snapshotKeySecretKeys.has(`${id}:${index}`))
+      .map((index) => ({ accountId: id, index }))
+  )
+  const nostrAccountsToDelete = restoredAccounts
+    .map(({ id }) => id)
+    .filter((id) => !snapshotNostrAccountIds.has(id))
+
   await Promise.all([
+    ...keySecretsToDelete.map(({ accountId, index }) =>
+      deleteKeySecret(accountId, index)
+    ),
+    ...nostrAccountsToDelete.map((accountId) =>
+      deleteNostrAccountSecret(accountId)
+    ),
     ...idsMissingFrom(
       restored.ecashAccountIds,
       mnemonicAccountIds(snapshot.ecashMnemonics)
