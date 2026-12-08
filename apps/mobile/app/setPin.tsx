@@ -27,6 +27,7 @@ import { useSettingsStore } from '@/store/settings'
 import { Colors, Layout, Sizes } from '@/styles'
 import { error as errorColor, warning } from '@/styles/colors'
 import { emptyPin } from '@/utils/pin'
+import { toPinAttempts } from '@/utils/pinAttempts'
 import { changePinOrFail } from '@/utils/pinChange'
 import { getPinGate, isPinAttemptsExhausted } from '@/utils/pinGate'
 import { getPinSetupStart, isPinSetupLocked } from '@/utils/pinSetup'
@@ -156,7 +157,8 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
   const attemptsExhausted =
     useAuthStore(
       (state) =>
-        toPinAttempts(state.pinTries, state.pinMaxTries).status === 'exhausted'
+        toPinAttempts(state.pinTries, state.pinMaxTries, state.pinTriesPolicy)
+          .status === 'exhausted'
     ) && stage === 'verify'
 
   function handlePinLengthChange(length: number) {
