@@ -514,6 +514,8 @@
   },
   "accountPassword": {
     "badge": "Password protected",
+    "lockAccount": "Lock account",
+    "prompt.accessAccount": "Enter the password to unlock this account.",
     "prompt.checking": "Checking…",
     "prompt.deleted": "The account was deleted after too many wrong passwords.",
     "prompt.locked": "Too many wrong passwords\nTry again in %{time}",
@@ -532,7 +534,7 @@
     "receive.payjoinNote": "This account asks for its password when a sender proposes a payjoin. Keep this screen open.",
     "settings.confirm": "Repeat the new password",
     "settings.current": "Current password",
-    "settings.description": "An account password protects the seed and private keys on top of the app PIN. The account keeps syncing and receiving with the PIN alone, but signing and showing keys ask for the password every time.",
+    "settings.description": "An account password encrypts the entire account — keys, xpubs, descriptors, balances, transactions and labels — on top of the app PIN. Only the account name is visible until unlocked with the password.",
     "settings.failed": "Could not update the password. Nothing was changed.",
     "settings.manage": "Account password",
     "settings.mode.change": "Change",

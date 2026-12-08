@@ -1,9 +1,31 @@
-import {
-  getWalletDbPath,
-  getWalletDescriptorsForDb,
-  moveWalletDb
-} from '@/api/bdk'
+jest.mock<typeof import('react-native-quick-crypto')>(
+  'react-native-quick-crypto',
+  () => {
+    const nodeCrypto = jest.requireActual('node:crypto')
+    const shared = jest.requireActual(
+      '../../../__mocks__/react-native-quick-crypto'
+    ).default
+    return {
+      Buffer: jest.requireActual('node:buffer').Buffer,
+      __esModule: true,
+      default: {
+        ...shared,
+        createCipheriv: (alg: string, key: Uint8Array, iv: Uint8Array) =>
+          nodeCrypto.createCipheriv(alg, key, iv),
+        createDecipheriv: (alg: string, key: Uint8Array, iv: Uint8Array) =>
+          nodeCrypto.createDecipheriv(alg, key, iv)
+      }
+    }
+  }
+)
+
+import { deleteWalletDb } from '@/api/bdk'
+import { writeLockedAccount } from '@/db/mutations/accounts'
 import { useAccountsStore } from '@/store/accounts'
+import {
+  isAccountVaultUnlocked,
+  useAccountVaultSessionStore
+} from '@/store/accountVaultSession'
 import { useWalletsStore } from '@/store/wallets'
 import type { Account } from '@/types/models/Account'
 import {
@@ -13,6 +35,7 @@ import {
 } from '@/utils/accountPassword'
 import {
   changeAccountPasswordFlow,
+  lockAccountVaultFlow,
   protectAccountWithPassword,
   removeAccountPasswordFlow
 } from '@/utils/accountPasswordFlow'
@@ -20,19 +43,30 @@ import {
   cancelAccountSync,
   waitForAccountSyncWork
 } from '@/utils/accountSyncRuns'
-import { getAccountWithDecryptedKeys } from '@/utils/decryption'
 
 jest.mock<typeof import('@/api/bdk')>('@/api/bdk', () => ({
-  getWalletDbPath: jest.fn(),
-  getWalletDescriptorsForDb: jest.fn(),
-  moveWalletDb: jest.fn()
+  deleteWalletDb: jest.fn()
 }))
+jest.mock<typeof import('@/db/mutations/accounts')>(
+  '@/db/mutations/accounts',
+  () => ({
+    writeLockedAccount: jest.fn()
+  })
+)
+jest.mock<typeof import('@/db/queries/accounts')>(
+  '@/db/queries/accounts',
+  () => ({
+    getAccountLockedData: jest.fn(),
+    getAccounts: jest.fn(() => [])
+  })
+)
 jest.mock<typeof import('@/utils/accountPassword')>(
   '@/utils/accountPassword',
   () => ({
     changeAccountPassword: jest.fn(),
     removeAccountPassword: jest.fn(),
-    setAccountPassword: jest.fn()
+    setAccountPassword: jest.fn(),
+    unlockAccountSecretsWithKey: jest.fn()
   })
 )
 jest.mock<typeof import('@/utils/accountSyncRuns')>(
@@ -42,16 +76,17 @@ jest.mock<typeof import('@/utils/accountSyncRuns')>(
     waitForAccountSyncWork: jest.fn()
   })
 )
-jest.mock<typeof import('@/utils/decryption')>('@/utils/decryption', () => ({
-  getAccountWithDecryptedKeys: jest.fn()
-}))
 jest.mock<typeof import('@/store/accounts')>('@/store/accounts', () => ({
   useAccountsStore: { getState: jest.fn() }
 }))
 
 const OLD_DB = '/wallets/private.sqlite'
-const NEW_DB = '/wallets/public.sqlite'
 const updateAccount = jest.fn()
+const scrubLockedAccountInStore = jest.fn()
+const FAKE_VAULT = {
+  passwordKey: { kdf: 'pbkdf2:i=1', key: 'a'.repeat(64), salt: 'b'.repeat(32) },
+  secrets: [{ mnemonic: 'abandon about' }]
+}
 
 const account: Account = {
   addresses: [],
@@ -98,22 +133,17 @@ const account: Account = {
 describe('account password flows', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    useAccountVaultSessionStore.getState().clearAllUnlockedVaults()
     jest.mocked(useAccountsStore.getState).mockReturnValue({
       ...jest
         .requireActual<typeof import('@/store/accounts')>('@/store/accounts')
         .useAccountsStore.getInitialState(),
       accounts: [account],
+      scrubLockedAccountInStore,
       updateAccount
     })
     jest.mocked(waitForAccountSyncWork).mockResolvedValue(true)
-    jest.mocked(getAccountWithDecryptedKeys).mockResolvedValue({
-      ...account,
-      keys: [{ ...account.keys[0], secret: {} }]
-    })
-    jest
-      .mocked(getWalletDescriptorsForDb)
-      .mockResolvedValue(['wpkh(pub/0/*)', 'wpkh(pub/1/*)'])
-    jest.mocked(getWalletDbPath).mockResolvedValue(NEW_DB)
+    jest.mocked(setAccountPassword).mockResolvedValue(FAKE_VAULT)
     useWalletsStore.setState({
       addresses: {},
       dbPaths: { [account.id]: OLD_DB },
@@ -121,40 +151,63 @@ describe('account password flows', () => {
     })
   })
 
-  it('stops syncing, seals the keys, marks the account and keeps its history', async () => {
+  it('stops syncing, deletes the BDK DB, seals the keys and marks the account protected', async () => {
     await protectAccountWithPassword(account, 'Correct-Horse9')
 
     expect(cancelAccountSync).toHaveBeenCalledWith(account.id)
-    expect(setAccountPassword).toHaveBeenCalledWith(
-      account,
-      'Correct-Horse9',
-      expect.any(Function)
-    )
+    expect(deleteWalletDb).toHaveBeenCalledWith(OLD_DB)
+    expect(setAccountPassword).toHaveBeenCalledWith(account, 'Correct-Horse9')
+    expect(isAccountVaultUnlocked(account.id)).toBe(true)
     expect(updateAccount).toHaveBeenCalledWith({
       ...account,
       passwordProtected: true
     })
     expect(useWalletsStore.getState().dbPaths[account.id]).toBeUndefined()
-    expect(moveWalletDb).toHaveBeenCalledWith(OLD_DB, NEW_DB)
   })
 
-  it('moves the history back when the password is removed', async () => {
-    jest.mocked(removeAccountPassword).mockResolvedValue(true)
+  it('locks the vault, deletes the BDK DB and scrubs the in-memory account', async () => {
+    useAccountVaultSessionStore
+      .getState()
+      .setUnlockedVault(account.id, FAKE_VAULT)
+
+    await lockAccountVaultFlow(account.id)
+
+    expect(cancelAccountSync).toHaveBeenCalledWith(account.id)
+    expect(deleteWalletDb).toHaveBeenCalledWith(OLD_DB)
+    expect(isAccountVaultUnlocked(account.id)).toBe(false)
+    expect(scrubLockedAccountInStore).toHaveBeenCalledWith(account.id)
+  })
+
+  it('restores plaintext storage when the password is removed', async () => {
+    useAccountVaultSessionStore
+      .getState()
+      .setUnlockedVault(account.id, FAKE_VAULT)
+    jest.mocked(removeAccountPassword).mockResolvedValue(FAKE_VAULT.secrets)
 
     await expect(
       removeAccountPasswordFlow(account, 'Correct-Horse9')
     ).resolves.toBe(true)
 
+    expect(isAccountVaultUnlocked(account.id)).toBe(false)
     expect(updateAccount).toHaveBeenCalledWith({
       ...account,
       passwordProtected: false
     })
-    expect(moveWalletDb).toHaveBeenCalledWith(OLD_DB, NEW_DB)
+  })
+
+  it('re-seals locked_data when the password is changed', async () => {
+    jest.mocked(changeAccountPassword).mockResolvedValue(FAKE_VAULT)
+
+    await expect(
+      changeAccountPasswordFlow(account, 'Correct-Horse9', 'Battery-Staple7')
+    ).resolves.toBe(true)
+
+    expect(writeLockedAccount).toHaveBeenCalledWith(account, expect.any(String))
   })
 
   it('changes nothing on a wrong password', async () => {
-    jest.mocked(removeAccountPassword).mockResolvedValue(false)
-    jest.mocked(changeAccountPassword).mockResolvedValue(false)
+    jest.mocked(removeAccountPassword).mockResolvedValue(null)
+    jest.mocked(changeAccountPassword).mockResolvedValue(null)
 
     await expect(
       removeAccountPasswordFlow(account, 'Wrong-Pass1')
@@ -164,6 +217,6 @@ describe('account password flows', () => {
     ).resolves.toBe(false)
 
     expect(updateAccount).not.toHaveBeenCalled()
-    expect(moveWalletDb).not.toHaveBeenCalled()
+    expect(writeLockedAccount).not.toHaveBeenCalled()
   })
 })

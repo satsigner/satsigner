@@ -1,68 +1,34 @@
-import {
-  getWalletDbPath,
-  getWalletDescriptorsForDb,
-  moveWalletDb
-} from '@/api/bdk'
+import { deleteWalletDb } from '@/api/bdk'
 import { SUPERSEDED_SYNC_WAIT_TIMEOUT_MS } from '@/constants/sync'
+import { writeLockedAccount } from '@/db/mutations/accounts'
+import { getAccountLockedData } from '@/db/queries/accounts'
 import { useAccountsStore } from '@/store/accounts'
+import { useAccountVaultSessionStore } from '@/store/accountVaultSession'
 import { useWalletsStore } from '@/store/wallets'
 import type { Account } from '@/types/models/Account'
 import {
   changeAccountPassword,
   removeAccountPassword,
-  setAccountPassword
+  setAccountPassword,
+  unlockAccountSecretsWithKey
 } from '@/utils/accountPassword'
-import { publicFieldsResolver } from '@/utils/accountPasswordPublic'
 import {
   cancelAccountSync,
   waitForAccountSyncWork
 } from '@/utils/accountSyncRuns'
-import { appNetworkToBdkNetwork } from '@/utils/bitcoin'
-import { getAccountWithDecryptedKeys } from '@/utils/decryption'
+import {
+  hydrateUnlockedAccount,
+  openAccountData,
+  sealAccountData
+} from '@/utils/accountVaultData'
 
-/**
- * Runs a password change with the account's wallet closed. Setting or
- * removing a password changes the descriptors a singlesig wallet opens
- * from, and its database file is named after them, so the file is moved to
- * the new name and the history is kept instead of rescanned.
- */
-async function withWalletReloaded(
-  account: Account,
-  change: () => Promise<boolean>
-): Promise<boolean> {
-  cancelAccountSync(account.id)
-  await waitForAccountSyncWork(account.id, SUPERSEDED_SYNC_WAIT_TIMEOUT_MS)
-  const fromPath = useWalletsStore.getState().dbPaths[account.id]
-  useWalletsStore.getState().removeAccountWallet(account.id)
-  const changed = await change()
-  if (changed && fromPath) {
-    await moveDbToCurrentDescriptors(account, fromPath)
-  }
-  return changed
-}
-
-async function moveDbToCurrentDescriptors(account: Account, fromPath: string) {
-  const current = useAccountsStore
-    .getState()
-    .accounts.find((a) => a.id === account.id)
-  if (!current || current.policyType !== 'singlesig') {
-    return
-  }
-  const network = appNetworkToBdkNetwork(current.network)
-  const decrypted = await getAccountWithDecryptedKeys(current)
-  const descriptors = await getWalletDescriptorsForDb(decrypted, network)
-  if (!descriptors) {
-    return
-  }
-  const toPath = await getWalletDbPath(descriptors[0], descriptors[1], network)
-  await moveWalletDb(fromPath, toPath)
-}
-
-function setPasswordProtected(accountId: string, passwordProtected: boolean) {
-  const { accounts, updateAccount } = useAccountsStore.getState()
-  const current = accounts.find((a) => a.id === accountId)
-  if (current) {
-    updateAccount({ ...current, passwordProtected })
+async function closeAndDeleteAccountWallet(accountId: string): Promise<void> {
+  cancelAccountSync(accountId)
+  await waitForAccountSyncWork(accountId, SUPERSEDED_SYNC_WAIT_TIMEOUT_MS)
+  const dbPath = useWalletsStore.getState().dbPaths[accountId]
+  useWalletsStore.getState().removeAccountWallet(accountId)
+  if (dbPath) {
+    await deleteWalletDb(dbPath)
   }
 }
 
@@ -70,43 +36,116 @@ async function protectAccountWithPassword(
   account: Account,
   password: string
 ): Promise<void> {
-  await withWalletReloaded(account, async () => {
-    await setAccountPassword(account, password, publicFieldsResolver(account))
-    setPasswordProtected(account.id, true)
-    return true
-  })
+  await closeAndDeleteAccountWallet(account.id)
+  const vault = await setAccountPassword(account, password)
+  useAccountVaultSessionStore.getState().setUnlockedVault(account.id, vault)
+  const { accounts, updateAccount } = useAccountsStore.getState()
+  const current = accounts.find((a) => a.id === account.id) ?? account
+  updateAccount({ ...current, passwordProtected: true })
 }
 
-function changeAccountPasswordFlow(
+async function unlockAccountVaultFlow(
+  accountId: string,
+  password: string
+): Promise<Account | null> {
+  const account = useAccountsStore
+    .getState()
+    .accounts.find((a) => a.id === accountId)
+  if (!account) {
+    return null
+  }
+  const vault = await unlockAccountSecretsWithKey(account, password)
+  if (!vault) {
+    return null
+  }
+  const lockedEnvelope = getAccountLockedData(accountId)
+  if (lockedEnvelope) {
+    const data = openAccountData(lockedEnvelope, vault.passwordKey.key)
+    if (!data) {
+      return null
+    }
+    const hydrated = hydrateUnlockedAccount(account, data)
+    useAccountVaultSessionStore.getState().setUnlockedVault(accountId, vault)
+    useAccountsStore.getState().hydrateUnlockedAccountInStore(hydrated)
+    return hydrated
+  }
+  // Fallback if an account was protected before locked_data existed.
+  useAccountVaultSessionStore.getState().setUnlockedVault(accountId, vault)
+  return account
+}
+
+async function lockAccountVaultFlow(accountId: string): Promise<void> {
+  await closeAndDeleteAccountWallet(accountId)
+  useAccountVaultSessionStore.getState().lockAccountVaultState(accountId)
+  useAccountsStore.getState().scrubLockedAccountInStore(accountId)
+}
+
+async function lockAllAccountVaultsFlow(): Promise<void> {
+  const unlockedIds = Object.keys(
+    useAccountVaultSessionStore.getState().unlockedVaults
+  )
+  const protectedWithWallet = useAccountsStore
+    .getState()
+    .accounts.filter(
+      (a) =>
+        a.passwordProtected &&
+        useWalletsStore.getState().wallets[a.id] !== undefined
+    )
+    .map((a) => a.id)
+
+  const allIds = [...new Set([...unlockedIds, ...protectedWithWallet])]
+  for (const id of allIds) {
+    await lockAccountVaultFlow(id)
+  }
+  useAccountVaultSessionStore.getState().clearAllUnlockedVaults()
+}
+
+async function changeAccountPasswordFlow(
   account: Account,
   currentPassword: string,
   nextPassword: string
 ): Promise<boolean> {
-  return withWalletReloaded(account, () =>
-    changeAccountPassword(
-      account,
-      currentPassword,
-      nextPassword,
-      publicFieldsResolver(account)
-    )
+  cancelAccountSync(account.id)
+  await waitForAccountSyncWork(account.id, SUPERSEDED_SYNC_WAIT_TIMEOUT_MS)
+  const nextVault = await changeAccountPassword(
+    account,
+    currentPassword,
+    nextPassword
   )
+  if (!nextVault) {
+    return false
+  }
+  useAccountVaultSessionStore.getState().setUnlockedVault(account.id, nextVault)
+  const current =
+    useAccountsStore.getState().accounts.find((a) => a.id === account.id) ??
+    account
+  const envelope = sealAccountData(current, nextVault.passwordKey)
+  writeLockedAccount(current, JSON.stringify(envelope))
+  return true
 }
 
-function removeAccountPasswordFlow(
+async function removeAccountPasswordFlow(
   account: Account,
   password: string
 ): Promise<boolean> {
-  return withWalletReloaded(account, async () => {
-    const removed = await removeAccountPassword(account, password)
-    if (removed) {
-      setPasswordProtected(account.id, false)
-    }
-    return removed
-  })
+  cancelAccountSync(account.id)
+  await waitForAccountSyncWork(account.id, SUPERSEDED_SYNC_WAIT_TIMEOUT_MS)
+  const unlocked = await removeAccountPassword(account, password)
+  if (!unlocked) {
+    return false
+  }
+  useAccountVaultSessionStore.getState().lockAccountVaultState(account.id)
+  const { accounts, updateAccount } = useAccountsStore.getState()
+  const current = accounts.find((a) => a.id === account.id) ?? account
+  updateAccount({ ...current, passwordProtected: false })
+  return true
 }
 
 export {
   changeAccountPasswordFlow,
+  lockAccountVaultFlow,
+  lockAllAccountVaultsFlow,
   protectAccountWithPassword,
-  removeAccountPasswordFlow
+  removeAccountPasswordFlow,
+  unlockAccountVaultFlow
 }

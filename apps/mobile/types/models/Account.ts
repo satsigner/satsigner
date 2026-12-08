@@ -69,12 +69,7 @@ export const UnlockedSecretSchema = z.object({
 
 export const SecretSchema = UnlockedSecretSchema.extend({
   /** The whole original secret, while the account is password protected. */
-  locked: LockedSecretEnvelopeSchema.optional(),
-  /**
-   * Public receive and change descriptors of a protected singlesig wallet,
-   * so it loads, syncs and makes addresses without the password.
-   */
-  walletDescriptors: z.tuple([z.string(), z.string()]).optional()
+  locked: LockedSecretEnvelopeSchema.optional()
 })
 
 export const KeyMetaSchema = z.object({

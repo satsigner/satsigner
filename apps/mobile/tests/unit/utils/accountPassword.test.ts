@@ -36,7 +36,6 @@ import {
   unlockAccountSecrets,
   verifyAccountPassword
 } from '@/utils/accountPassword'
-import type { PublicFieldsResolver } from '@/utils/accountPassword'
 import { aesDecrypt, aesEncrypt, randomIv } from '@/utils/crypto'
 import { getPin } from '@/utils/pin'
 import { listPinSecretSlots, rekeyPinSecrets } from '@/utils/pinRekey'
@@ -52,16 +51,8 @@ const OTHER_PASSWORD = 'Battery-Staple7'
 const MNEMONIC =
   'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
 const XPUB = 'xpub-of-the-seed'
+const DESCRIPTOR = 'wpkh(xpub/0/*)'
 const ACCOUNT_ID = 'acc-1'
-
-const resolvePublic: PublicFieldsResolver = (_key, secret) =>
-  Promise.resolve({
-    publicFields: {
-      extendedPublicKey: XPUB,
-      fingerprint: secret.fingerprint
-    },
-    walletDescriptors: ['wpkh(xpub/0/*)', 'wpkh(xpub/1/*)']
-  })
 
 function key(index: number): Key {
   return { creationType: 'importMnemonic', index, iv: '', secret: '' }
@@ -98,41 +89,58 @@ describe('account password', () => {
     jest.mocked(getPin).mockResolvedValue(PIN)
   })
 
-  it('seals the private keys and keeps only public fields readable', async () => {
-    await storeSecret(0, { fingerprint: 'f00dbabe', mnemonic: MNEMONIC })
+  it('seals everything and leaves no xpub, descriptor or fingerprint readable with PIN alone', async () => {
+    await storeSecret(0, {
+      extendedPublicKey: XPUB,
+      externalDescriptor: DESCRIPTOR,
+      fingerprint: 'f00dbabe',
+      mnemonic: MNEMONIC
+    })
 
-    await setAccountPassword(account(), PASSWORD, resolvePublic)
+    await setAccountPassword(account(), PASSWORD)
 
     const stored = await readSecret(0)
     expect(stored.mnemonic).toBeUndefined()
     expect(stored.passphrase).toBeUndefined()
-    expect(stored.extendedPublicKey).toBe(XPUB)
-    expect(stored.fingerprint).toBe('f00dbabe')
-    expect(stored.walletDescriptors).toStrictEqual([
-      'wpkh(xpub/0/*)',
-      'wpkh(xpub/1/*)'
-    ])
+    expect(stored.extendedPublicKey).toBeUndefined()
+    expect(stored.externalDescriptor).toBeUndefined()
+    expect(stored.internalDescriptor).toBeUndefined()
+    expect(stored.fingerprint).toBeUndefined()
     expect(stored.locked?.cipher).not.toContain('abandon')
+    expect(stored.locked?.cipher).not.toContain(XPUB)
+    expect(stored.locked?.cipher).not.toContain(DESCRIPTOR)
     await expect(isAccountPasswordProtected(account())).resolves.toBe(true)
   })
 
   it('opens the original secret with the right password', async () => {
     const original: Secret = {
+      extendedPublicKey: XPUB,
+      externalDescriptor: DESCRIPTOR,
       fingerprint: 'f00dbabe',
       mnemonic: MNEMONIC,
       passphrase: 'bip39'
     }
     await storeSecret(0, original)
-    await setAccountPassword(account(), PASSWORD, resolvePublic)
+    await setAccountPassword(account(), PASSWORD)
 
     await expect(
       unlockAccountSecrets(account(), PASSWORD)
     ).resolves.toStrictEqual([original])
   })
 
+  it('opens a locked stub with empty keys array by probing SecureStore slots', async () => {
+    const original: Secret = { extendedPublicKey: XPUB, mnemonic: MNEMONIC }
+    await storeSecret(0, original)
+    await setAccountPassword(account(), PASSWORD)
+
+    await expect(
+      unlockAccountSecrets({ id: ACCOUNT_ID, keys: [] }, PASSWORD)
+    ).resolves.toStrictEqual([original])
+  })
+
   it('returns null and never a seed on a wrong password', async () => {
     await storeSecret(0, { mnemonic: MNEMONIC })
-    await setAccountPassword(account(), PASSWORD, resolvePublic)
+    await setAccountPassword(account(), PASSWORD)
 
     await expect(
       unlockAccountSecrets(account(), OTHER_PASSWORD)
@@ -142,43 +150,45 @@ describe('account password', () => {
     ).resolves.toBe(false)
   })
 
-  it('leaves keys without private material untouched', async () => {
+  it('also seals xpub-only cosigner and watch-only keys', async () => {
     await storeSecret(0, { mnemonic: MNEMONIC })
     await storeSecret(1, { extendedPublicKey: 'xpub-cosigner' })
 
-    await setAccountPassword(account(2), PASSWORD, resolvePublic)
+    await setAccountPassword(account(2), PASSWORD)
 
-    await expect(readSecret(1)).resolves.toStrictEqual({
-      extendedPublicKey: 'xpub-cosigner'
-    })
+    const storedCosigner = await readSecret(1)
+    expect(storedCosigner.extendedPublicKey).toBeUndefined()
+    expect(storedCosigner.locked).toBeDefined()
+
     const opened = await unlockAccountSecrets(account(2), PASSWORD)
     expect(opened?.[1]).toStrictEqual({ extendedPublicKey: 'xpub-cosigner' })
   })
 
-  it('refuses an account with no private keys to protect', async () => {
-    await storeSecret(0, { extendedPublicKey: 'xpub-watch' })
-
+  it('refuses an account with no keys to protect', async () => {
     await expect(
-      setAccountPassword(account(), PASSWORD, resolvePublic)
-    ).rejects.toThrow('no private keys')
+      setAccountPassword({ id: ACCOUNT_ID, keys: [] }, PASSWORD)
+    ).rejects.toThrow('no keys')
   })
 
   it('refuses to seal an account twice', async () => {
     await storeSecret(0, { mnemonic: MNEMONIC })
-    await setAccountPassword(account(), PASSWORD, resolvePublic)
+    await setAccountPassword(account(), PASSWORD)
 
-    await expect(
-      setAccountPassword(account(), OTHER_PASSWORD, resolvePublic)
-    ).rejects.toThrow('already password protected')
+    await expect(setAccountPassword(account(), OTHER_PASSWORD)).rejects.toThrow(
+      'already password protected'
+    )
   })
 
   it('changes the password', async () => {
     await storeSecret(0, { mnemonic: MNEMONIC })
-    await setAccountPassword(account(), PASSWORD, resolvePublic)
+    await setAccountPassword(account(), PASSWORD)
 
-    await expect(
-      changeAccountPassword(account(), PASSWORD, OTHER_PASSWORD, resolvePublic)
-    ).resolves.toBe(true)
+    const changed = await changeAccountPassword(
+      account(),
+      PASSWORD,
+      OTHER_PASSWORD
+    )
+    expect(changed).not.toBeNull()
 
     await expect(verifyAccountPassword(account(), PASSWORD)).resolves.toBe(
       false
@@ -189,24 +199,20 @@ describe('account password', () => {
 
   it('keeps the old password when the current one is wrong', async () => {
     await storeSecret(0, { mnemonic: MNEMONIC })
-    await setAccountPassword(account(), PASSWORD, resolvePublic)
+    await setAccountPassword(account(), PASSWORD)
 
     await expect(
-      changeAccountPassword(
-        account(),
-        'Wrong-Pass1',
-        OTHER_PASSWORD,
-        resolvePublic
-      )
-    ).resolves.toBe(false)
+      changeAccountPassword(account(), 'Wrong-Pass1', OTHER_PASSWORD)
+    ).resolves.toBeNull()
     await expect(verifyAccountPassword(account(), PASSWORD)).resolves.toBe(true)
   })
 
   it('removes the password and restores the original secret', async () => {
     await storeSecret(0, { fingerprint: 'f00dbabe', mnemonic: MNEMONIC })
-    await setAccountPassword(account(), PASSWORD, resolvePublic)
+    await setAccountPassword(account(), PASSWORD)
 
-    await expect(removeAccountPassword(account(), PASSWORD)).resolves.toBe(true)
+    const removed = await removeAccountPassword(account(), PASSWORD)
+    expect(removed).not.toBeNull()
 
     await expect(readSecret(0)).resolves.toStrictEqual({
       fingerprint: 'f00dbabe',
@@ -240,21 +246,31 @@ describe('account password', () => {
     })
   })
 
-  it('survives a PIN change without the password', async () => {
+  it('survives a PIN change without the password even when locked as a stub', async () => {
     const newPin = 'b'.repeat(64)
     await storeSecret(0, { mnemonic: MNEMONIC })
-    await setAccountPassword(account(), PASSWORD, resolvePublic)
+    await setAccountPassword(account(), PASSWORD)
 
-    await rekeyPinSecrets(PIN, newPin, listPinSecretSlots([account()], []))
+    await rekeyPinSecrets(
+      PIN,
+      newPin,
+      listPinSecretSlots(
+        [{ id: ACCOUNT_ID, keys: [], passwordProtected: true }],
+        []
+      )
+    )
     jest.mocked(getPin).mockResolvedValue(newPin)
 
-    const opened = await unlockAccountSecrets(account(), PASSWORD)
+    const opened = await unlockAccountSecrets(
+      { id: ACCOUNT_ID, keys: [] },
+      PASSWORD
+    )
     expect(opened?.[0].mnemonic).toBe(MNEMONIC)
   })
 
   it('keeps the journal encrypted under the PIN', async () => {
     await storeSecret(0, { mnemonic: MNEMONIC })
-    await setAccountPassword(account(), PASSWORD, resolvePublic)
+    await setAccountPassword(account(), PASSWORD)
     await removeAccountPassword(account(), PASSWORD)
 
     const leftovers = Object.values(secureStore).join('')

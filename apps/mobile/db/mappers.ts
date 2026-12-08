@@ -44,6 +44,7 @@ type AccountRow = {
   rpc_last_block_hash: string | null
   excluded_utxo_outpoints: string | null
   password_protected: number
+  locked_data?: string | null
   nostr_auto_sync: number
   nostr_common_npub: string
   nostr_common_nsec: string

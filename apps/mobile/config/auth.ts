@@ -26,6 +26,9 @@ const ACCOUNT_PASSWORD_MIN_LENGTH = 8
 const ACCOUNT_PASSWORD_MAX_LENGTH = 128
 const ACCOUNT_PASSWORD_SALT_BYTES = 16
 const DEFAULT_ACCOUNT_PASSWORD_MAX_TRIES = 5
+// Maximum Bitcoin cosigner key slots probed in SecureStore for a locked
+// password-protected account whose key_count is hidden from SQLite.
+const MAX_ACCOUNT_KEY_SLOTS = 15
 
 export {
   ACCOUNT_PASSWORD_JOURNAL_PREFIX,
@@ -37,6 +40,7 @@ export {
   DEFAULT_PIN_MAX_TRIES,
   DURESS_KDF_KEY,
   DURESS_PIN_KEY,
+  MAX_ACCOUNT_KEY_SLOTS,
   PIN_KDF_COMMIT_KEY,
   PIN_KDF_KEY,
   PIN_KEY,

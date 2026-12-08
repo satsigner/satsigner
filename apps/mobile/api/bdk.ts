@@ -134,47 +134,6 @@ type WalletData = {
 }
 
 /**
- * A password-protected singlesig key keeps only its public descriptors
- * readable, so its wallet is watch-only and signs with private descriptors
- * the password unlocks (`signTransactionWithSecret`).
- */
-async function getLockedSinglesigWalletData(
-  account: Account,
-  network: Network
-): Promise<WalletData | undefined> {
-  const [key] = account.keys
-  if (typeof key.secret === 'string' || !key.secret.walletDescriptors) {
-    return
-  }
-  const [externalDescriptor, internalDescriptor] = key.secret.walletDescriptors
-  const { dbPath, isNewDatabase, wallet } = await getWalletFromDescriptor(
-    externalDescriptor,
-    internalDescriptor,
-    network
-  )
-  const parsed = parseDescriptor(externalDescriptor)
-  return {
-    dbPath,
-    derivationPath: parsed.derivationPath,
-    externalDescriptor,
-    fingerprint: parsed.fingerprint || key.fingerprint || '',
-    internalDescriptor,
-    isNewDatabase,
-    wallet
-  }
-}
-
-function isLockedSinglesig(account: Account): boolean {
-  const [key] = account.keys
-  return (
-    account.policyType === 'singlesig' &&
-    account.keys.length === 1 &&
-    typeof key.secret === 'object' &&
-    key.secret.locked !== undefined
-  )
-}
-
-/**
  * The receive and change descriptors a singlesig wallet opens with, which
  * name its database file. Undefined for keys that have no singlesig wallet.
  */
@@ -189,9 +148,6 @@ async function getWalletDescriptorsForDb(
     typeof key.secret === 'string'
   ) {
     return
-  }
-  if (key.secret.walletDescriptors) {
-    return key.secret.walletDescriptors
   }
   const descriptors = await getSigningDescriptors(key, network)
   return descriptors ? [descriptors.receive, descriptors.change] : undefined
@@ -263,9 +219,6 @@ async function getWalletData(
   account: Account,
   network: Network
 ): Promise<WalletData | undefined> {
-  if (isLockedSinglesig(account)) {
-    return getLockedSinglesigWalletData(account, network)
-  }
   switch (account.policyType) {
     case 'singlesig': {
       if (account.keys.length !== 1) {

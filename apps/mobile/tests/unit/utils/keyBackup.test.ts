@@ -127,8 +127,6 @@ describe('secretFromBackupKey', () => {
 
 describe('password-protected keys in backups', () => {
   const lockedSecret: Secret = {
-    extendedPublicKey: 'xpub',
-    fingerprint: '00000000',
     locked: {
       cipher: 'sealed',
       iv: 'iv',
@@ -136,8 +134,7 @@ describe('password-protected keys in backups', () => {
       salt: 'salt',
       tag: 'tag',
       v: 1
-    },
-    walletDescriptors: ['wpkh(xpub/0/*)', 'wpkh(xpub/1/*)']
+    }
   }
 
   it('keeps the envelope sealed and never the seed', () => {

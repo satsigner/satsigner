@@ -19,14 +19,6 @@ const ENVELOPE_VERSION = 1
 
 type PasswordKey = { key: string; kdf: string; salt: string }
 
-type WalletDescriptors = [string, string]
-
-/** Fields that stay readable with the PIN alone while a key is locked. */
-type PublicSecretFields = Pick<
-  Secret,
-  'extendedPublicKey' | 'externalDescriptor' | 'fingerprint'
->
-
 function hasPrivateMaterial(secret: UnlockedSecret): boolean {
   return (
     secret.mnemonic !== undefined ||
@@ -61,32 +53,51 @@ function deriveEnvelopeKey(
   )
 }
 
-/**
- * Seals the whole secret in an envelope and keeps only public fields
- * readable, plus the wallet's public descriptors for singlesig keys, so the
- * account still loads, syncs and makes addresses with the PIN alone.
- */
-function sealSecret(
-  secret: UnlockedSecret,
-  passwordKey: PasswordKey,
-  publicFields: PublicSecretFields,
-  walletDescriptors: WalletDescriptors | undefined
-): Secret {
-  const { cipher, iv, tag } = aesGcmEncrypt(
-    JSON.stringify(UnlockedSecretSchema.parse(secret)),
-    passwordKey.key
-  )
+/** Re-derives the full PasswordKey (including kdf/salt) for re-sealing updates. */
+async function derivePasswordKeyFromEnvelope(
+  envelope: LockedSecretEnvelope,
+  password: string
+): Promise<PasswordKey> {
+  const key = await deriveEnvelopeKey(envelope, password)
+  return { kdf: envelope.kdf, key, salt: envelope.salt }
+}
+
+function sealEnvelope(
+  plaintext: string,
+  passwordKey: PasswordKey
+): LockedSecretEnvelope {
+  const { cipher, iv, tag } = aesGcmEncrypt(plaintext, passwordKey.key)
   return {
-    ...publicFields,
-    locked: {
-      cipher,
-      iv,
-      kdf: passwordKey.kdf,
-      salt: passwordKey.salt,
-      tag,
-      v: ENVELOPE_VERSION
-    },
-    ...(walletDescriptors && { walletDescriptors })
+    cipher,
+    iv,
+    kdf: passwordKey.kdf,
+    salt: passwordKey.salt,
+    tag,
+    v: ENVELOPE_VERSION
+  }
+}
+
+function openEnvelopeString(
+  envelope: LockedSecretEnvelope,
+  key: string
+): string | null {
+  try {
+    return aesGcmDecrypt(envelope, key)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Seals the whole key secret (xpub, descriptors, fingerprint, mnemonic, WIF)
+ * inside an authenticated envelope. Nothing is left readable with PIN alone.
+ */
+function sealSecret(secret: UnlockedSecret, passwordKey: PasswordKey): Secret {
+  return {
+    locked: sealEnvelope(
+      JSON.stringify(UnlockedSecretSchema.parse(secret)),
+      passwordKey
+    )
   }
 }
 
@@ -98,8 +109,11 @@ function openEnvelope(
   envelope: LockedSecretEnvelope,
   key: string
 ): UnlockedSecret | null {
+  const plaintext = openEnvelopeString(envelope, key)
+  if (plaintext === null) {
+    return null
+  }
   try {
-    const plaintext = aesGcmDecrypt(envelope, key)
     return UnlockedSecretSchema.parse(JSON.parse(plaintext))
   } catch {
     return null
@@ -119,12 +133,13 @@ function getLockedEnvelope(
 export {
   deriveEnvelopeKey,
   derivePasswordKey,
+  derivePasswordKeyFromEnvelope,
   getLockedEnvelope,
   hasPrivateMaterial,
   isSecretLocked,
   openEnvelope,
+  openEnvelopeString,
   type PasswordKey,
-  type PublicSecretFields,
-  sealSecret,
-  type WalletDescriptors
+  sealEnvelope,
+  sealSecret
 }

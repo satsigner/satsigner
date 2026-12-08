@@ -6,14 +6,27 @@ import { useMountEffect } from '@/hooks/useMountEffect'
 import { t } from '@/locales'
 import { useAuthStore } from '@/store/auth'
 import type { Account, UnlockedSecret } from '@/types/models/Account'
-import { submitAccountPassword } from '@/utils/accountPasswordUnlock'
+import {
+  submitAccountPassword,
+  submitAccountVaultUnlock
+} from '@/utils/accountPasswordUnlock'
 import { formatPinLockoutRemaining } from '@/utils/pinAttempts'
 
-type PromptRequest = {
+type SecretsPromptRequest = {
+  kind: 'secrets'
   account: Pick<Account, 'id' | 'keys'>
   reason: string
   resolve: (secrets: UnlockedSecret[] | null) => void
 }
+
+type VaultPromptRequest = {
+  kind: 'vault'
+  accountId: string
+  reason: string
+  resolve: (unlocked: boolean) => void
+}
+
+type PromptRequest = SecretsPromptRequest | VaultPromptRequest
 
 type PromptState = {
   error: string
@@ -40,19 +53,26 @@ function wrongPasswordMessage(left: number | undefined) {
 }
 
 /**
- * One password prompt per request: `requestAccountSecrets` resolves with the
- * unlocked secrets, or null when the user cancels. Nothing is kept after it
- * resolves, so every signature asks again.
+ * One password prompt per request:
+ * - `requestAccountSecrets`: unlocks key secrets for a single signing/export op.
+ * - `requestAccountUnlock`: unlocks the account vault (data + keys) into session.
  */
 function useAccountPasswordPrompt() {
   const [state, setState] = useState<PromptState>(CLOSED)
   const pending = useRef<PromptRequest | null>(null)
 
-  function settle(secrets: UnlockedSecret[] | null) {
+  function cancelPending() {
     const request = pending.current
     pending.current = null
     setState(CLOSED)
-    request?.resolve(secrets)
+    if (!request) {
+      return
+    }
+    if (request.kind === 'secrets') {
+      request.resolve(null)
+    } else {
+      request.resolve(false)
+    }
   }
 
   // An app lock cancels an open prompt, so nothing waits for a password
@@ -60,7 +80,7 @@ function useAccountPasswordPrompt() {
   useMountEffect(() =>
     useAuthStore.subscribe((auth) => {
       if (auth.lockTriggered && pending.current) {
-        settle(null)
+        cancelPending()
       }
     })
   )
@@ -69,9 +89,20 @@ function useAccountPasswordPrompt() {
     account: Pick<Account, 'id' | 'keys'>,
     reason: string
   ): Promise<UnlockedSecret[] | null> {
-    pending.current?.resolve(null)
+    cancelPending()
     return new Promise((resolve) => {
-      pending.current = { account, reason, resolve }
+      pending.current = { account, kind: 'secrets', reason, resolve }
+      setState({ ...CLOSED, reason, visible: true })
+    })
+  }
+
+  function requestAccountUnlock(
+    accountId: string,
+    reason: string
+  ): Promise<boolean> {
+    cancelPending()
+    return new Promise((resolve) => {
+      pending.current = { accountId, kind: 'vault', reason, resolve }
       setState({ ...CLOSED, reason, visible: true })
     })
   }
@@ -82,14 +113,57 @@ function useAccountPasswordPrompt() {
       return
     }
     setState((current) => ({ ...current, error: '', submitting: true }))
+
+    if (request.kind === 'vault') {
+      const result = await submitAccountVaultUnlock(request.accountId, password)
+      switch (result.kind) {
+        case 'unlocked': {
+          pending.current = null
+          setState(CLOSED)
+          request.resolve(true)
+          return
+        }
+        case 'deleted': {
+          cancelPending()
+          toast.error(t('accountPassword.prompt.deleted'))
+          router.replace('/signer/bitcoin/accountList')
+          return
+        }
+        case 'locked': {
+          setState((current) => ({
+            ...current,
+            error: t('accountPassword.prompt.locked', {
+              time: formatPinLockoutRemaining(result.remainingMs)
+            }),
+            submitting: false
+          }))
+          return
+        }
+        case 'wrong': {
+          setState((current) => ({
+            ...current,
+            error: wrongPasswordMessage(result.left),
+            submitting: false
+          }))
+          return
+        }
+        default: {
+          const _exhaustive: never = result
+          return _exhaustive
+        }
+      }
+    }
+
     const result = await submitAccountPassword(request.account, password)
     switch (result.kind) {
       case 'unlocked': {
-        settle(result.secrets)
+        pending.current = null
+        setState(CLOSED)
+        request.resolve(result.secrets)
         return
       }
       case 'deleted': {
-        settle(null)
+        cancelPending()
         toast.error(t('accountPassword.prompt.deleted'))
         router.replace('/signer/bitcoin/accountList')
         return
@@ -120,13 +194,14 @@ function useAccountPasswordPrompt() {
   }
 
   function cancel() {
-    settle(null)
+    cancelPending()
   }
 
   return {
     cancel,
     prompt: state,
     requestAccountSecrets,
+    requestAccountUnlock,
     submit
   }
 }

@@ -1,4 +1,11 @@
-import type { Account } from '@/types/models/Account'
+import { getUnlockedVault } from '@/store/accountVaultSession'
+import { LockedSecretEnvelopeSchema } from '@/types/models/Account'
+import type { Account, LockedSecretEnvelope } from '@/types/models/Account'
+import {
+  createLockedAccountStub,
+  hydrateUnlockedAccount,
+  openAccountData
+} from '@/utils/accountVaultData'
 
 import { getDb } from '../connection'
 import { rowToAccount, rowToAddress, rowToNostrDm, rowToUtxo } from '../mappers'
@@ -15,6 +22,20 @@ import {
   hydrateTransactionRows
 } from './children'
 import { getLabelsByAccount } from './labels'
+
+function parseLockedEnvelope(
+  raw: string | null | undefined
+): LockedSecretEnvelope | null {
+  if (!raw) {
+    return null
+  }
+  try {
+    const parsed = LockedSecretEnvelopeSchema.safeParse(JSON.parse(raw))
+    return parsed.success ? parsed.data : null
+  } catch {
+    return null
+  }
+}
 
 function getAccounts(): Account[] {
   const db = getDb()
@@ -35,7 +56,45 @@ function getAccountById(id: string): Account | undefined {
   return hydrateAccount(row)
 }
 
+function getAccountLockedData(id: string): LockedSecretEnvelope | null {
+  const db = getDb()
+  const row = db
+    .execute<{ locked_data: string | null }>(
+      'SELECT locked_data FROM accounts WHERE id = ?',
+      [id]
+    )
+    .rows.item(0)
+  return parseLockedEnvelope(row?.locked_data)
+}
+
+function hydratePasswordProtectedAccount(row: AccountRow): Account {
+  const stubBase = {
+    createdAt: new Date(row.created_at),
+    displayIndex: row.display_index ?? 0,
+    id: row.id,
+    name: row.name,
+    network: row.network
+  }
+  const vault = getUnlockedVault(row.id)
+  if (!vault) {
+    return createLockedAccountStub(stubBase)
+  }
+  const envelope = parseLockedEnvelope(row.locked_data)
+  if (!envelope) {
+    return createLockedAccountStub(stubBase)
+  }
+  const data = openAccountData(envelope, vault.passwordKey.key)
+  if (!data) {
+    return createLockedAccountStub(stubBase)
+  }
+  return hydrateUnlockedAccount(stubBase, data)
+}
+
 function hydrateAccount(row: AccountRow): Account {
+  if (row.password_protected === 1) {
+    return hydratePasswordProtectedAccount(row)
+  }
+
   const db = getDb()
   const accountId = row.id
 
@@ -49,7 +108,7 @@ function hydrateAccount(row: AccountRow): Account {
     'SELECT * FROM utxos WHERE account_id = ?',
     [accountId]
   )
-  const utxos = utxoRows._array.map((row) => rowToUtxo(row))
+  const utxos = utxoRows._array.map((utxoRow) => rowToUtxo(utxoRow))
 
   const { rows: addrRows } = db.execute<AddressRow>(
     'SELECT * FROM addresses WHERE account_id = ?',
@@ -71,7 +130,7 @@ function hydrateAccount(row: AccountRow): Account {
     'SELECT * FROM nostr_dms WHERE account_id = ? ORDER BY created_at DESC',
     [accountId]
   )
-  const dms = dmRows._array.map((row) => rowToNostrDm(row))
+  const dms = dmRows._array.map((dmRow) => rowToNostrDm(dmRow))
 
   const { rows: relayRows } = db.execute<{ url: string }>(
     'SELECT url FROM nostr_relays WHERE account_id = ?',
@@ -97,4 +156,4 @@ function hydrateAccount(row: AccountRow): Account {
   )
 }
 
-export { getAccountById, getAccounts }
+export { getAccountById, getAccountLockedData, getAccounts }

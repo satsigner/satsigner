@@ -1,6 +1,10 @@
 import { z } from 'zod'
 
-import { PIN_KEY, PIN_REKEY_JOURNAL_KEY } from '@/config/auth'
+import {
+  MAX_ACCOUNT_KEY_SLOTS,
+  PIN_KEY,
+  PIN_REKEY_JOURNAL_KEY
+} from '@/config/auth'
 import {
   deleteItem,
   getItem,
@@ -68,13 +72,19 @@ function rpcCredentialsSlot(network: string): PinSecretSlot {
 
 /** Every secret encrypted under the PIN digest. */
 function listPinSecretSlots(
-  accounts: Pick<Account, 'id' | 'keys'>[],
+  accounts: Pick<Account, 'id' | 'keys' | 'passwordProtected'>[],
   identityNpubs: string[]
 ): PinSecretSlot[] {
   return [
-    ...accounts.flatMap((account) =>
-      account.keys.map((_, keyIndex) => accountKeySlot(account.id, keyIndex))
-    ),
+    ...accounts.flatMap((account) => {
+      const slotCount =
+        account.passwordProtected && account.keys.length === 0
+          ? MAX_ACCOUNT_KEY_SLOTS
+          : account.keys.length
+      return Array.from({ length: slotCount }, (_, keyIndex) =>
+        accountKeySlot(account.id, keyIndex)
+      )
+    }),
     ...identityNpubs.map(nostrIdentitySlot),
     ...accounts.map((account) => nostrAccountSlot(account.id)),
     { kind: 'lndConfig' },

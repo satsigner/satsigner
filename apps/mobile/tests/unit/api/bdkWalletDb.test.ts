@@ -220,7 +220,6 @@ describe('password-protected singlesig wallets', () => {
     iv: '',
     scriptVersion: 'P2WPKH',
     secret: {
-      extendedPublicKey: 'tpubD6NzVbkrYhZ4X',
       locked: {
         cipher: 'c',
         iv: 'i',
@@ -228,8 +227,7 @@ describe('password-protected singlesig wallets', () => {
         salt: 's',
         tag: 't',
         v: 1
-      },
-      walletDescriptors: [DESCRIPTOR, CHANGE_DESCRIPTOR]
+      }
     }
   }
   const lockedAccount: Account = {
@@ -272,19 +270,13 @@ describe('password-protected singlesig wallets', () => {
     jest.mocked(walletNameFromDescriptor).mockReturnValue(WITH_CHANGE_NAME)
   })
 
-  it('opens a watch-only wallet from the stored public descriptors', async () => {
+  it('refuses to open a wallet while the key is still locked', async () => {
     mockExistingFiles([WALLETS_PATH, SIGNET_PATH])
 
-    const walletData = await getWalletData(lockedAccount, Network.Signet)
-
-    expect(MockBdkWallet).toHaveBeenCalledWith(
-      DESCRIPTOR,
-      CHANGE_DESCRIPTOR,
-      Network.Signet,
-      SIGNET_PATH
+    await expect(getWalletData(lockedAccount, Network.Signet)).rejects.toThrow(
+      'Invalid secret'
     )
-    expect(walletData?.isNewDatabase).toBe(false)
-    expect(walletData?.fingerprint).toBe('00000000')
+    expect(MockBdkWallet).not.toHaveBeenCalled()
   })
 
   it('names the database after the descriptors it opens with', async () => {
