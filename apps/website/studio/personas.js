@@ -560,8 +560,8 @@ const STUDIO_PERSONAS = [
       'Must actively inspect PSBT outputs and Nostr event kinds; convenience invites blind signing'
     ],
     images: [
-      { src: '/imgs/studio/personas/kestrel-terminal.svg', alt: 'Dark monochrome terminal showing Samira’s assistant Kestrel connected over NIP-17 with a capped allowance and a PSBT queued for her signature.' },
-      { src: '/imgs/studio/personas/kestrel-rack.svg', alt: 'Minimal monochrome server rack illustration representing the headless host where Samira’s agent runs.' }
+      { src: '/imgs/studio/personas/samira-desk.jpg', alt: 'Photorealistic over-the-shoulder shot of Samira Okafor at her office desk, checking the Agent Allowance wallet on her phone.' },
+      { src: '/imgs/studio/personas/samira-app.jpg', alt: 'Photorealistic close-up of Samira Okafor reviewing Kestrel’s NIP-17 signature requests and a 25,000 sat Lightning invoice on SatSigner.' }
     ],
     accounts: [
       {
