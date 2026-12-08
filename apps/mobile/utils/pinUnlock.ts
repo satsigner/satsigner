@@ -7,19 +7,26 @@ import {
   preparePinMaterial,
   recoverWorkingPinDigest
 } from '@/utils/pinKdf'
-import { clearPinRekeyJournalFor } from '@/utils/pinRekey'
+import {
+  applyPendingPinRekey,
+  clearPinRekeyJournal,
+  clearPinRekeyJournalFor
+} from '@/utils/pinRekey'
 import { setSessionPinDigest } from '@/utils/pinSession'
 import { reEncryptPinBoundSecrets } from '@/utils/reEncryptPinSecrets'
 
 async function getFirstEncryptedKeyProbe(): Promise<EncryptedKeySecret | null> {
   const { accounts } = useAccountsStore.getState()
   for (const account of accounts) {
-    const storedKeys = await Promise.all(
-      account.keys.map((_, index) => getKeySecret(account.id, index))
-    )
-    const probe = storedKeys.find((stored) => stored?.secret)
-    if (probe?.secret) {
-      return probe
+    for (const key of account.keys) {
+      try {
+        const stored = await getKeySecret(account.id, key.index)
+        if (stored?.secret && stored.iv) {
+          return stored
+        }
+      } catch {
+        // Ignore unreadable slots so a valid sibling key can still serve as probe.
+      }
     }
   }
   return null
@@ -31,9 +38,13 @@ async function bindSessionPinDigest(
   salt: string,
   storedDigest: string
 ): Promise<void> {
-  const probe = await getFirstEncryptedKeyProbe()
-  const digest = await recoverWorkingPinDigest(pin, salt, storedDigest, probe)
-  setSessionPinDigest(digest)
+  try {
+    const probe = await getFirstEncryptedKeyProbe()
+    const digest = await recoverWorkingPinDigest(pin, salt, storedDigest, probe)
+    setSessionPinDigest(digest)
+  } catch {
+    setSessionPinDigest(storedDigest)
+  }
 }
 
 /**
@@ -47,14 +58,17 @@ async function migrateStoredPinKdf(
   salt: string,
   storedDigest: string
 ): Promise<string | null> {
-  const { accounts } = useAccountsStore.getState()
   try {
     const upgradedDigest = await migratePinKdfIfNeeded(
       pin,
       salt,
       storedDigest,
       (oldDigest, newDigest) =>
-        reEncryptPinBoundSecrets(oldDigest, newDigest, accounts)
+        reEncryptPinBoundSecrets(
+          oldDigest,
+          newDigest,
+          useAccountsStore.getState().accounts
+        )
     )
     if (upgradedDigest) {
       // A journal left behind matches the committed digest, so the next PIN
@@ -63,6 +77,7 @@ async function migrateStoredPinKdf(
     }
     return upgradedDigest
   } catch {
+    await applyPendingPinRekey().catch(() => undefined)
     return null
   }
 }
@@ -74,7 +89,11 @@ async function finalizePinAuthSuccess(
   onSuccess: () => void | Promise<void>
 ): Promise<void> {
   const upgradedDigest = await migrateStoredPinKdf(pin, salt, storedDigest)
-  await bindSessionPinDigest(pin, salt, upgradedDigest ?? storedDigest)
+  if (upgradedDigest) {
+    setSessionPinDigest(upgradedDigest)
+  } else {
+    await bindSessionPinDigest(pin, salt, storedDigest)
+  }
   await onSuccess()
 }
 
@@ -86,6 +105,7 @@ async function finalizePinAuthSuccess(
 async function promoteDuressPin(pin: string): Promise<void> {
   const material = await preparePinMaterial(pin)
   await commitPinMaterial(material)
+  await clearPinRekeyJournal().catch(() => undefined)
   setSessionPinDigest(material.digest)
 }
 

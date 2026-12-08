@@ -1,8 +1,8 @@
 import { useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import type { SetStateAction } from 'react'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { toast } from 'sonner-native'
-import { useShallow } from 'zustand/react/shallow'
 
 import { SSIconCheckCircleThin, SSIconCircleXThin } from '@/components/icons'
 import SSButton from '@/components/SSButton'
@@ -12,7 +12,6 @@ import { useStoredPinLength } from '@/hooks/useStoredPinLength'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useAuthStore } from '@/store/auth'
 import { Layout, Sizes } from '@/styles'
 import { setDuressPinSafely } from '@/utils/duressPin'
 import { emptyPin } from '@/utils/pin'
@@ -27,17 +26,15 @@ export default function SetDuressPin() {
     return null
   }
   // The duress PIN must match the main PIN's length.
-  return <SetDuressPinForm pinLength={pinLength} />
+  return <SetDuressPinForm key={pinLength} pinLength={pinLength} />
 }
 
 function SetDuressPinForm({ pinLength }: { pinLength: number }) {
   const router = useRouter()
   const insets = useSafeAreaInsets()
-  const [setFirstTime, setRequiresAuth] = useAuthStore(
-    useShallow((state) => [state.setFirstTime, state.setRequiresAuth])
-  )
 
   const [loading, setLoading] = useState(false)
+  const submitting = useRef(false)
   const [stage, setStage] = useState<Stage>('set')
 
   const [pinArray, setPinArray] = useState(() => emptyPin(pinLength))
@@ -50,16 +47,32 @@ function SetDuressPinForm({ pinLength }: { pinLength: number }) {
   const pinsMatch = pinArray.join('') === confirmationPinArray.join('')
 
   function clearPin() {
+    if (loading) {
+      return
+    }
     setPinArray(emptyPin(pinLength))
   }
 
   function clearConfirmationPin() {
+    if (loading) {
+      return
+    }
     setConfirmationPinArray(emptyPin(pinLength))
   }
 
+  function handleConfirmationPinChange(update: SetStateAction<string[]>) {
+    if (loading) {
+      return
+    }
+    setConfirmationPinArray(update)
+  }
+
   function handleGoBack() {
-    clearPin()
-    clearConfirmationPin()
+    if (loading) {
+      return
+    }
+    setPinArray(emptyPin(pinLength))
+    setConfirmationPinArray(emptyPin(pinLength))
     setStage('set')
   }
 
@@ -70,7 +83,9 @@ function SetDuressPinForm({ pinLength }: { pinLength: number }) {
     }
     if (result === 'matchesMainPin') {
       toast.error(t('auth.pinMatchDuressPin'))
-      handleGoBack()
+      setPinArray(emptyPin(pinLength))
+      setConfirmationPinArray(emptyPin(pinLength))
+      setStage('set')
     }
     if (result === 'failed') {
       toast.error(t('auth.duressPinSetFailed'))
@@ -79,6 +94,8 @@ function SetDuressPinForm({ pinLength }: { pinLength: number }) {
   }
 
   function handleSetPinLater() {
+    setPinArray(emptyPin(pinLength))
+    setConfirmationPinArray(emptyPin(pinLength))
     router.back()
   }
 
@@ -87,22 +104,32 @@ function SetDuressPinForm({ pinLength }: { pinLength: number }) {
   }
 
   async function handleSetPin() {
+    if (submitting.current) {
+      return
+    }
     if (pinArray.join('') !== confirmationPinArray.join('')) {
       return
     }
 
+    submitting.current = true
     setLoading(true)
-    const isPinSet = await persistDuressPin(pinArray.join(''))
-    setLoading(false)
+    let isPinSet = false
+    try {
+      isPinSet = await persistDuressPin(pinArray.join(''))
+    } catch {
+      toast.error(t('auth.duressPinSetFailed'))
+    } finally {
+      submitting.current = false
+      setLoading(false)
+    }
 
     if (!isPinSet) {
       return
     }
 
+    setPinArray(emptyPin(pinLength))
+    setConfirmationPinArray(emptyPin(pinLength))
     router.back()
-
-    setFirstTime(false)
-    setRequiresAuth(true)
   }
 
   function getTitle() {
@@ -156,7 +183,7 @@ function SetDuressPinForm({ pinLength }: { pinLength: number }) {
           {stage === 're-enter' && (
             <SSPinInput
               pin={confirmationPinArray}
-              setPin={setConfirmationPinArray}
+              setPin={handleConfirmationPinChange}
               feedback={getFeedback()}
             />
           )}
@@ -180,12 +207,13 @@ function SetDuressPinForm({ pinLength }: { pinLength: number }) {
               label={t('auth.setDuressPin')}
               variant="secondary"
               loading={loading}
+              disabled={loading}
               onPress={() => handleSetPin()}
             />
           )}
           {stage === 'set' && !pinFilled && (
             <SSButton
-              label={t('auth.setDuressPinLater')}
+              label={t('common.cancel')}
               variant="ghost"
               onPress={() => handleSetPinLater()}
             />
@@ -201,6 +229,7 @@ function SetDuressPinForm({ pinLength }: { pinLength: number }) {
             <SSButton
               label={t('common.goBack')}
               variant="ghost"
+              disabled={loading}
               onPress={() => handleGoBack()}
             />
           )}
@@ -208,6 +237,7 @@ function SetDuressPinForm({ pinLength }: { pinLength: number }) {
             <SSButton
               label={t('common.clear')}
               variant="ghost"
+              disabled={loading}
               onPress={() => clearConfirmationPin()}
             />
           )}
