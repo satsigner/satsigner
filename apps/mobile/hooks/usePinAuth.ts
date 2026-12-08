@@ -200,9 +200,7 @@ function usePinAuth({ onSuccess, onTriesOver, maxTries }: UsePinAuthProps) {
     }
 
     const { duressPinEnabled } = useAuthStore.getState()
-    let pinMatched = false
     const result = await verifyPin(inputPin, duressPinEnabled, async () => {
-      pinMatched = true
       useAuthStore.getState().resetPinTries()
       setEnteredPin(null)
       setTries(0)
@@ -222,9 +220,7 @@ function usePinAuth({ onSuccess, onTriesOver, maxTries }: UsePinAuthProps) {
       verifyingRef.current = false
       setVerifying(false)
       setEnteredPin(null)
-      if (!pinMatched) {
-        toast.error(t('auth.pinRetrieveFailed'))
-      }
+      toast.error(t('auth.pinRetrieveFailed'))
       return
     }
 

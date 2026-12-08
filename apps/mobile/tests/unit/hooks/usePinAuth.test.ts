@@ -440,6 +440,25 @@ describe('usePinAuth', () => {
     expect(hook.current?.pin).toStrictEqual(emptyPin(PIN_SIZE))
   })
 
+  it('shows an error toast when onSuccess rejects after a matching PIN', async () => {
+    mock.safeEqualHex.mockReturnValue(true)
+    mock.finalizePinAuthSuccess.mockImplementation(
+      async (_pin, _salt, _hash, onSuccess) => {
+        await onSuccess()
+      }
+    )
+    const hook = await renderPinAuth({
+      onSuccess: jest.fn().mockRejectedValue(new Error('unlock failed'))
+    })
+
+    await enterPin(hook, '1234')
+
+    expect(toast.error).toHaveBeenCalledTimes(1)
+    expect(useAuthStore.getState().pinTries).toBe(0)
+    expect(hook.current?.verifying).toBe(false)
+    expect(hook.current?.pin).toStrictEqual(emptyPin(PIN_SIZE))
+  })
+
   it('stops verifying when the stored KDF config cannot be read', async () => {
     mock.getStoredKdfConfig.mockRejectedValue(new Error('No usable PIN KDF'))
     const hook = await renderPinAuth({ onSuccess: jest.fn() })

@@ -10,7 +10,8 @@ import {
 import {
   applyPendingPinRekey,
   clearPinRekeyJournal,
-  clearPinRekeyJournalFor
+  clearPinRekeyJournalFor,
+  hasPendingPinRekey
 } from '@/utils/pinRekey'
 import { setSessionPinDigest } from '@/utils/pinSession'
 import { reEncryptPinBoundSecrets } from '@/utils/reEncryptPinSecrets'
@@ -39,6 +40,10 @@ async function bindSessionPinDigest(
   storedDigest: string
 ): Promise<void> {
   try {
+    if (await hasPendingPinRekey()) {
+      setSessionPinDigest(storedDigest)
+      return
+    }
     const probe = await getFirstEncryptedKeyProbe()
     const digest = await recoverWorkingPinDigest(pin, salt, storedDigest, probe)
     setSessionPinDigest(digest)

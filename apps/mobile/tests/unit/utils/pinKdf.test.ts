@@ -1,5 +1,6 @@
 import * as nodeCrypto from 'node:crypto'
 
+import * as SecureStore from 'expo-secure-store'
 import { __store as secureStore } from 'expo-secure-store'
 import QuickCrypto from 'react-native-quick-crypto'
 
@@ -363,6 +364,37 @@ describe('pinKdf', () => {
       expect(parseKdf(secureStore[sk(PIN_KDF_KEY)])).toStrictEqual(
         ARGON2_CONFIG
       )
+    })
+
+    it('retains the proven digest without marking the KDF unavailable when persistence fails', async () => {
+      const stored = realPbkdf2(PIN, SALT, 10_000)
+      const originalSetItem = jest
+        .mocked(SecureStore.setItemAsync)
+        .getMockImplementation()
+      jest
+        .mocked(SecureStore.setItemAsync)
+        .mockRejectedValueOnce(new Error('keychain locked'))
+      jest
+        .mocked(pinDigestOpensSecret)
+        .mockResolvedValueOnce(false)
+        .mockResolvedValueOnce(true)
+
+      try {
+        const recovered = await recoverWorkingPinDigest(
+          PIN,
+          SALT,
+          stored,
+          probe
+        )
+
+        expect(recovered).not.toBe(stored)
+        expect(recovered).toHaveLength(64)
+        expect(getBestAvailableKdf()).toStrictEqual(ARGON2_CONFIG)
+      } finally {
+        jest
+          .mocked(SecureStore.setItemAsync)
+          .mockImplementation(originalSetItem)
+      }
     })
   })
 

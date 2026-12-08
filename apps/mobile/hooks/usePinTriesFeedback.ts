@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { t } from '@/locales'
 import { useAuthStore } from '@/store/auth'
 import { error, gray, warning } from '@/styles/colors'
-import { toPinAttempts } from '@/utils/pinAttempts'
+import { normalizeMaxTries, toPinAttempts } from '@/utils/pinAttempts'
 
 const ERASE_WARNING_TRIES_LEFT = 2
 
@@ -36,11 +36,12 @@ export function usePinTriesFeedback() {
   const [pinTries, pinMaxTries] = useAuthStore(
     useShallow((state) => [state.pinTries, state.pinMaxTries])
   )
-  const attempts = toPinAttempts(pinTries, pinMaxTries)
+  const safeMaxTries = normalizeMaxTries(pinMaxTries)
+  const attempts = toPinAttempts(pinTries, safeMaxTries)
   const triesLeft = attempts.status === 'counting' ? attempts.left : 0
   return {
     feedbackBold: triesLeft <= ERASE_WARNING_TRIES_LEFT,
     feedbackColor: getWarningColor(triesLeft),
-    feedbackText: getWarningText(triesLeft, pinMaxTries)
+    feedbackText: getWarningText(triesLeft, safeMaxTries)
   }
 }

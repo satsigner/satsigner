@@ -39,4 +39,4 @@ function clampPinTries(failed: number, maxTries: number): number {
   return Math.min(safeFailed, Math.max(0, safeMax - 1))
 }
 
-export { clampPinTries, type PinAttempts, toPinAttempts }
+export { clampPinTries, normalizeMaxTries, type PinAttempts, toPinAttempts }

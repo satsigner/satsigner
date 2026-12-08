@@ -22,7 +22,7 @@ import { randomKey } from '@/utils/crypto'
 import { formatPageUrl } from '@/utils/format'
 import { isRecord } from '@/utils/object'
 import { getPin } from '@/utils/pin'
-import { clampPinTries } from '@/utils/pinAttempts'
+import { clampPinTries, normalizeMaxTries } from '@/utils/pinAttempts'
 import {
   commitPinMaterial,
   derivePinDigest,
@@ -165,7 +165,7 @@ const useAuthStore = create<AuthState & AuthAction>()(
       getPagesHistory: () => ['/', ...get().pageHistory],
       incrementPinTries: () => {
         set({ pinTries: get().pinTries + 1 })
-        const triesLeft = get().pinMaxTries - get().pinTries
+        const triesLeft = normalizeMaxTries(get().pinMaxTries) - get().pinTries
         return triesLeft
       },
       justUnlocked: false,

@@ -164,6 +164,12 @@ describe('auth store PIN tries', () => {
     expect(useAuthStore.getState().incrementPinTries()).toBe(0)
     expect(useAuthStore.getState().pinTries).toBe(3)
   })
+
+  it('incrementPinTries normalizes invalid stored limits', () => {
+    useAuthStore.setState({ pinMaxTries: 0, pinTries: 0 })
+
+    expect(useAuthStore.getState().incrementPinTries()).toBeGreaterThan(0)
+  })
 })
 
 describe('auth store - setPinMaxTries', () => {
