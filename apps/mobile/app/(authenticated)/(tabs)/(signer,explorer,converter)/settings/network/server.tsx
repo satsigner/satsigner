@@ -101,7 +101,17 @@ export default function NetworkSettings() {
   }
 
   function handleRemove(server: Server) {
-    removeCustomServer(server)
+    const removed = removeCustomServer(server)
+    if (!removed) {
+      toast.error(tn('custom.cannotDeleteActive'))
+      return
+    }
+    if (isSameServer(selectedServers[server.network], server)) {
+      setSelectedServers((prev) => ({
+        ...prev,
+        [server.network]: configs[server.network].server
+      }))
+    }
   }
 
   function showSuccessToast(server: Server, result: ConnectionTestSuccess) {
@@ -274,7 +284,10 @@ export default function NetworkSettings() {
                                 handleSelectServer(network, server)
                               }
                               selected={
-                                selectedServers[network].url === server.url &&
+                                isSameServer(
+                                  selectedServers[network],
+                                  server
+                                ) &&
                                 selectedServers[network].network ===
                                   server.network
                               }
