@@ -11,9 +11,12 @@
 .dash-actions button:hover { border-color: var(--line-hot); }
 .dash-actions .dash-cta { background: var(--ink); color: var(--page); border-color: var(--ink); }
 .dashboard section + section { margin-top: 56px; }
-#personas-view.dashboard { max-width: 1200px; padding-top: 28px; }
-.dash-persona-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 16px; row-gap: 14px; align-items: start; }
-.dash-persona { display: grid; grid-template-rows: subgrid; grid-row: span 11; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+#personas-view.dashboard { max-width: none; width: 100%; box-sizing: border-box; padding: 28px 0 96px; }
+.dash-persona-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 16px; row-gap: 14px; align-items: start; }
+@media (max-width: 1280px) {
+  .dash-persona-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.dash-persona { display: grid; grid-template-rows: subgrid; grid-row: span 13; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
 .dash-persona-slider { position: relative; width: 100%; aspect-ratio: 1; }
 .dash-persona-slider > img { width: 100%; height: 100%; object-fit: cover; object-position: center 18%; border-radius: 8px; display: block; }
 .dash-persona-nav { position: absolute; top: 50%; display: grid; place-items: center; width: 22px; height: 22px; margin-top: -11px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; opacity: 0.4; }
@@ -37,6 +40,7 @@
 .dash-persona-wallets { margin: 0; padding: 0; list-style: none; }
 .dash-persona-wallets li { display: grid; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; overflow-wrap: anywhere; }
 .dash-persona-wallets span { color: var(--ink-muted); }
+.dash-persona-wallets .dash-persona-layer { justify-self: start; padding: 1px 6px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink-soft); font-size: 10px; letter-spacing: 0.8px; text-transform: uppercase; }
 .dash-persona-wallets code { font-size: 12px; }
 .dash-persona-labels { display: flex; flex-wrap: wrap; gap: 6px; }
 .dash-persona-labels span { padding: 2px 8px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink); font-size: 12px; }

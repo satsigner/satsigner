@@ -267,6 +267,59 @@ html[data-theme="light"] .stage-home:hover {
 }
 
 .component-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 2.25rem;
+}
+
+.component-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.component-subtabs button {
+  padding: 0.45rem 0.95rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--pill);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.component-subtabs button.is-on {
+  border-color: var(--line-hot);
+  background: var(--pill-active);
+  color: var(--ink);
+}
+
+.component-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 0.85rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.component-section-head h2 {
+  margin: 0;
+  font-size: 0.76rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.component-section-head span {
+  font-size: 0.78rem;
+  color: var(--ink-faint);
+}
+
+.component-section-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
   gap: 0;
@@ -442,14 +495,20 @@ html[data-theme="light"] .screen-preview::after {
   opacity: 1;
 }
 
-#card-height {
+.screens-controls {
   position: fixed;
   top: 1.25rem;
   right: calc(1.5rem + 2.05rem + 0.5rem);
   z-index: 7;
+  display: flex;
+  gap: 0.35rem;
 }
 
-body:not(:has(#list-view:not([hidden]))) #card-height {
+body:not(:has(#list-view:not([hidden]), #table-view:not([hidden]))) .screens-controls {
+  display: none;
+}
+
+body:has(#table-view:not([hidden])) #card-height {
   display: none;
 }
 
@@ -538,8 +597,14 @@ body.is-full-cards .screen-card {
 }
 
 .flow-scroll {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  min-height: 100vh;
+  box-sizing: border-box;
   overflow: visible;
   padding: calc(1.25rem + 4rem + 1.5rem) 1.5rem 3rem;
+  touch-action: pan-x pan-y;
 }
 
 .flow-zoom {
@@ -564,8 +629,65 @@ body.is-full-cards .screen-card {
   cursor: pointer;
 }
 
+.flow-zoom button[aria-pressed="true"] {
+  border-color: var(--line-hot);
+  background: var(--pill-active);
+}
+
+.flow-node.has-thumb {
+  justify-content: flex-start;
+  gap: 0.35rem;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.flow-node.has-thumb.is-hot,
+.flow-node.has-thumb:hover,
+.flow-node.has-thumb:focus-visible {
+  border-color: transparent;
+  background: transparent;
+  outline: none;
+}
+
+.flow-node-thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 390 / 844;
+  border-radius: 17.143% / 7.921%;
+  overflow: hidden;
+  background: #000;
+  box-shadow: 0 0 0 1px var(--line-strong);
+  transition: box-shadow 0.2s ease;
+  pointer-events: none;
+}
+
+.flow-node.has-thumb.is-hot .flow-node-thumb,
+.flow-node.has-thumb:hover .flow-node-thumb,
+.flow-node.has-thumb:focus-visible .flow-node-thumb {
+  box-shadow:
+    0 0 0 1.5px var(--line-hot),
+    0 0 22px var(--glow);
+}
+
+.flow-node-thumb iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 390px;
+  height: 844px;
+  border: 0;
+  border-radius: 17.143% / 7.921%;
+  transform: scale(0.358974);
+  transform-origin: top left;
+  pointer-events: none;
+}
+
 .flow-scale {
   position: relative;
+  flex: none;
+  margin: auto;
 }
 
 .flow-canvas {

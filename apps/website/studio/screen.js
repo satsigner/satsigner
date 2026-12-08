@@ -56,6 +56,8 @@ function headerQuote() {
 
 function accountFiat(sats) {
   const spot = fiatSpotPrice()
+  const code = spot ? spot.code : 'USD'
+  if (privacyMode) return PRIVACY_MASK + ' <span>' + code + '</span>'
   if (!spot) return satsUsd(sats) + ' <span>USD</span>'
   return formatFiat(sats, spot.price, spot.code) + ' <span>' + spot.code + '</span>'
 }
@@ -63,6 +65,7 @@ function accountFiat(sats) {
 function txFiatHtml(tx) {
   const spot = fiatSpotPrice()
   const code = spot ? spot.code : 'USD'
+  if (privacyMode) return '<span class="tx-price">' + PRIVACY_MASK + '</span> <span class="tx-ccy">' + code + '</span>'
   const now = spot ? formatFiat(tx.amount, spot.price, code) : satsUsd(tx.amount)
   const unix = Math.floor(Date.now() / 1000) - (tx.conf || 0) * 600
   const thenPrice = spot ? bundledPriceAt(unix) : null
@@ -87,7 +90,6 @@ const groups = {
       { title: 'Bitcoin', icon: 'bitcoin', screen: 'accounts' },
       { title: 'Lightning', icon: 'lightning', screen: 'lightning' },
       { title: 'Ark', icon: 'ark', screen: 'ark' },
-      { title: 'Liquid', icon: 'liquid', soon: true, upcoming: 'liquid' },
       { title: 'ECash', icon: 'ecash', screen: 'ecash' },
       { title: 'Nostr', icon: 'nostr', screen: 'nostr' }
     ]
@@ -111,7 +113,7 @@ const groups = {
     title: 'Converter',
     items: [
       { title: 'Currency', icon: 'currency', screen: 'currency' },
-      { title: 'Time', icon: 'time', soon: true, upcoming: 'time' },
+      { title: 'Time', icon: 'time', screen: 'converter-time' },
       { title: 'Energy', icon: 'energy', screen: 'converter-energy' }
     ]
   }
@@ -156,8 +158,53 @@ document.querySelectorAll('.phone-screen > section').forEach((section) => {
 
 const titleEl = document.getElementById('menu-title')
 const listEl = document.getElementById('menu-list')
+const viewModeToggleEl = document.getElementById('view-mode-toggle')
 const tabs = document.querySelectorAll('.tab')
 let activeTab = 'signer'
+let homeViewMode = 'list'
+let explorerDashNetwork = 'bitcoin'
+let privacyMode = false
+const PRIVACY_MASK = '••••'
+
+function paintPrivacyToggles() {
+  if (typeof ss === 'undefined') return
+  const glyph = ss.icon(privacyMode ? 'eyeOff' : 'eyeOn', { size: 22 })
+  document.querySelectorAll('[data-privacy-toggle]').forEach((btn) => {
+    btn.innerHTML = glyph
+    btn.setAttribute('aria-pressed', String(privacyMode))
+    btn.setAttribute('aria-label', privacyMode ? 'Show sensitive data' : 'Hide sensitive data')
+  })
+}
+
+function refreshPrivacyViews() {
+  paintPrivacyToggles()
+  if (!views.menu.hidden) renderMenu(activeTab)
+  if (!views.accounts.hidden) renderAccounts()
+  if (!views.account.hidden) renderAccount()
+  if (views.kit && !views.kit.hidden && typeof kitCurrent !== 'undefined' && kitCurrent) {
+    openKitScreen(kitCurrent)
+  }
+}
+
+function togglePrivacyMode() {
+  privacyMode = !privacyMode
+  refreshPrivacyViews()
+}
+
+function paintViewModeToggle() {
+  if (!viewModeToggleEl || typeof ss === 'undefined') return
+  const nextIcon = homeViewMode === 'dashboard' ? 'listRectangles' : 'dashboardGrid'
+  viewModeToggleEl.innerHTML = ss.icon(nextIcon, { size: 20 })
+  viewModeToggleEl.setAttribute('aria-pressed', String(homeViewMode === 'dashboard'))
+}
+
+if (viewModeToggleEl) {
+  viewModeToggleEl.addEventListener('click', () => {
+    homeViewMode = homeViewMode === 'dashboard' ? 'list' : 'dashboard'
+    paintViewModeToggle()
+    renderMenu(activeTab)
+  })
+}
 
 const demoQuery = new URLSearchParams(location.search)
 const isStage = Boolean(document.querySelector('.stage'))
@@ -180,12 +227,159 @@ function show(name, route) {
     url.hash = routeId
     history.replaceState(null, '', url)
   }
+  if (demoQuery.has('persist') && window.parent !== window) {
+    window.parent.postMessage({ type: 'satsigner-screen', screen: routeId }, location.origin)
+  }
+}
+
+function renderDashboardHome(tab) {
+  if (typeof ss === 'undefined') return ''
+  const totalSats = accounts.reduce((sum, a) => sum + (a.balance || 0), 0)
+  const fiatSpot = fiatSpotPrice()
+  const fiatCode = fiatSpot ? fiatSpot.code : 'USD'
+  const btcPrice = fiatSpot ? fiatSpot.price : USD_PER_BTC
+  const totalFiat = formatFiat(totalSats, btcPrice, fiatCode)
+  const satsPerUnit = btcPrice > 0 ? Math.round(SATS_PER_BTC / btcPrice) : 0
+  const hundredKSatsFiat = formatFiat(100000, btcPrice, fiatCode)
+
+  if (tab === 'signer') {
+    const mask = (v) => (privacyMode ? PRIVACY_MASK : v)
+    return `<div class="ss-dash-grid">
+      <div class="ss-dash-band-full menu-item" style="animation-delay:0ms">
+        ${ss.dashboardCard({ go: 'accounts', tone: 'accent' },
+          ss.dashboardHeader({ icon: ss.icon('bitcoin', { size: 14 }), label: 'Bitcoin', trailing: `<span class="ss-dash-dot is-live"></span>` }),
+          ss.dashboardAmount({ value: mask(totalSats.toLocaleString('en-US')), unit: 'sats', variant: 'hero' }),
+          ss.dashboardMeta({}, `${mask(totalFiat)} ${fiatCode}  ·  ${mask(accounts.length)} accounts`)
+        )}
+      </div>
+      <div class="ss-dash-band-pair menu-item" style="animation-delay:60ms">
+        ${ss.dashboardCard({ go: 'ark', tone: 'elevated' },
+          ss.dashboardStat({ icon: ss.icon('triangle', { size: 14 }), label: 'Ark', value: mask('420,000'), unit: 'sats', meta: privacyMode ? '•••• VTXOs · Signet' : '3 VTXOs · Signet' })
+        )}
+        ${ss.dashboardCard({ go: 'lightning' },
+          ss.dashboardStat({ icon: ss.icon('lightning', { size: 14 }), label: 'Lightning', value: mask('850,000'), unit: 'sats', meta: privacyMode ? 'LND · •••• channels' : 'LND · 2 channels' })
+        )}
+      </div>
+      <div class="ss-dash-band-pair menu-item" style="animation-delay:120ms">
+        ${ss.dashboardCard({ go: 'ecash' },
+          ss.dashboardStat({ icon: ss.icon('eCash', { size: 14 }), label: 'eCash', value: mask('42,500'), unit: 'sats', meta: '1 Cashu mint' })
+        )}
+        ${ss.dashboardCard({ go: 'nostr' },
+          ss.dashboardStat({ icon: ss.icon('nostr', { size: 14 }), label: 'Nostr', value: mask('3'), unit: 'chats', meta: privacyMode ? '•••• upcoming events' : '2 upcoming events' })
+        )}
+      </div>
+      <div class="ss-dash-band-full menu-item" style="animation-delay:180ms">
+        ${ss.dashboardCard({ tone: 'default' },
+          ss.dashboardHeader({ label: 'Quick actions' }),
+          `<div style="display:flex;flex-wrap:wrap;gap:6px">${ss.dashboardChip({ go: 'send', solid: true }, 'Send')}${ss.dashboardChip({ go: 'account-receive' }, 'Receive')}${ss.dashboardChip({ go: 'nostr-chat' }, ss.icon('chatBubble', { size: 12 }), 'Chat')}${ss.dashboardChip({ go: 'nostr-calendar' }, ss.icon('calendar', { size: 12 }), 'Calendar')}</div>`
+        )}
+      </div>
+    </div>`
+  }
+
+  if (tab === 'explorer') {
+    const isMainnet = explorerDashNetwork === 'bitcoin'
+    const tipHeight = isMainnet ? '892,418' : '244,910'
+    const feeFast = isMainnet ? '14' : '1'
+    const mempoolTxs = isMainnet ? '28,410' : '42'
+    const bar = Array.from({ length: 20 }, (_, i) => `<i class="${i < 13 ? 'is-on' : ''}"></i>`).join('')
+    return `<div class="ss-dash-grid">
+      <div class="ss-dash-band-full menu-item" style="animation-delay:0ms">
+        ${ss.dashboardCard({ tone: 'default' },
+          ss.dashboardHeader({
+            icon: ss.icon('network', { size: 14 }),
+            label: 'Explorer network',
+            trailing: `<div style="display:flex;gap:6px">${ss.dashboardChip({ clickable: true, active: isMainnet, data: { 'exp-net': 'bitcoin' } }, 'Mainnet')}${ss.dashboardChip({ clickable: true, active: !isMainnet, data: { 'exp-net': 'signet' } }, 'Signet')}</div>`
+          }),
+          ss.dashboardMeta({ tone: 'faint' }, isMainnet ? 'Default mainnet mempool & chain view' : 'Signet test chain view')
+        )}
+      </div>
+      <div class="ss-dash-band-asym menu-item" style="animation-delay:60ms">
+        ${ss.dashboardCard({ go: 'explorer-chaintip', tone: 'accent' },
+          ss.dashboardStat({ icon: ss.icon('chaintip', { size: 14 }), label: 'Chain tip', value: tipHeight, meta: '4m ago · 3,142 txs' })
+        )}
+        <div class="ss-dash-band-asym-col">
+          ${ss.dashboardCard({ go: 'explorer-mempool', tone: 'elevated' },
+            ss.dashboardStat({ icon: ss.icon('mempool', { size: 14 }), label: 'Fast fee', value: feeFast, unit: 'sat/vB', variant: 'secondary' })
+          )}
+          ${ss.dashboardCard({ go: 'explorer-mempool' },
+            ss.dashboardStat({ label: 'Mempool', value: mempoolTxs, unit: 'txs', variant: 'secondary' })
+          )}
+        </div>
+      </div>
+      <div class="ss-dash-band-pair menu-item" style="animation-delay:120ms">
+        ${ss.dashboardCard({ go: 'difficulty' },
+          ss.dashboardHeader({ icon: ss.icon('difficulty', { size: 14 }), label: 'Difficulty' }),
+          ss.dashboardAmount({ value: '+2.4%', variant: 'secondary' }),
+          `<div class="ss-dash-bar">${bar}</div>`
+        )}
+        ${ss.dashboardCard({ go: 'explorer-halving' },
+          ss.dashboardStat({ icon: ss.icon('halving', { size: 14 }), label: 'Halving', value: '157,582', unit: 'blocks', variant: 'secondary', meta: 'Est. Apr 2028' })
+        )}
+      </div>
+      <div class="ss-dash-band-full menu-item" style="animation-delay:180ms">
+        ${ss.dashboardCard({},
+          ss.dashboardHeader({ label: 'Quick lookup' }),
+          `<div style="display:flex;flex-wrap:wrap;gap:6px">${ss.dashboardChip({ go: 'explorer-block' }, 'Block')}${ss.dashboardChip({ go: 'explorer-transaction' }, 'Transaction')}${ss.dashboardChip({ go: 'explorer-address' }, 'Address')}${ss.dashboardChip({ go: 'explorer-chain' }, 'Chain')}${ss.dashboardChip({ go: 'explorer-node' }, 'Node')}</div>`
+        )}
+      </div>
+    </div>`
+  }
+
+  return `<div class="ss-dash-grid">
+    <div class="ss-dash-band-asym menu-item" style="animation-delay:0ms">
+      ${ss.dashboardCard({ go: 'currency', tone: 'accent' },
+        ss.dashboardStat({ icon: ss.icon('currency', { size: 14 }), label: `BTC / ${fiatCode}`, value: Math.round(btcPrice).toLocaleString('en-US'), unit: fiatCode, meta: 'Tap to convert' })
+      )}
+      <div class="ss-dash-band-asym-col">
+        ${ss.dashboardCard({ go: 'currency' },
+          ss.dashboardStat({ label: `Sats / ${fiatCode}`, value: satsPerUnit.toLocaleString('en-US'), unit: 'sats', variant: 'secondary' })
+        )}
+        ${ss.dashboardCard({ go: 'currency' },
+          ss.dashboardStat({ label: '100k sats', value: hundredKSatsFiat, unit: fiatCode, variant: 'secondary' })
+        )}
+      </div>
+    </div>
+    <div class="ss-dash-band-pair menu-item" style="animation-delay:60ms">
+      ${ss.dashboardCard({ go: 'converter-time', tone: 'elevated' },
+        ss.dashboardStat({ icon: ss.icon('time', { size: 14 }), label: 'Bitcoin time', value: '892,418', unit: 'block', variant: 'secondary', meta: 'World clock & zones' })
+      )}
+      ${ss.dashboardCard({ go: 'converter-energy' },
+        ss.dashboardStat({ icon: ss.icon('energy', { size: 14 }), label: 'Energy', value: '12.4', unit: 'kWh', variant: 'secondary', meta: 'Sats ↔ joules' })
+      )}
+    </div>
+    <div class="ss-dash-band-full menu-item" style="animation-delay:120ms">
+      ${ss.dashboardCard({ go: 'currency' },
+        ss.dashboardHeader({ label: 'Quick reference' }),
+        `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${[
+          ['10k sats', 10000],
+          ['100k sats', 100000],
+          ['1M sats', 1000000],
+          ['0.1 BTC', 10000000]
+        ]
+          .map(([lbl, amt]) => `<div class="ss-dash-chip" style="justify-content:space-between"><span>${lbl}</span><strong>${formatFiat(amt, btcPrice, fiatCode)}</strong></div>`)
+          .join('')}</div>`
+      )}
+    </div>
+  </div>`
 }
 
 function renderMenu(tab) {
   const group = groups[tab]
   titleEl.textContent = group.title
+  paintViewModeToggle()
   listEl.innerHTML = ''
+  if (homeViewMode === 'dashboard') {
+    listEl.innerHTML = renderDashboardHome(tab)
+    listEl.querySelectorAll('[data-exp-net]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation()
+        explorerDashNetwork = btn.dataset.expNet
+        renderMenu(tab)
+      })
+    })
+    return
+  }
   group.items.forEach((item, index) => {
     const row = document.createElement('div')
     row.className = 'menu-item'
@@ -273,6 +467,19 @@ document.querySelectorAll('[data-back]').forEach((button) => {
 })
 
 document.querySelectorAll('.stack-header').forEach((header) => {
+  const backBtn = header.querySelector('.back')
+  if (backBtn && !header.querySelector('.stack-header-left')) {
+    const left = document.createElement('div')
+    left.className = 'stack-header-left'
+    backBtn.replaceWith(left)
+    left.appendChild(backBtn)
+    const eye = document.createElement('button')
+    eye.type = 'button'
+    eye.className = 'privacy-toggle'
+    eye.dataset.privacyToggle = ''
+    eye.setAttribute('aria-pressed', 'false')
+    left.appendChild(eye)
+  }
   if (header.querySelector('.settings') || header.closest('#view-account, #view-account-settings')) return
   const button = document.createElement('button')
   button.type = 'button'
@@ -280,6 +487,12 @@ document.querySelectorAll('.stack-header').forEach((header) => {
   button.dataset.settings = ''
   button.setAttribute('aria-label', 'Settings')
   header.appendChild(button)
+})
+
+paintPrivacyToggles()
+document.addEventListener('click', (event) => {
+  const toggle = event.target.closest('[data-privacy-toggle]')
+  if (toggle) togglePrivacyMode()
 })
 
 document.querySelectorAll('[data-settings]').forEach((button) => {
@@ -547,8 +760,8 @@ function renderAccounts() {
   const balance = visible.reduce((sum, account) => sum + account.balance, 0)
   const mempool = visible.reduce((sum, account) => sum + mempoolSats(account), 0)
   document.getElementById('network-label').textContent = networkNames[activeNetwork]
-  document.getElementById('total-balance').textContent = balance.toLocaleString('en-US')
-  document.getElementById('total-mempool').textContent = mempool.toLocaleString('en-US')
+  document.getElementById('total-balance').textContent = privacyMode ? PRIVACY_MASK : balance.toLocaleString('en-US')
+  document.getElementById('total-mempool').textContent = privacyMode ? PRIVACY_MASK : mempool.toLocaleString('en-US')
   networkTabs.forEach((tab) => {
     tab.classList.toggle('is-active', tab.dataset.network === activeNetwork)
   })
@@ -567,14 +780,14 @@ function renderAccounts() {
       '</span><span class="account-name">' +
       account.name +
       '</span><span class="account-balance"><span class="account-amount">' +
-      account.balance.toLocaleString('en-US') +
+      (privacyMode ? PRIVACY_MASK : account.balance.toLocaleString('en-US')) +
       '</span> <span class="account-unit">sats</span></span><span class="account-fiat">' +
       accountFiat(account.balance) +
       '</span><span class="account-stats">' +
       account.stats
         .map(
           (stat) =>
-            '<span><strong>' + stat[0] + '</strong><small>' + stat[1] + '</small></span>'
+            '<span><strong>' + (privacyMode ? PRIVACY_MASK : stat[0]) + '</strong><small>' + stat[1] + '</small></span>'
         )
         .join('') +
       '</span>' +
@@ -1276,13 +1489,17 @@ function pctChange(now, base) {
 }
 
 function txCard(tx, previousBalance, max, compact) {
-  const tags = tx.tags.length
-    ? tx.tags
-        .map((tag) => '<span class="tx-tag">' + tag + '</span>')
-        .join('')
-    : '<span class="tx-tag is-empty">No tags</span>'
-  const balanceChange = pctChange(tx.balance, previousBalance)
-  const metaLeft = tx.ago ? tx.ago + ' ' + compactTxid(tx.txid) : compactTxid(tx.txid)
+  const tags = privacyMode
+    ? ''
+    : tx.tags.length
+      ? tx.tags
+          .map((tag) => '<span class="tx-tag">' + tag + '</span>')
+          .join('')
+      : '<span class="tx-tag is-empty">No tags</span>'
+  const balanceChange = privacyMode ? '' : pctChange(tx.balance, previousBalance)
+  const metaLeft = privacyMode
+    ? (tx.ago ? tx.ago + ' ' + PRIVACY_MASK : PRIVACY_MASK)
+    : (tx.ago ? tx.ago + ' ' + compactTxid(tx.txid) : compactTxid(tx.txid))
   // SSTransactionCard smallView: expanded, or a long sat count, or a padded string like "0.00 021 000".
   const small = compact || String(Math.abs(tx.amount)).length > 10 || ss.moneyText(tx.amount).length >= 12
   const amount = ss.amountDisplay({
@@ -1326,9 +1543,9 @@ function txCard(tx, previousBalance, max, compact) {
     '</p><p class="tx-fiat">' +
     txFiatHtml(tx) +
     '</p><p class="tx-label' +
-    (tx.label ? '' : ' is-empty') +
+    (tx.label && !privacyMode ? '' : ' is-empty') +
     '">' +
-    (tx.label || 'NO LABEL') +
+    (privacyMode ? PRIVACY_MASK : (tx.label || 'NO LABEL')) +
     '</p></div><div class="tx-side"><p class="tx-balance ' +
     tx.type +
     '">' +
@@ -1387,23 +1604,23 @@ function addressTable(account) {
         '<button type="button" class="addr-row"><span>' +
         row.index +
         '</span><span class="addr-mono">' +
-        shortAddress(row.address) +
+        (privacyMode ? PRIVACY_MASK : shortAddress(row.address)) +
         '</span><span class="' +
         dim(row.label) +
         '">' +
-        (row.label ? (row.label.length > 14 ? row.label.slice(0, 14) + '...' : row.label) : 'No label') +
+        (privacyMode ? PRIVACY_MASK : (row.label ? (row.label.length > 14 ? row.label.slice(0, 14) + '...' : row.label) : 'No label')) +
         '</span><span class="' +
         dim(row.balance) +
         '">' +
-        row.balance.toLocaleString('en-US') +
+        (privacyMode ? PRIVACY_MASK : row.balance.toLocaleString('en-US')) +
         '</span><span class="' +
         dim(row.txs) +
         '">' +
-        row.txs +
+        (privacyMode ? PRIVACY_MASK : row.txs) +
         '</span><span class="' +
         dim(row.utxos) +
         '">' +
-        row.utxos +
+        (privacyMode ? PRIVACY_MASK : row.utxos) +
         '</span></button>'
     )
     .join('')
@@ -1422,19 +1639,19 @@ function addressCards(account) {
         '<article class="addr-card"><p>Address #' +
         row.index +
         '</p><p class="addr-full">' +
-        row.address +
+        (privacyMode ? PRIVACY_MASK : row.address) +
         '</p><div class="addr-stats"><div><span>Current balance</span><strong>' +
-        row.balance.toLocaleString('en-US') +
+        (privacyMode ? PRIVACY_MASK : row.balance.toLocaleString('en-US')) +
         '</strong></div><div><span>Unconfirmed balance</span><strong>' +
-        row.mempool.toLocaleString('en-US') +
+        (privacyMode ? PRIVACY_MASK : row.mempool.toLocaleString('en-US')) +
         '</strong></div><div><span>Total Transactions</span><strong>' +
-        row.txs +
+        (privacyMode ? PRIVACY_MASK : row.txs) +
         '</strong></div><div><span>Total UTXOs</span><strong>' +
-        row.utxos +
+        (privacyMode ? PRIVACY_MASK : row.utxos) +
         '</strong></div><div class="is-wide"><span>Label</span><strong class="' +
         dim(row.label) +
         '">' +
-        (row.label || 'No label') +
+        (privacyMode ? PRIVACY_MASK : (row.label || 'No label')) +
         '</strong></div></div></article>'
     )
     .join('')
@@ -1645,8 +1862,8 @@ function historyChart(txs, boxW, boxH) {
 const coins = [
   { id: 'salary', label: 'Salary', value: 484308, fiat: '484.31', address: 'tb1q…4e20', selected: true },
   { id: 'refund', label: 'Coffee refund', value: 617433, fiat: '617.43', address: 'tb1q…10b3', selected: false },
-  { id: 'change', label: 'Change', value: 213847, fiat: '213.85', address: 'tb1q…91aa', selected: false },
-  { id: 'invoice', label: 'Invoice', value: 128447, fiat: '128.45', address: 'tb1q…77c1', selected: false },
+  { id: 'change', label: 'Change', value: 213847, fiat: '213.85', address: 'tb1q…91aa', selected: true },
+  { id: 'invoice', label: 'Invoice', value: 128447, fiat: '128.45', address: 'tb1q…77c1', selected: true },
   { id: 'gift', label: 'Gift', value: 86419, fiat: '86.42', address: 'tb1q…2aa9', selected: false },
   { id: 'tips', label: 'Tips', value: 39114, fiat: '39.11', address: 'tb1q…b014', selected: false },
   { id: 'dust', label: 'Dust', value: 1847, fiat: '1.85', address: 'tb1q…55e8', selected: false },
@@ -1826,9 +2043,9 @@ function bubblePack(enter, full) {
           'px"><strong style="font-size:' +
           font +
           'px">' +
-          (bubble.d < 48 ? '' : coin.value.toLocaleString('en-US')) +
+          (bubble.d < 48 ? '' : (privacyMode ? PRIVACY_MASK : coin.value.toLocaleString('en-US'))) +
           '</strong>' +
-          (showLabel ? '<span>' + coin.label + '</span>' : '') +
+          (showLabel ? '<span>' + (privacyMode ? PRIVACY_MASK : coin.label) + '</span>' : '') +
           '</button>'
         )
       })
@@ -1903,9 +2120,13 @@ function openSend() {
 
 // ioPreview.tsx — the transaction builder. `draft` mirrors the transactionBuilder store.
 const draft = {
-  outputs: [{ id: 1, amount: 50000, to: 'tb1qpayjoin0demo0000000000000000000000', label: 'Coffee' }],
-  feeRate: 2.2,
-  autoSelect: 'user',
+  outputs: [
+    { id: 1, amount: 350000, to: 'tb1qvault0cold0000000000000000000000', label: 'Hardware vault' },
+    { id: 2, amount: 185000, to: 'tb1qpayjoin0demo0000000000000000000000', label: 'Node hosting' },
+    { id: 3, amount: 42000, to: 'tb1qcoffee0demo00000000000000000000000', label: 'Coffee' }
+  ],
+  feeRate: 4.5,
+  autoSelect: 'privacy',
   editing: null
 }
 // Set by a fee replacement (bump, cancel-to-self, or CPFP) before go('send').
@@ -2294,7 +2515,7 @@ function renderAccount() {
     '<p class="connection"><span class="dot"></span>Signet — Default <span>mempool.space</span></p>' +
     '<p class="connection">Block ' + BLOCK_HEIGHT.toLocaleString('en-US') + ' · ' + NEXT_BLOCK_FEE + ' sat/vB · ' + headerQuote() + '</p>' +
     '<p class="landing-balance">' +
-    account.balance.toLocaleString('en-US') +
+    (privacyMode ? PRIVACY_MASK : account.balance.toLocaleString('en-US')) +
     ' <span>sats</span></p>' +
     '<p class="landing-fiat">' +
     accountFiat(account.balance) +
@@ -4961,7 +5182,7 @@ const DEMO_FLOWS = {
     ]),
   ecash: (token) =>
     demoSteps([
-      () => tapDemo(token, '#menu-list .menu-item:nth-child(5) .menu-button'),
+      () => tapDemo(token, '#menu-list .menu-item:nth-child(4) .menu-button'),
       () => tapDemo(token, '#kit-body [data-go="ecash-account"]'),
       () => tapDemo(token, '#kit-body [data-lh-act="receive"]'),
       () => tapDemo(token, '#kit-body #es-paste-token', 1600),
