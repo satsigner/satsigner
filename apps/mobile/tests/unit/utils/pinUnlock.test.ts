@@ -6,7 +6,11 @@ import {
   preparePinMaterial,
   recoverWorkingPinDigest
 } from '@/utils/pinKdf'
-import { clearPinRekeyJournalFor } from '@/utils/pinRekey'
+import {
+  applyPendingPinRekey,
+  clearPinRekeyJournal,
+  clearPinRekeyJournalFor
+} from '@/utils/pinRekey'
 import { setSessionPinDigest } from '@/utils/pinSession'
 import {
   finalizePinAuthSuccess,
@@ -32,6 +36,8 @@ jest.mock<typeof import('@/utils/pinKdf')>('@/utils/pinKdf', () => ({
 }))
 
 jest.mock<typeof import('@/utils/pinRekey')>('@/utils/pinRekey', () => ({
+  applyPendingPinRekey: jest.fn(),
+  clearPinRekeyJournal: jest.fn(),
   clearPinRekeyJournalFor: jest.fn()
 }))
 
@@ -78,6 +84,8 @@ describe('finalizePinAuthSuccess', () => {
     jest.mocked(useAccountsStore.getState).mockReturnValue({ accounts: [] })
     jest.mocked(migratePinKdfIfNeeded).mockResolvedValue(null)
     jest.mocked(recoverWorkingPinDigest).mockResolvedValue('digest')
+    jest.mocked(applyPendingPinRekey).mockResolvedValue(undefined)
+    jest.mocked(clearPinRekeyJournal).mockResolvedValue(undefined)
     jest.mocked(clearPinRekeyJournalFor).mockResolvedValue(undefined)
   })
 
@@ -96,9 +104,8 @@ describe('finalizePinAuthSuccess', () => {
     expect(setSessionPinDigest).toHaveBeenCalledWith('digest')
   })
 
-  it('upgrades the stored KDF and binds the upgraded digest', async () => {
+  it('upgrades the stored KDF and binds the upgraded digest directly', async () => {
     jest.mocked(migratePinKdfIfNeeded).mockResolvedValue('upgraded')
-    jest.mocked(recoverWorkingPinDigest).mockResolvedValue('upgraded')
     const onSuccess = jest.fn().mockResolvedValue(undefined)
 
     await finalizePinAuthSuccess('1234', 'salt', 'stored', onSuccess)
@@ -109,31 +116,20 @@ describe('finalizePinAuthSuccess', () => {
       'stored',
       expect.any(Function)
     )
-    expect(recoverWorkingPinDigest).toHaveBeenCalledWith(
-      '1234',
-      'salt',
-      'upgraded',
-      null
-    )
+    expect(recoverWorkingPinDigest).not.toHaveBeenCalled()
     expect(setSessionPinDigest).toHaveBeenCalledWith('upgraded')
     expect(clearPinRekeyJournalFor).toHaveBeenCalledWith('upgraded')
   })
 
   it('binds the upgraded digest even when clearing its re-key journal fails', async () => {
     jest.mocked(migratePinKdfIfNeeded).mockResolvedValue('upgraded')
-    jest.mocked(recoverWorkingPinDigest).mockResolvedValue('upgraded')
     jest
       .mocked(clearPinRekeyJournalFor)
       .mockRejectedValue(new Error('keychain locked'))
 
     await finalizePinAuthSuccess('1234', 'salt', 'stored', jest.fn())
 
-    expect(recoverWorkingPinDigest).toHaveBeenCalledWith(
-      '1234',
-      'salt',
-      'upgraded',
-      null
-    )
+    expect(setSessionPinDigest).toHaveBeenCalledWith('upgraded')
   })
 
   it('leaves the re-key journal alone when no upgrade ran', async () => {
@@ -142,7 +138,7 @@ describe('finalizePinAuthSuccess', () => {
     expect(clearPinRekeyJournalFor).not.toHaveBeenCalled()
   })
 
-  it('stays unlocked when the KDF upgrade throws', async () => {
+  it('reconciles pending re-key and stays unlocked when the KDF upgrade throws', async () => {
     jest
       .mocked(migratePinKdfIfNeeded)
       .mockRejectedValue(new Error('migration failed'))
@@ -150,6 +146,7 @@ describe('finalizePinAuthSuccess', () => {
 
     await finalizePinAuthSuccess('1234', 'salt', 'stored', onSuccess)
 
+    expect(applyPendingPinRekey).toHaveBeenCalledTimes(1)
     expect(recoverWorkingPinDigest).toHaveBeenCalledWith(
       '1234',
       'salt',

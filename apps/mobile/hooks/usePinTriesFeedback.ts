@@ -11,13 +11,10 @@ function getWarningColor(triesLeft: number) {
   if (triesLeft > ERASE_WARNING_TRIES_LEFT) {
     return gray[200]
   }
-  if (triesLeft === 1) {
+  if (triesLeft <= 1) {
     return error
   }
-  if (triesLeft === ERASE_WARNING_TRIES_LEFT) {
-    return warning
-  }
-  return undefined
+  return warning
 }
 
 function getWarningText(triesLeft: number, pinMaxTries: number) {
@@ -42,7 +39,7 @@ export function usePinTriesFeedback() {
   const attempts = toPinAttempts(pinTries, pinMaxTries)
   const triesLeft = attempts.status === 'counting' ? attempts.left : 0
   return {
-    feedbackBold: triesLeft <= ERASE_WARNING_TRIES_LEFT && triesLeft > 0,
+    feedbackBold: triesLeft <= ERASE_WARNING_TRIES_LEFT,
     feedbackColor: getWarningColor(triesLeft),
     feedbackText: getWarningText(triesLeft, pinMaxTries)
   }

@@ -93,6 +93,16 @@ function digestToHex(result: ArrayBufferView): string {
   ).toString('hex')
 }
 
+function isValidKdfOutput(
+  result: ArrayBufferView | null | undefined
+): result is ArrayBufferView {
+  return (
+    Boolean(result) &&
+    ArrayBuffer.isView(result) &&
+    result.byteLength === DIGEST_BYTES
+  )
+}
+
 function deriveWithConfig(
   pin: string,
   salt: string,
@@ -112,6 +122,10 @@ function deriveWithConfig(
         QuickCrypto.argon2('argon2id', params, (err, result) => {
           if (err) {
             reject(err)
+            return
+          }
+          if (!isValidKdfOutput(result)) {
+            reject(new Error('KDF returned invalid result'))
             return
           }
           resolve(digestToHex(result))
@@ -136,7 +150,7 @@ function deriveWithConfig(
               reject(err)
               return
             }
-            if (!derivedKey) {
+            if (!isValidKdfOutput(derivedKey)) {
               reject(new Error('KDF returned no result'))
               return
             }
@@ -158,7 +172,7 @@ function deriveWithConfig(
               reject(err)
               return
             }
-            if (!derivedKey) {
+            if (!isValidKdfOutput(derivedKey)) {
               reject(new Error('KDF returned no result'))
               return
             }
@@ -535,21 +549,31 @@ export async function recoverWorkingPinDigest(
   storedDigest: string,
   probe: EncryptedKeySecret | null
 ): Promise<string> {
+  await applyPendingPinKdfCommit().catch(() => undefined)
+  const activeDigest =
+    (await getItem(PIN_KEY).catch(() => null)) ?? storedDigest
   if (!probe) {
-    return storedDigest
+    return activeDigest
   }
-  await applyPendingPinKdfCommit()
-  if (await pinDigestOpensSecret(storedDigest, probe)) {
-    return storedDigest
+  if (await pinDigestOpensSecret(activeDigest, probe)) {
+    return activeDigest
   }
-  const currentConfig = getBestAvailableKdf()
-  const upgradedDigest = await derivePinDigest(pin, salt, currentConfig)
-  if (safeEqualHex(upgradedDigest, storedDigest)) {
-    return storedDigest
+  for (const config of PREFERENCE_ORDER) {
+    if (!isKdfAvailable(config)) {
+      continue
+    }
+    try {
+      const upgradedDigest = await derivePinDigest(pin, salt, config)
+      if (safeEqualHex(upgradedDigest, activeDigest)) {
+        continue
+      }
+      if (await pinDigestOpensSecret(upgradedDigest, probe)) {
+        await persistPinDigestAndKdf(upgradedDigest, config)
+        return upgradedDigest
+      }
+    } catch {
+      markKdfUnavailable(config)
+    }
   }
-  if (!(await pinDigestOpensSecret(upgradedDigest, probe))) {
-    return storedDigest
-  }
-  await persistPinDigestAndKdf(upgradedDigest, currentConfig)
-  return upgradedDigest
+  return activeDigest
 }

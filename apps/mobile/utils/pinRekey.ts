@@ -231,11 +231,11 @@ async function rollBackPinRekey(journal: PinRekeyJournal): Promise<void> {
  * Run before checking a PIN.
  */
 async function applyPendingPinRekey(): Promise<void> {
+  await applyPendingPinKdfCommit()
   const journal = await readPinRekeyJournal()
   if (!journal) {
     return
   }
-  await applyPendingPinKdfCommit()
   const committedDigest = await getItem(PIN_KEY)
   if (committedDigest === journal.toDigest) {
     await clearPinRekeyJournal()
