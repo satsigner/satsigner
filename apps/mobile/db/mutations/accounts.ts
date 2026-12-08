@@ -25,7 +25,7 @@ function insertAccount(account: Account) {
       `INSERT INTO accounts (
         id, name, network, policy_type, display_index, keys, key_count, keys_required,
         balance, num_addresses, num_transactions, num_utxos, sats_in_mempool,
-        created_at, last_synced_at, sync_status, sync_progress_total, sync_progress_done,
+        created_at, last_synced_at, last_full_check_at, sync_status, sync_progress_total, sync_progress_done,
         birthday_date, rpc_last_block_hash, excluded_utxo_outpoints,
         password_protected, nostr_auto_sync, nostr_common_npub, nostr_common_nsec,
         nostr_device_npub, nostr_device_nsec, nostr_device_mnemonic,
@@ -49,6 +49,7 @@ function insertAccount(account: Account) {
         account.summary.satsInMempool,
         dateToIso(account.createdAt) ?? new Date().toISOString(),
         dateToIso(account.lastSyncedAt),
+        dateToIso(account.lastFullCheckAt),
         account.syncStatus,
         account.syncProgress?.totalTasks ?? null,
         account.syncProgress?.tasksDone ?? null,
@@ -92,7 +93,7 @@ function updateAccountRow(
       key_count = ?, keys_required = ?,
       balance = ?, num_addresses = ?, num_transactions = ?,
       num_utxos = ?, sats_in_mempool = ?,
-      last_synced_at = ?, sync_status = ?,
+      last_synced_at = ?, last_full_check_at = ?, sync_status = ?,
       sync_progress_total = ?, sync_progress_done = ?,
       birthday_date = ?, rpc_last_block_hash = ?,
       excluded_utxo_outpoints = ?, password_protected = ?,
@@ -116,6 +117,7 @@ function updateAccountRow(
       account.summary.numberOfUtxos,
       account.summary.satsInMempool,
       dateToIso(account.lastSyncedAt),
+      dateToIso(account.lastFullCheckAt),
       account.syncStatus,
       account.syncProgress?.totalTasks ?? null,
       account.syncProgress?.tasksDone ?? null,
@@ -209,17 +211,6 @@ function updateSyncStatus(id: string, syncStatus: Account['syncStatus']) {
   ])
 }
 
-function updateSyncProgress(
-  id: string,
-  progress: NonNullable<Account['syncProgress']>
-) {
-  const db = getDb()
-  db.execute(
-    'UPDATE accounts SET sync_progress_total = ?, sync_progress_done = ? WHERE id = ?',
-    [progress.totalTasks, progress.tasksDone, id]
-  )
-}
-
 function updateLastSyncedAt(id: string, date: Date) {
   const db = getDb()
   db.execute('UPDATE accounts SET last_synced_at = ? WHERE id = ?', [
@@ -247,7 +238,6 @@ export {
   updateAccountName,
   updateFullAccount,
   updateLastSyncedAt,
-  updateSyncProgress,
   updateSyncStatus,
   updateDisplayIndexes
 }

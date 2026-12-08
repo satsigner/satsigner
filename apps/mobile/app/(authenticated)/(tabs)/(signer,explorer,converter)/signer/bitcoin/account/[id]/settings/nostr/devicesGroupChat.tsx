@@ -30,14 +30,16 @@ import SSNostrMessage from '@/components/SSNostrMessage'
 import SSText from '@/components/SSText'
 import SSTransactionDetails from '@/components/SSTransactionDetails'
 import {
-  NOSTR_GROUP_CHAT_AUTOSCROLL_THRESHOLD,
   NOSTR_GROUP_CHAT_MESSAGE_MAX_LENGTH,
   NOSTR_GROUP_CHAT_PAGE_SIZE
 } from '@/constants/nostr'
 import { useAccountKeyFingerprints } from '@/hooks/useAccountKeyFingerprints'
 import { useLocalDayStart } from '@/hooks/useLocalDayStart'
 import { useNostrChatMessageActions } from '@/hooks/useNostrChatMessageActions'
-import { useNostrChatScroll } from '@/hooks/useNostrChatScroll'
+import {
+  CHAT_VISIBLE_CONTENT_POSITION,
+  useNostrChatScroll
+} from '@/hooks/useNostrChatScroll'
 import { useNostrDeviceChatProfilesFetch } from '@/hooks/useNostrDeviceChatProfilesFetch'
 import { getAuthorLabel } from '@/hooks/useNostrMessage'
 import type { AuthorDisplayInfo } from '@/hooks/useNostrMessage'
@@ -56,7 +58,6 @@ import { Colors } from '@/styles'
 import type { Account } from '@/types/models/Account'
 import type { NostrDM } from '@/types/models/Nostr'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
-import { parseNostrTransaction } from '@/utils/nostr'
 import {
   buildAuthorDisplayMap,
   getAuthorsMissingProfiles
@@ -170,7 +171,7 @@ export default function DevicesGroupChat() {
   const { id: accountId } = useLocalSearchParams<AccountSearchParams>()
   const headerHeight = useHeaderHeight()
   const { sendPSBT } = useNostrPublish()
-  const { handleGoToSignFlow } = useNostrSignFlow()
+  const { openLinkedTransaction, openMessageSignFlow } = useNostrSignFlow()
 
   const account = useAccountsStore((state) =>
     state.accounts.find((acc) => acc.id === accountId)
@@ -231,8 +232,8 @@ export default function DevicesGroupChat() {
   const displayedMessages = messages.slice(-displayCount)
   const rows = buildChatRows(displayedMessages, identityDm)
   const {
-    handleListScroll,
     listRef,
+    scrollHandlers,
     scrollToBottom,
     scrollToIndex,
     showNewMessages
@@ -370,19 +371,6 @@ export default function DevicesGroupChat() {
     retryingIds.current.delete(messageId)
   }
 
-  async function handleGoToSignFlowClick(messageContent: string) {
-    try {
-      const transactionData = parseNostrTransaction(messageContent)
-      if (!transactionData) {
-        toast.error(t('common.error.transactionDataParseFailed'))
-        return
-      }
-      await handleGoToSignFlow(transactionData)
-    } catch {
-      toast.error(t('common.error.openSignFlowFailed'))
-    }
-  }
-
   function handleToggleVisibility(
     msgId: string,
     component: 'sankey' | 'status'
@@ -400,12 +388,6 @@ export default function DevicesGroupChat() {
       params: { id: accountId, npub },
       pathname: '/signer/bitcoin/account/[id]/settings/nostr/device/[npub]'
     })
-  }
-
-  function handleOpenLinkedTx(matchedAccountId: string, linkedTxId: string) {
-    router.push(
-      `/signer/bitcoin/account/${matchedAccountId}/transaction/${linkedTxId}`
-    )
   }
 
   async function handleShareInChat() {
@@ -472,9 +454,9 @@ export default function DevicesGroupChat() {
     keyFingerprintsByAccount,
     messagesById: new Map(messages.map((dm) => [dm.id, dm])),
     onAuthorPress: handleAuthorPress,
-    onGoToSignFlow: handleGoToSignFlowClick,
+    onGoToSignFlow: openMessageSignFlow,
     onLongPress: messageActions.openActions,
-    onOpenLinkedTx: handleOpenLinkedTx,
+    onOpenLinkedTx: openLinkedTransaction,
     onReplyPreviewPress: handleReplyPreviewPress,
     onRetry: handleRetry,
     onToggleVisibility: handleToggleVisibility,
@@ -529,13 +511,9 @@ export default function DevicesGroupChat() {
                   keyExtractor={getRowKey}
                   getItemType={getRowType}
                   extraData={rowContext}
-                  maintainVisibleContentPosition={{
-                    autoscrollToBottomThreshold:
-                      NOSTR_GROUP_CHAT_AUTOSCROLL_THRESHOLD,
-                    startRenderingFromBottom: true
-                  }}
+                  maintainVisibleContentPosition={CHAT_VISIBLE_CONTENT_POSITION}
                   onStartReached={handleLoadOlder}
-                  onScroll={handleListScroll}
+                  {...scrollHandlers}
                   scrollEventThrottle={16}
                 />
               </GroupChatRowContext>

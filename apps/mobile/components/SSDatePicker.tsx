@@ -66,6 +66,8 @@ type SSDatePickerProps = {
   markWidth?: DimensionValue
   fadeColor?: string
   format?: string
+  // Dates after today snap back to today unless the caller opts in.
+  allowFuture?: boolean
 
   onChange(value: Date): void
   onDragStart?: () => void
@@ -88,7 +90,8 @@ function SSDatePicker({
   markHeight,
   markWidth,
   fadeColor,
-  format
+  format,
+  allowFuture = false
 }: SSDatePickerProps) {
   const { height: windowHeight } = useWindowDimensions()
   const [days, setDays] = useState<number[]>([])
@@ -142,7 +145,7 @@ function SSDatePicker({
     }
 
     const now = new Date()
-    if (newDate > now) {
+    if (!allowFuture && newDate > now) {
       onChange(now)
     } else {
       onChange(newDate)
@@ -176,14 +179,14 @@ function SSDatePicker({
 
   const getOrder = () => {
     const now = new Date()
-    const isCurrentYear = selectedYear === now.getFullYear()
-    const isCurrentMonth = selectedMonth === now.getMonth() + 1
+    const capsAtThisYear = !allowFuture && selectedYear === now.getFullYear()
+    const capsAtThisMonth =
+      capsAtThisYear && selectedMonth === now.getMonth() + 1
 
-    const maxMonth = isCurrentYear ? now.getMonth() + 1 : 12
-    const maxDay =
-      isCurrentYear && isCurrentMonth
-        ? now.getDate()
-        : getDaysInMonth(selectedMonth, selectedYear)
+    const maxMonth = capsAtThisYear ? now.getMonth() + 1 : 12
+    const maxDay = capsAtThisMonth
+      ? now.getDate()
+      : getDaysInMonth(selectedMonth, selectedYear)
 
     const filteredMonths = months.filter((m) => m <= maxMonth)
     const filteredDays = days.filter((d) => d <= maxDay)

@@ -18,11 +18,14 @@ GitHub is the main host. `origin` and `upstream` both point at `https://github.c
 
 - `apps/mobile` - Satsigner mobile app.
 - `apps/docs` - Documentation website.
+- `apps/website` - Static marketing website (satsigner.com), deployed by Netlify. Plain HTML/CSS/JS, excluded from ultracite.
 - `tools/release` - Local maintainer console for ngit and Zapstore. It is not a shipped app.
 
 ## Security
 
 Security is very important for Satsigner. Audit the code you write for possible security vulnerabilities.
+
+- Never silently change or migrate a user's persisted blockchain server selection on app upgrade without explicit user consent. Changing default servers only applies to fresh installs; switching an existing user to another server leaks their wallet addresses to a party they did not choose.
 
 ## Taste
 

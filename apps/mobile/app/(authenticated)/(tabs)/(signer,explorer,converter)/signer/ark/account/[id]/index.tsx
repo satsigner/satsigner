@@ -40,7 +40,9 @@ import SSCameraModal from '@/components/SSCameraModal'
 import SSIconButton from '@/components/SSIconButton'
 import SSLoader from '@/components/SSLoader'
 import SSModal from '@/components/SSModal'
+import SSNFCModal from '@/components/SSNFCModal'
 import SSPackedBubbleChart from '@/components/SSPackedBubbleChart'
+import SSPaste from '@/components/SSPaste'
 import SSPressable from '@/components/SSPressable'
 import SSSelectionActionBar from '@/components/SSSelectionActionBar'
 import SSSortDirectionToggle from '@/components/SSSortDirectionToggle'
@@ -70,6 +72,7 @@ import { useArkSync } from '@/hooks/useArkSync'
 import { useArkTipHeight } from '@/hooks/useArkTipHeight'
 import { useArkVtxos } from '@/hooks/useArkVtxos'
 import { useArkWallet } from '@/hooks/useArkWallet'
+import { useContentHandler } from '@/hooks/useContentHandler'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import { useFetchBitcoinPrice } from '@/hooks/useFetchBitcoinPrice'
 import SSHStack from '@/layouts/SSHStack'
@@ -142,9 +145,17 @@ export default function ArkAccountDetailPage() {
   const addressesResult = useArkAddresses(id)
   const labelsQuery = useArkLabels(id)
   const { handleContentReady } = useArkSendNavigation(id)
+  const contentHandler = useContentHandler({
+    context: 'ark',
+    onContentScanned: handleScanned,
+    receiveHref: {
+      params: { id },
+      pathname: '/signer/ark/account/[id]/receive'
+    },
+    sendHref: { params: { id }, pathname: '/signer/ark/account/[id]/send' }
+  })
   useFetchBitcoinPrice()
 
-  const [cameraVisible, setCameraVisible] = useState(false)
   const [tabIndex, setTabIndex] = useState(0)
   const [expand, setExpand] = useState(false)
   const [transactionsSortDirection, setTransactionsSortDirection] =
@@ -251,20 +262,6 @@ export default function ArkAccountDetailPage() {
     syncMutation.mutate()
   }
 
-  function handleSend() {
-    router.navigate({
-      params: { id },
-      pathname: '/signer/ark/account/[id]/send'
-    })
-  }
-
-  function handleReceive() {
-    router.navigate({
-      params: { id },
-      pathname: '/signer/ark/account/[id]/receive'
-    })
-  }
-
   function handleSwap() {
     router.navigate({
       params: { id },
@@ -276,12 +273,8 @@ export default function ArkAccountDetailPage() {
     router.navigate(getArkExitsRoute(id))
   }
 
-  function handleCamera() {
-    setCameraVisible(true)
-  }
-
   async function handleScanned(content: DetectedContent) {
-    setCameraVisible(false)
+    contentHandler.closePasteModal()
     await handleContentReady(content)
   }
 
@@ -820,11 +813,13 @@ export default function ArkAccountDetailPage() {
           </SSVStack>
           <View style={styles.actionRow}>
             <SSButtonActionsGroup
-              compact
               context="ark"
-              onSend={handleSend}
-              onCamera={handleCamera}
-              onReceive={handleReceive}
+              nfcAvailable={contentHandler.nfcAvailable}
+              onSend={contentHandler.handleSend}
+              onPaste={contentHandler.handlePaste}
+              onCamera={contentHandler.handleCamera}
+              onNFC={contentHandler.handleNFC}
+              onReceive={contentHandler.handleReceive}
             />
             {(activeSwapCount > 0 || exitStatus) && (
               <SSVStack gap="none" itemsCenter style={styles.statusLinks}>
@@ -901,11 +896,23 @@ export default function ArkAccountDetailPage() {
         onClear={handleClearSelection}
       />
       <SSCameraModal
-        visible={cameraVisible}
-        onClose={() => setCameraVisible(false)}
-        onContentScanned={handleScanned}
+        visible={contentHandler.cameraModalVisible}
+        onClose={contentHandler.closeCameraModal}
+        onContentScanned={contentHandler.handleContentScanned}
         context="ark"
         title={t('ark.send.scanTitle')}
+      />
+      <SSNFCModal
+        visible={contentHandler.nfcModalVisible}
+        onClose={contentHandler.closeNFCModal}
+        onContentRead={contentHandler.handleNFCContentRead}
+        mode="read"
+      />
+      <SSPaste
+        visible={contentHandler.pasteModalVisible}
+        onClose={contentHandler.closePasteModal}
+        onContentPasted={contentHandler.handleContentPasted}
+        context="ark"
       />
       <SSModal
         visible={refreshModalVisible}

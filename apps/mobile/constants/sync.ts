@@ -47,25 +47,27 @@ const SYNC_FAILURE_TOAST_LIMIT = 2
 // for a superseded run of the same account before giving up.
 const SUPERSEDED_SYNC_WAIT_TIMEOUT_MS = 15_000
 
-// A sync this long after the last successful one re-checks every address.
-// Sooner syncs only need recent addresses (once the SDK supports partial sync).
-const FULL_ADDRESS_CHECK_AFTER_MS = 14 * 24 * 60 * 60_000
-
-// Recent addresses per keychain checked right after a sync, and just before
-// FULL_ADDRESS_CHECK_AFTER_MS. The count grows linearly in between.
-const QUICK_CHECK_MIN_ADDRESSES = 5
-const QUICK_CHECK_MAX_ADDRESSES = 50
-
 // The sync ticker holds the progress this long before scrolling to the
 // check kind and back.
 const SYNC_LABEL_TICK_MS = 3000
 
+// Building a transaction from an account last synced longer ago than this
+// shows a warning first.
+const SEND_SYNC_WARNING_AFTER_MS = 24 * 60 * 60_000
+
+// Addresses per Electrum batch request in a quick check. Servers cap batch
+// sizes; this stays well under common limits.
+const QUICK_CHECK_ELECTRUM_BATCH_SIZE = 50
+
+// Esplora address lookups run at once in a quick check.
+const QUICK_CHECK_ESPLORA_PARALLEL_REQUESTS = 4
+
 export {
   CORE_NODE_WAIT_HEARTBEAT_MS,
-  FULL_ADDRESS_CHECK_AFTER_MS,
   MIN_USABLE_CHECKPOINT_HEIGHT,
-  QUICK_CHECK_MAX_ADDRESSES,
-  QUICK_CHECK_MIN_ADDRESSES,
+  QUICK_CHECK_ELECTRUM_BATCH_SIZE,
+  QUICK_CHECK_ESPLORA_PARALLEL_REQUESTS,
+  SEND_SYNC_WARNING_AFTER_MS,
   SUPERSEDED_SYNC_WAIT_TIMEOUT_MS,
   SYNC_CANCELLED_ERROR,
   SYNC_CONCURRENCY,

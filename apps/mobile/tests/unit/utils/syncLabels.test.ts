@@ -19,6 +19,12 @@ describe('syncProgressLabel', () => {
     ).toBe('0007/1000 addresses')
   })
 
+  it('does not call unitless tasks addresses', () => {
+    expect(syncProgressLabel({ tasksDone: 2, totalTasks: 45 })).toBe(
+      '2 / 45 — 4%'
+    )
+  })
+
   it('shows block heights for block scans', () => {
     expect(
       syncProgressLabel({ tasksDone: 50, totalTasks: 100, unit: 'blocks' })

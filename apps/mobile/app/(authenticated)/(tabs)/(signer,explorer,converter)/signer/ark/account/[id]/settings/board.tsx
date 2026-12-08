@@ -35,7 +35,7 @@ import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import { useArkStore } from '@/store/ark'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
-import { Colors, Typography } from '@/styles'
+import { Colors, Sizes, Typography } from '@/styles'
 import { getAccountKindLabel } from '@/utils/accountKindLabel'
 import { validateBoardAmount } from '@/utils/arkBoard'
 import type { ArkBoardValidationReason } from '@/utils/arkBoard'
@@ -636,8 +636,8 @@ const styles = StyleSheet.create({
   addressBox: {
     backgroundColor: Colors.gray[900],
     borderColor: Colors.gray[800],
-    borderRadius: 8,
-    borderWidth: 1,
+    borderRadius: Sizes.panel.borderRadius,
+    borderWidth: Sizes.panel.borderWidth,
     padding: 12
   },
   confirmRow: {

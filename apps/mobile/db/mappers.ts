@@ -4,7 +4,6 @@ import type {
   Key,
   KeyMeta,
   PolicyType,
-  SyncProgress,
   SyncStatus
 } from '@/types/models/Account'
 import type { Address } from '@/types/models/Address'
@@ -34,8 +33,11 @@ type AccountRow = {
   num_utxos: number
   sats_in_mempool: number
   created_at: string
+  last_full_check_at: string | null
   last_synced_at: string | null
   sync_status: SyncStatus
+  // Never read back: progress belongs to a running sync, and restored
+  // counts flashed in the sync ticker before the next sync's first update.
   sync_progress_total: number | null
   sync_progress_done: number | null
   birthday_date: string | null
@@ -245,14 +247,6 @@ function rowToAccount(
   nostrRelays: string[],
   trustedDevices: string[]
 ): Account {
-  const syncProgress: SyncProgress | undefined =
-    row.sync_progress_total !== null
-      ? {
-          tasksDone: row.sync_progress_done ?? 0,
-          totalTasks: row.sync_progress_total
-        }
-      : undefined
-
   const lastSyncedAt = row.last_synced_at
     ? new Date(row.last_synced_at)
     : undefined
@@ -293,6 +287,9 @@ function rowToAccount(
     ),
     keysRequired: row.keys_required,
     labels,
+    lastFullCheckAt: row.last_full_check_at
+      ? new Date(row.last_full_check_at)
+      : undefined,
     lastSyncedAt,
     name: row.name,
     network: row.network,
@@ -307,7 +304,6 @@ function rowToAccount(
       numberOfUtxos: row.num_utxos,
       satsInMempool: row.sats_in_mempool
     },
-    syncProgress,
     syncStatus: toRestoredSyncStatus(row.sync_status, lastSyncedAt),
     transactions,
     utxos

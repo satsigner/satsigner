@@ -19,6 +19,7 @@ import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
+import { addressTableStyles } from '@/styles/addressTable'
 import type { Label } from '@/types/bips/329'
 import type { Direction } from '@/types/logic/sort'
 import type { ArkAddress } from '@/types/models/Ark'
@@ -84,19 +85,27 @@ function SSArkAddressesView({
         key={address.address}
         onPress={() => onPressAddress(address.address)}
       >
-        <SSHStack style={styles.row}>
-          <SSText style={[styles.indexText, styles.columnIndex]}>
+        <SSHStack style={addressTableStyles.row}>
+          <SSText
+            style={[
+              addressTableStyles.indexText,
+              addressTableStyles.columnIndex
+            ]}
+          >
             {address.index}
           </SSText>
           <SSText
             type="mono"
-            style={[styles.addressText, styles.columnAddress]}
+            style={[
+              addressTableStyles.addressText,
+              addressTableStyles.columnAddress
+            ]}
           >
             {formatAddress(address.address, 'default')}
           </SSText>
           <SSText
             style={[
-              styles.columnLabel,
+              addressTableStyles.columnLabel,
               { color: label ? Colors.white : Colors.gray[700] }
             ]}
           >
@@ -104,7 +113,7 @@ function SSArkAddressesView({
           </SSText>
           <SSText
             style={[
-              styles.columnSats,
+              addressTableStyles.columnSats,
               {
                 color:
                   address.receivedSats === 0 ? Colors.gray[700] : Colors.white
@@ -119,7 +128,7 @@ function SSArkAddressesView({
           </SSText>
           <SSText
             style={[
-              styles.columnTxs,
+              addressTableStyles.columnTxs,
               {
                 color:
                   address.receiveCount === 0 ? Colors.gray[700] : Colors.white
@@ -136,22 +145,48 @@ function SSArkAddressesView({
   function renderTable() {
     return (
       <ScrollView style={styles.tableScroll} horizontal>
-        <SSVStack
-          gap="none"
-          style={[styles.tableContainer, { width: tableWidth }]}
-        >
-          <SSHStack style={[styles.headerRow, { width: tableWidth }]}>
-            <SSText style={[styles.headerText, styles.columnIndex]}>#</SSText>
-            <SSText style={[styles.headerText, styles.columnAddress]}>
+        <SSVStack gap="none" style={{ width: tableWidth }}>
+          <SSHStack
+            style={[addressTableStyles.headerRow, { width: tableWidth }]}
+          >
+            <SSText
+              style={[
+                addressTableStyles.headerText,
+                addressTableStyles.columnIndex
+              ]}
+            >
+              #
+            </SSText>
+            <SSText
+              style={[
+                addressTableStyles.headerText,
+                addressTableStyles.columnAddress
+              ]}
+            >
               {t('bitcoin.address')}
             </SSText>
-            <SSText style={[styles.headerText, styles.columnLabel]}>
+            <SSText
+              style={[
+                addressTableStyles.headerText,
+                addressTableStyles.columnLabel
+              ]}
+            >
               {t('common.label')}
             </SSText>
-            <SSText style={[styles.headerText, styles.columnSats]}>
+            <SSText
+              style={[
+                addressTableStyles.headerText,
+                addressTableStyles.columnSats
+              ]}
+            >
               {t('address.list.table.balance')}
             </SSText>
-            <SSText style={[styles.headerText, styles.columnTxs]}>
+            <SSText
+              style={[
+                addressTableStyles.headerText,
+                addressTableStyles.columnTxs
+              ]}
+            >
               {t('address.list.table.tx')}
             </SSText>
           </SSHStack>
@@ -193,7 +228,7 @@ function SSArkAddressesView({
   }
 
   return (
-    <View style={styles.container}>
+    <View style={addressTableStyles.container}>
       <SSHStack justifyBetween style={styles.controls}>
         <SSHStack>
           <SSIconButton onPress={onRefresh}>
@@ -228,66 +263,11 @@ function SSArkAddressesView({
 }
 
 const styles = StyleSheet.create({
-  addressText: {
-    color: Colors.white,
-    flexWrap: 'nowrap'
-  },
-  columnAddress: {
-    width: '25%'
-  },
-  columnIndex: {
-    textAlign: 'center',
-    width: '5%'
-  },
-  columnLabel: {
-    width: '15%'
-  },
-  columnSats: {
-    flexWrap: 'nowrap',
-    textAlign: 'center',
-    width: '18%'
-  },
-  columnTxs: {
-    textAlign: 'center',
-    width: '10%'
-  },
-  container: {
-    paddingBottom: 10,
-    paddingHorizontal: '6%',
-    paddingTop: 10
-  },
   controls: {
     paddingVertical: 4
   },
-  headerRow: {
-    alignItems: 'center',
-    backgroundColor: Colors.gray[900],
-    borderBottomWidth: 1,
-    borderColor: Colors.gray[700],
-    justifyContent: 'space-between',
-    paddingBottom: 10,
-    paddingHorizontal: 4,
-    paddingTop: 10
-  },
-  headerText: {
-    color: Colors.gray[300],
-    textTransform: 'uppercase'
-  },
-  indexText: {
-    color: Colors.white,
-    fontWeight: 'bold',
-    textAlign: 'center'
-  },
   listContent: {
     paddingVertical: 10
-  },
-  row: {
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderColor: Colors.gray[700],
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
-    paddingVertical: 12
   },
   sortToggle: {
     justifyContent: 'flex-end',
@@ -295,12 +275,6 @@ const styles = StyleSheet.create({
   },
   tableBodyContent: {
     paddingBottom: 24
-  },
-  tableContainer: {
-    borderColor: Colors.gray[700],
-    borderRadius: 8,
-    borderWidth: 1,
-    overflow: 'hidden'
   },
   tableScroll: {
     marginTop: 10
