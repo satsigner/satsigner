@@ -90,7 +90,6 @@ const groups = {
       { title: 'Bitcoin', icon: 'bitcoin', screen: 'accounts' },
       { title: 'Lightning', icon: 'lightning', screen: 'lightning' },
       { title: 'Ark', icon: 'ark', screen: 'ark' },
-      { title: 'Liquid', icon: 'liquid', soon: true, upcoming: 'liquid' },
       { title: 'ECash', icon: 'ecash', screen: 'ecash' },
       { title: 'Nostr', icon: 'nostr', screen: 'nostr' }
     ]
@@ -5183,7 +5182,7 @@ const DEMO_FLOWS = {
     ]),
   ecash: (token) =>
     demoSteps([
-      () => tapDemo(token, '#menu-list .menu-item:nth-child(5) .menu-button'),
+      () => tapDemo(token, '#menu-list .menu-item:nth-child(4) .menu-button'),
       () => tapDemo(token, '#kit-body [data-go="ecash-account"]'),
       () => tapDemo(token, '#kit-body [data-lh-act="receive"]'),
       () => tapDemo(token, '#kit-body #es-paste-token', 1600),

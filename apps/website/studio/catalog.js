@@ -710,8 +710,8 @@ const components = [
     source: 'Disabled menu row',
     html:
       '<button type="button" class="menu-button is-soon"><span class="edge-left"></span><span class="edge-right"></span><span class="menu-label">' +
-      icon('liquid', 'menu-mark') +
-      '<span>Liquid</span></span></button>'
+      icon('ark', 'menu-mark') +
+      '<span>Coming soon</span></span></button>'
   },
   {
     name: 'Action buttons',
