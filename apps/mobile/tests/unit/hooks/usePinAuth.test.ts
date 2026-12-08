@@ -314,21 +314,39 @@ describe('usePinAuth', () => {
 
   it('counts wrong PINs in the persisted tries and calls onTriesOver at maxTries', async () => {
     const onTriesOver = jest.fn()
+    const onFail = jest.fn()
     const hook = await renderPinAuth({
       maxTries: 2,
+      onFail,
       onSuccess: jest.fn(),
       onTriesOver
     })
 
     await enterPin(hook, '9999')
     expect(useAuthStore.getState().pinTries).toBe(1)
+    expect(onFail).toHaveBeenCalledTimes(1)
     expect(onTriesOver).not.toHaveBeenCalled()
     expect(hook.current?.verifying).toBe(false)
     expect(hook.current?.pin).toStrictEqual(emptyPin(PIN_SIZE))
 
     await enterPin(hook, '9999')
     expect(useAuthStore.getState().pinTries).toBe(2)
+    expect(onFail).toHaveBeenCalledTimes(2)
     expect(onTriesOver).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not call onFail on success or duress PIN', async () => {
+    const onFail = jest.fn()
+    mock.safeEqualHex.mockReturnValue(true)
+    const hook = await renderPinAuth({ onFail, onSuccess: jest.fn() })
+
+    await enterPin(hook, '1234')
+    expect(onFail).not.toHaveBeenCalled()
+
+    useAuthStore.setState({ duressPinEnabled: true })
+    mock.pinMatchesDuressDigest.mockResolvedValue(true)
+    await enterPin(hook, '0000')
+    expect(onFail).not.toHaveBeenCalled()
   })
 
   it('keeps counting across prompts so reopening one cannot reset the tries', async () => {

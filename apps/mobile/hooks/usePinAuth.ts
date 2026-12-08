@@ -30,6 +30,7 @@ type PinAuthResult = 'error' | 'duress' | 'fail' | 'success'
 
 type UsePinAuthProps = {
   onSuccess: () => void | Promise<void>
+  onFail?: () => void
   onTriesOver?: () => void
   maxTries?: number
 }
@@ -129,7 +130,12 @@ async function verifyPin(
   }
 }
 
-function usePinAuth({ onSuccess, onTriesOver, maxTries }: UsePinAuthProps) {
+function usePinAuth({
+  onSuccess,
+  onFail,
+  onTriesOver,
+  maxTries
+}: UsePinAuthProps) {
   const pinLength = useStoredPinLength()
   const [enteredPin, setEnteredPin] = useState<string[] | null>(null)
   const [tries, setTries] = useState(0)
@@ -179,6 +185,7 @@ function usePinAuth({ onSuccess, onTriesOver, maxTries }: UsePinAuthProps) {
     if (remainingTries > 0) {
       verifyingRef.current = false
       setVerifying(false)
+      onFail?.()
       return
     }
     await wipeAfterMaxTries()

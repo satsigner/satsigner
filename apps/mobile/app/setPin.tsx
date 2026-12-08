@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Redirect, useRouter } from 'expo-router'
 import React, { useRef, useState } from 'react'
 import { Pressable } from 'react-native'
+import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
@@ -11,6 +12,7 @@ import SSButton from '@/components/SSButton'
 import SSPinInput from '@/components/SSPinInput'
 import SSText from '@/components/SSText'
 import { PIN_MAX_LENGTH, PIN_MIN_LENGTH, PIN_SIZE } from '@/config/auth'
+import { useAnimatedShake } from '@/hooks/useAnimatedShake'
 import { useAuthHydrated } from '@/hooks/useAuthHydrated'
 import { usePinTriesFeedback } from '@/hooks/usePinTriesFeedback'
 import useReEncryptAccounts from '@/hooks/useReEncryptAccounts'
@@ -144,6 +146,7 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
   )
   const [currentPinWrong, setCurrentPinWrong] = useState(false)
   const [verifyPending, setVerifyPending] = useState(false)
+  const { shake, shakeStyle } = useAnimatedShake()
   const verifyingPin = useRef(false)
   const settingPin = useRef(false)
   const [pinLength, setPinLength] = useState(initialPinLength)
@@ -222,6 +225,7 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
     // Shares the persisted unlock tries, so the PIN cannot be guessed here.
     const remainingTries = incrementPinTries()
     if (remainingTries > 0) {
+      shake()
       return
     }
     await wipeAfterMaxTries()
@@ -302,6 +306,7 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
     setCurrentPinArray(emptyPin(currentPinArray.length))
     setCurrentPinWrong(true)
     setStage('verify')
+    shake()
   }
 
   async function handleSetPin() {
@@ -435,12 +440,14 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
             </SSText>
           </SSVStack>
           {stage === 'verify' && (
-            <SSPinInput
-              pin={currentPinArray}
-              setPin={handleCurrentPinChange}
-              feedback={getFeedback()}
-              {...triesFeedback}
-            />
+            <Animated.View style={[{ flex: 1, width: '100%' }, shakeStyle]}>
+              <SSPinInput
+                pin={currentPinArray}
+                setPin={handleCurrentPinChange}
+                feedback={getFeedback()}
+                {...triesFeedback}
+              />
+            </Animated.View>
           )}
           {stage === 'set' && (
             <SSPinInput
