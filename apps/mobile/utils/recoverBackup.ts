@@ -331,7 +331,11 @@ function isEcashBackup(value: unknown): boolean {
       return false
     }
     for (const mnemonic of Object.values(value.mnemonics)) {
-      if (mnemonic !== undefined && typeof mnemonic !== 'string') {
+      if (
+        mnemonic !== undefined &&
+        mnemonic !== null &&
+        typeof mnemonic !== 'string'
+      ) {
         return false
       }
     }
@@ -709,7 +713,6 @@ async function writeKeychain(prepared: PreparedRestore): Promise<void> {
 async function removeLeftovers(
   prepared: PreparedRestore,
   existingEcashAccountIds: string[],
-  existingArkAccountIds: string[],
   leftoverArkAccountIds: string[]
 ): Promise<void> {
   const restoredEcashIds = new Set(
@@ -718,15 +721,9 @@ async function removeLeftovers(
   const leftoverEcashIds = existingEcashAccountIds.filter(
     (id) => !restoredEcashIds.has(id)
   )
-  const restoredArkMnemonicIds = new Set(
-    prepared.arkMnemonics.map((m) => m.accountId)
-  )
-  const leftoverArkMnemonicIds = existingArkAccountIds.filter(
-    (id) => !restoredArkMnemonicIds.has(id)
-  )
   await Promise.allSettled([
     ...leftoverEcashIds.map((id) => deleteEcashMnemonic(id)),
-    ...leftoverArkMnemonicIds.map((id) => deleteArkMnemonic(id)),
+    ...leftoverArkAccountIds.map((id) => deleteArkMnemonic(id)),
     deleteLeftoverArkDatadirs(leftoverArkAccountIds)
   ])
 }
@@ -766,6 +763,20 @@ function holdSyncOnRestoredPublicServer(
   restoredAccounts: Account[]
 ) {
   const after = useBlockchainStore.getState()
+  const activeBefore = before.configs[before.selectedNetwork]?.server
+  const activeAfter = after.configs[after.selectedNetwork]?.server
+  if (activeBefore && activeAfter) {
+    const activeRestoredPublic = getRestoredPublicServer(
+      activeBefore,
+      activeAfter
+    )
+    if (activeRestoredPublic) {
+      useAuthStore
+        .getState()
+        .setRestoredPublicServerName(activeRestoredPublic.name)
+      return
+    }
+  }
   const networksToCheck = new Set<Account['network']>([
     after.selectedNetwork,
     ...restoredAccounts.map((account) => account.network)
@@ -887,7 +898,6 @@ export async function performRecoverOverwrite(
   await removeLeftovers(
     prepared,
     existingEcashAccountIds,
-    existingArkAccountIds,
     leftoverArkAccountIds
   )
   return { success: true }

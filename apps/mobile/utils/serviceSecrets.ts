@@ -60,13 +60,9 @@ async function loadLndSecrets(pin?: string): Promise<LndSecretPayload | null> {
     return null
   }
   const key = pin ?? (await getPin())
-  try {
-    const decrypted = await aesDecrypt(stored.secret, key, stored.iv)
-    const payload = LndSecretPayloadSchema.safeParse(JSON.parse(decrypted))
-    return payload.success ? payload.data : null
-  } catch {
-    return null
-  }
+  const decrypted = await aesDecrypt(stored.secret, key, stored.iv)
+  const payload = LndSecretPayloadSchema.safeParse(JSON.parse(decrypted))
+  return payload.success ? payload.data : null
 }
 
 async function encryptAndStoreRpcCredentials(
@@ -93,13 +89,9 @@ async function loadRpcCredentials(
     return null
   }
   const key = pin ?? (await getPin())
-  try {
-    const decrypted = await aesDecrypt(stored.secret, key, stored.iv)
-    const credentials = RpcCredentialsSchema.safeParse(JSON.parse(decrypted))
-    return credentials.success ? credentials.data : null
-  } catch {
-    return null
-  }
+  const decrypted = await aesDecrypt(stored.secret, key, stored.iv)
+  const credentials = RpcCredentialsSchema.safeParse(JSON.parse(decrypted))
+  return credentials.success ? credentials.data : null
 }
 
 async function persistLndSecretsSafe(config: LNDConfig): Promise<void> {
@@ -121,22 +113,39 @@ async function persistRpcCredentialsSafe(
   }
 }
 
-async function deleteLndSecretsSafe(): Promise<void> {
+async function deleteLndSecretsForWipe(): Promise<boolean> {
   try {
     await deleteLndConfigSecret()
+    return true
   } catch {
-    // best-effort cleanup
+    return false
   }
 }
 
+async function deleteAllRpcCredentialsForWipe(): Promise<boolean> {
+  const results = await Promise.allSettled(
+    BLOCKCHAIN_NETWORKS.map((network) => deleteRpcCredentialsSecret(network))
+  )
+  return results.every((result) => result.status === 'fulfilled')
+}
+
+async function deleteLndSecretsSafe(): Promise<void> {
+  await deleteLndSecretsForWipe()
+}
+
 async function deleteAllRpcCredentialsSafe(): Promise<void> {
-  for (const network of BLOCKCHAIN_NETWORKS) {
-    try {
-      await deleteRpcCredentialsSecret(network)
-    } catch {
-      // best-effort cleanup
-    }
-  }
+  await deleteAllRpcCredentialsForWipe()
+}
+
+function isSameLndEndpoint(a: LNDConfig, b: LNDConfig): boolean {
+  return a.url === b.url
+}
+
+function isSameServerEndpoint(
+  a: { backend: string; url: string },
+  b: { backend: string; url: string }
+): boolean {
+  return a.backend === b.backend && a.url === b.url
 }
 
 /**
@@ -162,21 +171,32 @@ async function migrateAndHydrateServiceSecrets(): Promise<void> {
 
   const lightning = useLightningStore.getState()
   if (lightning.config) {
+    const initialConfig = lightning.config
     const hasPlaintext =
-      Boolean(lightning.config.macaroon) || Boolean(lightning.config.cert)
+      Boolean(initialConfig.macaroon) || Boolean(initialConfig.cert)
     if (hasPlaintext) {
-      await encryptAndStoreLndSecrets(lightning.config, pin).catch(
-        () => undefined
-      )
-      // Re-set so persist middleware rewrites MMKV without secrets.
+      const persisted = await encryptAndStoreLndSecrets(initialConfig, pin)
+        .then(() => true)
+        .catch(() => false)
+      // Only rewrite MMKV (stripping legacy plaintext) once encrypted storage succeeded.
       const currentConfig = useLightningStore.getState().config
-      if (!isSessionLocked() && currentConfig) {
+      if (
+        persisted &&
+        !isSessionLocked() &&
+        currentConfig &&
+        isSameLndEndpoint(initialConfig, currentConfig)
+      ) {
         useLightningStore.setState({ config: currentConfig })
       }
     } else {
       const loaded = await loadLndSecrets(pin).catch(() => null)
       const currentConfig = useLightningStore.getState().config
-      if (loaded && !isSessionLocked() && currentConfig) {
+      if (
+        loaded &&
+        !isSessionLocked() &&
+        currentConfig &&
+        isSameLndEndpoint(initialConfig, currentConfig)
+      ) {
         useLightningStore.setState({
           config: {
             ...currentConfig,
@@ -192,17 +212,26 @@ async function migrateAndHydrateServiceSecrets(): Promise<void> {
     if (isSessionLocked()) {
       return
     }
-    const { server } = useBlockchainStore.getState().configs[network]
-    const plaintext = server.rpcCredentials
+    const initialServer = useBlockchainStore.getState().configs[network].server
+    const plaintext = initialServer.rpcCredentials
     if (plaintext?.username || plaintext?.password) {
-      await encryptAndStoreRpcCredentials(network, plaintext, pin).catch(
-        () => undefined
+      const persisted = await encryptAndStoreRpcCredentials(
+        network,
+        plaintext,
+        pin
       )
-      // Re-set so persist middleware rewrites MMKV without credentials.
+        .then(() => true)
+        .catch(() => false)
+      // Only rewrite MMKV (stripping legacy plaintext) once encrypted storage succeeded.
       const latestBlockchain = useBlockchainStore.getState()
-      if (!isSessionLocked()) {
+      const currentServer = latestBlockchain.configs[network].server
+      if (
+        persisted &&
+        !isSessionLocked() &&
+        isSameServerEndpoint(initialServer, currentServer)
+      ) {
         latestBlockchain.updateServer(network, {
-          ...latestBlockchain.configs[network].server,
+          ...currentServer,
           rpcCredentials: plaintext
         })
       }
@@ -213,15 +242,21 @@ async function migrateAndHydrateServiceSecrets(): Promise<void> {
       continue
     }
     const latestBlockchain = useBlockchainStore.getState()
+    const currentServer = latestBlockchain.configs[network].server
+    if (!isSameServerEndpoint(initialServer, currentServer)) {
+      continue
+    }
     latestBlockchain.updateServer(network, {
-      ...latestBlockchain.configs[network].server,
+      ...currentServer,
       rpcCredentials: loaded
     })
   }
 }
 
 export {
+  deleteAllRpcCredentialsForWipe,
   deleteAllRpcCredentialsSafe,
+  deleteLndSecretsForWipe,
   deleteLndSecretsSafe,
   loadLndSecrets,
   loadRpcCredentials,
