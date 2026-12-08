@@ -27,8 +27,8 @@ import { useSettingsStore } from '@/store/settings'
 import { Colors, Layout, Sizes } from '@/styles'
 import { error as errorColor, warning } from '@/styles/colors'
 import { emptyPin } from '@/utils/pin'
-import { toPinAttempts } from '@/utils/pinAttempts'
 import { changePinOrFail } from '@/utils/pinChange'
+import { getPinGate, isPinAttemptsExhausted } from '@/utils/pinGate'
 import { getPinSetupStart, isPinSetupLocked } from '@/utils/pinSetup'
 import type { PinSetupStart } from '@/utils/pinSetup'
 import { secureWipeAfterMaxPinTries } from '@/utils/secureWipe'
@@ -205,9 +205,13 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
   // Once the tries are used up no PIN may be checked here either; only the
   // wipe is retried.
   async function verifyCurrentPin() {
-    const { pinTries, pinMaxTries } = useAuthStore.getState()
-    if (toPinAttempts(pinTries, pinMaxTries).status === 'exhausted') {
+    const gate = getPinGate()
+    if (gate === 'exhausted') {
       await wipeAfterMaxTries()
+      return
+    }
+    if (gate === 'locked') {
+      setCurrentPinArray(emptyPin(currentPinArray.length))
       return
     }
     const isValid = await validatePin(currentPinArray.join(''))
@@ -220,8 +224,7 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
     setCurrentPinArray(emptyPin(currentPinArray.length))
     setCurrentPinWrong(true)
     // Shares the persisted unlock tries, so the PIN cannot be guessed here.
-    const remainingTries = incrementPinTries()
-    if (remainingTries > 0) {
+    if (!isPinAttemptsExhausted(incrementPinTries())) {
       return
     }
     await wipeAfterMaxTries()

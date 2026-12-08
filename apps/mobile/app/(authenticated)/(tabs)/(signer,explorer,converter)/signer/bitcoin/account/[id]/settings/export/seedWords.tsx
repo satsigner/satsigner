@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
 
+import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
 import SSButton from '@/components/SSButton'
 import SSClipboardCopy from '@/components/SSClipboardCopy'
 import SSModal from '@/components/SSModal'
@@ -10,6 +11,7 @@ import SSPinAuth from '@/components/SSPinAuth'
 import SSScreenCaptureGuard from '@/components/SSScreenCaptureGuard'
 import SSSeedQR from '@/components/SSSeedQR'
 import SSText from '@/components/SSText'
+import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSSeedLayout from '@/layouts/SSSeedLayout'
@@ -17,20 +19,10 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import { Colors } from '@/styles'
-import type { Account, Key } from '@/types/models/Account'
+import type { Account, Key, UnlockedSecret } from '@/types/models/Account'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
-import { decryptKeySecret } from '@/utils/decryption'
+import { resolveKeySecret } from '@/utils/accountSigning'
 import { wifFromStoredSecret } from '@/utils/wif'
-
-async function decryptKeyMnemonic(key: Key) {
-  const secret = await decryptKeySecret(key)
-  return secret.mnemonic || ''
-}
-
-async function decryptKeyWif(key: Key, network: Account['network']) {
-  const secret = await decryptKeySecret(key)
-  return wifFromStoredSecret(secret, network) || ''
-}
 
 // The PIN is asked once per visit: account updates (sync progress, labels)
 // must not lock the secret again while it is shown.
@@ -40,15 +32,16 @@ type SecretReveal =
   | { status: 'revealed'; mnemonic: string; wif: string }
   | { status: 'empty' }
 
-async function revealSecret(
+function toReveal(
   key: Key,
+  secret: UnlockedSecret,
   network: Account['network']
-): Promise<SecretReveal> {
+): SecretReveal {
   if (key.creationType === 'importWif') {
-    const wif = await decryptKeyWif(key, network)
+    const wif = wifFromStoredSecret(secret, network) || ''
     return wif ? { mnemonic: '', status: 'revealed', wif } : { status: 'empty' }
   }
-  const mnemonic = await decryptKeyMnemonic(key)
+  const mnemonic = secret.mnemonic || ''
   return mnemonic
     ? { mnemonic, status: 'revealed', wif: '' }
     : { status: 'empty' }
@@ -120,6 +113,7 @@ function SeedWordsContent({
   keyIndexNum
 }: SeedWordsContentProps) {
   const [reveal, setReveal] = useState<SecretReveal>({ status: 'locked' })
+  const passwordPrompt = useAccountPasswordPrompt()
   const [seedQRModalVisible, setSeedQRModalVisible] = useState(false)
   const mnemonic = reveal.status === 'revealed' ? reveal.mnemonic : ''
   const wif = reveal.status === 'revealed' ? reveal.wif : ''
@@ -128,9 +122,20 @@ function SeedWordsContent({
   const normalizedMnemonic = words.join(' ')
   const displayWordCount = words.length || key.mnemonicWordCount || 24
 
+  // After the PIN, a protected account also asks for its password.
   async function handleSuccessPin() {
+    setReveal({ status: 'dismissed' })
     try {
-      setReveal(await revealSecret(key, account.network))
+      const secret = await resolveKeySecret({
+        account,
+        keyIndex: keyIndexNum,
+        reason: t('accountPassword.reason.export'),
+        requestSecrets: passwordPrompt.requestAccountSecrets
+      })
+      if (!secret) {
+        return
+      }
+      setReveal(toReveal(key, secret, account.network))
     } catch (error) {
       const reason = error instanceof Error ? error.message : 'unknown reason'
       toast.error(`${t('account.seed.unableToDecrypt')}: ${reason}`)
@@ -327,6 +332,14 @@ function SeedWordsContent({
         visible={seedQRModalVisible}
         title={key.name || `Key ${keyIndexNum + 1}`}
         onClose={() => setSeedQRModalVisible(false)}
+      />
+      <SSAccountPasswordPrompt
+        error={passwordPrompt.prompt.error}
+        onCancel={passwordPrompt.cancel}
+        onSubmit={passwordPrompt.submit}
+        reason={passwordPrompt.prompt.reason}
+        submitting={passwordPrompt.prompt.submitting}
+        visible={passwordPrompt.prompt.visible}
       />
     </SSMainLayout>
   )

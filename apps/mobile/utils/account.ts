@@ -7,6 +7,7 @@ import type { Account, Key, Secret } from '@/types/models/Account'
 import { getAccountAddressSets } from '@/utils/address'
 import { aesDecrypt, aesEncrypt } from '@/utils/crypto'
 import { decryptKeySecret } from '@/utils/decryption'
+import { secretHoldsSeed } from '@/utils/key'
 import { addLabelTag } from '@/utils/parse'
 import { getPin } from '@/utils/pin'
 import { time } from '@/utils/time'
@@ -171,6 +172,7 @@ export async function dropSeedFromKey(
 
   const decryptedString = await aesDecrypt(stored.secret, pin, stored.iv)
   const decryptedSecret = SecretSchema.parse(JSON.parse(decryptedString))
+  // A password envelope holds the seed too, so it goes with it.
   const secretWithoutSeed: Secret = {
     extendedPublicKey: decryptedSecret.extendedPublicKey,
     externalDescriptor: decryptedSecret.externalDescriptor,
@@ -313,10 +315,11 @@ export function haveSameKeys(keys: Key[], otherKeys: Key[]) {
   )
 }
 
-// True when the (decrypted) key keeps its mnemonic on this device.
+// True when the (decrypted) key keeps its mnemonic on this device, readable
+// or locked under an account password.
 export function hasStoredMnemonic(key: Key | undefined) {
   const secret = key?.secret
-  return typeof secret === 'object' && !!secret.mnemonic
+  return typeof secret === 'object' && secretHoldsSeed(secret)
 }
 
 function hasLabelOfType(

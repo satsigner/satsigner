@@ -9,6 +9,7 @@ import {
 } from '@/constants/sync'
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
+import { isAccountVaultUnlocked } from '@/store/accountVaultSession'
 import { useWalletsStore } from '@/store/wallets'
 import type { Account, Key } from '@/types/models/Account'
 import type { Server } from '@/types/settings/blockchain'
@@ -37,6 +38,12 @@ const serverCheckedForWallet = new WeakMap<BdkWallet, string>()
 async function loadAccountWallets() {
   for (const account of useAccountsStore.getState().accounts) {
     try {
+      if (
+        (account.passwordProtected && !isAccountVaultUnlocked(account.id)) ||
+        account.keys.length === 0
+      ) {
+        continue
+      }
       const { wallets, addresses, addAccountWallet, addAccountAddress } =
         useWalletsStore.getState()
       const isImportAddress = account.keys[0].creationType === 'importAddress'
@@ -68,7 +75,11 @@ async function loadAccountWallets() {
       // A new database holds none of the account's history (its descriptor
       // changed, or the file is gone), so the next sync scans from scratch
       // instead of catching up from what the account remembers.
-      if (walletData?.isNewDatabase && hasAccountChainData(account)) {
+      if (
+        walletData?.isNewDatabase &&
+        !account.passwordProtected &&
+        hasAccountChainData(account)
+      ) {
         useAccountsStore
           .getState()
           .updateAccount(clearAccountChainData(account))

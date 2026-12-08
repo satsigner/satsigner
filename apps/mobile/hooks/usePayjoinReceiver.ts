@@ -22,6 +22,7 @@ import type { Account } from '@/types/models/Account'
 import type { Utxo } from '@/types/models/Utxo'
 import type { PayjoinBoardDestination, PayjoinSession } from '@/types/payjoin'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
+import { SigningCancelledError } from '@/utils/errors'
 import {
   isAlreadyHasProposalError,
   isMailboxExpiredError
@@ -234,6 +235,8 @@ function usePayjoinReceiver({
         ...(currentAccount?.addresses ?? []).map((entry) => entry.address),
         currentAddress
       ].filter((value): value is string => !!value),
+      // Signing runs inside pollOnce, which holds pollingRef, so a slow
+      // signature (an open password prompt) cannot start a second one.
       signPsbt: (psbtBase64) => {
         if (!currentSignPsbt) {
           return psbtBase64
@@ -409,7 +412,30 @@ function usePayjoinReceiver({
     setReceiverSession(persistSession(finalized))
   }
 
+  // A cancelled password prompt ends the payjoin: the sender's timeout
+  // broadcasts the original, which still pays this address.
+  function endAfterCancelledSignature(target: PayjoinSession) {
+    payjoinWarn('receiver signature cancelled — falling back', {
+      mailbox: mailboxFromEndpoint(target.pjEndpoint),
+      sessionId: target.id
+    })
+    setReceiverSession(
+      persistSession({
+        ...target,
+        error: 'receiver cancelled the signature',
+        nativeState: undefined,
+        status: 'fallback',
+        updatedAt: Date.now()
+      })
+    )
+    setNegotiating(false)
+  }
+
   function recoverFromFinalizeError(target: PayjoinSession, error: unknown) {
+    if (error instanceof SigningCancelledError) {
+      endAfterCancelledSignature(target)
+      return
+    }
     const message = error instanceof Error ? error.message : String(error)
     // Thrown terminal errors (e.g. a board proposal whose txid is not
     // stable) can never succeed on retry — surface them instead of looping.

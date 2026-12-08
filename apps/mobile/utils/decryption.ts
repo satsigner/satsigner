@@ -1,4 +1,5 @@
 import { getKeySecret } from '@/storage/encrypted'
+import { getUnlockedVault } from '@/store/accountVaultSession'
 import { SecretSchema } from '@/types/models/Account'
 import type {
   Account,
@@ -42,6 +43,10 @@ export async function decryptAccountKeySecretUsingPin(
   keyIndex: Key['index'],
   pin: string
 ): Promise<Secret> {
+  const unlockedSecret = getUnlockedVault(accountId)?.secrets[keyIndex]
+  if (unlockedSecret) {
+    return unlockedSecret
+  }
   const stored = await getKeySecret(accountId, keyIndex)
   if (!stored) {
     throw new Error(`Key secret not found in secure storage (key #${keyIndex})`)

@@ -41,11 +41,13 @@ import {
   SSIconHistoryChart,
   SSIconKeys,
   SSIconList,
+  SSIconLock,
   SSIconMenu,
   SSIconRefresh,
   SSIconSearch,
   SSIconTable
 } from '@/components/icons'
+import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
 import SSActionButton from '@/components/SSActionButton'
 import { AddressCard } from '@/components/SSAddressCard'
 import SSAddressDisplay from '@/components/SSAddressDisplay'
@@ -81,6 +83,7 @@ import {
 } from '@/constants/headerChrome'
 import { PRIVACY_MASK } from '@/constants/privacy'
 import { MS_PER_SECOND } from '@/constants/time'
+import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import { useBitcoinContentHandler } from '@/hooks/useBitcoinContentHandler'
 import { useContentHandler } from '@/hooks/useContentHandler'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
@@ -99,6 +102,7 @@ import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
+import { useAccountVaultSessionStore } from '@/store/accountVaultSession'
 import { useBlockchainStore } from '@/store/blockchain'
 import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
 import { usePriceStore } from '@/store/price'
@@ -114,6 +118,7 @@ import type { Utxo } from '@/types/models/Utxo'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import type { PayjoinSession } from '@/types/payjoin'
 import { getAccountTotalBalance, isAutoSyncDue } from '@/utils/account'
+import { lockAccountVaultFlow } from '@/utils/accountPasswordFlow'
 import { isTransactionHistoryLoading } from '@/utils/accountSync'
 import { getAutomaticTagsByTxid } from '@/utils/automaticTags'
 import { appNetworkToBdkNetwork } from '@/utils/bitcoin'
@@ -1986,7 +1991,79 @@ function SatsInMempool({
   )
 }
 
+function LockedAccountGate({ account }: { account: Account }) {
+  const passwordPrompt = useAccountPasswordPrompt()
+
+  function handleUnlock() {
+    void passwordPrompt.requestAccountUnlock(
+      account.id,
+      t('accountPassword.prompt.accessAccount')
+    )
+  }
+
+  return (
+    <>
+      <Stack.Screen
+        options={{
+          headerTitle: () => (
+            <SSHStack gap="sm">
+              <SSText uppercase>{account.name}</SSText>
+              <SSIconLock height={16} width={12} />
+            </SSHStack>
+          )
+        }}
+      />
+      <SSMainLayout>
+        <SSVStack
+          itemsCenter
+          gap="lg"
+          style={{ flex: 1, justifyContent: 'center' }}
+        >
+          <SSIconLock height={32} width={24} />
+          <SSText center size="lg" weight="bold">
+            {account.name}
+          </SSText>
+          <SSText center color="muted">
+            {t('accountPassword.prompt.accessAccount')}
+          </SSText>
+          <SSButton
+            label={t('accountPassword.prompt.unlock')}
+            variant="secondary"
+            onPress={handleUnlock}
+          />
+        </SSVStack>
+      </SSMainLayout>
+      <SSAccountPasswordPrompt
+        visible={passwordPrompt.prompt.visible}
+        reason={passwordPrompt.prompt.reason}
+        error={passwordPrompt.prompt.error}
+        submitting={passwordPrompt.prompt.submitting}
+        onSubmit={passwordPrompt.submit}
+        onCancel={passwordPrompt.cancel}
+      />
+    </>
+  )
+}
+
 export default function AccountView() {
+  const { id } = useLocalSearchParams<AccountSearchParams>()
+  const account = useAccountsStore((state) =>
+    state.accounts.find((a) => a.id === id)
+  )
+  const isVaultUnlocked = useAccountVaultSessionStore(
+    (state) => state.unlockedVaults[id] !== undefined
+  )
+
+  if (!account) {
+    return <Redirect href="/" />
+  }
+  if (account.passwordProtected && !isVaultUnlocked) {
+    return <LockedAccountGate account={account} />
+  }
+  return <UnlockedAccountView />
+}
+
+function UnlockedAccountView() {
   const router = useRouter()
   const { id } = useLocalSearchParams<AccountSearchParams>()
   const { width } = useWindowDimensions()
@@ -2501,6 +2578,17 @@ export default function AccountView() {
               <SSText uppercase>{account.name}</SSText>
               {account.policyType === 'watchonly' && (
                 <SSIconEyeOn stroke="#fff" height={16} width={16} />
+              )}
+              {account.passwordProtected && (
+                <SSIconButton
+                  accessibilityLabel={t('accountPassword.lockAccount')}
+                  onPress={async () => {
+                    await lockAccountVaultFlow(account.id)
+                    router.replace('/signer/bitcoin/accountList')
+                  }}
+                >
+                  <SSIconLock height={16} width={12} />
+                </SSIconButton>
               )}
             </SSHStack>
           )

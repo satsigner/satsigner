@@ -2,6 +2,7 @@ import type { Draft } from 'immer'
 import { create } from 'zustand'
 import { immer } from 'zustand/middleware/immer'
 
+import { MAX_ACCOUNT_KEY_SLOTS } from '@/config/auth'
 import {
   deleteAccount as deleteAccountDb,
   deleteAllAccounts as deleteAllAccountsDb,
@@ -42,6 +43,13 @@ import type { Account, SyncProgress, SyncStatus } from '@/types/models/Account'
 import type { NostrAccount, NostrDM } from '@/types/models/Nostr'
 import type { Transaction } from '@/types/models/Transaction'
 import { createResetKey, dropSeedFromKey } from '@/utils/account'
+import {
+  applyAddrLabelToAccount,
+  applyImportLabelsToAccount,
+  applyTxLabelToAccount,
+  applyUtxoLabelToAccount
+} from '@/utils/accountLabelMemory'
+import { createLockedAccountStub } from '@/utils/accountVaultData'
 import { sortDmsByCreatedAt } from '@/utils/nostrDms'
 import {
   deleteNostrAccountSecretSafe,
@@ -135,6 +143,8 @@ type AccountsAction = {
   resetKey: (accountId: Account['id'], keyIndex: number) => void
   excludeUtxoOutpoints: (accountId: Account['id'], outpoints: string[]) => void
   includeUtxoOutpoints: (accountId: Account['id'], outpoints: string[]) => void
+  hydrateUnlockedAccountInStore: (account: Account) => void
+  scrubLockedAccountInStore: (accountId: Account['id']) => void
 }
 
 type ImmerSet = (fn: (state: Draft<AccountsState>) => void) => void
@@ -171,13 +181,31 @@ const useAccountsStore = create<AccountsState & AccountsAction>()(
       })
     },
     addAccountDms: (id, dms) => {
-      const existing = get().accounts.find((a) => a.id === id)?.nostr?.dms
-      if (!existing || dms.length === 0) {
+      const target = get().accounts.find((a) => a.id === id)
+      const existing = target?.nostr?.dms
+      if (!target || !existing || dms.length === 0) {
         return
       }
       const existingIds = new Set(existing.map((dm) => dm.id))
       const fresh = dms.filter((dm) => !existingIds.has(dm.id))
       if (fresh.length === 0) {
+        return
+      }
+      if (target.passwordProtected) {
+        const updated: Account = {
+          ...target,
+          nostr: {
+            ...target.nostr,
+            dms: sortDmsByCreatedAt([...target.nostr.dms, ...fresh])
+          }
+        }
+        updateFullAccountDb(updated)
+        set((state) => {
+          const idx = state.accounts.findIndex((a) => a.id === id)
+          if (idx !== -1) {
+            state.accounts[idx] = updated
+          }
+        })
         return
       }
       insertDmsDb(id, fresh)
@@ -194,7 +222,11 @@ const useAccountsStore = create<AccountsState & AccountsAction>()(
     deleteAccount: (id) => {
       const account = get().accounts.find((a) => a.id === id)
       if (account) {
-        deleteAllKeySecrets(account.id, account.keys.length)
+        const keySlotCount =
+          account.passwordProtected && account.keys.length === 0
+            ? MAX_ACCOUNT_KEY_SLOTS
+            : account.keys.length
+        deleteAllKeySecrets(account.id, keySlotCount)
         void deleteNostrAccountSecretSafe(account.id)
       }
       useNostrStore.getState().removeAccountNostrState(id)
@@ -213,7 +245,11 @@ const useAccountsStore = create<AccountsState & AccountsAction>()(
       const { accounts } = get()
       await Promise.all(
         accounts.map(async (account) => {
-          await deleteAllKeySecrets(account.id, account.keys.length)
+          const keySlotCount =
+            account.passwordProtected && account.keys.length === 0
+              ? MAX_ACCOUNT_KEY_SLOTS
+              : account.keys.length
+          await deleteAllKeySecrets(account.id, keySlotCount)
           await deleteNostrAccountSecretSafe(account.id)
         })
       )
@@ -245,7 +281,11 @@ const useAccountsStore = create<AccountsState & AccountsAction>()(
         )
         const updatedKeys = [...account.keys]
         updatedKeys[keyIndex] = newKey
-        updateAccountKeysDb(accountId, updatedKeys)
+        if (account.passwordProtected) {
+          updateFullAccountDb({ ...account, keys: updatedKeys })
+        } else {
+          updateAccountKeysDb(accountId, updatedKeys)
+        }
 
         set((state) => {
           const accountIndex = state.accounts.findIndex(
@@ -299,7 +339,31 @@ const useAccountsStore = create<AccountsState & AccountsAction>()(
       })
     },
     getTags: () => get().tags,
+    hydrateUnlockedAccountInStore: (account) => {
+      const withSecrets = mergeAccountWithCachedNostrSecrets(account)
+      set((state) => {
+        const idx = state.accounts.findIndex((a) => a.id === account.id)
+        if (idx !== -1) {
+          state.accounts[idx] = withSecrets
+        }
+      })
+    },
     importLabels: (accountId: string, labels: Label[]) => {
+      const account = get().accounts.find((a) => a.id === accountId)
+      if (account?.passwordProtected) {
+        const { account: updated, labelsAdded } = applyImportLabelsToAccount(
+          account,
+          labels
+        )
+        updateFullAccountDb(updated)
+        set((state) => {
+          const idx = state.accounts.findIndex((a) => a.id === accountId)
+          if (idx !== -1) {
+            state.accounts[idx] = updated
+          }
+        })
+        return labelsAdded
+      }
       const labelsAdded = importLabelsDb(accountId, labels)
       reloadAccount(set, accountId)
       return labelsAdded
@@ -345,12 +409,38 @@ const useAccountsStore = create<AccountsState & AccountsAction>()(
         return
       }
 
-      upsertSingleTransaction(accountId, tx)
+      if (account.passwordProtected) {
+        const nextTransactions = [...account.transactions]
+        nextTransactions[txIndex] = tx
+        updateFullAccountDb({ ...account, transactions: nextTransactions })
+      } else {
+        upsertSingleTransaction(accountId, tx)
+      }
       set((state) => {
         state.accounts[accountIndex].transactions[txIndex] = tx
       })
     },
     markDmsAsRead: (id) => {
+      const target = get().accounts.find((account) => account.id === id)
+      if (target?.passwordProtected) {
+        const updated: Account = {
+          ...target,
+          nostr: {
+            ...target.nostr,
+            dms: target.nostr.dms.map((dm) =>
+              dm.read === false ? { ...dm, read: true } : dm
+            )
+          }
+        }
+        updateFullAccountDb(updated)
+        set((state) => {
+          const idx = state.accounts.findIndex((account) => account.id === id)
+          if (idx !== -1) {
+            state.accounts[idx] = updated
+          }
+        })
+        return
+      }
       markDmsAsReadDb(id)
       set((state) => {
         const index = state.accounts.findIndex((account) => account.id === id)
@@ -366,8 +456,26 @@ const useAccountsStore = create<AccountsState & AccountsAction>()(
       if (dmIds.length === 0) {
         return
       }
-      deleteDmsDb(id, dmIds)
       const removed = new Set(dmIds)
+      const target = get().accounts.find((a) => a.id === id)
+      if (target?.passwordProtected) {
+        const updated: Account = {
+          ...target,
+          nostr: {
+            ...target.nostr,
+            dms: target.nostr.dms.filter((dm) => !removed.has(dm.id))
+          }
+        }
+        updateFullAccountDb(updated)
+        set((state) => {
+          const idx = state.accounts.findIndex((a) => a.id === id)
+          if (idx !== -1) {
+            state.accounts[idx] = updated
+          }
+        })
+        return
+      }
+      deleteDmsDb(id, dmIds)
       set((state) => {
         const account = state.accounts.find((a) => a.id === id)
         if (!account?.nostr) {
@@ -379,6 +487,27 @@ const useAccountsStore = create<AccountsState & AccountsAction>()(
       })
     },
     replaceAccountDm: (id, previousId, dm) => {
+      const target = get().accounts.find((a) => a.id === id)
+      if (target?.passwordProtected) {
+        const withoutPrevious = target.nostr.dms.filter(
+          (stored) => stored.id !== previousId && stored.id !== dm.id
+        )
+        const updated: Account = {
+          ...target,
+          nostr: {
+            ...target.nostr,
+            dms: sortDmsByCreatedAt([...withoutPrevious, dm])
+          }
+        }
+        updateFullAccountDb(updated)
+        set((state) => {
+          const idx = state.accounts.findIndex((a) => a.id === id)
+          if (idx !== -1) {
+            state.accounts[idx] = updated
+          }
+        })
+        return
+      }
       replaceDmDb(id, previousId, dm)
       set((state) => {
         const account = state.accounts.find((a) => a.id === id)
@@ -402,7 +531,11 @@ const useAccountsStore = create<AccountsState & AccountsAction>()(
       deleteKeySecret(accountId, keyIndex)
       const updatedKeys = [...account.keys]
       updatedKeys[keyIndex] = resetKeyData
-      updateAccountKeysDb(accountId, updatedKeys)
+      if (account.passwordProtected) {
+        updateFullAccountDb({ ...account, keys: updatedKeys })
+      } else {
+        updateAccountKeysDb(accountId, updatedKeys)
+      }
 
       set((state) => {
         const accountIndex = state.accounts.findIndex(
@@ -412,6 +545,22 @@ const useAccountsStore = create<AccountsState & AccountsAction>()(
           return
         }
         state.accounts[accountIndex].keys[keyIndex] = resetKeyData
+      })
+    },
+    scrubLockedAccountInStore: (accountId) => {
+      set((state) => {
+        const idx = state.accounts.findIndex((a) => a.id === accountId)
+        if (idx === -1) {
+          return
+        }
+        const current = state.accounts[idx]
+        state.accounts[idx] = createLockedAccountStub({
+          createdAt: current.createdAt,
+          displayIndex: current.displayIndex,
+          id: current.id,
+          name: current.name,
+          network: current.network
+        })
       })
     },
     setAccounts: (accounts) => {
@@ -433,12 +582,28 @@ const useAccountsStore = create<AccountsState & AccountsAction>()(
       if (!account) {
         return undefined
       }
+      if (account.passwordProtected) {
+        const updated = applyAddrLabelToAccount(account, addr, label)
+        updateFullAccountDb(updated)
+        set((state) => {
+          const idx = state.accounts.findIndex((a) => a.id === accountId)
+          if (idx !== -1) {
+            state.accounts[idx] = updated
+          }
+        })
+        return updated
+      }
 
       cascadeAddrLabel(accountId, addr, label)
       return reloadAccount(set, accountId)
     },
     setLastSyncedAt: (id, date) => {
-      updateLastSyncedAtDb(id, date)
+      const target = get().accounts.find((account) => account.id === id)
+      if (target?.passwordProtected) {
+        updateFullAccountDb({ ...target, lastSyncedAt: date })
+      } else {
+        updateLastSyncedAtDb(id, date)
+      }
       set((state) => {
         const index = state.accounts.findIndex((account) => account.id === id)
         if (index !== -1) {
@@ -457,7 +622,12 @@ const useAccountsStore = create<AccountsState & AccountsAction>()(
       })
     },
     setSyncStatus: (id, syncStatus) => {
-      updateSyncStatusDb(id, syncStatus)
+      const target = get().accounts.find((account) => account.id === id)
+      if (target?.passwordProtected) {
+        updateFullAccountDb({ ...target, syncStatus })
+      } else {
+        updateSyncStatusDb(id, syncStatus)
+      }
       set((state) => {
         const index = state.accounts.findIndex((account) => account.id === id)
         if (index !== -1) {
@@ -474,6 +644,17 @@ const useAccountsStore = create<AccountsState & AccountsAction>()(
       if (!account) {
         return undefined
       }
+      if (account.passwordProtected) {
+        const updated = applyTxLabelToAccount(account, txid, label)
+        updateFullAccountDb(updated)
+        set((state) => {
+          const idx = state.accounts.findIndex((a) => a.id === accountId)
+          if (idx !== -1) {
+            state.accounts[idx] = updated
+          }
+        })
+        return updated
+      }
 
       cascadeTxLabel(accountId, txid, label)
       return reloadAccount(set, accountId)
@@ -482,6 +663,17 @@ const useAccountsStore = create<AccountsState & AccountsAction>()(
       const account = get().accounts.find((account) => account.id === accountId)
       if (!account) {
         return undefined
+      }
+      if (account.passwordProtected) {
+        const updated = applyUtxoLabelToAccount(account, txid, vout, label)
+        updateFullAccountDb(updated)
+        set((state) => {
+          const idx = state.accounts.findIndex((a) => a.id === accountId)
+          if (idx !== -1) {
+            state.accounts[idx] = updated
+          }
+        })
+        return updated
       }
 
       cascadeUtxoLabel(accountId, txid, vout, label)
@@ -559,6 +751,26 @@ const useAccountsStore = create<AccountsState & AccountsAction>()(
       })
     },
     updateAccountDmStatus: (id, dmId, patch) => {
+      const target = get().accounts.find((a) => a.id === id)
+      if (target?.passwordProtected) {
+        const updated: Account = {
+          ...target,
+          nostr: {
+            ...target.nostr,
+            dms: target.nostr.dms.map((stored) =>
+              stored.id === dmId ? { ...stored, ...patch } : stored
+            )
+          }
+        }
+        updateFullAccountDb(updated)
+        set((state) => {
+          const idx = state.accounts.findIndex((a) => a.id === id)
+          if (idx !== -1) {
+            state.accounts[idx] = updated
+          }
+        })
+        return
+      }
       updateDmStatusDb(id, dmId, patch)
       set((state) => {
         const account = state.accounts.find((a) => a.id === id)
@@ -579,7 +791,8 @@ const useAccountsStore = create<AccountsState & AccountsAction>()(
       })
     },
     updateAccountNostr: (id, nostr) => {
-      const prev = get().accounts.find((account) => account.id === id)?.nostr
+      const target = get().accounts.find((account) => account.id === id)
+      const prev = target?.nostr
       const base: NostrAccount = prev ?? {
         autoSync: false,
         commonNpub: '',
@@ -608,7 +821,11 @@ const useAccountsStore = create<AccountsState & AccountsAction>()(
         void persistAccountSecretsSafe(id, nextNostr)
       }
 
-      updateAccountNostrDb(id, nostr)
+      if (target?.passwordProtected) {
+        updateFullAccountDb({ ...target, nostr: nextNostr })
+      } else {
+        updateAccountNostrDb(id, nostr)
+      }
       set((state) => {
         const index = state.accounts.findIndex((account) => account.id === id)
         if (index === -1) {
@@ -626,7 +843,11 @@ const useAccountsStore = create<AccountsState & AccountsAction>()(
       const updatedKeys = [...account.keys]
       if (updatedKeys[keyIndex]) {
         updatedKeys[keyIndex] = { ...updatedKeys[keyIndex], name: newName }
-        updateAccountKeysDb(id, updatedKeys)
+        if (account.passwordProtected) {
+          updateFullAccountDb({ ...account, keys: updatedKeys })
+        } else {
+          updateAccountKeysDb(id, updatedKeys)
+        }
       }
 
       set((state) => {
