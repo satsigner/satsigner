@@ -1,8 +1,15 @@
 import { useFocusEffect, useRouter } from 'expo-router'
 import type { Href } from 'expo-router'
-import { useCallback } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
-import { useSharedValue } from 'react-native-reanimated'
+import { useCallback, useState } from 'react'
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { Gesture, GestureDetector } from 'react-native-gesture-handler'
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming
+} from 'react-native-reanimated'
+import { scheduleOnRN } from 'react-native-worklets'
 
 import SSConverterDashboard from '@/components/dashboard/SSConverterDashboard'
 import SSExplorerDashboard from '@/components/dashboard/SSExplorerDashboard'
@@ -19,17 +26,26 @@ import {
 import { RevealContext } from '@/hooks/useReveal'
 import { useSignerDashboardData } from '@/hooks/useSignerDashboardData'
 import { useTabSegment } from '@/hooks/useTabSegment'
+import { useTabTransition } from '@/hooks/useTabSwipeTransition'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
 import type { NavMenuItem } from '@/types/navigation/navMenu'
+import type { TabSegment } from '@/types/navigation/tabs'
+import { TAB_SEGMENTS } from '@/types/navigation/tabs'
 import type { DashboardSection } from '@/types/ui/dashboard'
+import { tabSegmentIndex } from '@/utils/tabBarIndicator'
 import {
   getTabSegmentLabel,
   tabSegmentToDashboardSection
 } from '@/utils/tabSegment'
+import {
+  applyEdgeRubberBand,
+  getAdjacentTabSegment,
+  shouldCommitTabSwipe
+} from '@/utils/tabSwipe'
 
 // Buttons and dashboards hang from the same line under the title.
 const BODY_OFFSET = 60
@@ -39,6 +55,12 @@ const BUTTON_ICON_OPACITY = 0.4
 const BUTTON_ICON_OPACITY_SOON = 0.18
 const BUTTON_ICON_GAP = 10
 const BUTTON_ICON_MARGIN_OFFSET = -8
+
+const SLIDE_ENTRY_OFFSET_RATIO = 0.18
+const SLIDE_DURATION_MS = 220
+const SWIPE_SNAP_BACK_MS = 180
+const SWIPE_ACTIVE_OFFSET_X = 20
+const SWIPE_FAIL_OFFSET_Y = 12
 
 function LiveSignerDashboard({
   onNavigate
@@ -96,14 +118,96 @@ export default function Home() {
   const section = tabSegmentToDashboardSection(tabSegment)
   const viewMode = useSettingsStore((state) => state.tabViewMode)
   const router = useRouter()
+  const { width: screenWidth } = useWindowDimensions()
+  const tabTransition = useTabTransition()
   const pages = navMenuGroups.find((group) => group.title === tab)?.items
+
+  const [useRevealOnThisTab] = useState(() =>
+    tabTransition ? tabTransition.consumeLanding() : true
+  )
   const revealTrigger = useSharedValue(0)
+  const slideX = useSharedValue(0)
+  const slideOpacity = useSharedValue(1)
 
   useFocusEffect(
     useCallback(() => {
-      revealTrigger.set(revealTrigger.get() + 1)
-    }, [revealTrigger])
+      if (!tabTransition) {
+        revealTrigger.set(revealTrigger.get() + 1)
+        return
+      }
+      const direction = tabTransition.consumeSlideDirection(tabSegment)
+      if (useRevealOnThisTab && revealTrigger.get() === 0 && direction === 0) {
+        revealTrigger.set(1)
+        return
+      }
+      if (direction !== 0) {
+        const entryOffset = Math.round(screenWidth * SLIDE_ENTRY_OFFSET_RATIO)
+        slideX.set(direction * entryOffset)
+        slideOpacity.set(0.65)
+        slideX.set(
+          withTiming(0, {
+            duration: SLIDE_DURATION_MS,
+            easing: Easing.out(Easing.cubic)
+          })
+        )
+        slideOpacity.set(
+          withTiming(1, {
+            duration: SLIDE_DURATION_MS,
+            easing: Easing.out(Easing.quad)
+          })
+        )
+      }
+    }, [
+      revealTrigger,
+      screenWidth,
+      slideOpacity,
+      slideX,
+      tabSegment,
+      tabTransition,
+      useRevealOnThisTab
+    ])
   )
+
+  function navigateToTab(target: TabSegment) {
+    router.navigate(`/(authenticated)/(tabs)/${target}`)
+  }
+
+  const currentIndex = tabSegmentIndex(tabSegment)
+  const hasPrevTab = currentIndex > 0
+  const hasNextTab = currentIndex < TAB_SEGMENTS.length - 1
+
+  const swipeGesture = Gesture.Pan()
+    .activeOffsetX([-SWIPE_ACTIVE_OFFSET_X, SWIPE_ACTIVE_OFFSET_X])
+    .failOffsetY([-SWIPE_FAIL_OFFSET_Y, SWIPE_FAIL_OFFSET_Y])
+    .onUpdate((event) => {
+      'worklet'
+      slideX.set(
+        applyEdgeRubberBand(event.translationX, hasPrevTab, hasNextTab)
+      )
+    })
+    .onEnd((event) => {
+      'worklet'
+      const target = getAdjacentTabSegment(tabSegment, event.translationX)
+      if (
+        target &&
+        shouldCommitTabSwipe(event.translationX, event.velocityX, screenWidth)
+      ) {
+        slideX.set(0)
+        scheduleOnRN(navigateToTab, target)
+        return
+      }
+      slideX.set(
+        withTiming(0, {
+          duration: SWIPE_SNAP_BACK_MS,
+          easing: Easing.out(Easing.cubic)
+        })
+      )
+    })
+
+  const slideAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: slideOpacity.get(),
+    transform: [{ translateX: slideX.get() }]
+  }))
 
   const handlePress = useCallback(
     (page: NavMenuItem) => {
@@ -124,82 +228,92 @@ export default function Home() {
   }
 
   const isDashboard = viewMode === 'dashboard'
+  const rootReveal = useRevealOnThisTab
+    ? { startIndex: 0, trigger: revealTrigger }
+    : null
+  const bodyReveal = useRevealOnThisTab
+    ? { startIndex: 1, trigger: revealTrigger }
+    : null
 
   return (
-    <RevealContext value={{ startIndex: 0, trigger: revealTrigger }}>
-      <ScrollView showsVerticalScrollIndicator={false}>
-        <SSMainLayout style={styles.mainLayout}>
-          <SSRevealItem index={0}>
-            <SSHStack>
-              <View style={styles.headerContainer}>
-                <SSText
-                  uppercase
-                  size="2xl"
-                  weight="light"
-                  style={styles.headerText}
-                >
-                  {tab}
-                </SSText>
-              </View>
-            </SSHStack>
-          </SSRevealItem>
-          {isDashboard ? (
-            <RevealContext value={{ startIndex: 1, trigger: revealTrigger }}>
-              <View style={styles.body}>
-                <LiveSectionDashboard
-                  section={section}
-                  onNavigate={handleNavigateRoute}
-                />
-              </View>
-            </RevealContext>
-          ) : (
-            <SSVStack style={styles.body}>
-              {pages?.map((page, index) => (
-                <SSRevealItem
-                  key={`${index}-${tab}/${page.title}`}
-                  index={index + 1}
-                >
-                  <SSHStack>
-                    <View style={styles.buttonContainer}>
-                      <SSButton
-                        icon={
-                          <View style={styles.buttonContent}>
-                            <View
-                              style={[
-                                styles.buttonIcon,
-                                page.isSoon && styles.buttonIconSoon
-                              ]}
-                            >
-                              <page.icon
-                                width={BUTTON_ICON_SIZE}
-                                height={BUTTON_ICON_SIZE}
-                              />
-                            </View>
-                            <SSText
-                              uppercase
-                              style={[
-                                styles.buttonText,
-                                page.isSoon && styles.buttonTextSoon
-                              ]}
-                            >
-                              {page.title}
-                            </SSText>
-                          </View>
-                        }
-                        onPress={() => handlePress(page)}
-                        variant="elevated"
-                        verticalIndex={index}
-                        totalButtonsVertical={pages.length}
-                      />
-                    </View>
-                  </SSHStack>
-                </SSRevealItem>
-              ))}
-            </SSVStack>
-          )}
-        </SSMainLayout>
-      </ScrollView>
-    </RevealContext>
+    <GestureDetector gesture={swipeGesture}>
+      <Animated.View style={[styles.slideContainer, slideAnimatedStyle]}>
+        <RevealContext value={rootReveal}>
+          <ScrollView showsVerticalScrollIndicator={false}>
+            <SSMainLayout style={styles.mainLayout}>
+              <SSRevealItem index={0}>
+                <SSHStack>
+                  <View style={styles.headerContainer}>
+                    <SSText
+                      uppercase
+                      size="2xl"
+                      weight="light"
+                      style={styles.headerText}
+                    >
+                      {tab}
+                    </SSText>
+                  </View>
+                </SSHStack>
+              </SSRevealItem>
+              {isDashboard ? (
+                <RevealContext value={bodyReveal}>
+                  <View style={styles.body}>
+                    <LiveSectionDashboard
+                      section={section}
+                      onNavigate={handleNavigateRoute}
+                    />
+                  </View>
+                </RevealContext>
+              ) : (
+                <SSVStack style={styles.body}>
+                  {pages?.map((page, index) => (
+                    <SSRevealItem
+                      key={`${index}-${tab}/${page.title}`}
+                      index={index + 1}
+                    >
+                      <SSHStack>
+                        <View style={styles.buttonContainer}>
+                          <SSButton
+                            icon={
+                              <View style={styles.buttonContent}>
+                                <View
+                                  style={[
+                                    styles.buttonIcon,
+                                    page.isSoon && styles.buttonIconSoon
+                                  ]}
+                                >
+                                  <page.icon
+                                    width={BUTTON_ICON_SIZE}
+                                    height={BUTTON_ICON_SIZE}
+                                  />
+                                </View>
+                                <SSText
+                                  uppercase
+                                  style={[
+                                    styles.buttonText,
+                                    page.isSoon && styles.buttonTextSoon
+                                  ]}
+                                >
+                                  {page.title}
+                                </SSText>
+                              </View>
+                            }
+                            onPress={() => handlePress(page)}
+                            variant="elevated"
+                            verticalIndex={index}
+                            totalButtonsVertical={pages.length}
+                          />
+                        </View>
+                      </SSHStack>
+                    </SSRevealItem>
+                  ))}
+                </SSVStack>
+              )}
+            </SSMainLayout>
+          </ScrollView>
+        </RevealContext>
+      </Animated.View>
+    </GestureDetector>
   )
 }
 
@@ -244,5 +358,8 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     marginBottom: 50,
     paddingTop: 50
+  },
+  slideContainer: {
+    flex: 1
   }
 })

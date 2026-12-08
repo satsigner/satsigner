@@ -31,8 +31,8 @@ export const DASHBOARD_HAIRLINE_STRONG = 'rgba(255,255,255,0.12)'
 export const DASHBOARD_CHIP_RADIUS = 2
 
 export const CONVERTER_QUICK_PRESETS: ConverterQuickPreset[] = [
+  { label: '1k sats', sats: 1000 },
   { label: '10k sats', sats: 10_000 },
-  { label: '100k sats', sats: 100_000 },
   { label: '1M sats', sats: 1_000_000 },
   { label: '0.1 BTC', sats: 10_000_000 }
 ]

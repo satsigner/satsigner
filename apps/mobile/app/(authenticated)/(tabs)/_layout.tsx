@@ -24,6 +24,7 @@ import {
   useTabBarIconCrossfade
 } from '@/hooks/useTabBarButtonAnimation'
 import { useTabBarIndicator } from '@/hooks/useTabBarIndicator'
+import { TabTransitionProvider } from '@/hooks/useTabSwipeTransition'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
 import { text } from '@/styles/sizes'
@@ -232,88 +233,91 @@ export default function TabLayout() {
   }
 
   return (
-    <TabBarIndicatorContext.Provider value={indicatorIndex}>
-      <View style={styles.container}>
-        <Tabs
-          screenOptions={{
-            headerShown: false,
-            tabBarActiveTintColor: 'white',
-            tabBarBackground: () => <TabBarBackground />,
-            tabBarLabelStyle: styles.tabBarLabel,
-            tabBarStyle: [
-              styles.tabBar,
-              {
-                display: isShowTab ? 'flex' : 'none',
-                height: TAB_BAR_HEIGHT + TAB_BAR_PADDING_Y + bottom,
-                paddingBottom: TAB_BAR_PADDING_Y + bottom
-              }
-            ]
-          }}
-          backBehavior="initialRoute"
-        >
-          <Tabs.Screen
-            name="(explorer)"
-            options={{
-              tabBarButton: (props) => (
-                <TabBarButton
-                  bottomTabProps={props}
-                  segment="(explorer)"
-                  onPress={handleTabItemPress}
-                />
-              ),
-              tabBarIcon: () => (
-                <TabBarIcon
-                  segment="(explorer)"
-                  ActiveIcon={SSIconExplorerActive}
-                  InactiveIcon={SSIconExplorer}
-                />
-              ),
-              title: t('navigation.label.explorer')
+    <TabTransitionProvider>
+      <TabBarIndicatorContext.Provider value={indicatorIndex}>
+        <View style={styles.container}>
+          <Tabs
+            screenOptions={{
+              animation: 'none',
+              headerShown: false,
+              tabBarActiveTintColor: 'white',
+              tabBarBackground: () => <TabBarBackground />,
+              tabBarLabelStyle: styles.tabBarLabel,
+              tabBarStyle: [
+                styles.tabBar,
+                {
+                  display: isShowTab ? 'flex' : 'none',
+                  height: TAB_BAR_HEIGHT + TAB_BAR_PADDING_Y + bottom,
+                  paddingBottom: TAB_BAR_PADDING_Y + bottom
+                }
+              ]
             }}
-          />
-          <Tabs.Screen
-            name="(signer)"
-            options={{
-              tabBarButton: (props) => (
-                <TabBarButton
-                  bottomTabProps={props}
-                  segment="(signer)"
-                  onPress={handleTabItemPress}
-                />
-              ),
-              tabBarIcon: () => (
-                <TabBarIcon
-                  segment="(signer)"
-                  ActiveIcon={SSIconSignerActive}
-                  InactiveIcon={SSIconSigner}
-                />
-              ),
-              title: t('navigation.label.signer')
-            }}
-          />
-          <Tabs.Screen
-            name="(converter)"
-            options={{
-              tabBarButton: (props) => (
-                <TabBarButton
-                  bottomTabProps={props}
-                  segment="(converter)"
-                  onPress={handleTabItemPress}
-                />
-              ),
-              tabBarIcon: () => (
-                <TabBarIcon
-                  segment="(converter)"
-                  ActiveIcon={SSIconConverterActive}
-                  InactiveIcon={SSIconConverter}
-                />
-              ),
-              title: t('navigation.label.converter')
-            }}
-          />
-        </Tabs>
-      </View>
-    </TabBarIndicatorContext.Provider>
+            backBehavior="initialRoute"
+          >
+            <Tabs.Screen
+              name="(explorer)"
+              options={{
+                tabBarButton: (props) => (
+                  <TabBarButton
+                    bottomTabProps={props}
+                    segment="(explorer)"
+                    onPress={handleTabItemPress}
+                  />
+                ),
+                tabBarIcon: () => (
+                  <TabBarIcon
+                    segment="(explorer)"
+                    ActiveIcon={SSIconExplorerActive}
+                    InactiveIcon={SSIconExplorer}
+                  />
+                ),
+                title: t('navigation.label.explorer')
+              }}
+            />
+            <Tabs.Screen
+              name="(signer)"
+              options={{
+                tabBarButton: (props) => (
+                  <TabBarButton
+                    bottomTabProps={props}
+                    segment="(signer)"
+                    onPress={handleTabItemPress}
+                  />
+                ),
+                tabBarIcon: () => (
+                  <TabBarIcon
+                    segment="(signer)"
+                    ActiveIcon={SSIconSignerActive}
+                    InactiveIcon={SSIconSigner}
+                  />
+                ),
+                title: t('navigation.label.signer')
+              }}
+            />
+            <Tabs.Screen
+              name="(converter)"
+              options={{
+                tabBarButton: (props) => (
+                  <TabBarButton
+                    bottomTabProps={props}
+                    segment="(converter)"
+                    onPress={handleTabItemPress}
+                  />
+                ),
+                tabBarIcon: () => (
+                  <TabBarIcon
+                    segment="(converter)"
+                    ActiveIcon={SSIconConverterActive}
+                    InactiveIcon={SSIconConverter}
+                  />
+                ),
+                title: t('navigation.label.converter')
+              }}
+            />
+          </Tabs>
+        </View>
+      </TabBarIndicatorContext.Provider>
+    </TabTransitionProvider>
   )
 }
 

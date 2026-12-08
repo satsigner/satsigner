@@ -4,14 +4,17 @@ import type { SvgProps } from 'react-native-svg'
 import { getIconStrokeProps } from './iconStroke'
 import type { IconStrokeProps } from './iconStroke'
 
-type IconProps = Pick<SvgProps, 'width' | 'height'>
+type IconProps = Pick<SvgProps, 'width' | 'height' | 'color'>
 
 export default function SSIconFiat({
   width = 24,
   height = 16,
+  color,
   screenStrokeWidth
 }: IconProps & IconStrokeProps) {
   const strokeProps = getIconStrokeProps(screenStrokeWidth)
+  const outerStroke = color ?? '#828282'
+  const innerStroke = color ?? '#fff'
   return (
     <Svg width={width} height={height} viewBox="0 0 24 16" fill="none">
       <Rect
@@ -20,12 +23,26 @@ export default function SSIconFiat({
         width="23"
         height="15"
         rx="2"
-        stroke="#828282"
+        stroke={outerStroke}
         {...strokeProps}
       />
-      <Circle cx="12" cy="8" r="3.5" stroke="#fff" {...strokeProps} />
-      <Line x1="3" y1="4" x2="3" y2="12" stroke="#828282" {...strokeProps} />
-      <Line x1="21" y1="4" x2="21" y2="12" stroke="#828282" {...strokeProps} />
+      <Circle cx="12" cy="8" r="3.5" stroke={innerStroke} {...strokeProps} />
+      <Line
+        x1="3"
+        y1="4"
+        x2="3"
+        y2="12"
+        stroke={outerStroke}
+        {...strokeProps}
+      />
+      <Line
+        x1="21"
+        y1="4"
+        x2="21"
+        y2="12"
+        stroke={outerStroke}
+        {...strokeProps}
+      />
     </Svg>
   )
 }

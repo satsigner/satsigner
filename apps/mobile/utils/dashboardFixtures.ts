@@ -2,10 +2,22 @@ import { SATS_PER_BITCOIN } from '@/constants/btc'
 import { CONVERTER_QUICK_PRESETS } from '@/constants/dashboard'
 import type {
   ConverterDashboardData,
+  ConverterPricePoint,
   DashboardDesignScenario,
   ExplorerDashboardData,
   SignerDashboardData
 } from '@/types/ui/dashboard'
+
+function makeSampleSeries(endPrice: number): ConverterPricePoint[] {
+  const weights = [
+    0.84, 0.86, 0.85, 0.89, 0.91, 0.88, 0.93, 0.96, 0.94, 0.97, 0.95, 1
+  ]
+  const baseTime = 1_760_000_000
+  return weights.map((weight, index) => ({
+    price: Math.round(endPrice * weight),
+    time: baseTime + index * 7 * 86_400
+  }))
+}
 
 export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardData>[] =
   [
@@ -27,6 +39,7 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
           needsRefreshSats: 0,
           pendingSats: 0,
           spendableSats: 0,
+          totalSats: 0,
           vtxoCount: 0
         },
         bitcoin: {
@@ -41,12 +54,15 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
         branta: { active: false, mode: 'off', verifiedCount: 0 },
         btcPrice: 94_200,
         calendar: { active: false, reminders: [], upcomingCount: 0 },
+        currencyUnit: 'sats',
         ecash: {
           accountCount: 0,
           active: false,
           balanceSats: 0,
           connectedMints: 0,
-          mintCount: 0
+          includedInTotal: true,
+          mintCount: 0,
+          mintStatuses: []
         },
         excludedPasswordProtectedCount: 0,
         fiatCurrency: 'USD',
@@ -54,7 +70,11 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
           active: false,
           balanceSats: 0,
           channelCount: 0,
-          isConnected: false
+          includedInTotal: true,
+          isConnected: false,
+          localBalanceSats: 0,
+          onchainBalanceSats: 0,
+          remoteBalanceSats: 0
         },
         network: 'bitcoin',
         nostr: {
@@ -66,6 +86,7 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
         },
         privacyMode: false,
         totalBalanceSats: 0,
+        txLabels: [],
         uncreatedLayers: ['bitcoin', 'ark', 'ecash', 'lightning', 'nostr'],
         watchOnlyBalanceSats: 0
       },
@@ -91,6 +112,7 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
           needsRefreshSats: 0,
           pendingSats: 0,
           spendableSats: 0,
+          totalSats: 0,
           vtxoCount: 0
         },
         bitcoin: {
@@ -106,12 +128,15 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
         branta: { active: false, mode: 'off', verifiedCount: 0 },
         btcPrice: 94_200,
         calendar: { active: false, reminders: [], upcomingCount: 0 },
+        currencyUnit: 'sats',
         ecash: {
           accountCount: 0,
           active: false,
           balanceSats: 0,
           connectedMints: 0,
-          mintCount: 0
+          includedInTotal: true,
+          mintCount: 0,
+          mintStatuses: []
         },
         excludedPasswordProtectedCount: 0,
         fiatCurrency: 'USD',
@@ -119,7 +144,11 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
           active: false,
           balanceSats: 0,
           channelCount: 0,
-          isConnected: false
+          includedInTotal: true,
+          isConnected: false,
+          localBalanceSats: 0,
+          onchainBalanceSats: 0,
+          remoteBalanceSats: 0
         },
         network: 'bitcoin',
         nostr: {
@@ -131,12 +160,13 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
         },
         privacyMode: false,
         totalBalanceSats: 425_000,
+        txLabels: [{ labeled: 5, protocol: 'bitcoin', total: 8, unlabeled: 3 }],
         uncreatedLayers: ['ark', 'ecash', 'lightning', 'nostr'],
         watchOnlyBalanceSats: 0
       },
       id: 'signer-minimal-btc',
       label: 'Minimal · BTC Only',
-      subtitle: 'Single Bitcoin wallet expanded cleanly'
+      subtitle: 'Single Bitcoin wallet — no unified balance card'
     },
     {
       data: {
@@ -156,6 +186,7 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
           needsRefreshSats: 0,
           pendingSats: 25_000,
           spendableSats: 185_000,
+          totalSats: 210_000,
           vtxoCount: 3
         },
         bitcoin: {
@@ -171,12 +202,15 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
         branta: { active: true, mode: 'manual', verifiedCount: 3 },
         btcPrice: 96_850,
         calendar: { active: false, reminders: [], upcomingCount: 0 },
+        currencyUnit: 'sats',
         ecash: {
           accountCount: 0,
           active: false,
           balanceSats: 0,
           connectedMints: 0,
-          mintCount: 0
+          includedInTotal: true,
+          mintCount: 0,
+          mintStatuses: []
         },
         excludedPasswordProtectedCount: 2,
         fiatCurrency: 'USD',
@@ -184,7 +218,11 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
           active: false,
           balanceSats: 0,
           channelCount: 0,
-          isConnected: false
+          includedInTotal: true,
+          isConnected: false,
+          localBalanceSats: 0,
+          onchainBalanceSats: 0,
+          remoteBalanceSats: 0
         },
         network: 'bitcoin',
         nostr: {
@@ -196,6 +234,10 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
         },
         privacyMode: false,
         totalBalanceSats: 6_660_000,
+        txLabels: [
+          { labeled: 18, protocol: 'bitcoin', total: 24, unlabeled: 6 },
+          { labeled: 4, protocol: 'ark', total: 7, unlabeled: 3 }
+        ],
         uncreatedLayers: ['ecash', 'lightning', 'nostr'],
         watchOnlyBalanceSats: 4_200_000
       },
@@ -221,6 +263,7 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
           needsRefreshSats: 140_000,
           pendingSats: 15_000,
           spendableSats: 390_000,
+          totalSats: 545_000,
           vtxoCount: 6
         },
         bitcoin: {
@@ -247,12 +290,15 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
           ],
           upcomingCount: 1
         },
+        currencyUnit: 'sats',
         ecash: {
           accountCount: 1,
           active: true,
           balanceSats: 84_500,
           connectedMints: 2,
-          mintCount: 2
+          includedInTotal: true,
+          mintCount: 3,
+          mintStatuses: [true, true, false]
         },
         excludedPasswordProtectedCount: 1,
         fiatCurrency: 'EUR',
@@ -261,7 +307,11 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
           alias: 'satsigner-node',
           balanceSats: 620_000,
           channelCount: 4,
-          isConnected: true
+          includedInTotal: true,
+          isConnected: true,
+          localBalanceSats: 520_000,
+          onchainBalanceSats: 100_000,
+          remoteBalanceSats: 880_000
         },
         network: 'bitcoin',
         nostr: {
@@ -273,7 +323,13 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
           relayConnected: true
         },
         privacyMode: false,
-        totalBalanceSats: 3_949_500,
+        totalBalanceSats: 4_089_500,
+        txLabels: [
+          { labeled: 12, protocol: 'bitcoin', total: 16, unlabeled: 4 },
+          { labeled: 5, protocol: 'ark', total: 9, unlabeled: 4 },
+          { labeled: 3, protocol: 'ecash', total: 5, unlabeled: 2 },
+          { labeled: 9, protocol: 'lightning', total: 11, unlabeled: 2 }
+        ],
         uncreatedLayers: [],
         watchOnlyBalanceSats: 1_500_000
       },
@@ -300,6 +356,7 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
           needsRefreshSats: 95_000,
           pendingSats: 40_000,
           spendableSats: 810_000,
+          totalSats: 945_000,
           vtxoCount: 8
         },
         bitcoin: {
@@ -340,12 +397,15 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
           ],
           upcomingCount: 3
         },
+        currencyUnit: 'sats',
         ecash: {
           accountCount: 2,
           active: true,
           balanceSats: 215_400,
           connectedMints: 3,
-          mintCount: 3
+          includedInTotal: true,
+          mintCount: 3,
+          mintStatuses: [true, true, true]
         },
         excludedPasswordProtectedCount: 3,
         fiatCurrency: 'USD',
@@ -354,7 +414,11 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
           alias: 'citadel-lnd',
           balanceSats: 1_850_000,
           channelCount: 9,
-          isConnected: true
+          includedInTotal: true,
+          isConnected: true,
+          localBalanceSats: 1_550_000,
+          onchainBalanceSats: 300_000,
+          remoteBalanceSats: 2_100_000
         },
         network: 'bitcoin',
         nostr: {
@@ -366,7 +430,13 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
           relayConnected: true
         },
         privacyMode: false,
-        totalBalanceSats: 17_835_400,
+        totalBalanceSats: 17_930_400,
+        txLabels: [
+          { labeled: 31, protocol: 'bitcoin', total: 36, unlabeled: 5 },
+          { labeled: 11, protocol: 'ark', total: 14, unlabeled: 3 },
+          { labeled: 8, protocol: 'ecash', total: 10, unlabeled: 2 },
+          { labeled: 19, protocol: 'lightning', total: 22, unlabeled: 3 }
+        ],
         uncreatedLayers: [],
         watchOnlyBalanceSats: 9_400_000
       },
@@ -395,12 +465,13 @@ export const EXPLORER_DESIGN_SCENARIOS: DashboardDesignScenario<ExplorerDashboar
           progressPercent: 0,
           remainingBlocks: null
         },
-        mempool: { fillRatio: 0, txCount: null, vsizeMb: null },
+        mempool: { fillRatio: null, txCount: null, vsizeMb: null },
         minutesSinceBlock: null,
         network: 'bitcoin',
         networkFallback: false,
         preferredNetwork: 'bitcoin',
         serverName: 'Bull Bitcoin Electrum',
+        serverPrivacy: 'public',
         serverUrl: 'ssl://electrum.bullbitcoin.com:50002'
       },
       id: 'explorer-offline',
@@ -429,12 +500,13 @@ export const EXPLORER_DESIGN_SCENARIOS: DashboardDesignScenario<ExplorerDashboar
         network: 'bitcoin',
         networkFallback: false,
         preferredNetwork: 'bitcoin',
-        serverName: 'Bull Bitcoin Electrum',
-        serverUrl: 'ssl://electrum.bullbitcoin.com:50002'
+        serverName: 'Private Electrs',
+        serverPrivacy: 'private',
+        serverUrl: 'ssl://electrs.local:50002'
       },
       id: 'explorer-calm',
-      label: 'Calm Mempool · Mainnet',
-      subtitle: 'Low fees, healthy Electrum connection'
+      label: 'Calm Mempool · Private Electrs',
+      subtitle: 'Low fees, blue private server status'
     },
     {
       data: {
@@ -459,11 +531,12 @@ export const EXPLORER_DESIGN_SCENARIOS: DashboardDesignScenario<ExplorerDashboar
         networkFallback: false,
         preferredNetwork: 'bitcoin',
         serverName: 'Home Bitcoin Core RPC',
+        serverPrivacy: 'node',
         serverUrl: 'http://192.168.1.42:8332'
       },
       id: 'explorer-congestion',
       label: 'High Fee Spike · Core RPC',
-      subtitle: 'Congested mempool & warning accents'
+      subtitle: 'Congested mempool & green own-node status'
     },
     {
       data: {
@@ -488,11 +561,12 @@ export const EXPLORER_DESIGN_SCENARIOS: DashboardDesignScenario<ExplorerDashboar
         networkFallback: true,
         preferredNetwork: 'bitcoin',
         serverName: 'Mutinynet / Signet Esplora',
+        serverPrivacy: 'public',
         serverUrl: 'https://mempool.space/signet/api'
       },
       id: 'explorer-signet',
-      label: 'Signet · Esplora',
-      subtitle: 'Non-mainnet badge & lightweight mempool'
+      label: 'Signet · Public Esplora',
+      subtitle: 'Non-mainnet badge & yellow public server status'
     }
   ]
 
@@ -510,14 +584,27 @@ export const CONVERTER_DESIGN_SCENARIOS: DashboardDesignScenario<ConverterDashbo
         },
         fetchCurrentPrices: false,
         fiatCurrency: 'USD',
+        halvingProgressPercent: 0,
         halvingRemainingBlocks: null,
         nextHalvingTimestampSec: null,
+        priceChart: {
+          maxPrice: null,
+          minPrice: null,
+          periodChangePercent: null,
+          periodDays: 90,
+          points: [],
+          source: 'none',
+          sourceLabel: ''
+        },
+        priceSource: 'none',
+        priceSourceLabel: '',
+        privacyMode: false,
         quickPresets: CONVERTER_QUICK_PRESETS,
         satsPerFiatUnit: 0
       },
       id: 'converter-offline',
       label: 'Minimal · Price Fetch Off',
-      subtitle: 'Offline privacy mode & unconfigured energy'
+      subtitle: 'Missing local & remote price data state'
     },
     {
       data: {
@@ -531,14 +618,27 @@ export const CONVERTER_DESIGN_SCENARIOS: DashboardDesignScenario<ConverterDashbo
         },
         fetchCurrentPrices: true,
         fiatCurrency: 'USD',
+        halvingProgressPercent: 26,
         halvingRemainingBlocks: 155_688,
         nextHalvingTimestampSec: 1_838_000_000,
+        priceChart: {
+          maxPrice: 94_200,
+          minPrice: 79_128,
+          periodChangePercent: 19,
+          periodDays: 90,
+          points: makeSampleSeries(94_200),
+          source: 'remote',
+          sourceLabel: 'Mempool + Local'
+        },
+        priceSource: 'remote',
+        priceSourceLabel: 'Mempool',
+        privacyMode: false,
         quickPresets: CONVERTER_QUICK_PRESETS,
-        satsPerFiatUnit: Math.round(SATS_PER_BITCOIN / 94_200)
+        satsPerFiatUnit: SATS_PER_BITCOIN / 94_200
       },
       id: 'converter-usd',
       label: 'Standard · USD Live',
-      subtitle: 'Live BTC/USD + quick presets'
+      subtitle: 'Live BTC/USD + 90d chart + quick presets'
     },
     {
       data: {
@@ -552,14 +652,27 @@ export const CONVERTER_DESIGN_SCENARIOS: DashboardDesignScenario<ConverterDashbo
         },
         fetchCurrentPrices: true,
         fiatCurrency: 'EUR',
+        halvingProgressPercent: 26,
         halvingRemainingBlocks: 155_682,
         nextHalvingTimestampSec: 1_838_000_000,
+        priceChart: {
+          maxPrice: 87_650,
+          minPrice: 73_626,
+          periodChangePercent: 19,
+          periodDays: 90,
+          points: makeSampleSeries(87_650),
+          source: 'local',
+          sourceLabel: 'Local bundle'
+        },
+        priceSource: 'local',
+        priceSourceLabel: 'Local bundle',
+        privacyMode: false,
         quickPresets: CONVERTER_QUICK_PRESETS,
-        satsPerFiatUnit: Math.round(SATS_PER_BITCOIN / 87_650)
+        satsPerFiatUnit: SATS_PER_BITCOIN / 87_650
       },
       id: 'converter-eur-energy',
-      label: 'EUR + Solo Mining Energy',
-      subtitle: 'Configured RPC mining block template'
+      label: 'EUR + Local Bundle + Energy',
+      subtitle: 'Local bundled price fallback + RPC mining'
     },
     {
       data: {
@@ -574,10 +687,23 @@ export const CONVERTER_DESIGN_SCENARIOS: DashboardDesignScenario<ConverterDashbo
         },
         fetchCurrentPrices: true,
         fiatCurrency: 'JPY',
+        halvingProgressPercent: 26,
         halvingRemainingBlocks: 155_600,
         nextHalvingTimestampSec: 1_838_000_000,
+        priceChart: {
+          maxPrice: 14_320_000,
+          minPrice: 12_028_800,
+          periodChangePercent: 19,
+          periodDays: 90,
+          points: makeSampleSeries(14_320_000),
+          source: 'remote',
+          sourceLabel: 'Mempool + Local'
+        },
+        priceSource: 'remote',
+        priceSourceLabel: 'Mempool',
+        privacyMode: false,
         quickPresets: CONVERTER_QUICK_PRESETS,
-        satsPerFiatUnit: Math.round(SATS_PER_BITCOIN / 14_320_000)
+        satsPerFiatUnit: SATS_PER_BITCOIN / 14_320_000
       },
       id: 'converter-jpy',
       label: 'JPY · Full Converter',

@@ -18,11 +18,14 @@ const EMPTY_PRICES: Prices = {
   USD: 0
 }
 
+export type PriceSource = 'remote' | 'local' | 'none'
+
 type PriceState = {
   prices: Prices
   fiatCurrency: Currency
   /** Price in the current fiat currency */
   btcPrice: number
+  priceSource: PriceSource
 }
 
 type PriceAction = {
@@ -46,7 +49,11 @@ const usePriceStore = create<PriceState & PriceAction>()(
           const prices = await oracle.getPrices()
           const { fiatCurrency } = get()
           const btcPrice = prices[fiatCurrency] ?? 0
-          set({ btcPrice, prices })
+          set({
+            btcPrice,
+            priceSource: btcPrice > 0 ? 'remote' : 'none',
+            prices
+          })
         } catch {
           if (get().btcPrice > 0) {
             return
@@ -55,18 +62,21 @@ const usePriceStore = create<PriceState & PriceAction>()(
           const { fiatCurrency } = get()
           const btcPrice = localPrices[fiatCurrency]
           if (btcPrice === undefined) {
+            set({ priceSource: 'none' })
             return
           }
           set({
             btcPrice,
+            priceSource: 'local',
             prices: { ...EMPTY_PRICES, ...localPrices }
           })
         }
       },
       fiatCurrency: 'USD',
+      priceSource: 'none',
       prices: { ...EMPTY_PRICES },
       resetCurrentPrices: () => {
-        set({ btcPrice: 0, prices: { ...EMPTY_PRICES } })
+        set({ btcPrice: 0, priceSource: 'none', prices: { ...EMPTY_PRICES } })
       },
       satsToFiat: (sats, btcPrice = 0) =>
         satsToFiat(
@@ -77,11 +87,16 @@ const usePriceStore = create<PriceState & PriceAction>()(
       setFiatCurrency: (currency: Currency) => {
         const { fetchCurrentPrices } = useSettingsStore.getState()
         if (!fetchCurrentPrices) {
-          set({ btcPrice: 0, fiatCurrency: currency })
+          set({ btcPrice: 0, fiatCurrency: currency, priceSource: 'none' })
           return
         }
         const { prices } = get()
-        set({ btcPrice: prices[currency] ?? 0, fiatCurrency: currency })
+        const nextPrice = prices[currency] ?? 0
+        set((state) => ({
+          btcPrice: nextPrice,
+          fiatCurrency: currency,
+          priceSource: nextPrice > 0 ? state.priceSource : 'none'
+        }))
       }
     }),
     {
