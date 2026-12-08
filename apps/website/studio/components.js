@@ -599,18 +599,22 @@ const ss = (() => {
 
   function syncDashboardLight(root = document) {
     root.querySelectorAll('.ss-dash-grid').forEach((grid) => {
-      const g = grid.getBoundingClientRect()
-      if (!g.width || !g.height) return
+      const gw = grid.offsetWidth
+      const gh = grid.offsetHeight
+      if (!gw || !gh) return
+      const gRect = grid.getBoundingClientRect()
+      const sx = gRect.width ? gw / gRect.width : 1
+      const sy = gRect.height ? gh / gRect.height : 1
       grid.querySelectorAll('.ss-dash-card').forEach((card) => {
+        if (!card.offsetWidth || !card.offsetHeight) return
         const r = card.getBoundingClientRect()
-        if (!r.width || !r.height) return
-        const x = r.left - g.left
-        const y = r.top - g.top
-        const depth = Math.min(1, Math.max(0, y / g.height))
+        const x = (r.left - gRect.left) * sx
+        const y = (r.top - gRect.top) * sy
+        const depth = Math.min(1, Math.max(0, y / gh))
         const scale = 1 - depth * DASH_DEPTH_FALLOFF
         const tone = DASH_TONE[card.dataset.dashTone] || 1
-        card.style.setProperty('--fw', `${g.width.toFixed(1)}px`)
-        card.style.setProperty('--fh', `${g.height.toFixed(1)}px`)
+        card.style.setProperty('--fw', `${gw.toFixed(1)}px`)
+        card.style.setProperty('--fh', `${gh.toFixed(1)}px`)
         card.style.setProperty('--fx', `${(-x).toFixed(1)}px`)
         card.style.setProperty('--fy', `${(-y).toFixed(1)}px`)
         card.style.setProperty('--top-light', (tone * scale).toFixed(3))
@@ -633,7 +637,13 @@ const ss = (() => {
   }
 
   function dashboardHeader(p = {}) {
-    return `<div class="ss-dash-header"><div class="ss-dash-header-left">${p.icon || ''}<p class="ss-dash-kicker">${esc(p.label)}</p></div>${p.trailing || ''}</div>`
+    const trailing =
+      p.trailing == null || p.trailing === ''
+        ? ''
+        : typeof p.trailing === 'string' && !p.trailing.trim().startsWith('<')
+          ? `<span class="ss-dash-header-trailing">${dashboardMeta({ tone: 'faint' }, p.trailing)}</span>`
+          : `<span class="ss-dash-header-trailing">${p.trailing}</span>`
+    return `<div class="ss-dash-header"><div class="ss-dash-header-left">${p.icon ? `<span class="ss-dash-header-icon">${p.icon}</span>` : ''}<p class="ss-dash-kicker">${esc(p.label)}</p></div>${trailing}</div>`
   }
 
   function dashboardAmount(p = {}) {
@@ -650,6 +660,7 @@ const ss = (() => {
       p.tone === 'primary' && 'is-primary',
       p.tone === 'attention' && 'is-attention',
       p.mono && 'is-mono',
+      p.ellipsis && 'is-ellipsis',
       p.className
     )}"${attrs(p)}>${children.length ? kids(children) : esc(p.text)}</p>`
   }
@@ -661,7 +672,7 @@ const ss = (() => {
   }
 
   function dashboardStat(p = {}) {
-    return `<div class="ss-dash-stat">${dashboardHeader({ icon: p.icon, label: p.label, trailing: p.trailing })}${dashboardAmount({ value: p.value, unit: p.unit, variant: p.variant || 'primary', attention: p.attention })}${p.meta ? dashboardMeta({ tone: 'faint' }, p.meta) : ''}</div>`
+    return `<div class="ss-dash-stat">${dashboardAmount({ value: p.value, unit: p.unit, variant: p.variant || 'stat', attention: p.attention })}<div class="ss-dash-stat-footer"><p class="ss-dash-kicker">${esc(p.label)}</p>${p.caption || p.meta ? dashboardMeta({ tone: 'faint' }, p.caption || p.meta) : ''}</div></div>`
   }
 
   const DASH_BAR_SHADES = ['var(--white)', 'var(--gray-200)', 'var(--gray-400)', 'var(--gray-600)']
@@ -792,43 +803,83 @@ const ss = (() => {
     return `<div class="ss-receive-card"${attrs(p)}>${qr({ value: p.address, size: p.size || 200 })}${p.label ? text({ size: 'md', weight: 'medium', center: true }, esc(p.label)) : ''}${p.amount ? text({ size: 'sm', color: 'muted', center: true }, esc(p.amount)) : ''}${p.payjoin ? dashboardChip({}, 'Payjoin enabled') : ''}</div>`
   }
 
+  function tzProject(lat, lon, proj) {
+    const degPerRad = 180 / Math.PI
+    const westEdge = -proj.lon0X / proj.pxPerDegree
+    const wrapped = lon < westEdge ? lon + 360 : lon
+    const radius = proj.pxPerDegree * degPerRad
+    const millerY = 1.25 * Math.log(Math.tan(Math.PI / 4 + (0.8 * (lat / degPerRad)) / 2))
+    return {
+      x: proj.lon0X + wrapped * proj.pxPerDegree,
+      y: proj.equatorY - radius * millerY
+    }
+  }
+
+  function tzNightPath(date, size, proj) {
+    const degPerRad = 180 / Math.PI
+    const startOfYear = Date.UTC(date.getUTCFullYear(), 0, 1)
+    const dayOfYear = (date.getTime() - startOfYear) / 86400000
+    const rawDecl = -23.44 * Math.cos(((2 * Math.PI) / 365) * (dayOfYear + 10))
+    const decl = Math.abs(rawDecl) < 0.1 ? Math.sign(rawDecl || 1) * 0.1 : rawDecl
+    const utcHours = (date.getTime() / 1000 / 3600) % 24
+    const subsolarLon = -15 * (utcHours - 12)
+    const westEdge = -proj.lon0X / proj.pxPerDegree
+    const pts = []
+    for (let i = 0; i <= 180; i++) {
+      const lon = westEdge + i * 2
+      const lat = degPerRad * Math.atan(-Math.cos((lon - subsolarLon) / degPerRad) / Math.tan(decl / degPerRad))
+      const x = proj.lon0X + lon * proj.pxPerDegree
+      const y = tzProject(lat, 0, proj).y
+      pts.push(`${x.toFixed(1)} ${Math.min(size.height, Math.max(0, y)).toFixed(1)}`)
+    }
+    const closingY = decl > 0 ? size.height : 0
+    return `M0 ${closingY}L${pts.join('L')}L${size.width} ${closingY}Z`
+  }
+
   function timeZoneMap(p = {}) {
-    const bands = 24
-    const homeIdx = p.homeBand ?? 12
-    const active = new Set(p.highlightBands || [7, 12, 21])
-    const cols = Array.from({ length: bands }, (_, i) => {
-      const isHome = i === homeIdx
-      const isHi = active.has(i)
-      const fill = isHome
-        ? 'var(--time-zone-map-ocean-home, #222)'
-        : isHi
-          ? 'var(--time-zone-map-ocean-highlight, #191919)'
-          : i % 2 === 0
-            ? 'var(--time-zone-map-ocean-tones-0, #0d0d0d)'
-            : 'var(--time-zone-map-ocean-tones-1, #111)'
-      return `<rect x="${(i * 360) / bands}" y="0" width="${360 / bands + 0.4}" height="180" fill="${fill}" />`
-    }).join('')
-    const land = [
-      'M30,38 L108,34 L120,66 L96,92 L62,88 L36,64 Z',
-      'M98,98 L128,106 L116,158 L96,152 L88,118 Z',
-      'M162,36 L222,34 L232,68 L194,76 L160,64 Z',
-      'M166,78 L212,82 L202,144 L176,138 L162,102 Z',
-      'M224,42 L316,38 L328,88 L280,104 L236,84 Z',
-      'M288,118 L332,122 L326,152 L286,148 Z'
+    const data = typeof ssTimeZoneData !== 'undefined' ? ssTimeZoneData : null
+    if (!data) {
+      return `<div class="ss-tz-map"${attrs(p)}></div>`
+    }
+    const { size, projection, oceanBands, land, dateLine } = data
+    const target = p.target instanceof Date ? p.target : new Date()
+    const homeOffset = p.homeOffsetMinutes !== undefined ? p.homeOffsetMinutes : 0
+    const highlighted = new Set(p.highlightedOffsetsMinutes || [homeOffset, -300, 540])
+    const fillFor = (offset, kind) => {
+      if (offset === homeOffset) return `var(--time-zone-map-${kind}-home)`
+      if (highlighted.has(offset)) return `var(--time-zone-map-${kind}-highlight)`
+      const tone = Math.abs(Math.floor(offset / 60)) % 2
+      return `var(--time-zone-map-${kind}-tones-${tone})`
+    }
+    const oceansSvg = oceanBands
+      .map((b) => (b.d ? `<path d="${b.d}" fill="${fillFor(b.offsetMinutes, 'ocean')}" />` : ''))
+      .join('')
+    const landSvg = land
+      .map((l) => (l.d ? `<path d="${l.d}" fill="${fillFor(l.offsetMinutes, 'land')}" />` : ''))
+      .join('')
+    const nightSvg = `<path d="${tzNightPath(target, size, projection)}" fill="var(--time-zone-map-night)" />`
+    const dateLineSvg = `<path d="${dateLine}" fill="none" stroke="var(--gray-600)" stroke-width="0.8" />`
+    const defaultMarkers = [
+      { id: 'london', label: 'London', lat: 51.51, lon: -0.13, isHome: true },
+      { id: 'new-york', label: 'New York', lat: 40.71, lon: -74.01, isHome: false },
+      { id: 'tokyo', label: 'Tokyo', lat: 35.68, lon: 139.69, isHome: false }
     ]
-      .map((d) => `<path d="${d}" fill="var(--time-zone-map-land-tones-1, #323232)" />`)
+    const markers = (p.markers || defaultMarkers)
+      .map((m) => {
+        const pt = tzProject(m.lat, m.lon, projection)
+        const leftPct = (pt.x / size.width) * 100
+        const topPct = (pt.y / size.height) * 100
+        const flipLeft = pt.x / size.width > 0.7
+        const dotSize = m.isHome ? 9 : 7
+        return `<div class="ss-tz-marker" style="left:${leftPct.toFixed(3)}%;top:${topPct.toFixed(3)}%">` +
+          `<span class="ss-tz-dot${m.isHome ? ' is-home' : ''}" style="width:${dotSize}px;height:${dotSize}px;margin-left:${-dotSize / 2}px;margin-top:${-dotSize / 2}px"></span>` +
+          `<span class="ss-tz-label ${flipLeft ? 'is-left' : 'is-right'}${m.isHome ? ' is-home' : ''}">${esc(m.label)}</span>` +
+          `</div>`
+      })
       .join('')
-    const pins = (p.pins || [
-      { x: 108, y: 62, label: 'NYC', home: false },
-      { x: 180, y: 54, label: 'UTC', home: true },
-      { x: 312, y: 66, label: 'TYO', home: false }
-    ])
-      .map(
-        (pin) =>
-          `<circle cx="${pin.x}" cy="${pin.y}" r="${pin.home ? 4 : 3}" fill="${pin.home ? '#ffffff' : '#8c8c8c'}" /><text x="${pin.x + 6}" y="${pin.y + 3}" fill="${pin.home ? '#ffffff' : '#a0a0a0'}" font-size="8" font-family="Inter, sans-serif">${esc(pin.label)}</text>`
-      )
-      .join('')
-    return `<div class="ss-tz-map"${attrs(p)}><svg viewBox="0 0 360 180" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-label="Time zone map">${cols}${land}<path d="M0,0 L125,0 C110,60 135,120 118,180 L0,180 Z" fill="var(--time-zone-map-night, rgba(0,0,0,0.5))" />${pins}</svg></div>`
+    return `<div class="ss-tz-map" style="aspect-ratio:${size.width} / ${size.height}"${attrs(p)}>` +
+      `<svg viewBox="0 0 ${size.width} ${size.height}" width="100%" height="100%" aria-label="Time zone map">${oceansSvg}${landSvg}${nightSvg}${dateLineSvg}</svg>` +
+      `${markers}</div>`
   }
 
   return {
