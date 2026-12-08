@@ -72,7 +72,8 @@ registerScreen('settings-features', {
       ss.settingsCard({ title: t('settings.features.fiatData.title'), description: t('settings.features.fiatData.description'), icon: ss.icon('fiat', { width: 24, height: 16 }), go: 'settings-features-fiat-data' }),
       ss.settingsCard({ title: t('settings.features.autoSelectUtxos.title'), description: t('settings.features.autoSelectUtxos.description'), icon: ss.icon('bubbles', { size: 24 }), go: 'settings-features-auto-select' }),
       ss.settingsCard({ title: t('settings.features.bip39.title'), description: t('settings.features.bip39.description'), icon: ss.icon('seed', { size: 24 }), go: 'settings-features-bip39' }),
-      ss.settingsCard({ title: t('settings.payjoin.title'), description: t('settings.payjoin.description'), icon: ss.icon('bubbles', { size: 24 }), go: 'settings-features-payjoin' }))}</div>`
+      ss.settingsCard({ title: t('settings.payjoin.title'), description: t('settings.payjoin.description'), icon: ss.icon('bubbles', { size: 24 }), go: 'settings-features-payjoin' }),
+      ss.settingsCard({ title: 'Branta', description: 'Opt-in merchant & payee verification before sending', icon: ss.icon('eye', { size: 24 }), go: 'settings-features-branta' }))}</div>`
 })
 
 // features/autoSelectUtxos.tsx — saves immediately

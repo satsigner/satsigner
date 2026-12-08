@@ -13,6 +13,10 @@ const KIT_PORTS = {
   SSAmountInput: 'amountInput', SSNumberGhostInput: 'amountInput', SSLoader: 'orbitLoader',
   SSSuccessCheckAnimation: 'successCheck', SSTransactionIdFormatted: 'txid', SSBottomSheet: 'bottomSheet',
   SSFeeInput: 'feeInput', SSSettingsCard: 'settingsCard',
+  SSDashboardCard: 'dashboardCard', SSDashboardWidgetHeader: 'dashboardHeader', SSDashboardAmount: 'dashboardAmount',
+  SSDashboardMeta: 'dashboardMeta', SSDashboardChip: 'dashboardChip', SSDashboardStat: 'dashboardStat',
+  SSBrantaPayee: 'brantaPayee', SSTransactionTypeIcon: 'txTypeIcon', SSReceiveShareCard: 'receiveShareCard',
+  SSTimeZoneMap: 'timeZoneMap',
   SSVStack: 'vstack', SSHStack: 'hstack', SSMainLayout: 'mainLayout', SSFormLayout: 'form'
 }
 

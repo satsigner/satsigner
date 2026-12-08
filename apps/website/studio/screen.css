@@ -675,7 +675,7 @@ svg text {
 /* Same 48px row as .stack-header so hamburger, title and gear share one centre line on every screen */
 .menu-header {
   display: grid;
-  grid-template-columns: 48px 1fr 48px;
+  grid-template-columns: 76px 1fr 76px;
   grid-template-areas: "nav title gear";
   align-items: center;
   height: 48px;
@@ -683,9 +683,61 @@ svg text {
   text-align: center;
 }
 
-.menu-header .nav-toggle { grid-area: nav; }
+.menu-header .menu-header-left {
+  grid-area: nav;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-left: -6px;
+}
+.menu-header .nav-toggle {
+  grid-area: auto;
+  width: 40px;
+}
 .menu-header .menu-title { grid-area: title; }
-.menu-header .settings { grid-area: gear; }
+.menu-header .menu-header-right {
+  grid-area: gear;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+.privacy-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 48px;
+  margin-left: -5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #828282;
+  cursor: pointer;
+}
+.privacy-toggle:active { opacity: 0.5; }
+.privacy-toggle[aria-pressed="true"] { color: var(--white); }
+.menu-header .view-mode-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--gray-200);
+  cursor: pointer;
+}
+.menu-header .view-mode-toggle:active { opacity: 0.5; }
+.menu-header .settings {
+  grid-area: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  padding: 0;
+}
 
 .nav-toggle {
   display: flex;
@@ -999,10 +1051,26 @@ svg text {
 
 .stack-header {
   display: grid;
-  grid-template-columns: 48px 1fr 48px;
+  grid-template-columns: 76px 1fr 76px;
   align-items: center;
   height: 48px;
   padding: 0 var(--gap-sm);
+}
+
+.stack-header-left {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-left: -6px;
+}
+
+.stack-header-left .back {
+  width: 40px;
+}
+
+.stack-header > .settings,
+.stack-header > .lh-header-action {
+  justify-self: end;
 }
 
 .stack-header p {
@@ -3599,7 +3667,8 @@ html.is-bare .phone-status {
 /* ioPreview — full-bleed diagram with gradient overlays (constants/ioPreviewLayout.ts) */
 .io-preview { position: relative; flex: 1; overflow: hidden; }
 .io-preview[hidden] { display: none; }
-.io-chart { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; padding: 150px var(--pad-main-x) 200px; overflow: auto; }
+.io-chart { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; padding: 132px 6px 178px; overflow: auto; }
+.io-chart .tx-sankey { height: auto; margin: 0; }
 .io-top {
   position: absolute; top: 0; left: 0; right: 0;
   padding: var(--layout-v-stack-gap-sm) var(--layout-main-container-padding-horizontal) 28px;

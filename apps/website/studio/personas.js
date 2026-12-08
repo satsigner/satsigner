@@ -42,6 +42,14 @@ const STUDIO_PERSONAS = [
     personality: 'Patient, private, allergic to hot wallets.',
     bio: 'Mira moved coins off an exchange in 2021 and has barely touched them. The phone holds a watch-only descriptor. The keys live on two metal plates and a laptop that stays offline. She checks the vault a few times a year and writes labels for whoever inherits it.',
     motivation: 'Keep the coins where a hurried decision cannot reach them, and leave instructions a heir can follow without her in the room.',
+    useCases: [
+      'Watch-only vault monitoring & UTXO labeling',
+      '2-of-3 air-gapped PSBT multisig & descriptor backup',
+      'Nostr backup of descriptor notes & inheritance instructions'
+    ],
+    layers: [
+      { layer: 'Nostr', name: 'vault', detail: 'Descriptor backup · 1 relay · no zaps' }
+    ],
     attacks: ['A swapped descriptor note', 'A helper who photographs a metal plate', 'A watch-only wallet that turns out to be spendable', 'Inheritance papers that include the passphrase'],
     fears: ['Moving coins by mistake', 'A fire that takes both plates', 'Someone treating the blue envelope as the whole key'],
     images: [
@@ -116,6 +124,18 @@ const STUDIO_PERSONAS = [
     personality: 'Fast, opinionated, treats the phone as a signing device.',
     bio: 'Nyx runs a hot wallet for the week, a 2-of-3 with two friends, and a Nostr identity that is the device group. Coinjoin, payjoin, and OP_RETURN labels are how they remember which coins are still clean. The feed is busy. The legal name is not on the profile.',
     motivation: 'Spend without a name on the coins, and keep the council stash out of the wallet that pays for the week.',
+    useCases: [
+      'CoinJoin / Payjoin UTXO isolation & BIP-329 labels',
+      'Lightning (LND) & eCash (Cashu) for private day-to-day spends',
+      'Ark VTXOs for instant off-chain settlements without channel management',
+      'Nostr device group (NIP-46 bunker, NIP-17 cosigner chat & zaps)'
+    ],
+    layers: [
+      { layer: 'Lightning', name: 'LND node', balance: 850000, detail: '2 channels · LNURL & zaps' },
+      { layer: 'Ark', name: 'Ark signet', balance: 420000, detail: '3 VTXOs · instant rounds' },
+      { layer: 'eCash', name: 'Cashu mint', balance: 42500, detail: '1 mint · blind tokens' },
+      { layer: 'Nostr', name: 'nyx', detail: 'NIP-46 bunker · 3 sessions · NIP-17 chat' }
+    ],
     attacks: ['Address reuse after a coinjoin', 'A relay that logs the device group', 'A cosigner who broadcasts before the second signature', 'A phone backup that includes the seed'],
     fears: ['A clean coin falling back into the hot wallet', 'A legal name leaking through a nip-05', 'Losing one cosigner and stalling the 2-of-3'],
     images: [
@@ -258,6 +278,16 @@ const STUDIO_PERSONAS = [
     personality: 'Curious, careful, still naming things out loud.',
     bio: 'Leo set the app up last month after his dad walked him through a seed phrase on paper. There is one wallet. The labels say what the money was for, because “UTXO” did not stick. Nostr is a profile photo and a single gm.',
     motivation: 'Learn self-custody with amounts he can afford to lose, and pay for ordinary things without calling his dad first.',
+    useCases: [
+      'Single-sig Signet wallet for everyday learning',
+      'Lightning & eCash for small market, coffee & bus payments',
+      'Starter Nostr profile with Damus bunker & simple chats'
+    ],
+    layers: [
+      { layer: 'Lightning', name: 'Pocket LN', balance: 25000, detail: 'BOLT11 & LNURL payments' },
+      { layer: 'eCash', name: 'Market mint', balance: 12000, detail: 'Cashu tokens for snacks & bus' },
+      { layer: 'Nostr', name: 'leo', detail: 'Damus session · 1 contact · gm note' }
+    ],
     attacks: ['A fake wallet app', 'A market QR that is not the stall’s', 'The seed saved in a notes app', 'A friend who says to screenshot the words'],
     fears: ['Sending to the wrong address', 'Losing the paper seed', 'Looking lost in front of the vendor'],
     images: [
@@ -319,6 +349,99 @@ const STUDIO_PERSONAS = [
       cache: { ownNotes: 1, ownZaps: 0, feedNotes: 12, zapReceipts: 0, profiles: 2 },
       presets: [100, 500, 1000],
       oneTap: '100',
+      autoApprove: false
+    }
+  },
+  {
+    id: 'agent',
+    name: 'Kestrel',
+    role: 'AI agent',
+    personality: 'Autonomous, budget-capped, asks before signing anything above its allowance.',
+    bio: 'Kestrel runs headless coding and research tasks over NIP-17 chat sessions, paying per-call inference costs from a small Lightning and Ark allowance. It never holds the human’s cold keys—when a task needs a Nostr signature or PSBT sign-off, it sends a signature request card into the chat or asks for a one-time bunker:// session.',
+    motivation: 'Pay for compute, relays, and API calls autonomously while keeping custody and final sign-off strictly with the human operator.',
+    useCases: [
+      'Budget-capped Lightning & Ark allowance for pay-per-call compute (Routstr)',
+      'Cashu eCash tokens for anonymous API & Blossom storage payments',
+      'NIP-17 encrypted agent chat sessions with inline sign-request cards',
+      'One-time NIP-46 bunker:// sessions & PSBT handoff to human signer'
+    ],
+    layers: [
+      { layer: 'Lightning', name: 'Routstr budget', balance: 185000, detail: 'Pay-per-call LLM inference' },
+      { layer: 'Ark', name: 'Agent VTXOs', balance: 300000, detail: '2 VTXOs · fast top-ups' },
+      { layer: 'eCash', name: 'API mint', balance: 18400, detail: 'Cashu proofs for relays & Blossom' },
+      { layer: 'Nostr', name: 'kestrel', detail: 'pi-nip17-bridge · NIP-17 chat & NIP-46 sign requests' }
+    ],
+    attacks: ['Prompt injection trying to drain the allowance', 'A spoofed NIP-17 peer requesting a blind signature', 'Unbounded tool loops burning sats on inference', 'A leaked one-time bunker:// URI reused after the session ends'],
+    fears: ['Exceeding the session budget mid-task', 'Signing an event outside the approved kind allowlist', 'Losing relay connectivity and dropping a pending sign request'],
+    images: [
+      { src: '/imgs/studio/personas/kestrel-terminal.svg', alt: 'Dark monochrome terminal session for Kestrel, showing NIP-17 relay, allowance, and queued PSBT sign request.' },
+      { src: '/imgs/studio/personas/kestrel-rack.svg', alt: 'Minimal monochrome server rack illustration representing Kestrel’s headless signet node.' }
+    ],
+    accounts: [
+      {
+        name: 'Agent allowance',
+        network: 'signet',
+        balance: 485200,
+        fiat: '485.20',
+        fingerprint: 'a9e041c2',
+        watchOnly: false,
+        stats: [['14', 'Transactions'], ['11', 'Addresses'], ['5', 'Outputs'], ['1200', 'Mempool']]
+      },
+      {
+        name: 'Treasury (watch)',
+        network: 'signet',
+        balance: 12400000,
+        fiat: '12,400.00',
+        fingerprint: '0f7c3318',
+        watchOnly: true,
+        stats: [['6', 'Transactions'], ['6', 'Addresses'], ['4', 'Outputs'], ['0', 'Mempool']]
+      }
+    ],
+    activity: {
+      a9e041c2: [
+        personaTx({ type: 'receive', label: 'Operator top-up', tags: ['allowance'], amount: 500000, fiat: '500.00', ago: '3 days ago', txid: 'agent01aa11bb22cc33dd44ee55ff66778899aabbccddeeff00112233445566', conf: 420, block: 891998, balance: 500000, fee: 180 }),
+        personaTx({ type: 'send', label: 'Routstr inference', tags: ['compute'], amount: 8400, fiat: '8.40', ago: '14 hours ago', txid: 'agent02bb22cc33dd44ee55ff66778899aabbccddeeff001122334455667788', conf: 82, block: 892336, balance: 491600, fee: 140 }),
+        personaTx({ type: 'send', label: 'Blossom storage', tags: ['nostr'], amount: 6400, fiat: '6.40', ago: '2 hours ago', txid: 'agent03cc33dd44ee55ff66778899aabbccddeeff00112233445566778899', conf: 12, block: 892406, balance: 485200, fee: 120 })
+      ],
+      '0f7c3318': [
+        personaTx({ type: 'receive', label: 'Operating reserve', tags: ['treasury'], amount: 12400000, fiat: '12,400.00', ago: '2 months ago', txid: 'agent04dd44ee55ff66778899aabbccddeeff00112233445566778899aabb', conf: 8600, block: 883818, balance: 12400000, fee: 320 })
+      ]
+    },
+    nostr: {
+      meName: 'kestrel',
+      meExtra: { nip05: 'kestrel@satsigner.com', lud16: 'kestrel@satsigner.com', about: 'Autonomous coding agent. Pays per-call sats; asks human for NIP-46/PSBT signatures.' },
+      mnemonic: 'agent orbit signal relay cipher budget token verify anchor session clock bridge',
+      contacts: [
+        { name: 'Operator', about: 'Human signer. Approves PSBT and NIP-46 signature requests.' },
+        { name: 'Routstr', about: 'Pay-per-request LLM inference gateway.' }
+      ],
+      notes: [
+        { me: true, id: 'n1', kind: 1, hours: 6, content: 'Session #04 complete. Spent 420 sats on inference, 1 PSBT signature requested and approved.' }
+      ],
+      zaps: [
+        { id: 'z1', fromMe: true, to: 1, sats: 420, hours: 6, comment: 'Routstr inference session #04', note: 'n1', incoming: false }
+      ],
+      files: [
+        { name: 'release-0.3.15.psbt', ext: 'psbt', mime: 'application/octet-stream', category: 'document', size: 2480, days: 1 }
+      ],
+      calendar: [
+        { title: 'Weekly dependency audit', days: 2, hours: 1, location: 'NIP-17 session' }
+      ],
+      chats: [
+        { contact: 0, lines: [
+          { them: true, hours: 5, text: 'Sync the website Studio with 0.3.15 and prepare the release notes.' },
+          { hours: 4.5, text: 'Extracted 195 routes. Requesting signature for the Zapstore release event.' },
+          { them: true, hours: 4, text: 'Approved via one-time bunker session.' }
+        ]}
+      ],
+      relays: ['wss://relay.damus.io', 'wss://relay.primal.net', 'wss://auth.nostr1.com'],
+      customRelays: [],
+      sessions: [
+        { name: 'pi-nip17-bridge', relay: 'wss://auth.nostr1.com', status: 'connected', hours: 4 }
+      ],
+      cache: { ownNotes: 1, ownZaps: 1, feedNotes: 8, zapReceipts: 1, profiles: 3 },
+      presets: [100, 500, 2100],
+      oneTap: '',
       autoApprove: false
     }
   }
@@ -510,17 +633,22 @@ function renderPersonasPage() {
     <section class="dash-hero">
       <p class="dash-eyebrow">SatSigner Studio</p>
       <h1>Demo personas</h1>
-      <p class="dash-lede">Three fixture sets for the prototype. Each one swaps wallets, labels, and the Nostr identity. Nothing here is a real key.</p>
+      <p class="dash-lede">Four fixture sets for the prototype. Each one swaps wallets, labels, and the Nostr identity. Nothing here is a real key.</p>
     </section>
     <section class="dash-personas" aria-label="Demo personas">
       <div class="dash-persona-grid">
         ${STUDIO_PERSONAS.map((p) => {
           const built = materializePersona(p)
           const labels = personaLabels(p)
-          const wallets = p.accounts.map((a) => {
+          const btcWallets = p.accounts.map((a) => {
             const kind = a.watchOnly ? 'Watch-only' : a.multisig ? 'Multisig' : 'Spending'
-            return `<li><strong>${ss.esc(a.name)}</strong> <code>${a.fingerprint}</code> <span>${a.balance.toLocaleString('en-US')} sats · ${kind}</span></li>`
-          }).join('')
+            return `<li><span class="dash-persona-layer">Bitcoin</span> <strong>${ss.esc(a.name)}</strong> <code>${a.fingerprint}</code> <span>${a.balance.toLocaleString('en-US')} sats · ${kind}</span></li>`
+          })
+          const layerWallets = (p.layers || []).map((l) => {
+            const amt = typeof l.balance === 'number' ? `${l.balance.toLocaleString('en-US')} sats · ` : ''
+            return `<li><span class="dash-persona-layer">${ss.esc(l.layer)}</span> <strong>${ss.esc(l.name)}</strong> <span>${amt}${ss.esc(l.detail)}</span></li>`
+          })
+          const wallets = btcWallets.concat(layerWallets).join('')
           const shot = personaShot(p)
           const dots = p.images.map((img, i) => `<button type="button" class="dash-persona-dot${i === (p.shot || 0) ? ' is-on' : ''}" data-shot="${i}" aria-label="Portrait ${i + 1} of ${p.images.length}"></button>`).join('')
           return `<article class="dash-persona" data-persona="${p.id}">
@@ -541,6 +669,10 @@ function renderPersonasPage() {
               <p>${ss.esc(p.motivation)}</p>
             </div>
             <div class="dash-persona-block">
+              <h4>Use cases</h4>
+              <ul class="dash-persona-points">${(p.useCases || []).map((item) => `<li>${ss.esc(item)}</li>`).join('')}</ul>
+            </div>
+            <div class="dash-persona-block">
               <h4>Attack vectors</h4>
               <ul class="dash-persona-points">${p.attacks.map((item) => `<li>${ss.esc(item)}</li>`).join('')}</ul>
             </div>
@@ -549,7 +681,7 @@ function renderPersonasPage() {
               <ul class="dash-persona-points">${p.fears.map((item) => `<li>${ss.esc(item)}</li>`).join('')}</ul>
             </div>
             <div class="dash-persona-block">
-              <h4>Wallets</h4>
+              <h4>Wallets &amp; layers</h4>
               <ul class="dash-persona-wallets">${wallets}</ul>
             </div>
             <div class="dash-persona-block">

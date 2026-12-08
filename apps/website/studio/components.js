@@ -212,6 +212,7 @@ const ss = (() => {
   // --- amounts, addresses, details (batch 2) ---
 
   const PRIVACY_MASK = '••••'
+  const isPrivacyOn = () => typeof privacyMode !== 'undefined' && !!privacyMode
   const fmt = (n, decimals = 0, pad = false) => {
     const v = Number(n).toLocaleString('en-US', { minimumFractionDigits: pad ? decimals : 0, maximumFractionDigits: decimals })
     return v
@@ -268,6 +269,13 @@ const ss = (() => {
   // SSStyledSatText: leading zeros dimmed, digits spaced in threes, red/green for send/receive.
   function styledSat(p = {}) {
     const size = p.textSize || '3xl'
+    const mask = p.privacyMode !== undefined ? p.privacyMode : isPrivacyOn()
+    if (mask) {
+      const noColor = p.noColor !== false
+      const type = p.type || 'send'
+      const tone = noColor ? '' : ` is-${type}`
+      return `<span class="ss-text ss-sat s-${size}${p.weight ? ` w-${p.weight}` : ''}${tone}">${PRIVACY_MASK}</span>`
+    }
     const { pad } = moneyPrefs(p)
     const spaced = moneyText(p.amount, p)
     const i = spaced.search(/[1-9]/) === -1 ? spaced.length : spaced.search(/[1-9]/)
@@ -288,7 +296,8 @@ const ss = (() => {
   // SSAmountDisplay: amount + muted unit, masked in privacy mode. Returns inline siblings.
   function amountDisplay(p = {}) {
     const size = p.textSize || '3xl'
-    const value = p.privacyMode ? `<span class="ss-text s-${size}">${PRIVACY_MASK}</span>` : styledSat({ ...p, textSize: size })
+    const mask = p.privacyMode !== undefined ? p.privacyMode : isPrivacyOn()
+    const value = mask ? `<span class="ss-text s-${size}">${PRIVACY_MASK}</span>` : styledSat({ ...p, textSize: size, privacyMode: false })
     return `${value}<span class="ss-text is-muted s-${p.unitSize || 'sm'}">${moneyUnit(p)}</span>`
   }
 
@@ -577,5 +586,133 @@ const ss = (() => {
       icon('chevronRight', { width: 6, height: 11.6 }))}</button>`
   }
 
-  return { settingsCard, bottomSheet, feeInput, orbitLoader, successCheck, txid, shortId, price, PRIVACY_MASK, moneyText, moneyUnit, moneySize, styledSat, amountDisplay, addressDisplay, detailsList, actionButton, qr, shareableQR, amountInput, esc, icon, text, button, iconButton, vstack, hstack, mainLayout, textInput, checkbox, radio, separator, form, loader, modal, clipboardCopy, toast, open, close }
+  // SSDashboard* — components/dashboard/* (SSDashboardCard + SSDashboardLitEdges + dashboardLight.ts)
+  const DASH_TONE = { default: 1, elevated: 1.2, accent: 1.35, warning: 1.9 }
+  const DASH_DEPTH_FALLOFF = 0.55
+
+  function dashboardCard(p = {}, ...children) {
+    const tag = p.go || p.clickable ? 'button' : 'div'
+    const typeAttr = tag === 'button' ? ' type="button"' : ''
+    const edges = '<span class="ss-dash-edges" aria-hidden="true"><i class="t"></i><i class="l"></i><i class="r"></i><i class="b"></i></span>'
+    return `<${tag}${typeAttr} class="${cls('ss-dash-card', p.tone && `t-${p.tone}`, p.className)}" data-dash-tone="${esc(p.tone || 'default')}"${attrs(p)}>${edges}${kids(children)}</${tag}>`
+  }
+
+  function syncDashboardLight(root = document) {
+    root.querySelectorAll('.ss-dash-grid').forEach((grid) => {
+      const g = grid.getBoundingClientRect()
+      if (!g.width || !g.height) return
+      grid.querySelectorAll('.ss-dash-card').forEach((card) => {
+        const r = card.getBoundingClientRect()
+        if (!r.width || !r.height) return
+        const x = r.left - g.left
+        const y = r.top - g.top
+        const depth = Math.min(1, Math.max(0, y / g.height))
+        const scale = 1 - depth * DASH_DEPTH_FALLOFF
+        const tone = DASH_TONE[card.dataset.dashTone] || 1
+        card.style.setProperty('--fw', `${g.width.toFixed(1)}px`)
+        card.style.setProperty('--fh', `${g.height.toFixed(1)}px`)
+        card.style.setProperty('--fx', `${(-x).toFixed(1)}px`)
+        card.style.setProperty('--fy', `${(-y).toFixed(1)}px`)
+        card.style.setProperty('--top-light', (tone * scale).toFixed(3))
+      })
+    })
+  }
+
+  if (typeof MutationObserver !== 'undefined') {
+    let lightRaf = 0
+    const queueLight = () => {
+      if (lightRaf) return
+      lightRaf = requestAnimationFrame(() => {
+        lightRaf = 0
+        syncDashboardLight()
+      })
+    }
+    new MutationObserver(queueLight).observe(document.documentElement, { childList: true, subtree: true })
+    window.addEventListener('resize', queueLight)
+    window.addEventListener('load', queueLight)
+  }
+
+  function dashboardHeader(p = {}) {
+    return `<div class="ss-dash-header"><div class="ss-dash-header-left">${p.icon || ''}<p class="ss-dash-kicker">${esc(p.label)}</p></div>${p.trailing || ''}</div>`
+  }
+
+  function dashboardAmount(p = {}) {
+    const variant = p.variant || 'primary'
+    return `<p class="ss-dash-amount v-${esc(variant)}"><span>${esc(p.value)}</span>${p.unit ? `<span class="ss-dash-amount-unit">${esc(p.unit)}</span>` : ''}</p>`
+  }
+
+  function dashboardMeta(p = {}, ...children) {
+    if (typeof p === 'string') return dashboardMeta({}, p)
+    return `<p class="${cls('ss-dash-meta', p.tone === 'faint' && 'is-faint', p.tone === 'primary' && 'is-primary', p.className)}"${attrs(p)}>${children.length ? kids(children) : esc(p.text)}</p>`
+  }
+
+  function dashboardChip(p = {}, ...children) {
+    const tag = p.go || p.clickable ? 'button' : 'span'
+    const typeAttr = tag === 'button' ? ' type="button"' : ''
+    return `<${tag}${typeAttr} class="${cls('ss-dash-chip', p.solid && 'is-solid', p.active && 'is-active', p.className)}"${attrs(p)}>${kids(children)}</${tag}>`
+  }
+
+  function dashboardStat(p = {}) {
+    return `<div class="ss-dash-stat">${dashboardHeader({ icon: p.icon, label: p.label, trailing: p.trailing })}${dashboardAmount({ value: p.value, unit: p.unit, variant: p.variant || 'primary' })}${p.meta ? dashboardMeta({ tone: 'faint' }, p.meta) : ''}</div>`
+  }
+
+  function brantaPayee(p = {}) {
+    return `<div class="ss-branta-payee"${attrs(p)}>${vstack({ gap: 'xxs' },
+      text({ size: 'sm', weight: 'medium' }, esc(p.name || 'Verified payee')),
+      text({ size: 'xs', color: 'muted' }, esc(p.detail || 'Checked via Branta')))}<span class="ss-branta-badge">${esc(p.status || 'Verified')}</span></div>`
+  }
+
+  function txTypeIcon(p = {}) {
+    const dir = p.type === 'send' ? 'out' : 'in'
+    return `<span class="${cls('ss-tx-type-icon', `is-${dir}`, p.className)}">${icon(dir === 'in' ? 'incoming' : 'outgoing', { size: p.size || 16 })}</span>`
+  }
+
+  function receiveShareCard(p = {}) {
+    return `<div class="ss-receive-card"${attrs(p)}>${qr({ value: p.address, size: p.size || 200 })}${p.label ? text({ size: 'md', weight: 'medium', center: true }, esc(p.label)) : ''}${p.amount ? text({ size: 'sm', color: 'muted', center: true }, esc(p.amount)) : ''}${p.payjoin ? dashboardChip({}, 'Payjoin enabled') : ''}</div>`
+  }
+
+  function timeZoneMap(p = {}) {
+    const bands = 24
+    const homeIdx = p.homeBand ?? 12
+    const active = new Set(p.highlightBands || [7, 12, 21])
+    const cols = Array.from({ length: bands }, (_, i) => {
+      const isHome = i === homeIdx
+      const isHi = active.has(i)
+      const fill = isHome
+        ? 'var(--time-zone-map-ocean-home, #222)'
+        : isHi
+          ? 'var(--time-zone-map-ocean-highlight, #191919)'
+          : i % 2 === 0
+            ? 'var(--time-zone-map-ocean-tones-0, #0d0d0d)'
+            : 'var(--time-zone-map-ocean-tones-1, #111)'
+      return `<rect x="${(i * 360) / bands}" y="0" width="${360 / bands + 0.4}" height="180" fill="${fill}" />`
+    }).join('')
+    const land = [
+      'M30,38 L108,34 L120,66 L96,92 L62,88 L36,64 Z',
+      'M98,98 L128,106 L116,158 L96,152 L88,118 Z',
+      'M162,36 L222,34 L232,68 L194,76 L160,64 Z',
+      'M166,78 L212,82 L202,144 L176,138 L162,102 Z',
+      'M224,42 L316,38 L328,88 L280,104 L236,84 Z',
+      'M288,118 L332,122 L326,152 L286,148 Z'
+    ]
+      .map((d) => `<path d="${d}" fill="var(--time-zone-map-land-tones-1, #323232)" />`)
+      .join('')
+    const pins = (p.pins || [
+      { x: 108, y: 62, label: 'NYC', home: false },
+      { x: 180, y: 54, label: 'UTC', home: true },
+      { x: 312, y: 66, label: 'TYO', home: false }
+    ])
+      .map(
+        (pin) =>
+          `<circle cx="${pin.x}" cy="${pin.y}" r="${pin.home ? 4 : 3}" fill="${pin.home ? '#ffffff' : '#8c8c8c'}" /><text x="${pin.x + 6}" y="${pin.y + 3}" fill="${pin.home ? '#ffffff' : '#a0a0a0'}" font-size="8" font-family="Inter, sans-serif">${esc(pin.label)}</text>`
+      )
+      .join('')
+    return `<div class="ss-tz-map"${attrs(p)}><svg viewBox="0 0 360 180" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-label="Time zone map">${cols}${land}<path d="M0,0 L125,0 C110,60 135,120 118,180 L0,180 Z" fill="var(--time-zone-map-night, rgba(0,0,0,0.5))" />${pins}</svg></div>`
+  }
+
+  return {
+    dashboardCard, syncDashboardLight, dashboardHeader, dashboardAmount, dashboardMeta, dashboardChip, dashboardStat,
+    brantaPayee, txTypeIcon, receiveShareCard, timeZoneMap,
+    settingsCard, bottomSheet, feeInput, orbitLoader, successCheck, txid, shortId, price, PRIVACY_MASK, moneyText, moneyUnit, moneySize, styledSat, amountDisplay, addressDisplay, detailsList, actionButton, qr, shareableQR, amountInput, esc, icon, text, button, iconButton, vstack, hstack, mainLayout, textInput, checkbox, radio, separator, form, loader, modal, clipboardCopy, toast, open, close
+  }
 })()

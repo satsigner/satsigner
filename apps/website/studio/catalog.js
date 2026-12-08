@@ -186,19 +186,40 @@ const screens = [
   { n: 184, id: 'ecash-send-page', name: 'eCash send', view: 'view-kit', source: 'eCash' },
   { n: 185, id: 'ecash-receive-page', name: 'eCash receive', view: 'view-kit', source: 'eCash' },
   { n: 186, id: 'ecash-transaction', name: 'eCash transaction', view: 'view-kit', source: 'eCash' },
+  { n: 187, id: 'converter-time', name: 'Time', view: 'view-kit', source: 'Converter' },
+  { n: 188, id: 'settings-features-branta', name: 'Branta', view: 'view-kit', source: 'Payee verification' },
+  { n: 189, id: 'settings-change-pin', name: 'Change PIN', view: 'view-kit', source: 'Security' },
+  { n: 190, id: 'settings-design-components', name: 'Design components', view: 'view-kit', source: 'Design' },
+  { n: 191, id: 'settings-design-dashboards', name: 'Design dashboards', view: 'view-kit', source: 'Design' },
+  { n: 192, id: 'settings-design-features', name: 'Feature previews', view: 'view-kit', source: 'Design' },
+  { n: 193, id: 'settings-design-feature', name: 'Feature preview', view: 'view-kit', source: 'Design' },
+  { n: 194, id: 'settings-design-typography', name: 'Typography', view: 'view-kit', source: 'Design' },
+  { n: 195, id: 'ark-exits', name: 'Unilateral exits', view: 'view-kit', source: 'Ark' },
+  { n: 196, id: 'ark-swap', name: 'Ark swap', view: 'view-kit', source: 'Ark' },
+  { n: 197, id: 'ark-settings-onchain', name: 'Ark on-chain', view: 'view-kit', source: 'Ark' },
+  { n: 198, id: 'ark-vtxo', name: 'VTXO detail', view: 'view-kit', source: 'Ark' },
+  { n: 199, id: 'account-search', name: 'Account search', view: 'view-kit', source: 'Bitcoin' },
+  { n: 200, id: 'account-nostr-message', name: 'Sync message', view: 'view-kit', source: 'Bitcoin' },
+  { n: 201, id: 'account-tx-fee-replacement', name: 'Bump fee (RBF)', view: 'view-kit', source: 'Bitcoin' },
+  { n: 202, id: 'add-import-wif', name: 'Import WIF', view: 'view-kit', source: 'Bitcoin' },
+  { n: 203, id: 'nostr-calendar-calendars', name: 'Calendars', view: 'view-kit', source: 'Nostr' },
+  { n: 204, id: 'nostr-calendar-edit', name: 'Edit event', view: 'view-kit', source: 'Nostr' },
+  { n: 205, id: 'nostr-calendar-event', name: 'Calendar event', view: 'view-kit', source: 'Nostr' },
+  { n: 206, id: 'nostr-chat-message', name: 'Chat message', view: 'view-kit', source: 'Nostr' },
+  { n: 207, id: 'nostr-pow', name: 'Proof of Work', view: 'view-kit', source: 'Nostr' },
 ]
 
 const themes = [
   ['Shell', ['signer', 'settings', 'warning', 'set-pin', 'set-duress-pin', 'unlock', 'upcoming', 'session']],
-  ['Settings', ['settings-network', 'settings-network-detail', 'settings-network-server', 'settings-network-explorer', 'settings-network-params', 'settings-network-comparison', 'settings-ark', 'settings-features', 'settings-features-auto-select', 'settings-features-bip39', 'settings-features-currency-formatting', 'settings-features-fiat-data', 'settings-features-charts', 'settings-features-payjoin', 'settings-fiat', 'settings-security', 'settings-security-report', 'settings-about', 'settings-about-changelog', 'settings-developer', 'settings-developer-diagnosis', 'settings-developer-recover', 'settings-design', 'settings-icons']],
+  ['Settings', ['settings-network', 'settings-network-detail', 'settings-network-server', 'settings-network-explorer', 'settings-network-params', 'settings-network-comparison', 'settings-ark', 'settings-features', 'settings-features-auto-select', 'settings-features-bip39', 'settings-features-currency-formatting', 'settings-features-fiat-data', 'settings-features-charts', 'settings-features-payjoin', 'settings-features-branta', 'settings-fiat', 'settings-security', 'settings-change-pin', 'settings-security-report', 'settings-about', 'settings-about-changelog', 'settings-developer', 'settings-developer-diagnosis', 'settings-developer-recover', 'settings-design', 'settings-design-components', 'settings-design-dashboards', 'settings-design-features', 'settings-design-feature', 'settings-design-typography', 'settings-icons']],
   ['Signer', ['intro']],
   ['Explorer', ['explorer', 'difficulty', 'explorer-address', 'explorer-address-detail', 'explorer-address-verify', 'explorer-transaction', 'explorer-transaction-detail', 'explorer-node', 'explorer-network', 'explorer-block', 'explorer-block-detail', 'explorer-block-hex', 'explorer-block-transactions', 'explorer-chain', 'explorer-chaintip', 'explorer-halving', 'explorer-mempool']],
-  ['Converter', ['converter', 'currency', 'converter-energy']],
-  ['Bitcoin', ['accounts', 'account', 'tx', 'coins', 'chart', 'send', 'output', 'payjoin', 'preview', 'builder', 'sign', 'psbt-qr', 'sent', 'coin-list', 'coin-bubbles', 'exclude-utxos', 'fee-management', 'timelock', 'wallet-synced', 'script', 'new-account', 'new-singlesig', 'entropy-dice', 'entropy-coin', 'entropy-drawing', 'multisig-setup', 'multisig-keys', 'multisig-key', 'multisig-settings', 'multisig-sign', 'account-receive', 'account-address', 'account-address-label', 'account-address-sign', 'account-address-verify', 'account-tx-label', 'account-utxo', 'account-utxo-label', 'import-outputs', 'account-birthday', 'account-export-descriptor', 'account-export-descriptors', 'account-export-labels', 'account-export-pubkeys', 'account-export-public-key', 'account-export-seed-words', 'account-import-labels', 'account-manage-addresses', 'account-nostr', 'account-nostr-device', 'account-nostr-group-chat', 'account-nostr-key', 'account-nostr-relays', 'add-generate-mnemonic', 'add-confirm-word', 'add-created', 'add-import-mnemonic', 'add-import-descriptor', 'add-import-descriptor-from-account', 'add-import-xpub', 'add-import-unified', 'add-multisig-export-descriptor', 'add-multisig-export-public-key', 'add-multisig-export-seed-words', 'add-multisig-finish', 'add-multisig-import-descriptor', 'add-watch-only']],
+  ['Converter', ['converter', 'currency', 'converter-time', 'converter-energy']],
+  ['Bitcoin', ['accounts', 'account', 'account-search', 'tx', 'account-tx-fee-replacement', 'coins', 'chart', 'send', 'output', 'payjoin', 'preview', 'builder', 'sign', 'psbt-qr', 'sent', 'coin-list', 'coin-bubbles', 'exclude-utxos', 'fee-management', 'timelock', 'wallet-synced', 'script', 'new-account', 'new-singlesig', 'entropy-dice', 'entropy-coin', 'entropy-drawing', 'multisig-setup', 'multisig-keys', 'multisig-key', 'multisig-settings', 'multisig-sign', 'account-receive', 'account-address', 'account-address-label', 'account-address-sign', 'account-address-verify', 'account-tx-label', 'account-utxo', 'account-utxo-label', 'import-outputs', 'account-birthday', 'account-export-descriptor', 'account-export-descriptors', 'account-export-labels', 'account-export-pubkeys', 'account-export-public-key', 'account-export-seed-words', 'account-import-labels', 'account-manage-addresses', 'account-nostr', 'account-nostr-device', 'account-nostr-group-chat', 'account-nostr-message', 'account-nostr-key', 'account-nostr-relays', 'add-generate-mnemonic', 'add-confirm-word', 'add-created', 'add-import-mnemonic', 'add-import-descriptor', 'add-import-descriptor-from-account', 'add-import-xpub', 'add-import-unified', 'add-import-wif', 'add-multisig-export-descriptor', 'add-multisig-export-public-key', 'add-multisig-export-seed-words', 'add-multisig-finish', 'add-multisig-import-descriptor', 'add-watch-only']],
   ['Lightning', ['lightning', 'lightning-node', 'lightning-rest', 'lightning-rpc', 'lightning-invoice', 'lightning-pay', 'lightning-backup', 'lightning-channel', 'lightning-open-channel', 'lightning-node-settings', 'lightning-transaction']],
-  ['Ark', ['ark', 'ark-account', 'ark-add', 'ark-receive', 'ark-account-receive', 'ark-receive-lnurl-withdraw', 'ark-send', 'ark-send-confirm', 'ark-pay-invoice', 'ark-movement', 'ark-movement-label', 'ark-address-label', 'ark-settings', 'ark-board', 'ark-offboard']],
+  ['Ark', ['ark', 'ark-account', 'ark-add', 'ark-receive', 'ark-account-receive', 'ark-receive-lnurl-withdraw', 'ark-send', 'ark-send-confirm', 'ark-pay-invoice', 'ark-movement', 'ark-movement-label', 'ark-address-label', 'ark-settings', 'ark-settings-onchain', 'ark-board', 'ark-offboard', 'ark-exits', 'ark-swap', 'ark-vtxo']],
   ['ECash', ['ecash', 'ecash-account', 'ecash-send', 'ecash-receive', 'ecash-add', 'ecash-account-settings', 'ecash-settings-mint', 'ecash-settings-backup', 'ecash-settings-recovery', 'ecash-settings-seed', 'ecash-proof', 'ecash-send-page', 'ecash-receive-page', 'ecash-transaction']],
-  ['Nostr', ['nostr', 'nostr-account', 'nostr-relays', 'nostr-add', 'nostr-settings', 'nostr-chat', 'nostr-chat-peer', 'nostr-chat-new', 'nostr-send', 'nostr-contacts', 'nostr-contact', 'nostr-calendar', 'nostr-files', 'nostr-file', 'nostr-keys', 'nostr-note', 'nostr-zap', 'nostr-profile', 'nostr-zap-settings', 'nostr-blossom', 'nostr-bunker', 'nostr-cache', 'nostr-compose', 'nostr-create', 'nostr-create-profile', 'nostr-import', 'nostr-global-relays']]
+  ['Nostr', ['nostr', 'nostr-account', 'nostr-relays', 'nostr-add', 'nostr-settings', 'nostr-pow', 'nostr-chat', 'nostr-chat-peer', 'nostr-chat-message', 'nostr-chat-new', 'nostr-send', 'nostr-contacts', 'nostr-contact', 'nostr-calendar', 'nostr-calendar-calendars', 'nostr-calendar-event', 'nostr-calendar-edit', 'nostr-files', 'nostr-file', 'nostr-keys', 'nostr-note', 'nostr-zap', 'nostr-profile', 'nostr-zap-settings', 'nostr-blossom', 'nostr-bunker', 'nostr-cache', 'nostr-compose', 'nostr-create', 'nostr-create-profile', 'nostr-import', 'nostr-global-relays']]
 ]
 const themeOf = {}
 themes.forEach(([theme, ids]) => ids.forEach((id) => { themeOf[id] = theme }))
@@ -428,12 +449,14 @@ function placeFlow(node, left, row, slots, edges) {
   })
 }
 
+let flowShowScreens = false
+
 function renderFlow() {
   const root = document.getElementById('flow-view')
   const nodeW = 156
-  const nodeH = 52
+  const nodeH = flowShowScreens ? 360 : 52
   const colW = 172
-  const rowH = 72
+  const rowH = flowShowScreens ? 396 : 72
   const padX = 24
   const padY = 56
   const slots = {}
@@ -464,6 +487,14 @@ function renderFlow() {
   zoomBar.className = 'flow-zoom'
   zoomBar.setAttribute('role', 'group')
   zoomBar.setAttribute('aria-label', 'Chart zoom')
+  const screensToggle = document.createElement('button')
+  screensToggle.type = 'button'
+  screensToggle.textContent = 'Screens'
+  screensToggle.setAttribute('aria-pressed', String(flowShowScreens))
+  screensToggle.addEventListener('click', () => {
+    flowShowScreens = !flowShowScreens
+    renderFlow()
+  })
   const zoomOut = document.createElement('button')
   zoomOut.type = 'button'
   zoomOut.textContent = '−'
@@ -475,7 +506,7 @@ function renderFlow() {
   zoomIn.type = 'button'
   zoomIn.textContent = '+'
   zoomIn.setAttribute('aria-label', 'Zoom in')
-  zoomBar.append(zoomOut, zoomLabel, zoomIn)
+  zoomBar.append(screensToggle, zoomOut, zoomLabel, zoomIn)
   const scale = document.createElement('div')
   scale.className = 'flow-scale'
   const canvas = document.createElement('div')
@@ -517,13 +548,19 @@ function renderFlow() {
     const box = boxes[screen.id]
     if (!box) return
     const link = document.createElement('a')
-    link.className = 'flow-node'
+    link.className = 'flow-node' + (flowShowScreens ? ' has-thumb' : '')
     link.href = '/studio/?view=prototype#' + screen.id
     link.dataset.id = screen.id
     link.style.left = box.x + 'px'
     link.style.top = box.y + 'px'
     link.style.width = box.w + 'px'
     link.style.height = box.h + 'px'
+    if (flowShowScreens) {
+      const thumb = document.createElement('span')
+      thumb.className = 'flow-node-thumb'
+      thumb.appendChild(frame(screen.id, ''))
+      link.appendChild(thumb)
+    }
     const title = document.createElement('strong')
     title.textContent = screen.name
     const copy = document.createElement('span')
@@ -788,6 +825,38 @@ const kitComponents = [
         ss.actionButton({}, ss.text({ uppercase: true }, 'Send')),
         ss.actionButton({}, ss.icon('camera', { size: 22 })),
         ss.actionButton({}, ss.text({ uppercase: true }, 'Receive'))))
+  },
+  {
+    name: 'SSDashboardCard · Bento Grid',
+    source: 'components/dashboard/* — monochrome lit-edge cards & stats',
+    html: `<div class="ss-dash-grid">
+      ${ss.dashboardCard({ tone: 'accent' },
+        ss.dashboardHeader({ icon: ss.icon('bitcoin', { size: 14 }), label: 'Bitcoin', trailing: '<span class="ss-dash-dot is-live"></span>' }),
+        ss.dashboardAmount({ value: '22,240,000', unit: 'sats', variant: 'hero' }),
+        ss.dashboardMeta({}, '2 accounts · Mainnet'))}
+      <div class="ss-dash-band-pair">
+        ${ss.dashboardCard({ tone: 'elevated' }, ss.dashboardStat({ label: 'Fast fee', value: '14', unit: 'sat/vB', variant: 'secondary' }))}
+        ${ss.dashboardCard({}, ss.dashboardStat({ label: 'Chain tip', value: '892,418', variant: 'secondary' }))}
+      </div>
+    </div>`
+  },
+  {
+    name: 'SSBrantaPayee · SSTransactionTypeIcon',
+    source: 'opt-in payee verification & muted send/receive icons',
+    html: ss.vstack({ gap: 'md' },
+      ss.brantaPayee({ name: 'Bull Bitcoin', detail: 'guardrail.branta.pro · zk-verified', status: 'Verified' }),
+      ss.hstack({ gap: 'md' },
+        ss.txTypeIcon({ type: 'receive', size: 18 }),
+        ss.text({ size: 'sm' }, 'Incoming'),
+        ss.txTypeIcon({ type: 'send', size: 18 }),
+        ss.text({ size: 'sm' }, 'Outgoing')))
+  },
+  {
+    name: 'SSTimeZoneMap · SSReceiveShareCard',
+    source: 'converter/time.tsx & shareable receive QR card',
+    html: ss.vstack({ gap: 'md' },
+      ss.timeZoneMap({}),
+      ss.receiveShareCard({ address: 'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh', label: 'Savings', amount: '250,000 sats', payjoin: true, size: 140 }))
   }
 ]
 components.unshift(...kitComponents)
@@ -795,22 +864,92 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('#kit-modal-open')) ss.open('kit-modal')
 })
 
+const DESIGN_GROUPS = [
+  { id: 'typography', label: 'Typography', match: (c) => /SSText|SSStyledSatText|SSAmountDisplay|Hint/.test(c.name) },
+  { id: 'icons', label: 'Icons', match: (c) => /SSIconButton|SSTransactionTypeIcon/.test(c.name) },
+  { id: 'dashboards', label: 'Dashboards', match: (c) => /SSDashboardCard/.test(c.name) },
+  { id: 'features', label: 'Features', match: (c) => /Branta|TimeZoneMap|ReceiveShareCard|Account card|Balance strip/.test(c.name) },
+  { id: 'buttons', label: 'Components · Buttons', match: (c) => /SSButton|SSActionButton|Menu button|Policy option/.test(c.name) },
+  { id: 'fields', label: 'Components · Fields', match: (c) => /SSTextInput|SSAmountInput|Currency field|Field/.test(c.name) },
+  { id: 'selection', label: 'Components · Selection & Tabs', match: (c) => /SSCheckbox|SSRadioButton|Network tabs|Tab bar/.test(c.name) },
+  { id: 'display', label: 'Components · Display & Overlays', match: (c) => /SSAddressDisplay|SSDetailsList|SSClipboardCopy|SSModal|SSShareableQR/.test(c.name) },
+  { id: 'layout', label: 'Components · Layout & Navigation', match: () => true }
+]
+
+const DESIGN_TABS = [
+  { id: 'all', label: 'All' },
+  { id: 'typography', label: 'Typography' },
+  { id: 'icons', label: 'Icons' },
+  { id: 'components', label: 'Components' },
+  { id: 'features', label: 'Features' },
+  { id: 'dashboards', label: 'Dashboards' }
+]
+
+let activeDesignTab = 'all'
 const componentGrid = document.getElementById('components-view')
-components.forEach((component) => {
-  const card = document.createElement('article')
-  card.className = 'component-card'
-  const heading = document.createElement('h2')
-  heading.textContent = component.name
-  const copy = document.createElement('p')
-  copy.textContent = component.source
-  const stage = document.createElement('div')
-  stage.className = 'component-stage'
-  stage.innerHTML = component.html
-  card.appendChild(heading)
-  card.appendChild(copy)
-  card.appendChild(stage)
-  componentGrid.appendChild(card)
-})
+
+function renderComponentsView() {
+  componentGrid.innerHTML = ''
+  const tabsBar = document.createElement('div')
+  tabsBar.className = 'component-subtabs'
+  tabsBar.setAttribute('role', 'tablist')
+  tabsBar.setAttribute('aria-label', 'Design system sections')
+  DESIGN_TABS.forEach((tab) => {
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.role = 'tab'
+    btn.textContent = tab.label
+    btn.className = tab.id === activeDesignTab ? 'is-on' : ''
+    btn.setAttribute('aria-selected', String(tab.id === activeDesignTab))
+    btn.addEventListener('click', () => {
+      activeDesignTab = tab.id
+      renderComponentsView()
+    })
+    tabsBar.appendChild(btn)
+  })
+  componentGrid.appendChild(tabsBar)
+
+  const buckets = new Map(DESIGN_GROUPS.map((g) => [g.id, []]))
+  components.forEach((component) => {
+    const group = DESIGN_GROUPS.find((g) => g.match(component)) || DESIGN_GROUPS[DESIGN_GROUPS.length - 1]
+    buckets.get(group.id).push(component)
+  })
+
+  DESIGN_GROUPS.forEach((group) => {
+    const items = buckets.get(group.id)
+    if (!items.length) return
+    const isComponentSub = ['buttons', 'fields', 'selection', 'display', 'layout'].includes(group.id)
+    if (activeDesignTab !== 'all') {
+      if (activeDesignTab === 'components' && !isComponentSub) return
+      if (activeDesignTab !== 'components' && group.id !== activeDesignTab) return
+    }
+    const section = document.createElement('section')
+    const head = document.createElement('div')
+    head.className = 'component-section-head'
+    head.innerHTML = `<h2>${group.label}</h2><span>${items.length}</span>`
+    const cards = document.createElement('div')
+    cards.className = 'component-section-cards'
+    items.forEach((component) => {
+      const card = document.createElement('article')
+      card.className = 'component-card'
+      const heading = document.createElement('h2')
+      heading.textContent = component.name
+      const copy = document.createElement('p')
+      copy.textContent = component.source
+      const stage = document.createElement('div')
+      stage.className = 'component-stage'
+      stage.innerHTML = component.html
+      card.appendChild(heading)
+      card.appendChild(copy)
+      card.appendChild(stage)
+      cards.appendChild(card)
+    })
+    section.append(head, cards)
+    componentGrid.appendChild(section)
+  })
+}
+
+renderComponentsView()
 
 const viewAliases = { phone: 'prototype', list: 'screens', flow: 'map', promotion: 'distribution' }
 
