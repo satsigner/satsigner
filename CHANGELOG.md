@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.16] - 2026-12-08
+
 ### Added
 
 - **Account passwords**: encrypt an entire Bitcoin account — keys, xpubs,
@@ -19,11 +21,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   longer each time; deleting the account after too many is an opt-in setting.
 - Option to keep the wallet after wrong PINs: instead of erasing everything,
   the pin pad locks for a longer delay after each wrong attempt.
+- Sync website and Studio with v0.3.15 screens, personas, and extracted assets.
 
 ### Fixed
 
 - Deleting a Bitcoin account left its wallet database file and payjoin
   sessions on the device.
+- Harden PIN change, KDF recovery, duress, and unlock flows.
+- Harden backup restore, rollback, secure wipe, and secret utilities.
+- Fix key, descriptor, and seed export/input correctness bugs.
+- Polish dashboards, transaction icons, Ark payment hierarchy, and tab swipe.
 
 ## [0.3.15] - 2026-12-04
 
