@@ -1,4 +1,4 @@
-import { createContext, use, useRef } from 'react'
+import { createContext, use, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { DEFAULT_TAB_SEGMENT } from '@/types/navigation/tabs'
@@ -37,13 +37,10 @@ function createTabTransitionState(): TabTransitionState {
 }
 
 export function TabTransitionProvider({ children }: { children: ReactNode }) {
-  const valueRef = useRef<TabTransitionState | null>(null)
-  if (!valueRef.current) {
-    valueRef.current = createTabTransitionState()
-  }
+  const [value] = useState(createTabTransitionState)
 
   return (
-    <TabTransitionContext.Provider value={valueRef.current}>
+    <TabTransitionContext.Provider value={value}>
       {children}
     </TabTransitionContext.Provider>
   )
