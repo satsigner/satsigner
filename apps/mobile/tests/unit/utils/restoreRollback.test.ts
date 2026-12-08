@@ -1,6 +1,8 @@
 import {
   deleteArkMnemonic,
   deleteEcashMnemonic,
+  deleteKeySecret,
+  deleteNostrAccountSecret,
   deleteNostrIdentitySecret,
   getArkMnemonic,
   getEcashMnemonic,
@@ -24,6 +26,8 @@ import {
 jest.mock<typeof import('@/storage/encrypted')>('@/storage/encrypted', () => ({
   deleteArkMnemonic: jest.fn().mockResolvedValue(undefined),
   deleteEcashMnemonic: jest.fn().mockResolvedValue(undefined),
+  deleteKeySecret: jest.fn().mockResolvedValue(undefined),
+  deleteNostrAccountSecret: jest.fn().mockResolvedValue(undefined),
   deleteNostrIdentitySecret: jest.fn().mockResolvedValue(undefined),
   getArkMnemonic: jest.fn(),
   getEcashMnemonic: jest.fn(),
@@ -198,5 +202,40 @@ describe('restoreRollback', () => {
     )
     expect(deleteNostrIdentitySecret).toHaveBeenCalledTimes(1)
     expect(deleteNostrIdentitySecret).toHaveBeenCalledWith('npub1backup')
+  })
+
+  it('deletes restored bitcoin key and nostr account secrets absent from the snapshot', async () => {
+    mockGetState.mockReturnValue({
+      addAccount,
+      deleteAccounts
+    } as unknown as ReturnType<typeof useAccountsStore.getState>)
+
+    await rollbackPersistedState(
+      {
+        accounts: [account('old-account', 1)],
+        arkMnemonics: [],
+        ecashMnemonics: [],
+        keySecrets: [
+          { accountId: 'old-account', index: 0, iv: 'iv', secret: 'secret' }
+        ],
+        nostrAccountSecrets: [],
+        nostrIdentitySecrets: []
+      },
+      {
+        arkAccountIds: [],
+        ecashAccountIds: [],
+        nostrIdentityNpubs: [],
+        restoredAccounts: [
+          { id: 'old-account', keyIndexes: [0, 1] },
+          { id: 'new-account', keyIndexes: [0] }
+        ]
+      }
+    )
+
+    expect(deleteKeySecret).toHaveBeenCalledWith('old-account', 1)
+    expect(deleteKeySecret).toHaveBeenCalledWith('new-account', 0)
+    expect(deleteKeySecret).not.toHaveBeenCalledWith('old-account', 0)
+    expect(deleteNostrAccountSecret).toHaveBeenCalledWith('old-account')
+    expect(deleteNostrAccountSecret).toHaveBeenCalledWith('new-account')
   })
 })

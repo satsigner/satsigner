@@ -60,9 +60,13 @@ async function loadLndSecrets(pin?: string): Promise<LndSecretPayload | null> {
     return null
   }
   const key = pin ?? (await getPin())
-  const decrypted = await aesDecrypt(stored.secret, key, stored.iv)
-  const payload = LndSecretPayloadSchema.safeParse(JSON.parse(decrypted))
-  return payload.success ? payload.data : null
+  try {
+    const decrypted = await aesDecrypt(stored.secret, key, stored.iv)
+    const payload = LndSecretPayloadSchema.safeParse(JSON.parse(decrypted))
+    return payload.success ? payload.data : null
+  } catch {
+    return null
+  }
 }
 
 async function encryptAndStoreRpcCredentials(
@@ -89,9 +93,13 @@ async function loadRpcCredentials(
     return null
   }
   const key = pin ?? (await getPin())
-  const decrypted = await aesDecrypt(stored.secret, key, stored.iv)
-  const credentials = RpcCredentialsSchema.safeParse(JSON.parse(decrypted))
-  return credentials.success ? credentials.data : null
+  try {
+    const decrypted = await aesDecrypt(stored.secret, key, stored.iv)
+    const credentials = RpcCredentialsSchema.safeParse(JSON.parse(decrypted))
+    return credentials.success ? credentials.data : null
+  } catch {
+    return null
+  }
 }
 
 async function persistLndSecretsSafe(config: LNDConfig): Promise<void> {
@@ -143,23 +151,35 @@ async function migrateAndHydrateServiceSecrets(): Promise<void> {
     return
   }
 
+  const { useAuthStore } = await import('@/store/auth')
   const { useLightningStore } = await import('@/store/lightning')
   const { useBlockchainStore } = await import('@/store/blockchain')
+
+  const isSessionLocked = () => {
+    const { lockTriggered, requiresAuth, skipPin } = useAuthStore.getState()
+    return requiresAuth && lockTriggered && !skipPin
+  }
 
   const lightning = useLightningStore.getState()
   if (lightning.config) {
     const hasPlaintext =
       Boolean(lightning.config.macaroon) || Boolean(lightning.config.cert)
     if (hasPlaintext) {
-      await encryptAndStoreLndSecrets(lightning.config, pin)
+      await encryptAndStoreLndSecrets(lightning.config, pin).catch(
+        () => undefined
+      )
       // Re-set so persist middleware rewrites MMKV without secrets.
-      useLightningStore.setState({ config: lightning.config })
+      const currentConfig = useLightningStore.getState().config
+      if (!isSessionLocked() && currentConfig) {
+        useLightningStore.setState({ config: currentConfig })
+      }
     } else {
-      const loaded = await loadLndSecrets(pin)
-      if (loaded) {
+      const loaded = await loadLndSecrets(pin).catch(() => null)
+      const currentConfig = useLightningStore.getState().config
+      if (loaded && !isSessionLocked() && currentConfig) {
         useLightningStore.setState({
           config: {
-            ...lightning.config,
+            ...currentConfig,
             cert: loaded.cert,
             macaroon: loaded.macaroon
           }
@@ -168,25 +188,33 @@ async function migrateAndHydrateServiceSecrets(): Promise<void> {
     }
   }
 
-  const blockchain = useBlockchainStore.getState()
   for (const network of BLOCKCHAIN_NETWORKS) {
-    const { server } = blockchain.configs[network]
+    if (isSessionLocked()) {
+      return
+    }
+    const { server } = useBlockchainStore.getState().configs[network]
     const plaintext = server.rpcCredentials
     if (plaintext?.username || plaintext?.password) {
-      await encryptAndStoreRpcCredentials(network, plaintext, pin)
+      await encryptAndStoreRpcCredentials(network, plaintext, pin).catch(
+        () => undefined
+      )
       // Re-set so persist middleware rewrites MMKV without credentials.
-      blockchain.updateServer(network, {
-        ...server,
-        rpcCredentials: plaintext
-      })
+      const latestBlockchain = useBlockchainStore.getState()
+      if (!isSessionLocked()) {
+        latestBlockchain.updateServer(network, {
+          ...latestBlockchain.configs[network].server,
+          rpcCredentials: plaintext
+        })
+      }
       continue
     }
-    const loaded = await loadRpcCredentials(network, pin)
-    if (!loaded) {
+    const loaded = await loadRpcCredentials(network, pin).catch(() => null)
+    if (!loaded || isSessionLocked()) {
       continue
     }
-    blockchain.updateServer(network, {
-      ...server,
+    const latestBlockchain = useBlockchainStore.getState()
+    latestBlockchain.updateServer(network, {
+      ...latestBlockchain.configs[network].server,
       rpcCredentials: loaded
     })
   }

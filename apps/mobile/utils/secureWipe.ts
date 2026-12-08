@@ -45,7 +45,8 @@ import { teardownUnlockedSessionSafe } from '@/utils/sessionTeardown'
  * Nostr data kept in SQLite outside the account rows: event cache, dedupe,
  * and the ids of the wraps sent and the messages deleted.
  */
-function wipeNostrSqliteData(): void {
+function wipeNostrSqliteData(): boolean {
+  let allCleared = true
   for (const wipe of [
     clearAllCache,
     clearNostrProcessedEvents,
@@ -54,19 +55,22 @@ function wipeNostrSqliteData(): void {
     try {
       wipe()
     } catch {
-      /* best-effort: continue wiping remaining data */
+      allCleared = false
     }
   }
+  return allCleared
 }
 
 /**
  * Best-effort wipe of wallet secrets and local account state for duress PIN.
  * Clears SecureStore mnemonics/keys/nostr/LND/RPC, MMKV identity/LND config,
- * and in-memory stores.
+ * and in-memory stores. Throws if any secret, datadir, SQLite table, or
+ * duress PIN deletion failed so max-tries wipe stays locked for retry.
  */
 export async function secureWipeAllWalletData(): Promise<void> {
   const { accounts } = useAccountsStore.getState()
   const { identities } = useNostrIdentityStore.getState()
+  let hadWipeFailure = false
 
   stopNostrLifecycle()
   // Ark daemons must stop before their datadirs are deleted below.
@@ -76,24 +80,33 @@ export async function secureWipeAllWalletData(): Promise<void> {
   useNostrVideoStore.getState().releaseAllVideos()
   await nostrSyncService.stopAll().catch(() => undefined)
 
-  await Promise.all(
+  const keyResults = await Promise.allSettled(
     accounts.map((account) =>
-      deleteAllKeySecrets(account.id, account.keys.length).catch(
-        () => undefined
-      )
+      deleteAllKeySecrets(account.id, account.keys.length)
     )
   )
+  const failedAccountIds = new Set<string>()
+  for (const [index, result] of keyResults.entries()) {
+    if (result.status === 'rejected') {
+      hadWipeFailure = true
+      failedAccountIds.add(accounts[index].id)
+    }
+  }
 
-  await deleteAllNostrSecretsForWipe(
-    identities.map((identity) => identity.npub),
-    accounts.map((account) => account.id)
-  ).catch(() => undefined)
+  try {
+    await deleteAllNostrSecretsForWipe(
+      identities.map((identity) => identity.npub),
+      accounts.map((account) => account.id)
+    )
+  } catch {
+    hadWipeFailure = true
+  }
 
   for (const identity of identities) {
     try {
       deleteChatMessagesForIdentity(identity.npub)
     } catch {
-      /* best-effort: continue wiping remaining data */
+      hadWipeFailure = true
     }
   }
 
@@ -101,27 +114,70 @@ export async function secureWipeAllWalletData(): Promise<void> {
   await deleteAllRpcCredentialsSafe()
 
   const { accounts: ecashAccounts } = useEcashStore.getState()
-  await Promise.all(
-    ecashAccounts.map((account) =>
-      deleteEcashMnemonic(account.id).catch(() => undefined)
-    )
+  const ecashResults = await Promise.allSettled(
+    ecashAccounts.map((account) => deleteEcashMnemonic(account.id))
   )
+  const failedEcashAccountIds = new Set<string>()
+  for (const [index, result] of ecashResults.entries()) {
+    if (result.status === 'rejected') {
+      hadWipeFailure = true
+      failedEcashAccountIds.add(ecashAccounts[index].id)
+    }
+  }
 
   const { accounts: arkAccounts } = useArkStore.getState()
-  await Promise.all(
+  const arkResults = await Promise.allSettled(
     arkAccounts.map(async (account) => {
-      await deleteArkMnemonic(account.id).catch(() => undefined)
-      await deleteArkDatadir(account.id).catch(() => undefined)
+      await deleteArkMnemonic(account.id)
+      await deleteArkDatadir(account.id)
     })
   )
+  const failedArkAccountIds = new Set<string>()
+  for (const [index, result] of arkResults.entries()) {
+    if (result.status === 'rejected') {
+      hadWipeFailure = true
+      failedArkAccountIds.add(arkAccounts[index].id)
+    }
+  }
 
-  const { deleteAccounts, deleteTags } = useAccountsStore.getState()
-  await deleteAccounts()
+  const { deleteAccount, deleteAccounts, deleteTags } =
+    useAccountsStore.getState()
+  if (failedAccountIds.size === 0) {
+    await deleteAccounts()
+  } else {
+    for (const account of accounts) {
+      if (!failedAccountIds.has(account.id)) {
+        await deleteAccount(account.id)
+      }
+    }
+  }
   deleteTags()
   useWalletsStore.getState().deleteWallets()
-  useEcashStore.getState().clearAllData()
+  if (failedEcashAccountIds.size === 0) {
+    useEcashStore.getState().clearAllData()
+  } else {
+    useEcashStore.setState({
+      accounts: ecashAccounts.filter((account) =>
+        failedEcashAccountIds.has(account.id)
+      ),
+      activeAccountId: null,
+      counters: {},
+      mints: {},
+      proofs: {},
+      quotes: {},
+      transactions: {}
+    })
+  }
   useEcashAccountBuilderStore.getState().clearAccount()
-  useArkStore.getState().clearAllData()
+  if (failedArkAccountIds.size === 0) {
+    useArkStore.getState().clearAllData()
+  } else {
+    useArkStore.setState({
+      accounts: arkAccounts.filter((account) =>
+        failedArkAccountIds.has(account.id)
+      )
+    })
+  }
   useArkSwapsStore.getState().clearAllData()
   useArkExitClaimsStore.getState().clearAllData()
   useTransactionBuilderStore.getState().clearAllData()
@@ -129,7 +185,9 @@ export async function secureWipeAllWalletData(): Promise<void> {
   useNostrIdentityDraftStore.getState().clearDraft()
   useNostrStore.getState().clearAllNostrState()
   useNostrChatSettingsStore.getState().clearAll()
-  wipeNostrSqliteData()
+  if (!wipeNostrSqliteData()) {
+    hadWipeFailure = true
+  }
   useLightningStore.getState().clearConfig()
   clearNostrFollowCaches()
   try {
@@ -155,7 +213,15 @@ export async function secureWipeAllWalletData(): Promise<void> {
   clearPageHistory()
   await deleteItem(LAST_ROUTE_STORAGE_KEY).catch(() => undefined)
   setSkipPin(false)
-  await clearDuressPin().catch(() => undefined)
+  try {
+    await clearDuressPin()
+  } catch {
+    hadWipeFailure = true
+  }
+
+  if (hadWipeFailure) {
+    throw new Error('Incomplete secure wipe')
+  }
 }
 
 /**
