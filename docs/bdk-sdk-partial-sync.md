@@ -1,10 +1,10 @@
 # react-native-bdk-sdk: changes for quick address checks
 
-Status: proposed in
+Status: merged in
 [Psycarlo/react-native-bdk-sdk#24](https://github.com/Psycarlo/react-native-bdk-sdk/pull/24)
-(issue #23), not released yet.
+(issue #23) and released in 0.9.0. The app still pins 0.8.0.
 
-Until it ships, the app runs its own quick check
+Until the app moves to 0.9.0, it runs its own quick check
 (`apps/mobile/api/addressActivity.ts`, `apps/mobile/utils/quickCheck.ts`). It
 asks the server only about addresses whose history can change if none is
 reused: those holding a UTXO, those with an unconfirmed transaction, and the
@@ -69,13 +69,13 @@ methods, and the existing ones, should forward it.
 
 ## App side once the SDK ships
 
-App wiring is implemented in `feat/fast-partial-sync` with graceful runtime
-feature detection so it already runs cleanly against 0.8.0 and activates
-automatically once the new SDK release is installed:
+The app is already wired up behind runtime feature detection: it runs on
+0.8.0 as before and uses the new methods once the SDK is bumped:
 
-1. Bump `react-native-bdk-sdk` in `apps/mobile/package.json` once
-   [Psycarlo/react-native-bdk-sdk#24](https://github.com/Psycarlo/react-native-bdk-sdk/pull/24)
-   is merged and released.
+1. Bump `react-native-bdk-sdk` in `apps/mobile/package.json` to 0.9.0, then
+   replace the structural types and casts in `api/bdk.ts`
+   (`RawWalletWithPartialSync`, `createElectrumClient`, `createEsploraClient`)
+   with the SDK's own types.
 2. `api/bdk.ts` already passes `{ batchSize: BDK_ELECTRUM_BATCH_SIZE }` to
    `BdkElectrumClient` and `{ parallelRequests: BDK_ESPLORA_PARALLEL_REQUESTS }`
    to `BdkEsploraClient`.
