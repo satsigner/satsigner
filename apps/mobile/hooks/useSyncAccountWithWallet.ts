@@ -171,6 +171,49 @@ function persistSyncedStatusHashes(
   mergeAccountStatusHashCache(accountId, serverUrl, hashes)
 }
 
+type PartialSyncParams = {
+  account: Account
+  isScanFull: boolean
+  quickCheckDetectedChange: boolean
+  scanWallet: BdkWallet
+  server: Server
+  stopGap: number
+}
+
+/**
+ * When the quick check found the change and the SDK can sync chosen scripts,
+ * sync only the addresses that can change if none is reused (plus their
+ * UTXOs and unconfirmed txids) instead of every revealed address.
+ */
+function pickPartialSyncTarget({
+  account,
+  isScanFull,
+  quickCheckDetectedChange,
+  scanWallet,
+  server,
+  stopGap
+}: PartialSyncParams) {
+  if (isScanFull || !quickCheckDetectedChange || server.backend === 'rpc') {
+    return undefined
+  }
+  if (!supportsPartialScriptSync(scanWallet, server.backend)) {
+    return undefined
+  }
+  const target = getPartialSyncTarget(account, stopGap)
+  const isEmpty =
+    target.scripts.length === 0 &&
+    target.outpoints.length === 0 &&
+    target.txids.length === 0
+  return isEmpty ? undefined : target
+}
+
+function scanScopeOf(isScanFull: boolean, isPartial: boolean) {
+  if (isScanFull) {
+    return 'deep'
+  }
+  return isPartial ? 'quick' : 'full'
+}
+
 function shouldQuickCheck(
   latest: Account,
   server: Server,
@@ -321,24 +364,16 @@ async function syncWalletAccount({
     if (!isScanFull) {
       revealKnownAddresses(scanWallet, latest, config.stopGap)
     }
-    // When quick check triggered the sync (no address-reuse check requested)
-    // and react-native-bdk-sdk PR #24 is available, sync only the hot set
-    // (UTXO addresses/outpoints, unconfirmed txids, unused frontier up to
-    // stopGap) instead of re-checking every revealed address from index 0.
-    const partialTarget =
-      !isScanFull &&
-      quickCheckDetectedChange &&
-      server.backend !== 'rpc' &&
-      supportsPartialScriptSync(scanWallet, server.backend)
-        ? getPartialSyncTarget(latest, config.stopGap)
-        : undefined
-    const usePartial =
-      partialTarget !== undefined &&
-      (partialTarget.scripts.length > 0 ||
-        partialTarget.outpoints.length > 0 ||
-        partialTarget.txids.length > 0)
-    ranFullCheck = !usePartial
-    const scanScope = isScanFull ? 'deep' : usePartial ? 'quick' : 'full'
+    const partialTarget = pickPartialSyncTarget({
+      account: latest,
+      isScanFull,
+      quickCheckDetectedChange,
+      scanWallet,
+      server,
+      stopGap: config.stopGap
+    })
+    ranFullCheck = partialTarget === undefined
+    const scanScope = scanScopeOf(isScanFull, partialTarget !== undefined)
     const scanUnit = server.backend === 'rpc' ? 'blocks' : 'addresses'
     setSyncProgress(latest.id, {
       scope: scanScope,
@@ -365,7 +400,7 @@ async function syncWalletAccount({
             totalTasks,
             unit: scanUnit
           }),
-        partialTarget: usePartial ? partialTarget : undefined,
+        partialTarget,
         signal
       }
     )
