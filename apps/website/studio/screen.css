@@ -492,9 +492,16 @@ svg text {
 .tx-sankey {
   display: block;
   width: 100%;
-  height: 220px;
+  height: auto;
   margin: 0 0 var(--gap-md);
   font-family: "Geist", "Inter", sans-serif;
+}
+
+.sign-tx-sankey {
+  display: block;
+  width: 100%;
+  height: 220px;
+  margin: 0 0 var(--gap-md);
 }
 
 .layer-phone {

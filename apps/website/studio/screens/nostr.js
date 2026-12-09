@@ -594,7 +594,7 @@ const noZaps = [
   { id: 'z4', from: noContacts[3], to: noMe, sats: 500, at: noNow - 36e5 * 70, comment: '', note: 'n2', incoming: true }
 ]
 const noCalendar = [
-  { title: 'Bitcoin meetup', start: noNow + 864e5 * 3, end: noNow + 864e5 * 3 + 36e5 * 3, location: 'Lisbon' },
+  { title: 'Bitcoin meetup', start: noNow + 864e5 * 3, end: noNow + 864e5 * 3 + 36e5 * 3, location: 'Zurich' },
   { title: 'Payjoin workshop', start: noNow + 864e5 * 9, location: 'Online' },
   { title: 'Halving watch party', start: Date.UTC(2028, 3, 17, 18), location: 'Everywhere' },
   { title: 'Nostr hack day', start: noNow + 864e5 * 21, end: noNow + 864e5 * 22 }
