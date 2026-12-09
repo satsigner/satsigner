@@ -83,38 +83,64 @@ export function wifScriptLimits(compressed: boolean): WifScriptLimit[] {
   }))
 }
 
-export function decodeWif(wif: string, network: Network): WifDecodeResult {
+export function detectWif(
+  wif: string
+):
+  | { ok: true; privateKeyHex: string; compressed: boolean; isMainnet: boolean }
+  | { ok: false } {
   const trimmed = wif.trim()
   if (!trimmed) {
-    return { ok: false, reason: 'invalid' }
+    return { ok: false }
   }
 
   const payload = decodeWifPayload(trimmed)
   if (!payload) {
-    return { ok: false, reason: 'invalid' }
+    return { ok: false }
   }
 
   const compressed = payload.length === PRIVATE_KEY_BYTE_LENGTH + 2
   const uncompressed = payload.length === PRIVATE_KEY_BYTE_LENGTH + 1
   if (!compressed && !uncompressed) {
-    return { ok: false, reason: 'invalid' }
+    return { ok: false }
   }
   if (compressed && payload.at(-1) !== WIF_COMPRESSED_FLAG) {
-    return { ok: false, reason: 'invalid' }
+    return { ok: false }
   }
-  if (payload[0] !== wifVersion(network)) {
-    return { ok: false, reason: 'network' }
+
+  const [versionByte] = payload
+  if (
+    versionByte !== WIF_VERSION_MAINNET &&
+    versionByte !== WIF_VERSION_TESTNET
+  ) {
+    return { ok: false }
   }
 
   const privateKey = payload.subarray(1, 1 + PRIVATE_KEY_BYTE_LENGTH)
   if (!ecc.isPrivate(privateKey)) {
-    return { ok: false, reason: 'invalid' }
+    return { ok: false }
   }
 
   return {
     compressed,
+    isMainnet: versionByte === WIF_VERSION_MAINNET,
     ok: true,
     privateKeyHex: Buffer.from(privateKey).toString('hex')
+  }
+}
+
+export function decodeWif(wif: string, network: Network): WifDecodeResult {
+  const detected = detectWif(wif)
+  if (!detected.ok) {
+    return { ok: false, reason: 'invalid' }
+  }
+  const expectsMainnet = network === 'bitcoin'
+  if (detected.isMainnet !== expectsMainnet) {
+    return { ok: false, reason: 'network' }
+  }
+  return {
+    compressed: detected.compressed,
+    ok: true,
+    privateKeyHex: detected.privateKeyHex
   }
 }
 
