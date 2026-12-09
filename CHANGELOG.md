@@ -7,10 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.3.16] - 2026-12-08
+## [0.3.17] - 2026-12-09
 
 ### Added
 
+- **WIF & BIP38 private key sweep**: sweep WIF and BIP38-encrypted private keys
+  into an account, with QR detection and decryption support.
+- **Targeted partial BDK sync**: faster wallet sync via batched Electrum
+  requests and status-hash caching.
 - **Account passwords**: encrypt an entire Bitcoin account — keys, xpubs,
   descriptors, balances, transactions, addresses, and labels — with a
   password on top of the app PIN. Only the account name and a lock badge are
@@ -27,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Deleting a Bitcoin account left its wallet database file and payjoin
   sessions on the device.
+- Refuse deleting the active custom server.
+- Derive the account list network tab from `selectedNetwork`.
 - Harden PIN change, KDF recovery, duress, and unlock flows.
 - Harden backup restore, rollback, secure wipe, and secret utilities.
 - Fix key, descriptor, and seed export/input correctness bugs.
