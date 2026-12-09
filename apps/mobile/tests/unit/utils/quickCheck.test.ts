@@ -4,6 +4,7 @@ import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
 import {
   canQuickCheck,
+  getPartialSyncTarget,
   getQuickCheckAddresses,
   hasActivityChanged
 } from '@/utils/quickCheck'
@@ -106,6 +107,28 @@ describe('getQuickCheckAddresses', () => {
       'internal-1',
       'internal-2'
     ])
+  })
+})
+
+describe('getPartialSyncTarget', () => {
+  it('returns hot script positions, unspent outpoints, and unconfirmed txids', () => {
+    const target = getPartialSyncTarget(makeAccount(), STOP_GAP)
+
+    expect(target.scripts).toStrictEqual([
+      { index: 2, keychain: 'external' },
+      { index: 3, keychain: 'external' },
+      { index: 4, keychain: 'external' },
+      { index: 5, keychain: 'external' },
+      { index: 0, keychain: 'internal' },
+      { index: 1, keychain: 'internal' },
+      { index: 2, keychain: 'internal' },
+      { index: 3, keychain: 'internal' }
+    ])
+    expect(target.outpoints).toStrictEqual([
+      { txid: 'c', vout: 0 },
+      { txid: 'pending', vout: 0 }
+    ])
+    expect(target.txids).toStrictEqual(['pending'])
   })
 })
 
