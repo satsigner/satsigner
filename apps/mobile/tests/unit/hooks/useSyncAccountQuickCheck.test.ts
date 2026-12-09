@@ -3,7 +3,7 @@ import { BdkWallet, Network } from 'react-native-bdk-sdk'
 import { act, create } from 'react-test-renderer'
 
 import { readAddressActivity } from '@/api/addressActivity'
-import { syncWallet } from '@/api/bdk'
+import { supportsPartialScriptSync, syncWallet } from '@/api/bdk'
 import useSyncAccountWithWallet from '@/hooks/useSyncAccountWithWallet'
 import { useAccountsStore } from '@/store/accounts'
 import type { Account } from '@/types/models/Account'
@@ -17,6 +17,7 @@ jest.mock<typeof import('@/api/addressActivity')>(
 )
 
 jest.mock<typeof import('@/api/bdk')>('@/api/bdk', () => ({
+  supportsPartialScriptSync: jest.fn(() => false),
   syncWallet: jest.fn(() => Promise.resolve())
 }))
 
@@ -220,6 +221,36 @@ describe('useSyncAccountWithWallet quick check', () => {
     expect(result?.lastFullCheckAt?.getTime()).toBeGreaterThan(
       SYNCED_AT.getTime()
     )
+  })
+
+  it('uses targeted partial sync and preserves lastFullCheckAt when BDK SDK PR #24 is available', async () => {
+    const account = makeAccount()
+    useAccountsStore.setState({ accounts: [account] })
+    jest.mocked(supportsPartialScriptSync).mockReturnValueOnce(true)
+    jest
+      .mocked(readAddressActivity)
+      .mockResolvedValue([
+        { address: 'external-1', confirmedCount: 1, unconfirmedTxids: [] },
+        UNCHANGED[1]
+      ])
+    const hook = renderWalletSync()
+
+    const result = await hook.current?.syncAccountWithWallet(account, wallet)
+
+    expect(syncWallet).toHaveBeenCalledTimes(1)
+    const [firstCall] = jest.mocked(syncWallet).mock.calls
+    const syncOptions = firstCall.at(10)
+    expect(syncOptions?.partialTarget).toStrictEqual({
+      outpoints: [],
+      scripts: [
+        { index: 1, keychain: 'external' },
+        { index: 2, keychain: 'external' }
+      ],
+      txids: []
+    })
+    // Partial sync does not claim to have checked every historical address.
+    expect(result?.lastFullCheckAt).toStrictEqual(SYNCED_AT)
+    expect(result?.lastSyncedAt?.getTime()).toBeGreaterThan(SYNCED_AT.getTime())
   })
 
   it('syncs when the quick check cannot reach the server', async () => {

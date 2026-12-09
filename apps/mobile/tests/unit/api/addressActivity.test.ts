@@ -304,3 +304,83 @@ describe('esplora.getAddressTxCounts', () => {
     )
   })
 })
+
+describe('readAddressActivity Electrum status-hash caching', () => {
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  it('skips getAddressHistories when cached status hashes match', async () => {
+    const client = ElectrumClient.fromUrl(ELECTRUM.url, ELECTRUM.network)
+    const close = jest.spyOn(client, 'close').mockImplementation()
+    const getAddressStatusHashes = jest
+      .spyOn(client, 'getAddressStatusHashes')
+      .mockResolvedValue(['hash-a', null])
+    const getAddressHistories = jest
+      .spyOn(client, 'getAddressHistories')
+      .mockResolvedValue([])
+    jest.spyOn(ElectrumClient, 'initClientFromUrl').mockResolvedValue(client)
+    const onStatusHashes = jest.fn()
+
+    const activity = await readAddressActivity(ELECTRUM, ['a', 'b'], {
+      cachedStatusHashes: { a: 'hash-a', b: null },
+      onStatusHashes
+    })
+
+    expect(getAddressStatusHashes).toHaveBeenCalledWith(['a', 'b'])
+    expect(getAddressHistories).not.toHaveBeenCalled()
+    expect(activity).toStrictEqual([])
+    expect(onStatusHashes).toHaveBeenCalledWith({ a: 'hash-a', b: null })
+    expect(close).toHaveBeenCalledTimes(1)
+  })
+
+  it('fetches history only for addresses whose status hash changed and is non-null', async () => {
+    const client = ElectrumClient.fromUrl(ELECTRUM.url, ELECTRUM.network)
+    jest.spyOn(client, 'close').mockImplementation()
+    jest
+      .spyOn(client, 'getAddressStatusHashes')
+      .mockResolvedValue(['hash-a', 'hash-b-new', null])
+    const getAddressHistories = jest
+      .spyOn(client, 'getAddressHistories')
+      .mockResolvedValue([[{ height: 100, tx_hash: 'tx-1' }]])
+    jest.spyOn(ElectrumClient, 'initClientFromUrl').mockResolvedValue(client)
+    const onStatusHashes = jest.fn()
+
+    const activity = await readAddressActivity(ELECTRUM, ['a', 'b', 'c'], {
+      cachedStatusHashes: { a: 'hash-a', b: 'hash-b-old' },
+      onStatusHashes
+    })
+
+    expect(getAddressHistories).toHaveBeenCalledWith(['b'])
+    expect(activity).toStrictEqual([
+      { address: 'c', confirmedCount: 0, unconfirmedTxids: [] },
+      { address: 'b', confirmedCount: 1, unconfirmedTxids: [] }
+    ])
+    expect(onStatusHashes).toHaveBeenCalledWith({
+      a: 'hash-a',
+      b: 'hash-b-new',
+      c: null
+    })
+  })
+
+  it('falls back to getAddressHistories when scripthash subscribe fails', async () => {
+    const client = ElectrumClient.fromUrl(ELECTRUM.url, ELECTRUM.network)
+    jest.spyOn(client, 'close').mockImplementation()
+    jest
+      .spyOn(client, 'getAddressStatusHashes')
+      .mockRejectedValue(new Error('unsupported'))
+    const getAddressHistories = jest
+      .spyOn(client, 'getAddressHistories')
+      .mockResolvedValue([[{ height: 0, tx_hash: 'mempool-tx' }]])
+    jest.spyOn(ElectrumClient, 'initClientFromUrl').mockResolvedValue(client)
+
+    const activity = await readAddressActivity(ELECTRUM, ['a'], {
+      cachedStatusHashes: { a: 'hash-a' }
+    })
+
+    expect(getAddressHistories).toHaveBeenCalledWith(['a'])
+    expect(activity).toStrictEqual([
+      { address: 'a', confirmedCount: 0, unconfirmedTxids: ['mempool-tx'] }
+    ])
+  })
+})

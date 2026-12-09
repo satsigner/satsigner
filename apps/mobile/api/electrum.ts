@@ -362,6 +362,39 @@ class BaseElectrumClient {
     })
   }
 
+  /**
+   * Subscribe to many addresses in one batch request and return each address's
+   * 32-byte Electrum status hash (or null if unused), in the order given.
+   * Comparing status hashes lets quick checks skip downloading full histories
+   * for addresses whose history has not changed (same mechanism as Sparrow).
+   */
+  async getAddressStatusHashes(
+    addresses: readonly string[]
+  ): Promise<(string | null)[]> {
+    if (addresses.length === 0) {
+      return []
+    }
+    const scriptHashes = addresses.map((address) =>
+      this.addressToScriptHash(address)
+    )
+    const responses = ElectrumBatchResponseSchema.parse(
+      await this.client.requestBatch(
+        'blockchain.scripthash.subscribe',
+        scriptHashes
+      )
+    )
+    const statusByScriptHash = new Map(
+      responses.map((response) => [response.param, response])
+    )
+    return scriptHashes.map((scriptHash) => {
+      const response = statusByScriptHash.get(scriptHash)
+      if (!response || response.error !== undefined) {
+        throw new Error('Electrum server did not return an address status hash')
+      }
+      return z.string().nullable().parse(response.result)
+    })
+  }
+
   async getAddressUnconfirmed(address: string) {
     const scriptHash = this.addressToScriptHash(address)
     const data = await this.client.blockchainScripthash_getMempool(scriptHash)

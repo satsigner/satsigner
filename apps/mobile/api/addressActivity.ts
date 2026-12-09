@@ -5,12 +5,22 @@ import {
   QUICK_CHECK_ELECTRUM_BATCH_SIZE,
   QUICK_CHECK_ESPLORA_PARALLEL_REQUESTS
 } from '@/constants/sync'
+import type { StatusHashMap } from '@/storage/electrumStatusCache'
 import type { Server } from '@/types/settings/blockchain'
 import { chunk } from '@/utils/array'
 import type { AddressActivity } from '@/utils/quickCheck'
 
 type ReadOptions = {
+  /**
+   * Optional cached Electrum status hashes (`address -> statusHash | null`).
+   * When provided on Electrum, `readAddressActivity` checks
+   * `blockchain.scripthash.subscribe` first and skips `get_history` for any
+   * address whose status hash still matches the cache.
+   */
+  cachedStatusHashes?: StatusHashMap
   onProgress?: (done: number, total: number) => void
+  /** Called with freshly observed Electrum status hashes for caching. */
+  onStatusHashes?: (hashes: StatusHashMap) => void
   signal?: AbortSignal
 }
 
@@ -86,32 +96,85 @@ function connectElectrum(
 async function readElectrumActivity(
   server: Server,
   addresses: readonly string[],
-  { onProgress, signal }: ReadOptions
+  { cachedStatusHashes, onProgress, onStatusHashes, signal }: ReadOptions
 ): Promise<AddressActivity[]> {
   const client = await connectElectrum(server, signal)
   try {
     const activity: AddressActivity[] = []
+    const observedHashes: StatusHashMap = {}
+    let processed = 0
+
     for (const batch of chunk(
       [...addresses],
       QUICK_CHECK_ELECTRUM_BATCH_SIZE
     )) {
       throwIfAborted(signal)
-      // oxlint-disable-next-line no-await-in-loop -- one batch at a time on one socket
-      const histories = await raceAbort(
-        client.getAddressHistories(batch),
-        signal,
-        () => client.close()
-      )
-      for (const [index, history] of histories.entries()) {
-        activity.push({
-          address: batch[index],
-          confirmedCount: history.filter((entry) => entry.height > 0).length,
-          unconfirmedTxids: history
-            .filter((entry) => entry.height <= 0)
-            .map((entry) => entry.tx_hash)
-        })
+
+      // When a status-hash cache is supplied (and the server supports
+      // scripthash.subscribe), check the 32-byte status hashes first so
+      // unchanged addresses never need get_history downloaded.
+      let addressesToFetch: string[] = batch
+      if (cachedStatusHashes) {
+        try {
+          // oxlint-disable-next-line no-await-in-loop -- one batch at a time on one socket
+          const statusHashes = await raceAbort(
+            client.getAddressStatusHashes(batch),
+            signal,
+            () => client.close()
+          )
+          const changed: string[] = []
+          for (const [index, statusHash] of statusHashes.entries()) {
+            const address = batch[index]
+            observedHashes[address] = statusHash
+            const hasCached = Object.hasOwn(cachedStatusHashes, address)
+            if (hasCached && cachedStatusHashes[address] === statusHash) {
+              continue
+            }
+            if (statusHash === null) {
+              activity.push({
+                address,
+                confirmedCount: 0,
+                unconfirmedTxids: []
+              })
+              continue
+            }
+            changed.push(address)
+          }
+          addressesToFetch = changed
+        } catch (error) {
+          if (signal?.aborted) {
+            throw error
+          }
+          // Server rejected batch subscribe: fall back to get_history for batch.
+          addressesToFetch = batch
+        }
       }
-      onProgress?.(activity.length, addresses.length)
+
+      if (addressesToFetch.length > 0) {
+        throwIfAborted(signal)
+        // oxlint-disable-next-line no-await-in-loop -- one batch at a time on one socket
+        const histories = await raceAbort(
+          client.getAddressHistories(addressesToFetch),
+          signal,
+          () => client.close()
+        )
+        for (const [index, history] of histories.entries()) {
+          activity.push({
+            address: addressesToFetch[index],
+            confirmedCount: history.filter((entry) => entry.height > 0).length,
+            unconfirmedTxids: history
+              .filter((entry) => entry.height <= 0)
+              .map((entry) => entry.tx_hash)
+          })
+        }
+      }
+
+      processed += batch.length
+      onProgress?.(processed, addresses.length)
+    }
+
+    if (Object.keys(observedHashes).length > 0) {
+      onStatusHashes?.(observedHashes)
     }
     return activity
   } finally {

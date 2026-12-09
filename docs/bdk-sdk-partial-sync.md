@@ -69,12 +69,19 @@ methods, and the existing ones, should forward it.
 
 ## App side once the SDK ships
 
-1. Bump `react-native-bdk-sdk` in `apps/mobile/package.json`.
-2. Create `BdkElectrumClient` with `{ batchSize }` and `BdkEsploraClient` with
-   `{ parallelRequests }` in `scanWithServer` (`api/bdk.ts`). This speeds up
-   every sync, full checks included.
-3. When the quick check finds changes, call `syncScriptsWith*` with the same
-   addresses (as keychain positions), the outpoints of unspent UTXOs and the
-   txids of unconfirmed transactions, instead of `syncWith*`. Report
-   `scope: 'quick'`.
-4. Keep `syncWith*` and `scope: 'full'` for full checks.
+App wiring is implemented in `feat/fast-partial-sync` with graceful runtime
+feature detection so it already runs cleanly against 0.8.0 and activates
+automatically once the new SDK release is installed:
+
+1. Bump `react-native-bdk-sdk` in `apps/mobile/package.json` once
+   [Psycarlo/react-native-bdk-sdk#24](https://github.com/Psycarlo/react-native-bdk-sdk/pull/24)
+   is merged and released.
+2. `api/bdk.ts` already passes `{ batchSize: BDK_ELECTRUM_BATCH_SIZE }` to
+   `BdkElectrumClient` and `{ parallelRequests: BDK_ESPLORA_PARALLEL_REQUESTS }`
+   to `BdkEsploraClient`.
+3. `hooks/useSyncAccountWithWallet.ts` already builds `getPartialSyncTarget`
+   (hot scripts, unspent outpoints, unconfirmed txids) and routes quick-check
+   changes to `syncScriptsWithElectrum` / `syncScriptsWithEsplora` with
+   `scope: 'quick'`, preserving `lastFullCheckAt`.
+4. `syncWith*` and `scope: 'full'` remain in place for "Check all addresses"
+   and fallback on SDK 0.8.0.
