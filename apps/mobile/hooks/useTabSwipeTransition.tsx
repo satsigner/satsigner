@@ -7,17 +7,28 @@ import { tabSegmentIndex } from '@/utils/tabBarIndicator'
 import { getTabSlideDirection } from '@/utils/tabSwipe'
 import type { SlideDirection } from '@/utils/tabSwipe'
 
+type TabSlidePayload = {
+  direction: SlideDirection
+  handOffTranslationX: number | null
+}
+
 type TabTransitionState = {
   consumeLanding: () => boolean
-  consumeSlideDirection: (segment: TabSegment) => SlideDirection
+  consumeSlide: (segment: TabSegment) => TabSlidePayload
+  recordSwipeHandOff: (translationX: number) => void
 }
 
 const TabTransitionContext = createContext<TabTransitionState | null>(null)
 
 function createTabTransitionState(): TabTransitionState {
-  const state = {
+  const state: {
+    activeIndex: number
+    hasLanded: boolean
+    pendingHandOffX: number | null
+  } = {
     activeIndex: tabSegmentIndex(DEFAULT_TAB_SEGMENT),
-    hasLanded: false
+    hasLanded: false,
+    pendingHandOffX: null
   }
   return {
     consumeLanding: () => {
@@ -27,11 +38,16 @@ function createTabTransitionState(): TabTransitionState {
       state.hasLanded = true
       return true
     },
-    consumeSlideDirection: (segment) => {
+    consumeSlide: (segment) => {
       const nextIndex = tabSegmentIndex(segment)
       const direction = getTabSlideDirection(state.activeIndex, nextIndex)
+      const handOffTranslationX = state.pendingHandOffX
       state.activeIndex = nextIndex
-      return direction
+      state.pendingHandOffX = null
+      return { direction, handOffTranslationX }
+    },
+    recordSwipeHandOff: (translationX) => {
+      state.pendingHandOffX = translationX
     }
   }
 }

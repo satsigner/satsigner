@@ -1,9 +1,11 @@
 import {
   applyEdgeRubberBand,
+  computeIncomingSlideStart,
   EDGE_RESISTANCE,
   getAdjacentTabSegment,
   getTabSlideDirection,
-  shouldCommitTabSwipe
+  shouldCommitTabSwipe,
+  tabSwipeIndicatorProgress
 } from '@/utils/tabSwipe'
 
 describe('tabSwipe', () => {
@@ -57,6 +59,33 @@ describe('tabSwipe', () => {
       )
       expect(applyEdgeRubberBand(-100, false, true)).toBe(-100)
       expect(applyEdgeRubberBand(100, true, false)).toBe(100)
+    })
+  })
+
+  describe('tabSwipeIndicatorProgress', () => {
+    it('moves the indicator continuously with drag progress', () => {
+      expect(tabSwipeIndicatorProgress(1, -200, 400)).toBe(1.5)
+      expect(tabSwipeIndicatorProgress(1, 200, 400)).toBe(0.5)
+      expect(tabSwipeIndicatorProgress(1, 0, 400)).toBe(1)
+    })
+
+    it('clamps to valid tab bounds', () => {
+      expect(tabSwipeIndicatorProgress(0, 200, 400)).toBe(0)
+      expect(tabSwipeIndicatorProgress(2, -200, 400)).toBe(2)
+    })
+  })
+
+  describe('computeIncomingSlideStart', () => {
+    it('falls back to ratio offset for tab bar taps', () => {
+      expect(computeIncomingSlideStart(1, null, 400, 0.16)).toBe(64)
+      expect(computeIncomingSlideStart(-1, null, 400, 0.16)).toBe(-64)
+      expect(computeIncomingSlideStart(0, null, 400, 0.16)).toBe(0)
+    })
+
+    it('continues from the remaining distance after a swipe hand-off', () => {
+      expect(computeIncomingSlideStart(1, -120, 400, 0.16)).toBe(280)
+      expect(computeIncomingSlideStart(-1, 120, 400, 0.16)).toBe(-280)
+      expect(computeIncomingSlideStart(1, -500, 400, 0.16)).toBe(0)
     })
   })
 })

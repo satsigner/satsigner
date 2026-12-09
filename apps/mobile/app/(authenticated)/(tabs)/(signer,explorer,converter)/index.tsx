@@ -1,12 +1,13 @@
 import { useFocusEffect, useRouter } from 'expo-router'
 import type { Href } from 'expo-router'
-import { useCallback, useState } from 'react'
+import { useCallback, useContext, useState } from 'react'
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
   Easing,
   useAnimatedStyle,
   useSharedValue,
+  withSpring,
   withTiming
 } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
@@ -25,6 +26,8 @@ import {
 } from '@/hooks/useExplorerDashboardData'
 import { RevealContext } from '@/hooks/useReveal'
 import { useSignerDashboardData } from '@/hooks/useSignerDashboardData'
+import { TabBarIndicatorContext } from '@/hooks/useTabBarButtonAnimation'
+import { TAB_INDICATOR_SPRING } from '@/hooks/useTabBarIndicator'
 import { useTabSegment } from '@/hooks/useTabSegment'
 import { useTabTransition } from '@/hooks/useTabSwipeTransition'
 import SSHStack from '@/layouts/SSHStack'
@@ -43,8 +46,10 @@ import {
 } from '@/utils/tabSegment'
 import {
   applyEdgeRubberBand,
+  computeIncomingSlideStart,
   getAdjacentTabSegment,
-  shouldCommitTabSwipe
+  shouldCommitTabSwipe,
+  tabSwipeIndicatorProgress
 } from '@/utils/tabSwipe'
 
 // Buttons and dashboards hang from the same line under the title.
@@ -56,7 +61,7 @@ const BUTTON_ICON_OPACITY_SOON = 0.18
 const BUTTON_ICON_GAP = 10
 const BUTTON_ICON_MARGIN_OFFSET = -8
 
-const SLIDE_ENTRY_OFFSET_RATIO = 0.18
+const SLIDE_ENTRY_OFFSET_RATIO = 0.16
 const SLIDE_DURATION_MS = 220
 const SWIPE_SNAP_BACK_MS = 180
 const SWIPE_ACTIVE_OFFSET_X = 20
@@ -120,6 +125,7 @@ export default function Home() {
   const router = useRouter()
   const { width: screenWidth } = useWindowDimensions()
   const tabTransition = useTabTransition()
+  const indicatorIndex = useContext(TabBarIndicatorContext)
   const pages = navMenuGroups.find((group) => group.title === tab)?.items
 
   const [useRevealOnThisTab] = useState(() =>
@@ -127,7 +133,6 @@ export default function Home() {
   )
   const revealTrigger = useSharedValue(0)
   const slideX = useSharedValue(0)
-  const slideOpacity = useSharedValue(1)
 
   useFocusEffect(
     useCallback(() => {
@@ -135,32 +140,30 @@ export default function Home() {
         revealTrigger.set(revealTrigger.get() + 1)
         return
       }
-      const direction = tabTransition.consumeSlideDirection(tabSegment)
+      const { direction, handOffTranslationX } =
+        tabTransition.consumeSlide(tabSegment)
       if (useRevealOnThisTab && revealTrigger.get() === 0 && direction === 0) {
         revealTrigger.set(1)
         return
       }
       if (direction !== 0) {
-        const entryOffset = Math.round(screenWidth * SLIDE_ENTRY_OFFSET_RATIO)
-        slideX.set(direction * entryOffset)
-        slideOpacity.set(0.65)
+        const startOffset = computeIncomingSlideStart(
+          direction,
+          handOffTranslationX,
+          screenWidth,
+          SLIDE_ENTRY_OFFSET_RATIO
+        )
+        slideX.set(startOffset)
         slideX.set(
           withTiming(0, {
             duration: SLIDE_DURATION_MS,
             easing: Easing.out(Easing.cubic)
           })
         )
-        slideOpacity.set(
-          withTiming(1, {
-            duration: SLIDE_DURATION_MS,
-            easing: Easing.out(Easing.quad)
-          })
-        )
       }
     }, [
       revealTrigger,
       screenWidth,
-      slideOpacity,
       slideX,
       tabSegment,
       tabTransition,
@@ -168,7 +171,8 @@ export default function Home() {
     ])
   )
 
-  function navigateToTab(target: TabSegment) {
+  function commitSwipeToTab(target: TabSegment, translationX: number) {
+    tabTransition?.recordSwipeHandOff(translationX)
     router.navigate(`/(authenticated)/(tabs)/${target}`)
   }
 
@@ -181,9 +185,17 @@ export default function Home() {
     .failOffsetY([-SWIPE_FAIL_OFFSET_Y, SWIPE_FAIL_OFFSET_Y])
     .onUpdate((event) => {
       'worklet'
-      slideX.set(
-        applyEdgeRubberBand(event.translationX, hasPrevTab, hasNextTab)
+      const clampedX = applyEdgeRubberBand(
+        event.translationX,
+        hasPrevTab,
+        hasNextTab
       )
+      slideX.set(clampedX)
+      if (indicatorIndex) {
+        indicatorIndex.set(
+          tabSwipeIndicatorProgress(currentIndex, clampedX, screenWidth)
+        )
+      }
     })
     .onEnd((event, success) => {
       'worklet'
@@ -193,8 +205,9 @@ export default function Home() {
         target &&
         shouldCommitTabSwipe(event.translationX, event.velocityX, screenWidth)
       ) {
+        const handOffX = event.translationX
         slideX.set(0)
-        scheduleOnRN(navigateToTab, target)
+        scheduleOnRN(commitSwipeToTab, target, handOffX)
         return
       }
       slideX.set(
@@ -203,10 +216,12 @@ export default function Home() {
           easing: Easing.out(Easing.cubic)
         })
       )
+      if (indicatorIndex) {
+        indicatorIndex.set(withSpring(currentIndex, TAB_INDICATOR_SPRING))
+      }
     })
 
   const slideAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: slideOpacity.get(),
     transform: [{ translateX: slideX.get() }]
   }))
 
