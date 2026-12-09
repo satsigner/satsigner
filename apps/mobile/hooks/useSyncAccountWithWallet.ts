@@ -152,6 +152,25 @@ async function quickCheckAccount({
   }
 }
 
+/**
+ * Keeps the hashes the quick check saw now that BDK caught up to them, so the
+ * next quick check can skip get_history. A sync that saw none (a check of
+ * every address) drops the cache: its hashes predate the history it just
+ * stored, and a history that reverts to one of them (an evicted or replaced
+ * payment) would go unnoticed.
+ */
+function persistSyncedStatusHashes(
+  accountId: string,
+  serverUrl: string,
+  hashes: StatusHashMap
+) {
+  if (Object.keys(hashes).length === 0) {
+    clearAccountStatusHashCache(accountId)
+    return
+  }
+  mergeAccountStatusHashCache(accountId, serverUrl, hashes)
+}
+
 function shouldQuickCheck(
   latest: Account,
   server: Server,
@@ -212,10 +231,6 @@ async function syncWalletAccount({
     : await walletForServerChain(latest, wallet, server, signal)
   // A wallet replaced for another chain starts empty: find all its history.
   const isOnOtherChain = scanWallet !== wallet
-
-  if (isOnOtherChain) {
-    clearAccountStatusHashCache(latest.id)
-  }
 
   let quickCheckDetectedChange = false
   let pendingStatusHashes: StatusHashMap = {}
@@ -453,14 +468,7 @@ async function syncWalletAccount({
     return null
   }
 
-  // Persist Electrum status hashes observed during quick check now that BDK
-  // has caught up to them, so the next quick check can skip get_history.
-  if (
-    server.backend === 'electrum' &&
-    Object.keys(pendingStatusHashes).length > 0
-  ) {
-    mergeAccountStatusHashCache(latest.id, server.url, pendingStatusHashes)
-  }
+  persistSyncedStatusHashes(latest.id, server.url, pendingStatusHashes)
 
   // After a successful Electrum/Esplora sync, clear rpcLastBlockHash
   // so returning to RPC can still use listsinceblock from a fresh tip.

@@ -8,7 +8,8 @@ import * as bdkWalletMappers from '@/api/bdkWalletMappers'
 import useSyncAccountWithWallet from '@/hooks/useSyncAccountWithWallet'
 import {
   clearAccountStatusHashCache,
-  getAccountStatusHashCache
+  getAccountStatusHashCache,
+  mergeAccountStatusHashCache
 } from '@/storage/electrumStatusCache'
 import { useAccountsStore } from '@/store/accounts'
 import type { Account } from '@/types/models/Account'
@@ -423,6 +424,37 @@ describe('useSyncAccountWithWallet status hash cache', () => {
 
     await expect(sync).resolves.toBeNull()
     await waitForAccountSyncWork('acc', 1000)
+    expect(getAccountStatusHashCache('acc', SERVER_URL)).toStrictEqual({})
+  })
+
+  it('keeps the hashes the quick check saw once the sync catches up', async () => {
+    const account = makeAccount()
+    useAccountsStore.setState({ accounts: [account] })
+    jest
+      .mocked(readAddressActivity)
+      .mockImplementation((_server, _addresses, options) => {
+        options?.onStatusHashes?.({ 'external-1': 'hash-1' })
+        return Promise.resolve(FOUND_PAYMENT)
+      })
+    const hook = renderWalletSync()
+
+    await hook.current?.syncAccountWithWallet(account, wallet)
+
+    expect(syncWallet).toHaveBeenCalledTimes(1)
+    expect(getAccountStatusHashCache('acc', SERVER_URL)).toStrictEqual({
+      'external-1': 'hash-1'
+    })
+  })
+
+  it('drops cached hashes after a check of every address', async () => {
+    const account = makeAccount()
+    useAccountsStore.setState({ accounts: [account] })
+    mergeAccountStatusHashCache('acc', SERVER_URL, { 'external-1': null })
+    const hook = renderWalletSync()
+
+    await hook.current?.checkAllAccountAddresses(account, wallet)
+
+    expect(syncWallet).toHaveBeenCalledTimes(1)
     expect(getAccountStatusHashCache('acc', SERVER_URL)).toStrictEqual({})
   })
 })
