@@ -93,6 +93,108 @@ function connectElectrum(
   return raceAbort(connecting, signal, () => closeWhenConnected(connecting))
 }
 
+async function readHistoryActivity(
+  client: ElectrumClient,
+  addresses: readonly string[],
+  signal: AbortSignal | undefined
+): Promise<AddressActivity[]> {
+  if (addresses.length === 0) {
+    return []
+  }
+  throwIfAborted(signal)
+  const histories = await raceAbort(
+    client.getAddressHistories(addresses),
+    signal,
+    () => client.close()
+  )
+  return histories.map((history, index) => ({
+    address: addresses[index],
+    confirmedCount: history.filter((entry) => entry.height > 0).length,
+    unconfirmedTxids: history
+      .filter((entry) => entry.height <= 0)
+      .map((entry) => entry.tx_hash)
+  }))
+}
+
+/** Null when the server rejects the batch subscribe: read histories instead. */
+async function readStatusHashes(
+  client: ElectrumClient,
+  addresses: readonly string[],
+  signal: AbortSignal | undefined
+) {
+  try {
+    return await raceAbort(
+      client.getAddressStatusHashes(addresses),
+      signal,
+      () => client.close()
+    )
+  } catch (error) {
+    if (signal?.aborted) {
+      throw error
+    }
+    return null
+  }
+}
+
+/**
+ * Which addresses need their history read: an unchanged status hash means an
+ * unchanged history, and a null one means no history at all.
+ */
+function compareStatusHashes(
+  addresses: readonly string[],
+  statusHashes: readonly (string | null)[],
+  cachedStatusHashes: StatusHashMap
+) {
+  const entries = addresses.map((address, index) => ({
+    address,
+    isCached:
+      Object.hasOwn(cachedStatusHashes, address) &&
+      cachedStatusHashes[address] === statusHashes[index],
+    statusHash: statusHashes[index]
+  }))
+  const changed = entries.filter(({ isCached }) => !isCached)
+  return {
+    addressesToFetch: changed
+      .filter(({ statusHash }) => statusHash !== null)
+      .map(({ address }) => address),
+    observedHashes: Object.fromEntries(
+      entries.map(({ address, statusHash }) => [address, statusHash])
+    ),
+    unusedActivity: changed
+      .filter(({ statusHash }) => statusHash === null)
+      .map(({ address }) => ({
+        address,
+        confirmedCount: 0,
+        unconfirmedTxids: []
+      }))
+  }
+}
+
+/**
+ * With a status hash cache, asks for the 32-byte status hashes first so the
+ * histories of unchanged addresses are never downloaded.
+ */
+async function readElectrumBatch(
+  client: ElectrumClient,
+  batch: readonly string[],
+  cachedStatusHashes: StatusHashMap | undefined,
+  signal: AbortSignal | undefined
+) {
+  const statusHashes = cachedStatusHashes
+    ? await readStatusHashes(client, batch, signal)
+    : null
+  if (!cachedStatusHashes || !statusHashes) {
+    return {
+      activity: await readHistoryActivity(client, batch, signal),
+      observedHashes: {}
+    }
+  }
+  const { addressesToFetch, observedHashes, unusedActivity } =
+    compareStatusHashes(batch, statusHashes, cachedStatusHashes)
+  const fetched = await readHistoryActivity(client, addressesToFetch, signal)
+  return { activity: [...unusedActivity, ...fetched], observedHashes }
+}
+
 async function readElectrumActivity(
   server: Server,
   addresses: readonly string[],
@@ -102,77 +204,26 @@ async function readElectrumActivity(
   try {
     const activity: AddressActivity[] = []
     const observedHashes: StatusHashMap = {}
-    let processed = 0
-
-    for (const batch of chunk(
-      [...addresses],
-      QUICK_CHECK_ELECTRUM_BATCH_SIZE
-    )) {
+    const batches = chunk([...addresses], QUICK_CHECK_ELECTRUM_BATCH_SIZE)
+    for (const [index, batch] of batches.entries()) {
       throwIfAborted(signal)
-
-      // When a status-hash cache is supplied (and the server supports
-      // scripthash.subscribe), check the 32-byte status hashes first so
-      // unchanged addresses never need get_history downloaded.
-      let addressesToFetch: string[] = batch
-      if (cachedStatusHashes) {
-        try {
-          // oxlint-disable-next-line no-await-in-loop -- one batch at a time on one socket
-          const statusHashes = await raceAbort(
-            client.getAddressStatusHashes(batch),
-            signal,
-            () => client.close()
-          )
-          const changed: string[] = []
-          for (const [index, statusHash] of statusHashes.entries()) {
-            const address = batch[index]
-            observedHashes[address] = statusHash
-            const hasCached = Object.hasOwn(cachedStatusHashes, address)
-            if (hasCached && cachedStatusHashes[address] === statusHash) {
-              continue
-            }
-            if (statusHash === null) {
-              activity.push({
-                address,
-                confirmedCount: 0,
-                unconfirmedTxids: []
-              })
-              continue
-            }
-            changed.push(address)
-          }
-          addressesToFetch = changed
-        } catch (error) {
-          if (signal?.aborted) {
-            throw error
-          }
-          // Server rejected batch subscribe: fall back to get_history for batch.
-          addressesToFetch = batch
-        }
-      }
-
-      if (addressesToFetch.length > 0) {
-        throwIfAborted(signal)
-        // oxlint-disable-next-line no-await-in-loop -- one batch at a time on one socket
-        const histories = await raceAbort(
-          client.getAddressHistories(addressesToFetch),
-          signal,
-          () => client.close()
-        )
-        for (const [index, history] of histories.entries()) {
-          activity.push({
-            address: addressesToFetch[index],
-            confirmedCount: history.filter((entry) => entry.height > 0).length,
-            unconfirmedTxids: history
-              .filter((entry) => entry.height <= 0)
-              .map((entry) => entry.tx_hash)
-          })
-        }
-      }
-
-      processed += batch.length
-      onProgress?.(processed, addresses.length)
+      // oxlint-disable-next-line no-await-in-loop -- one batch at a time on one socket
+      const result = await readElectrumBatch(
+        client,
+        batch,
+        cachedStatusHashes,
+        signal
+      )
+      activity.push(...result.activity)
+      Object.assign(observedHashes, result.observedHashes)
+      onProgress?.(
+        Math.min(
+          (index + 1) * QUICK_CHECK_ELECTRUM_BATCH_SIZE,
+          addresses.length
+        ),
+        addresses.length
+      )
     }
-
     if (Object.keys(observedHashes).length > 0) {
       onStatusHashes?.(observedHashes)
     }

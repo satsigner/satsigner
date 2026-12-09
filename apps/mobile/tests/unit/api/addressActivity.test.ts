@@ -207,6 +207,34 @@ describe('readAddressActivity cancelling an Electrum request', () => {
     // The closed socket rejects the request; that late rejection is handled.
     pending.reject(new Error('close connect'))
   })
+
+  it('rejects without reading histories when cancelled mid status hash request', async () => {
+    const client = ElectrumClient.fromUrl(ELECTRUM.url, ELECTRUM.network)
+    const pending =
+      Promise.withResolvers<
+        Awaited<ReturnType<ElectrumClient['getAddressStatusHashes']>>
+      >()
+    const requested = Promise.withResolvers<undefined>()
+    jest.spyOn(client, 'close').mockImplementation()
+    jest.spyOn(client, 'getAddressStatusHashes').mockImplementation(() => {
+      requested.resolve(undefined)
+      return pending.promise
+    })
+    const getAddressHistories = jest.spyOn(client, 'getAddressHistories')
+    jest.spyOn(ElectrumClient, 'initClientFromUrl').mockResolvedValue(client)
+    const controller = new AbortController()
+
+    const read = readAddressActivity(ELECTRUM, ['a'], {
+      cachedStatusHashes: {},
+      signal: controller.signal
+    })
+    await requested.promise
+    controller.abort()
+
+    await expect(read).rejects.toThrow('cancelled')
+    expect(getAddressHistories).not.toHaveBeenCalled()
+    pending.reject(new Error('close connect'))
+  })
 })
 
 const ADDRESS_A = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'
