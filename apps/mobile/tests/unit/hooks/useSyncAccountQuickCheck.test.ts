@@ -4,16 +4,30 @@ import { act, create } from 'react-test-renderer'
 
 import { readAddressActivity } from '@/api/addressActivity'
 import { supportsPartialScriptSync, syncWallet } from '@/api/bdk'
+import * as bdkWalletMappers from '@/api/bdkWalletMappers'
 import useSyncAccountWithWallet from '@/hooks/useSyncAccountWithWallet'
+import {
+  clearAccountStatusHashCache,
+  getAccountStatusHashCache
+} from '@/storage/electrumStatusCache'
 import { useAccountsStore } from '@/store/accounts'
 import type { Account } from '@/types/models/Account'
 import type { Address } from '@/types/models/Address'
-import { cancelAllAccountSyncs } from '@/utils/accountSyncRuns'
+import {
+  cancelAllAccountSyncs,
+  waitForAccountSyncWork
+} from '@/utils/accountSyncRuns'
 import { walletForServerChain } from '@/utils/accountWallets'
+import { resolveHistoricalPrices } from '@/utils/resolveHistoricalPrices'
 
 jest.mock<typeof import('@/api/addressActivity')>(
   '@/api/addressActivity',
   () => ({ readAddressActivity: jest.fn() })
+)
+
+jest.mock<typeof import('@/utils/resolveHistoricalPrices')>(
+  '@/utils/resolveHistoricalPrices',
+  () => ({ resolveHistoricalPrices: jest.fn(() => Promise.resolve({})) })
 )
 
 jest.mock<typeof import('@/api/bdk')>('@/api/bdk', () => ({
@@ -354,6 +368,62 @@ describe('useSyncAccountWithWallet quick check', () => {
     await expect(shared).resolves.toMatchObject({ syncStatus: 'synced' })
     await expect(duplicate).resolves.toBeNull()
     expect(readAddressActivity).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('useSyncAccountWithWallet status hash cache', () => {
+  const SERVER_URL = 'ssl://electrum.example.com:50002'
+  const FOUND_PAYMENT = [
+    { address: 'external-1', confirmedCount: 1, unconfirmedTxids: [] },
+    UNCHANGED[1]
+  ]
+
+  beforeEach(() => {
+    cancelAllAccountSyncs()
+    clearAccountStatusHashCache('acc')
+    jest.mocked(readAddressActivity).mockReset()
+    jest.mocked(syncWallet).mockClear()
+  })
+
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  it('does not cache the hashes of a sync cancelled while prices load', async () => {
+    const account = makeAccount()
+    useAccountsStore.setState({ accounts: [account] })
+    jest
+      .mocked(readAddressActivity)
+      .mockImplementation((_server, _addresses, options) => {
+        options?.onStatusHashes?.({ 'external-1': 'hash-1' })
+        return Promise.resolve(FOUND_PAYMENT)
+      })
+    jest.spyOn(bdkWalletMappers, 'getWalletOverview').mockReturnValue({
+      addresses: account.addresses,
+      summary: account.summary,
+      transactions: [
+        { ...account.transactions[0], timestamp: new Date(1_700_000_000_000) }
+      ],
+      utxos: []
+    })
+    const { promise: lookupStarted, resolve: markLookupStarted } =
+      Promise.withResolvers<undefined>()
+    const { promise: prices, resolve: releasePrices } =
+      Promise.withResolvers<Record<number, number>>()
+    jest.mocked(resolveHistoricalPrices).mockImplementationOnce(() => {
+      markLookupStarted(undefined)
+      return prices
+    })
+    const hook = renderWalletSync()
+
+    const sync = hook.current?.syncAccountWithWallet(account, wallet)
+    await lookupStarted
+    cancelAllAccountSyncs()
+    releasePrices({})
+
+    await expect(sync).resolves.toBeNull()
+    await waitForAccountSyncWork('acc', 1000)
+    expect(getAccountStatusHashCache('acc', SERVER_URL)).toStrictEqual({})
   })
 })
 

@@ -447,6 +447,12 @@ async function syncWalletAccount({
     updatedAccount.lastFullCheckAt = updatedAccount.lastSyncedAt
   }
 
+  // Cancelled while prices loaded: the queue drops this result, so its hashes
+  // must not get ahead of the account the app keeps.
+  if (signal.aborted) {
+    return null
+  }
+
   // Persist Electrum status hashes observed during quick check now that BDK
   // has caught up to them, so the next quick check can skip get_history.
   if (
