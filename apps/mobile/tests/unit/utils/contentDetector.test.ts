@@ -756,5 +756,71 @@ describe('contentDetector', () => {
     it('should return correct description for unknown', () => {
       expect(getContentTypeDescription('unknown')).toBe('Unknown Content')
     })
+
+    it('should describe bitcoin_wif and bitcoin_bip38', () => {
+      expect(getContentTypeDescription('bitcoin_wif')).toBe(
+        'Bitcoin Private Key (WIF)'
+      )
+      expect(getContentTypeDescription('bitcoin_bip38')).toBe(
+        'Encrypted Bitcoin Private Key (BIP38)'
+      )
+    })
+  })
+
+  describe('wIF and BIP38 detection', () => {
+    it('detects compressed and uncompressed mainnet WIFs in bitcoin context', () => {
+      const compressed = detectContentByContext(
+        'KwdMAjGmerYanjeui5SHS7JkmpZvVipYvB2LJGU1ZxJwYvP98617',
+        'bitcoin'
+      )
+      expect(compressed.type).toBe('bitcoin_wif')
+      expect(compressed.isValid).toBe(true)
+      expect(compressed.metadata).toStrictEqual({
+        compressed: true,
+        isMainnet: true
+      })
+
+      const uncompressed = detectContentByContext(
+        '5HueCGU8rMjxEXxiPuD5BDku4MkFqeZyd4dZ1jvhTVqvbTLvyTJ',
+        'bitcoin'
+      )
+      expect(uncompressed.type).toBe('bitcoin_wif')
+      expect(uncompressed.isValid).toBe(true)
+      expect(uncompressed.metadata).toStrictEqual({
+        compressed: false,
+        isMainnet: true
+      })
+    })
+
+    it('detects testnet/signet WIFs in bitcoin context', () => {
+      const result = detectContentByContext(
+        'cNfTcM9zUuCLjePzfHFokPzhvnbdwbsUgfGRS9QS1Yf7pUCgcyRD',
+        'bitcoin'
+      )
+      expect(result.type).toBe('bitcoin_wif')
+      expect(result.isValid).toBe(true)
+      expect(result.metadata).toStrictEqual({
+        compressed: true,
+        isMainnet: false
+      })
+    })
+
+    it('detects BIP38 encrypted private keys in bitcoin context', () => {
+      const result = detectContentByContext(
+        '6PRVWUbkzzsbcVac2qwfssoUJAN1Xhrg6bNk8J7Nzm5H7kxEbn2Nh2ZoGg',
+        'bitcoin'
+      )
+      expect(result.type).toBe('bitcoin_bip38')
+      expect(result.isValid).toBe(true)
+    })
+
+    it('marks bitcoin_wif and bitcoin_bip38 supported in bitcoin context', () => {
+      expect(isContentTypeSupportedInContext('bitcoin_wif', 'bitcoin')).toBe(
+        true
+      )
+      expect(isContentTypeSupportedInContext('bitcoin_bip38', 'bitcoin')).toBe(
+        true
+      )
+    })
   })
 })

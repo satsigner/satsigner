@@ -15,31 +15,39 @@ import { t } from '@/locales'
 import { useAccountBuilderStore } from '@/store/accountBuilder'
 import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
+import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
 import type { Account } from '@/types/models/Account'
 import { getNextDisplayIndex } from '@/utils/account'
+
+type AddAccountPolicyOption = NonNullable<Account['policyType']> | 'sweep'
 
 export default function Add() {
   const router = useRouter()
   const network = useBlockchainStore((state) => state.selectedNetwork)
   const accounts = useAccountsStore((state) => state.accounts)
+  const clearSweepDraft = useWifSweepDraftStore((state) => state.clearDraft)
   const [
     name,
     setAccountName,
     setAccountPolicyType,
     setDisplayIndex,
-    setAccountNetwork
+    setAccountNetwork,
+    setKeyCount,
+    setKeysRequired
   ] = useAccountBuilderStore(
     useShallow((state) => [
       state.name,
       state.setName,
       state.setPolicyType,
       state.setDisplayIndex,
-      state.setNetwork
+      state.setNetwork,
+      state.setKeyCount,
+      state.setKeysRequired
     ])
   )
 
   const [localPolicyType, setLocalPolicyType] =
-    useState<NonNullable<Account['policyType']>>('singlesig')
+    useState<AddAccountPolicyOption>('singlesig')
 
   const {
     accountName,
@@ -49,7 +57,16 @@ export default function Add() {
     handleSetAccountName
   } = useAccountNameValidation({ name, network })
 
+  const isSweepSelected = localPolicyType === 'sweep'
+  const hasValidName = localAccountName !== '' && isValidName === 'valid'
+
   function handleOnPressContinue() {
+    if (isSweepSelected) {
+      clearSweepDraft()
+      router.navigate('/signer/bitcoin/sweep')
+      return
+    }
+
     setAccountName(accountName)
     setAccountPolicyType(localPolicyType)
     setDisplayIndex(getNextDisplayIndex(accounts))
@@ -62,6 +79,18 @@ export default function Add() {
     } else if (localPolicyType === 'watchonly') {
       router.navigate('/signer/bitcoin/account/add/watchOnly')
     }
+  }
+
+  function handleImportWifAccount() {
+    clearSweepDraft()
+    useAccountBuilderStore.getState().clearKeyState()
+    setAccountName(accountName)
+    setAccountPolicyType('singlesig')
+    setKeyCount(1)
+    setKeysRequired(1)
+    setDisplayIndex(getNextDisplayIndex(accounts))
+    setAccountNetwork(network)
+    router.navigate('/signer/bitcoin/account/add/import/wif/0')
   }
 
   return (
@@ -116,6 +145,12 @@ export default function Add() {
                   selected={localPolicyType === 'watchonly'}
                   onPress={() => setLocalPolicyType('watchonly')}
                 />
+                <SSCheckbox
+                  label={t('account.policy.sweep.title')}
+                  description={t('account.policy.sweep.description')}
+                  selected={localPolicyType === 'sweep'}
+                  onPress={() => setLocalPolicyType('sweep')}
+                />
               </SSVStack>
             </SSFormLayout.Item>
           </View>
@@ -123,10 +158,21 @@ export default function Add() {
         <SSVStack>
           <SSButton
             variant="secondary"
-            label={t('common.continue')}
-            disabled={localAccountName === '' || isValidName !== 'valid'}
+            label={
+              isSweepSelected
+                ? t('account.policy.sweep.sweepExisting')
+                : t('common.continue')
+            }
+            disabled={!isSweepSelected && !hasValidName}
             onPress={handleOnPressContinue}
           />
+          {isSweepSelected ? (
+            <SSButton
+              label={t('account.policy.sweep.importNew')}
+              disabled={!hasValidName}
+              onPress={handleImportWifAccount}
+            />
+          ) : null}
           <SSButton
             variant="ghost"
             label={t('common.cancel')}
