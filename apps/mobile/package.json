@@ -125,7 +125,7 @@
     "promise": "^8.3.0",
     "react": "19.3.0",
     "react-native": "0.88.0",
-    "react-native-bdk-sdk": "0.8.0",
+    "react-native-bdk-sdk": "0.9.0",
     "react-native-bouncy-checkbox": "^4.1.4",
     "react-native-draggable-flatlist": "^4.0.3",
     "react-native-gesture-handler": "~3.3.0",

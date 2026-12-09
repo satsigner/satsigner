@@ -13,7 +13,12 @@ import {
   SelectionStrategy,
   walletNameFromDescriptor
 } from 'react-native-bdk-sdk'
-import type { AddressInfo, Network, PsbtLike } from 'react-native-bdk-sdk'
+import type {
+  AddressInfo,
+  Network,
+  PsbtLike,
+  SyncScriptsRequest
+} from 'react-native-bdk-sdk'
 
 import { assertElectrumReachable } from '@/api/electrumReachability'
 import { BDK_PROGRESS_THROTTLE_MS } from '@/constants/bdk'
@@ -729,71 +734,14 @@ function electrumHost(url: string): string {
   }
 }
 
-/**
- * BDK SDK PR #24 (`Psycarlo/react-native-bdk-sdk#24`) adds:
- * - `new BdkElectrumClient(url, { batchSize })`
- * - `new BdkEsploraClient(url, { parallelRequests })`
- * - `wallet.raw.syncScriptsWithElectrum(client, request, inspector, asyncOpts)`
- * - `wallet.raw.syncScriptsWithEsplora(client, request, inspector, asyncOpts)`
- *
- * Until the updated SDK release is published on npm, these structural types
- * let us pass options and invoke partial script sync cleanly when available
- * at runtime, and fall back to full `syncWith*` on 0.8.0.
- */
-type BdkSyncScriptsRequest = {
-  outpoints: { txid: string; vout: number }[]
-  scripts: { index: number; keychain: KeychainKind }[]
-  txids: string[]
-}
-
-type SyncProgressInspectorRaw = {
-  inspect: (consumed: bigint, total: bigint) => void
-}
-
-type RawWalletWithPartialSync = BdkWallet['raw'] & {
-  syncScriptsWithElectrum?: (
-    client: BdkElectrumClient['raw'],
-    request: BdkSyncScriptsRequest,
-    inspector: SyncProgressInspectorRaw | undefined,
-    asyncOpts?: { signal: AbortSignal }
-  ) => Promise<void>
-  syncScriptsWithEsplora?: (
-    client: BdkEsploraClient['raw'],
-    request: BdkSyncScriptsRequest,
-    inspector: SyncProgressInspectorRaw | undefined,
-    asyncOpts?: { signal: AbortSignal }
-  ) => Promise<void>
-}
-
-type ElectrumClientCtorWithOptions = new (
-  url: string,
-  options?: { batchSize?: number }
-) => BdkElectrumClient
-
-type EsploraClientCtorWithOptions = new (
-  url: string,
-  options?: { parallelRequests?: number }
-) => BdkEsploraClient
-
-function createElectrumClient(url: string): BdkElectrumClient {
-  const Ctor = BdkElectrumClient as unknown as ElectrumClientCtorWithOptions
-  return new Ctor(url, { batchSize: BDK_ELECTRUM_BATCH_SIZE })
-}
-
-function createEsploraClient(url: string): BdkEsploraClient {
-  const Ctor = BdkEsploraClient as unknown as EsploraClientCtorWithOptions
-  return new Ctor(url, { parallelRequests: BDK_ESPLORA_PARALLEL_REQUESTS })
-}
-
-/** Whether the installed `react-native-bdk-sdk` exposes PR #24 partial sync. */
+/** Whether the wallet exposes partial script sync (`react-native-bdk-sdk` >= 0.9.0). */
 function supportsPartialScriptSync(
   wallet: BdkWallet,
   backend: Exclude<Backend, 'rpc'>
 ): boolean {
-  const raw = wallet.raw as RawWalletWithPartialSync
   return backend === 'electrum'
-    ? typeof raw.syncScriptsWithElectrum === 'function'
-    : typeof raw.syncScriptsWithEsplora === 'function'
+    ? typeof wallet.raw.syncScriptsWithElectrum === 'function'
+    : typeof wallet.raw.syncScriptsWithEsplora === 'function'
 }
 
 /**
@@ -807,7 +755,9 @@ async function connectElectrum(url: string): Promise<BdkElectrumClient> {
   const host = electrumHost(url)
   const startedAt = Date.now()
   devLog('bdk', `electrum connect ${host}`)
-  const client = createElectrumClient(url)
+  const client = new BdkElectrumClient(url, {
+    batchSize: BDK_ELECTRUM_BATCH_SIZE
+  })
   devLog('bdk', `electrum connected ${host} in ${Date.now() - startedAt} ms`)
   return client
 }
@@ -818,9 +768,8 @@ type ScanProgress = (done: number, total: number) => void
 type SyncWalletOptions = {
   onProgress?: ScanProgress
   /**
-   * When set (and supported by `react-native-bdk-sdk` PR #24), syncs only
-   * these revealed scripts, UTXO outpoints and unconfirmed txids instead of
-   * every revealed address from index 0.
+   * When set, syncs only these revealed scripts, UTXO outpoints and
+   * unconfirmed txids instead of every revealed address from index 0.
    */
   partialTarget?: PartialSyncTarget
   signal?: AbortSignal
@@ -1002,7 +951,7 @@ async function scanWallet(
 
 function toBdkSyncScriptsRequest(
   target: PartialSyncTarget
-): BdkSyncScriptsRequest {
+): SyncScriptsRequest {
   return {
     outpoints: target.outpoints,
     scripts: target.scripts.map(({ index, keychain }) => ({
@@ -1015,15 +964,14 @@ function toBdkSyncScriptsRequest(
 }
 
 /**
- * Electrum and Esplora scans go through the raw FFI wallet: the SDK wrapper
- * drops the abort signal in 0.8.0, which is what lets a stalled sync be
- * cancelled. Their progress inspectors need the @ubjs/core patch: without it
- * the runtime cannot write a JS object into an optional argument and the scan
- * throws "Cannot lower this object to a pointer" before it starts.
+ * Electrum and Esplora scans go through the raw FFI wallet so progress
+ * inspectors and abort signals are passed directly to UniFFI. Their progress
+ * inspectors need the @ubjs/core patch: without it the runtime cannot write a
+ * JS object into an optional argument and the scan throws "Cannot lower this
+ * object to a pointer" before it starts.
  *
- * When `partialTarget` is supplied and `react-native-bdk-sdk` PR #24 is
- * present, only those scripts, outpoints and txids are queried instead of
- * every revealed address from index 0.
+ * When `partialTarget` is supplied, only those scripts, outpoints and txids
+ * are queried instead of every revealed address from index 0.
  */
 async function scanWithServer(
   wallet: BdkWallet,
@@ -1043,7 +991,6 @@ async function scanWithServer(
     inspect: (consumed: bigint, total: bigint) =>
       onProgress(Number(consumed), Number(total))
   }
-  const raw = wallet.raw as RawWalletWithPartialSync
   const usePartial =
     !isFullScan &&
     partialTarget !== undefined &&
@@ -1052,8 +999,8 @@ async function scanWithServer(
   if (backend === 'electrum') {
     const electrum = await connectElectrum(url)
     const client = electrum.raw
-    if (usePartial && raw.syncScriptsWithElectrum) {
-      await raw.syncScriptsWithElectrum(
+    if (usePartial) {
+      await wallet.raw.syncScriptsWithElectrum(
         client,
         toBdkSyncScriptsRequest(partialTarget),
         syncInspector,
@@ -1072,9 +1019,11 @@ async function scanWithServer(
     return
   }
 
-  const client = createEsploraClient(url).raw
-  if (usePartial && raw.syncScriptsWithEsplora) {
-    await raw.syncScriptsWithEsplora(
+  const client = new BdkEsploraClient(url, {
+    parallelRequests: BDK_ESPLORA_PARALLEL_REQUESTS
+  }).raw
+  if (usePartial) {
+    await wallet.raw.syncScriptsWithEsplora(
       client,
       toBdkSyncScriptsRequest(partialTarget),
       syncInspector,
