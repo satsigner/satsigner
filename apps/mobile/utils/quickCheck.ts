@@ -88,6 +88,77 @@ function getQuickCheckAddresses(
   return [...selected]
 }
 
+type PartialSyncScriptPosition = {
+  index: number
+  keychain: Keychain
+}
+
+type PartialSyncOutpoint = {
+  txid: string
+  vout: number
+}
+
+/**
+ * Targeted sync request for BDK's partial script sync
+ * (`syncScriptsWithElectrum` / `syncScriptsWithEsplora`, PR #24).
+ * Covers the exact hot set assuming no address reuse:
+ *  - scripts: hot addresses (UTXO-bearing, unconfirmed, unused frontier up to
+ *    stopGap) mapped to their (keychain, index) position
+ *  - outpoints: current UTXOs so BDK detects spends directly
+ *  - txids: unconfirmed transactions so BDK sees confirmations/evictions
+ */
+type PartialSyncTarget = {
+  outpoints: PartialSyncOutpoint[]
+  scripts: PartialSyncScriptPosition[]
+  txids: string[]
+}
+
+function getPartialSyncTarget(
+  account: QuickCheckAccount,
+  stopGap: number
+): PartialSyncTarget {
+  const hotAddresses = new Set(getQuickCheckAddresses(account, stopGap))
+
+  const seenScripts = new Set<string>()
+  const scripts: PartialSyncScriptPosition[] = []
+  for (const address of account.addresses) {
+    if (
+      !hotAddresses.has(address.address) ||
+      !address.keychain ||
+      address.index === undefined
+    ) {
+      continue
+    }
+    const key = `${address.keychain}:${address.index}`
+    if (seenScripts.has(key)) {
+      continue
+    }
+    seenScripts.add(key)
+    scripts.push({ index: address.index, keychain: address.keychain })
+  }
+
+  const seenOutpoints = new Set<string>()
+  const outpoints: PartialSyncOutpoint[] = []
+  for (const utxo of account.utxos) {
+    const key = `${utxo.txid}:${utxo.vout}`
+    if (seenOutpoints.has(key)) {
+      continue
+    }
+    seenOutpoints.add(key)
+    outpoints.push({ txid: utxo.txid, vout: utxo.vout })
+  }
+
+  const txids = [
+    ...new Set(
+      account.transactions
+        .filter((tx) => !isConfirmed(tx.blockHeight))
+        .map((tx) => tx.id)
+    )
+  ]
+
+  return { outpoints, scripts, txids }
+}
+
 function knownActivity(account: QuickCheckAccount) {
   const blockHeightByTxid = new Map(
     account.transactions.map((tx) => [tx.id, tx.blockHeight])
@@ -150,5 +221,15 @@ function canQuickCheck({ account }: CanQuickCheckParams): boolean {
   return Boolean(account.lastSyncedAt)
 }
 
-export { canQuickCheck, getQuickCheckAddresses, hasActivityChanged }
-export type { AddressActivity }
+export {
+  canQuickCheck,
+  getPartialSyncTarget,
+  getQuickCheckAddresses,
+  hasActivityChanged
+}
+export type {
+  AddressActivity,
+  PartialSyncOutpoint,
+  PartialSyncScriptPosition,
+  PartialSyncTarget
+}

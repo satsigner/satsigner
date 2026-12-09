@@ -62,7 +62,14 @@ const QUICK_CHECK_ELECTRUM_BATCH_SIZE = 50
 // Esplora address lookups run at once in a quick check.
 const QUICK_CHECK_ESPLORA_PARALLEL_REQUESTS = 4
 
+// Batch size / concurrency passed to BDK's Electrum and Esplora clients
+// (supported in react-native-bdk-sdk >= 0.9.0; default is 1).
+const BDK_ELECTRUM_BATCH_SIZE = 50
+const BDK_ESPLORA_PARALLEL_REQUESTS = 4
+
 export {
+  BDK_ELECTRUM_BATCH_SIZE,
+  BDK_ESPLORA_PARALLEL_REQUESTS,
   CORE_NODE_WAIT_HEARTBEAT_MS,
   MIN_USABLE_CHECKPOINT_HEIGHT,
   QUICK_CHECK_ELECTRUM_BATCH_SIZE,
