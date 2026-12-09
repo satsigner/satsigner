@@ -59,8 +59,7 @@ function mergeAccountStatusHashCache(
   )
 }
 
-function clearAccountStatusHashCache(accountId: string): void {
-  const prefix = `${STATUS_HASH_CACHE_PREFIX}${accountId}:`
+function removeKeysStartingWith(prefix: string): void {
   for (const key of storage.getAllKeys()) {
     if (key.startsWith(prefix)) {
       storage.remove(key)
@@ -68,8 +67,18 @@ function clearAccountStatusHashCache(accountId: string): void {
   }
 }
 
+function clearAccountStatusHashCache(accountId: string): void {
+  removeKeysStartingWith(`${STATUS_HASH_CACHE_PREFIX}${accountId}:`)
+}
+
+/** The cache lists wallet addresses, so a wipe must not leave it behind. */
+function clearAllStatusHashCaches(): void {
+  removeKeysStartingWith(STATUS_HASH_CACHE_PREFIX)
+}
+
 export {
   clearAccountStatusHashCache,
+  clearAllStatusHashCaches,
   getAccountStatusHashCache,
   mergeAccountStatusHashCache
 }
