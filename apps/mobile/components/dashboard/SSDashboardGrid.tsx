@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
-import Animated, { FadeInDown } from 'react-native-reanimated'
 
 import SSRevealItem from '@/components/SSRevealItem'
 import {
@@ -15,8 +14,6 @@ import type {
 } from '@/types/ui/dashboard'
 
 const GRID_GAP = 10
-const BAND_ENTER_DURATION_MS = 220
-const BAND_STAGGER_MS = 35
 
 type SSDashboardGridProps<T extends LayoutableWidget> = {
   bands: DashboardLayoutBand<T>[]
@@ -38,17 +35,8 @@ function RevealBand({ children, index, style }: BandProps) {
   )
 }
 
-function EnteringBand({ children, index, style }: BandProps) {
-  return (
-    <Animated.View
-      entering={FadeInDown.duration(BAND_ENTER_DURATION_MS).delay(
-        index * BAND_STAGGER_MS
-      )}
-      style={style}
-    >
-      {children}
-    </Animated.View>
-  )
+function StaticBand({ children, style }: BandProps) {
+  return <View style={style}>{children}</View>
 }
 
 function bandKey<T extends LayoutableWidget>(band: DashboardLayoutBand<T>) {
@@ -63,7 +51,7 @@ function SSDashboardGrid<T extends LayoutableWidget>({
   layoutKey = 'default',
   renderWidget
 }: SSDashboardGridProps<T>) {
-  const Band = useReveal() ? RevealBand : EnteringBand
+  const Band = useReveal() ? RevealBand : StaticBand
   const {
     context: lightContext,
     onLayout: handleFieldLayout,

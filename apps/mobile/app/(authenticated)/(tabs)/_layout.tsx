@@ -237,9 +237,11 @@ export default function TabLayout() {
       <TabBarIndicatorContext.Provider value={indicatorIndex}>
         <View style={styles.container}>
           <Tabs
+            detachInactiveScreens={false}
             screenOptions={{
               animation: 'none',
               headerShown: false,
+              lazy: false,
               tabBarActiveTintColor: 'white',
               tabBarBackground: () => <TabBarBackground />,
               tabBarLabelStyle: styles.tabBarLabel,

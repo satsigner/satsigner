@@ -77,3 +77,45 @@ export function applyEdgeRubberBand(
   }
   return translationX
 }
+
+/**
+ * Maps a horizontal drag offset on the active tab to a continuous tab bar
+ * indicator index in `[0, TAB_SEGMENTS.length - 1]`.
+ */
+export function tabSwipeIndicatorProgress(
+  activeIndex: number,
+  translationX: number,
+  screenWidth: number,
+  tabCount = TAB_SEGMENTS.length
+): number {
+  'worklet'
+  if (screenWidth <= 0 || tabCount <= 1) {
+    return activeIndex
+  }
+  const delta = -translationX / screenWidth
+  const raw = activeIndex + delta
+  return Math.max(0, Math.min(tabCount - 1, raw))
+}
+
+/**
+ * Computes the starting X offset for the incoming tab when switching from an
+ * interactive swipe, continuing smoothly from where the user released their
+ * finger instead of jumping back to a fixed entry offset.
+ */
+export function computeIncomingSlideStart(
+  direction: SlideDirection,
+  handOffTranslationX: number | null,
+  screenWidth: number,
+  fallbackOffsetRatio: number
+): number {
+  'worklet'
+  if (direction === 0 || screenWidth <= 0) {
+    return 0
+  }
+  if (handOffTranslationX === null) {
+    return Math.round(direction * screenWidth * fallbackOffsetRatio)
+  }
+  const draggedDistance = Math.min(screenWidth, Math.abs(handOffTranslationX))
+  const remaining = Math.max(0, screenWidth - draggedDistance)
+  return Math.round(direction * remaining)
+}
