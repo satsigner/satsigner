@@ -270,6 +270,46 @@ describe('electrumClient.getAddressHistories', () => {
   })
 })
 
+describe('electrumClient.getAddressStatusHashes', () => {
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  it('subscribes in one batch and matches status hashes by scripthash', async () => {
+    const client = ElectrumClient.fromUrl(ELECTRUM.url, ELECTRUM.network)
+    const hashA = client.addressToScriptHash(ADDRESS_A)
+    const hashB = client.addressToScriptHash(ADDRESS_B)
+    const requestBatch = jest
+      .spyOn(client.client, 'requestBatch')
+      .mockResolvedValue([
+        { param: hashB, result: null },
+        { param: hashA, result: 'status-a' }
+      ])
+
+    await expect(
+      client.getAddressStatusHashes([ADDRESS_A, ADDRESS_B])
+    ).resolves.toStrictEqual(['status-a', null])
+    expect(requestBatch).toHaveBeenCalledWith(
+      'blockchain.scripthash.subscribe',
+      [hashA, hashB]
+    )
+  })
+
+  it('rejects when an address has no status hash', async () => {
+    const client = ElectrumClient.fromUrl(ELECTRUM.url, ELECTRUM.network)
+    jest.spyOn(client.client, 'requestBatch').mockResolvedValue([
+      {
+        error: { message: 'unknown method' },
+        param: client.addressToScriptHash(ADDRESS_A)
+      }
+    ])
+
+    await expect(client.getAddressStatusHashes([ADDRESS_A])).rejects.toThrow(
+      'did not return an address status hash'
+    )
+  })
+})
+
 describe('esplora.getAddressTxCounts', () => {
   afterEach(() => {
     jest.restoreAllMocks()

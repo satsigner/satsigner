@@ -72,6 +72,17 @@ const ElectrumBatchResponseSchema = z.array(
   })
 )
 
+// `blockchain.scripthash.subscribe`: the status hash, or null for an unused
+// address.
+const ElectrumStatusHashSchema = z.string().nullable()
+
+type ScriptHashBatchRequest<T> = {
+  addresses: readonly string[]
+  missingMessage: string
+  request: (scriptHashes: string[]) => Promise<unknown>
+  resultSchema: z.ZodType<T>
+}
+
 class ModifiedClient extends BlueWalletElectrumClient {
   // Same as the library's connectSocket, plus a connect timeout.
   override connectSocket(conn: TcpSocketInstance, port: number, host: string) {
@@ -340,25 +351,13 @@ class BaseElectrumClient {
    * The histories of many addresses in one batch request, in the order
    * given. A missing or malformed answer for any address rejects.
    */
-  async getAddressHistories(addresses: readonly string[]) {
-    if (addresses.length === 0) {
-      return []
-    }
-    const scriptHashes = addresses.map((address) =>
-      this.addressToScriptHash(address)
-    )
-    const responses = ElectrumBatchResponseSchema.parse(
-      await this.client.blockchainScripthash_getHistoryBatch(scriptHashes)
-    )
-    const historyByScriptHash = new Map(
-      responses.map((response) => [response.param, response])
-    )
-    return scriptHashes.map((scriptHash) => {
-      const response = historyByScriptHash.get(scriptHash)
-      if (!response || response.error !== undefined) {
-        throw new Error('Electrum server did not return an address history')
-      }
-      return ElectrumClientSchema.shape.addressTxs.parse(response.result)
+  getAddressHistories(addresses: readonly string[]) {
+    return this.requestScriptHashBatch({
+      addresses,
+      missingMessage: 'Electrum server did not return an address history',
+      request: (scriptHashes) =>
+        this.client.blockchainScripthash_getHistoryBatch(scriptHashes),
+      resultSchema: ElectrumClientSchema.shape.addressTxs
     })
   }
 
@@ -368,9 +367,30 @@ class BaseElectrumClient {
    * Comparing status hashes lets quick checks skip downloading full histories
    * for addresses whose history has not changed (same mechanism as Sparrow).
    */
-  async getAddressStatusHashes(
-    addresses: readonly string[]
-  ): Promise<(string | null)[]> {
+  getAddressStatusHashes(addresses: readonly string[]) {
+    return this.requestScriptHashBatch({
+      addresses,
+      missingMessage: 'Electrum server did not return an address status hash',
+      request: (scriptHashes) =>
+        this.client.requestBatch(
+          'blockchain.scripthash.subscribe',
+          scriptHashes
+        ),
+      resultSchema: ElectrumStatusHashSchema
+    })
+  }
+
+  /**
+   * One batch request for many addresses, each answer returned in the order
+   * given whatever order the server replies in. A missing or malformed answer
+   * for any address rejects.
+   */
+  private async requestScriptHashBatch<T>({
+    addresses,
+    missingMessage,
+    request,
+    resultSchema
+  }: ScriptHashBatchRequest<T>) {
     if (addresses.length === 0) {
       return []
     }
@@ -378,20 +398,17 @@ class BaseElectrumClient {
       this.addressToScriptHash(address)
     )
     const responses = ElectrumBatchResponseSchema.parse(
-      await this.client.requestBatch(
-        'blockchain.scripthash.subscribe',
-        scriptHashes
-      )
+      await request(scriptHashes)
     )
-    const statusByScriptHash = new Map(
+    const responseByScriptHash = new Map(
       responses.map((response) => [response.param, response])
     )
     return scriptHashes.map((scriptHash) => {
-      const response = statusByScriptHash.get(scriptHash)
+      const response = responseByScriptHash.get(scriptHash)
       if (!response || response.error !== undefined) {
-        throw new Error('Electrum server did not return an address status hash')
+        throw new Error(missingMessage)
       }
-      return z.string().nullable().parse(response.result)
+      return resultSchema.parse(response.result)
     })
   }
 
