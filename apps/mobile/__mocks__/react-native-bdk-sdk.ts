@@ -301,14 +301,14 @@ export const SelectionStrategy = {
 }
 
 export class BdkElectrumClient {
-  constructor(_url: string) {}
+  constructor(_url: string, _options?: { batchSize?: number }) {}
   get raw() {
     return {}
   }
 }
 
 export class BdkEsploraClient {
-  constructor(_url: string) {}
+  constructor(_url: string, _options?: { parallelRequests?: number }) {}
   get raw() {
     return {}
   }
