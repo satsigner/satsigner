@@ -48,6 +48,11 @@ declare module 'electrum-client' {
     blockchainScripthash_getHistoryBatch(
       scriptHashes: string[]
     ): Promise<{ param: string; result?: unknown; error?: unknown }[]>
+    /** Generic JSON-RPC batch request (`method`, `params` list). */
+    requestBatch(
+      method: string,
+      params: string[]
+    ): Promise<{ param: string; result?: unknown; error?: unknown }[]>
     blockchainScripthash_getMempool(
       scriptHash: string
     ): Promise<{ height: number; tx_hash: string; fee: number }[]>
