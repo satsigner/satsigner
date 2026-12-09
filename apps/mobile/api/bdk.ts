@@ -13,7 +13,12 @@ import {
   SelectionStrategy,
   walletNameFromDescriptor
 } from 'react-native-bdk-sdk'
-import type { AddressInfo, Network, PsbtLike } from 'react-native-bdk-sdk'
+import type {
+  AddressInfo,
+  Network,
+  PsbtLike,
+  SyncScriptsRequest
+} from 'react-native-bdk-sdk'
 
 import { assertElectrumReachable } from '@/api/electrumReachability'
 import { BDK_PROGRESS_THROTTLE_MS } from '@/constants/bdk'
@@ -24,7 +29,11 @@ import {
   SEQUENCE_LOCKTIME_NO_RBF,
   SEQUENCE_RBF
 } from '@/constants/btc'
-import { SYNC_CANCELLED_ERROR } from '@/constants/sync'
+import {
+  BDK_ELECTRUM_BATCH_SIZE,
+  BDK_ESPLORA_PARALLEL_REQUESTS,
+  SYNC_CANCELLED_ERROR
+} from '@/constants/sync'
 import type { Account, Key, Secret } from '@/types/models/Account'
 import type { FeeReplacementRecipient } from '@/types/models/FeeReplacement'
 import type { Output } from '@/types/models/Output'
@@ -60,6 +69,7 @@ import {
   PrivateKeyDescriptorError
 } from '@/utils/descriptor'
 import { devLog } from '@/utils/devConsole'
+import type { PartialSyncTarget } from '@/utils/quickCheck'
 import { estimateBirthHeight } from '@/utils/rpcScanStartHeight'
 import { isCombinedDescriptor } from '@/utils/validation'
 import {
@@ -724,6 +734,16 @@ function electrumHost(url: string): string {
   }
 }
 
+/** Whether the wallet exposes partial script sync (`react-native-bdk-sdk` >= 0.9.0). */
+function supportsPartialScriptSync(
+  wallet: BdkWallet,
+  backend: Exclude<Backend, 'rpc'>
+): boolean {
+  return backend === 'electrum'
+    ? typeof wallet.raw.syncScriptsWithElectrum === 'function'
+    : typeof wallet.raw.syncScriptsWithEsplora === 'function'
+}
+
 /**
  * The BDK Electrum client connects inside its constructor, which is a
  * synchronous native call: until the TCP connect returns, the JS thread is
@@ -735,7 +755,9 @@ async function connectElectrum(url: string): Promise<BdkElectrumClient> {
   const host = electrumHost(url)
   const startedAt = Date.now()
   devLog('bdk', `electrum connect ${host}`)
-  const client = new BdkElectrumClient(url)
+  const client = new BdkElectrumClient(url, {
+    batchSize: BDK_ELECTRUM_BATCH_SIZE
+  })
   devLog('bdk', `electrum connected ${host} in ${Date.now() - startedAt} ms`)
   return client
 }
@@ -745,6 +767,11 @@ type ScanProgress = (done: number, total: number) => void
 
 type SyncWalletOptions = {
   onProgress?: ScanProgress
+  /**
+   * When set, syncs only these revealed scripts, UTXO outpoints and
+   * unconfirmed txids instead of every revealed address from index 0.
+   */
+  partialTarget?: PartialSyncTarget
   signal?: AbortSignal
 }
 
@@ -811,7 +838,7 @@ async function syncWallet(
   currentTip?: number,
   rpcScanFromHeight?: number,
   isGeneratedWallet?: boolean,
-  { onProgress, signal }: SyncWalletOptions = {}
+  { onProgress, partialTarget, signal }: SyncWalletOptions = {}
 ) {
   const progress = onProgress ? throttleProgress(onProgress) : undefined
   try {
@@ -821,6 +848,7 @@ async function syncWallet(
       isFullScan,
       isGeneratedWallet,
       onProgress: progress?.report,
+      partialTarget,
       rpcCredentials,
       rpcScanFromHeight,
       signal,
@@ -845,6 +873,7 @@ type ScanWalletParams = {
   isFullScan: boolean
   isGeneratedWallet?: boolean
   onProgress?: ScanProgress
+  partialTarget?: PartialSyncTarget
   rpcCredentials?: RpcCredentials
   rpcScanFromHeight?: number
   signal?: AbortSignal
@@ -861,6 +890,7 @@ async function scanWallet(
     isFullScan,
     isGeneratedWallet,
     onProgress,
+    partialTarget,
     rpcCredentials,
     rpcScanFromHeight,
     signal,
@@ -914,16 +944,34 @@ async function scanWallet(
   }
   await scanWithServer(wallet, backend, url, stopGap, isFullScan, {
     onProgress,
+    partialTarget,
     signal
   })
 }
 
+function toBdkSyncScriptsRequest(
+  target: PartialSyncTarget
+): SyncScriptsRequest {
+  return {
+    outpoints: target.outpoints,
+    scripts: target.scripts.map(({ index, keychain }) => ({
+      index,
+      keychain:
+        keychain === 'external' ? KeychainKind.External : KeychainKind.Internal
+    })),
+    txids: target.txids
+  }
+}
+
 /**
- * Electrum and Esplora scans go through the raw FFI wallet: the SDK wrapper
- * drops the abort signal, which is what lets a stalled sync be cancelled.
- * Their progress inspectors need the @ubjs/core patch: without it the runtime
- * cannot write a JS object into an optional argument and the scan throws
- * "Cannot lower this object to a pointer" before it starts.
+ * Electrum and Esplora scans go through the raw FFI wallet so progress
+ * inspectors and abort signals are passed directly to UniFFI. Their progress
+ * inspectors need the @ubjs/core patch: without it the runtime cannot write a
+ * JS object into an optional argument and the scan throws "Cannot lower this
+ * object to a pointer" before it starts.
+ *
+ * When `partialTarget` is supplied, only those scripts, outpoints and txids
+ * are queried instead of every revealed address from index 0.
  */
 async function scanWithServer(
   wallet: BdkWallet,
@@ -931,7 +979,7 @@ async function scanWithServer(
   url: string,
   stopGap: number,
   isFullScan: boolean,
-  { onProgress, signal }: SyncWalletOptions
+  { onProgress, partialTarget, signal }: SyncWalletOptions
 ) {
   const asyncOpts = signal ? { signal } : undefined
   const gap = BigInt(stopGap)
@@ -943,10 +991,23 @@ async function scanWithServer(
     inspect: (consumed: bigint, total: bigint) =>
       onProgress(Number(consumed), Number(total))
   }
+  const usePartial =
+    !isFullScan &&
+    partialTarget !== undefined &&
+    supportsPartialScriptSync(wallet, backend)
 
   if (backend === 'electrum') {
     const electrum = await connectElectrum(url)
     const client = electrum.raw
+    if (usePartial) {
+      await wallet.raw.syncScriptsWithElectrum(
+        client,
+        toBdkSyncScriptsRequest(partialTarget),
+        syncInspector,
+        asyncOpts
+      )
+      return
+    }
     await (isFullScan
       ? wallet.raw.fullScanWithElectrum(
           client,
@@ -958,7 +1019,18 @@ async function scanWithServer(
     return
   }
 
-  const client = new BdkEsploraClient(url).raw
+  const client = new BdkEsploraClient(url, {
+    parallelRequests: BDK_ESPLORA_PARALLEL_REQUESTS
+  }).raw
+  if (usePartial) {
+    await wallet.raw.syncScriptsWithEsplora(
+      client,
+      toBdkSyncScriptsRequest(partialTarget),
+      syncInspector,
+      asyncOpts
+    )
+    return
+  }
   await (isFullScan
     ? wallet.raw.fullScanWithEsplora(client, gap, fullScanInspector, asyncOpts)
     : wallet.raw.syncWithEsplora(client, gap, syncInspector, asyncOpts))
@@ -1435,5 +1507,6 @@ export {
   parseDescriptor,
   resolveRpcWalletName,
   signTransaction,
+  supportsPartialScriptSync,
   syncWallet
 }

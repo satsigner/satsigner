@@ -35,6 +35,10 @@ import {
 } from '@/db/mutations/tags'
 import { upsertSingleTransaction } from '@/db/mutations/transactions'
 import { getAccountById, getAccounts } from '@/db/queries/accounts'
+import {
+  clearAccountStatusHashCache,
+  clearAllStatusHashCaches
+} from '@/storage/electrumStatusCache'
 import { deleteAllKeySecrets, deleteKeySecret } from '@/storage/encrypted'
 import { useNostrStore } from '@/store/nostr'
 import type { Label } from '@/types/bips/329'
@@ -198,6 +202,7 @@ const useAccountsStore = create<AccountsState & AccountsAction>()(
         void deleteNostrAccountSecretSafe(account.id)
       }
       useNostrStore.getState().removeAccountNostrState(id)
+      clearAccountStatusHashCache(id)
       deleteAccountDb(id)
       set((state) => {
         const index = state.accounts.findIndex((a) => a.id === id)
@@ -217,6 +222,7 @@ const useAccountsStore = create<AccountsState & AccountsAction>()(
           await deleteNostrAccountSecretSafe(account.id)
         })
       )
+      clearAllStatusHashCaches()
       deleteAllAccountsDb()
       set((state) => {
         state.accounts = []
