@@ -17,6 +17,7 @@ import {
 } from '@/constants/nostr'
 import { MS_PER_SECOND } from '@/constants/time'
 import { isSuccessfulHttpStatus } from '@/utils/http'
+import { isSafeHttpUrl } from '@/utils/markdown'
 import { getSecretFromNsec } from '@/utils/nostr'
 import { isRecord } from '@/utils/object'
 import { optionalLenient, withFallback } from '@/utils/schema'
@@ -33,7 +34,7 @@ const BlobDescriptorSchema = z.object({
   size: withFallback(z.number(), 0),
   type: optionalLenient(z.string()),
   uploaded: optionalLenient(z.number()),
-  url: z.string()
+  url: z.string().refine(isSafeHttpUrl)
 })
 
 export type BlobDescriptor = z.infer<typeof BlobDescriptorSchema>
@@ -145,8 +146,8 @@ export async function fetchKind10063Servers(
     { authors: [pubkeyHex], kinds: [nostrKinds.BlossomServerList], limit: 1 },
     (event) => {
       for (const tag of event.tags) {
-        if (tag[0] === 'server' && tag[1]) {
-          servers.push(tag[1])
+        if (tag[0] === 'server' && tag[1] && isSafeHttpUrl(tag[1])) {
+          servers.push(tag[1].trim())
         }
       }
     },
