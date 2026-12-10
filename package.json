@@ -1,6 +1,6 @@
 {
   "name": "satsigner",
-  "version": "0.3.20",
+  "version": "0.3.21",
   "private": true,
   "description": "Privacy-first Bitcoin signer with complete UTXO control",
   "keywords": [
