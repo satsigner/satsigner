@@ -15,6 +15,7 @@ import {
   SSIconSigner,
   SSIconSignerActive
 } from '@/components/icons'
+import { SSTabRootHeader } from '@/components/SSTabHeader'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
 import { text } from '@/styles/sizes'
@@ -407,6 +408,7 @@ export default function TabLayout() {
 
   return (
     <View style={styles.container}>
+      {isOnTabRoot && <SSTabRootHeader />}
       <TopTabs
         backBehavior="initialRoute"
         pagerStyle={styles.pager}
