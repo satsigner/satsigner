@@ -2,6 +2,7 @@ import { deleteWalletDb } from '@/api/bdk'
 import { SUPERSEDED_SYNC_WAIT_TIMEOUT_MS } from '@/constants/sync'
 import { writeLockedAccount } from '@/db/mutations/accounts'
 import { getAccountById, getAccountLockedData } from '@/db/queries/accounts'
+import { clearAccountStatusHashCache } from '@/storage/electrumStatusCache'
 import { useAccountsStore } from '@/store/accounts'
 import { useAccountVaultSessionStore } from '@/store/accountVaultSession'
 import { useWalletsStore } from '@/store/wallets'
@@ -22,9 +23,12 @@ import {
   sealAccountData
 } from '@/utils/accountVaultData'
 
+// The wallet DB and the Electrum status cache both list the account's
+// addresses in plaintext, so neither may outlive the unlocked session.
 async function closeAndDeleteAccountWallet(accountId: string): Promise<void> {
   cancelAccountSync(accountId)
   await waitForAccountSyncWork(accountId, SUPERSEDED_SYNC_WAIT_TIMEOUT_MS)
+  clearAccountStatusHashCache(accountId)
   const dbPath = useWalletsStore.getState().dbPaths[accountId]
   useWalletsStore.getState().removeAccountWallet(accountId)
   if (dbPath) {

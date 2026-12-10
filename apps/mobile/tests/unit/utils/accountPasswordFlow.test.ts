@@ -21,6 +21,7 @@ jest.mock<typeof import('react-native-quick-crypto')>(
 
 import { deleteWalletDb } from '@/api/bdk'
 import { writeLockedAccount } from '@/db/mutations/accounts'
+import { clearAccountStatusHashCache } from '@/storage/electrumStatusCache'
 import { useAccountsStore } from '@/store/accounts'
 import {
   isAccountVaultUnlocked,
@@ -75,6 +76,15 @@ jest.mock<typeof import('@/utils/accountSyncRuns')>(
   () => ({
     cancelAccountSync: jest.fn(),
     waitForAccountSyncWork: jest.fn()
+  })
+)
+jest.mock<typeof import('@/storage/electrumStatusCache')>(
+  '@/storage/electrumStatusCache',
+  () => ({
+    ...jest.requireActual<typeof import('@/storage/electrumStatusCache')>(
+      '@/storage/electrumStatusCache'
+    ),
+    clearAccountStatusHashCache: jest.fn()
   })
 )
 jest.mock<typeof import('@/store/accounts')>('@/store/accounts', () => ({
@@ -157,6 +167,7 @@ describe('account password flows', () => {
 
     expect(cancelAccountSync).toHaveBeenCalledWith(account.id)
     expect(deleteWalletDb).toHaveBeenCalledWith(OLD_DB)
+    expect(clearAccountStatusHashCache).toHaveBeenCalledWith(account.id)
     expect(setAccountPassword).toHaveBeenCalledWith(account, 'Correct-Horse9')
     expect(isAccountVaultUnlocked(account.id)).toBe(true)
     expect(updateAccount).toHaveBeenCalledWith({
@@ -175,6 +186,7 @@ describe('account password flows', () => {
 
     expect(cancelAccountSync).toHaveBeenCalledWith(account.id)
     expect(deleteWalletDb).toHaveBeenCalledWith(OLD_DB)
+    expect(clearAccountStatusHashCache).toHaveBeenCalledWith(account.id)
     expect(isAccountVaultUnlocked(account.id)).toBe(false)
     expect(scrubLockedAccountInStore).toHaveBeenCalledWith(account.id)
   })
