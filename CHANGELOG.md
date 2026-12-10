@@ -9,9 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.3.18] - 2026-12-10
 
+### Changed
+
+- Update Zapstore listing screenshots from the latest Studio distribution artboards.
+
 ### Fixed
 
-- Fix crash when swiping horizontally between main tabs (`ReferenceError: Property 'TAB_SEGMENTS' doesn't exist` in `tabSwipeIndicatorProgress` worklet).
+- Skip or bound pre-build sync on transaction preview to prevent hangs.
+- Harden secure storage, clipboard, and screen capture handling (tighter Keychain accessibility, reject corrupt encrypted pairs, drop SeedQR clipboard copy, guard SeedQR and seed entry against screen capture, replace read-only PIN TextInputs with Views).
+- Smooth tab pager swipes, inline Ark detail icon, and Nostr chat polish.
 
 ## [0.3.17] - 2026-12-09
 
