@@ -7,6 +7,7 @@ import SSText from '@/components/SSText'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
 import type { NostrVideoEmbed } from '@/types/models/Nostr'
+import { isSafeHttpUrl } from '@/utils/markdown'
 
 import SSPressable from './SSPressable'
 
@@ -39,6 +40,9 @@ type SSNoteVideoLinkCardProps = {
 
 function SSNoteVideoLinkCard({ embed }: SSNoteVideoLinkCardProps) {
   function handleOpen() {
+    if (!isSafeHttpUrl(embed.watchUrl)) {
+      return
+    }
     void WebBrowser.openBrowserAsync(embed.watchUrl)
   }
 

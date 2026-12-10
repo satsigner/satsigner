@@ -1,4 +1,5 @@
 import type { NostrVideoEmbed } from '@/types/models/Nostr'
+import { isSafeHttpUrl } from '@/utils/markdown'
 import {
   isPlausibleImageHttpUrl,
   parseImetaByUrl,
@@ -8,7 +9,7 @@ import type { NostrImetaInfo } from '@/utils/nostrNoteMedia'
 
 function pushUrl(raw: string, seen: Set<string>, out: string[]) {
   const u = raw.trim().replace(/\)+$/, '')
-  if (!u || seen.has(u)) {
+  if (!u || !isSafeHttpUrl(u) || seen.has(u)) {
     return
   }
   seen.add(u)
@@ -83,7 +84,7 @@ function parseTwitchVodEmbed(url: string): NostrVideoEmbed | null {
   }
   return {
     provider: 'twitch_vod',
-    watchUrl: u.split('?')[0]
+    watchUrl: `https://www.twitch.tv/videos/${m[1]}`
   }
 }
 
@@ -111,17 +112,19 @@ function parseDirectVideoEmbed(
   imeta?: NostrImetaInfo
 ): NostrVideoEmbed | null {
   const u = url.trim()
-  if (!/^https?:\/\//i.test(u)) {
+  if (!isSafeHttpUrl(u)) {
     return null
   }
   const declaredVideo = imeta?.mime?.startsWith('video/') === true
   if (!declaredVideo && !VIDEO_FILE_EXT_RE.test(u)) {
     return null
   }
+  const thumbnailUrl =
+    imeta?.image && isSafeHttpUrl(imeta.image) ? imeta.image : undefined
   return {
     ...(imeta?.aspectRatio ? { aspectRatio: imeta.aspectRatio } : {}),
     provider: 'direct',
-    ...(imeta?.image ? { thumbnailUrl: imeta.image } : {}),
+    ...(thumbnailUrl ? { thumbnailUrl } : {}),
     watchUrl: u
   }
 }
