@@ -1,8 +1,8 @@
 # Preliminary Report: Post-Quantum Signature Adoption in Satsigner
 
 **Status**: Preliminary Report — Early Discussion Draft (not an implementation commitment)
-**Date**: 2026-12-08
-**Branch**: `feat/post-quantum-signatures`
+**Date**: 2026-12-08 *(updated 2026-12-10)*
+**Branch**: `feat/post-quantum-signatures` (PR #775)
 **Scope**: `apps/mobile` (crypto adapters, account/key models, backup, transport). No consensus changes.
 
 > This document exists to align on threat model, scope, cryptographic choices, and architecture **before** any production code. It is deliberately opinionated: §4 states a recommended default so the discussion refines one proposal instead of branching into four. Everything here is subject to change.
@@ -26,7 +26,7 @@ This report covers **signatures**. That is a deliberate exclusion, not an oversi
 | Nostr DMs (`api/nostrNip446.ts`, `api/nostrGiftWrap.ts`) | secp256k1 ECDH + NIP-44 | **Harvest-now-decrypt-later: applies today** |
 | NIP-46 remote signing | secp256k1 | Both |
 | Cashu / ecash mint signatures | secp256k1 | Forgery |
-| Ark, Lightning channels | secp256k1 | Forgeable, plus keyset commitment |
+| Ark, Lightning channels | secp256k1 | Forgeable, plus keyset commitment *(PQ Lightning prototype exists on SHRINCSnet via `py-pqln`, but BOLT 8 transport still needs a PQ KEM such as ML-KEM)* |
 
 Harvest-now-decrypt-later (HNDL) is a *present* problem for recorded ciphertext; signature forgery needs a CRQC to exist. Anyone reviewing this doc will ask why chat and ecash confidentiality is excluded. The honest answer is "it is a separate, arguably more urgent workstream" — that answer belongs in the doc, and possibly its own report.
 
@@ -67,7 +67,7 @@ That collides with how Satsigner works today:
 | --- | --- | --- |
 | Watch-only accounts | xpub + public derivation | **Impossible** as designed |
 | `importExtendedPub` | same | **Impossible** |
-| Descriptor sharing / QR export | BDK descriptors over xpubs | **No PQ descriptor standard exists** |
+| Descriptor sharing / QR export | BDK descriptors over xpubs | **No standard PQ xpub descriptor** (`shrincsnet/rust-miniscript-dev` prototypes explicit-key `mr()` descriptors only) |
 | Multisig cosigners | pubkey exchange via descriptors | Requires pre-shared pubkey sets |
 | Sweep / consolidate on a watch-only device | derives next address | **Impossible** |
 | Account recovery from seed on a new device | re-derive addresses | Works, but by index range only |
@@ -79,7 +79,7 @@ Candidate workarounds, all with costs:
 3. **Key-committing / publicly-derivable schemes.** None standardized for FIPS 204/205.
 4. **Classical watch-only + PQ signing that does not affect derivation.** Only possible if PQ is a spend-authorization layer over a classical-derivation address — i.e. exactly what no Bitcoin consensus rule supports today.
 
-Any on-chain PQ track must pick one of these and document the privacy and UX cost. This section should stay at the top of the doc until it is decided.
+Any on-chain PQ track must pick one of these and document the privacy and UX cost. The same non-tweakability constraint already showed up in practice in `ZeusLN/py-pqln`, which had to replace BOLT 3's EC-tweaked revocation keys with hash-preimage revocation leaves. This section should stay at the top of the doc until it is decided.
 
 ---
 
@@ -89,7 +89,7 @@ Any on-chain PQ track must pick one of these and document the privacy and UX cos
 2. **Verify-only PQ** (§7.1) — build the adapter to *verify* PQ signatures so cosigners, servers, and future protocols can be understood, without producing any PQ signature ourselves. Cheapest path to real capability.
 3. **PQ for backup integrity** (§7.3) — self-contained, testable, no on-chain story.
 4. **Track B (PQ/hybrid signing) — prototype only**, keyed behind a dev flag, pending §8 and §10.
-5. **Track C (on-chain, P2MR) — parked.** Revisit when `rust-bitcoin`/`bdk` upstream supports BIP-360 and consensus direction is clearer. Do not build a fork in this branch.
+5. **Track C (on-chain, P2MR) — parked for production, unblocked for low-cost signet observation.** A public P2MR + SHRINCS signet (`SHRINCSnet`) and prototype `bdk-dev` / `rust-miniscript-dev` branches now exist (§6.3), so observing or spiking against a public signet no longer requires maintaining a forked node. Still do not fork `react-native-bdk-sdk` or ship P2MR to production until upstream `rust-bitcoin`/`bdk` support lands and consensus direction is clearer.
 6. **Runtime boundary:** SLH-DSA may run in JS; **ML-DSA requires a native module before it is used for anything of value** (§10).
 
 ### 4.1 What we would have to be wrong about
@@ -126,24 +126,32 @@ Both signatures, both must verify.
 - **Pros**: no security regression in either direction — the only scheme family where a broken new primitive does not immediately cost users funds; natural for off-chain attestations.
 - **Cons**: two payloads, two verification paths, doubled size; not constructible on-chain without consensus support.
 
-### 5.4 Comparison
+### 5.4 SHRINCS (stateful hash-based with stateless fallback — Bitcoin prototype)
+Hash-based scheme proposed for Bitcoin's P2MR + SHRINCS + P-521 soft fork prototype (`SHRINCSnet`, 2026-12-08). Combines a compact stateful path (e.g., 660 B signatures for a depth-8 / 256-signature tree; 548–4,619 B across parameterizations; 49 B public keys) with a 5,777 B stateless fallback.
+
+- **Pros**: hash-only security assumption; ~12× smaller than SLH-DSA-128s on the stateful path; already demonstrated end-to-end on SHRINCSnet for on-chain P2MR spends and full Lightning channels (`ZeusLN/py-pqln`: commitment/coop-close 504 vB, HTLC-success 479 vB, 2-input penalty 528 vB, CSV sweep 283 vB).
+- **Cons**: unstandardized prototype (not NIST FIPS; consensus rules explicitly subject to change); stateful path still carries monotonic counter hazards — never sign twice with the same counter. Fits Lightning channels well (channels already require monotonic persisted state), but remains hazardous for general seed-restored, multi-device mobile wallets (§9.1).
+
+### 5.5 Comparison
 
 | Scheme | Pubkey | Sig | Mobile sign | Assumption | Standardized | On-chain today |
 | --- | --- | --- | --- | --- | --- | --- |
 | secp256k1 Schnorr *(baseline)* | 32 B | 64 B | < 1 ms | ECDLP *(quantum-broken)* | BIP-340 | Yes |
 | ML-DSA-44 | 1,312 B | 2,420 B | Fast | Module lattices | FIPS 204 | No |
 | ML-DSA-65 | 1,952 B | 3,309 B | Fast | Module lattices | FIPS 204 | No |
+| SHRINCS *(stateful / fallback)* | 49 B | 548–4,619 B *(660 B typ.)* / 5,777 B | Fast–moderate | Hash-only | Prototype *(not FIPS)* | Custom signet (`SHRINCSnet`) only |
 | SLH-DSA-SHA2-128s | 32 B | 7,856 B | Slow in JS | Hash-only | FIPS 205 | No |
 | SLH-DSA-SHA2-128f | 32 B | 17,088 B | Moderate | Hash-only | FIPS 205 | No |
 | Hybrid secp256k1 + PQ | 32 B + PQ | 64 B + PQ | PQ-bound | Combined | Emerging | No |
 
-### 5.5 Cost of a signature, in vbytes and sats
+### 5.6 Cost of a signature, in vbytes and sats
 
-One P2WPKH-style input, pubkey and signature both in the witness, excluding output/fee rounding:
+One P2WPKH-style input, pubkey and signature both in the witness, excluding output/fee rounding (plus measured SHRINCS P2MR witness costs from SHRINCSnet for reference):
 
 | Scheme | Input size | 5 sat/vB | 20 sat/vB | 100 sat/vB |
 | --- | --- | --- | --- | --- |
 | Schnorr | 68 vB | 340 | 1,360 | 6,800 |
+| SHRINCS *(depth-8 stateful, P2MR CSV sweep measured)* | ~283 vB *(full tx)* | ~1,415 | ~5,660 | ~28,300 |
 | ML-DSA-44 | ~1,001 vB | 5,005 | 20,020 | 100,100 |
 | ML-DSA-65 | ~1,384 vB | 6,920 | 27,680 | 138,400 |
 | SLH-DSA-128s | ~2,040 vB | 10,200 | 40,800 | 204,000 |
@@ -151,7 +159,7 @@ One P2WPKH-style input, pubkey and signature both in the witness, excluding outp
 
 A 10-input ML-DSA-65 consolidation is ~13,840 vB. This is the table to show users before any "quantum-safe wallet" language is considered: PQ spending is a real fee decision, not a toggle.
 
-### 5.6 Open on-chain mechanics (research question, not an assertion)
+### 5.7 Open on-chain mechanics (research question, not an assertion)
 
 Whether PQ signatures are even *constructible* in Bitcoin consensus today is unresolved in this doc and decides the roadmap. Needs an owner to verify against actual policy rules:
 
@@ -174,11 +182,11 @@ Adapter (`utils/pqCrypto.ts`) plus application to versioned message signing, cos
 
 - **Tradeoff**: real PQ key/storage/transport UX today; no on-chain protection.
 
-### 6.3 Track C — On-chain pubkey-exposure mitigation (P2MR / BIP-360) *(parked)*
-**P2MR is not a PQ signature scheme.** BIP-360 (formerly **P2QRH**) removes the Taproot key path, so no pubkey is ever revealed on-chain and spends are script-path only. It is signature-agnostic: a P2MR output spent with Schnorr is hash-protected at spend time, not quantum-safe.
+### 6.3 Track C — On-chain pubkey-exposure mitigation & PQ leaves (P2MR / BIP-360) *(parked for production)*
+**P2MR itself is not a PQ signature scheme.** BIP-360 (formerly **P2QRH**) removes the Taproot key path (`OP_2 <32-byte Merkle root>`, `tb1z…`), so no pubkey is ever revealed on-chain and spends are script-path only. It is signature-agnostic: a P2MR output spent with Schnorr is hash-protected at spend time, not quantum-safe; PQ security requires a PQ script leaf (such as SHRINCS on leaf version `0xc2` in the 2026-12-08 prototype).
 
-- **Infrastructure reality**: there is **no public PQ-enabled signet**. Experimenting means maintaining our own forked node/regtest chain — a standing cost, not a weekend spike.
-- **Upstream reality**: `react-native-bdk-sdk@0.8.0` cannot build, sign, or sync P2MR/PQ scripts. Adding `'P2MR'` to `ScriptVersionTypeSchema` would produce a type BDK cannot honour. On-chain work requires upstream `rust-bitcoin`/`bdk` plus a new native binding — not "isolate `api/bdk.ts`".
+- **Infrastructure reality (updated 2026-12-10)**: a public PQ-enabled custom signet now exists — **SHRINCSnet** (`shrincsnet.com`), running the `26-12-08-p2mr-shrincs-p521` soft fork prototype (P2MR + SHRINCS `0xc2` + P-521 `0xc4` + Tripwire), with public Electrum (`ssl://electrs.shrincsnet.com:50002`), Esplora/mempool (`mempool.shrincsnet.com/api`), and faucet. ZeusLN (`py-pqln`) has already demonstrated end-to-end P2MR + SHRINCS Lightning channels on it, with `rust-lightning` / `ldk-node` targeted next. Experimentation no longer requires operating our own forked node, though the consensus rules are unreviewed and explicitly unstable.
+- **Upstream reality**: `shrincsnet/bdk-dev` (`feat/p2mr`) and `shrincsnet/rust-miniscript-dev` (`p2mr`, `mr()` descriptors) exist as prototypes, but `react-native-bdk-sdk@0.8.0` and upstream `rust-bitcoin`/`bdk` still cannot build, sign, or sync P2MR/PQ scripts. Adding `'P2MR'` to `ScriptVersionTypeSchema` would still produce a type our shipped BDK binding cannot honour. Production on-chain work still requires upstream `rust-bitcoin`/`bdk` plus a new native binding — not "isolate `api/bdk.ts`".
 - **Consensus reality**: unactivated, contested, multi-year.
 
 ---
@@ -209,8 +217,10 @@ Related decision: one mnemonic now protects two signature families. If either tu
 
 ## 9. Rejected Approaches (and Why)
 
-### 9.1 Stateful hash-based signatures (XMSS / LMS / HSS — RFC 8391, RFC 8554)
-Smaller signatures (~2.5 KB) and fast signing on hash-only assumptions. **Rejected**: one-time state must be monotonic; a single index reuse leaks the key catastrophically. Mobile wallets have seed recovery, backup/restore, multi-device use, duress wipes, and OS rollback/crash edge cases. Guaranteeing global one-time state across restores is not achievable.
+### 9.1 Stateful hash-based signatures (XMSS / LMS / HSS — RFC 8391, RFC 8554; caveat for SHRINCS)
+Smaller signatures (~2.5 KB for XMSS/LMS; ~660 B for SHRINCS depth-8) and fast signing on hash-only assumptions. **Rejected for general mobile on-chain wallets**: one-time state must be monotonic; a single index reuse leaks the key catastrophically. Mobile wallets have seed recovery, backup/restore, multi-device use, duress wipes, and OS rollback/crash edge cases. Guaranteeing global one-time state across restores is not achievable.
+
+- **Distinction for SHRINCS**: SHRINCS adds a 5,777 B stateless fallback and is being prototyped on SHRINCSnet for both on-chain P2MR and Lightning (`ZeusLN/py-pqln`). Lightning already requires monotonic persisted channel state (never sign two versions of one state), so SHRINCS's counter fits Lightning's persistence model in a way it does not fit stateless seed-restored mobile wallets. Revisit SHRINCS for on-chain or Lightning only if Bitcoin consensus converges on it and a safe recovery UX (e.g., stateless-fallback-only after restore) is specified.
 
 ### 9.2 FN-DSA (FALCON / FIPS 206) — deferred, not rejected
 Smallest PQ signatures (~666 B) and compact keys (~897 B). **Deferred**: signing uses discrete Gaussian sampling over NTRU lattices with floating-point arithmetic, which is hard to do in constant time and fragile across heterogeneous mobile CPUs and JS engines; FIPS 206 is still draft, and audited mobile/native implementations lag. Revisit if Bitcoin consensus coalesces around it.
@@ -278,7 +288,7 @@ NIST ACVP / known-answer tests for FIPS 204/205 in `apps/mobile/tests/unit/utils
 | 4 | Track A (exposure audit + copy) | Ships independently of any PQ crypto |
 | 5 | Verify-only PQ, then backup-integrity signing | No PQ private material produced on-device for value |
 | 6 | Track B prototype behind dev flag | Side-channel + perf review sign-off |
-| 7 | Track C | Parked until upstream `bdk` supports P2MR |
+| 7 | Track C | Parked for production until upstream `bdk` supports P2MR; optional read-only/signet spike against SHRINCSnet (`electrs.shrincsnet.com:50002` / `shrincsnet/bdk-dev`) now possible without self-hosting a fork |
 
 ---
 
@@ -298,3 +308,19 @@ NIST ACVP / known-answer tests for FIPS 204/205 in `apps/mobile/tests/unit/utils
 | --- | --- | --- |
 | 2026-12-08 | P2MR is an exposure mitigation, not a PQ signature scheme; Track C reclassified and parked | Proposed |
 | 2026-12-08 | ML-DSA signing requires a native module; SLH-DSA may run in JS | Proposed |
+| 2026-12-10 | SHRINCSnet + `ZeusLN/py-pqln` establish a public P2MR/SHRINCS signet and PQ Lightning reference; Track C remains parked for production until upstream BDK/consensus, and stateful signing remains rejected for seed-restored mobile wallets | Proposed |
+
+---
+
+## 15. References
+
+- **PR #775 (this report)**: https://github.com/satsigner/satsigner/pull/775
+- **Evan Kaloudis (ZeusLN) — First PQ Lightning channel (SHRINCS over P2MR on SHRINCSnet)** *(Nostr note, 2026-12-09)*: https://njump.me/nevent1qvzqqqqqqypzqtvcwwe9huka5c2pdpx5f40tw6h4nut80z993cmr4vt8rlh7apljqy88wumn8ghj7mn0wvhxcmmv9uq32amnwvaz7tmwdaehgu3wdau8gu3wv3jhvtcqyzxufa9zkvxm0ye76ustjavllkvpd2ft0vgytdvae9vvznr5hcsxqcj9fq3
+- **`ZeusLN/py-pqln`** (MIT prototype Lightning channel with SHRINCS over P2MR; `rust-lightning` / `ldk-node` next): https://github.com/ZeusLN/py-pqln
+- **Fully PQ P2MR-funded Lightning channel tx on SHRINCSnet**: https://mempool.shrincsnet.com/tx/34ac316985f2bac4bf160e0b2d741fdf0641e85b5b238d39ae637aa855ef40a3
+- **SHRINCSnet** (public P2MR / SHRINCS / P-521 signet, explorer, Electrum `ssl://electrs.shrincsnet.com:50002`, faucet): https://shrincsnet.com
+- **Delving Bitcoin — Design for a Bitcoin cryptography upgrade**: https://delvingbitcoin.org/t/design-for-a-bitcoin-cryptography-upgrade/3338
+- **Prototype Rust/BDK forks for P2MR + SHRINCS**:
+  - `shrincsnet/bdk-dev` (`feat/p2mr`): https://github.com/shrincsnet/bdk-dev/tree/feat/p2mr
+  - `shrincsnet/rust-miniscript-dev` (`p2mr`, `mr()` descriptors): https://github.com/shrincsnet/rust-miniscript-dev/tree/p2mr
+  - `shrincsnet/bitcoin-dev` (`26-12-08-p2mr-shrincs-p521`): https://github.com/shrincsnet/bitcoin-dev/tree/26-12-08-p2mr-shrincs-p521
