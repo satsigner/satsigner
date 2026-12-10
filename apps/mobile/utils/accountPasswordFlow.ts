@@ -81,9 +81,12 @@ async function unlockAccountVaultFlow(
 }
 
 async function lockAccountVaultFlow(accountId: string): Promise<void> {
-  await closeAndDeleteAccountWallet(accountId)
-  useAccountVaultSessionStore.getState().lockAccountVaultState(accountId)
-  useAccountsStore.getState().scrubLockedAccountInStore(accountId)
+  try {
+    await closeAndDeleteAccountWallet(accountId)
+  } finally {
+    useAccountVaultSessionStore.getState().lockAccountVaultState(accountId)
+    useAccountsStore.getState().scrubLockedAccountInStore(accountId)
+  }
 }
 
 async function lockAllAccountVaultsFlow(): Promise<void> {
@@ -100,9 +103,8 @@ async function lockAllAccountVaultsFlow(): Promise<void> {
     .map((a) => a.id)
 
   const allIds = [...new Set([...unlockedIds, ...protectedWithWallet])]
-  for (const id of allIds) {
-    await lockAccountVaultFlow(id)
-  }
+  // One account failing to close its wallet must not keep the others open.
+  await Promise.allSettled(allIds.map(lockAccountVaultFlow))
   useAccountVaultSessionStore.getState().clearAllUnlockedVaults()
 }
 

@@ -36,6 +36,7 @@ import {
 import {
   changeAccountPasswordFlow,
   lockAccountVaultFlow,
+  lockAllAccountVaultsFlow,
   protectAccountWithPassword,
   removeAccountPasswordFlow
 } from '@/utils/accountPasswordFlow'
@@ -176,6 +177,26 @@ describe('account password flows', () => {
     expect(deleteWalletDb).toHaveBeenCalledWith(OLD_DB)
     expect(isAccountVaultUnlocked(account.id)).toBe(false)
     expect(scrubLockedAccountInStore).toHaveBeenCalledWith(account.id)
+  })
+
+  it('locks every vault even when closing one wallet fails', async () => {
+    const other = { ...account, id: 'acc-2' }
+    useAccountVaultSessionStore
+      .getState()
+      .setUnlockedVault(account.id, FAKE_VAULT)
+    useAccountVaultSessionStore
+      .getState()
+      .setUnlockedVault(other.id, FAKE_VAULT)
+    jest
+      .mocked(waitForAccountSyncWork)
+      .mockRejectedValueOnce(new Error('sync stuck'))
+
+    await lockAllAccountVaultsFlow()
+
+    expect(isAccountVaultUnlocked(account.id)).toBe(false)
+    expect(isAccountVaultUnlocked(other.id)).toBe(false)
+    expect(scrubLockedAccountInStore).toHaveBeenCalledWith(account.id)
+    expect(scrubLockedAccountInStore).toHaveBeenCalledWith(other.id)
   })
 
   it('restores plaintext storage when the password is removed', async () => {
