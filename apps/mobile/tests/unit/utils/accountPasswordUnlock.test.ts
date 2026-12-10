@@ -1,7 +1,10 @@
 import { useAuthStore } from '@/store/auth'
 import type { Key } from '@/types/models/Account'
 import { unlockAccountSecrets } from '@/utils/accountPassword'
-import { submitAccountPassword } from '@/utils/accountPasswordUnlock'
+import {
+  checkAccountPassword,
+  submitAccountPassword
+} from '@/utils/accountPasswordUnlock'
 import { deleteBitcoinAccount } from '@/utils/deleteBitcoinAccount'
 
 jest.mock<typeof import('@/utils/accountPassword')>(
@@ -91,5 +94,37 @@ describe('submitAccountPassword', () => {
 
     expect(deleteBitcoinAccount).toHaveBeenCalledWith(account.id)
     expect(useAuthStore.getState().accountPasswordAttempts).toStrictEqual({})
+  })
+})
+
+describe('checkAccountPassword', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    useAuthStore.setState(useAuthStore.getInitialState(), true)
+  })
+
+  it('counts a failed password change like a wrong prompt entry', async () => {
+    const change = jest.fn().mockResolvedValue(null)
+
+    await checkAccountPassword(account.id, change, NOW)
+
+    expect(change).toHaveBeenCalledTimes(1)
+    expect(
+      useAuthStore.getState().accountPasswordAttempts[account.id]?.failed
+    ).toBe(1)
+  })
+
+  it('runs no password change while the lockout runs', async () => {
+    useAuthStore.setState({
+      accountPasswordAttempts: {
+        [account.id]: { failed: 9, lockedUntil: NOW + 30_000 }
+      }
+    })
+    const change = jest.fn().mockResolvedValue(true)
+
+    const result = await checkAccountPassword(account.id, change, NOW)
+
+    expect(result).toStrictEqual({ kind: 'locked', remainingMs: 30_000 })
+    expect(change).not.toHaveBeenCalled()
   })
 })
