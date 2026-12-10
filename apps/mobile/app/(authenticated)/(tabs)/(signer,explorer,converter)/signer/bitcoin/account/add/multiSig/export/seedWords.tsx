@@ -72,7 +72,7 @@ export default function SeedWordsPage() {
 
   return (
     <MultiSigSeedWordsContent
-      key={`${accountData.id}:${keyIndexNum}`}
+      key={keyIndexNum}
       accountId={accountData.id}
       keyData={key}
       keyIndexNum={keyIndexNum}
