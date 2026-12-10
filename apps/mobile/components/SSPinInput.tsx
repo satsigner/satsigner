@@ -1,8 +1,10 @@
 import { LinearGradient } from 'expo-linear-gradient'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import type { Dispatch, ReactNode, SetStateAction } from 'react'
-import { StyleSheet, TextInput, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import type { LayoutChangeEvent } from 'react-native'
 import Animated, {
+  cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
@@ -58,31 +60,22 @@ function SSPinInput({
   const cellGap = Layout.hStack.gap.xs
   const [rowWidth, setRowWidth] = useState(0)
   const cellSize =
-    rowWidth > 0
-      ? Math.min(
-          PIN_CELL_MAX_SIZE,
-          Math.floor((rowWidth - cellGap * (pin.length - 1)) / pin.length)
+    rowWidth > 0 && pin.length > 0
+      ? Math.max(
+          PIN_CELL_MIN_SIZE,
+          Math.min(
+            PIN_CELL_MAX_SIZE,
+            Math.floor((rowWidth - cellGap * (pin.length - 1)) / pin.length)
+          )
         )
       : PIN_CELL_MAX_SIZE
   // Filled dot scales with the cell and is centered geometrically (not via
   // font metrics), so it stays visible and centered at every PIN length.
   const dotSize = Math.max(5, Math.round(cellSize * 0.18))
 
-  const fillEndedFiredRef = useRef(false)
-
-  useEffect(() => {
-    if (!isPinFilled(pin)) {
-      fillEndedFiredRef.current = false
-      return
-    }
-    if (fillEndedFiredRef.current) {
-      return
-    }
-    fillEndedFiredRef.current = true
-    if (onFillEnded) {
-      onFillEnded(pin.join(''))
-    }
-  }, [pin, onFillEnded])
+  function handleRowLayout(event: LayoutChangeEvent) {
+    setRowWidth(event.nativeEvent.layout.width)
+  }
 
   function handleDelete() {
     setPin(deletePinDigit)
@@ -93,16 +86,26 @@ function SSPinInput({
   }
 
   function handlePress(digit: string) {
-    setPin((prev) => fillPinDigit(prev, digit))
+    const submitted = { done: false }
+    setPin((prev) => {
+      if (isPinFilled(prev)) {
+        return prev
+      }
+      const next = fillPinDigit(prev, digit)
+      if (isPinFilled(next) && !submitted.done) {
+        submitted.done = true
+        queueMicrotask(() => {
+          onFillEnded?.(next.join(''))
+        })
+      }
+      return next
+    })
   }
 
   return (
     <SSVStack itemsCenter gap="none" justifyBetween>
       <SSVStack gap="none" itemsCenter widthFull>
-        <View
-          style={styles.pinRow}
-          onLayout={(e) => setRowWidth(e.nativeEvent.layout.width)}
-        >
+        <View style={styles.pinRow} onLayout={handleRowLayout}>
           <SSHStack gap="xs">
             {Array.from({ length: pin.length }).map((_, index) => {
               const isActive = index === currentIndex
@@ -131,15 +134,14 @@ function SSPinInput({
                       overflow: 'hidden'
                     }}
                   >
-                    <TextInput
+                    <View
+                      importantForAccessibility="no"
                       style={[
                         styles.pinInputBase,
                         isFilled && !isActive && styles.pinInputFilled,
                         isActive && !isFilled && styles.pinInputActiveEmpty,
                         isActive && isFilled && styles.pinInputActiveFilled
                       ]}
-                      value=""
-                      readOnly
                     />
                     {isFilled ? (
                       <View pointerEvents="none" style={styles.pinDotHost}>
@@ -207,6 +209,7 @@ const PIN_CELL_BORDER = Math.max(StyleSheet.hairlineWidth, 1)
 const PIN_OUTER_RADIUS = Sizes.pinInput.borderRadius + PIN_CELL_BORDER
 /** Max square size; smaller than the raw cell so short PINs aren't oversized. */
 const PIN_CELL_MAX_SIZE = 54
+const PIN_CELL_MIN_SIZE = 28
 const PIN_FEEDBACK_SLOT_MIN_HEIGHT = 64 /** Keeps keyboard position stable when tries-left / warning copy appears (2 lines). */
 const PIN_LIGHT_SPREAD = 0.28
 const PIN_LIGHT_X_HALF = 0.072
@@ -269,6 +272,9 @@ function PinCellGlow() {
         -1
       )
     )
+    return () => {
+      cancelAnimation(opacity)
+    }
   })
 
   const animatedStyle = useAnimatedStyle(() => ({ opacity: opacity.value }))
@@ -405,11 +411,8 @@ const styles = StyleSheet.create({
   pinInputBase: {
     backgroundColor: Colors.gray[850],
     borderRadius: Sizes.pinInput.borderRadius,
-    color: Colors.white,
     flex: 1,
-    fontSize: Sizes.textInput.fontSize.default,
     height: '100%',
-    textAlign: 'center',
     width: '100%'
   },
   pinInputFilled: {
