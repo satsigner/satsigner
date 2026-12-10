@@ -27,6 +27,7 @@ import {
 } from '@/utils/bip39'
 import type { DetectedContent } from '@/utils/contentDetector'
 import { estimatePassphraseStrength } from '@/utils/passphraseStrength'
+import { normalizeSeedWord } from '@/utils/seed'
 
 type SeedWordInfo = {
   value: string
@@ -263,7 +264,7 @@ export default function SSSeedWordsInput({
       if (!existingWord) {
         return
       }
-      const normalizedWord = word.normalize('NFKD').trim().toLowerCase()
+      const normalizedWord = normalizeSeedWord(word)
       const isValidWord = wordList.includes(normalizedWord)
       const newSeedWordsInfo = seedWordsInfo.map((info, idx) =>
         idx === currentWordIndex
@@ -335,7 +336,7 @@ export default function SSSeedWordsInput({
       const newSeedWordsInfo = seed.map((value) => ({
         dirty: false,
         valid: true,
-        value: value.normalize('NFKD').trim().toLowerCase()
+        value: normalizeSeedWord(value)
       }))
 
       setSeedWordsInfo(newSeedWordsInfo)
@@ -412,7 +413,7 @@ export default function SSSeedWordsInput({
     if (!seedWordsInfo[index]) {
       return
     }
-    const normalizedValue = value.normalize('NFKD').trim().toLowerCase()
+    const normalizedValue = normalizeSeedWord(value)
     const isValidWord = wordList.includes(normalizedValue)
 
     setCurrentWordText(normalizedValue)

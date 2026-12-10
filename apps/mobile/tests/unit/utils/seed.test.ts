@@ -1,5 +1,7 @@
+import { getWordList } from '@/utils/bip39'
 import {
   getConfirmWordCandidates,
+  normalizeSeedWord,
   parseKeyIndex,
   splitMnemonicWords,
   toSeedLayoutCount
@@ -40,6 +42,18 @@ describe('seed utils', () => {
       expect(parseKeyIndex('1.5')).toBeNull()
       expect(parseKeyIndex('0x1')).toBeNull()
       expect(parseKeyIndex('abc')).toBeNull()
+    })
+  })
+
+  describe('normalizeSeedWord', () => {
+    it('trims and lowercases a typed word', () => {
+      expect(normalizeSeedWord(' Abandon ')).toBe('abandon')
+    })
+
+    it('matches the NFKD form the BIP39 wordlists use', () => {
+      const composed = 'nébuleux'
+      expect(normalizeSeedWord(composed)).toBe(composed.normalize('NFKD'))
+      expect(getWordList('french')).toContain(normalizeSeedWord(composed))
     })
   })
 

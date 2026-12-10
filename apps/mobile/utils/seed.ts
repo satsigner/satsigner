@@ -17,6 +17,10 @@ function parseKeyIndex(raw: string | string[] | undefined) {
   return Number.parseInt(value, 10)
 }
 
+function normalizeSeedWord(word: string) {
+  return word.normalize('NFKD').trim().toLowerCase()
+}
+
 function splitMnemonicWords(mnemonic: string) {
   return mnemonic.replaceAll(',', ' ').trim().split(/\s+/).filter(Boolean)
 }
@@ -69,6 +73,7 @@ function getConfirmWordCandidates(
 
 export {
   getConfirmWordCandidates,
+  normalizeSeedWord,
   parseKeyIndex,
   splitMnemonicWords,
   toSeedLayoutCount
