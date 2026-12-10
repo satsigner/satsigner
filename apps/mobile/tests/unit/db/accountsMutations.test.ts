@@ -1,6 +1,12 @@
 import { getDb, runTransaction } from '@/db/connection'
-import { insertAccount, insertLockedAccount } from '@/db/mutations/accounts'
+import {
+  insertAccount,
+  insertLockedAccount,
+  updateFullAccount
+} from '@/db/mutations/accounts'
+import { useAccountVaultSessionStore } from '@/store/accountVaultSession'
 import type { Account } from '@/types/models/Account'
+import { createLockedAccountStub } from '@/utils/accountVaultData'
 
 jest.mock<typeof import('@/db/connection')>('@/db/connection', () => ({
   getDb: jest.fn(),
@@ -105,5 +111,36 @@ describe('db/mutations/accounts INSERT binding count', () => {
     expect(counts.columnCount).toBeGreaterThan(0)
     expect(counts.placeholderCount).toBe(counts.columnCount)
     expect(counts.paramCount).toBe(counts.columnCount)
+  })
+})
+
+describe('updateFullAccount for a protected account', () => {
+  const execute = jest.fn(() => ({ rows: { _array: [] }, rowsAffected: 0 }))
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    const fakeTx = { execute }
+    jest.mocked(getDb).mockReturnValue(fakeTx as never)
+    jest.mocked(runTransaction).mockImplementation((fn) => fn(fakeTx as never))
+    useAccountVaultSessionStore.getState().setUnlockedVault('acc-1', {
+      passwordKey: { kdf: 'pbkdf2:i=1', key: 'a'.repeat(64), salt: 'b' },
+      secrets: [{ mnemonic: 'abandon about' }]
+    })
+  })
+
+  afterEach(() => {
+    useAccountVaultSessionStore.getState().clearAllUnlockedVaults()
+  })
+
+  it('never seals the name-only stub over the account data', () => {
+    const stub = createLockedAccountStub(makeAccount({ name: 'Renamed' }))
+
+    updateFullAccount(stub)
+
+    expect(execute).toHaveBeenCalledTimes(1)
+    expect(execute).toHaveBeenCalledWith(
+      'UPDATE accounts SET name = ? WHERE id = ?',
+      ['Renamed', 'acc-1']
+    )
   })
 })
