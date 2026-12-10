@@ -64,6 +64,7 @@ export type SignerDashboardData = {
   bitcoin: {
     active: boolean
     accountCount: number
+    singleAccountId?: string
     watchOnlyCount: number
     balanceSats: number
     mempoolPendingSats: number
@@ -74,8 +75,10 @@ export type SignerDashboardData = {
   ark: {
     active: boolean
     accountCount: number
+    singleAccountId?: string
     totalSats: number
     spendableSats: number
+    onchainSats: number
     pendingSats: number
     needsRefreshSats: number
     vtxoCount: number
@@ -83,6 +86,7 @@ export type SignerDashboardData = {
   ecash: {
     active: boolean
     accountCount: number
+    singleAccountId?: string
     balanceSats: number
     includedInTotal: boolean
     mintCount: number

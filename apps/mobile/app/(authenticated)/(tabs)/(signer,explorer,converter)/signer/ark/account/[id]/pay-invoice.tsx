@@ -22,7 +22,7 @@ import { useArkStore } from '@/store/ark'
 import { useZapFlowStore } from '@/store/zapFlow'
 import { Colors, Sizes, Typography } from '@/styles'
 import type { ArkFeeEstimate } from '@/types/models/Ark'
-import { truncateArkCounterparty } from '@/utils/arkMovement'
+import { formatArkInvoiceLabel } from '@/utils/arkMovement'
 import { getBolt11Network } from '@/utils/bolt11Network'
 import { formatFiatPrice, formatNumber } from '@/utils/format'
 
@@ -165,7 +165,11 @@ export default function ArkPayInvoicePage() {
               <View style={styles.destinationBox}>
                 <SSClipboardCopy text={invoice}>
                   <SSText color="muted" size="xs" style={styles.monospace}>
-                    {truncateArkCounterparty(invoice, INVOICE_TRUNCATE_CHARS)}
+                    {formatArkInvoiceLabel(
+                      invoice,
+                      INVOICE_TRUNCATE_CHARS,
+                      privacyMode
+                    )}
                   </SSText>
                 </SSClipboardCopy>
               </View>

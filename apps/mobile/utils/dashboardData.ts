@@ -84,6 +84,60 @@ export const SIGNER_LAYER_ROUTES: Record<SignerLayerKey, Href> = {
   nostr: '/signer/nostr'
 }
 
+export type SignerWalletAction = 'send' | 'receive'
+
+export function resolveSignerQuickActionRoute(
+  data: SignerDashboardData,
+  action: SignerWalletAction
+): Href {
+  if (data.bitcoin.active) {
+    if (data.bitcoin.accountCount === 1 && data.bitcoin.singleAccountId) {
+      return action === 'send'
+        ? {
+            params: { id: data.bitcoin.singleAccountId },
+            pathname: '/signer/bitcoin/account/[id]/signAndSend/selectUtxoList'
+          }
+        : {
+            params: { id: data.bitcoin.singleAccountId },
+            pathname: '/signer/bitcoin/account/[id]/receive'
+          }
+    }
+    return {
+      params: { action },
+      pathname: '/signer/bitcoin/accountList'
+    }
+  }
+  if (data.ark.active) {
+    if (data.ark.accountCount === 1 && data.ark.singleAccountId) {
+      return action === 'send'
+        ? {
+            params: { id: data.ark.singleAccountId },
+            pathname: '/signer/ark/account/[id]/send'
+          }
+        : {
+            params: { id: data.ark.singleAccountId },
+            pathname: '/signer/ark/account/[id]/receive'
+          }
+    }
+    return {
+      params: { action },
+      pathname: '/signer/ark'
+    }
+  }
+  if (data.lightning.active) {
+    return action === 'send'
+      ? '/signer/lightning/pay'
+      : '/signer/lightning/invoice'
+  }
+  if (data.ecash.active) {
+    return {
+      params: { action },
+      pathname: '/signer/ecash'
+    }
+  }
+  return SIGNER_LAYER_ROUTES.bitcoin
+}
+
 export type SplitAmount = {
   value: string
   unit: string

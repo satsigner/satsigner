@@ -35,8 +35,9 @@ function getRemoteProviderLabel(providerUrl: string | null): string {
   }
 }
 
-function buildPriceChartData({
+export function buildPriceChartData({
   btcPrice,
+  priceFetchedAtSec,
   priceSource,
   remoteProviderLabel,
   localSeries,
@@ -44,6 +45,7 @@ function buildPriceChartData({
   fetchCurrentPrices
 }: {
   btcPrice: number
+  priceFetchedAtSec: number | null
   priceSource: ConverterPriceChartSource
   remoteProviderLabel: string
   localSeries: ConverterPricePoint[]
@@ -70,16 +72,16 @@ function buildPriceChartData({
       : []
 
   const points: ConverterPricePoint[] = [...baseSeries]
-  const nowSec = Math.floor(Date.now() / MS_PER_SECOND)
   const lastPoint = points.at(-1)
 
   if (
     fetchCurrentPrices &&
     btcPrice > 0 &&
     priceSource === 'remote' &&
-    (!lastPoint || nowSec - lastPoint.time >= SECONDS_PER_DAY / 2)
+    priceFetchedAtSec !== null &&
+    (!lastPoint || priceFetchedAtSec - lastPoint.time >= SECONDS_PER_DAY / 2)
   ) {
-    points.push({ price: btcPrice, time: nowSec })
+    points.push({ price: btcPrice, time: priceFetchedAtSec })
   }
 
   if (points.length < 2) {
@@ -123,15 +125,21 @@ function buildPriceChartData({
 }
 
 export function useConverterDashboardData(): ConverterDashboardData {
-  const [btcPrice, fiatCurrency, storePriceSource, priceProviderUrl] =
-    usePriceStore(
-      useShallow((state) => [
-        state.btcPrice,
-        state.fiatCurrency,
-        state.priceSource,
-        state.priceProviderUrl
-      ])
-    )
+  const [
+    btcPrice,
+    fiatCurrency,
+    priceFetchedAtSec,
+    storePriceSource,
+    priceProviderUrl
+  ] = usePriceStore(
+    useShallow((state) => [
+      state.btcPrice,
+      state.fiatCurrency,
+      state.priceFetchedAtSec,
+      state.priceSource,
+      state.priceProviderUrl
+    ])
+  )
   const [fetchCurrentPrices, fetchHistoricalPrices, privacyMode] =
     useSettingsStore(
       useShallow((state) => [
@@ -177,6 +185,7 @@ export function useConverterDashboardData(): ConverterDashboardData {
     fetchCurrentPrices,
     fetchHistoricalPrices,
     localSeries,
+    priceFetchedAtSec,
     priceSource: effectiveSource,
     remoteProviderLabel
   })

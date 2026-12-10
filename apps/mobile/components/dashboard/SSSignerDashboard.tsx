@@ -47,6 +47,7 @@ import {
   countActiveSignerLayers,
   countSignerActionableAlerts,
   plainAmount,
+  resolveSignerQuickActionRoute,
   SIGNER_LAYER_ROUTES,
   splitFiatAmount,
   splitSatsAmount
@@ -429,7 +430,9 @@ function SSSignerDashboard({
 
     if (widget.kind === 'ark') {
       const hasArkBreakdown =
-        data.ark.pendingSats > 0 || data.ark.needsRefreshSats > 0
+        data.ark.pendingSats > 0 ||
+        data.ark.needsRefreshSats > 0 ||
+        data.ark.onchainSats > 0
       return (
         <SSDashboardCard onPress={onPress} tone={widget.tone}>
           <View style={styles.spaceBetweenTight}>
@@ -449,6 +452,11 @@ function SSSignerDashboard({
                       color: Colors.gray[200],
                       key: 'spendable',
                       value: data.ark.spendableSats
+                    },
+                    {
+                      color: Colors.gray[300],
+                      key: 'onchain',
+                      value: data.ark.onchainSats
                     },
                     {
                       color: Colors.gray[500],
@@ -832,15 +840,8 @@ function SSSignerDashboard({
     }
 
     if (widget.kind === 'quickActions') {
-      const primaryWalletRoute: Href = data.bitcoin.active
-        ? SIGNER_LAYER_ROUTES.bitcoin
-        : data.ark.active
-          ? SIGNER_LAYER_ROUTES.ark
-          : data.lightning.active
-            ? SIGNER_LAYER_ROUTES.lightning
-            : data.ecash.active
-              ? SIGNER_LAYER_ROUTES.ecash
-              : SIGNER_LAYER_ROUTES.bitcoin
+      const sendRoute = resolveSignerQuickActionRoute(data, 'send')
+      const receiveRoute = resolveSignerQuickActionRoute(data, 'receive')
       const chatRoute: Href = data.nostr.activeNpub
         ? nostrAccountHref(data.nostr.activeNpub, 'chat')
         : SIGNER_LAYER_ROUTES.nostr
@@ -854,7 +855,7 @@ function SSSignerDashboard({
           ),
           id: 'send',
           label: t('dashboard.signer.actionSend'),
-          onPress: () => openRoute(primaryWalletRoute),
+          onPress: () => openRoute(sendRoute),
           primary: true
         },
         {
@@ -863,7 +864,7 @@ function SSSignerDashboard({
           ),
           id: 'receive',
           label: t('dashboard.signer.actionReceive'),
-          onPress: () => openRoute(primaryWalletRoute)
+          onPress: () => openRoute(receiveRoute)
         },
         {
           icon: (color, size) => (
