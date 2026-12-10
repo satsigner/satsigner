@@ -188,9 +188,6 @@ function SSConverterDashboard({
     }
 
     if (widget.kind === 'quickPresets') {
-      const maxLog = Math.log10(
-        Math.max(...data.quickPresets.map((p) => p.sats), 10)
-      )
       return (
         <SSDashboardCard onPress={onPress} tone={widget.tone}>
           <View style={styles.stack}>
@@ -207,11 +204,6 @@ function SSConverterDashboard({
                   <SSDashboardAmount
                     amount={fiat(preset.sats)}
                     variant="secondary"
-                  />
-                  <SSDashboardBar
-                    height={2}
-                    progress={Math.log10(preset.sats) / maxLog}
-                    fillColor={Colors.gray[400]}
                   />
                 </SSDashboardChip>
               ))}
@@ -279,8 +271,7 @@ function SSConverterDashboard({
           ),
           id: 'currency',
           label: t('navigation.item.currency'),
-          onPress: () => openRoute('/converter/currency'),
-          primary: true
+          onPress: () => openRoute('/converter/currency')
         },
         {
           icon: (color, size) => (

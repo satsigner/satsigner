@@ -265,7 +265,7 @@ export default function NostrChatThread() {
     : (session.title ?? t('nostrIdentity.chat.sessions.untitled'))
 
   return (
-    <SSMainLayout>
+    <SSMainLayout style={sessionState ? { paddingTop: 0 } : undefined}>
       <Stack.Screen
         options={{
           headerRight: session.canManage

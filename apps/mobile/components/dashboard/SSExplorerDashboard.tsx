@@ -488,12 +488,11 @@ function SSExplorerDashboard({
     }
 
     const lookupActions: DashboardQuickActionItem[] = QUICK_LOOKUP_ITEMS.map(
-      (item, index) => ({
+      (item) => ({
         icon: (color, size) => renderLookupIcon(item.key, color, size),
         id: item.key,
         label: getLookupLabel(item.key),
-        onPress: () => openRoute(item.route),
-        primary: index === 0
+        onPress: () => openRoute(item.route)
       })
     )
 

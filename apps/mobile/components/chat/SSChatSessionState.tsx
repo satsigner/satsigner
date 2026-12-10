@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, useWindowDimensions } from 'react-native'
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 
 import SSDetailRow from '@/components/SSDetailRow'
 import SSLoader from '@/components/SSLoader'
@@ -78,12 +78,14 @@ function SSChatSessionStateLine({
     >
       <SSVStack gap="none" itemsCenter style={styles.lines}>
         <SSHStack gap="xs" style={styles.line}>
-          {summary.busy ? (
-            <SSLoader
-              size={BUSY_LOADER_SIZE}
-              color={TONE_LOADER_COLORS[summary.contextTone]}
-            />
-          ) : null}
+          <View style={styles.loaderSlot}>
+            {summary.busy ? (
+              <SSLoader
+                size={BUSY_LOADER_SIZE}
+                color={TONE_LOADER_COLORS[summary.contextTone]}
+              />
+            ) : null}
+          </View>
           <SSText
             size={secondaryText ? 'xs' : 'xxs'}
             color="muted"
@@ -93,6 +95,7 @@ function SSChatSessionStateLine({
           >
             {primaryText}
           </SSText>
+          <View style={styles.loaderSlot} />
         </SSHStack>
         {secondaryText ? (
           <SSText
@@ -174,10 +177,12 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     borderBottomColor: Colors.gray[900],
     borderBottomWidth: 1,
+    paddingBottom: 6,
     paddingHorizontal: 12,
-    paddingVertical: 6
+    paddingTop: 2
   },
   line: {
+    alignItems: 'center',
     justifyContent: 'center',
     maxWidth: '100%'
   },
@@ -187,6 +192,12 @@ const styles = StyleSheet.create({
   lines: {
     gap: 2,
     width: '100%'
+  },
+  loaderSlot: {
+    alignItems: 'center',
+    height: BUSY_LOADER_SIZE,
+    justifyContent: 'center',
+    width: BUSY_LOADER_SIZE
   },
   sheet: {
     alignSelf: 'stretch'

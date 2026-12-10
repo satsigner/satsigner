@@ -49,6 +49,7 @@
     "signer.actionCalendar": "Calendar",
     "signer.actionChat": "Chat",
     "signer.actionReceive": "Receive",
+    "signer.actionScan": "Scan",
     "signer.actionSend": "Send",
     "signer.activeLayers": "Active layers",
     "signer.activeSessionsMeta": "%{active} active · %{working} working",
