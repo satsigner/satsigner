@@ -252,8 +252,9 @@ const useAuthStore = create<AuthState & AuthAction>()(
         set({ accountPasswordMaxTries })
       },
       setAccountPasswordTriesPolicy: (accountPasswordTriesPolicy) => {
-        // Failures counted under one policy mean nothing under the other.
-        set({ accountPasswordAttempts: {}, accountPasswordTriesPolicy })
+        // Failures and lockouts carry over: a policy change must not hand out
+        // fresh tries.
+        set({ accountPasswordTriesPolicy })
       },
       setDuressPin: async (pin) => {
         // Reuse the main PIN salt. setPin also reuses that salt so a later

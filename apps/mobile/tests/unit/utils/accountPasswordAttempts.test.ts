@@ -42,6 +42,14 @@ describe('recordAccountPasswordFailure', () => {
     )
     expect(second).toStrictEqual({ status: 'delete' })
   })
+
+  it('deletes at the next wrong try after failures counted while unlimited', () => {
+    const attempt = { failed: 12, lockedUntil: 0 }
+
+    expect(
+      recordAccountPasswordFailure(attempt, 'delete', 5, NOW)
+    ).toStrictEqual({ status: 'delete' })
+  })
 })
 
 describe('getAccountPasswordGate', () => {

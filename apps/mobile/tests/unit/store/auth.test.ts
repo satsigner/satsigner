@@ -208,6 +208,30 @@ describe('auth store - setPinTriesPolicy', () => {
   })
 })
 
+describe('auth store - account password tries', () => {
+  afterEach(() => {
+    useAuthStore.setState(useAuthStore.getInitialState(), true)
+  })
+
+  it('keeps failures and a running lockout across a policy round trip', () => {
+    const attempts = {
+      'acc-1': { failed: 9, lockedUntil: Date.now() + 60_000 }
+    }
+    useAuthStore.setState({
+      accountPasswordAttempts: attempts,
+      accountPasswordTriesPolicy: 'unlimited'
+    })
+
+    useAuthStore.getState().setAccountPasswordTriesPolicy('delete')
+    useAuthStore.getState().setAccountPasswordMaxTries(3)
+    useAuthStore.getState().setAccountPasswordTriesPolicy('unlimited')
+
+    expect(useAuthStore.getState().accountPasswordAttempts).toStrictEqual(
+      attempts
+    )
+  })
+})
+
 describe('auth store - setPinMaxTries', () => {
   afterEach(() => {
     useAuthStore.setState(useAuthStore.getInitialState(), true)
