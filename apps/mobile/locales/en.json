@@ -4220,6 +4220,8 @@
     "build.preview.contents": "Contents",
     "build.preview.decoded": "Decoded",
     "build.preview.detectedSignature": "Detected existing signature for cosigner %{cosigner}",
+    "build.preview.sendAddress": "Send address",
+    "build.preview.sendAddresses": "Send addresses",
     "build.receive": "Receive",
     "build.remove.input.confirm": "Remove and rebuild",
     "build.remove.input.message": "Exclude this input and rebuild the privacy transaction with new UTXOs.",
