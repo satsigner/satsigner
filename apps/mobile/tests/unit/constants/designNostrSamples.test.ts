@@ -146,7 +146,7 @@ describe('design chat signature cards', () => {
   it('keeps the release batch normal and flags the risky ones', () => {
     expect(viewFor('signCardPending')).toMatchObject({
       highRisk: false,
-      label: 'Publish 0.3.18'
+      label: 'Publish 0.3.19'
     })
     expect(viewFor('signCardPending').items).toHaveLength(2)
     expect(viewFor('signCardForeignCert').highRisk).toBe(true)
