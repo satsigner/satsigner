@@ -23,10 +23,12 @@ import SSText from '@/components/SSText'
 import SSTransactionChart from '@/components/SSTransactionChart'
 import SSTransactionDecoded from '@/components/SSTransactionDecoded'
 import SSTransactionIdFormatted from '@/components/SSTransactionIdFormatted'
+import SSTransactionSendAddresses from '@/components/SSTransactionSendAddresses'
 import { WATCH_ONLY_COSIGNER_INDEX } from '@/constants/account'
 import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import { useCosignerSignatures } from '@/hooks/useCosignerSignatures'
 import { useDecryptedKeys } from '@/hooks/useDecryptedKeys'
+import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import { useNfcPulseStyle } from '@/hooks/useNfcPulseStyle'
 import { useNostrShareTransaction } from '@/hooks/useNostrShareTransaction'
 import { usePayjoinInvoice } from '@/hooks/usePayjoinInvoice'
@@ -186,7 +188,13 @@ function PreviewTransaction() {
   const account = useAccountsStore((state) =>
     state.accounts.find((account) => account.id === id)
   )
+  const { currencyUnit, privacyMode, useZeroPadding } = useDisplayPreferences()
   const ownAddresses = new Set(account?.addresses?.map((a) => a.address))
+  const internalAddresses = new Set(
+    account?.addresses
+      ?.filter((a) => a.keychain === 'internal')
+      .map((a) => a.address)
+  )
   const txLabelsById = buildTxLabelsById(account?.transactions)
   const knownTxIds = buildKnownTxIds(account?.transactions)
   const outpointLabelsByRef = buildOutpointLabelsByRef(account ?? {})
@@ -521,6 +529,14 @@ function PreviewTransaction() {
             />
             <TransactionIdSection {...propsIdSection} />
             <TransactionContentsSection {...propsContents} />
+            <SSTransactionSendAddresses
+              currencyUnit={currencyUnit}
+              internalAddresses={internalAddresses}
+              ownAddresses={ownAddresses}
+              privacyMode={privacyMode}
+              useZeroPadding={useZeroPadding}
+              vout={transaction.vout}
+            />
             <DecodedTransactionSection transactionHex={transactionHex} />
             <MultisigSignaturesSection {...propsMultisigSection} />
             <SignActions {...propsSignActions} />

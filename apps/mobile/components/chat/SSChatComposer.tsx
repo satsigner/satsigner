@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { Pressable, StyleSheet, TextInput, View } from 'react-native'
 
 import { SSIconPlus, SSIconX } from '@/components/icons'
 import SSButton from '@/components/SSButton'
+import SSModal from '@/components/SSModal'
 import SSPressable from '@/components/SSPressable'
 import SSText from '@/components/SSText'
 import SSHStack from '@/layouts/SSHStack'
@@ -17,10 +19,18 @@ const ADD_BUTTON_HIT_SLOP = 8
 const ADD_ICON_SIZE = 14
 const CANCEL_ICON_SIZE = 12
 const CANCEL_HIT_SLOP = 12
+const OPTION_ACTIVE_OPACITY = 0.6
 
 type SSChatComposerReply = {
   authorName: string
   text: string
+}
+
+type SSChatComposerSendOption = {
+  id: string
+  label: string
+  subtitle?: string
+  onPress: () => void
 }
 
 type SSChatComposerProps = {
@@ -35,6 +45,41 @@ type SSChatComposerProps = {
   replyTo?: SSChatComposerReply
   onCancelReply?: () => void
   onAddPress?: () => void
+  addAccessibilityLabel?: string
+  sendOptions?: SSChatComposerSendOption[]
+  sendOptionsTitle?: string
+}
+
+function SendOptionRow({
+  option,
+  onSelect
+}: {
+  option: SSChatComposerSendOption
+  onSelect: (option: SSChatComposerSendOption) => void
+}) {
+  function handlePress() {
+    onSelect(option)
+  }
+
+  return (
+    <SSPressable
+      accessibilityRole="button"
+      activeOpacity={OPTION_ACTIVE_OPACITY}
+      onPress={handlePress}
+      style={styles.optionRow}
+    >
+      <SSVStack gap="xxs">
+        <SSText size="md" weight="medium">
+          {option.label}
+        </SSText>
+        {option.subtitle ? (
+          <SSText size="xs" color="muted">
+            {option.subtitle}
+          </SSText>
+        ) : null}
+      </SSVStack>
+    </SSPressable>
+  )
 }
 
 function SSChatComposer({
@@ -48,8 +93,32 @@ function SSChatComposer({
   loading = false,
   replyTo,
   onCancelReply,
-  onAddPress
+  onAddPress,
+  addAccessibilityLabel,
+  sendOptions,
+  sendOptionsTitle
 }: SSChatComposerProps) {
+  const [sendOptionsVisible, setSendOptionsVisible] = useState(false)
+  const trimmedValue = value.trim()
+  const canSend = !disabled && Boolean(trimmedValue)
+  const hasSendOptions = Boolean(sendOptions && sendOptions.length > 0)
+
+  function handleSendLongPress() {
+    if (!canSend || !hasSendOptions) {
+      return
+    }
+    setSendOptionsVisible(true)
+  }
+
+  function handleCloseSendOptions() {
+    setSendOptionsVisible(false)
+  }
+
+  function handleSelectSendOption(option: SSChatComposerSendOption) {
+    setSendOptionsVisible(false)
+    option.onPress()
+  }
+
   return (
     <SSVStack gap="xs" style={styles.container}>
       {replyTo ? (
@@ -100,11 +169,32 @@ function SSChatComposer({
           <SSButton
             label={sendLabel}
             onPress={onSend}
-            disabled={disabled || !value.trim()}
+            onLongPress={hasSendOptions ? handleSendLongPress : undefined}
+            disabled={!canSend}
             loading={loading}
           />
         </View>
       </SSHStack>
+      {hasSendOptions && sendOptions ? (
+        <SSModal
+          visible={sendOptionsVisible}
+          onClose={handleCloseSendOptions}
+          title={sendOptionsTitle ?? t('nostrIdentity.chat.sendOptions.title')}
+        >
+          <SSVStack gap="sm" style={styles.optionsMenu}>
+            <SSText color="muted" numberOfLines={3} center>
+              {trimmedValue}
+            </SSText>
+            {sendOptions.map((option) => (
+              <SendOptionRow
+                key={option.id}
+                option={option}
+                onSelect={handleSelectSendOption}
+              />
+            ))}
+          </SSVStack>
+        </SSModal>
+      ) : null}
     </SSVStack>
   )
 }
@@ -141,6 +231,17 @@ const styles = StyleSheet.create({
   inputRow: {
     alignItems: 'flex-end'
   },
+  optionRow: {
+    backgroundColor: Colors.gray[900],
+    borderColor: Colors.gray[700],
+    borderRadius: 8,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12
+  },
+  optionsMenu: {
+    alignSelf: 'stretch'
+  },
   replyBar: {
     alignItems: 'center',
     backgroundColor: Colors.gray[900],
@@ -159,4 +260,4 @@ const styles = StyleSheet.create({
 })
 
 export default SSChatComposer
-export type { SSChatComposerReply }
+export type { SSChatComposerReply, SSChatComposerSendOption }
