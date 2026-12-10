@@ -1,11 +1,16 @@
 import { Linking } from 'react-native'
 import { toast } from 'sonner-native'
 
+import { isSafeHttpUrl } from '@/utils/markdown'
+
 const PORT_DIGITS_REGEX = /^[0-9]+$/
 const MIN_PORT = 1
 const MAX_PORT = 65_535
 
 export async function openUrl(url: string) {
+  if (!isSafeHttpUrl(url)) {
+    return
+  }
   try {
     await Linking.openURL(url)
   } catch {

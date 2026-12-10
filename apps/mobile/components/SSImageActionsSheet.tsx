@@ -32,14 +32,20 @@ import { Colors, Layout } from '@/styles'
 import { setClipboard } from '@/utils/clipboard'
 import { formatBytes } from '@/utils/format'
 import type { ImageExifData } from '@/utils/imageExif'
+import { isSafeHttpUrl } from '@/utils/markdown'
 
 import SSPressable from './SSPressable'
 
 const DISMISS_DRAG_THRESHOLD = 80
 const DISMISS_VELOCITY_Y = 500
+const SAFE_FILENAME_CHARS_RE = /[^a-zA-Z0-9._-]/g
 
 async function saveImage(uri: string): Promise<void> {
-  const filename = uri.split('/').pop()?.split('?')[0] ?? 'image'
+  if (!isSafeHttpUrl(uri)) {
+    return
+  }
+  const rawName = uri.split('/').pop()?.split('?')[0] ?? 'image'
+  const filename = rawName.replace(SAFE_FILENAME_CHARS_RE, '_') || 'image'
   const localUri = `${FileSystem.cacheDirectory}${filename}`
   await FileSystem.downloadAsync(uri, localUri)
   await Sharing.shareAsync(localUri)

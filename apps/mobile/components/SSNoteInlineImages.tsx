@@ -6,6 +6,7 @@ import SSFullscreenImageViewer from '@/components/SSFullscreenImageViewer'
 import { useImageActionsStore } from '@/store/imageActions'
 import { Colors } from '@/styles'
 import { parseImageExif } from '@/utils/imageExif'
+import { isSafeHttpUrl } from '@/utils/markdown'
 
 import SSPressable from './SSPressable'
 
@@ -55,6 +56,9 @@ function SSNoteInlineImage({
 }
 
 async function fetchImageMeta(uri: string) {
+  if (!isSafeHttpUrl(uri)) {
+    return {}
+  }
   const filename = uri.split('/').pop()?.split('?')[0] ?? undefined
   try {
     const res = await fetch(uri, { method: 'HEAD' })
