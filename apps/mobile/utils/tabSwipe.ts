@@ -86,15 +86,16 @@ export function tabSwipeIndicatorProgress(
   activeIndex: number,
   translationX: number,
   screenWidth: number,
-  tabCount = TAB_SEGMENTS.length
+  tabCount?: number
 ): number {
   'worklet'
-  if (screenWidth <= 0 || tabCount <= 1) {
+  const count = tabCount ?? TAB_SEGMENTS.length
+  if (screenWidth <= 0 || count <= 1) {
     return activeIndex
   }
   const delta = -translationX / screenWidth
   const raw = activeIndex + delta
-  return Math.max(0, Math.min(tabCount - 1, raw))
+  return Math.max(0, Math.min(count - 1, raw))
 }
 
 /**
