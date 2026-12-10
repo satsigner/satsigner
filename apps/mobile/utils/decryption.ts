@@ -66,8 +66,8 @@ export async function decryptKeySecretUsingPin(
   key: Key | EncryptedKeySecret,
   pin: string
 ): Promise<Secret> {
-  if (typeof key.secret === 'object') {
-    return key.secret
+  if (key.secret !== null && typeof key.secret === 'object') {
+    return SecretSchema.parse(key.secret)
   }
 
   if (!key.secret) {
@@ -79,21 +79,29 @@ export async function decryptKeySecretUsingPin(
     )
   }
 
-  let decryptedSecret = ''
+  const decryptedSecret = await decryptAesOrThrow(key.secret, pin, key.iv)
+  const secretObject = parseSecretJson(decryptedSecret)
+  return SecretSchema.parse(secretObject)
+}
+
+async function decryptAesOrThrow(
+  ciphertext: string,
+  pin: string,
+  iv: string
+): Promise<string> {
   try {
-    decryptedSecret = await aesDecrypt(key.secret, pin, key.iv)
+    return await aesDecrypt(ciphertext, pin, iv)
   } catch {
     throw new Error('AES decryption failed')
   }
+}
 
-  let secretObject: object = {}
+function parseSecretJson(raw: string): unknown {
   try {
-    secretObject = JSON.parse(decryptedSecret)
+    return JSON.parse(raw)
   } catch {
     throw new Error('Invalid JSON object')
   }
-
-  return SecretSchema.parse(secretObject)
 }
 
 export async function decryptKeySecret(key: Key | EncryptedKeySecret) {
@@ -117,8 +125,8 @@ export async function decryptAccountKeySecrets(account: Account) {
   try {
     const secrets: Secret[] = []
     const pin = await getPin()
-    for (let index = 0; index < account.keys.length; index += 1) {
-      const secret = await decryptKeySecretAt(account.id, index, pin)
+    for (const key of account.keys) {
+      const secret = await decryptKeySecretAt(account.id, key.index, pin)
       secrets.push(secret)
     }
     return secrets
@@ -131,17 +139,33 @@ export async function decryptAccountKeySecrets(account: Account) {
   }
 }
 
+async function tryGetPin(): Promise<string | null> {
+  try {
+    return await getPin()
+  } catch {
+    return null
+  }
+}
+
 /**
  * Decrypts every key secret of the account. A key that fails to decrypt is
  * returned unchanged, so signing can still use the keys that did.
  */
-export function decryptAccountKeysOrFallback(
+export async function decryptAccountKeysOrFallback(
   account: Pick<Account, 'id' | 'keys'>
 ) {
+  const pin = await tryGetPin()
+  if (pin === null) {
+    return account.keys
+  }
   return Promise.all(
     account.keys.map(async (key) => {
       try {
-        const secret = await decryptAccountKeySecret(account.id, key.index)
+        const secret = await decryptAccountKeySecretUsingPin(
+          account.id,
+          key.index,
+          pin
+        )
         return { ...key, secret }
       } catch {
         return key
