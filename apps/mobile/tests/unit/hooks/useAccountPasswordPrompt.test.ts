@@ -1,3 +1,4 @@
+import { router } from 'expo-router'
 import { createElement } from 'react'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
@@ -142,6 +143,26 @@ describe('useAccountPasswordPrompt', () => {
 
     expect(first.value).toBeNull()
     expect(hook.current?.prompt.visible).toBe(true)
+  })
+
+  it('leaves a deleted account even after the prompt was cancelled', async () => {
+    const pendingCheck: { finish?: (value: { kind: 'deleted' }) => void } = {}
+    jest.mocked(submitAccountPassword).mockReturnValue(
+      new Promise((resolve) => {
+        pendingCheck.finish = resolve
+      })
+    )
+    const hook = renderPrompt()
+    request(hook)
+
+    await act(async () => {
+      const checking = hook.current?.submit('wrong')
+      hook.current?.cancel()
+      pendingCheck.finish?.({ kind: 'deleted' })
+      await checking
+    })
+
+    expect(router.replace).toHaveBeenCalledWith('/signer/bitcoin/accountList')
   })
 
   it('resolves null when cancelled', async () => {

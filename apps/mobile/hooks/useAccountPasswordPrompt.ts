@@ -156,24 +156,21 @@ function useAccountPasswordPrompt() {
 
   async function submitVault(request: VaultPromptRequest, password: string) {
     const result = await submitAccountVaultUnlock(request.accountId, password)
+    // The account is gone whether or not the prompt is still open.
+    if (result.kind === 'deleted') {
+      leaveDeletedAccount()
+      return
+    }
     // Cancelled or replaced (app lock included) while the key was derived.
     if (pending.current !== request) {
       return
     }
-    switch (result.kind) {
-      case 'unlocked': {
-        close()
-        request.resolve(true)
-        return
-      }
-      case 'deleted': {
-        leaveDeletedAccount()
-        return
-      }
-      default: {
-        showFailure(result)
-      }
+    if (result.kind === 'unlocked') {
+      close()
+      request.resolve(true)
+      return
     }
+    showFailure(result)
   }
 
   async function submitSecrets(
@@ -181,23 +178,19 @@ function useAccountPasswordPrompt() {
     password: string
   ) {
     const result = await submitAccountPassword(request.account, password)
+    if (result.kind === 'deleted') {
+      leaveDeletedAccount()
+      return
+    }
     if (pending.current !== request) {
       return
     }
-    switch (result.kind) {
-      case 'unlocked': {
-        close()
-        request.resolve(result.secrets)
-        return
-      }
-      case 'deleted': {
-        leaveDeletedAccount()
-        return
-      }
-      default: {
-        showFailure(result)
-      }
+    if (result.kind === 'unlocked') {
+      close()
+      request.resolve(result.secrets)
+      return
     }
+    showFailure(result)
   }
 
   async function submit(password: string) {
