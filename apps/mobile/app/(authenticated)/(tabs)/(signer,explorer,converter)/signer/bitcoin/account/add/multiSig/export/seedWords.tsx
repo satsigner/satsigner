@@ -95,9 +95,8 @@ function MultiSigSeedWordsContent({
   const [seedQRModalVisible, setSeedQRModalVisible] = useState(false)
   const mnemonic = reveal.status === 'revealed' ? reveal.mnemonic : ''
   const noMnemonicAvailable = reveal.status === 'empty'
-  const words = mnemonic ? splitMnemonicWords(mnemonic) : []
+  const words = splitMnemonicWords(mnemonic)
   const normalizedMnemonic = words.join(' ')
-  const displayWordCount = words.length || key.mnemonicWordCount || 24
 
   async function handleSuccessPin() {
     try {
@@ -150,7 +149,7 @@ function MultiSigSeedWordsContent({
             <>
               <SSVStack gap="md">
                 <SSText center uppercase>
-                  {displayWordCount} {t('account.mnemonic.title')}
+                  {words.length} {t('account.mnemonic.title')}
                   {key.mnemonicWordList
                     ? ` (${key.mnemonicWordList.replaceAll('_', ' ')})`
                     : ''}
