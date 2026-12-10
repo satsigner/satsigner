@@ -13,7 +13,6 @@ export type DashboardQuickActionItem = {
   id: string
   label: string
   icon: (color: string, size: number) => ReactNode
-  primary?: boolean
   onPress: () => void
 }
 
@@ -34,32 +33,27 @@ function SSDashboardQuickActions({
     <SSVStack gap="sm" widthFull style={styles.section}>
       <SSDashboardKicker>{title}</SSDashboardKicker>
       <SSHStack gap="sm" style={styles.row}>
-        {actions.map((action) => {
-          const isPrimary = action.primary === true
-          const iconColor = isPrimary ? Colors.black : Colors.white
-          return (
-            <View key={action.id} style={styles.slot}>
-              <SSDashboardChip
-                accessibilityLabel={action.label}
-                onPress={action.onPress}
-                solid={isPrimary}
-                style={styles.tile}
+        {actions.map((action) => (
+          <View key={action.id} style={styles.slot}>
+            <SSDashboardChip
+              accessibilityLabel={action.label}
+              onPress={action.onPress}
+              style={styles.tile}
+            >
+              <View style={styles.iconBox}>
+                {action.icon(Colors.white, ACTION_ICON_SIZE)}
+              </View>
+              <SSText
+                numberOfLines={1}
+                size="xs"
+                weight="regular"
+                style={styles.label}
               >
-                <View style={styles.iconBox}>
-                  {action.icon(iconColor, ACTION_ICON_SIZE)}
-                </View>
-                <SSText
-                  numberOfLines={1}
-                  size="xs"
-                  weight={isPrimary ? 'medium' : 'regular'}
-                  style={isPrimary ? styles.labelPrimary : styles.label}
-                >
-                  {action.label}
-                </SSText>
-              </SSDashboardChip>
-            </View>
-          )
-        })}
+                {action.label}
+              </SSText>
+            </SSDashboardChip>
+          </View>
+        ))}
       </SSHStack>
     </SSVStack>
   )
@@ -73,9 +67,6 @@ const styles = StyleSheet.create({
   },
   label: {
     color: DASHBOARD_TEXT_SECONDARY
-  },
-  labelPrimary: {
-    color: Colors.black
   },
   row: {
     width: '100%'

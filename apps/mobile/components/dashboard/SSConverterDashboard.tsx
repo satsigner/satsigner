@@ -271,8 +271,7 @@ function SSConverterDashboard({
           ),
           id: 'currency',
           label: t('navigation.item.currency'),
-          onPress: () => openRoute('/converter/currency'),
-          primary: true
+          onPress: () => openRoute('/converter/currency')
         },
         {
           icon: (color, size) => (

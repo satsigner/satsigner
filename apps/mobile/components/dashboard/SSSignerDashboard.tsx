@@ -21,9 +21,9 @@ import {
   SSIconLightning,
   SSIconLock,
   SSIconNostr,
-  SSIconOutgoing,
   SSIconPlus,
   SSIconQR,
+  SSIconScan,
   SSIconTriangle
 } from '@/components/icons'
 import SSPressable from '@/components/SSPressable'
@@ -71,6 +71,7 @@ type SSSignerDashboardProps = {
   data: SignerDashboardData
   layoutKey?: string
   onNavigate?: (route: Href) => void
+  onScan?: () => void
 }
 
 function getLayerLabel(layer: SignerLayerKey): string {
@@ -122,7 +123,8 @@ function StatusDot({ live }: { live: boolean }) {
 function SSSignerDashboard({
   data,
   layoutKey = 'signer-live',
-  onNavigate
+  onNavigate,
+  onScan
 }: SSSignerDashboardProps) {
   const widgets = buildSignerDashboardWidgets(data)
   const bands = planDashboardLayout(widgets)
@@ -852,7 +854,6 @@ function SSSignerDashboard({
     }
 
     if (widget.kind === 'quickActions') {
-      const sendRoute = resolveSignerQuickActionRoute(data, 'send')
       const receiveRoute = resolveSignerQuickActionRoute(data, 'receive')
       const chatRoute: Href = data.nostr.activeNpub
         ? nostrAccountHref(data.nostr.activeNpub, 'chat')
@@ -863,12 +864,11 @@ function SSSignerDashboard({
       const actions: DashboardQuickActionItem[] = [
         {
           icon: (color, size) => (
-            <SSIconOutgoing width={size} height={size} color={color} />
+            <SSIconScan width={size} height={size} stroke={color} />
           ),
-          id: 'send',
-          label: t('dashboard.signer.actionSend'),
-          onPress: () => openRoute(sendRoute),
-          primary: true
+          id: 'scan',
+          label: t('dashboard.signer.actionScan'),
+          onPress: () => onScan?.()
         },
         {
           icon: (color, size) => (

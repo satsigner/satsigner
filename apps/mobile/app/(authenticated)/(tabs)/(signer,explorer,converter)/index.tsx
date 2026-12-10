@@ -8,10 +8,12 @@ import SSConverterDashboard from '@/components/dashboard/SSConverterDashboard'
 import SSExplorerDashboard from '@/components/dashboard/SSExplorerDashboard'
 import SSSignerDashboard from '@/components/dashboard/SSSignerDashboard'
 import SSButton from '@/components/SSButton'
+import SSCameraModal from '@/components/SSCameraModal'
 import SSRevealItem from '@/components/SSRevealItem'
 import SSText from '@/components/SSText'
 import { navMenuGroups } from '@/constants/navItems'
 import { useConverterDashboardData } from '@/hooks/useConverterDashboardData'
+import { useDashboardScan } from '@/hooks/useDashboardScan'
 import {
   useExplorerDashboardData,
   useExplorerNetworkSelection
@@ -22,6 +24,7 @@ import { useTabSegment } from '@/hooks/useTabSegment'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
+import { t } from '@/locales'
 import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
 import type { NavMenuItem } from '@/types/navigation/navMenu'
@@ -47,7 +50,23 @@ function LiveSignerDashboard({
   onNavigate: (route: Href) => void
 }) {
   const data = useSignerDashboardData()
-  return <SSSignerDashboard data={data} onNavigate={onNavigate} />
+  const scan = useDashboardScan()
+  return (
+    <>
+      <SSSignerDashboard
+        data={data}
+        onNavigate={onNavigate}
+        onScan={scan.openScan}
+      />
+      <SSCameraModal
+        visible={scan.cameraVisible}
+        onClose={scan.closeScan}
+        onContentScanned={scan.handleContentScanned}
+        context="all"
+        title={t('camera.scanQRCode')}
+      />
+    </>
+  )
 }
 
 function LiveExplorerDashboard({

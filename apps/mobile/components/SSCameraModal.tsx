@@ -138,8 +138,8 @@ function assembleRawMultiPart(
   if (type === 'raw') {
     const assembled = sortedChunks.join('')
     // p1ofN-style payloads for ecash/lightning/nostr are plain text joins
-    // (e.g. Cashu token, BOLT11). Bitcoin may be a descriptor/xpub or a PSBT.
-    if (context !== 'bitcoin') {
+    // (e.g. Cashu token, BOLT11). Bitcoin (and universal) may be a descriptor/xpub or a PSBT.
+    if (context !== 'bitcoin' && context !== 'all') {
       return assembled
     }
     return interpretAssembledBitcoinPayload(assembled)
