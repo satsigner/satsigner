@@ -209,6 +209,10 @@ describe('auth store - setPinTriesPolicy', () => {
 })
 
 describe('auth store - setPinMaxTries', () => {
+  afterEach(() => {
+    useAuthStore.setState(useAuthStore.getInitialState(), true)
+  })
+
   it('leaves one try when the limit drops to the failures already counted', () => {
     useAuthStore.setState({ pinMaxTries: 5, pinTries: 3 })
 
@@ -224,6 +228,18 @@ describe('auth store - setPinMaxTries', () => {
     useAuthStore.getState().setPinMaxTries(4)
 
     expect(useAuthStore.getState().pinTries).toBe(1)
+  })
+
+  it('keeps the escalating failures under the unlimited policy', () => {
+    useAuthStore.setState({
+      pinMaxTries: 5,
+      pinTries: 9,
+      pinTriesPolicy: 'unlimited'
+    })
+
+    useAuthStore.getState().setPinMaxTries(5)
+
+    expect(useAuthStore.getState().pinTries).toBe(9)
   })
 })
 

@@ -298,9 +298,14 @@ const useAuthStore = create<AuthState & AuthAction>()(
         await commitPinMaterial(material)
       },
       setPinMaxTries: (maxTries) => {
+        // Only the wipe policy has a limit; under unlimited the count drives
+        // the lockout and must keep escalating.
         set((state) => ({
           pinMaxTries: maxTries,
-          pinTries: clampPinTries(state.pinTries, maxTries)
+          pinTries:
+            state.pinTriesPolicy === 'wipe'
+              ? clampPinTries(state.pinTries, maxTries)
+              : state.pinTries
         }))
       },
       setPinTriesPolicy: (pinTriesPolicy) => {
