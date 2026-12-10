@@ -1,10 +1,6 @@
 import { z } from 'zod'
 
-import {
-  MAX_ACCOUNT_KEY_SLOTS,
-  PIN_KEY,
-  PIN_REKEY_JOURNAL_KEY
-} from '@/config/auth'
+import { PIN_KEY, PIN_REKEY_JOURNAL_KEY } from '@/config/auth'
 import {
   deleteItem,
   getItem,
@@ -22,6 +18,7 @@ import {
 } from '@/storage/encrypted'
 import type { Account, EncryptedKeySecret } from '@/types/models/Account'
 import { NetworkSchema } from '@/types/settings/blockchain'
+import { getStoredKeySlotCount } from '@/utils/accountVaultData'
 import { assertNever } from '@/utils/assertNever'
 import { aesDecrypt, aesEncrypt, randomIv } from '@/utils/crypto'
 import { applyPendingPinKdfCommit } from '@/utils/pinKdf'
@@ -76,15 +73,11 @@ function listPinSecretSlots(
   identityNpubs: string[]
 ): PinSecretSlot[] {
   return [
-    ...accounts.flatMap((account) => {
-      const slotCount =
-        account.passwordProtected && account.keys.length === 0
-          ? MAX_ACCOUNT_KEY_SLOTS
-          : account.keys.length
-      return Array.from({ length: slotCount }, (_, keyIndex) =>
+    ...accounts.flatMap((account) =>
+      Array.from({ length: getStoredKeySlotCount(account) }, (_, keyIndex) =>
         accountKeySlot(account.id, keyIndex)
       )
-    }),
+    ),
     ...identityNpubs.map(nostrIdentitySlot),
     ...accounts.map((account) => nostrAccountSlot(account.id)),
     { kind: 'lndConfig' },
