@@ -78,6 +78,11 @@ type SignRequestInput = {
   peerPubkey: string
 }
 
+type AgentCommandInput = {
+  kind: 'agentCommand'
+  command: string
+}
+
 type ChatRequestInput =
   | BitcoinRequestInput
   | LightningRequestInput
@@ -86,6 +91,7 @@ type ChatRequestInput =
   | EcashRequestInput
   | PsbtRequestInput
   | SignRequestInput
+  | AgentCommandInput
 
 function buildUsedAddressSet(account: Account): Set<string> {
   const used = new Set<string>()
@@ -255,6 +261,14 @@ async function generateChatRequest(
       throw new Error('Invalid PSBT')
     }
     return validated.psbtBase64
+  }
+
+  if (input.kind === 'agentCommand') {
+    const trimmed = input.command.trim()
+    if (!trimmed) {
+      throw new Error('Agent command is empty')
+    }
+    return trimmed
   }
 
   return buildNostrSignRequestMessage({

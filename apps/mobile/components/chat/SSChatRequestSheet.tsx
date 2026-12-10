@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 
+import { SSIconChevronDown, SSIconChevronUp } from '@/components/icons'
 import SSButton from '@/components/SSButton'
 import SSModal from '@/components/SSModal'
 import SSPressable from '@/components/SSPressable'
@@ -19,12 +20,17 @@ import { t } from '@/locales'
 import { Colors } from '@/styles'
 import type { Currency } from '@/types/models/Blockchain'
 import type {
+  ChatAgentAction,
+  ChatAgentActionId,
   ChatRequestAccounts,
   ChatRequestAmountMode,
   ChatRequestDraftPsbt,
   ChatRequestRail
 } from '@/utils/chatRequestBuilder'
 import {
+  buildChatAgentTopupCommand,
+  CHAT_AGENT_ACTIONS,
+  CHAT_AGENT_TOPUP_PRESETS_SATS,
   convertChatRequestSatsToFiatInput,
   parseChatRequestAmountSats,
   parseChatRequestFiatInput,
@@ -43,6 +49,50 @@ import { appendLabelNote, buildPriceLabelNote } from '@/utils/receivePriceLabel'
 const ROW_ACTIVE_OPACITY = 0.65
 const MAX_NOTE_LENGTH = 500
 const MAX_LABEL_LENGTH = 120
+const CHEVRON_WIDTH = 12
+const CHEVRON_HEIGHT = 6
+
+const AGENT_ACTION_LABEL_KEYS: Record<
+  ChatAgentActionId,
+  { subtitle: string; title: string }
+> = {
+  deleteSession: {
+    subtitle: 'nostrIdentity.chat.request.agentAction.deleteSessionSubtitle',
+    title: 'nostrIdentity.chat.request.agentAction.deleteSession'
+  },
+  newSession: {
+    subtitle: 'nostrIdentity.chat.request.agentAction.newSessionSubtitle',
+    title: 'nostrIdentity.chat.request.agentAction.newSession'
+  },
+  restart: {
+    subtitle: 'nostrIdentity.chat.request.agentAction.restartSubtitle',
+    title: 'nostrIdentity.chat.request.agentAction.restart'
+  },
+  sessions: {
+    subtitle: 'nostrIdentity.chat.request.agentAction.sessionsSubtitle',
+    title: 'nostrIdentity.chat.request.agentAction.sessions'
+  },
+  status: {
+    subtitle: 'nostrIdentity.chat.request.agentAction.statusSubtitle',
+    title: 'nostrIdentity.chat.request.agentAction.status'
+  },
+  stop: {
+    subtitle: 'nostrIdentity.chat.request.agentAction.stopSubtitle',
+    title: 'nostrIdentity.chat.request.agentAction.stop'
+  },
+  usage: {
+    subtitle: 'nostrIdentity.chat.request.agentAction.usageSubtitle',
+    title: 'nostrIdentity.chat.request.agentAction.usage'
+  },
+  verboseOff: {
+    subtitle: 'nostrIdentity.chat.request.agentAction.verboseOffSubtitle',
+    title: 'nostrIdentity.chat.request.agentAction.verboseOff'
+  },
+  verboseOn: {
+    subtitle: 'nostrIdentity.chat.request.agentAction.verboseOnSubtitle',
+    title: 'nostrIdentity.chat.request.agentAction.verboseOn'
+  }
+}
 
 type SheetStep = 'menu' | ChatRequestRail
 
@@ -155,6 +205,80 @@ function DraftPsbtRow({ draft, onPick }: DraftPsbtRowProps) {
       subtitle={subtitle}
       onPress={handlePress}
     />
+  )
+}
+
+type AgentActionRowProps = {
+  action: ChatAgentAction
+  disabled?: boolean
+  onRun: (command: string) => void
+}
+
+function AgentActionRow({
+  action,
+  disabled = false,
+  onRun
+}: AgentActionRowProps) {
+  function handlePress() {
+    onRun(action.command)
+  }
+
+  const keys = AGENT_ACTION_LABEL_KEYS[action.id]
+
+  return (
+    <SSPressable
+      disabled={disabled}
+      onPress={handlePress}
+      activeOpacity={ROW_ACTIVE_OPACITY}
+      style={[styles.optionRow, disabled && styles.optionRowDisabled]}
+    >
+      <SSHStack justifyBetween style={styles.accountRowHeader} gap="sm">
+        <SSVStack gap="xxs" style={styles.flexOne}>
+          <SSText
+            size="md"
+            weight="medium"
+            color={disabled ? 'muted' : 'white'}
+          >
+            {t(keys.title)}
+          </SSText>
+          <SSText size="xs" color="muted" numberOfLines={1}>
+            {t(keys.subtitle)}
+          </SSText>
+        </SSVStack>
+        <SSText size="xs" color="muted" type="mono">
+          {action.command}
+        </SSText>
+      </SSHStack>
+    </SSPressable>
+  )
+}
+
+type AgentTopupChipProps = {
+  amountSats: number
+  disabled?: boolean
+  onRun: (command: string) => void
+}
+
+function AgentTopupChip({
+  amountSats,
+  disabled = false,
+  onRun
+}: AgentTopupChipProps) {
+  function handlePress() {
+    onRun(buildChatAgentTopupCommand(amountSats))
+  }
+
+  return (
+    <SSPressable
+      disabled={disabled}
+      onPress={handlePress}
+      activeOpacity={ROW_ACTIVE_OPACITY}
+      style={[styles.topupChip, disabled && styles.optionRowDisabled]}
+    >
+      <SSText size="xs" weight="medium" color={disabled ? 'muted' : 'white'}>
+        {`${formatNumber(amountSats)} ${t('bitcoin.sats')}`}
+      </SSText>
+    </SSPressable>
   )
 }
 
@@ -297,6 +421,7 @@ function SSChatRequestSheet({
   const [labelInput, setLabelInput] = useState('')
   const [psbtInput, setPsbtInput] = useState('')
   const [signContentInput, setSignContentInput] = useState('')
+  const [agentActionsOpen, setAgentActionsOpen] = useState(false)
   const [wasVisible, setWasVisible] = useState(visible)
 
   const datedPrice = usePriceAtDate(priceDate, fiatCurrency)
@@ -324,6 +449,7 @@ function SSChatRequestSheet({
       setLabelInput('')
       setPsbtInput('')
       setSignContentInput('')
+      setAgentActionsOpen(false)
     }
   }
 
@@ -413,6 +539,17 @@ function SSChatRequestSheet({
 
   function handlePickDraftPsbt(psbtBase64: string) {
     onSubmit({ kind: 'psbt', psbt: psbtBase64 })
+  }
+
+  function handleToggleAgentActions() {
+    setAgentActionsOpen((open) => !open)
+  }
+
+  function handleRunAgentCommand(command: string) {
+    if (submitting) {
+      return
+    }
+    onSubmit({ command, kind: 'agentCommand' })
   }
 
   const parsedAmount = parseChatRequestAmountSats({
@@ -703,6 +840,81 @@ function SSChatRequestSheet({
                   )}
                   onPress={openSignRequest}
                 />
+              ) : null}
+            </SSVStack>
+
+            <SSVStack gap="xs">
+              <SSPressable
+                onPress={handleToggleAgentActions}
+                activeOpacity={ROW_ACTIVE_OPACITY}
+                style={styles.collapsibleHeader}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: agentActionsOpen }}
+              >
+                <SSHStack justifyBetween style={styles.accountRowHeader}>
+                  <SSVStack gap="xxs" style={styles.flexOne}>
+                    <SSText size="xs" color="muted" uppercase>
+                      {t('nostrIdentity.chat.request.sectionAgentActions')}
+                    </SSText>
+                    <SSText size="xs" color="muted" numberOfLines={1}>
+                      {t('nostrIdentity.chat.request.agentActionsSubtitle')}
+                    </SSText>
+                  </SSVStack>
+                  {agentActionsOpen ? (
+                    <SSIconChevronUp
+                      width={CHEVRON_WIDTH}
+                      height={CHEVRON_HEIGHT}
+                    />
+                  ) : (
+                    <SSIconChevronDown
+                      width={CHEVRON_WIDTH}
+                      height={CHEVRON_HEIGHT}
+                    />
+                  )}
+                </SSHStack>
+              </SSPressable>
+
+              {agentActionsOpen ? (
+                <SSVStack gap="xs">
+                  <View style={styles.optionRow}>
+                    <SSVStack gap="xs">
+                      <SSHStack justifyBetween style={styles.accountRowHeader}>
+                        <SSVStack gap="xxs" style={styles.flexOne}>
+                          <SSText size="md" weight="medium">
+                            {t('nostrIdentity.chat.request.agentAction.topup')}
+                          </SSText>
+                          <SSText size="xs" color="muted" numberOfLines={1}>
+                            {t(
+                              'nostrIdentity.chat.request.agentAction.topupSubtitle'
+                            )}
+                          </SSText>
+                        </SSVStack>
+                        <SSText size="xs" color="muted" type="mono">
+                          !pi topup
+                        </SSText>
+                      </SSHStack>
+                      <View style={styles.topupChipRow}>
+                        {CHAT_AGENT_TOPUP_PRESETS_SATS.map((amountSats) => (
+                          <AgentTopupChip
+                            key={amountSats}
+                            amountSats={amountSats}
+                            disabled={submitting}
+                            onRun={handleRunAgentCommand}
+                          />
+                        ))}
+                      </View>
+                    </SSVStack>
+                  </View>
+
+                  {CHAT_AGENT_ACTIONS.map((action) => (
+                    <AgentActionRow
+                      key={action.id}
+                      action={action}
+                      disabled={submitting}
+                      onRun={handleRunAgentCommand}
+                    />
+                  ))}
+                </SSVStack>
               ) : null}
             </SSVStack>
           </SSVStack>
@@ -1117,6 +1329,14 @@ const styles = StyleSheet.create({
   accountRowHeader: {
     alignItems: 'center'
   },
+  collapsibleHeader: {
+    backgroundColor: Colors.gray[925],
+    borderColor: Colors.gray[800],
+    borderRadius: 6,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12
+  },
   flexOne: {
     flex: 1
   },
@@ -1154,6 +1374,19 @@ const styles = StyleSheet.create({
   },
   switchableAmount: {
     textDecorationLine: 'underline'
+  },
+  topupChip: {
+    backgroundColor: Colors.gray[850],
+    borderColor: Colors.gray[700],
+    borderRadius: 6,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 8
+  },
+  topupChipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8
   }
 })
 
