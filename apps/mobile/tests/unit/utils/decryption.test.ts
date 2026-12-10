@@ -171,6 +171,16 @@ describe('decryptKeySecretUsingPin', () => {
     expect(secret).toStrictEqual({ mnemonic: 'word1 word2' })
   })
 
+  it('falls back to secure storage when secret is null at runtime', async () => {
+    getKeySecret.mockResolvedValue({ iv: 'stored-iv', secret: 'stored-enc' })
+    aesDecrypt.mockResolvedValue(JSON.stringify({ mnemonic: 'word1 word2' }))
+    const key = { ...makeKey({ accountId: 'acc-1', index: 1 }), secret: null }
+    // Simulate corrupted JSON/MMKV deserialization where secret is null.
+    const secret = await decryptKeySecretUsingPin(key as unknown as Key, '1234')
+    expect(getKeySecret).toHaveBeenCalledWith('acc-1', 1)
+    expect(secret).toStrictEqual({ mnemonic: 'word1 word2' })
+  })
+
   it('throws when the secret is empty and there is no accountId', async () => {
     const key = makeKey()
     await expect(decryptKeySecretUsingPin(key, '1234')).rejects.toThrow(
@@ -223,6 +233,29 @@ describe('getAccountWithDecryptedKeys', () => {
     })
     expect(result.keys[1].secret).toStrictEqual({
       mnemonic: 'mnemonic-for-enc-1'
+    })
+  })
+
+  it('addresses SecureStore by key.index rather than array position', async () => {
+    getPin.mockResolvedValue('1234')
+    getKeySecret.mockImplementation((_accountId: string, keyIndex: number) => ({
+      iv: `iv-${keyIndex}`,
+      secret: `enc-${keyIndex}`
+    }))
+    aesDecrypt.mockImplementation((secret: string) =>
+      JSON.stringify({ mnemonic: `mnemonic-for-${secret}` })
+    )
+    const account = makeAccount({
+      keys: [makeKey({ index: 2 }), makeKey({ index: 0 })]
+    })
+    const result = await getAccountWithDecryptedKeys(account)
+    expect(getKeySecret).toHaveBeenNthCalledWith(1, 'acc-1', 2)
+    expect(getKeySecret).toHaveBeenNthCalledWith(2, 'acc-1', 0)
+    expect(result.keys[0].secret).toStrictEqual({
+      mnemonic: 'mnemonic-for-enc-2'
+    })
+    expect(result.keys[1].secret).toStrictEqual({
+      mnemonic: 'mnemonic-for-enc-0'
     })
   })
 

@@ -159,6 +159,7 @@
     "import.error.derivationPathComponent": "Invalid derivation path component",
     "import.error.descriptorFormat": "Invalid descriptor format",
     "import.error.descriptorIncompatible": "Descriptor is incompatible with multisig script version",
+    "import.error.electrumDerivationFailed": "Failed to derive keys from Electrum seed",
     "import.error.electrumSeed": "Electrum seed detected (not BIP39)",
     "import.error.electrumSeedType": "Electrum %{type} seed",
     "import.error.fingerprintFormat": "Invalid fingerprint format",
