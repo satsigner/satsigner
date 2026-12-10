@@ -13,6 +13,7 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { getEcashMnemonic } from '@/storage/encrypted'
 import { Colors } from '@/styles'
+import { splitMnemonicWords } from '@/utils/seed'
 
 async function fetchStoredMnemonic(targetAccountId: string) {
   try {
@@ -73,7 +74,7 @@ export default function EcashSeedPage() {
     setIsRevealed(false)
   }
 
-  const words = mnemonic ? mnemonic.trim().split(/\s+/).filter(Boolean) : []
+  const words = splitMnemonicWords(mnemonic ?? '')
 
   return (
     <SSMainLayout>

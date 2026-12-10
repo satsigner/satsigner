@@ -1,4 +1,9 @@
-import { getConfirmWordCandidates } from '@/utils/seed'
+import {
+  getConfirmWordCandidates,
+  parseKeyIndex,
+  splitMnemonicWords,
+  toSeedLayoutCount
+} from '@/utils/seed'
 
 describe('seed utils', () => {
   describe('getConfirmWordCandidates', () => {
@@ -16,6 +21,51 @@ describe('seed utils', () => {
       expect(seedWordsArray.includes(candidates[0])).toBeTruthy()
       expect(seedWordsArray.includes(candidates[1])).toBeTruthy()
       expect(seedWordsArray.includes(candidates[2])).toBeTruthy()
+    })
+  })
+
+  describe('parseKeyIndex', () => {
+    it('defaults to the first key when the param is missing', () => {
+      expect(parseKeyIndex(undefined)).toBe(0)
+      expect(parseKeyIndex('')).toBe(0)
+    })
+
+    it('parses a decimal index and takes the first of repeated params', () => {
+      expect(parseKeyIndex('2')).toBe(2)
+      expect(parseKeyIndex(['1', '3'])).toBe(1)
+    })
+
+    it('rejects anything that is not a plain decimal index', () => {
+      expect(parseKeyIndex('-1')).toBeNull()
+      expect(parseKeyIndex('1.5')).toBeNull()
+      expect(parseKeyIndex('0x1')).toBeNull()
+      expect(parseKeyIndex('abc')).toBeNull()
+    })
+  })
+
+  describe('splitMnemonicWords', () => {
+    it('splits on commas and any whitespace', () => {
+      expect(
+        splitMnemonicWords(' visa,toddler  sentence\nrival ')
+      ).toStrictEqual(['visa', 'toddler', 'sentence', 'rival'])
+    })
+
+    it('returns no words for an empty mnemonic', () => {
+      expect(splitMnemonicWords('')).toStrictEqual([])
+      expect(splitMnemonicWords(' , ')).toStrictEqual([])
+    })
+  })
+
+  describe('toSeedLayoutCount', () => {
+    it('rounds up to the nearest supported word count', () => {
+      expect(toSeedLayoutCount(0)).toBe(12)
+      expect(toSeedLayoutCount(12)).toBe(12)
+      expect(toSeedLayoutCount(13)).toBe(15)
+      expect(toSeedLayoutCount(24)).toBe(24)
+    })
+
+    it('caps at 24 words', () => {
+      expect(toSeedLayoutCount(25)).toBe(24)
     })
   })
 })
