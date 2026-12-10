@@ -49,7 +49,7 @@ export default function EcashBackupPage() {
       return
     }
     setIsGenerating(true)
-    const accountId = routeAccountId ?? activeAccountId ?? undefined
+    const accountId = activeAccountId ?? undefined
     try {
       const jsonData = JSON.stringify(
         buildEcashBackupPayload({
