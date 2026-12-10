@@ -7,14 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.3.19] - 2026-12-10
+## [0.3.20] - 2026-12-10
 
 ### Changed
 
 - Update Zapstore listing screenshots from the latest Studio distribution artboards.
+- Replace Signer dashboard Send quick action with Scan, declutter dashboard rulers, show unified balance fiat, extract shared tab header, and refine Nostr chat cards and session state.
 
 ### Fixed
 
+- Sanitize untrusted URLs in Nostr events, chat images, Blossom, zaps, polls, NIP-46, and external link sinks.
 - Skip or bound pre-build sync on transaction preview to prevent hangs.
 - Harden secure storage, clipboard, and screen capture handling (tighter Keychain accessibility, reject corrupt encrypted pairs, drop SeedQR clipboard copy, guard SeedQR and seed entry against screen capture, replace read-only PIN TextInputs with Views).
 - Smooth tab pager swipes, inline Ark detail icon, and Nostr chat polish.
