@@ -145,7 +145,9 @@ function SSChatComposer({
       <SSHStack gap="sm" style={styles.inputRow}>
         {onAddPress ? (
           <SSPressable
-            accessibilityLabel={t('nostrIdentity.chat.request.openMenu')}
+            accessibilityLabel={
+              addAccessibilityLabel ?? t('nostrIdentity.chat.request.openMenu')
+            }
             accessibilityRole="button"
             activeOpacity={ADD_BUTTON_ACTIVE_OPACITY}
             disabled={disabled}

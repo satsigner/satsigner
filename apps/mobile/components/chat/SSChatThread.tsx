@@ -55,7 +55,6 @@ import { buildSignBatchView } from '@/utils/nip46EventSummary'
 import { getPubKeyHexFromNpub } from '@/utils/nostr'
 import { buildAgentReplyLabel } from '@/utils/nostrChatAgent'
 import { parseChatMessageImages } from '@/utils/nostrChatImages'
-import type { NostrChatAgentDeliveryMode } from '@/utils/nostrChatTags'
 import {
   getChatAgentStatus,
   summarizeChatReactions
@@ -67,6 +66,7 @@ import {
   formatChatDayLabel
 } from '@/utils/nostrChatRows'
 import type { ChatRow } from '@/utils/nostrChatRows'
+import type { NostrChatAgentDeliveryMode } from '@/utils/nostrChatTags'
 import { getDmText } from '@/utils/nostrDms'
 import { getNostrErrorMessage } from '@/utils/nostrErrorMessage'
 import type { KeyFingerprintsByAccount } from '@/utils/psbt'

@@ -9,9 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.3.20] - 2026-12-10
 
+### Added
+
+- Long-press send options for Nostr agent chats, collapsible agent actions in the Nostr chat request sheet, and send addresses on transaction preview and sign screens.
+
 ### Changed
 
-- Update Zapstore listing screenshots from the latest Studio distribution artboards.
+- Update Zapstore listing screenshots from the latest Studio distribution artboards (including fixed UTXO bubble chart rasterization).
 - Replace Signer dashboard Send quick action with Scan, declutter dashboard rulers, show unified balance fiat, extract shared tab header, and refine Nostr chat cards and session state.
 
 ### Fixed

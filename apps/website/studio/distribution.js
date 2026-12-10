@@ -1447,7 +1447,7 @@ async function phoneShot(iframe, scale) {
   })
   clone.style.width = width + 'px'
   clone.style.height = height + 'px'
-  const css = rasterCss(await embedCssUrls(sheetCss(doc))) + '\n.phone{--frame:' + width + 'px!important;width:' + width + 'px!important;height:' + height + 'px!important;max-height:none!important;aspect-ratio:auto!important;}\n.phone::before{content:none!important;}\n.lb-act::before{content:none!important;}'
+  const css = rasterCss(await embedCssUrls(sheetCss(doc))) + '\n.phone{--frame:' + width + 'px!important;width:' + width + 'px!important;height:' + height + 'px!important;max-height:none!important;aspect-ratio:auto!important;}\n.phone::before{content:none!important;}\n.lb-act::before{content:none!important;}\n.raster-root *, .raster-root *::before, .raster-root *::after { animation: none !important; transition: none !important; }\n.raster-root .ss-enter, .raster-root .menu-item { opacity: 1 !important; transform: none !important; }'
   const canvas = await rasterNode(clone, width, height, scale, css)
   paintGlare(canvas, width, scale)
   if (textLayer) canvas.getContext('2d').drawImage(textLayer, 0, 0, canvas.width, canvas.height)
