@@ -1,4 +1,11 @@
-import { doesLndMatchNetwork } from '@/hooks/useSignerDashboardData'
+import { buildPriceChartData } from '@/hooks/useConverterDashboardData'
+import {
+  computeLightningDashboardBalance,
+  countArkTransactionLabels,
+  doesLndMatchNetwork
+} from '@/hooks/useSignerDashboardData'
+import type { ArkMovement } from '@/types/models/Ark'
+import type { LNDChannel } from '@/types/models/Lightning'
 import {
   AMOUNT_SLOT,
   buildConverterDashboardWidgets,
@@ -14,6 +21,7 @@ import {
   formatSatsCompact,
   PRIVACY_MASK,
   resolveExplorerNetwork,
+  resolveSignerQuickActionRoute,
   splitAroundAmountSlot,
   splitBtcPrice,
   splitFiatAmount,
@@ -264,5 +272,187 @@ describe('dashboardData', () => {
     expect(getNextScenarioIndex(0, 4)).toBe(1)
     expect(getNextScenarioIndex(3, 4)).toBe(0)
     expect(getNextScenarioIndex(0, 1)).toBe(0)
+  })
+
+  it('preserves send and receive actions through quick action routing', () => {
+    const [, singleBtc, multiBtc] = SIGNER_DESIGN_SCENARIOS
+    const singleBtcWithId = {
+      ...singleBtc.data,
+      bitcoin: { ...singleBtc.data.bitcoin, singleAccountId: 'btc-1' }
+    }
+    expect(
+      resolveSignerQuickActionRoute(singleBtcWithId, 'send')
+    ).toStrictEqual({
+      params: { id: 'btc-1' },
+      pathname: '/signer/bitcoin/account/[id]/signAndSend/selectUtxoList'
+    })
+    expect(
+      resolveSignerQuickActionRoute(singleBtcWithId, 'receive')
+    ).toStrictEqual({
+      params: { id: 'btc-1' },
+      pathname: '/signer/bitcoin/account/[id]/receive'
+    })
+
+    expect(resolveSignerQuickActionRoute(multiBtc.data, 'send')).toStrictEqual({
+      params: { action: 'send' },
+      pathname: '/signer/bitcoin/accountList'
+    })
+    expect(
+      resolveSignerQuickActionRoute(multiBtc.data, 'receive')
+    ).toStrictEqual({
+      params: { action: 'receive' },
+      pathname: '/signer/bitcoin/accountList'
+    })
+
+    const arkOnly = {
+      ...singleBtc.data,
+      ark: {
+        ...singleBtc.data.ark,
+        accountCount: 1,
+        active: true,
+        singleAccountId: 'ark-1'
+      },
+      bitcoin: { ...singleBtc.data.bitcoin, accountCount: 0, active: false }
+    }
+    expect(resolveSignerQuickActionRoute(arkOnly, 'send')).toStrictEqual({
+      params: { id: 'ark-1' },
+      pathname: '/signer/ark/account/[id]/send'
+    })
+    expect(resolveSignerQuickActionRoute(arkOnly, 'receive')).toStrictEqual({
+      params: { id: 'ark-1' },
+      pathname: '/signer/ark/account/[id]/receive'
+    })
+
+    const lightningOnly = {
+      ...arkOnly,
+      ark: { ...arkOnly.ark, accountCount: 0, active: false },
+      lightning: { ...arkOnly.lightning, active: true }
+    }
+    expect(resolveSignerQuickActionRoute(lightningOnly, 'send')).toBe(
+      '/signer/lightning/pay'
+    )
+    expect(resolveSignerQuickActionRoute(lightningOnly, 'receive')).toBe(
+      '/signer/lightning/invoice'
+    )
+  })
+
+  it('excludes refresh labels from Ark transaction label coverage', () => {
+    const baseMovement: ArkMovement = {
+      completedAt: null,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      effectiveBalanceSats: 1000,
+      id: 1,
+      inputVtxoIds: [],
+      intendedBalanceSats: 1000,
+      metadata: {},
+      offchainFeeSats: 0,
+      outputVtxoIds: [],
+      receivedOnAddresses: [],
+      sentToAddresses: [],
+      status: 'successful',
+      subsystemKind: 'arkoor',
+      subsystemName: 'bark.send',
+      updatedAt: '2026-01-01T00:00:00.000Z'
+    }
+    const movements: ArkMovement[] = [
+      { ...baseMovement, id: 1 },
+      { ...baseMovement, id: 2 },
+      { ...baseMovement, id: 3, subsystemName: 'bark.refresh' }
+    ]
+    const labels = {
+      'movement:1': { label: 'Coffee', ref: 'movement:1', type: 'tx' as const },
+      'movement:2': { label: '   ', ref: 'movement:2', type: 'tx' as const },
+      'movement:3': {
+        label: 'Refresh note',
+        ref: 'movement:3',
+        type: 'tx' as const
+      }
+    }
+    expect(countArkTransactionLabels(movements, labels)).toStrictEqual({
+      labeled: 1,
+      total: 2
+    })
+  })
+
+  it('uses refreshed channels for Lightning balance while keeping on-chain total', () => {
+    const refreshedChannels = [
+      { local_balance: '12000', remote_balance: '8000' } as LNDChannel
+    ]
+    const cachedBalance = {
+      channel_balance: 50_000,
+      onchain_balance: 30_000,
+      pending_open_balance: 0,
+      unsettled_local_balance: 0
+    }
+    expect(
+      computeLightningDashboardBalance(refreshedChannels, cachedBalance)
+    ).toStrictEqual({
+      balanceSats: 42_000,
+      channelSats: 12_000,
+      localSats: 12_000,
+      onchainSats: 30_000,
+      remoteSats: 8000
+    })
+
+    expect(
+      computeLightningDashboardBalance(undefined, cachedBalance)
+    ).toStrictEqual({
+      balanceSats: 80_000,
+      channelSats: 50_000,
+      localSats: 0,
+      onchainSats: 30_000,
+      remoteSats: 0
+    })
+  })
+
+  it('uses priceFetchedAtSec for converter chart point and 12-hour append check', () => {
+    const day1 = 1_700_000_000
+    const day2 = day1 + 86_400
+    const localSeries = [
+      { price: 90_000, time: day1 },
+      { price: 92_000, time: day2 }
+    ]
+
+    const freshFetchTime = day2 + 50_000
+    const withFresh = buildPriceChartData({
+      btcPrice: 95_000,
+      fetchCurrentPrices: true,
+      fetchHistoricalPrices: true,
+      localSeries,
+      priceFetchedAtSec: freshFetchTime,
+      priceSource: 'remote',
+      remoteProviderLabel: 'Mempool'
+    })
+    expect(withFresh.points.at(-1)).toStrictEqual({
+      price: 95_000,
+      time: freshFetchTime
+    })
+
+    const staleFetchTime = day2 + 1000
+    const withStale = buildPriceChartData({
+      btcPrice: 95_000,
+      fetchCurrentPrices: true,
+      fetchHistoricalPrices: true,
+      localSeries,
+      priceFetchedAtSec: staleFetchTime,
+      priceSource: 'remote',
+      remoteProviderLabel: 'Mempool'
+    })
+    expect(withStale.points).toHaveLength(2)
+    expect(withStale.points.at(-1)).toStrictEqual({
+      price: 92_000,
+      time: day2
+    })
+
+    const withoutTimestamp = buildPriceChartData({
+      btcPrice: 95_000,
+      fetchCurrentPrices: true,
+      fetchHistoricalPrices: true,
+      localSeries,
+      priceFetchedAtSec: null,
+      priceSource: 'remote',
+      remoteProviderLabel: 'Mempool'
+    })
+    expect(withoutTimestamp.points).toHaveLength(2)
   })
 })

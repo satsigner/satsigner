@@ -37,7 +37,10 @@ import type {
 } from '@/types/models/Ark'
 import { arkSendFeeRequest } from '@/utils/ark'
 import { parseArkDestination } from '@/utils/arkDestination'
-import { truncateArkCounterparty } from '@/utils/arkMovement'
+import {
+  formatArkInvoiceLabel,
+  truncateArkCounterparty
+} from '@/utils/arkMovement'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import { millisatsToSats } from '@/utils/bitcoinUnits'
 import { formatFiatPrice, formatNumber } from '@/utils/format'
@@ -213,7 +216,7 @@ export default function ArkSendConfirmPage() {
                 <View style={styles.destinationBox}>
                   <SSClipboardCopy text={destinationSource(draft)}>
                     <SSText color="muted" size="xs" style={styles.monospace}>
-                      {destinationDisplay(draft)}
+                      {destinationDisplay(draft, privacyMode)}
                     </SSText>
                   </SSClipboardCopy>
                 </View>
@@ -381,7 +384,10 @@ export default function ArkSendConfirmPage() {
   )
 }
 
-function destinationDisplay(draft: ArkDestinationDraft): string {
+function destinationDisplay(
+  draft: ArkDestinationDraft,
+  privacyMode: boolean
+): string {
   if (draft.kind === 'arkoor') {
     return truncateArkCounterparty(
       draft.address,
@@ -389,9 +395,10 @@ function destinationDisplay(draft: ArkDestinationDraft): string {
     )
   }
   if (draft.kind === 'bolt11') {
-    return truncateArkCounterparty(
+    return formatArkInvoiceLabel(
       draft.invoice,
-      ARK_CONFIRM_COUNTERPARTY_TRUNCATE_CHARS
+      ARK_CONFIRM_COUNTERPARTY_TRUNCATE_CHARS,
+      privacyMode
     )
   }
   if (draft.kind === 'lnaddress') {

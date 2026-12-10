@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
 import { View } from 'react-native'
 import type { RenderItemParams } from 'react-native-draggable-flatlist'
@@ -103,6 +103,7 @@ function buildAccountCardStats(
 
 export default function AccountList() {
   const router = useRouter()
+  const { action } = useLocalSearchParams<{ action?: string }>()
 
   const [network, setSelectedNetwork, connectionMode, autoConnectDelay] =
     useBlockchainStore(
@@ -294,6 +295,16 @@ export default function AccountList() {
       if (!unlocked) {
         return
       }
+    }
+    if (action === 'send') {
+      router.navigate(
+        `/signer/bitcoin/account/${account.id}/signAndSend/selectUtxoList`
+      )
+      return
+    }
+    if (action === 'receive') {
+      router.navigate(`/signer/bitcoin/account/${account.id}/receive`)
+      return
     }
     router.navigate(`/signer/bitcoin/account/${account.id}`)
   }

@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 
 import { MempoolOracle } from '@/api/blockchain'
 import { getLocalLatestPrices } from '@/api/localPrices'
+import { MS_PER_SECOND } from '@/constants/time'
 import { mmkvStorage } from '@/storage/mmkv'
 import { getFiatPriceApiUrl, useSettingsStore } from '@/store/settings'
 import type { Currency, Prices } from '@/types/models/Blockchain'
@@ -25,6 +26,7 @@ type PriceState = {
   fiatCurrency: Currency
   /** Price in the current fiat currency */
   btcPrice: number
+  priceFetchedAtSec: number | null
   priceSource: PriceSource
   pricesSource: PriceSource
   priceProviderUrl: string | null
@@ -53,6 +55,7 @@ const usePriceStore = create<PriceState & PriceAction>()(
           const btcPrice = prices[fiatCurrency] ?? 0
           set({
             btcPrice,
+            priceFetchedAtSec: Math.floor(Date.now() / MS_PER_SECOND),
             priceProviderUrl: mempoolUrl,
             priceSource: btcPrice > 0 ? 'remote' : 'none',
             prices,
@@ -67,6 +70,7 @@ const usePriceStore = create<PriceState & PriceAction>()(
           const btcPrice = localPrices[fiatCurrency]
           if (btcPrice === undefined) {
             set({
+              priceFetchedAtSec: null,
               priceProviderUrl: null,
               priceSource: 'none',
               pricesSource: 'none'
@@ -75,6 +79,7 @@ const usePriceStore = create<PriceState & PriceAction>()(
           }
           set({
             btcPrice,
+            priceFetchedAtSec: null,
             priceProviderUrl: null,
             priceSource: 'local',
             prices: { ...EMPTY_PRICES, ...localPrices },
@@ -83,6 +88,7 @@ const usePriceStore = create<PriceState & PriceAction>()(
         }
       },
       fiatCurrency: 'USD',
+      priceFetchedAtSec: null,
       priceProviderUrl: null,
       priceSource: 'none',
       prices: { ...EMPTY_PRICES },
@@ -90,6 +96,7 @@ const usePriceStore = create<PriceState & PriceAction>()(
       resetCurrentPrices: () => {
         set({
           btcPrice: 0,
+          priceFetchedAtSec: null,
           priceProviderUrl: null,
           priceSource: 'none',
           prices: { ...EMPTY_PRICES },
@@ -108,6 +115,7 @@ const usePriceStore = create<PriceState & PriceAction>()(
           set({
             btcPrice: 0,
             fiatCurrency: currency,
+            priceFetchedAtSec: null,
             priceSource: 'none'
           })
           return

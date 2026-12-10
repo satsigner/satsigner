@@ -1,9 +1,10 @@
 import { LinearGradient } from 'expo-linear-gradient'
-import { Tabs, usePathname, useRouter, useSegments } from 'expo-router'
-import type { BottomTabBarButtonProps } from 'expo-router/js-tabs'
-import { Pressable, StyleSheet, View } from 'react-native'
-import type { GestureResponderEvent, LayoutChangeEvent } from 'react-native'
-import Animated, { useSharedValue } from 'react-native-reanimated'
+import { usePathname, useRouter, useSegments } from 'expo-router'
+import { TopTabs } from 'expo-router/js-top-tabs'
+import type { MaterialTopTabBarProps } from 'expo-router/js-top-tabs'
+import { useState } from 'react'
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native'
+import type { LayoutChangeEvent } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import {
@@ -14,17 +15,6 @@ import {
   SSIconSigner,
   SSIconSignerActive
 } from '@/components/icons'
-import {
-  useTabBarBorderStyle,
-  useTabBarIndicatorPosition
-} from '@/hooks/useTabBarBackgroundAnimation'
-import {
-  TabBarIndicatorContext,
-  useTabBarButtonAnimation,
-  useTabBarIconCrossfade
-} from '@/hooks/useTabBarButtonAnimation'
-import { useTabBarIndicator } from '@/hooks/useTabBarIndicator'
-import { TabTransitionProvider } from '@/hooks/useTabSwipeTransition'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
 import { text } from '@/styles/sizes'
@@ -34,9 +24,16 @@ import { showNavigation } from '@/utils/navigation'
 import {
   TAB_BAR_INDICATOR_RADIUS,
   TAB_BAR_ITEM_WIDTH,
-  tabSegmentIndex
+  TAB_POSITION_INPUT_RANGE,
+  tabIndicatorOutputRange,
+  tabSegmentIndex,
+  tabSelectionOutputRange
 } from '@/utils/tabBarIndicator'
-import { isTabSegment } from '@/utils/tabSegment'
+import {
+  getTabSegmentLabel,
+  isTabRootRoute,
+  isTabSegment
+} from '@/utils/tabSegment'
 
 export const unstable_settings = {
   anchor: DEFAULT_TAB_SEGMENT
@@ -45,6 +42,12 @@ export const unstable_settings = {
 const TAB_BAR_PADDING_Y = 8
 const TAB_BAR_ITEM_HEIGHT = 54
 const TAB_BAR_HEIGHT = TAB_BAR_PADDING_Y + TAB_BAR_ITEM_HEIGHT
+
+const ACTIVE_OPACITY = 1
+const INACTIVE_OPACITY = 0.55
+const PRESS_IN_MS = 90
+const PRESS_OUT_MS = 140
+const PRESS_SCALE = 0.97
 
 const TAB_TOP_BORDER_GRADIENTS: Record<
   TabSegment,
@@ -82,48 +85,22 @@ const TAB_TOP_BORDER_GRADIENTS: Record<
   }
 }
 
-function TabBarBackground() {
-  const barWidth = useSharedValue(0)
-  const indicatorStyle = useTabBarIndicatorPosition(barWidth)
-  const explorerBorder = useTabBarBorderStyle(0)
-  const signerBorder = useTabBarBorderStyle(1)
-  const converterBorder = useTabBarBorderStyle(2)
-  const borderStyles = {
-    '(converter)': converterBorder,
-    '(explorer)': explorerBorder,
-    '(signer)': signerBorder
-  } as const
-
-  function handleLayout(event: LayoutChangeEvent) {
-    barWidth.set(event.nativeEvent.layout.width)
+const TAB_ICONS: Record<
+  TabSegment,
+  { ActiveIcon: React.ElementType; InactiveIcon: React.ElementType }
+> = {
+  '(converter)': {
+    ActiveIcon: SSIconConverterActive,
+    InactiveIcon: SSIconConverter
+  },
+  '(explorer)': {
+    ActiveIcon: SSIconExplorerActive,
+    InactiveIcon: SSIconExplorer
+  },
+  '(signer)': {
+    ActiveIcon: SSIconSignerActive,
+    InactiveIcon: SSIconSigner
   }
-
-  return (
-    <View style={styles.tabBarBackground} onLayout={handleLayout}>
-      <Animated.View
-        pointerEvents="none"
-        style={[styles.tabBarIndicator, indicatorStyle]}
-      >
-        <TabBarIndicatorGlass />
-      </Animated.View>
-      {TAB_SEGMENTS.map((segment) => (
-        <Animated.View
-          key={segment}
-          pointerEvents="none"
-          style={[styles.tabBarTopBorder, borderStyles[segment]]}
-        >
-          <LinearGradient
-            pointerEvents="none"
-            style={StyleSheet.absoluteFill}
-            colors={TAB_TOP_BORDER_GRADIENTS[segment].colors}
-            locations={TAB_TOP_BORDER_GRADIENTS[segment].locations}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-          />
-        </Animated.View>
-      ))}
-    </View>
-  )
 }
 
 function TabBarIndicatorGlass() {
@@ -176,35 +153,242 @@ function TabBarIndicatorGlass() {
   )
 }
 
-type TabBarButtonProps = {
-  bottomTabProps: BottomTabBarButtonProps
-  segment: TabSegment
-  onPress: (
-    props: BottomTabBarButtonProps,
-    segment: TabSegment,
-    e: GestureResponderEvent
-  ) => void
+type TabBarBackgroundProps = {
+  barWidth: number
+  position: MaterialTopTabBarProps['position']
 }
 
-function TabBarButton({ bottomTabProps, segment, onPress }: TabBarButtonProps) {
-  const { animatedStyle, pressIn, pressOut } = useTabBarButtonAnimation(
-    tabSegmentIndex(segment)
-  )
+function TabBarBackground({ barWidth, position }: TabBarBackgroundProps) {
+  const indicatorTranslateX = position.interpolate({
+    extrapolate: 'clamp',
+    inputRange: TAB_POSITION_INPUT_RANGE,
+    outputRange: tabIndicatorOutputRange(barWidth)
+  })
 
   return (
-    <View style={[bottomTabProps.style, styles.tabBarButtonOuter]}>
-      <Animated.View style={animatedStyle}>
+    <View pointerEvents="none" style={styles.tabBarBackground}>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.tabBarIndicator,
+          {
+            opacity: barWidth > 0 ? 1 : 0,
+            transform: [{ translateX: indicatorTranslateX }]
+          }
+        ]}
+      >
+        <TabBarIndicatorGlass />
+      </Animated.View>
+      {TAB_SEGMENTS.map((segment) => {
+        const segmentIndex = tabSegmentIndex(segment)
+        const opacity = position.interpolate({
+          extrapolate: 'clamp',
+          inputRange: TAB_POSITION_INPUT_RANGE,
+          outputRange: tabSelectionOutputRange(segmentIndex)
+        })
+        return (
+          <Animated.View
+            key={segment}
+            pointerEvents="none"
+            style={[styles.tabBarTopBorder, { opacity }]}
+          >
+            <LinearGradient
+              pointerEvents="none"
+              style={StyleSheet.absoluteFill}
+              colors={TAB_TOP_BORDER_GRADIENTS[segment].colors}
+              locations={TAB_TOP_BORDER_GRADIENTS[segment].locations}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+            />
+          </Animated.View>
+        )
+      })}
+    </View>
+  )
+}
+
+type TabBarIconProps = {
+  position: MaterialTopTabBarProps['position']
+  segment: TabSegment
+}
+
+function TabBarIcon({ position, segment }: TabBarIconProps) {
+  const segmentIndex = tabSegmentIndex(segment)
+  const { ActiveIcon, InactiveIcon } = TAB_ICONS[segment]
+  const activeOpacity = position.interpolate({
+    extrapolate: 'clamp',
+    inputRange: TAB_POSITION_INPUT_RANGE,
+    outputRange: tabSelectionOutputRange(segmentIndex, 1, 0)
+  })
+  const inactiveOpacity = position.interpolate({
+    extrapolate: 'clamp',
+    inputRange: TAB_POSITION_INPUT_RANGE,
+    outputRange: tabSelectionOutputRange(segmentIndex, 0, 1)
+  })
+
+  return (
+    <View style={styles.iconContainer}>
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.iconLayer, { opacity: inactiveOpacity }]}
+      >
+        <InactiveIcon />
+      </Animated.View>
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.iconLayer, { opacity: activeOpacity }]}
+      >
+        <ActiveIcon />
+      </Animated.View>
+    </View>
+  )
+}
+
+type TabBarButtonProps = {
+  label: string
+  onPress: () => void
+  position: MaterialTopTabBarProps['position']
+  segment: TabSegment
+}
+
+function TabBarButton({
+  label,
+  onPress,
+  position,
+  segment
+}: TabBarButtonProps) {
+  const [pressScale] = useState(() => new Animated.Value(1))
+  const segmentIndex = tabSegmentIndex(segment)
+  const opacity = position.interpolate({
+    extrapolate: 'clamp',
+    inputRange: TAB_POSITION_INPUT_RANGE,
+    outputRange: tabSelectionOutputRange(
+      segmentIndex,
+      ACTIVE_OPACITY,
+      INACTIVE_OPACITY
+    )
+  })
+
+  function handlePressIn() {
+    Animated.timing(pressScale, {
+      duration: PRESS_IN_MS,
+      toValue: PRESS_SCALE,
+      useNativeDriver: true
+    }).start()
+  }
+
+  function handlePressOut() {
+    Animated.timing(pressScale, {
+      duration: PRESS_OUT_MS,
+      toValue: 1,
+      useNativeDriver: true
+    }).start()
+  }
+
+  return (
+    <View style={styles.tabBarButtonOuter}>
+      <Animated.View
+        style={{
+          opacity,
+          transform: [{ scale: pressScale }]
+        }}
+      >
         <Pressable
-          onPress={(e) => onPress(bottomTabProps, segment, e)}
-          onPressIn={pressIn}
-          onPressOut={pressOut}
+          accessibilityRole="tab"
+          onPress={onPress}
+          onPressIn={handlePressIn}
+          onPressOut={handlePressOut}
           style={styles.tabBarItem}
         >
           <View style={styles.tabBarButtonInner}>
-            {bottomTabProps.children}
+            <TabBarIcon position={position} segment={segment} />
+            <Text numberOfLines={1} style={styles.tabBarLabel}>
+              {label}
+            </Text>
           </View>
         </Pressable>
       </Animated.View>
+    </View>
+  )
+}
+
+type CustomBottomTabBarProps = MaterialTopTabBarProps & {
+  bottomInset: number
+  isShowTab: boolean
+  onPopTabRoot: (segment: TabSegment) => void
+  segments: readonly string[]
+}
+
+function CustomBottomTabBar({
+  bottomInset,
+  descriptors,
+  emitter,
+  isShowTab,
+  jumpTo,
+  onPopTabRoot,
+  position,
+  segments,
+  state
+}: CustomBottomTabBarProps) {
+  const [barWidth, setBarWidth] = useState(0)
+
+  function handleLayout(event: LayoutChangeEvent) {
+    const nextWidth = event.nativeEvent.layout.width
+    if (nextWidth !== barWidth) {
+      setBarWidth(nextWidth)
+    }
+  }
+
+  return (
+    <View
+      onLayout={handleLayout}
+      style={[
+        styles.tabBar,
+        {
+          display: isShowTab ? 'flex' : 'none',
+          height: TAB_BAR_HEIGHT + TAB_BAR_PADDING_Y + bottomInset,
+          paddingBottom: TAB_BAR_PADDING_Y + bottomInset
+        }
+      ]}
+    >
+      <TabBarBackground barWidth={barWidth} position={position} />
+      {state.routes.map((route) => {
+        if (!isTabSegment(route.name)) {
+          return null
+        }
+        const segment = route.name
+        const label =
+          descriptors[route.key]?.options.title ?? getTabSegmentLabel(segment)
+
+        function handlePress() {
+          const event = emitter.emit({
+            canPreventDefault: true,
+            target: route.key,
+            type: 'tabPress'
+          })
+          if (event.defaultPrevented) {
+            return
+          }
+          if (
+            segments.includes(segment) &&
+            segments.indexOf(segment) < segments.length - 1
+          ) {
+            onPopTabRoot(segment)
+            return
+          }
+          jumpTo(route.key)
+        }
+
+        return (
+          <TabBarButton
+            key={route.key}
+            label={label}
+            onPress={handlePress}
+            position={position}
+            segment={segment}
+          />
+        )
+      })}
     </View>
   )
 }
@@ -215,139 +399,53 @@ export default function TabLayout() {
   const segments: string[] = useSegments()
   const { bottom } = useSafeAreaInsets()
   const isShowTab = showNavigation(currentPath, segments.length)
-  const indicatorIndex = useTabBarIndicator(segments.find(isTabSegment))
+  const isOnTabRoot = isTabRootRoute(segments)
 
-  function handleTabItemPress(
-    props: BottomTabBarButtonProps,
-    segment: TabSegment,
-    e: GestureResponderEvent
-  ) {
-    if (
-      segments.includes(segment) &&
-      segments.indexOf(segment) < segments.length - 1
-    ) {
-      router.navigate(`/(authenticated)/(tabs)/${segment}`)
-    } else {
-      props.onPress?.(e)
-    }
+  function handlePopTabRoot(segment: TabSegment) {
+    router.navigate(`/(authenticated)/(tabs)/${segment}`)
   }
 
   return (
-    <TabTransitionProvider>
-      <TabBarIndicatorContext.Provider value={indicatorIndex}>
-        <View style={styles.container}>
-          <Tabs
-            detachInactiveScreens={false}
-            screenOptions={{
-              animation: 'none',
-              headerShown: false,
-              lazy: false,
-              tabBarActiveTintColor: 'white',
-              tabBarBackground: () => <TabBarBackground />,
-              tabBarLabelStyle: styles.tabBarLabel,
-              tabBarStyle: [
-                styles.tabBar,
-                {
-                  display: isShowTab ? 'flex' : 'none',
-                  height: TAB_BAR_HEIGHT + TAB_BAR_PADDING_Y + bottom,
-                  paddingBottom: TAB_BAR_PADDING_Y + bottom
-                }
-              ]
-            }}
-            backBehavior="initialRoute"
-          >
-            <Tabs.Screen
-              name="(explorer)"
-              options={{
-                tabBarButton: (props) => (
-                  <TabBarButton
-                    bottomTabProps={props}
-                    segment="(explorer)"
-                    onPress={handleTabItemPress}
-                  />
-                ),
-                tabBarIcon: () => (
-                  <TabBarIcon
-                    segment="(explorer)"
-                    ActiveIcon={SSIconExplorerActive}
-                    InactiveIcon={SSIconExplorer}
-                  />
-                ),
-                title: t('navigation.label.explorer')
-              }}
-            />
-            <Tabs.Screen
-              name="(signer)"
-              options={{
-                tabBarButton: (props) => (
-                  <TabBarButton
-                    bottomTabProps={props}
-                    segment="(signer)"
-                    onPress={handleTabItemPress}
-                  />
-                ),
-                tabBarIcon: () => (
-                  <TabBarIcon
-                    segment="(signer)"
-                    ActiveIcon={SSIconSignerActive}
-                    InactiveIcon={SSIconSigner}
-                  />
-                ),
-                title: t('navigation.label.signer')
-              }}
-            />
-            <Tabs.Screen
-              name="(converter)"
-              options={{
-                tabBarButton: (props) => (
-                  <TabBarButton
-                    bottomTabProps={props}
-                    segment="(converter)"
-                    onPress={handleTabItemPress}
-                  />
-                ),
-                tabBarIcon: () => (
-                  <TabBarIcon
-                    segment="(converter)"
-                    ActiveIcon={SSIconConverterActive}
-                    InactiveIcon={SSIconConverter}
-                  />
-                ),
-                title: t('navigation.label.converter')
-              }}
-            />
-          </Tabs>
-        </View>
-      </TabBarIndicatorContext.Provider>
-    </TabTransitionProvider>
-  )
-}
-
-type TabBarIconProps = {
-  segment: TabSegment
-  ActiveIcon: React.ElementType
-  InactiveIcon: React.ElementType
-}
-
-function TabBarIcon({ segment, ActiveIcon, InactiveIcon }: TabBarIconProps) {
-  const { activeStyle, inactiveStyle } = useTabBarIconCrossfade(
-    tabSegmentIndex(segment)
-  )
-
-  return (
-    <View style={styles.iconContainer}>
-      <Animated.View
-        pointerEvents="none"
-        style={[styles.iconLayer, inactiveStyle]}
+    <View style={styles.container}>
+      <TopTabs
+        backBehavior="initialRoute"
+        pagerStyle={styles.pager}
+        tabBarPosition="bottom"
+        tabBar={(props) => (
+          <CustomBottomTabBar
+            {...props}
+            bottomInset={bottom}
+            isShowTab={isShowTab}
+            onPopTabRoot={handlePopTabRoot}
+            segments={segments}
+          />
+        )}
+        screenOptions={{
+          animationEnabled: true,
+          lazy: false,
+          sceneStyle: styles.scene,
+          swipeEnabled: isOnTabRoot
+        }}
       >
-        <InactiveIcon />
-      </Animated.View>
-      <Animated.View
-        pointerEvents="none"
-        style={[styles.iconLayer, activeStyle]}
-      >
-        <ActiveIcon />
-      </Animated.View>
+        <TopTabs.Screen
+          name="(explorer)"
+          options={{
+            title: t('navigation.label.explorer')
+          }}
+        />
+        <TopTabs.Screen
+          name="(signer)"
+          options={{
+            title: t('navigation.label.signer')
+          }}
+        />
+        <TopTabs.Screen
+          name="(converter)"
+          options={{
+            title: t('navigation.label.converter')
+          }}
+        />
+      </TopTabs>
     </View>
   )
 }
@@ -399,11 +497,18 @@ const styles = StyleSheet.create({
     right: 0,
     top: 0
   },
+  pager: {
+    backgroundColor: Colors.gray[950]
+  },
+  scene: {
+    backgroundColor: Colors.gray[950]
+  },
   tabBar: {
     alignItems: 'center',
-    backgroundColor: 'transparent',
+    backgroundColor: Colors.gray[925],
     borderTopWidth: 0,
-    boxShadow: 'none',
+    flexDirection: 'row',
+    overflow: 'hidden',
     paddingTop: TAB_BAR_PADDING_Y
   },
   tabBarBackground: {
@@ -422,6 +527,7 @@ const styles = StyleSheet.create({
   },
   tabBarButtonOuter: {
     alignItems: 'center',
+    flex: 1,
     justifyContent: 'center'
   },
   tabBarGlassContainer: {
@@ -446,6 +552,7 @@ const styles = StyleSheet.create({
     width: TAB_BAR_ITEM_WIDTH
   },
   tabBarLabel: {
+    color: Colors.white,
     fontSize: text.fontSize.xxs,
     letterSpacing: 1,
     marginTop: 2,
