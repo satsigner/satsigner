@@ -21,6 +21,7 @@ type AccountVaultUnlockResult =
   | { kind: 'wrong'; left?: number }
   | { kind: 'locked'; remainingMs: number }
   | { kind: 'deleted' }
+  | { kind: 'failed' }
 
 async function handlePasswordFailure(
   accountId: string,
@@ -98,13 +99,15 @@ async function submitAccountVaultUnlock(
     }
   }
 
-  const account = await unlockAccountVaultFlow(accountId, password)
-  if (account) {
-    setAccountPasswordAttempt(accountId, null)
-    return { account, kind: 'unlocked' }
+  const outcome = await unlockAccountVaultFlow(accountId, password)
+  if (outcome.kind === 'wrongPassword') {
+    return handlePasswordFailure(accountId, nowMs)
   }
-
-  return handlePasswordFailure(accountId, nowMs)
+  if (outcome.kind === 'failed') {
+    return { kind: 'failed' }
+  }
+  setAccountPasswordAttempt(accountId, null)
+  return { account: outcome.account, kind: 'unlocked' }
 }
 
 export {
