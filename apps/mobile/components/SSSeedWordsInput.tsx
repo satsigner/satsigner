@@ -18,32 +18,15 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { error, success, warning } from '@/styles/colors'
 import type { MnemonicWordCount, WordListName } from '@/types/bips/39'
-import { getFingerprintFromSeed } from '@/utils/bip32'
 import {
   detectElectrumSeed,
+  getFingerprintFromElectrumMnemonic,
   getFingerprintFromMnemonic,
   getWordList,
-  mnemonicToSeedElectrum,
   validateMnemonic
 } from '@/utils/bip39'
 import type { DetectedContent } from '@/utils/contentDetector'
 import { estimatePassphraseStrength } from '@/utils/passphraseStrength'
-
-async function deriveElectrumFingerprint(
-  mnemonic: string,
-  passphrase: string
-): Promise<string | null> {
-  try {
-    const seed = await mnemonicToSeedElectrum(mnemonic, passphrase)
-    try {
-      return getFingerprintFromSeed(seed)
-    } finally {
-      seed.fill(0)
-    }
-  } catch {
-    return null
-  }
-}
 
 type SeedWordInfo = {
   value: string
@@ -248,7 +231,7 @@ export default function SSSeedWordsInput({
 
       setElectrumSeedType(null)
       setIsDerivingSeed(true)
-      const fingerprintResult = await deriveElectrumFingerprint(
+      const fingerprintResult = await getFingerprintFromElectrumMnemonic(
         mnemonic,
         activePassphrase
       )

@@ -267,6 +267,26 @@ export function getFingerprintFromMnemonic(
   return getFingerprintFromSeed(seed)
 }
 
+function getFingerprintAndWipeSeed(seed: Uint8Array) {
+  try {
+    return getFingerprintFromSeed(seed)
+  } finally {
+    seed.fill(0)
+  }
+}
+
+export async function getFingerprintFromElectrumMnemonic(
+  mnemonic: string,
+  passphrase = ''
+) {
+  try {
+    const seed = await mnemonicToSeedElectrum(mnemonic, passphrase)
+    return getFingerprintAndWipeSeed(seed)
+  } catch {
+    return null
+  }
+}
+
 export function getExtendedPublicKeyFromMnemonic(
   mnemonic: string,
   passphrase: string,
