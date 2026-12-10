@@ -28,8 +28,7 @@ async function fetchStoredMnemonic(targetAccountId: string) {
 }
 
 export default function EcashSeedPage() {
-  const { id } = useLocalSearchParams<{ id?: string | string[] }>()
-  const accountId = Array.isArray(id) ? id[0] : id
+  const { id: accountId } = useLocalSearchParams<{ id: string }>()
   const [mnemonic, setMnemonic] = useState<string | null>(null)
   const [isRevealed, setIsRevealed] = useState(false)
   const [isLoading, setIsLoading] = useState(false)

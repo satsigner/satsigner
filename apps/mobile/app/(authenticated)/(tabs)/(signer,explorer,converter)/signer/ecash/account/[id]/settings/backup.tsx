@@ -22,10 +22,9 @@ import { Colors, Typography } from '@/styles'
 import { buildEcashBackupPayload } from '@/utils/ecashBackup'
 
 export default function EcashBackupPage() {
-  const { id } = useLocalSearchParams<{ id?: string | string[] }>()
-  const routeAccountId = Array.isArray(id) ? id[0] : id
+  const { id } = useLocalSearchParams<{ id: string }>()
   const { activeAccountId, mints, proofs, transactions } =
-    useEcashAccountState(routeAccountId)
+    useEcashAccountState(id)
   const [currencyUnit, privacyMode, useZeroPadding] = useSettingsStore(
     useShallow((state) => [
       state.currencyUnit,
