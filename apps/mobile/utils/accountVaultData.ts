@@ -17,6 +17,7 @@ import {
   sealEnvelope
 } from '@/utils/accountPasswordEnvelope'
 import type { PasswordKey } from '@/utils/accountPasswordEnvelope'
+import { toRestoredSyncStatus } from '@/utils/accountSync'
 
 const LockedTransactionSchema = TransactionSchema.extend({
   timestamp: z.coerce.date().optional()
@@ -207,7 +208,7 @@ function hydrateUnlockedAccount(
     policyType: data.policyType,
     rpcLastBlockHash: data.rpcLastBlockHash,
     summary: data.summary,
-    syncStatus: data.syncStatus,
+    syncStatus: toRestoredSyncStatus(data.syncStatus, data.lastSyncedAt),
     transactions: data.transactions,
     utxos: data.utxos
   }
