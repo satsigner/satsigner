@@ -32,7 +32,6 @@ import {
   DASHBOARD_ATTENTION_COLOR,
   DASHBOARD_ATTENTION_HAIRLINE,
   DASHBOARD_CHIP_RADIUS,
-  DASHBOARD_HAIRLINE,
   DASHBOARD_HAIRLINE_STRONG,
   DASHBOARD_LIVE_DOT_COLOR,
   DASHBOARD_TEXT_FAINT,
@@ -46,6 +45,7 @@ import {
   buildSignerDashboardWidgets,
   countActiveSignerLayers,
   countSignerActionableAlerts,
+  formatFiatValue,
   plainAmount,
   resolveSignerQuickActionRoute,
   SIGNER_LAYER_ROUTES,
@@ -293,10 +293,22 @@ function SSSignerDashboard({
                         />
                         <SSDashboardKicker>{item.label}</SSDashboardKicker>
                       </View>
-                      <SSDashboardAmount
-                        amount={sats(item.sats)}
-                        variant="compact"
-                      />
+                      <View style={styles.ledgerAmounts}>
+                        <SSDashboardAmount
+                          amount={sats(item.sats)}
+                          variant="compact"
+                        />
+                        {data.btcPrice > 0 && (
+                          <SSDashboardMeta tone="faint">
+                            {formatFiatValue(
+                              item.sats,
+                              data.btcPrice,
+                              data.fiatCurrency,
+                              data.privacyMode
+                            )}
+                          </SSDashboardMeta>
+                        )}
+                      </View>
                     </View>
                   ))}
                 </View>
@@ -953,11 +965,9 @@ const styles = StyleSheet.create({
   },
   calendarRow: {
     alignItems: 'center',
-    borderTopColor: DASHBOARD_HAIRLINE,
-    borderTopWidth: 1,
     flexDirection: 'row',
     gap: 14,
-    paddingTop: 10
+    paddingTop: 4
   },
   calendarWhen: {
     gap: 2,
@@ -985,10 +995,8 @@ const styles = StyleSheet.create({
     gap: 6
   },
   labelRow: {
-    borderTopColor: DASHBOARD_HAIRLINE,
-    borderTopWidth: 1,
     gap: 6,
-    paddingTop: 8
+    paddingTop: 4
   },
   labelRowTop: {
     alignItems: 'center',
@@ -999,19 +1007,21 @@ const styles = StyleSheet.create({
   ledger: {
     gap: 10
   },
+  ledgerAmounts: {
+    alignItems: 'flex-end',
+    gap: 2
+  },
   ledgerLabelRow: {
     alignItems: 'center',
     flexDirection: 'row',
     gap: 6
   },
   ledgerRow: {
-    alignItems: 'baseline',
-    borderTopColor: DASHBOARD_HAIRLINE,
-    borderTopWidth: 1,
+    alignItems: 'flex-start',
     flexDirection: 'row',
     gap: 8,
     justifyContent: 'space-between',
-    paddingTop: 8
+    paddingTop: 4
   },
   legendSwatch: {
     borderRadius: 1,

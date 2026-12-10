@@ -11,7 +11,6 @@ import Svg, {
 import SSDashboardMeta from '@/components/dashboard/SSDashboardMeta'
 import SSText from '@/components/SSText'
 import {
-  DASHBOARD_HAIRLINE,
   DASHBOARD_TEXT_FAINT,
   DASHBOARD_TEXT_PRIMARY
 } from '@/constants/dashboard'
@@ -152,22 +151,6 @@ function SSDashboardPriceChart({
             <Stop offset="100%" stopColor={Colors.white} stopOpacity="0" />
           </LinearGradient>
         </Defs>
-        <Line
-          x1="0"
-          y1={CHART_PADDING_Y}
-          x2={CHART_WIDTH}
-          y2={CHART_PADDING_Y}
-          stroke={DASHBOARD_HAIRLINE}
-          strokeWidth="1"
-        />
-        <Line
-          x1="0"
-          y1={CHART_HEIGHT - CHART_PADDING_Y}
-          x2={CHART_WIDTH}
-          y2={CHART_HEIGHT - CHART_PADDING_Y}
-          stroke={DASHBOARD_HAIRLINE}
-          strokeWidth="1"
-        />
         <Path d={areaPath} fill="url(#priceChartFill)" />
         <Path
           d={linePath}
