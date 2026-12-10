@@ -5,31 +5,35 @@ import { toast } from 'sonner-native'
 
 import { t } from '@/locales'
 import type { Account, Key } from '@/types/models/Account'
+import { isSecretLocked } from '@/utils/accountPasswordEnvelope'
 import type { SecretsRequest } from '@/utils/accountSigning'
 import { getMultisigScriptTypeFromScriptVersion } from '@/utils/bitcoin'
 import { signPSBTWithSeed } from '@/utils/psbt'
 
+type SigningAccount = Pick<Account, 'id' | 'keys' | 'passwordProtected'>
+
 type UsePSBTManagementParams = {
   psbt: PsbtLike | null | undefined
-  account?: Pick<Account, 'id' | 'keys'>
+  account?: SigningAccount
   decryptedKeys: Key[]
   /** Asks for the account password; absent, a locked key cannot sign here. */
   requestSecrets?: SecretsRequest
 }
 
 /**
- * The cosigner's secret to sign with: the decrypted one, or for a key locked
- * under the account password the one the prompt unlocks, for this signature
- * only. Null when the user cancels.
+ * The cosigner's secret to sign with: the decrypted one, or for a protected
+ * account the one the password prompt unlocks, for this signature only. An
+ * unlocked vault already decrypts its keys, so the account flag decides.
+ * Null when the user cancels.
  */
 async function resolveCosignerSecret(
   cosignerKey: Key,
   index: number,
-  account: Pick<Account, 'id' | 'keys'> | undefined,
+  account: SigningAccount | undefined,
   requestSecrets: SecretsRequest | undefined
 ): Promise<Key['secret'] | null> {
   const { secret } = cosignerKey
-  if (typeof secret === 'string' || !secret.locked) {
+  if (!account?.passwordProtected && !isSecretLocked(secret)) {
     return secret
   }
   if (!account || !requestSecrets) {
