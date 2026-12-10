@@ -1,4 +1,5 @@
 import {
+  buildAgentDeliveryTag,
   buildMessageDeletionTags,
   buildReplyTag,
   buildSessionDeletionTags,
@@ -116,5 +117,18 @@ describe('subject tags', () => {
   it('ignores an empty subject', () => {
     expect(getSubject([['subject', '   ']])).toBeUndefined()
     expect(getSubject([])).toBeUndefined()
+  })
+})
+
+describe('agent delivery tags', () => {
+  it('builds queue and steer agent_delivery tags', () => {
+    expect(buildAgentDeliveryTag('queue')).toStrictEqual([
+      'agent_delivery',
+      'queue'
+    ])
+    expect(buildAgentDeliveryTag('steer')).toStrictEqual([
+      'agent_delivery',
+      'steer'
+    ])
   })
 })

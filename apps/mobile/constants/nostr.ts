@@ -547,6 +547,7 @@ export const SATSIGNER_RELEASE_CERT_SHA256 =
 export const NOSTR_CHAT_STATE_D_TAG = 'nip17-session-state'
 export const NOSTR_CHAT_AGENT_COST_TAG = 'agent_cost'
 export const NOSTR_CHAT_AGENT_MODEL_TAG = 'agent_model'
+export const NOSTR_CHAT_AGENT_DELIVERY_TAG = 'agent_delivery'
 export const NOSTR_CHAT_AGENT_SCHEMA_VERSION = 1
 export const NOSTR_CHAT_AGENT_UNIT = 'sat'
 export const NOSTR_CHAT_AGENT_TAG_MAX_BYTES = 2048

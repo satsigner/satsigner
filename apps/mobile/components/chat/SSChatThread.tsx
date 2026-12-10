@@ -10,7 +10,10 @@ import { toast } from 'sonner-native'
 import SSChatAccountPicker from '@/components/chat/SSChatAccountPicker'
 import SSChatAgentReply from '@/components/chat/SSChatAgentReply'
 import SSChatComposer from '@/components/chat/SSChatComposer'
-import type { SSChatComposerReply } from '@/components/chat/SSChatComposer'
+import type {
+  SSChatComposerReply,
+  SSChatComposerSendOption
+} from '@/components/chat/SSChatComposer'
 import SSChatDaySeparator from '@/components/chat/SSChatDaySeparator'
 import SSChatImages from '@/components/chat/SSChatImages'
 import SSChatPaymentRequests from '@/components/chat/SSChatPaymentRequests'
@@ -52,6 +55,7 @@ import { buildSignBatchView } from '@/utils/nip46EventSummary'
 import { getPubKeyHexFromNpub, parseNostrTransaction } from '@/utils/nostr'
 import { buildAgentReplyLabel } from '@/utils/nostrChatAgent'
 import { parseChatMessageImages } from '@/utils/nostrChatImages'
+import type { NostrChatAgentDeliveryMode } from '@/utils/nostrChatTags'
 import {
   getChatAgentStatus,
   summarizeChatReactions
@@ -227,6 +231,8 @@ type SSChatThreadProps = {
   /** Author display info keyed by npub: us and the peer. */
   formattedNpubs: Map<string, AuthorDisplayInfo>
   onSend: (text: string) => void
+  /** Agent chat delivery modes revealed on long-pressing send. */
+  onSendWithMode?: (text: string, mode: NostrChatAgentDeliveryMode) => void
   sending?: boolean
   inputValue: string
   onInputChange: (text: string) => void
@@ -262,6 +268,7 @@ export default function SSChatThread({
   items,
   formattedNpubs,
   onSend,
+  onSendWithMode,
   sending = false,
   inputValue,
   onInputChange,
@@ -329,6 +336,39 @@ export default function SSChatThread({
     }
     onSend(text)
   }
+
+  function handleSendQueue() {
+    const text = inputValue.trim()
+    if (!text || !onSendWithMode) {
+      return
+    }
+    onSendWithMode(text, 'queue')
+  }
+
+  function handleSendSteer() {
+    const text = inputValue.trim()
+    if (!text || !onSendWithMode) {
+      return
+    }
+    onSendWithMode(text, 'steer')
+  }
+
+  const sendOptions: SSChatComposerSendOption[] | undefined = onSendWithMode
+    ? [
+        {
+          id: 'queue',
+          label: t('nostrIdentity.chat.sendOptions.queue'),
+          onPress: handleSendQueue,
+          subtitle: t('nostrIdentity.chat.sendOptions.queueSubtitle')
+        },
+        {
+          id: 'steer',
+          label: t('nostrIdentity.chat.sendOptions.steer'),
+          onPress: handleSendSteer,
+          subtitle: t('nostrIdentity.chat.sendOptions.steerSubtitle')
+        }
+      ]
+    : undefined
 
   function handleReplyPreviewPress(parentId: string) {
     const index = findRowIndex(rows, parentId)
@@ -497,6 +537,7 @@ export default function SSChatThread({
         replyTo={replyTo}
         onCancelReply={onCancelReply}
         onAddPress={handleOpenRequestSheet}
+        sendOptions={sendOptions}
       />
       <SSChatRequestSheet
         visible={requestSheetVisible}

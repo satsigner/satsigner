@@ -1,6 +1,7 @@
 import * as nostrKinds from 'nostr-tools/kinds'
 
 import {
+  NOSTR_CHAT_AGENT_DELIVERY_TAG,
   NOSTR_CHAT_DEFAULT_SESSION_ID,
   NOSTR_CHAT_SESSION_ID_RE,
   NOSTR_CHAT_SESSION_TAG,
@@ -121,7 +122,14 @@ function getSubject(tags: unknown): string | undefined {
   return value === undefined ? undefined : normalizeSessionTitle(value)
 }
 
+type NostrChatAgentDeliveryMode = 'queue' | 'steer'
+
+function buildAgentDeliveryTag(mode: NostrChatAgentDeliveryMode): string[] {
+  return [NOSTR_CHAT_AGENT_DELIVERY_TAG, mode]
+}
+
 export {
+  buildAgentDeliveryTag,
   buildMessageDeletionTags,
   buildReplyTag,
   buildSessionDeletionTags,
@@ -134,3 +142,4 @@ export {
   isChatSessionId,
   normalizeSessionTitle
 }
+export type { NostrChatAgentDeliveryMode }

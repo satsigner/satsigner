@@ -34,6 +34,8 @@ import {
   subscribeChatPipelineStatus
 } from '@/utils/nostrChat'
 import type { Nip17SendOptions } from '@/utils/nostrChat'
+import { buildAgentDeliveryTag } from '@/utils/nostrChatTags'
+import type { NostrChatAgentDeliveryMode } from '@/utils/nostrChatTags'
 import { getNostrContactsRelays } from '@/utils/nostrContacts'
 import { isNonEmptyString } from '@/utils/string'
 
@@ -213,7 +215,10 @@ export function useNostrChatThread(
     setLoadingOlder(false)
   }
 
-  async function send(text: string) {
+  async function send(
+    text: string,
+    options?: { agentDelivery?: NostrChatAgentDeliveryMode }
+  ) {
     if (!isNonEmptyString(identity?.nsec) || !isNonEmptyString(peerNpub)) {
       return
     }
@@ -228,6 +233,9 @@ export function useNostrChatThread(
     const pipelineApi = getChatPipelineApi(identity.npub)
     const api =
       pipelineApi ?? new NostrAPI(getNostrContactsRelays(identity.relays))
+    const extraTags = options?.agentDelivery
+      ? [buildAgentDeliveryTag(options.agentDelivery)]
+      : undefined
     try {
       await sendChatMessage(
         api,
@@ -235,7 +243,7 @@ export function useNostrChatThread(
         protocol,
         peerNpub,
         text,
-        { replyToId: replyParentId, sessionId }
+        { extraTags, replyToId: replyParentId, sessionId }
       )
     } catch (error) {
       setInput(text)
