@@ -201,17 +201,24 @@ function useAccountPasswordPrompt() {
     }
     inFlight.current = request
     setState((current) => ({ ...current, error: '', submitting: true }))
-    try {
-      await (request.kind === 'vault'
+    await submitRequest(request, password)
+    if (inFlight.current === request) {
+      inFlight.current = null
+    }
+  }
+
+  // Never throws, so the caller can always release the request.
+  async function submitRequest(request: PromptRequest, password: string) {
+    // Async functions reject rather than throw, so this stays outside `try`.
+    const submission =
+      request.kind === 'vault'
         ? submitVault(request, password)
-        : submitSecrets(request, password))
+        : submitSecrets(request, password)
+    try {
+      await submission
     } catch {
       if (pending.current === request) {
         showFailure({ kind: 'failed' })
-      }
-    } finally {
-      if (inFlight.current === request) {
-        inFlight.current = null
       }
     }
   }
