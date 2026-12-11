@@ -5620,8 +5620,14 @@ const twelveWordsDemo = (token, id) => [
   () => tapDemo(token, '#' + id + ' [data-lx-select="' + id + '"]')
 ]
 
+// The signer home is a dashboard by default and a menu list after the view toggle.
+function signerHomeEntry(screen) {
+  const row = groups.signer.items.findIndex((item) => item.screen === screen) + 1
+  return '#menu-list [data-go="' + screen + '"], #menu-list .menu-item:nth-child(' + row + ') .menu-button'
+}
+
 const openBitcoinDemo = (token) => [
-  () => tapDemo(token, '#menu-list .menu-button'),
+  () => tapDemo(token, signerHomeEntry('accounts')),
   () => untilDemo(token, demoOnScreen('accounts'))
 ]
 
@@ -5732,7 +5738,7 @@ const DEMO_FLOWS = {
     ]),
   ecash: (token) =>
     demoSteps([
-      () => tapDemo(token, '#menu-list .menu-item:nth-child(4) .menu-button'),
+      () => tapDemo(token, signerHomeEntry('ecash')),
       () => tapDemo(token, '#kit-body [data-go="ecash-account"]'),
       () => tapDemo(token, '#kit-body [data-lh-act="receive"]'),
       () => tapDemo(token, '#kit-body #es-paste-token', 1600),
@@ -5748,7 +5754,7 @@ const DEMO_FLOWS = {
     ]),
   ark: (token) =>
     demoSteps([
-      () => tapDemo(token, '#menu-list .menu-item:nth-child(3) .menu-button'),
+      () => tapDemo(token, signerHomeEntry('ark')),
       () => tapDemo(token, '#kit-body [data-go="ark-account"]'),
       () => tapDemo(token, '#view-kit [data-go="ark-settings"]'),
       () => tapDemo(token, '#kit-body [data-go="ark-board"]'),
