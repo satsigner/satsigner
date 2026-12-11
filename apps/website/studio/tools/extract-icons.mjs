@@ -82,6 +82,10 @@ function expr(ts, e, consts) {
   if (ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e) || ts.isNumericLiteral(e)) return e.text
   if (ts.isPrefixUnaryExpression(e) && ts.isNumericLiteral(e.operand)) return `-${e.operand.text}`
   if (ts.isIdentifier(e) && e.text in consts) return consts[e.text]
+  // Default unfocused branch for `focused ? a : b` (e.g. SSIconTriangle has fill={focused ? color : 'none'}).
+  if (ts.isConditionalExpression(e) && ts.isIdentifier(e.condition) && e.condition.text === 'focused') {
+    return expr(ts, e.whenFalse, consts)
+  }
   if (ts.isTemplateExpression(e)) {
     let s = e.head.text
     for (const span of e.templateSpans) {

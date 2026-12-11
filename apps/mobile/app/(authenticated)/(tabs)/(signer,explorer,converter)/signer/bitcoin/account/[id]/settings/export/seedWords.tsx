@@ -297,12 +297,14 @@ function SeedWordsContent({
         fullOpacity
         onClose={() => setReveal({ status: 'dismissed' })}
       >
-        <SSPinAuth
-          title={t('account.enter.pin')}
-          onSuccess={handleSuccessPin}
-          onTriesOver={handlePinTriesOver}
-          maxTries={3}
-        />
+        {reveal.status === 'locked' && (
+          <SSPinAuth
+            title={t('account.enter.pin')}
+            onSuccess={handleSuccessPin}
+            onTriesOver={handlePinTriesOver}
+            maxTries={3}
+          />
+        )}
       </SSModal>
       <SSSeedQR
         mnemonic={normalizedMnemonic}
