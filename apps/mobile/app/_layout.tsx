@@ -20,6 +20,10 @@ import { PRIVACY_OVERLAY_HIDE_DELAY_MS } from '@/constants/privacy'
 import { MS_PER_SECOND } from '@/constants/time'
 import { queryClient } from '@/lib/queryClient'
 import {
+  hidePrivacyCurtain,
+  setPrivacyCurtainEnabled
+} from '@/modules/ss-privacy-curtain'
+import {
   getLastBackgroundTimestamp,
   setLastBackgroundTimestamp
 } from '@/storage/mmkv'
@@ -62,8 +66,13 @@ const appTheme = {
 }
 
 export default function RootLayout() {
-  const [firstTime, setLockTriggered] = useAuthStore(
-    useShallow((state) => [state.firstTime, state.setLockTriggered])
+  const [firstTime, requiresAuth, skipPin, setLockTriggered] = useAuthStore(
+    useShallow((state) => [
+      state.firstTime,
+      state.requiresAuth,
+      state.skipPin,
+      state.setLockTriggered
+    ])
   )
 
   const [introVisible, introForceFirstTime, hideIntro] = useIntroStore(
@@ -77,6 +86,7 @@ export default function RootLayout() {
   const devConsoleEnabled = useDevConsoleStore((state) => state.enabled)
 
   const appState = useRef(AppState.currentState)
+  const wasBackgrounded = useRef(false)
   const segments = useSegments()
   const searchParams = useGlobalSearchParams()
   const saveCurrentRoute = useEffectEvent(() => {
@@ -91,6 +101,13 @@ export default function RootLayout() {
     authHydrated && introVisible && (firstTime || introForceFirstTime)
 
   useEffect(() => {
+    if (!authHydrated) {
+      return
+    }
+    setPrivacyCurtainEnabled(requiresAuth && !skipPin)
+  }, [authHydrated, requiresAuth, skipPin])
+
+  useEffect(() => {
     if (authHydrated) {
       return
     }
@@ -100,14 +117,20 @@ export default function RootLayout() {
   }, [authHydrated])
 
   function applyPrivacyOverlay(overlay: AppLifecycleStep['overlay']) {
-    if (overlay === 'show' || overlay === 'hide') {
-      setPrivacyScreenVisible(overlay === 'show')
+    if (overlay === 'show') {
+      setPrivacyScreenVisible(true)
+      return
+    }
+    if (overlay === 'hide') {
+      setPrivacyScreenVisible(false)
+      hidePrivacyCurtain()
       return
     }
     if (overlay === 'hideSoon') {
       overlayHideTimer.current = setTimeout(() => {
         overlayHideTimer.current = null
         setPrivacyScreenVisible(false)
+        hidePrivacyCurtain()
       }, PRIVACY_OVERLAY_HIDE_DELAY_MS)
     }
   }
@@ -121,15 +144,26 @@ export default function RootLayout() {
       clearTimeout(overlayHideTimer.current)
       overlayHideTimer.current = null
     }
-    const { requiresAuth, lockDeltaTime } = useAuthStore.getState()
+    const {
+      requiresAuth: currentRequiresAuth,
+      lockDeltaTime,
+      skipPin: currentSkipPin
+    } = useAuthStore.getState()
+    const authActive = currentRequiresAuth && !currentSkipPin
     const step = nextAppLifecycleStep({
       lockDeltaTime,
       next: nextAppState,
       previous: appState.current,
-      requiresAuth,
+      requiresAuth: authActive,
       secondsAway:
-        (Date.now() - (getLastBackgroundTimestamp() || 0)) / MS_PER_SECOND
+        (Date.now() - (getLastBackgroundTimestamp() || 0)) / MS_PER_SECOND,
+      wasBackgrounded: wasBackgrounded.current
     })
+    if (nextAppState === 'background') {
+      wasBackgrounded.current = true
+    } else if (nextAppState === 'active') {
+      wasBackgrounded.current = false
+    }
     if (step.recordBackground) {
       setLastBackgroundTimestamp(Date.now())
       saveCurrentRoute()

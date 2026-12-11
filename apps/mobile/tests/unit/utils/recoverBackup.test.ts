@@ -25,6 +25,8 @@ jest.mock<typeof import('@/utils/nostrSyncService')>(
 jest.mock<typeof import('@/storage/encrypted')>('@/storage/encrypted', () => ({
   deleteArkMnemonic: jest.fn().mockResolvedValue(undefined),
   deleteEcashMnemonic: jest.fn().mockResolvedValue(undefined),
+  deleteKeySecret: jest.fn().mockResolvedValue(undefined),
+  deleteNostrAccountSecret: jest.fn().mockResolvedValue(undefined),
   deleteNostrIdentitySecret: jest.fn().mockResolvedValue(undefined),
   getArkMnemonic: jest.fn().mockResolvedValue(null),
   getEcashMnemonic: jest.fn().mockResolvedValue(null),
@@ -47,6 +49,7 @@ jest.mock<typeof import('@/utils/restoreRollback')>(
       arkMnemonics: [],
       ecashMnemonics: [],
       keySecrets: [],
+      lockedData: [],
       nostrAccountSecrets: [],
       nostrIdentitySecrets: []
     })
@@ -348,6 +351,7 @@ describe('performRecoverOverwrite restore', () => {
   const clearAllNostrState = jest.fn()
   const clearAllDataEcash = jest.fn()
   const clearAllDataArk = jest.fn()
+  const clearAllDataTransactionBuilder = jest.fn()
   const deleteAccounts = jest.fn()
   const deleteWallets = jest.fn()
   const clearAllIdentities = jest.fn()
@@ -400,6 +404,11 @@ describe('performRecoverOverwrite restore', () => {
     }
     const { useWalletsStore } = jest.requireMock('@/store/wallets') as {
       useWalletsStore: { getState: jest.Mock }
+    }
+    const { useTransactionBuilderStore } = jest.requireMock(
+      '@/store/transactionBuilder'
+    ) as {
+      useTransactionBuilderStore: { getState: jest.Mock }
     }
 
     useAccountsStore.getState.mockReturnValue({
@@ -479,6 +488,16 @@ describe('performRecoverOverwrite restore', () => {
     useWalletsStore.getState.mockReturnValue({
       deleteWallets
     })
+    useTransactionBuilderStore.getState.mockReturnValue({
+      clearAllData: clearAllDataTransactionBuilder
+    })
+  })
+
+  it('drops the transaction draft of the replaced accounts', async () => {
+    const result = await performRecoverOverwrite(minimalBackup())
+
+    expect(result).toStrictEqual({ success: true })
+    expect(clearAllDataTransactionBuilder).toHaveBeenCalledTimes(1)
   })
 
   it('restores labels, nostr sync credentials, and custom backends', async () => {
@@ -1047,7 +1066,8 @@ describe('performRecoverOverwrite restore', () => {
     expect(rollbackPersistedState).toHaveBeenCalledWith(persisted, {
       arkAccountIds: [],
       ecashAccountIds: ['new-ecash'],
-      nostrIdentityNpubs: []
+      nostrIdentityNpubs: [],
+      restoredAccounts: [{ id: 'acc-1', keyIndexes: [0] }]
     })
     expect(deleteEcashMnemonic).not.toHaveBeenCalled()
     expect(deleteLeftoverArkDatadirs).not.toHaveBeenCalled()
@@ -1144,7 +1164,7 @@ describe('performRecoverOverwrite restore', () => {
     }
     const swaps = { jobs: [{ id: 'swap-1' }] }
     const exitClaims = { claims: [{ id: 'claim-1' }] }
-    const draft = { inputs: [{ txid: 'draft-input' }] }
+    const draft = { clearAllData: jest.fn(), inputs: [{ txid: 'draft-input' }] }
     useArkSwapsStore.getState.mockReturnValue(swaps)
     useArkExitClaimsStore.getState.mockReturnValue(exitClaims)
     useTransactionBuilderStore.getState.mockReturnValue(draft)
@@ -1429,5 +1449,131 @@ describe('performRecoverOverwrite restore', () => {
       []
     )
     expect(deleteLeftoverArkDatadirs).toHaveBeenCalledWith(['old-ark'])
+  })
+
+  it('rejects malformed nostrIdentities before mutating stores', async () => {
+    const result = await performRecoverOverwrite(
+      minimalBackup({
+        nostrIdentities: { identities: null }
+      })
+    )
+
+    expect(result).toStrictEqual({
+      error: 'Backup nostr identities are invalid',
+      success: false
+    })
+    expect(deleteAccounts).not.toHaveBeenCalled()
+  })
+
+  it('rejects duplicate key indexes before mutating stores', async () => {
+    const payload = JSON.parse(minimalBackup()) as {
+      accounts: { keys: unknown[] }[]
+    }
+    payload.accounts[0].keys.push({ ...payload.accounts[0].keys[0] })
+
+    const result = await performRecoverOverwrite(JSON.stringify(payload))
+
+    expect(result).toStrictEqual({
+      error: 'Backup account contains duplicate key index',
+      success: false
+    })
+    expect(deleteAccounts).not.toHaveBeenCalled()
+  })
+
+  it('restores a legacy v1 backup with no passwordProtected or lockedData fields', async () => {
+    const legacyBackup = JSON.stringify({
+      accounts: [
+        {
+          id: 'legacy-1',
+          keys: [
+            {
+              creationType: 'importMnemonic',
+              index: 0,
+              name: 'Key 1',
+              scriptVersion: 'P2WPKH',
+              seedWords:
+                'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
+            }
+          ],
+          labels: {
+            tx1: { label: 'Coffee', ref: 'tx1', type: 'tx' }
+          },
+          name: 'Legacy Mainnet',
+          network: 'bitcoin',
+          policyType: 'singlesig'
+        }
+      ],
+      settings: {
+        currencyUnit: 'sats',
+        mnemonicWordList: 'english',
+        useZeroPadding: false
+      },
+      version: 1
+    })
+
+    const result = await performRecoverOverwrite(legacyBackup)
+
+    expect(result).toStrictEqual({ success: true })
+    expect(addAccount).toHaveBeenCalledTimes(1)
+    const restored = addAccount.mock.calls[0][0] as {
+      id: string
+      name: string
+      passwordProtected: boolean
+      labels: Record<string, { label: string }>
+    }
+    expect(restored.id).toBe('legacy-1')
+    expect(restored.name).toBe('Legacy Mainnet')
+    expect(restored.passwordProtected).toBe(false)
+    expect(restored.labels.tx1?.label).toBe('Coffee')
+  })
+
+  it('restores a pre-vault password-protected backup that has lockedSecret without lockedData', async () => {
+    const preVaultLockedBackup = JSON.stringify({
+      accounts: [
+        {
+          id: 'locked-legacy-1',
+          keys: [
+            {
+              creationType: 'importMnemonic',
+              index: 0,
+              lockedSecret: {
+                extendedPublicKey: 'xpub-old',
+                locked: {
+                  cipher: 'sealed',
+                  iv: 'iv',
+                  kdf: 'pbkdf2:i=600000',
+                  salt: 'salt',
+                  tag: 'tag',
+                  v: 1
+                },
+                walletDescriptors: ['wpkh(xpub/0/*)', 'wpkh(xpub/1/*)']
+              },
+              name: 'Key 1',
+              scriptVersion: 'P2WPKH'
+            }
+          ],
+          name: 'Protected Legacy',
+          network: 'bitcoin',
+          policyType: 'singlesig'
+        }
+      ],
+      settings: {
+        currencyUnit: 'sats',
+        mnemonicWordList: 'english',
+        useZeroPadding: false
+      },
+      version: 1
+    })
+
+    const result = await performRecoverOverwrite(preVaultLockedBackup)
+
+    expect(result).toStrictEqual({ success: true })
+    expect(addAccount).toHaveBeenCalledTimes(1)
+    const restored = addAccount.mock.calls[0][0] as {
+      id: string
+      passwordProtected: boolean
+    }
+    expect(restored.id).toBe('locked-legacy-1')
+    expect(restored.passwordProtected).toBe(true)
   })
 })

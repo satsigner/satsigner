@@ -7,6 +7,7 @@
   <style>html,body{background:#000}html[data-theme="light"],html[data-theme="light"] body{background:#f4f4f4}</style>
   <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('is-embed');if (new URLSearchParams(location.search).has('still')) document.documentElement.classList.add('is-still');try { if (localStorage.getItem('studio-theme') === 'light') document.documentElement.dataset.theme = 'light' } catch (e) {}</script>
   <title>SatSigner Studio</title>
+  <link rel="icon" type="image/svg+xml" href="/studio/favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap" rel="stylesheet">
@@ -14,9 +15,9 @@
   <link rel="stylesheet" href="/studio/generated/tokens.css">
   <link rel="stylesheet" href="/studio/tokens.css">
   <link rel="stylesheet" href="/studio/components.css">
-  <link rel="stylesheet" href="/studio/screen.css?v=2">
-  <link rel="stylesheet" href="/studio/catalog.css?v=36">
-  <link rel="stylesheet" href="/studio/dashboard.css?v=8">
+  <link rel="stylesheet" href="/studio/screen.css?v=3">
+  <link rel="stylesheet" href="/studio/catalog.css?v=40">
+  <link rel="stylesheet" href="/studio/dashboard.css?v=10">
   <link rel="stylesheet" href="/studio/distribution.css?v=39">
 </head>
 <body>
@@ -26,11 +27,13 @@
     <button type="button" data-view="prototype">Prototype</button>
     <button type="button" data-view="personas">Personas</button>
     <button type="button" data-view="screens">Screens</button>
-    <button type="button" data-view="table">Table</button>
     <button type="button" data-view="map">Map</button>
     <button type="button" data-view="components">Components</button>
     <button type="button" data-view="distribution">Distribution</button>
-    <button type="button" id="card-height" aria-pressed="false">Expand</button>
+    <span class="screens-controls" id="screens-controls" role="group" aria-label="Screens layout">
+      <button type="button" id="card-height" aria-pressed="false">Expand</button>
+      <button type="button" id="screens-table-toggle" aria-pressed="false">Table</button>
+    </span>
     <button type="button" id="theme-toggle" aria-label="Toggle color theme" aria-pressed="false">
       <svg viewBox="0 0 16 16" aria-hidden="true">
         <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.25"></circle>
@@ -60,11 +63,19 @@
         </section>
         <section id="view-menu" hidden>
           <header class="menu-header">
-            <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Menu" aria-expanded="false"></button>
-            <button type="button" class="settings" data-settings aria-label="Settings"></button>
-            <p class="menu-title" id="menu-title">Signer</p>
+            <div class="menu-header-left">
+              <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Menu" aria-expanded="false"></button>
+              <button type="button" class="privacy-toggle" data-privacy-toggle aria-label="Toggle privacy mode" aria-pressed="false"></button>
+            </div>
+            <div class="menu-header-right">
+              <button type="button" class="view-mode-toggle" id="view-mode-toggle" aria-label="Switch dashboard view"></button>
+              <button type="button" class="settings" data-settings aria-label="Settings"></button>
+            </div>
           </header>
-          <div class="menu-list" id="menu-list"></div>
+          <div class="menu-scroll">
+            <p class="menu-title" id="menu-title">Signer</p>
+            <div class="menu-list" id="menu-list"></div>
+          </div>
           <nav class="tab-bar" aria-label="Sections">
             <button type="button" class="tab" data-tab="explorer" data-label="Explorer"></button>
             <button type="button" class="tab is-active" data-tab="signer" data-label="Signer"></button>
@@ -345,30 +356,32 @@
   <script src="/studio/icons.js"></script>
   <script src="/studio/generated/icons.js"></script>
   <script src="/studio/generated/strings.js?v=2"></script>
-  <script src="/studio/components.js?v=4"></script>
-  <script src="/studio/screen.js?v=24"></script>
-  <script src="/studio/screens.js?v=3"></script>
+  <script src="/studio/generated/timeZoneData.js"></script>
+  <script src="/studio/components.js?v=5"></script>
+  <script src="/studio/screen.js?v=25"></script>
+  <script src="/studio/screens.js?v=4"></script>
   <script src="/studio/screens/settings.js"></script>
   <script src="/studio/screens/settings-network.js?v=2"></script>
   <script src="/studio/screens/settings-features.js?v=3"></script>
   <script src="/studio/screens/settings-system.js?v=2"></script>
   <script src="/studio/screens/explorer-tx.js?v=2"></script>
   <script src="/studio/screens/explorer-chain.js?v=3"></script>
-  <script src="/studio/screens/bitcoin-account.js?v=3"></script>
+  <script src="/studio/screens/bitcoin-account.js?v=4"></script>
   <script src="/studio/screens/bitcoin-settings.js?v=4"></script>
   <script src="/studio/screens/bitcoin-add.js?v=4"></script>
   <script src="/studio/screens/nostr.js?v=4"></script>
-  <script src="/studio/personas.js?v=14"></script>
+  <script src="/studio/personas.js?v=20"></script>
   <script src="/studio/screens/ark-lightning.js?v=3"></script>
   <script src="/studio/screens/ecash-shell.js?v=3"></script>
   <script src="/studio/screens/legacy-bitcoin.js?v=8"></script>
   <script src="/studio/screens/legacy-add.js?v=2"></script>
-  <script src="/studio/screens/legacy-hubs.js?v=2"></script>
+  <script src="/studio/screens/legacy-hubs.js?v=3"></script>
   <script src="/studio/screens/legacy-tools.js?v=3"></script>
+  <script src="/studio/screens/release-0315.js?v=3"></script>
   <script src="/studio/generated/routes.js"></script>
   <script src="/studio/generated/coverage.js"></script>
   <script src="/studio/generated/meta.js"></script>
-  <script src="/studio/catalog.js?v=34"></script>
+  <script src="/studio/catalog.js?v=38"></script>
   <script src="/studio/dashboard.js?v=3"></script>
   <script src="/release/data.js?v=4"></script>
   <script src="/studio/distribution.js?v=81"></script>

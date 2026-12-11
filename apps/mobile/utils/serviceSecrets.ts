@@ -10,7 +10,12 @@ import {
 } from '@/storage/encrypted'
 import type { LNDConfig } from '@/types/models/Lightning'
 import { RpcCredentialsSchema } from '@/types/settings/blockchain'
-import type { Network, RpcCredentials } from '@/types/settings/blockchain'
+import type {
+  Network,
+  RpcCredentials,
+  Server
+} from '@/types/settings/blockchain'
+import { isAppLocked } from '@/utils/appLifecycle'
 import { aesDecrypt, aesEncrypt, randomIv } from '@/utils/crypto'
 import { getPin } from '@/utils/pin'
 import { withFallback } from '@/utils/schema'
@@ -113,22 +118,35 @@ async function persistRpcCredentialsSafe(
   }
 }
 
-async function deleteLndSecretsSafe(): Promise<void> {
+async function deleteLndSecretsForWipe(): Promise<boolean> {
   try {
     await deleteLndConfigSecret()
+    return true
   } catch {
-    // best-effort cleanup
+    return false
   }
 }
 
-async function deleteAllRpcCredentialsSafe(): Promise<void> {
-  for (const network of BLOCKCHAIN_NETWORKS) {
-    try {
-      await deleteRpcCredentialsSecret(network)
-    } catch {
-      // best-effort cleanup
-    }
-  }
+async function deleteAllRpcCredentialsForWipe(): Promise<boolean> {
+  const results = await Promise.allSettled(
+    BLOCKCHAIN_NETWORKS.map((network) => deleteRpcCredentialsSecret(network))
+  )
+  return results.every((result) => result.status === 'fulfilled')
+}
+
+async function deleteLndSecretsSafe(): Promise<void> {
+  await deleteLndSecretsForWipe()
+}
+
+function isSameLndEndpoint(a: LNDConfig, b: LNDConfig): boolean {
+  return a.url === b.url
+}
+
+function isSameServerEndpoint(
+  a: Pick<Server, 'backend' | 'url'>,
+  b: Pick<Server, 'backend' | 'url'>
+): boolean {
+  return a.backend === b.backend && a.url === b.url
 }
 
 /**
@@ -143,23 +161,43 @@ async function migrateAndHydrateServiceSecrets(): Promise<void> {
     return
   }
 
+  const { useAuthStore } = await import('@/store/auth')
   const { useLightningStore } = await import('@/store/lightning')
   const { useBlockchainStore } = await import('@/store/blockchain')
 
+  const isSessionLocked = () => isAppLocked(useAuthStore.getState())
+
   const lightning = useLightningStore.getState()
   if (lightning.config) {
+    const initialConfig = lightning.config
     const hasPlaintext =
-      Boolean(lightning.config.macaroon) || Boolean(lightning.config.cert)
+      Boolean(initialConfig.macaroon) || Boolean(initialConfig.cert)
     if (hasPlaintext) {
-      await encryptAndStoreLndSecrets(lightning.config, pin)
-      // Re-set so persist middleware rewrites MMKV without secrets.
-      useLightningStore.setState({ config: lightning.config })
+      const persisted = await encryptAndStoreLndSecrets(initialConfig, pin)
+        .then(() => true)
+        .catch(() => false)
+      // Only rewrite MMKV (stripping legacy plaintext) once encrypted storage succeeded.
+      const currentConfig = useLightningStore.getState().config
+      if (
+        persisted &&
+        !isSessionLocked() &&
+        currentConfig &&
+        isSameLndEndpoint(initialConfig, currentConfig)
+      ) {
+        useLightningStore.setState({ config: currentConfig })
+      }
     } else {
-      const loaded = await loadLndSecrets(pin)
-      if (loaded) {
+      const loaded = await loadLndSecrets(pin).catch(() => null)
+      const currentConfig = useLightningStore.getState().config
+      if (
+        loaded &&
+        !isSessionLocked() &&
+        currentConfig &&
+        isSameLndEndpoint(initialConfig, currentConfig)
+      ) {
         useLightningStore.setState({
           config: {
-            ...lightning.config,
+            ...currentConfig,
             cert: loaded.cert,
             macaroon: loaded.macaroon
           }
@@ -168,32 +206,54 @@ async function migrateAndHydrateServiceSecrets(): Promise<void> {
     }
   }
 
-  const blockchain = useBlockchainStore.getState()
   for (const network of BLOCKCHAIN_NETWORKS) {
-    const { server } = blockchain.configs[network]
-    const plaintext = server.rpcCredentials
+    if (isSessionLocked()) {
+      return
+    }
+    const initialServer = useBlockchainStore.getState().configs[network].server
+    const plaintext = initialServer.rpcCredentials
     if (plaintext?.username || plaintext?.password) {
-      await encryptAndStoreRpcCredentials(network, plaintext, pin)
-      // Re-set so persist middleware rewrites MMKV without credentials.
-      blockchain.updateServer(network, {
-        ...server,
-        rpcCredentials: plaintext
-      })
+      const persisted = await encryptAndStoreRpcCredentials(
+        network,
+        plaintext,
+        pin
+      )
+        .then(() => true)
+        .catch(() => false)
+      // Only rewrite MMKV (stripping legacy plaintext) once encrypted storage succeeded.
+      const latestBlockchain = useBlockchainStore.getState()
+      const currentServer = latestBlockchain.configs[network].server
+      if (
+        persisted &&
+        !isSessionLocked() &&
+        isSameServerEndpoint(initialServer, currentServer)
+      ) {
+        latestBlockchain.updateServer(network, {
+          ...currentServer,
+          rpcCredentials: plaintext
+        })
+      }
       continue
     }
-    const loaded = await loadRpcCredentials(network, pin)
-    if (!loaded) {
+    const loaded = await loadRpcCredentials(network, pin).catch(() => null)
+    if (!loaded || isSessionLocked()) {
       continue
     }
-    blockchain.updateServer(network, {
-      ...server,
+    const latestBlockchain = useBlockchainStore.getState()
+    const currentServer = latestBlockchain.configs[network].server
+    if (!isSameServerEndpoint(initialServer, currentServer)) {
+      continue
+    }
+    latestBlockchain.updateServer(network, {
+      ...currentServer,
       rpcCredentials: loaded
     })
   }
 }
 
 export {
-  deleteAllRpcCredentialsSafe,
+  deleteAllRpcCredentialsForWipe,
+  deleteLndSecretsForWipe,
   deleteLndSecretsSafe,
   loadLndSecrets,
   loadRpcCredentials,

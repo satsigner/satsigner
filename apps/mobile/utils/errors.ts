@@ -96,6 +96,14 @@ class NostrPartialSendError extends AppError {
   }
 }
 
+/**
+ * The user closed the account password prompt. Payjoin treats it as a
+ * fallback to the original transaction instead of a relay failure to retry.
+ */
+class SigningCancelledError extends AppError {
+  override name = 'SigningCancelledError'
+}
+
 export {
   AppError,
   HttpStatusError,
@@ -105,6 +113,7 @@ export {
   NostrPublishError,
   NostrRelayTimeoutError,
   RpcError,
-  RequestTimeoutError
+  RequestTimeoutError,
+  SigningCancelledError
 }
 export type { NostrPublishFailure }

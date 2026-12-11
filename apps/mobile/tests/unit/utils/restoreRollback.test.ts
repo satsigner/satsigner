@@ -1,6 +1,10 @@
+import { writeLockedAccount } from '@/db/mutations/accounts'
+import { getAccountLockedData } from '@/db/queries/accounts'
 import {
   deleteArkMnemonic,
   deleteEcashMnemonic,
+  deleteKeySecret,
+  deleteNostrAccountSecret,
   deleteNostrIdentitySecret,
   getArkMnemonic,
   getEcashMnemonic,
@@ -24,6 +28,8 @@ import {
 jest.mock<typeof import('@/storage/encrypted')>('@/storage/encrypted', () => ({
   deleteArkMnemonic: jest.fn().mockResolvedValue(undefined),
   deleteEcashMnemonic: jest.fn().mockResolvedValue(undefined),
+  deleteKeySecret: jest.fn().mockResolvedValue(undefined),
+  deleteNostrAccountSecret: jest.fn().mockResolvedValue(undefined),
   deleteNostrIdentitySecret: jest.fn().mockResolvedValue(undefined),
   getArkMnemonic: jest.fn(),
   getEcashMnemonic: jest.fn(),
@@ -36,6 +42,16 @@ jest.mock<typeof import('@/storage/encrypted')>('@/storage/encrypted', () => ({
   storeNostrAccountSecret: jest.fn().mockResolvedValue(undefined),
   storeNostrIdentitySecret: jest.fn().mockResolvedValue(undefined)
 }))
+
+jest.mock<typeof import('@/db/mutations/accounts')>(
+  '@/db/mutations/accounts',
+  () => ({ writeLockedAccount: jest.fn() })
+)
+
+jest.mock<typeof import('@/db/queries/accounts')>(
+  '@/db/queries/accounts',
+  () => ({ getAccountLockedData: jest.fn() })
+)
 
 jest.mock<typeof import('@/store/accounts')>('@/store/accounts', () => ({
   useAccountsStore: { getState: jest.fn() }
@@ -136,6 +152,7 @@ describe('restoreRollback', () => {
         keySecrets: [
           { accountId: 'old-account', index: 0, iv: 'iv', secret: 'secret' }
         ],
+        lockedData: [],
         nostrAccountSecrets: [],
         nostrIdentitySecrets: []
       },
@@ -172,6 +189,7 @@ describe('restoreRollback', () => {
         arkMnemonics: [],
         ecashMnemonics: [],
         keySecrets: [],
+        lockedData: [],
         nostrAccountSecrets: [
           { accountId: 'old-account', iv: 'acc-iv', secret: 'acc-secret' }
         ],
@@ -198,5 +216,86 @@ describe('restoreRollback', () => {
     )
     expect(deleteNostrIdentitySecret).toHaveBeenCalledTimes(1)
     expect(deleteNostrIdentitySecret).toHaveBeenCalledWith('npub1backup')
+  })
+
+  it('deletes restored bitcoin key and nostr account secrets absent from the snapshot', async () => {
+    mockGetState.mockReturnValue({
+      addAccount,
+      deleteAccounts
+    } as unknown as ReturnType<typeof useAccountsStore.getState>)
+
+    await rollbackPersistedState(
+      {
+        accounts: [account('old-account', 1)],
+        arkMnemonics: [],
+        ecashMnemonics: [],
+        keySecrets: [
+          { accountId: 'old-account', index: 0, iv: 'iv', secret: 'secret' }
+        ],
+        lockedData: [],
+        nostrAccountSecrets: [],
+        nostrIdentitySecrets: []
+      },
+      {
+        arkAccountIds: [],
+        ecashAccountIds: [],
+        nostrIdentityNpubs: [],
+        restoredAccounts: [
+          { id: 'old-account', keyIndexes: [0, 1] },
+          { id: 'new-account', keyIndexes: [0] }
+        ]
+      }
+    )
+
+    expect(deleteKeySecret).toHaveBeenCalledWith('old-account', 1)
+    expect(deleteKeySecret).toHaveBeenCalledWith('new-account', 0)
+    expect(deleteKeySecret).not.toHaveBeenCalledWith('old-account', 0)
+    expect(deleteNostrAccountSecret).toHaveBeenCalledWith('old-account')
+    expect(deleteNostrAccountSecret).toHaveBeenCalledWith('new-account')
+  })
+
+  it('keeps a locked account, its sealed data and every key slot', async () => {
+    const locked = {
+      id: 'locked',
+      keys: [],
+      name: 'Vault',
+      passwordProtected: true
+    } as unknown as Account
+    const envelope = {
+      cipher: 'c',
+      iv: 'i',
+      kdf: 'k',
+      salt: 's',
+      tag: 't',
+      v: 1
+    }
+    mockGetState.mockReturnValue({
+      accounts: [locked],
+      addAccount,
+      deleteAccounts
+    } as unknown as ReturnType<typeof useAccountsStore.getState>)
+    jest
+      .mocked(getKeySecret)
+      .mockResolvedValueOnce({ iv: 'iv0', secret: 'sealed0' })
+      .mockResolvedValueOnce({ iv: 'iv1', secret: 'sealed1' })
+    jest.mocked(getAccountLockedData).mockReturnValue(envelope)
+
+    const snapshot = await snapshotPersistedState({
+      arkAccountIds: [],
+      ecashAccountIds: []
+    })
+    await rollbackPersistedState(snapshot, {
+      arkAccountIds: [],
+      ecashAccountIds: [],
+      nostrIdentityNpubs: []
+    })
+
+    expect(storeKeySecret).toHaveBeenCalledWith('locked', 0, 'sealed0', 'iv0')
+    expect(storeKeySecret).toHaveBeenCalledWith('locked', 1, 'sealed1', 'iv1')
+    expect(addAccount).toHaveBeenCalledWith(locked)
+    expect(writeLockedAccount).toHaveBeenCalledWith(
+      locked,
+      JSON.stringify(envelope)
+    )
   })
 })

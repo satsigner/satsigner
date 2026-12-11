@@ -22,6 +22,7 @@ import {
   truncateArkCounterparty
 } from '@/utils/arkMovement'
 import { formatFiatPrice, formatNumber, formatTxId } from '@/utils/format'
+import { getTransactionIconSize } from '@/utils/transactionIcon'
 
 import SSPressable from './SSPressable'
 
@@ -38,7 +39,8 @@ type SSArkMovementCardProps = Pick<
   label?: string
 }
 
-const ICON_SIZE = 18
+const AMOUNT_TEXT_SIZE = 'xl'
+const ICON_SIZE = getTransactionIconSize(AMOUNT_TEXT_SIZE)
 const AMOUNT_CLUSTER_OFFSET_Y = 3
 
 function SSArkMovementCard({
@@ -86,11 +88,12 @@ function SSArkMovementCard({
             <SSArkMovementIcon
               kind={kind}
               isLightning={isLightning}
+              neutral={isMuted}
               size={ICON_SIZE}
             />
             <SSHStack gap="xs" style={styles.amountCluster}>
               {showRefreshLabel ? (
-                <SSText size="xl" weight="light" color="muted">
+                <SSText size={AMOUNT_TEXT_SIZE} weight="light" color="muted">
                   {t('ark.movement.refreshLabel')}
                 </SSText>
               ) : (
@@ -101,7 +104,7 @@ function SSArkMovementCard({
                   useZeroPadding={useZeroPadding}
                   currency={currencyUnit}
                   type={satTextType}
-                  textSize="xl"
+                  textSize={AMOUNT_TEXT_SIZE}
                   noColor={muteAmountColor}
                   showSign={false}
                   weight="light"

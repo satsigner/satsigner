@@ -74,6 +74,7 @@ export const CONTENT_TYPES = [
 export type ContentType = (typeof CONTENT_TYPES)[number]
 
 export type ContentContext =
+  | 'all'
   | 'bitcoin'
   | 'lightning'
   | 'ark'
@@ -602,6 +603,16 @@ export function detectContentByContext(
   let detected: DetectedContent | null = null
 
   switch (context) {
+    case 'all': {
+      detected =
+        detectArkContent(data) ||
+        detectEcashContent(data) ||
+        detectLndRestConfigConnectionString(data) ||
+        detectLightningContent(data) ||
+        detectNostrContent(data) ||
+        detectBitcoinContent(data)
+      break
+    }
     case 'bitcoin': {
       detected = detectBitcoinContent(data)
       if (!detected) {
@@ -692,6 +703,13 @@ export function isContentTypeSupportedInContext(
   context: ContentContext
 ): boolean {
   switch (context) {
+    case 'all': {
+      return (
+        contentType !== 'unknown' &&
+        contentType !== 'incompatible' &&
+        contentType !== 'encrypted_backup'
+      )
+    }
     case 'bitcoin': {
       return [
         'bitcoin_address',
