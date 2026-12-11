@@ -128,7 +128,7 @@ const useBlockchainStore = create<BlockchainState & BlockchainAction>()(
         }
         set({
           customServers: customServers.filter(
-            (sv) => !(sv.network === server.network && isSameServer(sv, server))
+            (sv) => !isSameCustomServer(sv, server)
           )
         })
         return true

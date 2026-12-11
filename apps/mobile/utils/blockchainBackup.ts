@@ -1,7 +1,7 @@
 import { useBlockchainStore } from '@/store/blockchain'
 import type { Config, Network, Server } from '@/types/settings/blockchain'
 import { NetworkSchema } from '@/types/settings/blockchain'
-import { isSameServer } from '@/utils/server'
+import { isSameCustomServer } from '@/utils/server'
 import { loadRpcCredentials } from '@/utils/serviceSecrets'
 
 export const BLOCKCHAIN_BACKUP_NETWORKS: Network[] = NetworkSchema.options
@@ -116,9 +116,7 @@ function restoreCustomServers(servers: Server[], store: BlockchainStoreSlice) {
     (server) => !store.removeCustomServer(server)
   )
   for (const server of servers) {
-    const active = activeServers.find(
-      (old) => old.network === server.network && isSameServer(old, server)
-    )
+    const active = activeServers.find((old) => isSameCustomServer(old, server))
     if (!active) {
       store.addCustomServer(server)
       continue
