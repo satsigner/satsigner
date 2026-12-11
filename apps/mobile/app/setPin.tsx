@@ -323,18 +323,10 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
     }
     settingPin.current = true
     setLoading(true)
-    let result: Awaited<ReturnType<typeof changePinOrFail>>
-    try {
-      result = await changePinOrFail(
-        { currentPin: currentPinArray.join(''), newPin: pinArray.join('') },
-        reEncryptAccounts
-      )
-    } catch {
-      settingPin.current = false
-      setLoading(false)
-      toast.error(t('auth.pinChangeError'))
-      return
-    }
+    const result = await changePinOrFail(
+      { currentPin: currentPinArray.join(''), newPin: pinArray.join('') },
+      reEncryptAccounts
+    )
     settingPin.current = false
     setLoading(false)
 
