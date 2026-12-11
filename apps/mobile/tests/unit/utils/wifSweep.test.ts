@@ -1,5 +1,9 @@
 import * as bitcoinjs from 'bitcoinjs-lib'
 
+import {
+  SWEEP_PREVIEW_ADDRESS_MAINNET,
+  SWEEP_PREVIEW_ADDRESS_TESTNET
+} from '@/constants/wifSweep'
 import type { SweepUtxo } from '@/types/models/WifSweep'
 import {
   buildSignedSweepTransaction,
@@ -63,6 +67,24 @@ describe('computeSweepEstimate', () => {
       })
     ).toStrictEqual({ ok: false, reason: 'empty', totalSats: 0 })
   })
+
+  it.each([
+    ['bitcoin', SWEEP_PREVIEW_ADDRESS_MAINNET],
+    ['testnet', SWEEP_PREVIEW_ADDRESS_TESTNET],
+    ['signet', SWEEP_PREVIEW_ADDRESS_TESTNET]
+  ] as const)(
+    'prices the %s preview address as a P2WPKH output',
+    (network, address) => {
+      const result = computeSweepEstimate({
+        destinationAddress: address,
+        feeRateSatPerVb: 1,
+        network,
+        utxos: [{ scriptType: 'P2WPKH', value: 10_000 }]
+      })
+      // 10.5 base + 68 for the P2WPKH input + 31 for the P2WPKH output
+      expect(result).toMatchObject({ ok: true, vbytes: 110 })
+    }
+  )
 
   it('returns belowDust when balance cannot cover fee + dust', () => {
     const result = computeSweepEstimate({

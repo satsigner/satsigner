@@ -11,6 +11,12 @@ import SSScreenCaptureGuard from '@/components/SSScreenCaptureGuard'
 import SSSelectModal from '@/components/SSSelectModal'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
+import {
+  MIN_SWEEP_FEE_RATE,
+  SWEEP_FALLBACK_FEE_RATE,
+  SWEEP_PREVIEW_ADDRESS_MAINNET,
+  SWEEP_PREVIEW_ADDRESS_TESTNET
+} from '@/constants/wifSweep'
 import SSFormLayout from '@/layouts/SSFormLayout'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
@@ -27,14 +33,7 @@ import { decryptBip38, isBip38 } from '@/utils/bip38'
 import type { DetectedContent } from '@/utils/contentDetector'
 import { formatNumber } from '@/utils/format'
 import { decodeWif, encodeWif } from '@/utils/wif'
-import { computeSweepEstimate, MIN_SWEEP_FEE_RATE } from '@/utils/wifSweep'
-
-// Placeholder P2WPKH output estimate used before a specific destination address
-// is reserved so fee previews stay accurate without burning a receive address.
-const PREVIEW_PLACEHOLDER_ADDRESS_MAINNET =
-  'bc1qs5g58y64vzls986hnrz3atj6p2tcdqqgvu5g5c'
-const PREVIEW_PLACEHOLDER_ADDRESS_TESTNET =
-  'tb1q96p9wfdt5esw7vgdzyrvwh6u0ta6qzspsajes3'
+import { computeSweepEstimate } from '@/utils/wifSweep'
 
 function wifInputError(
   text: string,
@@ -84,7 +83,12 @@ export default function SweepPrivateKey() {
   const [destinationId, setDestinationId] = useState(defaultDestinationId)
   const [destinationModalVisible, setDestinationModalVisible] = useState(false)
   const [feeRateInput, setFeeRateInput] = useState(() =>
-    String(Math.max(MIN_SWEEP_FEE_RATE, Math.ceil(nextBlockFee ?? 2)))
+    String(
+      Math.max(
+        MIN_SWEEP_FEE_RATE,
+        Math.ceil(nextBlockFee ?? SWEEP_FALLBACK_FEE_RATE)
+      )
+    )
   )
 
   const [scanning, setScanning] = useState(false)
@@ -104,8 +108,8 @@ export default function SweepPrivateKey() {
 
   const previewAddress =
     network === 'bitcoin'
-      ? PREVIEW_PLACEHOLDER_ADDRESS_MAINNET
-      : PREVIEW_PLACEHOLDER_ADDRESS_TESTNET
+      ? SWEEP_PREVIEW_ADDRESS_MAINNET
+      : SWEEP_PREVIEW_ADDRESS_TESTNET
 
   const estimate =
     scanned && validFeeRate

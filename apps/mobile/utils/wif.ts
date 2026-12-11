@@ -1,6 +1,10 @@
 import ecc from '@bitcoinerlab/secp256k1'
 import bs58check from 'bs58check'
 
+import {
+  COMPRESSED_PUBKEY_PREFIX_BYTES,
+  PRIVATE_KEY_BYTE_LENGTH
+} from '@/constants/btc'
 import type { Account, Secret } from '@/types/models/Account'
 import type { ScriptVersionType } from '@/types/models/Script'
 import type {
@@ -11,14 +15,12 @@ import type {
 import type { Network } from '@/types/settings/blockchain'
 import { addDescriptorChecksum } from '@/utils/descriptor'
 
-const PRIVATE_KEY_BYTE_LENGTH = 32
 const PRIVATE_KEY_HEX_LENGTH = PRIVATE_KEY_BYTE_LENGTH * 2
 const WIF_VERSION_MAINNET = 0x80
 const WIF_VERSION_TESTNET = 0xef
 const WIF_COMPRESSED_FLAG = 0x01
-const COMPRESSED_PUBLIC_KEY_PREFIX_LENGTH = 1
 const COMPRESSED_PUBLIC_KEY_PREFIX_HEX_LENGTH =
-  COMPRESSED_PUBLIC_KEY_PREFIX_LENGTH * 2
+  COMPRESSED_PUBKEY_PREFIX_BYTES * 2
 const HEX_PATTERN = /^[0-9a-f]+$/i
 
 const COMPRESSED_WIF_SCRIPT_VERSIONS = ['P2PKH', 'P2WPKH', 'P2TR'] as const

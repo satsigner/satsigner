@@ -5,47 +5,41 @@ import { sha256 } from '@noble/hashes/sha256'
 import * as bitcoinjs from 'bitcoinjs-lib'
 import bs58check from 'bs58check'
 
+import {
+  BIP38_ADDRESS_HASH_LENGTH,
+  BIP38_ADDRESS_HASH_OFFSET,
+  BIP38_DERIVED_HALF2_OFFSET,
+  BIP38_EC_COMPRESSED_MASK,
+  BIP38_EC_ENCRYPTED_PART1_OFFSET,
+  BIP38_EC_ENCRYPTED_PART2_OFFSET,
+  BIP38_EC_LOT_SEQUENCE_MASK,
+  BIP38_EC_PREFACTOR_SCRYPT_PARAMS,
+  BIP38_EC_QUARTER_LENGTH,
+  BIP38_EC_SEEDB_SCRYPT_PARAMS,
+  BIP38_ENCRYPTED_HALF2_OFFSET,
+  BIP38_FLAG_INDEX,
+  BIP38_HALF_KEY_LENGTH,
+  BIP38_KEY_DATA_OFFSET,
+  BIP38_NO_EC_COMPRESSED_FLAG,
+  BIP38_NO_EC_SCRYPT_PARAMS,
+  BIP38_NO_EC_UNCOMPRESSED_FLAG,
+  BIP38_OWNER_SALT_WITH_LOT_LENGTH,
+  BIP38_PAYLOAD_LENGTH,
+  BIP38_PREFIX,
+  BIP38_PREFIX_BYTE,
+  BIP38_TYPE_EC_MULTIPLY,
+  BIP38_TYPE_INDEX,
+  BIP38_TYPE_NO_EC_MULTIPLY
+} from '@/constants/bip38'
+import { PRIVATE_KEY_BYTE_LENGTH, SECP256K1_ORDER } from '@/constants/btc'
 import type { Bip38DecryptResult } from '@/types/bips/38'
-
-const BIP38_PAYLOAD_LENGTH = 39
-const BIP38_PREFIX_BYTE = 0x01
-const BIP38_TYPE_NO_EC_MULTIPLY = 0x42
-const BIP38_TYPE_EC_MULTIPLY = 0x43
-const BIP38_NO_EC_COMPRESSED_FLAG = 0xe0
-const BIP38_NO_EC_UNCOMPRESSED_FLAG = 0xc0
-const BIP38_EC_COMPRESSED_MASK = 0x20
-const BIP38_EC_LOT_SEQUENCE_MASK = 0x04
-
-const BIP38_NO_EC_SCRYPT_PARAMS = { N: 16_384, dkLen: 64, p: 8, r: 8 } as const
-const BIP38_EC_PREFACTOR_SCRYPT_PARAMS = {
-  N: 16_384,
-  dkLen: 32,
-  p: 8,
-  r: 8
-} as const
-const BIP38_EC_SEEDB_SCRYPT_PARAMS = {
-  N: 1024,
-  dkLen: 64,
-  p: 1,
-  r: 1
-} as const
-
-const BIP38_ADDRESS_HASH_LENGTH = 4
-const BIP38_OWNER_ENTROPY_LENGTH = 8
-const BIP38_OWNER_SALT_WITH_LOT_LENGTH = 4
-const BIP38_HALF_KEY_LENGTH = 16
-const BIP38_DERIVED_HALF1_OFFSET = 0
-const BIP38_DERIVED_HALF2_OFFSET = 32
-const PRIVATE_KEY_LENGTH = 32
-const SECP256K1_ORDER =
-  0xff_ff_ff_ff_ff_ff_ff_ff_ff_ff_ff_ff_ff_ff_ff_fe_ba_ae_dc_e6_af_48_a0_3b_bf_d2_5e_8c_d0_36_41_41n
 
 function bytesToBigInt(bytes: Uint8Array): bigint {
   return BigInt(`0x${Buffer.from(bytes).toString('hex')}`)
 }
 
 function bigIntToBytes32(value: bigint): Uint8Array {
-  const hex = value.toString(16).padStart(PRIVATE_KEY_LENGTH * 2, '0')
+  const hex = value.toString(16).padStart(PRIVATE_KEY_BYTE_LENGTH * 2, '0')
   return Uint8Array.from(Buffer.from(hex, 'hex'))
 }
 
@@ -59,7 +53,7 @@ function multiplyScalarsModN(a: Uint8Array, b: Uint8Array): Uint8Array | null {
 
 function decodeBip38Payload(value: string): Uint8Array | undefined {
   const trimmed = value.trim()
-  if (!trimmed.startsWith('6P')) {
+  if (!trimmed.startsWith(BIP38_PREFIX)) {
     return undefined
   }
   try {
@@ -71,8 +65,8 @@ function decodeBip38Payload(value: string): Uint8Array | undefined {
       return undefined
     }
     if (
-      decoded[1] !== BIP38_TYPE_NO_EC_MULTIPLY &&
-      decoded[1] !== BIP38_TYPE_EC_MULTIPLY
+      decoded[BIP38_TYPE_INDEX] !== BIP38_TYPE_NO_EC_MULTIPLY &&
+      decoded[BIP38_TYPE_INDEX] !== BIP38_TYPE_EC_MULTIPLY
     ) {
       return undefined
     }
@@ -87,10 +81,10 @@ export function isBip38(value: string): boolean {
   if (!payload) {
     return false
   }
-  if (payload[1] === BIP38_TYPE_NO_EC_MULTIPLY) {
+  if (payload[BIP38_TYPE_INDEX] === BIP38_TYPE_NO_EC_MULTIPLY) {
     return (
-      payload[2] === BIP38_NO_EC_COMPRESSED_FLAG ||
-      payload[2] === BIP38_NO_EC_UNCOMPRESSED_FLAG
+      payload[BIP38_FLAG_INDEX] === BIP38_NO_EC_COMPRESSED_FLAG ||
+      payload[BIP38_FLAG_INDEX] === BIP38_NO_EC_UNCOMPRESSED_FLAG
     )
   }
   return true
@@ -161,7 +155,7 @@ async function decryptNoEcMultiply(
   payload: Uint8Array,
   passphraseBytes: Uint8Array
 ): Promise<Bip38DecryptResult> {
-  const flagByte = payload.at(2)
+  const flagByte = payload.at(BIP38_FLAG_INDEX)
   if (
     flagByte !== BIP38_NO_EC_COMPRESSED_FLAG &&
     flagByte !== BIP38_NO_EC_UNCOMPRESSED_FLAG
@@ -169,19 +163,22 @@ async function decryptNoEcMultiply(
     return { ok: false, reason: 'invalid' }
   }
   const compressed = flagByte === BIP38_NO_EC_COMPRESSED_FLAG
-  const addressHash = payload.subarray(3, 3 + BIP38_ADDRESS_HASH_LENGTH)
-  const encryptedHalf1 = payload.subarray(7, 7 + BIP38_HALF_KEY_LENGTH)
-  const encryptedHalf2 = payload.subarray(23, 23 + BIP38_HALF_KEY_LENGTH)
+  const addressHash = payload.subarray(
+    BIP38_ADDRESS_HASH_OFFSET,
+    BIP38_KEY_DATA_OFFSET
+  )
+  const encryptedHalf1 = payload.subarray(
+    BIP38_KEY_DATA_OFFSET,
+    BIP38_ENCRYPTED_HALF2_OFFSET
+  )
+  const encryptedHalf2 = payload.subarray(BIP38_ENCRYPTED_HALF2_OFFSET)
 
   const derived = await scryptAsync(
     passphraseBytes,
     addressHash,
     BIP38_NO_EC_SCRYPT_PARAMS
   )
-  const derivedHalf1 = derived.subarray(
-    BIP38_DERIVED_HALF1_OFFSET,
-    BIP38_DERIVED_HALF2_OFFSET
-  )
+  const derivedHalf1 = derived.subarray(0, BIP38_DERIVED_HALF2_OFFSET)
   const derivedHalf2 = derived.subarray(BIP38_DERIVED_HALF2_OFFSET)
 
   const decryptedHalf1 = decryptAesEcbBlock(derivedHalf2, encryptedHalf1)
@@ -208,17 +205,26 @@ async function decryptEcMultiply(
   payload: Uint8Array,
   passphraseBytes: Uint8Array
 ): Promise<Bip38DecryptResult> {
-  const flagByte = payload.at(2) ?? 0
+  const flagByte = payload.at(BIP38_FLAG_INDEX) ?? 0
   const compressed = (flagByte & BIP38_EC_COMPRESSED_MASK) !== 0
   const hasLotSequence = (flagByte & BIP38_EC_LOT_SEQUENCE_MASK) !== 0
 
-  const addressHash = payload.subarray(3, 3 + BIP38_ADDRESS_HASH_LENGTH)
-  const ownerEntropy = payload.subarray(7, 7 + BIP38_OWNER_ENTROPY_LENGTH)
+  const addressHash = payload.subarray(
+    BIP38_ADDRESS_HASH_OFFSET,
+    BIP38_KEY_DATA_OFFSET
+  )
+  const ownerEntropy = payload.subarray(
+    BIP38_KEY_DATA_OFFSET,
+    BIP38_EC_ENCRYPTED_PART1_OFFSET
+  )
   const ownerSalt = hasLotSequence
     ? ownerEntropy.subarray(0, BIP38_OWNER_SALT_WITH_LOT_LENGTH)
     : ownerEntropy
-  const encryptedPart1 = payload.subarray(15, 23)
-  const encryptedPart2 = payload.subarray(23, 39)
+  const encryptedPart1 = payload.subarray(
+    BIP38_EC_ENCRYPTED_PART1_OFFSET,
+    BIP38_EC_ENCRYPTED_PART2_OFFSET
+  )
+  const encryptedPart2 = payload.subarray(BIP38_EC_ENCRYPTED_PART2_OFFSET)
 
   const preFactor = await scryptAsync(
     passphraseBytes,
@@ -242,10 +248,7 @@ async function decryptEcMultiply(
     concatBytes(addressHash, ownerEntropy),
     BIP38_EC_SEEDB_SCRYPT_PARAMS
   )
-  const derivedHalf1 = derived.subarray(
-    BIP38_DERIVED_HALF1_OFFSET,
-    BIP38_DERIVED_HALF2_OFFSET
-  )
+  const derivedHalf1 = derived.subarray(0, BIP38_DERIVED_HALF2_OFFSET)
   const derivedHalf2 = derived.subarray(BIP38_DERIVED_HALF2_OFFSET)
 
   const decryptedPart2 = xorBytes(
@@ -254,21 +257,24 @@ async function decryptEcMultiply(
   )
   const encryptedHalf1 = concatBytes(
     encryptedPart1,
-    decryptedPart2.subarray(0, 8)
+    decryptedPart2.subarray(0, BIP38_EC_QUARTER_LENGTH)
   )
   const decryptedPart1 = xorBytes(
     decryptAesEcbBlock(derivedHalf2, encryptedHalf1),
     derivedHalf1.subarray(0, BIP38_HALF_KEY_LENGTH)
   )
 
-  const seedB = concatBytes(decryptedPart1, decryptedPart2.subarray(8, 16))
+  const seedB = concatBytes(
+    decryptedPart1,
+    decryptedPart2.subarray(BIP38_EC_QUARTER_LENGTH)
+  )
   const factorB = doubleSha256(seedB)
   if (!ecc.isPrivate(factorB)) {
     return { ok: false, reason: 'wrongPassphrase' }
   }
 
   const privateKey = multiplyScalarsModN(passFactor, factorB)
-  if (!privateKey || privateKey.length !== PRIVATE_KEY_LENGTH) {
+  if (!privateKey || privateKey.length !== PRIVATE_KEY_BYTE_LENGTH) {
     return { ok: false, reason: 'wrongPassphrase' }
   }
 
@@ -295,7 +301,7 @@ export function decryptBip38(
 
   const passphraseBytes = new TextEncoder().encode(passphrase.normalize('NFC'))
 
-  if (payload[1] === BIP38_TYPE_NO_EC_MULTIPLY) {
+  if (payload[BIP38_TYPE_INDEX] === BIP38_TYPE_NO_EC_MULTIPLY) {
     return decryptNoEcMultiply(payload, passphraseBytes)
   }
   return decryptEcMultiply(payload, passphraseBytes)

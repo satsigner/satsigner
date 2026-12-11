@@ -1,12 +1,21 @@
 import ecc from '@bitcoinerlab/secp256k1'
 import * as bitcoinjs from 'bitcoinjs-lib'
 
-import { DUST_LIMIT } from '@/constants/btc'
+import {
+  COMPRESSED_PUBKEY_EVEN_Y_PREFIX,
+  COMPRESSED_PUBKEY_PREFIX_BYTES,
+  DUST_LIMIT
+} from '@/constants/btc'
+import {
+  SWEEP_DEFAULT_OUTPUT_VBYTES,
+  SWEEP_INPUT_VBYTES,
+  SWEEP_OUTPUT_OVERHEAD_VBYTES,
+  SWEEP_TX_BASE_VBYTES
+} from '@/constants/wifSweep'
 import type {
   SignedSweepTransaction,
   SweepCandidateAddress,
   SweepEstimate,
-  SweepScriptType,
   SweepUtxo
 } from '@/types/models/WifSweep'
 import type { Network } from '@/types/settings/blockchain'
@@ -30,23 +39,6 @@ type BuildSweepTransactionParams = {
   network: Network
 }
 
-const TX_BASE_VBYTES = 10.5
-const INPUT_VBYTES: Record<SweepScriptType, number> = {
-  P2PKH: 148,
-  'P2SH-P2WPKH': 91,
-  P2TR: 58,
-  P2WPKH: 68
-}
-const OUTPUT_VBYTES_P2TR = 43
-const OUTPUT_VBYTES_P2WPKH = 31
-const OUTPUT_VBYTES_P2SH = 32
-const OUTPUT_VBYTES_P2PKH = 34
-const OUTPUT_VBYTES_DEFAULT = 43
-const COMPRESSED_PUBKEY_PREFIX_LENGTH = 1
-const SECP256K1_PUBKEY_Y_EVEN = 0x02
-
-export const MIN_SWEEP_FEE_RATE = 1
-
 function estimateOutputVbytes(
   destinationAddress: string,
   network: Network
@@ -56,21 +48,9 @@ function estimateOutputVbytes(
       destinationAddress,
       bitcoinjsNetwork(network)
     )
-    if (script.length === 22) {
-      return OUTPUT_VBYTES_P2WPKH
-    }
-    if (script.length === 34) {
-      return OUTPUT_VBYTES_P2TR
-    }
-    if (script.length === 23) {
-      return OUTPUT_VBYTES_P2SH
-    }
-    if (script.length === 25) {
-      return OUTPUT_VBYTES_P2PKH
-    }
-    return OUTPUT_VBYTES_DEFAULT
+    return SWEEP_OUTPUT_OVERHEAD_VBYTES + script.length
   } catch {
-    return OUTPUT_VBYTES_DEFAULT
+    return SWEEP_DEFAULT_OUTPUT_VBYTES
   }
 }
 
@@ -134,7 +114,7 @@ export function deriveSweepCandidateAddresses(
     })
   }
 
-  const xOnlyPubkey = compressedPubkey.subarray(COMPRESSED_PUBKEY_PREFIX_LENGTH)
+  const xOnlyPubkey = compressedPubkey.subarray(COMPRESSED_PUBKEY_PREFIX_BYTES)
   const p2tr = bitcoinjs.payments.p2tr({
     internalPubkey: xOnlyPubkey,
     network: bjsNetwork
@@ -156,11 +136,11 @@ export function estimateSweepVbytes(
   network: Network
 ): number {
   const inputsVbytes = utxos.reduce(
-    (sum, utxo) => sum + INPUT_VBYTES[utxo.scriptType],
+    (sum, utxo) => sum + SWEEP_INPUT_VBYTES[utxo.scriptType],
     0
   )
   const outputVbytes = estimateOutputVbytes(destinationAddress, network)
-  return Math.ceil(TX_BASE_VBYTES + inputsVbytes + outputVbytes)
+  return Math.ceil(SWEEP_TX_BASE_VBYTES + inputsVbytes + outputVbytes)
 }
 
 export function computeSweepEstimate({
@@ -204,10 +184,10 @@ function createTaprootTweakedSigner(privateKey: Uint8Array): bitcoinjs.Signer {
     throw new Error('Invalid private key')
   }
   const normalizedPrivateKey =
-    compressedPubkey[0] === SECP256K1_PUBKEY_Y_EVEN
+    compressedPubkey[0] === COMPRESSED_PUBKEY_EVEN_Y_PREFIX
       ? privateKey
       : ecc.privateNegate(privateKey)
-  const xOnlyPubkey = compressedPubkey.subarray(COMPRESSED_PUBKEY_PREFIX_LENGTH)
+  const xOnlyPubkey = compressedPubkey.subarray(COMPRESSED_PUBKEY_PREFIX_BYTES)
   const tweak = bitcoinjs.crypto.taggedHash('TapTweak', xOnlyPubkey)
   const tweakedPrivateKey = ecc.privateAdd(normalizedPrivateKey, tweak)
   if (!tweakedPrivateKey) {
@@ -258,7 +238,7 @@ export function buildSignedSweepTransaction({
     ? ecc.pointFromScalar(privateKey, true)
     : null
   const xOnlyPubkey = compressedPubkey
-    ? Buffer.from(compressedPubkey.subarray(COMPRESSED_PUBKEY_PREFIX_LENGTH))
+    ? Buffer.from(compressedPubkey.subarray(COMPRESSED_PUBKEY_PREFIX_BYTES))
     : undefined
 
   for (const utxo of utxos) {
