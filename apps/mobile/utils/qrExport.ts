@@ -21,7 +21,8 @@ import {
 import type { PsbtQrChunks } from '@/types/models/Psbt'
 import type { Message } from '@/types/ui/notice'
 import { BBQRFileTypes, createBBQRChunks, isBBQRFragment } from '@/utils/bbqr'
-import { getURFragmentsFromPSBT } from '@/utils/ur'
+import { createURPsbtEncoder, getURFragmentsFromPSBT } from '@/utils/ur'
+import type { URFragmentEmitter } from '@/utils/ur'
 
 const STATIC_QR_DESCRIPTION_KEYS: Record<QRDisplayMode, string> = {
   [QRDisplayMode.BBQR]: 'transaction.preview.staticQrBbqr',
@@ -68,12 +69,17 @@ export function createBbqrPsbtChunks(
   psbtBytes: Uint8Array,
   complexity: number
 ) {
-  const multiPartChunks = () =>
-    createBBQRChunks(
-      psbtBytes,
-      BBQRFileTypes.PSBT,
-      Math.max(BBQR_CHUNK_MIN_SIZE, BBQR_CHUNK_BASE_SIZE * complexity)
+  const multiPartChunks = () => {
+    const chunkSize = Math.min(
+      Math.max(BBQR_CHUNK_MIN_SIZE, BBQR_CHUNK_BASE_SIZE * complexity),
+      Math.floor(QR_MAX_DATA_SIZE / QR_ENCODING_OVERHEAD)
     )
+    const chunks = createBBQRChunks(psbtBytes, BBQRFileTypes.PSBT, chunkSize)
+    if (everyFrameFitsInQr(chunks)) {
+      return chunks
+    }
+    return createBBQRChunks(psbtBytes, BBQRFileTypes.PSBT, 400)
+  }
   if (!isSingleStaticQr(complexity, psbtBytes.length * QR_ENCODING_OVERHEAD)) {
     return multiPartChunks()
   }
@@ -83,6 +89,31 @@ export function createBbqrPsbtChunks(
     psbtBytes.length * BBQR_SINGLE_CHUNK_MULTIPLIER
   )
   return everyFrameFitsInQr(singleChunk) ? singleChunk : multiPartChunks()
+}
+
+// Creates a live UR fountain emitter for a base64 PSBT sized by complexity.
+// Calling `nextPart()` continuously emits linear fragments 1..N and then XOR
+// fountain parity fragments N+1, N+2, ... for rapid loss-tolerant scanning.
+export function createUrPsbtFountainEmitter(
+  psbtBase64: string,
+  complexity: number
+): URFragmentEmitter {
+  const fragmentSize = Math.max(
+    UR_FRAGMENT_MIN_SIZE,
+    UR_FRAGMENT_BASE_SIZE * complexity
+  )
+  if (!isSingleStaticQr(complexity, psbtBase64.length * QR_ENCODING_OVERHEAD)) {
+    return createURPsbtEncoder(psbtBase64, 'base64', fragmentSize)
+  }
+  const singleProbe = getURFragmentsFromPSBT(
+    psbtBase64,
+    'base64',
+    psbtBase64.length
+  )
+  if (everyFrameFitsInQr(singleProbe)) {
+    return createURPsbtEncoder(psbtBase64, 'base64', psbtBase64.length)
+  }
+  return createURPsbtEncoder(psbtBase64, 'base64', fragmentSize)
 }
 
 // Encodes a base64 PSBT as UR (crypto-psbt) fragments sized by complexity.

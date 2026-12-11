@@ -490,6 +490,11 @@ export default function Developer() {
               onPress={() => router.navigate('/settings/developerNfcInspector')}
               variant="outline"
             />
+            <SSButton
+              label={t('settings.developer.qr.title')}
+              onPress={() => router.navigate('/settings/developerQr')}
+              variant="outline"
+            />
             {DEV_CONSOLE_AVAILABLE ? (
               <SSButton
                 label={t('settings.developer.design')}
