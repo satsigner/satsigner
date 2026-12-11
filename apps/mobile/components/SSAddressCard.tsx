@@ -5,14 +5,17 @@ import SSVStack from '@/layouts/SSVStack'
 import { t, tn } from '@/locales'
 import type { WatchedAddress } from '@/types/models/Address'
 import type { DisplayPreferences } from '@/types/ui/displayPreferences'
+import type { AddressExposureRisk } from '@/utils/addressExposure'
 import { formatMaskedNumber, formatNumber } from '@/utils/format'
 
 import { SSIconEyeOn, SSIconTrash } from './icons'
 import SSDetailsList from './SSDetailsList'
+import SSExposureBadge from './SSExposureBadge'
 import SSPressable from './SSPressable'
 
 type AddressCardProps = Pick<DisplayPreferences, 'privacyMode'> & {
   address: WatchedAddress
+  exposureRisk?: AddressExposureRisk
   showDelete?: boolean
   showView?: boolean
   onViewDetails?: () => void
@@ -23,6 +26,7 @@ const tl = tn('account.settings.manageAddresses')
 
 export function AddressCard({
   address,
+  exposureRisk,
   showDelete = false,
   showView = false,
   onViewDetails,
@@ -33,13 +37,18 @@ export function AddressCard({
   return (
     <SSVStack gap="sm">
       <SSHStack justifyBetween>
-        <SSText uppercase weight="bold">
-          {index === -1
-            ? t('bitcoin.address')
-            : address.new
-              ? tl('addressIndexNew', { index })
-              : tl('addressIndex', { index })}
-        </SSText>
+        <SSHStack gap="xs" style={{ alignItems: 'center' }}>
+          <SSText uppercase weight="bold">
+            {index === -1
+              ? t('bitcoin.address')
+              : address.new
+                ? tl('addressIndexNew', { index })
+                : tl('addressIndex', { index })}
+          </SSText>
+          {exposureRisk && exposureRisk !== 'clean' ? (
+            <SSExposureBadge risk={exposureRisk} compact />
+          ) : null}
+        </SSHStack>
         <SSHStack gap="sm">
           {showView && (
             <SSPressable onPress={onViewDetails}>

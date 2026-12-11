@@ -59,6 +59,8 @@ type SettingsState = {
   fiatPriceApiUrl: string
   fiatPriceProvider: FiatPriceProvider
   defaultAutoSelectUtxos: AutoSelectUtxosAlgorithm
+  /** Treat Taproot (P2TR) outputs as exposed public keys under a quantum threat model. */
+  flagTaprootExposure: boolean
   tabViewMode: TabViewMode
   explorerNetwork: ExplorerNetwork
 }
@@ -98,6 +100,9 @@ type SettingsAction = {
   ) => void
   setDefaultAutoSelectUtxos: (
     algorithm: SettingsState['defaultAutoSelectUtxos']
+  ) => void
+  setFlagTaprootExposure: (
+    flagTaprootExposure: SettingsState['flagTaprootExposure']
   ) => void
   setPayjoinEnabled: (payjoinEnabled: SettingsState['payjoinEnabled']) => void
   setPayjoinCoordinationMode: (
@@ -166,6 +171,7 @@ const useSettingsStore = create<SettingsState & SettingsAction>()(
       fetchHistoricalPricesFromNetwork: false,
       fiatPriceApiUrl: '',
       fiatPriceProvider: 'mempool',
+      flagTaprootExposure: false,
       mnemonicWordList: DEFAULT_WORD_LIST,
       payjoinCoordinationMode: PAYJOIN_DEFAULT_COORDINATION_MODE,
       payjoinDirectoryUrl: '',
@@ -217,6 +223,9 @@ const useSettingsStore = create<SettingsState & SettingsAction>()(
       },
       setFiatPriceProvider: (fiatPriceProvider) => {
         set({ fiatPriceProvider })
+      },
+      setFlagTaprootExposure: (flagTaprootExposure) => {
+        set({ flagTaprootExposure })
       },
       setMnemonicWordList: (mnemonicWordList) => {
         set({ mnemonicWordList })

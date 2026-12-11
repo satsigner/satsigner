@@ -51,6 +51,7 @@ import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
 import SSActionButton from '@/components/SSActionButton'
 import { AddressCard } from '@/components/SSAddressCard'
 import SSAddressDisplay from '@/components/SSAddressDisplay'
+import SSAddressExposureBanner from '@/components/SSAddressExposureBanner'
 import SSAmountDisplay from '@/components/SSAmountDisplay'
 import SSBalanceChangeBar from '@/components/SSBalanceChangeBar'
 import SSBlockFeePriceRow from '@/components/SSBlockFeePriceRow'
@@ -59,6 +60,7 @@ import SSButton from '@/components/SSButton'
 import SSButtonActionsGroup from '@/components/SSButtonActionsGroup'
 import SSCameraModal from '@/components/SSCameraModal'
 import SSConnectionStatusIndicator from '@/components/SSConnectionStatusIndicator'
+import SSExposureBadge from '@/components/SSExposureBadge'
 import SSHistoryChart from '@/components/SSHistoryChart'
 import SSIconButton from '@/components/SSIconButton'
 import SSLoader from '@/components/SSLoader'
@@ -120,6 +122,14 @@ import type { PayjoinSession } from '@/types/payjoin'
 import { getAccountTotalBalance, isAutoSyncDue } from '@/utils/account'
 import { lockAccountVaultFlow } from '@/utils/accountPasswordFlow'
 import { isTransactionHistoryLoading } from '@/utils/accountSync'
+import {
+  analyzeAccountExposure,
+  matchesAddressExposureFilter
+} from '@/utils/addressExposure'
+import type {
+  AddressExposureAnalysis,
+  AddressExposureFilter
+} from '@/utils/addressExposure'
 import { getAutomaticTagsByTxid } from '@/utils/automaticTags'
 import { appNetworkToBdkNetwork } from '@/utils/bitcoin'
 import {
@@ -1161,6 +1171,7 @@ function SSAddressTable({
 function SSAddressList({
   addresses,
   accountId,
+  exposureByAddress,
   isMultiAddressWatchOnly,
   isLoadingAddresses,
   onLoadMore,
@@ -1168,6 +1179,7 @@ function SSAddressList({
 }: {
   addresses: Address[]
   accountId: string
+  exposureByAddress: Map<string, AddressExposureAnalysis>
   isMultiAddressWatchOnly: boolean
   isLoadingAddresses: boolean
   onLoadMore: () => void
@@ -1189,6 +1201,7 @@ function SSAddressList({
             >
               <AddressCard
                 address={{ index, ...address }}
+                exposureRisk={exposureByAddress.get(address.address)?.risk}
                 privacyMode={privacyMode}
               />
             </SSPressable>
@@ -1321,7 +1334,9 @@ function DerivedAddresses({
     useBlockchainStore((state) => state.selectedNetwork)
   )
   const updateAccount = useAccountsStore((state) => state.updateAccount)
-  const privacyMode = useSettingsStore((state) => state.privacyMode)
+  const [privacyMode, flagTaprootExposure] = useSettingsStore(
+    useShallow((state) => [state.privacyMode, state.flagTaprootExposure])
+  )
 
   const [addressPath, setAddressPath] = useState('')
   const [addressCount, setAddressCount] = useState(
@@ -1329,6 +1344,12 @@ function DerivedAddresses({
   )
   const [isLoadingAddresses, setIsLoadingAddresses] = useState(false)
   const [addressView, setAddressView] = useState<'table' | 'list'>('table')
+  const [exposureFilter, setExposureFilter] =
+    useState<AddressExposureFilter>('all')
+
+  const exposureSummary = analyzeAccountExposure(account, {
+    taprootExposed: flagTaprootExposure
+  })
 
   const isUpdatingAddresses = useRef(false)
   const isMultiAddressWatchOnly = useMemo(
@@ -1340,10 +1361,14 @@ function DerivedAddresses({
   const visibleAddresses = sortAddressesByIndex(
     account.addresses.filter(
       (address) =>
-        isMultiAddressWatchOnly ||
-        (change
-          ? address.keychain === 'internal'
-          : address.keychain === 'external')
+        (isMultiAddressWatchOnly ||
+          (change
+            ? address.keychain === 'internal'
+            : address.keychain === 'external')) &&
+        matchesAddressExposureFilter(
+          exposureSummary.byAddress.get(address.address),
+          exposureFilter
+        )
     ),
     sortDirection
   )
@@ -1433,68 +1458,76 @@ function DerivedAddresses({
     updateAddresses()
   }, [account.id, account.keys[0]?.derivationPath]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const renderItem = ({ item }: { item: Address }) => (
-    <SSPressable
-      onPress={() =>
-        router.navigate(
-          `/signer/bitcoin/account/${account.id}/address/${item.address}`
-        )
-      }
-    >
-      <SSHStack style={addressTableStyles.row}>
-        <SSText
-          style={[addressTableStyles.indexText, addressTableStyles.columnIndex]}
-        >
-          {item.index}
-        </SSText>
-        <SSText
-          type="mono"
-          style={[
-            addressTableStyles.addressText,
-            addressTableStyles.columnAddress
-          ]}
-        >
-          {formatAddress(item.address, 'default')}
-        </SSText>
-        <SSText
-          style={[
-            addressTableStyles.columnLabel,
-            { color: item.label ? '#fff' : '#333' }
-          ]}
-        >
-          {trimLabel(item.label)}
-        </SSText>
-        <SSText
-          style={[
-            addressTableStyles.columnSats,
-            { color: item.summary.balance === 0 ? '#333' : '#fff' }
-          ]}
-        >
-          {privacyMode ? (
-            PRIVACY_MASK
-          ) : (
-            <SSStyledSatText amount={item.summary.balance} textSize="xs" />
-          )}
-        </SSText>
-        <SSText
-          style={[
-            addressTableStyles.columnTxs,
-            { color: item.summary.transactions === 0 ? '#333' : '#fff' }
-          ]}
-        >
-          {item.summary.transactions}
-        </SSText>
-        <SSText
-          style={[
-            addressTableStyles.columnUtxos,
-            { color: item.summary.utxos === 0 ? '#333' : '#fff' }
-          ]}
-        >
-          {item.summary.utxos}
-        </SSText>
-      </SSHStack>
-    </SSPressable>
-  )
+  const renderItem = ({ item }: { item: Address }) => {
+    const exposureRisk = exposureSummary.byAddress.get(item.address)?.risk
+    return (
+      <SSPressable
+        onPress={() =>
+          router.navigate(
+            `/signer/bitcoin/account/${account.id}/address/${item.address}`
+          )
+        }
+      >
+        <SSHStack style={addressTableStyles.row}>
+          <SSText
+            style={[
+              addressTableStyles.indexText,
+              addressTableStyles.columnIndex
+            ]}
+          >
+            {item.index}
+          </SSText>
+          <SSHStack
+            gap="xs"
+            style={[addressTableStyles.columnAddress, { alignItems: 'center' }]}
+          >
+            <SSText type="mono" style={addressTableStyles.addressText}>
+              {formatAddress(item.address, 'default')}
+            </SSText>
+            {exposureRisk && exposureRisk !== 'clean' ? (
+              <SSExposureBadge risk={exposureRisk} compact />
+            ) : null}
+          </SSHStack>
+          <SSText
+            style={[
+              addressTableStyles.columnLabel,
+              { color: item.label ? '#fff' : '#333' }
+            ]}
+          >
+            {trimLabel(item.label)}
+          </SSText>
+          <SSText
+            style={[
+              addressTableStyles.columnSats,
+              { color: item.summary.balance === 0 ? '#333' : '#fff' }
+            ]}
+          >
+            {privacyMode ? (
+              PRIVACY_MASK
+            ) : (
+              <SSStyledSatText amount={item.summary.balance} textSize="xs" />
+            )}
+          </SSText>
+          <SSText
+            style={[
+              addressTableStyles.columnTxs,
+              { color: item.summary.transactions === 0 ? '#333' : '#fff' }
+            ]}
+          >
+            {item.summary.transactions}
+          </SSText>
+          <SSText
+            style={[
+              addressTableStyles.columnUtxos,
+              { color: item.summary.utxos === 0 ? '#333' : '#fff' }
+            ]}
+          >
+            {item.summary.utxos}
+          </SSText>
+        </SSHStack>
+      </SSPressable>
+    )
+  }
 
   return (
     <View style={addressTableStyles.container}>
@@ -1555,6 +1588,13 @@ function DerivedAddresses({
           ))}
         </SSHStack>
       )}
+      <SSAddressExposureBanner
+        account={account}
+        summary={exposureSummary}
+        filter={exposureFilter}
+        onFilterChange={setExposureFilter}
+        privacyMode={privacyMode}
+      />
       {addressView === 'table' && (
         <SSAddressTable
           addresses={visibleAddresses}
@@ -1569,6 +1609,7 @@ function DerivedAddresses({
         <SSAddressList
           addresses={visibleAddresses}
           accountId={account.id}
+          exposureByAddress={exposureSummary.byAddress}
           isMultiAddressWatchOnly={isMultiAddressWatchOnly}
           isLoadingAddresses={isLoadingAddresses}
           onLoadMore={loadMoreAddresses}

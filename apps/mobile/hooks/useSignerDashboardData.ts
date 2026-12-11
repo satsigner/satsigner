@@ -23,6 +23,7 @@ import {
   getAccountTotalBalance,
   isImportedAddressAccount
 } from '@/utils/account'
+import { analyzeAccountExposure } from '@/utils/addressExposure'
 import { getArkBalanceBreakdown } from '@/utils/ark'
 import type { CachedLndDashboard } from '@/utils/signerDashboardTotals'
 import {
@@ -69,15 +70,21 @@ export function useSignerDashboardData(): SignerDashboardData {
   const [rawBtcPrice, fiatCurrency] = usePriceStore(
     useShallow((state) => [state.btcPrice, state.fiatCurrency])
   )
-  const [privacyMode, fetchCurrentPrices, currencyUnit, brantaLookupMode] =
-    useSettingsStore(
-      useShallow((state) => [
-        state.privacyMode,
-        state.fetchCurrentPrices,
-        state.currencyUnit,
-        state.brantaLookupMode
-      ])
-    )
+  const [
+    privacyMode,
+    fetchCurrentPrices,
+    currencyUnit,
+    brantaLookupMode,
+    flagTaprootExposure
+  ] = useSettingsStore(
+    useShallow((state) => [
+      state.privacyMode,
+      state.fetchCurrentPrices,
+      state.currencyUnit,
+      state.brantaLookupMode,
+      state.flagTaprootExposure
+    ])
+  )
   const btcPrice = fetchCurrentPrices ? rawBtcPrice : 0
 
   const accounts = useAccountsStore((state) => state.accounts)
@@ -163,6 +170,20 @@ export function useSignerDashboardData(): SignerDashboardData {
   const btcSyncingCount = accessibleBtcAccounts.filter(
     (account) => account.isSyncing === true || account.syncStatus === 'syncing'
   ).length
+  let btcExposedAddressCount = 0
+  let btcExposedSats = 0
+  for (const account of accessibleBtcAccounts) {
+    // Only alert on signing accounts so watched external/donation addresses
+    // do not create permanent unactionable warnings on the home dashboard.
+    if (account.policyType === 'watchonly') {
+      continue
+    }
+    const summary = analyzeAccountExposure(account, {
+      taprootExposed: flagTaprootExposure
+    })
+    btcExposedAddressCount += summary.dangerAddresses.length
+    btcExposedSats += summary.dangerSats
+  }
   const [topBtcAccount] = accessibleBtcAccounts.toSorted(
     (a, b) =>
       getAccountTotalBalance(b.summary) - getAccountTotalBalance(a.summary)
@@ -374,6 +395,8 @@ export function useSignerDashboardData(): SignerDashboardData {
       accountCount: networkBtcAccounts.length,
       active: activeLayerFlags.bitcoin,
       balanceSats: btcBalanceSats,
+      exposedAddressCount: btcExposedAddressCount,
+      exposedSats: btcExposedSats,
       mempoolPendingSats: btcMempoolPendingSats,
       singleAccountId:
         networkBtcAccounts.length === 1 && directActionBtcAccounts.length === 1

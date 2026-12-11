@@ -11,6 +11,7 @@ import SSBubbleChart from '@/components/SSBubbleChart'
 import SSButton from '@/components/SSButton'
 import SSIconButton from '@/components/SSIconButton'
 import SSModal from '@/components/SSModal'
+import SSPartialSpendReuseBanner from '@/components/SSPartialSpendReuseBanner'
 import SSText from '@/components/SSText'
 import SSUtxoListControlsModal from '@/components/SSUtxoListControlsModal'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
@@ -23,13 +24,15 @@ import { useUtxoListControlsStore } from '@/store/utxoListControls'
 import { Colors, Layout } from '@/styles'
 import type { Utxo } from '@/types/models/Utxo'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
+import { findPartialSpendReuseWarnings } from '@/utils/addressExposure'
 import { satsToFiat } from '@/utils/fiat'
 import { formatNumber } from '@/utils/format'
 import { getUtxoOutpoint, sumUtxoValues } from '@/utils/utxo'
 import {
   applyUtxoDenylist,
   DEFAULT_UTXO_LIST_FILTER,
-  filterUtxos
+  filterUtxos,
+  isUtxoExcluded
 } from '@/utils/utxoList'
 import type {
   UtxoKeychainFilter,
@@ -75,6 +78,10 @@ function SelectUtxoBubbles() {
 
   const excludedOutpoints = account.excludedUtxoOutpoints
   const excludedCount = excludedOutpoints?.length ?? 0
+  const partialSpendWarnings = findPartialSpendReuseWarnings(
+    account.utxos,
+    inputs.keys()
+  )
   const selectableUtxos = filterUtxos(
     applyUtxoDenylist(account.utxos, excludedOutpoints ?? []),
     filter
@@ -101,6 +108,16 @@ function SelectUtxoBubbles() {
       removeInput(utxo)
     } else {
       addInput(utxo)
+    }
+  }
+
+  function handleSelectAllOnReusedAddresses() {
+    for (const warning of partialSpendWarnings) {
+      for (const utxo of warning.unselectedUtxos) {
+        if (!isUtxoExcluded(utxo, excludedOutpoints ?? [])) {
+          addInput(utxo)
+        }
+      }
     }
   }
 
@@ -257,6 +274,10 @@ function SelectUtxoBubbles() {
         ]}
         colors={['#0A0A0A00', '#0A0A0A0F', '#0A0A0A2A', '#0A0A0A']}
       >
+        <SSPartialSpendReuseBanner
+          warnings={partialSpendWarnings}
+          onSelectAllOnAddresses={handleSelectAllOnReusedAddresses}
+        />
         <SSVStack style={{ width: '92%' }}>
           <SSHStack justifyBetween>
             <SSButton

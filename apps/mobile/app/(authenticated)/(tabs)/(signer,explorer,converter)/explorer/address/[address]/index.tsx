@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { useShallow } from 'zustand/react/shallow'
 
 import { SSIconBubbles, SSIconList } from '@/components/icons'
+import SSAddressExposureCard from '@/components/SSAddressExposureCard'
 import SSBackendSourceLabel from '@/components/SSBackendSourceLabel'
 import SSBubbleChart from '@/components/SSBubbleChart'
 import SSButton from '@/components/SSButton'
@@ -32,9 +33,11 @@ import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn as _tn } from '@/locales'
 import { useBlockchainStore } from '@/store/blockchain'
+import { useSettingsStore } from '@/store/settings'
 import { Colors, Layout } from '@/styles'
 import type { ExplorerAddressUtxo } from '@/types/explorer/address'
 import type { Utxo } from '@/types/models/Utxo'
+import { analyzeExplorerAddressExposure } from '@/utils/addressExposure'
 import { formatExplorerBackendSource } from '@/utils/explorerCapabilities'
 import { formatMaskedSats } from '@/utils/format'
 import { resolveExplorerAddressParam } from '@/utils/parse'
@@ -100,6 +103,9 @@ export default function ExplorerAddressDetail() {
   const [selectedNetwork, configs] = useBlockchainStore(
     useShallow((state) => [state.selectedNetwork, state.configs])
   )
+  const flagTaprootExposure = useSettingsStore(
+    (state) => state.flagTaprootExposure
+  )
   const { server } = configs[selectedNetwork]
   const sourceLabel = `${server.name} (${server.backend})`
 
@@ -125,6 +131,19 @@ export default function ExplorerAddressDetail() {
       : sourceLabel
 
   const totalBalance = data ? data.confirmed + data.unconfirmed : 0
+  const exposureAnalysis = data
+    ? analyzeExplorerAddressExposure(
+        {
+          address: data.address,
+          balance: totalBalance,
+          fundedCount: data.fundedTxoCount,
+          spentCount: data.spentTxoCount,
+          txCount: data.txids.length,
+          utxoCount: data.utxos.length
+        },
+        { taprootExposed: flagTaprootExposure }
+      )
+    : null
   const chartUtxos = data ? toChartUtxos(data.utxos) : []
   const bubbleCanvasWidth = Math.max(0, windowWidth - SCREEN_HORIZONTAL_PADDING)
 
@@ -263,6 +282,10 @@ export default function ExplorerAddressDetail() {
                 [tn('txCount'), data.txids.length.toString()]
               ]}
             />
+
+            {exposureAnalysis && exposureAnalysis.risk !== 'clean' ? (
+              <SSAddressExposureCard analysis={exposureAnalysis} />
+            ) : null}
 
             <SSSeparator color="gradient" />
 

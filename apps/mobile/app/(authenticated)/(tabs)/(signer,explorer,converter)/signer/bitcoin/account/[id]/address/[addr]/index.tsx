@@ -8,6 +8,7 @@ import { useShallow } from 'zustand/react/shallow'
 
 import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
 import SSAddressDisplay from '@/components/SSAddressDisplay'
+import SSAddressExposureCard from '@/components/SSAddressExposureCard'
 import SSBubbleChart from '@/components/SSBubbleChart'
 import SSButton from '@/components/SSButton'
 import SSDetailsList from '@/components/SSDetailsList'
@@ -24,18 +25,21 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
+import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
 import type { Address, AddressKeyPair } from '@/types/models/Address'
 import type { Utxo } from '@/types/models/Utxo'
 import type { AddrSearchParams } from '@/types/navigation/searchParams'
 import { getAccountFingerprint } from '@/utils/account'
 import { resolveKeySecret } from '@/utils/accountSigning'
+import { analyzeAccountExposure } from '@/utils/addressExposure'
 import { getAutomaticTagsByTxid } from '@/utils/automaticTags'
 import {
   bitcoinjsNetwork,
   getAddressDerivationPath,
   privateKeyHexToWif
 } from '@/utils/bitcoin'
+import { startExposureSweep } from '@/utils/exposureSweep'
 import { formatNumber } from '@/utils/format'
 import { getAddressKeyPair } from '@/utils/key'
 import { getUtxoOutpoint } from '@/utils/utxo'
@@ -82,6 +86,9 @@ function AddressDetails() {
   const addressUtxoInputs = useMemo(() => addressUtxos || [], [addressUtxos])
   const blockchainHeight = useBlockchainStore(
     (state) => state.lastKnownBlockHeight
+  )
+  const flagTaprootExposure = useSettingsStore(
+    (state) => state.flagTaprootExposure
   )
 
   // TODO: move graph logic elsewhere
@@ -164,6 +171,29 @@ function AddressDetails() {
     return null
   }
 
+  const exposureAnalysis = analyzeAccountExposure(account, {
+    taprootExposed: flagTaprootExposure
+  }).byAddress.get(address.address)
+  const canSweepAddress =
+    account.policyType !== 'watchonly' &&
+    Boolean(addressUtxos && addressUtxos.length > 0) &&
+    (exposureAnalysis?.risk === 'danger' || exposureAnalysis?.risk === 'latent')
+  const sweepActionLabel =
+    exposureAnalysis?.risk === 'latent'
+      ? t('address.exposure.spendAllOnAddress')
+      : t('address.exposure.moveToFreshAddress')
+
+  function handleSweepAddress() {
+    if (!account || !addressUtxos || addressUtxos.length === 0) {
+      return
+    }
+    startExposureSweep({
+      account,
+      label: t('address.exposure.sweepLabel'),
+      utxos: addressUtxos
+    })
+  }
+
   return (
     <>
       <Stack.Screen
@@ -180,6 +210,13 @@ function AddressDetails() {
               </SSText>
               <SSAddressDisplay address={addr} />
             </SSVStack>
+            {exposureAnalysis && exposureAnalysis.risk !== 'clean' ? (
+              <SSAddressExposureCard
+                analysis={exposureAnalysis}
+                onSweep={canSweepAddress ? handleSweepAddress : undefined}
+                sweepLabel={canSweepAddress ? sweepActionLabel : undefined}
+              />
+            ) : null}
             <SSSeparator />
             <SSLabelDetails
               label={address.label}
