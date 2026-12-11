@@ -1,4 +1,6 @@
+import type { Account } from '@/types/models/Account'
 import type { ScriptVersionType } from '@/types/models/Script'
+import type { Network, Server } from '@/types/settings/blockchain'
 
 export type SweepScriptType = Extract<
   ScriptVersionType,
@@ -40,6 +42,16 @@ export type SignedSweepTransaction = {
   txid: string
   feeSats: number
   receiveSats: number
+}
+
+export type WifSweepRequest = {
+  utxos: readonly SweepUtxo[]
+  privateKeyHex: string
+  compressed: boolean
+  destinationAccount: Account
+  feeRateSatPerVb: number
+  network: Network
+  server: Server
 }
 
 export type WifSweepResult = {

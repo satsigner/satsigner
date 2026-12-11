@@ -2,10 +2,10 @@ import { broadcastRawTransaction } from '@/api/broadcast'
 import ElectrumClient from '@/api/electrum'
 import Esplora from '@/api/esplora'
 import { reserveFreshReceiveAddress } from '@/services/accountReceiveAddress'
-import type { Account } from '@/types/models/Account'
 import type {
   SweepCandidateAddress,
   SweepUtxo,
+  WifSweepRequest,
   WifSweepResult
 } from '@/types/models/WifSweep'
 import type { Network, Server } from '@/types/settings/blockchain'
@@ -24,16 +24,6 @@ type SweepUtxoEntry = {
 type DiscoverSweepUtxosParams = {
   privateKeyHex: string
   compressed: boolean
-  network: Network
-  server: Server
-}
-
-type ExecuteWifSweepParams = {
-  utxos: readonly SweepUtxo[]
-  privateKeyHex: string
-  compressed: boolean
-  destinationAccount: Account
-  feeRateSatPerVb: number
   network: Network
   server: Server
 }
@@ -157,7 +147,7 @@ export async function executeWifSweep({
   feeRateSatPerVb,
   network,
   server
-}: ExecuteWifSweepParams): Promise<WifSweepResult> {
+}: WifSweepRequest): Promise<WifSweepResult> {
   const destinationAddress =
     await reserveFreshReceiveAddress(destinationAccount)
   const signed = buildSignedSweepTransaction({

@@ -26,7 +26,11 @@ import { discoverSweepUtxos, executeWifSweep } from '@/services/wifSweep'
 import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
-import type { SweepUtxo } from '@/types/models/WifSweep'
+import type {
+  SweepUtxo,
+  WifSweepRequest,
+  WifSweepResult
+} from '@/types/models/WifSweep'
 import { getArkSweepDestinations } from '@/utils/arkOnchainSweep'
 import { decryptBip38, isBip38 } from '@/utils/bip38'
 import type { DetectedContent } from '@/utils/contentDetector'
@@ -105,6 +109,13 @@ export default function SweepPrivateKey() {
           utxos
         })
       : undefined
+  const canSweep =
+    decoded.ok &&
+    Boolean(destinationAccount) &&
+    validFeeRate &&
+    Boolean(estimate?.ok) &&
+    !scanning &&
+    !broadcasting
 
   function handleKeyChange(text: string) {
     setRawKey(text)
@@ -184,36 +195,45 @@ export default function SweepPrivateKey() {
     await scanKeyBalance(decoded.privateKeyHex, decoded.compressed)
   }
 
+  function sweepRequest(): WifSweepRequest | undefined {
+    if (!canSweep || !decoded.ok || !destinationAccount) {
+      return undefined
+    }
+    return {
+      compressed: decoded.compressed,
+      destinationAccount,
+      feeRateSatPerVb: parsedFeeRate,
+      network,
+      privateKeyHex: decoded.privateKeyHex,
+      server,
+      utxos
+    }
+  }
+
+  function handleSweepSucceeded(
+    { destinationAccount: sweptTo }: WifSweepRequest,
+    { receiveSats }: WifSweepResult
+  ) {
+    clearSweepDraft()
+    toast.success(
+      t('account.sweep.success', {
+        account: sweptTo.name,
+        amount: formatNumber(receiveSats)
+      })
+    )
+    setBroadcasting(false)
+    router.replace(`/signer/bitcoin/account/${sweptTo.id}`)
+  }
+
   async function handleBroadcastSweep() {
-    if (
-      !decoded.ok ||
-      !destinationAccount ||
-      !validFeeRate ||
-      !estimate?.ok ||
-      broadcasting
-    ) {
+    const request = sweepRequest()
+    if (!request) {
       return
     }
     setBroadcasting(true)
     try {
-      const result = await executeWifSweep({
-        compressed: decoded.compressed,
-        destinationAccount,
-        feeRateSatPerVb: parsedFeeRate,
-        network,
-        privateKeyHex: decoded.privateKeyHex,
-        server,
-        utxos
-      })
-      clearSweepDraft()
-      toast.success(
-        t('account.sweep.success', {
-          account: destinationAccount.name,
-          amount: formatNumber(result.receiveSats)
-        })
-      )
-      setBroadcasting(false)
-      router.replace(`/signer/bitcoin/account/${destinationAccount.id}`)
+      const result = await executeWifSweep(request)
+      handleSweepSucceeded(request, result)
     } catch (error) {
       const message =
         error instanceof Error
@@ -231,13 +251,6 @@ export default function SweepPrivateKey() {
 
   const keyError = wifInputError(rawKey, decoded, encrypted)
   const scriptTypesFound = [...new Set(utxos.map((u) => u.scriptType))]
-  const canSweep =
-    decoded.ok &&
-    Boolean(destinationAccount) &&
-    validFeeRate &&
-    Boolean(estimate?.ok) &&
-    !scanning &&
-    !broadcasting
 
   return (
     <SSMainLayout>
