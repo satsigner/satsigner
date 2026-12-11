@@ -1,7 +1,8 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { queryOptions, useQueries } from '@tanstack/react-query'
 import { useShallow } from 'zustand/react/shallow'
 
 import type { fetchLndNodeDashboard } from '@/api/lightning'
+import { arkLabelKeys } from '@/db/keys'
 import { getArkLabelsByAccount } from '@/db/queries/arkLabels'
 import { useAccountsStore } from '@/store/accounts'
 import { useAccountVaultSessionStore } from '@/store/accountVaultSession'
@@ -38,6 +39,31 @@ const ALL_SIGNER_LAYERS: SignerLayerKey[] = [
 ]
 
 type CachedLndDashboard = Awaited<ReturnType<typeof fetchLndNodeDashboard>>
+
+// Cache-only observers: without a queryFn they never fetch, and a refetch
+// still runs the owning screen's queryFn (query-core falls back to an observer
+// that has one).
+function cachedArkMovementsQuery(accountId: string) {
+  return queryOptions<ArkMovement[]>({
+    enabled: false,
+    queryKey: ['ark', 'movements', accountId]
+  })
+}
+
+function cachedLndDashboardQuery(includeOpenInvoices: boolean) {
+  return queryOptions<CachedLndDashboard>({
+    enabled: false,
+    queryKey: ['lnd', 'node-dashboard', includeOpenInvoices]
+  })
+}
+
+function arkLabelsQuery(accountId: string) {
+  return queryOptions({
+    queryFn: () => getArkLabelsByAccount(accountId),
+    queryKey: arkLabelKeys.all(accountId),
+    staleTime: Infinity
+  })
+}
 
 export function countArkTransactionLabels(
   movements: ArkMovement[],
@@ -99,7 +125,6 @@ export function doesLndMatchNetwork(
 }
 
 export function useSignerDashboardData(): SignerDashboardData {
-  const queryClient = useQueryClient()
   const selectedNetwork = useBlockchainStore((state) => state.selectedNetwork)
   const [rawBtcPrice, fiatCurrency] = usePriceStore(
     useShallow((state) => [state.btcPrice, state.fiatCurrency])
@@ -146,6 +171,21 @@ export function useSignerDashboardData(): SignerDashboardData {
     useShallow((state) => [state.pendingRequests, state.sessions])
   )
 
+  const networkArkAccounts = arkAccounts.filter(
+    (account) => account.network === selectedNetwork
+  )
+  const arkMovementQueries = useQueries({
+    queries: networkArkAccounts.map((account) =>
+      cachedArkMovementsQuery(account.id)
+    )
+  })
+  const arkLabelQueries = useQueries({
+    queries: networkArkAccounts.map((account) => arkLabelsQuery(account.id))
+  })
+  const [closedLndQuery, openLndQuery] = useQueries({
+    queries: [cachedLndDashboardQuery(false), cachedLndDashboardQuery(true)]
+  })
+
   const networkBtcAccounts = accounts.filter(
     (account) => account.network === selectedNetwork
   )
@@ -186,9 +226,6 @@ export function useSignerDashboardData(): SignerDashboardData {
     }
   }
 
-  const networkArkAccounts = arkAccounts.filter(
-    (account) => account.network === selectedNetwork
-  )
   const arkTotals = {
     needsRefreshSats: 0,
     onchainSats: 0,
@@ -197,8 +234,8 @@ export function useSignerDashboardData(): SignerDashboardData {
     totalSats: 0,
     vtxoCount: 0
   }
-  const arkLabelTotals = { labeled: 0, total: 0 }
-  for (const account of networkArkAccounts) {
+  const arkLabelTotals = { known: true, labeled: 0, total: 0 }
+  for (const [index, account] of networkArkAccounts.entries()) {
     const balance = arkBalances[account.id]
     const onchainBalance = arkOnchainBalances[account.id]
     const stats = arkStats[account.id]
@@ -224,19 +261,15 @@ export function useSignerDashboardData(): SignerDashboardData {
     arkTotals.pendingSats += pending
     arkTotals.vtxoCount += stats?.numberOfVtxos ?? 0
 
-    const cachedMovements = queryClient.getQueryData<ArkMovement[]>([
-      'ark',
-      'movements',
-      account.id
-    ])
-    if (cachedMovements && cachedMovements.length > 0) {
-      const { labeled, total } = countArkTransactionLabels(
-        cachedMovements,
-        getArkLabelsByAccount(account.id)
-      )
-      arkLabelTotals.labeled += labeled
-      arkLabelTotals.total += total
+    const movements = arkMovementQueries[index]?.data
+    const labels = arkLabelQueries[index]?.data
+    if (!movements || !labels) {
+      arkLabelTotals.known = false
+      continue
     }
+    const { labeled, total } = countArkTransactionLabels(movements, labels)
+    arkLabelTotals.labeled += labeled
+    arkLabelTotals.total += total
   }
 
   const ecashTotals = {
@@ -272,24 +305,14 @@ export function useSignerDashboardData(): SignerDashboardData {
 
   const lightningActive = lightningConfig !== null
   const lightningChannels = lightningStatus.channels ?? []
-  const closedLndState = queryClient.getQueryState<CachedLndDashboard>([
-    'lnd',
-    'node-dashboard',
-    false
-  ])
-  const openLndState = queryClient.getQueryState<CachedLndDashboard>([
-    'lnd',
-    'node-dashboard',
-    true
-  ])
-  const closedUpdatedAt = closedLndState?.data
-    ? closedLndState.dataUpdatedAt
+  const closedUpdatedAt = closedLndQuery.data
+    ? closedLndQuery.dataUpdatedAt
     : -1
-  const openUpdatedAt = openLndState?.data ? openLndState.dataUpdatedAt : -1
+  const openUpdatedAt = openLndQuery.data ? openLndQuery.dataUpdatedAt : -1
   const cachedLnd =
     openUpdatedAt > closedUpdatedAt
-      ? openLndState?.data
-      : (closedLndState?.data ?? openLndState?.data)
+      ? openLndQuery.data
+      : (closedLndQuery.data ?? openLndQuery.data)
   const {
     balanceSats: lightningBalanceSats,
     localSats: channelLocalSats,
@@ -340,7 +363,7 @@ export function useSignerDashboardData(): SignerDashboardData {
       unlabeled: btcLabelTotals.total - btcLabelTotals.labeled
     })
   }
-  if (activeLayerFlags.ark) {
+  if (activeLayerFlags.ark && arkLabelTotals.known) {
     txLabels.push({
       labeled: arkLabelTotals.labeled,
       protocol: 'ark',
@@ -356,9 +379,8 @@ export function useSignerDashboardData(): SignerDashboardData {
       unlabeled: ecashLabelTotals.total - ecashLabelTotals.labeled
     })
   }
-  if (activeLayerFlags.lightning) {
-    const lndTxs = cachedLnd?.transactions ?? []
-    const rawInvoices = cachedLnd?.rawInvoices ?? {}
+  if (activeLayerFlags.lightning && cachedLnd) {
+    const { rawInvoices, transactions: lndTxs } = cachedLnd
     const lndLabeled = lndTxs.filter((tx) => {
       if (tx.type === 'lightning_receive') {
         const raw = rawInvoices[tx.id]
