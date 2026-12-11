@@ -60,6 +60,33 @@ describe('parseChatMessageImages', () => {
     expect(parsed.text).toContain('https://example.com/docs')
   })
 
+  it('rejects serialized encrypted chat images with non-image mime or non-https fallbacks', () => {
+    const key = randomBytes(32).toString('hex')
+    const nonce = randomBytes(12).toString('hex')
+    const badMime = `ss-nip17-file:${JSON.stringify({
+      algorithm: 'aes-gcm',
+      fallbacks: [],
+      key,
+      mime: 'text/html',
+      nonce,
+      url: 'https://nostr.download/blob'
+    })}`
+    expect(parseEncryptedChatImageContent(badMime)).toBeNull()
+
+    const jsUrl = ['javascript', 'alert(1)'].join(':')
+    const mixedFallbacks = `ss-nip17-file:${JSON.stringify({
+      algorithm: 'aes-gcm',
+      fallbacks: [jsUrl, 'https://cdn.example/blob'],
+      key,
+      mime: 'image/png',
+      nonce,
+      url: 'https://nostr.download/blob'
+    })}`
+    expect(
+      parseEncryptedChatImageContent(mixedFallbacks)?.fallbacks
+    ).toStrictEqual(['https://cdn.example/blob'])
+  })
+
   it('parses serialized NIP-17 kind 15 encrypted images', () => {
     const key = randomBytes(32).toString('hex')
     const nonce = randomBytes(12).toString('hex')

@@ -1,3 +1,5 @@
+import { isSafeHttpUrl } from '@/utils/markdown'
+
 export type ImageExifData = {
   artist?: string
   copyright?: string
@@ -270,6 +272,9 @@ function num(v: unknown): number | undefined {
 export async function parseImageExif(
   uri: string
 ): Promise<ImageExifData | null> {
+  if (!isSafeHttpUrl(uri)) {
+    return null
+  }
   try {
     const res = await fetch(uri, {
       headers: { Range: `bytes=0-${EXIF_FETCH_RANGE_BYTES - 1}` }

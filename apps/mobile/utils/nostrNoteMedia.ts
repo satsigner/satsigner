@@ -1,3 +1,5 @@
+import { isSafeHttpUrl } from '@/utils/markdown'
+
 const IMAGE_FILE_EXT_RE = /\.(?:jpg|jpeg|png|gif|webp|avif|bmp)(?:\?[^\s]*)?$/i
 export const VIDEO_FILE_EXT_RE = /\.(?:mp4|webm|mov|m3u8)(?:\?[^\s]*)?$/i
 const IMAGE_HOST_HINT_RE = /nostr\.build|blossom|\/nip95|\/image\//i
@@ -32,12 +34,14 @@ export function parseImetaByUrl(tags: string[][]): Map<string, NostrImetaInfo> {
   return new Map(
     tags.flatMap((tag) => {
       const url = tag[0] === 'imeta' ? imetaField(tag, 'url') : undefined
-      if (!url) {
+      if (!url || !isSafeHttpUrl(url)) {
         return []
       }
+      const rawImage = imetaField(tag, 'image')
+      const image = rawImage && isSafeHttpUrl(rawImage) ? rawImage : undefined
       const info: NostrImetaInfo = {
         aspectRatio: aspectRatioFromDim(imetaField(tag, 'dim')),
-        image: imetaField(tag, 'image'),
+        image,
         mime: imetaField(tag, 'm')?.toLowerCase()
       }
       return [[url, info]]
@@ -52,7 +56,7 @@ export function parseImetaByUrl(tags: string[][]): Map<string, NostrImetaInfo> {
  */
 export function isPlausibleImageHttpUrl(url: string, mime?: string): boolean {
   const u = url.trim()
-  if (!/^https?:\/\//i.test(u)) {
+  if (!isSafeHttpUrl(u)) {
     return false
   }
   if (mime) {

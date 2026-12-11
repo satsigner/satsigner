@@ -12,6 +12,7 @@ import { t } from '@/locales'
 import type { NostrKind0Profile } from '@/types/models/Nostr'
 import { base85Decode, base85Encode } from '@/utils/base58'
 import { sha256 } from '@/utils/crypto'
+import { isSafeHttpUrl } from '@/utils/markdown'
 import { isRecord } from '@/utils/object'
 import { parseDescriptor } from '@/utils/parse'
 import type { TransactionData } from '@/utils/psbt'
@@ -386,6 +387,14 @@ function applyKind0Field(
   }
 }
 
+function optionalSafeHttpUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string') {
+    return undefined
+  }
+  const trimmed = value.trim()
+  return isSafeHttpUrl(trimmed) ? trimmed : undefined
+}
+
 /** Parses kind 0 content JSON into a profile; null when nothing usable. */
 export function getProfileFromKind0Content(
   contentJson: string
@@ -395,8 +404,8 @@ export function getProfileFromKind0Content(
     optionalString(content.name) ??
     optionalString(content.display_name) ??
     optionalString(content.username)
-  const picture = optionalString(content.picture)
-  const banner = optionalString(content.banner)
+  const picture = optionalSafeHttpUrl(content.picture)
+  const banner = optionalSafeHttpUrl(content.banner)
   const nip05 = optionalString(content.nip05)
   const lud16 = optionalString(content.lud16)
   if (!displayName && !picture && !banner && !nip05 && !lud16) {
