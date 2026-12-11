@@ -93,17 +93,18 @@ describe('blockchain store - setSelectedNetwork', () => {
 })
 
 describe('blockchain store - removeCustomServer', () => {
+  const customServer: Server = {
+    backend: 'electrum',
+    name: 'QA del',
+    network: 'signet',
+    url: 'tcp://mempool.space:60603'
+  }
+
   beforeEach(() => {
     useBlockchainStore.setState(useBlockchainStore.getInitialState(), true)
   })
 
   it('removes an inactive custom server and returns true', () => {
-    const customServer: Server = {
-      backend: 'electrum',
-      name: 'QA del',
-      network: 'signet',
-      url: 'tcp://mempool.space:60603'
-    }
     const store = useBlockchainStore.getState()
     store.addCustomServer(customServer)
 
@@ -116,12 +117,6 @@ describe('blockchain store - removeCustomServer', () => {
   })
 
   it('refuses to remove the active custom server for its network', () => {
-    const customServer: Server = {
-      backend: 'electrum',
-      name: 'QA del',
-      network: 'signet',
-      url: 'tcp://mempool.space:60603'
-    }
     const store = useBlockchainStore.getState()
     store.addCustomServer(customServer)
     store.updateServer('signet', customServer)
