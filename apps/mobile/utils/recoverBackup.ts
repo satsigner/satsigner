@@ -53,6 +53,7 @@ import {
   restoreArkStoreFromBackup
 } from '@/utils/arkBackup'
 import type { ArkBackupSection } from '@/utils/arkBackup'
+import { isStringArray } from '@/utils/array'
 import { parseLabelRecord } from '@/utils/bip329'
 import {
   BLOCKCHAIN_BACKUP_NETWORKS,
@@ -310,13 +311,7 @@ function isNostrIdentitiesBackup(value: unknown): boolean {
   ) {
     return false
   }
-  if (
-    !Array.isArray(value.relays) ||
-    !value.relays.every((relay) => typeof relay === 'string')
-  ) {
-    return false
-  }
-  return true
+  return isStringArray(value.relays)
 }
 
 function isEcashBackup(value: unknown): boolean {
