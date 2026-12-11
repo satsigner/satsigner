@@ -209,16 +209,12 @@ function usePinAuth({
     const { duressPinEnabled } = useAuthStore.getState()
     const result = await verifyPin(inputPin, duressPinEnabled, async () => {
       useAuthStore.getState().resetPinTries()
-      setEnteredPin(null)
       setTries(0)
       await onSuccess()
     })
 
     if (result === 'duress') {
-      setEnteredPin(null)
       setTries(0)
-      verifyingRef.current = false
-      setVerifying(false)
       await unlockAfterDuress()
       return
     }
@@ -236,11 +232,10 @@ function usePinAuth({
       return
     }
 
+    // Keep verifying true on success so the PIN pad never flashes back empty
+    // while navigation or modal dismissal finishes.
     useAuthStore.getState().resetPinTries()
-    setEnteredPin(null)
     setTries(0)
-    verifyingRef.current = false
-    setVerifying(false)
   }
 
   return {

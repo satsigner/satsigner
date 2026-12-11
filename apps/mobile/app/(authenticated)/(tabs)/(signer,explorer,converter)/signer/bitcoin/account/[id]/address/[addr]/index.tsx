@@ -369,12 +369,14 @@ function AddressDetails() {
         visible={showKeyPinEntry}
         onClose={() => setShowKeyPinEntry(false)}
       >
-        <SSPinAuth
-          title={t('account.enter.pin')}
-          onSuccess={handleRevealKeys}
-          onTriesOver={handleKeyPinTriesOver}
-          maxTries={3}
-        />
+        {showKeyPinEntry && (
+          <SSPinAuth
+            title={t('account.enter.pin')}
+            onSuccess={handleRevealKeys}
+            onTriesOver={handleKeyPinTriesOver}
+            maxTries={3}
+          />
+        )}
       </SSModal>
     </>
   )

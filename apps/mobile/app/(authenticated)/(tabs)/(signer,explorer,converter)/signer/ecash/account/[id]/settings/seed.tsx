@@ -109,12 +109,14 @@ export default function EcashSeedPage() {
         fullOpacity
         onClose={() => setShowPinEntry(false)}
       >
-        <SSPinAuth
-          title={t('account.enter.pin')}
-          onSuccess={handleSuccessPin}
-          onTriesOver={handlePinTriesOver}
-          maxTries={3}
-        />
+        {showPinEntry && (
+          <SSPinAuth
+            title={t('account.enter.pin')}
+            onSuccess={handleSuccessPin}
+            onTriesOver={handlePinTriesOver}
+            maxTries={3}
+          />
+        )}
       </SSModal>
     </SSMainLayout>
   )

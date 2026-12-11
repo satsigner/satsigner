@@ -538,12 +538,14 @@ export default function Developer() {
         fullOpacity
         onClose={() => setSheet(backupReturnTo)}
       >
-        <SSPinAuth
-          title={t('account.enter.pin')}
-          onSuccess={handleBackupPinSuccess}
-          onTriesOver={() => setSheet(backupReturnTo)}
-          maxTries={BACKUP_PIN_MAX_TRIES}
-        />
+        {sheet.kind === 'backupPin' && (
+          <SSPinAuth
+            title={t('account.enter.pin')}
+            onSuccess={handleBackupPinSuccess}
+            onTriesOver={() => setSheet(backupReturnTo)}
+            maxTries={BACKUP_PIN_MAX_TRIES}
+          />
+        )}
       </SSModal>
       <SSModal
         visible={sheet.kind === 'backupPreview'}
