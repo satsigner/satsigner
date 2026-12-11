@@ -5,6 +5,7 @@ import {
   COMPRESSED_PUBKEY_PREFIX_BYTES,
   PRIVATE_KEY_BYTE_LENGTH
 } from '@/constants/btc'
+import { t } from '@/locales'
 import type { Account, Secret } from '@/types/models/Account'
 import type { ScriptVersionType } from '@/types/models/Script'
 import type {
@@ -134,6 +135,21 @@ export function decodeWif(wif: string, network: Network): WifDecodeResult {
     ok: true,
     privateKeyHex: detected.privateKeyHex
   }
+}
+
+// A BIP38 key is not a WIF yet: it gets no error until it is unlocked.
+export function wifInputError(
+  text: string,
+  decoded: WifDecodeResult,
+  encrypted: boolean
+) {
+  if (!text.trim() || decoded.ok || encrypted) {
+    return
+  }
+  if (decoded.reason === 'network') {
+    return t('account.import.wif.networkMismatch')
+  }
+  return t('account.import.wif.invalid')
 }
 
 export function isPrivateKeyHex(value: string) {

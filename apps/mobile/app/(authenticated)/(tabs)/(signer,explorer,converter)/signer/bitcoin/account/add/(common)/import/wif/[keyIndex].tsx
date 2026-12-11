@@ -21,7 +21,7 @@ import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
 import type { ScriptVersionType } from '@/types/models/Script'
-import type { WifDecodeResult, WifScriptLimitReason } from '@/types/models/Wif'
+import type { WifScriptLimitReason } from '@/types/models/Wif'
 import type { ImportWifSearchParams } from '@/types/navigation/searchParams'
 import { getNextDisplayIndex } from '@/utils/account'
 import { decryptBip38, isBip38 } from '@/utils/bip38'
@@ -31,22 +31,9 @@ import {
   encodeWif,
   scriptVersionForWifImport,
   wifImportSecret,
+  wifInputError,
   wifScriptLimits
 } from '@/utils/wif'
-
-function wifFieldError(
-  text: string,
-  result: WifDecodeResult,
-  isEncrypted: boolean
-) {
-  if (!text.trim() || result.ok || isEncrypted) {
-    return
-  }
-  if (result.reason === 'network') {
-    return t('account.import.wif.networkMismatch')
-  }
-  return t('account.import.wif.invalid')
-}
 
 function wifScriptReason(reason: WifScriptLimitReason) {
   if (reason === 'uncompressed') {
@@ -249,7 +236,7 @@ export default function ImportWif() {
     router.back()
   }
 
-  const wifError = wifFieldError(wif, decoded, isEncrypted)
+  const wifError = wifInputError(wif, decoded, isEncrypted)
   const canImport =
     decoded.ok &&
     (!needsAccountName || (localAccountName !== '' && isValidName === 'valid'))

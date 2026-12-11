@@ -26,28 +26,13 @@ import { discoverSweepUtxos, executeWifSweep } from '@/services/wifSweep'
 import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
-import type { WifDecodeResult } from '@/types/models/Wif'
 import type { SweepUtxo } from '@/types/models/WifSweep'
 import { getArkSweepDestinations } from '@/utils/arkOnchainSweep'
 import { decryptBip38, isBip38 } from '@/utils/bip38'
 import type { DetectedContent } from '@/utils/contentDetector'
 import { formatNumber } from '@/utils/format'
-import { decodeWif, encodeWif } from '@/utils/wif'
+import { decodeWif, encodeWif, wifInputError } from '@/utils/wif'
 import { computeSweepEstimate } from '@/utils/wifSweep'
-
-function wifInputError(
-  text: string,
-  decoded: WifDecodeResult,
-  encrypted: boolean
-) {
-  if (!text.trim() || decoded.ok || encrypted) {
-    return
-  }
-  if (decoded.reason === 'network') {
-    return t('account.import.wif.networkMismatch')
-  }
-  return t('account.import.wif.invalid')
-}
 
 export default function SweepPrivateKey() {
   const router = useRouter()
