@@ -612,7 +612,7 @@ async function replaceAccounts(
 }
 
 async function applyStoreRestore(data: BackupData): Promise<void> {
-  useTransactionBuilderStore.getState()?.clearAllData?.()
+  useTransactionBuilderStore.getState().clearAllData()
   useNostrStore.getState().clearAllNostrState()
   useEcashStore.getState().clearAllData()
   if (data.nostr) {
