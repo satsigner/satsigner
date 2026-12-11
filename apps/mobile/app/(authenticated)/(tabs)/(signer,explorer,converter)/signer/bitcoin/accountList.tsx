@@ -52,7 +52,7 @@ import { usePriceStore } from '@/store/price'
 import { useWalletsStore } from '@/store/wallets'
 import { Colors } from '@/styles'
 import type { Account } from '@/types/models/Account'
-import type { Network } from '@/types/settings/blockchain'
+import { NetworkSchema } from '@/types/settings/blockchain'
 import { getAccountTotalBalance, isAutoSyncDue } from '@/utils/account'
 import { isAccountSyncing } from '@/utils/accountSyncRuns'
 import {
@@ -70,6 +70,8 @@ import type { SampleWallet } from '@/utils/sampleWallet'
 import { buildSampleWalletLabels } from '@/utils/sampleWalletLabels'
 import { createSyncFailureBatch } from '@/utils/syncFailureToasts'
 import { time } from '@/utils/time'
+
+const NETWORK_TABS = NetworkSchema.options
 
 function accountShowsFingerprint(account: Account) {
   return account.keys[0]?.creationType !== 'importAddress'
@@ -165,12 +167,6 @@ export default function AccountList() {
   const { accountBuilderFinish } = useAccountBuilderFinish()
 
   const [loadingWallet, setLoadingWallet] = useState<SampleWallet>()
-
-  const tabs: { key: Network }[] = [
-    { key: 'bitcoin' },
-    { key: 'testnet' },
-    { key: 'signet' }
-  ]
 
   const filteredAccounts = accounts.filter((acc) => acc.network === network)
   const fingerprints = useAccountsFingerprints(filteredAccounts)
@@ -546,11 +542,11 @@ export default function AccountList() {
         paddingVertical: 0
       }}
     >
-      {tabs.map((tab) => (
+      {NETWORK_TABS.map((tabNetwork) => (
         <SSActionButton
-          key={tab.key}
+          key={tabNetwork}
           style={{ height: 48, width: '30%' }}
-          onPress={() => setSelectedNetwork(tab.key)}
+          onPress={() => setSelectedNetwork(tabNetwork)}
         >
           <SSVStack gap="none">
             <SSText
@@ -558,9 +554,9 @@ export default function AccountList() {
               uppercase
               style={{ letterSpacing: 3, lineHeight: 20 }}
             >
-              {tab.key}
+              {tabNetwork}
             </SSText>
-            {tab.key === network && (
+            {tabNetwork === network && (
               <View
                 style={{
                   alignSelf: 'center',
