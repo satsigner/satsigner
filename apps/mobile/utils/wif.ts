@@ -12,6 +12,8 @@ const WIF_VERSION_MAINNET = 0x80
 const WIF_VERSION_TESTNET = 0xef
 const WIF_COMPRESSED_FLAG = 0x01
 const COMPRESSED_PUBLIC_KEY_PREFIX_LENGTH = 1
+const COMPRESSED_PUBLIC_KEY_PREFIX_HEX_LENGTH =
+  COMPRESSED_PUBLIC_KEY_PREFIX_LENGTH * 2
 const HEX_PATTERN = /^[0-9a-f]+$/i
 
 const COMPRESSED_WIF_SCRIPT_VERSIONS = ['P2PKH', 'P2WPKH', 'P2TR'] as const
@@ -153,7 +155,7 @@ export function isPrivateKeyHex(value: string) {
 }
 
 function publicKeyHex(privateKeyHex: string, compressed: boolean) {
-  if (privateKeyHex.length !== PRIVATE_KEY_HEX_LENGTH) {
+  if (!isPrivateKeyHex(privateKeyHex)) {
     return
   }
   const privateKey = Buffer.from(privateKeyHex, 'hex')
@@ -178,7 +180,7 @@ export function publicDescriptorFromPrivateKey(
   }
 
   if (scriptVersion === 'P2TR') {
-    const xOnly = publicKey.slice(COMPRESSED_PUBLIC_KEY_PREFIX_LENGTH)
+    const xOnly = publicKey.slice(COMPRESSED_PUBLIC_KEY_PREFIX_HEX_LENGTH)
     return addDescriptorChecksum(`tr(${xOnly})`)
   }
 
@@ -273,10 +275,10 @@ export function encodeWif(
   network: Network,
   compressed: boolean
 ) {
-  const privateKey = Buffer.from(privateKeyHex, 'hex')
-  if (privateKey.length !== PRIVATE_KEY_BYTE_LENGTH) {
+  if (!isPrivateKeyHex(privateKeyHex)) {
     return
   }
+  const privateKey = Buffer.from(privateKeyHex, 'hex')
   const payload = compressed
     ? Buffer.concat([
         Buffer.from([wifVersion(network)]),

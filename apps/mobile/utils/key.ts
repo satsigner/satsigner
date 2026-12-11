@@ -17,6 +17,14 @@ import {
 } from '@/utils/bip39'
 import { appNetworkToBdkNetwork } from '@/utils/bitcoin'
 
+/**
+ * True when the secret keeps its seed on this device, readable or locked
+ * under an account password.
+ */
+export function secretHoldsSeed(secret: Secret): boolean {
+  return !!secret.mnemonic || !!secret.locked
+}
+
 export function isSeedDropped(
   keyDetails: Key | null,
   decryptedKey?: Key
@@ -25,10 +33,10 @@ export function isSeedDropped(
     return false
   }
   if (decryptedKey && typeof decryptedKey.secret === 'object') {
-    return !decryptedKey.secret.mnemonic
+    return !secretHoldsSeed(decryptedKey.secret)
   }
   if (typeof keyDetails.secret === 'object') {
-    return !keyDetails.secret.mnemonic
+    return !secretHoldsSeed(keyDetails.secret)
   }
   return false
 }

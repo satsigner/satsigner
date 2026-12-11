@@ -7,6 +7,7 @@ type AppLifecycleInput = {
   previous: string | null | undefined
   requiresAuth: boolean
   secondsAway: number
+  wasBackgrounded?: boolean
 }
 
 /**
@@ -32,17 +33,21 @@ function nextAppLifecycleStep({
   next,
   previous,
   requiresAuth,
-  secondsAway
+  secondsAway,
+  wasBackgrounded = previous === 'background'
 }: AppLifecycleInput): AppLifecycleStep {
   if (next === 'background') {
     return requiresAuth
       ? { ...NO_CHANGE, overlay: 'show', recordBackground: true }
       : NO_CHANGE
   }
+  if (next === 'inactive') {
+    return requiresAuth ? { ...NO_CHANGE, overlay: 'show' } : NO_CHANGE
+  }
   if (next !== 'active') {
     return NO_CHANGE
   }
-  if (previous === 'background' && requiresAuth) {
+  if (wasBackgrounded && requiresAuth) {
     return {
       ...NO_CHANGE,
       clearExpiredPayjoin: true,

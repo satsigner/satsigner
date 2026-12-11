@@ -1,0 +1,9 @@
+{
+  "android": {
+    "modules": ["expo.modules.ssprivacycurtain.SsPrivacyCurtainModule"]
+  },
+  "apple": {
+    "modules": ["SsPrivacyCurtainModule"]
+  },
+  "platforms": ["android", "apple"]
+}

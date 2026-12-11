@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
+import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
 import SSAddressDisplay from '@/components/SSAddressDisplay'
 import SSBubbleChart from '@/components/SSBubbleChart'
 import SSButton from '@/components/SSButton'
@@ -16,6 +17,7 @@ import SSPinAuth from '@/components/SSPinAuth'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
 import SSTransactionCard from '@/components/SSTransactionCard'
+import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
@@ -27,13 +29,13 @@ import type { Address, AddressKeyPair } from '@/types/models/Address'
 import type { Utxo } from '@/types/models/Utxo'
 import type { AddrSearchParams } from '@/types/navigation/searchParams'
 import { getAccountFingerprint } from '@/utils/account'
+import { resolveKeySecret } from '@/utils/accountSigning'
 import { getAutomaticTagsByTxid } from '@/utils/automaticTags'
 import {
   bitcoinjsNetwork,
   getAddressDerivationPath,
   privateKeyHexToWif
 } from '@/utils/bitcoin'
-import { decryptAccountKeySecret } from '@/utils/decryption'
 import { formatNumber } from '@/utils/format'
 import { getAddressKeyPair } from '@/utils/key'
 import { getUtxoOutpoint } from '@/utils/utxo'
@@ -53,6 +55,7 @@ function getAddressScriptAsm(address: Address) {
 
 function AddressDetails() {
   const display = useDisplayPreferences()
+  const passwordPrompt = useAccountPasswordPrompt()
   const { id: accountId, addr } = useLocalSearchParams<AddrSearchParams>()
 
   const [account, address] = useAccountsStore(
@@ -105,7 +108,16 @@ function AddressDetails() {
       return
     }
     try {
-      const secret = await decryptAccountKeySecret(account.id, key.index)
+      setShowKeyPinEntry(false)
+      const secret = await resolveKeySecret({
+        account,
+        keyIndex: key.index,
+        reason: t('accountPassword.reason.export'),
+        requestSecrets: passwordPrompt.requestAccountSecrets
+      })
+      if (!secret) {
+        return
+      }
       const addressWithDerivationPath: Address = { ...address, derivationPath }
       const pair = getAddressKeyPair(
         secret,
@@ -369,13 +381,23 @@ function AddressDetails() {
         visible={showKeyPinEntry}
         onClose={() => setShowKeyPinEntry(false)}
       >
-        <SSPinAuth
-          title={t('account.enter.pin')}
-          onSuccess={handleRevealKeys}
-          onTriesOver={handleKeyPinTriesOver}
-          maxTries={3}
-        />
+        {showKeyPinEntry && (
+          <SSPinAuth
+            title={t('account.enter.pin')}
+            onSuccess={handleRevealKeys}
+            onTriesOver={handleKeyPinTriesOver}
+            maxTries={3}
+          />
+        )}
       </SSModal>
+      <SSAccountPasswordPrompt
+        error={passwordPrompt.prompt.error}
+        onCancel={passwordPrompt.cancel}
+        onSubmit={passwordPrompt.submit}
+        reason={passwordPrompt.prompt.reason}
+        submitting={passwordPrompt.prompt.submitting}
+        visible={passwordPrompt.prompt.visible}
+      />
     </>
   )
 }

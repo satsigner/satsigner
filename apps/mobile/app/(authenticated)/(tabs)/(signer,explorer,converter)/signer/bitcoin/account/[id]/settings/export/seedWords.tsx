@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
 
+import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
 import SSButton from '@/components/SSButton'
 import SSClipboardCopy from '@/components/SSClipboardCopy'
 import SSModal from '@/components/SSModal'
@@ -10,6 +11,7 @@ import SSPinAuth from '@/components/SSPinAuth'
 import SSScreenCaptureGuard from '@/components/SSScreenCaptureGuard'
 import SSSeedQR from '@/components/SSSeedQR'
 import SSText from '@/components/SSText'
+import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSSeedLayout from '@/layouts/SSSeedLayout'
@@ -17,20 +19,15 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import { Colors } from '@/styles'
-import type { Account, Key } from '@/types/models/Account'
+import type { Account, Key, UnlockedSecret } from '@/types/models/Account'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
-import { decryptKeySecret } from '@/utils/decryption'
+import { resolveKeySecret } from '@/utils/accountSigning'
+import {
+  parseKeyIndex,
+  splitMnemonicWords,
+  toSeedLayoutCount
+} from '@/utils/seed'
 import { wifFromStoredSecret } from '@/utils/wif'
-
-async function decryptKeyMnemonic(key: Key) {
-  const secret = await decryptKeySecret(key)
-  return secret.mnemonic || ''
-}
-
-async function decryptKeyWif(key: Key, network: Account['network']) {
-  const secret = await decryptKeySecret(key)
-  return wifFromStoredSecret(secret, network) || ''
-}
 
 // The PIN is asked once per visit: account updates (sync progress, labels)
 // must not lock the secret again while it is shown.
@@ -40,44 +37,83 @@ type SecretReveal =
   | { status: 'revealed'; mnemonic: string; wif: string }
   | { status: 'empty' }
 
-async function revealSecret(
+function toReveal(
   key: Key,
+  secret: UnlockedSecret,
   network: Account['network']
-): Promise<SecretReveal> {
+): SecretReveal {
   if (key.creationType === 'importWif') {
-    const wif = await decryptKeyWif(key, network)
+    const wif = wifFromStoredSecret(secret, network) || ''
     return wif ? { mnemonic: '', status: 'revealed', wif } : { status: 'empty' }
   }
-  const mnemonic = await decryptKeyMnemonic(key)
+  const mnemonic = secret.mnemonic || ''
   return mnemonic
     ? { mnemonic, status: 'revealed', wif: '' }
     : { status: 'empty' }
 }
 
+const MNEMONIC_COLUMNS = 3
+
 export default function SeedWordsPage() {
   const { id: accountId, keyIndex } = useLocalSearchParams<
-    AccountSearchParams & { keyIndex: string }
+    AccountSearchParams & { keyIndex?: string | string[] }
   >()
 
   const account = useAccountsStore((state) =>
     state.accounts.find((_account) => _account.id === accountId)
   )
 
+  const keyIndexNum = parseKeyIndex(keyIndex)
+  const key = keyIndexNum !== null ? account?.keys[keyIndexNum] : undefined
+
+  if (!account || !key || keyIndexNum === null) {
+    return <Redirect href="/" />
+  }
+
+  return (
+    <SeedWordsContent
+      key={`${account.id}:${keyIndexNum}`}
+      account={account}
+      keyData={key}
+      keyIndexNum={keyIndexNum}
+    />
+  )
+}
+
+type SeedWordsContentProps = {
+  account: Account
+  keyData: Key
+  keyIndexNum: number
+}
+
+function SeedWordsContent({
+  account,
+  keyData: key,
+  keyIndexNum
+}: SeedWordsContentProps) {
   const [reveal, setReveal] = useState<SecretReveal>({ status: 'locked' })
+  const passwordPrompt = useAccountPasswordPrompt()
   const [seedQRModalVisible, setSeedQRModalVisible] = useState(false)
   const mnemonic = reveal.status === 'revealed' ? reveal.mnemonic : ''
   const wif = reveal.status === 'revealed' ? reveal.wif : ''
   const noMnemonicAvailable = reveal.status === 'empty'
+  const words = splitMnemonicWords(mnemonic)
+  const normalizedMnemonic = words.join(' ')
 
-  const keyIndexNum = Number.parseInt(keyIndex || '0', 10)
-  const key = account?.keys[keyIndexNum]
-
+  // After the PIN, a protected account also asks for its password.
   async function handleSuccessPin() {
-    if (!account || !key) {
-      return
-    }
+    setReveal({ status: 'dismissed' })
     try {
-      setReveal(await revealSecret(key, account.network))
+      const secret = await resolveKeySecret({
+        account,
+        keyIndex: keyIndexNum,
+        reason: t('accountPassword.reason.export'),
+        requestSecrets: passwordPrompt.requestAccountSecrets
+      })
+      if (!secret) {
+        return
+      }
+      setReveal(toReveal(key, secret, account.network))
     } catch (error) {
       const reason = error instanceof Error ? error.message : 'unknown reason'
       toast.error(`${t('account.seed.unableToDecrypt')}: ${reason}`)
@@ -92,10 +128,6 @@ export default function SeedWordsPage() {
 
   function handlePinTriesOver() {
     router.back()
-  }
-
-  if (!account || !key) {
-    return <Redirect href="/" />
   }
 
   return (
@@ -137,7 +169,7 @@ export default function SeedWordsPage() {
               <SSText center color="muted">
                 {t('account.seed.keepItSecret')}
               </SSText>
-              <SSText center type="mono" selectable>
+              <SSText center type="mono">
                 {wif}
               </SSText>
               <SSClipboardCopy text={wif}>
@@ -151,8 +183,10 @@ export default function SeedWordsPage() {
                   {key.name || `Key ${keyIndexNum + 1}`}
                 </SSText>
                 <SSText center uppercase>
-                  {key.mnemonicWordCount} {t('account.mnemonic.title')} (
-                  {key.mnemonicWordList?.replaceAll('_', ' ')})
+                  {words.length} {t('account.mnemonic.title')}
+                  {key.mnemonicWordList
+                    ? ` (${key.mnemonicWordList.replaceAll('_', ' ')})`
+                    : ''}
                 </SSText>
                 <SSHStack style={{ justifyContent: 'center' }}>
                   <SSText uppercase color="muted">
@@ -162,58 +196,61 @@ export default function SeedWordsPage() {
               </SSVStack>
 
               <View style={styles.mnemonicWordsContainer}>
-                <SSSeedLayout count={key.mnemonicWordCount || 24}>
+                <SSSeedLayout count={toSeedLayoutCount(words.length)}>
                   <View style={styles.mnemonicGrid}>
-                    {Array.from({ length: 3 }).map((_, colIndex) => {
-                      const totalWords = key.mnemonicWordCount || 24
-                      const wordsPerColumn = Math.ceil(totalWords / 3)
-                      const isLastColumn = colIndex === 2
-                      const wordsInThisColumn = isLastColumn
-                        ? totalWords - wordsPerColumn * 2 // Handle remainder in last column
-                        : wordsPerColumn
+                    {Array.from({ length: MNEMONIC_COLUMNS }).map(
+                      (_, colIndex) => {
+                        const totalWords = words.length
+                        const wordsPerColumn = Math.ceil(
+                          totalWords / MNEMONIC_COLUMNS
+                        )
+                        const isLastColumn = colIndex === MNEMONIC_COLUMNS - 1
+                        const wordsInThisColumn = isLastColumn
+                          ? totalWords - wordsPerColumn * (MNEMONIC_COLUMNS - 1)
+                          : wordsPerColumn
 
-                      return (
-                        <View key={colIndex} style={styles.mnemonicColumn}>
-                          {Array.from({ length: wordsPerColumn }).map(
-                            (_, rowIndex) => {
-                              const wordIndex =
-                                colIndex * wordsPerColumn + rowIndex
-                              const words = mnemonic.split(' ')
-                              const word =
-                                wordIndex < words.length &&
-                                rowIndex < wordsInThisColumn
-                                  ? words[wordIndex]
-                                  : null
+                        return (
+                          <View key={colIndex} style={styles.mnemonicColumn}>
+                            {Array.from({ length: wordsPerColumn }).map(
+                              (_, rowIndex) => {
+                                const wordIndex =
+                                  colIndex * wordsPerColumn + rowIndex
+                                const word =
+                                  wordIndex < words.length &&
+                                  rowIndex < wordsInThisColumn
+                                    ? words[wordIndex]
+                                    : null
 
-                              return word ? (
-                                <View
-                                  key={rowIndex}
-                                  style={styles.mnemonicWordContainer}
-                                >
-                                  <SSHStack
-                                    style={styles.mnemonicWordInnerContainer}
-                                    gap="sm"
+                                return word ? (
+                                  <View
+                                    key={rowIndex}
+                                    style={styles.mnemonicWordContainer}
                                   >
-                                    <SSText
-                                      size="sm"
-                                      color="muted"
-                                      style={styles.wordIndex}
+                                    <SSHStack
+                                      style={styles.mnemonicWordInnerContainer}
+                                      gap="sm"
                                     >
-                                      {(wordIndex + 1)
-                                        .toString()
-                                        .padStart(2, '0')}
-                                    </SSText>
-                                    <SSText size="md" style={styles.wordText}>
-                                      {word}
-                                    </SSText>
-                                  </SSHStack>
-                                </View>
-                              ) : null
-                            }
-                          )}
-                        </View>
-                      )
-                    })}
+                                      <SSText
+                                        size="sm"
+                                        color="muted"
+                                        style={styles.wordIndex}
+                                      >
+                                        {(wordIndex + 1)
+                                          .toString()
+                                          .padStart(2, '0')}
+                                      </SSText>
+                                      <SSText size="md" style={styles.wordText}>
+                                        {word}
+                                      </SSText>
+                                    </SSHStack>
+                                  </View>
+                                ) : null
+                              }
+                            )}
+                          </View>
+                        )
+                      }
+                    )}
                   </View>
                 </SSSeedLayout>
               </View>
@@ -227,7 +264,7 @@ export default function SeedWordsPage() {
                     onPress={() => setSeedQRModalVisible(true)}
                   />
                   <SSClipboardCopy
-                    text={mnemonic.replaceAll(',', ' ')}
+                    text={normalizedMnemonic}
                     style={{ flex: 0.5 }}
                   >
                     <SSButton label={t('common.copy')} variant="outline" />
@@ -260,19 +297,29 @@ export default function SeedWordsPage() {
         fullOpacity
         onClose={() => setReveal({ status: 'dismissed' })}
       >
-        <SSPinAuth
-          title={t('account.enter.pin')}
-          onSuccess={handleSuccessPin}
-          onTriesOver={handlePinTriesOver}
-          maxTries={3}
-        />
+        {reveal.status === 'locked' && (
+          <SSPinAuth
+            title={t('account.enter.pin')}
+            onSuccess={handleSuccessPin}
+            onTriesOver={handlePinTriesOver}
+            maxTries={3}
+          />
+        )}
       </SSModal>
       <SSSeedQR
-        mnemonic={mnemonic}
-        mnemonicWordList={account.keys[0]?.mnemonicWordList}
+        mnemonic={normalizedMnemonic}
+        mnemonicWordList={key.mnemonicWordList}
         visible={seedQRModalVisible}
         title={key.name || `Key ${keyIndexNum + 1}`}
         onClose={() => setSeedQRModalVisible(false)}
+      />
+      <SSAccountPasswordPrompt
+        error={passwordPrompt.prompt.error}
+        onCancel={passwordPrompt.cancel}
+        onSubmit={passwordPrompt.submit}
+        reason={passwordPrompt.prompt.reason}
+        submitting={passwordPrompt.prompt.submitting}
+        visible={passwordPrompt.prompt.visible}
       />
     </SSMainLayout>
   )

@@ -1,6 +1,6 @@
 import { FlashList } from '@shopify/flash-list'
 import { LinearGradient } from 'expo-linear-gradient'
-import { Stack, useRouter } from 'expo-router'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { StyleSheet, View } from 'react-native'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -151,6 +151,7 @@ function EcashAccountCard({
 
 export default function EcashAccountListPage() {
   const router = useRouter()
+  const { action } = useLocalSearchParams<{ action?: string }>()
   const [accounts, allMints, allProofs, setActiveAccountId] = useEcashStore(
     useShallow((state) => [
       state.accounts,
@@ -175,6 +176,14 @@ export default function EcashAccountListPage() {
 
   function handleAccountPress(account: EcashAccount) {
     setActiveAccountId(account.id)
+    if (action === 'send') {
+      router.navigate(`/signer/ecash/account/${account.id}/send`)
+      return
+    }
+    if (action === 'receive') {
+      router.navigate(`/signer/ecash/account/${account.id}/receive`)
+      return
+    }
     router.navigate(`/signer/ecash/account/${account.id}`)
   }
 
