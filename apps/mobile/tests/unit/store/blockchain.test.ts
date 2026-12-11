@@ -133,4 +133,20 @@ describe('blockchain store - removeCustomServer', () => {
       customServer
     )
   })
+
+  it('removes a custom server that shares the active endpoint under another name', () => {
+    const store = useBlockchainStore.getState()
+    const { server: activeServer } = store.configs.signet
+    store.addCustomServer({ ...activeServer, name: 'My mempool' })
+
+    const removed = useBlockchainStore
+      .getState()
+      .removeCustomServer({ ...activeServer, name: 'My mempool' })
+
+    expect(removed).toBe(true)
+    expect(useBlockchainStore.getState().customServers).toStrictEqual([])
+    expect(useBlockchainStore.getState().configs.signet.server).toStrictEqual(
+      activeServer
+    )
+  })
 })
