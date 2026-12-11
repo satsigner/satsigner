@@ -593,7 +593,7 @@ export default function AccountList() {
               uppercase
               style={{ letterSpacing: 3, lineHeight: 20 }}
             >
-              {tabNetwork}
+              {t(`bitcoin.network.${tabNetwork}`)}
             </SSText>
             {tabNetwork === network && (
               <View
