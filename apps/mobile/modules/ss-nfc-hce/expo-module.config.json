@@ -1,0 +1,6 @@
+{
+  "android": {
+    "modules": ["expo.modules.ssnfchce.SsNfcHceModule"]
+  },
+  "platforms": ["android"]
+}
