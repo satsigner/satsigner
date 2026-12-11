@@ -1,6 +1,7 @@
 import type { Server } from '@/types/settings/blockchain'
 import {
   findListedServer,
+  isSameCustomServer,
   isSameServer,
   isSameServerEndpoint
 } from '@/utils/server'
@@ -40,6 +41,18 @@ describe('isSameServer', () => {
 
   it('tells apart the same endpoint saved under another name', () => {
     expect(isSameServer(HOME, { ...HOME, name: 'Renamed' })).toBe(false)
+  })
+})
+
+describe('isSameCustomServer', () => {
+  it('matches the same entry on the same network', () => {
+    expect(isSameCustomServer(PRESET, { ...PRESET })).toBe(true)
+  })
+
+  it('tells apart the same entry saved for another network', () => {
+    expect(isSameCustomServer(PRESET, { ...PRESET, network: 'signet' })).toBe(
+      false
+    )
   })
 })
 
