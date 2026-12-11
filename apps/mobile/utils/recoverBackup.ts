@@ -584,29 +584,11 @@ function rollbackStores(snap: StoreSnapshot): void {
 }
 
 function arkAccountIdsFromBackup(data: BackupData): string[] {
-  if (!Array.isArray(data.ark?.accounts)) {
-    return []
-  }
-  const ids: string[] = []
-  for (const account of data.ark.accounts) {
-    if (isRecord(account) && typeof account.id === 'string') {
-      ids.push(account.id)
-    }
-  }
-  return ids
+  return data.ark?.accounts?.map((account) => account.id) ?? []
 }
 
 function nostrIdentityNpubsFromBackup(data: BackupData): string[] {
-  if (!Array.isArray(data.nostrIdentities?.identities)) {
-    return []
-  }
-  const npubs: string[] = []
-  for (const identity of data.nostrIdentities.identities) {
-    if (isRecord(identity) && typeof identity.npub === 'string') {
-      npubs.push(identity.npub)
-    }
-  }
-  return npubs
+  return data.nostrIdentities?.identities.map((identity) => identity.npub) ?? []
 }
 
 async function replaceAccounts(
