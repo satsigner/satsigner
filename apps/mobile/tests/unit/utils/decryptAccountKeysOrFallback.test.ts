@@ -97,4 +97,16 @@ describe('decryptAccountKeysOrFallback', () => {
 
     expect(getKeySecret).toHaveBeenCalledWith('acc-1', 2)
   })
+
+  it('returns the original keys when PIN retrieval fails', async () => {
+    getPin.mockRejectedValue(new Error('PIN not found'))
+    const key0 = makeKey({ index: 0, secret: 'encrypted-0' })
+    const key1 = makeKey({ index: 1, secret: 'encrypted-1' })
+    const account = makeAccount({ keys: [key0, key1] })
+
+    const keys = await decryptAccountKeysOrFallback(account)
+
+    expect(keys).toStrictEqual([key0, key1])
+    expect(getKeySecret).not.toHaveBeenCalled()
+  })
 })

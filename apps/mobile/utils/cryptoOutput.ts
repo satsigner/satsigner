@@ -323,22 +323,40 @@ function isTestnetCoinInfo(value: CborValue | undefined) {
   return asNumber(mapGet(map, 2)) === 1
 }
 
-function encodeExtendedKey(hdkey: CborMap) {
-  const isMaster = mapGet(hdkey, 1) === true
-  const isPrivate = mapGet(hdkey, 2) === true
-  const keyData = asBytes(mapGet(hdkey, 3))
-  const chainCode = asBytes(mapGet(hdkey, 4))
+const HDKEY_IS_MASTER = 1
+const HDKEY_IS_PRIVATE = 2
+const HDKEY_DATA = 3
+const HDKEY_CHAIN_CODE = 4
+const HDKEY_USE_INFO = 5
+const HDKEY_ORIGIN = 6
+const HDKEY_CHILDREN = 7
+const HDKEY_PARENT_FINGERPRINT = 8
+
+const ECKEY_CURVE = 1
+const ECKEY_IS_PRIVATE = 2
+const ECKEY_DATA = 3
+const ECKEY_CURVE_SECP256K1 = 0
+
+function encodeExtendedKey(hdkey: CborMap, defaultChildrenIfOmitted: boolean) {
+  const isMaster = mapGet(hdkey, HDKEY_IS_MASTER) === true
+  const isPrivate = isMaster || mapGet(hdkey, HDKEY_IS_PRIVATE) === true
+  const keyData = asBytes(mapGet(hdkey, HDKEY_DATA))
+  const chainCode = asBytes(mapGet(hdkey, HDKEY_CHAIN_CODE))
   if (!keyData || !chainCode) {
-    if (keyData) {
+    if (keyData && !isPrivate) {
       return Buffer.from(keyData).toString('hex')
     }
     return null
   }
+  if (isPrivate && (keyData.length !== 33 || keyData[0] !== 0x00)) {
+    return null
+  }
 
-  const origin = keypathFromValue(mapGet(hdkey, 6))
-  const children = keypathFromValue(mapGet(hdkey, 7))
-  const parentFingerprint = asNumber(mapGet(hdkey, 8)) ?? 0
-  const testnet = isTestnetCoinInfo(mapGet(hdkey, 5))
+  const origin = keypathFromValue(mapGet(hdkey, HDKEY_ORIGIN))
+  const children = keypathFromValue(mapGet(hdkey, HDKEY_CHILDREN))
+  const parentFingerprint =
+    asNumber(mapGet(hdkey, HDKEY_PARENT_FINGERPRINT)) ?? 0
+  const testnet = isTestnetCoinInfo(mapGet(hdkey, HDKEY_USE_INFO))
   const versions = testnet ? TESTNET_VERSIONS : MAINNET_VERSIONS
 
   const hd = new HDKey({
@@ -353,44 +371,56 @@ function encodeExtendedKey(hdkey: CborMap) {
 
   const extended = isPrivate ? hd.privateExtendedKey : hd.publicExtendedKey
   const originPrefix =
-    origin?.fingerprint && origin.path
+    origin?.fingerprint !== undefined && origin.path
       ? `[${fingerprintHex(origin.fingerprint)}/${origin.path}]`
-      : origin?.fingerprint
+      : origin?.fingerprint !== undefined
         ? `[${fingerprintHex(origin.fingerprint)}]`
         : ''
-  const childrenPath = children?.path || (origin?.path ? '<0;1>/*' : '')
+  const childrenPath =
+    children?.path ||
+    (defaultChildrenIfOmitted && origin?.path ? '<0;1>/*' : '')
   const childrenSuffix = childrenPath ? `/${childrenPath}` : ''
   return `${originPrefix}${extended}${childrenSuffix}`
 }
 
 function encodeEcKey(eckey: CborMap) {
-  const data = asBytes(mapGet(eckey, 3))
+  const curve = asNumber(mapGet(eckey, ECKEY_CURVE))
+  if (curve !== undefined && curve !== ECKEY_CURVE_SECP256K1) {
+    return null
+  }
+  if (mapGet(eckey, ECKEY_IS_PRIVATE) === true) {
+    return null
+  }
+  const data = asBytes(mapGet(eckey, ECKEY_DATA))
   if (!data) {
     return null
   }
   return Buffer.from(data).toString('hex')
 }
 
-function encodeKeyExp(value: CborValue): string | null {
+function encodeKeyExp(
+  value: CborValue,
+  defaultChildrenIfOmitted = true
+): string | null {
   if (!isCborTag(value)) {
     const map = asMap(value)
-    if (map?.has(3) && map?.has(4)) {
-      return encodeExtendedKey(map)
+    if (map?.has(HDKEY_DATA) && map?.has(HDKEY_CHAIN_CODE)) {
+      return encodeExtendedKey(map, defaultChildrenIfOmitted)
     }
-    if (map?.has(3)) {
+    if (map?.has(ECKEY_DATA)) {
       return encodeEcKey(map)
     }
     return null
   }
   if (value.tag === TAG_HDKEY || value.tag === TAG_HDKEY_V2) {
     const map = asMap(value.value)
-    return map ? encodeExtendedKey(map) : null
+    return map ? encodeExtendedKey(map, defaultChildrenIfOmitted) : null
   }
   if (value.tag === TAG_ECKEY || value.tag === TAG_ECKEY_V2) {
     const map = asMap(value.value)
     return map ? encodeEcKey(map) : null
   }
-  return encodeKeyExp(unwrap(value))
+  return encodeKeyExp(unwrap(value), defaultChildrenIfOmitted)
 }
 
 function encodeOutputDescriptorV3(value: CborValue) {
@@ -404,14 +434,24 @@ function encodeOutputDescriptorV3(value: CborValue) {
   }
   const keys = asArray(mapGet(map, 2))
   if (!keys || keys.length === 0) {
-    return source
+    return source.includes('@') ? null : source
+  }
+  const matches = [...source.matchAll(/@(\d+)/g)]
+  const replacements = new Map<string, string>()
+  for (const [token, indexStr] of matches) {
+    if (replacements.has(token)) {
+      continue
+    }
+    const key = keys[Number(indexStr)]
+    const encoded = key ? encodeKeyExp(key, false) : null
+    if (!encoded) {
+      return null
+    }
+    replacements.set(token, encoded)
   }
   const descriptor = source.replaceAll(
     /@(\d+)/g,
-    (_match, indexStr: string) => {
-      const key = keys[Number(indexStr)]
-      return key ? (encodeKeyExp(key) ?? '') : ''
-    }
+    (token) => replacements.get(token) ?? ''
   )
   if (!descriptor || descriptor.includes('@')) {
     return null

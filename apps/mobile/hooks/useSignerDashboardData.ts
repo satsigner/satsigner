@@ -4,6 +4,7 @@ import { useShallow } from 'zustand/react/shallow'
 import type { fetchLndNodeDashboard } from '@/api/lightning'
 import { getArkLabelsByAccount } from '@/db/queries/arkLabels'
 import { useAccountsStore } from '@/store/accounts'
+import { useAccountVaultSessionStore } from '@/store/accountVaultSession'
 import { useArkStore } from '@/store/ark'
 import { useBlockchainStore } from '@/store/blockchain'
 import { useEcashStore } from '@/store/ecash'
@@ -115,6 +116,9 @@ export function useSignerDashboardData(): SignerDashboardData {
   const btcPrice = fetchCurrentPrices ? rawBtcPrice : 0
 
   const accounts = useAccountsStore((state) => state.accounts)
+  const unlockedVaults = useAccountVaultSessionStore(
+    (state) => state.unlockedVaults
+  )
   const [arkAccounts, arkBalances, arkOnchainBalances, arkStats] = useArkStore(
     useShallow((state) => [
       state.accounts,
@@ -145,30 +149,36 @@ export function useSignerDashboardData(): SignerDashboardData {
   const networkBtcAccounts = accounts.filter(
     (account) => account.network === selectedNetwork
   )
-  const btcBalanceSats = networkBtcAccounts.reduce(
+  const lockedBtcAccounts = networkBtcAccounts.filter(
+    (account) => account.passwordProtected && !unlockedVaults[account.id]
+  )
+  const accessibleBtcAccounts = networkBtcAccounts.filter(
+    (account) => !(account.passwordProtected && !unlockedVaults[account.id])
+  )
+  const btcBalanceSats = accessibleBtcAccounts.reduce(
     (sum, account) => sum + getAccountTotalBalance(account.summary),
     0
   )
-  const btcWatchOnlyAccounts = networkBtcAccounts.filter(
+  const btcWatchOnlyAccounts = accessibleBtcAccounts.filter(
     (account) => account.policyType === 'watchonly'
   )
   const watchOnlyBalanceSats = btcWatchOnlyAccounts.reduce(
     (sum, account) => sum + getAccountTotalBalance(account.summary),
     0
   )
-  const btcMempoolPendingSats = networkBtcAccounts.reduce(
+  const btcMempoolPendingSats = accessibleBtcAccounts.reduce(
     (sum, account) => sum + account.summary.satsInMempool,
     0
   )
-  const btcUtxoCount = networkBtcAccounts.reduce(
+  const btcUtxoCount = accessibleBtcAccounts.reduce(
     (sum, account) => sum + account.summary.numberOfUtxos,
     0
   )
-  const btcSyncingCount = networkBtcAccounts.filter(
+  const btcSyncingCount = accessibleBtcAccounts.filter(
     (account) => account.isSyncing === true || account.syncStatus === 'syncing'
   ).length
   const topBtcAccount = { balance: -1, name: undefined as string | undefined }
-  for (const account of networkBtcAccounts) {
+  for (const account of accessibleBtcAccounts) {
     const bal = getAccountTotalBalance(account.summary)
     if (bal > topBtcAccount.balance) {
       topBtcAccount.balance = bal
@@ -437,7 +447,7 @@ export function useSignerDashboardData(): SignerDashboardData {
       singleAccountId:
         ecashAccounts.length === 1 ? ecashAccounts[0].id : undefined
     },
-    excludedPasswordProtectedCount: 0,
+    excludedPasswordProtectedCount: lockedBtcAccounts.length,
     fiatCurrency,
     lightning: {
       active: activeLayerFlags.lightning,

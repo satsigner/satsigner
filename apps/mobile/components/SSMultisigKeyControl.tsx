@@ -26,7 +26,7 @@ import { useBlockchainStore } from '@/store/blockchain'
 import { Colors } from '@/styles'
 import type { Key } from '@/types/models/Account'
 import { getExtendedKeyFromDescriptor } from '@/utils/bip32'
-import { hasEncryptedSecret } from '@/utils/key'
+import { hasEncryptedSecret, secretHoldsSeed } from '@/utils/key'
 
 import SSPressable from './SSPressable'
 
@@ -71,7 +71,10 @@ function getKeyExtendedPublicKey(keyDetails: Key | undefined) {
 }
 
 function isKeySeedDropped(keyDetails: Key | undefined) {
-  return typeof keyDetails?.secret === 'object' && !keyDetails.secret.mnemonic
+  return (
+    typeof keyDetails?.secret === 'object' &&
+    !secretHoldsSeed(keyDetails.secret)
+  )
 }
 
 function SSMultisigKeyControl({
@@ -146,7 +149,7 @@ function SSMultisigKeyControl({
     setExtractedPublicKey(getKeyExtendedPublicKey(keyDetails))
   }
   if (keyDetailsChanged && typeof keyDetails?.secret === 'object') {
-    setSeedDropped(!keyDetails.secret.mnemonic)
+    setSeedDropped(!secretHoldsSeed(keyDetails.secret))
   }
   if (keyNameChanged && keyDetails?.name !== undefined) {
     setLocalKeyName(keyDetails.name)
