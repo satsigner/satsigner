@@ -134,10 +134,6 @@ async function deleteLndSecretsSafe(): Promise<void> {
   await deleteLndSecretsForWipe()
 }
 
-async function deleteAllRpcCredentialsSafe(): Promise<void> {
-  await deleteAllRpcCredentialsForWipe()
-}
-
 function isSameLndEndpoint(a: LNDConfig, b: LNDConfig): boolean {
   return a.url === b.url
 }
@@ -253,7 +249,6 @@ async function migrateAndHydrateServiceSecrets(): Promise<void> {
 
 export {
   deleteAllRpcCredentialsForWipe,
-  deleteAllRpcCredentialsSafe,
   deleteLndSecretsForWipe,
   deleteLndSecretsSafe,
   loadLndSecrets,
