@@ -212,16 +212,14 @@ function usePinAuth({
     // checkPin resets the persisted tries as soon as the PIN matches.
     const { duressPinEnabled } = useAuthStore.getState()
     const result = await verifyPin(inputPin, duressPinEnabled, async () => {
-      setEnteredPin(null)
       setTries(0)
       await onSuccess()
     })
 
-    // Like a real unlock, the pad stays on "unlocking" until navigation ends.
+    // Like a real unlock, the pad stays on "unlocking" while navigation ends.
     if (result === 'duress') {
-      await unlockAfterDuress()
       setTries(0)
-      finishVerifying()
+      await unlockAfterDuress()
       return
     }
 
@@ -236,8 +234,9 @@ function usePinAuth({
       return
     }
 
+    // Keep verifying true on success so the PIN pad never flashes back empty
+    // while navigation or modal dismissal finishes.
     setTries(0)
-    finishVerifying()
   }
 
   return {
