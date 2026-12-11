@@ -4,6 +4,7 @@ import * as nostrKinds from 'nostr-tools/kinds'
 
 import { NOSTR_BECH32_ID_MIN_LENGTH } from '@/constants/nostr'
 import { isBBQRFragment } from '@/utils/bbqr'
+import { isBip38 } from '@/utils/bip38'
 import {
   isBitcoinUri,
   isLightningAddress,
@@ -28,6 +29,7 @@ import {
   validateExtendedKey,
   validateFingerprint
 } from '@/utils/validation'
+import { detectWif } from '@/utils/wif'
 
 bitcoinjs.initEccLib(ecc)
 
@@ -44,6 +46,8 @@ function isBitcoinTransaction(data: string): boolean {
 export const CONTENT_TYPES = [
   'bitcoin_address',
   'bitcoin_uri',
+  'bitcoin_wif',
+  'bitcoin_bip38',
   'psbt',
   'bitcoin_transaction',
   'lightning_invoice',
@@ -108,6 +112,29 @@ function detectBitcoinContent(data: string): DetectedContent | null {
       },
       raw: data,
       type: 'bitcoin_descriptor'
+    }
+  }
+
+  if (isBip38(trimmed)) {
+    return {
+      cleaned: trimmed,
+      isValid: true,
+      raw: data,
+      type: 'bitcoin_bip38'
+    }
+  }
+
+  const detectedWif = detectWif(trimmed)
+  if (detectedWif.ok) {
+    return {
+      cleaned: trimmed,
+      isValid: true,
+      metadata: {
+        compressed: detectedWif.compressed,
+        isMainnet: detectedWif.isMainnet
+      },
+      raw: data,
+      type: 'bitcoin_wif'
     }
   }
 
@@ -714,6 +741,8 @@ export function isContentTypeSupportedInContext(
       return [
         'bitcoin_address',
         'bitcoin_uri',
+        'bitcoin_wif',
+        'bitcoin_bip38',
         'psbt',
         'bitcoin_descriptor',
         'extended_public_key',
@@ -769,6 +798,12 @@ export function getContentTypeDescription(contentType: ContentType): string {
     }
     case 'bitcoin_uri': {
       return 'Bitcoin Payment Request'
+    }
+    case 'bitcoin_wif': {
+      return 'Bitcoin Private Key (WIF)'
+    }
+    case 'bitcoin_bip38': {
+      return 'Encrypted Bitcoin Private Key (BIP38)'
     }
     case 'psbt': {
       return 'Partially Signed Bitcoin Transaction'

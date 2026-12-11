@@ -5,6 +5,7 @@ import type { ReactTestRenderer } from 'react-test-renderer'
 import { useBitcoinContentHandler } from '@/hooks/useBitcoinContentHandler'
 import { t } from '@/locales'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
+import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
 import type { Account } from '@/types/models/Account'
 import type { DetectedContent } from '@/utils/contentDetector'
 
@@ -101,6 +102,7 @@ describe('useBitcoinContentHandler', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     useTransactionBuilderStore.getState().clearTransaction()
+    useWifSweepDraftStore.getState().clearDraft()
   })
 
   afterEach(() => {
@@ -177,6 +179,58 @@ describe('useBitcoinContentHandler', () => {
       )
       expect(useTransactionBuilderStore.getState().payjoinUri).toBe(
         `bitcoin:${PAYJOIN_URI}`
+      )
+    })
+  })
+
+  describe('scanned private keys (WIF and BIP38)', () => {
+    const WIF = 'KwdMAjGmerYanjeui5SHS7JkmpZvVipYvB2LJGU1ZxJwYvP98617'
+    const BIP38 = '6PRVWUbkzzsbcVac2qwfssoUJAN1Xhrg6bNk8J7Nzm5H7kxEbn2Nh2ZoGg'
+
+    it('opens the prompt and routes to sweep with active account when chosen', async () => {
+      const { hook } = renderHandler(makeAccount(100_000))
+      await act(async () => {
+        await hook.current?.handleContentScanned({
+          cleaned: WIF,
+          isValid: true,
+          raw: WIF,
+          type: 'bitcoin_wif'
+        })
+      })
+      expect(hook.current?.scannedPrivateKeyModalVisible).toBe(true)
+
+      act(() => {
+        hook.current?.resolveScannedPrivateKeyPrompt('sweep')
+      })
+      expect(hook.current?.scannedPrivateKeyModalVisible).toBe(false)
+      expect(useWifSweepDraftStore.getState()).toMatchObject({
+        destinationAccountId: 'acc-1',
+        rawKey: WIF
+      })
+      expect(mockNavigate).toHaveBeenCalledWith('/signer/bitcoin/sweep')
+    })
+
+    it('routes BIP38 to new WIF account import without destination when import is chosen', async () => {
+      const { hook } = renderHandler(makeAccount(100_000))
+      await act(async () => {
+        await hook.current?.handleContentScanned({
+          cleaned: BIP38,
+          isValid: true,
+          raw: BIP38,
+          type: 'bitcoin_bip38'
+        })
+      })
+      expect(hook.current?.scannedPrivateKeyModalVisible).toBe(true)
+
+      act(() => {
+        hook.current?.resolveScannedPrivateKeyPrompt('import')
+      })
+      expect(useWifSweepDraftStore.getState()).toMatchObject({
+        destinationAccountId: null,
+        rawKey: BIP38
+      })
+      expect(mockNavigate).toHaveBeenCalledWith(
+        '/signer/bitcoin/account/add/import/wif/0'
       )
     })
   })

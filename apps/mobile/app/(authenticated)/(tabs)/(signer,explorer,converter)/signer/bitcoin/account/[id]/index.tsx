@@ -2807,6 +2807,49 @@ function UnlockedAccountView() {
           </SSHStack>
         </SSVStack>
       </SSModal>
+      <SSModal
+        visible={bitcoinContentHandler.scannedPrivateKeyModalVisible}
+        showLabel={false}
+        onClose={() =>
+          bitcoinContentHandler.resolveScannedPrivateKeyPrompt('cancel')
+        }
+      >
+        <SSVStack gap="md" style={{ maxWidth: 340 }}>
+          <SSText size="lg" weight="medium">
+            {t('account.sweep.keyPrompt.title')}
+          </SSText>
+          <SSText color="muted" size="sm">
+            {t('account.sweep.keyPrompt.description', {
+              account: account.name
+            })}
+          </SSText>
+          <SSVStack gap="sm">
+            <SSButton
+              label={t('account.sweep.keyPrompt.sweepToActive', {
+                account: account.name
+              })}
+              variant="secondary"
+              onPress={() =>
+                bitcoinContentHandler.resolveScannedPrivateKeyPrompt('sweep')
+              }
+            />
+            <SSButton
+              label={t('account.sweep.keyPrompt.importNew')}
+              variant="outline"
+              onPress={() =>
+                bitcoinContentHandler.resolveScannedPrivateKeyPrompt('import')
+              }
+            />
+            <SSButton
+              label={t('common.cancel')}
+              variant="ghost"
+              onPress={() =>
+                bitcoinContentHandler.resolveScannedPrivateKeyPrompt('cancel')
+              }
+            />
+          </SSVStack>
+        </SSVStack>
+      </SSModal>
     </>
   )
 }

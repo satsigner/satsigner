@@ -1,13 +1,16 @@
 import bs58check from 'bs58check'
 
+import { t } from '@/locales'
 import { descriptorHasPrivateKeyMaterial } from '@/utils/descriptor'
 import {
   decodeWif,
   encodeWif,
   isScriptVersionAllowedForWif,
   publicDescriptorFromPrivateKey,
+  unlockBip38Wif,
   walletDescriptorsFromPrivateKey,
   wifImportSecret,
+  wifInputError,
   wifScriptLimits
 } from '@/utils/wif'
 
@@ -18,6 +21,60 @@ const UNCOMPRESSED_WIF = '5HueCGU8rMjxEXxiPuD5BDku4MkFqeZyd4dZ1jvhTVqvbTLvyTJ'
 const ZERO_KEY_HEX = '00'.repeat(32)
 const CURVE_ORDER_HEX =
   'fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141'
+
+describe('wifInputError', () => {
+  it('shows nothing for an empty field, a valid WIF or a BIP38 key', () => {
+    expect(
+      wifInputError('  ', decodeWif('  ', 'bitcoin'), false)
+    ).toBeUndefined()
+    expect(
+      wifInputError(COMPRESSED_WIF, decodeWif(COMPRESSED_WIF, 'bitcoin'), false)
+    ).toBeUndefined()
+    expect(
+      wifInputError('6Pencrypted', decodeWif('6Pencrypted', 'bitcoin'), true)
+    ).toBeUndefined()
+  })
+
+  it('tells a WIF of another network from an invalid one', () => {
+    expect(
+      wifInputError(COMPRESSED_WIF, decodeWif(COMPRESSED_WIF, 'signet'), false)
+    ).toBe(t('account.import.wif.networkMismatch'))
+    expect(wifInputError('nope', decodeWif('nope', 'bitcoin'), false)).toBe(
+      t('account.import.wif.invalid')
+    )
+  })
+})
+
+describe('unlockBip38Wif', () => {
+  const ENCRYPTED_COMPRESSED =
+    '6PYNKZ1EAgYgmQfmNVamxyXVWHzK5s6DGhwP4J5o44cvXdoY7sRzhtpUeo'
+  const PASSPHRASE = 'TestingOneTwoThree'
+
+  it.each(['bitcoin', 'signet'] as const)(
+    'returns a WIF for the %s network',
+    async (network) => {
+      const result = await unlockBip38Wif(
+        ENCRYPTED_COMPRESSED,
+        PASSPHRASE,
+        network
+      )
+      if (!result.ok) {
+        throw new Error(`unlock failed: ${result.reason}`)
+      }
+      expect(decodeWif(result.wif, network)).toStrictEqual({
+        compressed: true,
+        ok: true,
+        privateKeyHex: result.privateKeyHex
+      })
+    }
+  )
+
+  it('reports a wrong passphrase', async () => {
+    await expect(
+      unlockBip38Wif(ENCRYPTED_COMPRESSED, 'wrong', 'bitcoin')
+    ).resolves.toStrictEqual({ ok: false, reason: 'wrongPassphrase' })
+  })
+})
 
 describe('decodeWif', () => {
   it('keeps the 32-byte key and drops the WIF string', () => {
