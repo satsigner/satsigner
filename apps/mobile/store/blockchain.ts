@@ -123,8 +123,7 @@ const useBlockchainStore = create<BlockchainState & BlockchainAction>()(
       nextBlockFee: null,
       removeCustomServer: (server) => {
         const { configs, customServers } = get()
-        const activeServer = configs[server.network]?.server
-        if (activeServer && isSameServer(activeServer, server)) {
+        if (isSameServer(configs[server.network].server, server)) {
           return false
         }
         set({
