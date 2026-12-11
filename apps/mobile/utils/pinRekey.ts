@@ -18,6 +18,7 @@ import {
 } from '@/storage/encrypted'
 import type { Account, EncryptedKeySecret } from '@/types/models/Account'
 import { NetworkSchema } from '@/types/settings/blockchain'
+import { getStoredKeySlotCount } from '@/utils/accountVaultData'
 import { assertNever } from '@/utils/assertNever'
 import { aesDecrypt, aesEncrypt, randomIv } from '@/utils/crypto'
 import { applyPendingPinKdfCommit } from '@/utils/pinKdf'
@@ -68,12 +69,14 @@ function rpcCredentialsSlot(network: string): PinSecretSlot {
 
 /** Every secret encrypted under the PIN digest. */
 function listPinSecretSlots(
-  accounts: Pick<Account, 'id' | 'keys'>[],
+  accounts: Pick<Account, 'id' | 'keys' | 'passwordProtected'>[],
   identityNpubs: string[]
 ): PinSecretSlot[] {
   return [
     ...accounts.flatMap((account) =>
-      account.keys.map((_, keyIndex) => accountKeySlot(account.id, keyIndex))
+      Array.from({ length: getStoredKeySlotCount(account) }, (_, keyIndex) =>
+        accountKeySlot(account.id, keyIndex)
+      )
     ),
     ...identityNpubs.map(nostrIdentitySlot),
     ...accounts.map((account) => nostrAccountSlot(account.id)),

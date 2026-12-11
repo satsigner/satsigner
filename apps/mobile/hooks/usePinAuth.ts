@@ -10,7 +10,7 @@ import { getItem } from '@/storage/encrypted'
 import { useAuthStore } from '@/store/auth'
 import { loadAuthenticatedSession } from '@/utils/authenticatedSession'
 import { emptyPin, getPin } from '@/utils/pin'
-import { toPinAttempts } from '@/utils/pinAttempts'
+import { getPinGate, isPinAttemptsExhausted } from '@/utils/pinGate'
 import {
   applyPendingPinKdfCommit,
   derivePinDigest,
@@ -108,11 +108,6 @@ async function checkPin(
   return 'success'
 }
 
-function isPinAttemptsExhausted() {
-  const { pinTries, pinMaxTries } = useAuthStore.getState()
-  return toPinAttempts(pinTries, pinMaxTries).status === 'exhausted'
-}
-
 // Core PIN verification orchestration. Kept free of component state so it can
 // be tested directly. The duress branch wipes wallet data and the success
 // branch finalizes the unlock; navigation is left to the caller. Never throws:
@@ -181,8 +176,8 @@ function usePinAuth({
       onTriesOver()
     }
 
-    const remainingTries = useAuthStore.getState().incrementPinTries()
-    if (remainingTries > 0) {
+    const attempts = useAuthStore.getState().incrementPinTries()
+    if (!isPinAttemptsExhausted(attempts)) {
       verifyingRef.current = false
       setVerifying(false)
       onFail?.()
@@ -201,8 +196,15 @@ function usePinAuth({
       setTimeout(resolve, 0)
     })
 
-    if (isPinAttemptsExhausted()) {
+    const gate = getPinGate()
+    if (gate === 'exhausted') {
       await wipeAfterMaxTries()
+      return
+    }
+    if (gate === 'locked') {
+      setEnteredPin(null)
+      verifyingRef.current = false
+      setVerifying(false)
       return
     }
 

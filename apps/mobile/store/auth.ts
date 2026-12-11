@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
 import {
+  DEFAULT_ACCOUNT_PASSWORD_MAX_TRIES,
   DEFAULT_LOCK_DELTA_TIME_SECONDS,
   DEFAULT_PIN_MAX_TRIES,
   DURESS_KDF_KEY,
@@ -18,11 +19,20 @@ import {
 import { deleteItem, getItem, setItem } from '@/storage/encrypted'
 import { mmkvStorage } from '@/storage/mmkv'
 import type { PageRoute } from '@/types/navigation/page'
+import type {
+  AccountPasswordAttempt,
+  AccountPasswordTriesPolicy
+} from '@/utils/accountPasswordAttempts'
 import { randomKey } from '@/utils/crypto'
 import { formatPageUrl } from '@/utils/format'
 import { isRecord } from '@/utils/object'
 import { getPin } from '@/utils/pin'
-import { clampPinTries, normalizeMaxTries } from '@/utils/pinAttempts'
+import {
+  clampPinTries,
+  nextPinLockedUntil,
+  toPinAttempts
+} from '@/utils/pinAttempts'
+import type { PinAttempts, PinTriesPolicy } from '@/utils/pinAttempts'
 import {
   commitPinMaterial,
   derivePinDigest,
@@ -41,6 +51,15 @@ type AuthState = {
   lockDeltaTime: number
   pinTries: number
   pinMaxTries: number
+  /** Older installs have no stored policy and get the default, `wipe`. */
+  pinTriesPolicy: PinTriesPolicy
+  /** Epoch ms until which no PIN may be checked. */
+  pinLockedUntil: number
+  /** Wrong account passwords never delete anything unless this is 'delete'. */
+  accountPasswordTriesPolicy: AccountPasswordTriesPolicy
+  accountPasswordMaxTries: number
+  /** Wrong passwords per account id, persisted so a restart cannot reset them. */
+  accountPasswordAttempts: Record<string, AccountPasswordAttempt>
   pageHistory: string[]
   skipPin: boolean
   duressPinEnabled: boolean
@@ -86,9 +105,16 @@ type AuthAction = {
    */
   enableDevSkipPin: () => Promise<void>
   validatePin: (pin: string) => Promise<boolean>
-  incrementPinTries: () => number
+  incrementPinTries: () => PinAttempts
   resetPinTries: () => void
   setPinMaxTries: (maxTries: number) => void
+  setPinTriesPolicy: (policy: PinTriesPolicy) => void
+  setAccountPasswordTriesPolicy: (policy: AccountPasswordTriesPolicy) => void
+  setAccountPasswordMaxTries: (maxTries: number) => void
+  setAccountPasswordAttempt: (
+    accountId: string,
+    attempt: AccountPasswordAttempt | null
+  ) => void
   setLockDeltaTime: (deltaTime: number) => void
   markPageVisited: (page: PageRoute) => void
   getPagesHistory: () => string[]
@@ -120,6 +146,9 @@ function migrateAuthPersistedState(persisted: unknown, version: number) {
 const useAuthStore = create<AuthState & AuthAction>()(
   persist(
     (set, get) => ({
+      accountPasswordAttempts: {},
+      accountPasswordMaxTries: DEFAULT_ACCOUNT_PASSWORD_MAX_TRIES,
+      accountPasswordTriesPolicy: 'unlimited',
       clearDuressPin: async () => {
         const results = await Promise.allSettled([
           deleteItem(DURESS_PIN_KEY),
@@ -164,9 +193,16 @@ const useAuthStore = create<AuthState & AuthAction>()(
       firstTime: true,
       getPagesHistory: () => ['/', ...get().pageHistory],
       incrementPinTries: () => {
-        set({ pinTries: get().pinTries + 1 })
-        const triesLeft = normalizeMaxTries(get().pinMaxTries) - get().pinTries
-        return triesLeft
+        const { pinLockedUntil, pinMaxTries, pinTries, pinTriesPolicy } = get()
+        const failed = pinTries + 1
+        set({
+          pinLockedUntil:
+            pinTriesPolicy === 'unlimited'
+              ? nextPinLockedUntil(failed, Date.now(), pinLockedUntil)
+              : pinLockedUntil,
+          pinTries: failed
+        })
+        return toPinAttempts(failed, pinMaxTries, pinTriesPolicy)
       },
       justUnlocked: false,
       lockDeltaTime: DEFAULT_LOCK_DELTA_TIME_SECONDS,
@@ -192,14 +228,34 @@ const useAuthStore = create<AuthState & AuthAction>()(
       },
       pageHistory: [],
       pendingRecoverData: null,
+      pinLockedUntil: 0,
       pinMaxTries: DEFAULT_PIN_MAX_TRIES,
       pinTries: 0,
+      pinTriesPolicy: 'wipe',
       requirePinMigration: false,
       requiresAuth: false,
       resetPinTries: () => {
-        set({ pinTries: 0 })
+        set({ pinLockedUntil: 0, pinTries: 0 })
       },
       restoredPublicServerName: null,
+      setAccountPasswordAttempt: (accountId, attempt) => {
+        set((state) => {
+          const { [accountId]: _, ...rest } = state.accountPasswordAttempts
+          return {
+            accountPasswordAttempts: attempt
+              ? { ...rest, [accountId]: attempt }
+              : rest
+          }
+        })
+      },
+      setAccountPasswordMaxTries: (accountPasswordMaxTries) => {
+        set({ accountPasswordMaxTries })
+      },
+      setAccountPasswordTriesPolicy: (accountPasswordTriesPolicy) => {
+        // Failures and lockouts carry over: a policy change must not hand out
+        // fresh tries.
+        set({ accountPasswordTriesPolicy })
+      },
       setDuressPin: async (pin) => {
         // Reuse the main PIN salt. setPin also reuses that salt so a later
         // PIN change does not invalidate this digest.
@@ -243,9 +299,26 @@ const useAuthStore = create<AuthState & AuthAction>()(
         await commitPinMaterial(material)
       },
       setPinMaxTries: (maxTries) => {
+        // Only the wipe policy has a limit; under unlimited the count drives
+        // the lockout and must keep escalating.
         set((state) => ({
           pinMaxTries: maxTries,
-          pinTries: clampPinTries(state.pinTries, maxTries)
+          pinTries:
+            state.pinTriesPolicy === 'wipe'
+              ? clampPinTries(state.pinTries, maxTries)
+              : state.pinTries
+        }))
+      },
+      setPinTriesPolicy: (pinTriesPolicy) => {
+        // Failures counted while unlimited may exceed the wipe limit; keep
+        // them below it so the next correct PIN does not wipe.
+        set((state) => ({
+          pinLockedUntil: pinTriesPolicy === 'wipe' ? 0 : state.pinLockedUntil,
+          pinTries:
+            pinTriesPolicy === 'wipe'
+              ? clampPinTries(state.pinTries, state.pinMaxTries)
+              : state.pinTries,
+          pinTriesPolicy
         }))
       },
       setRequirePinMigration: (requirePinMigration) => {

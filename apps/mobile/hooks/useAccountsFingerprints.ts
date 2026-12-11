@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 
+import { isAccountVaultUnlocked } from '@/store/accountVaultSession'
 import type { Account } from '@/types/models/Account'
 import { getAccountFingerprintWithDecryption } from '@/utils/account'
 
@@ -14,6 +15,12 @@ function useAccountsFingerprints(accounts: Account[]): FingerprintMap {
     async function loadFingerprints() {
       const entries = await Promise.all(
         accounts.map(async (account) => {
+          if (
+            account.passwordProtected &&
+            !isAccountVaultUnlocked(account.id)
+          ) {
+            return [account.id, ''] as const
+          }
           try {
             const fingerprint =
               await getAccountFingerprintWithDecryption(account)

@@ -33,7 +33,12 @@ function failTries(count: number) {
 
 describe('usePinTriesFeedback', () => {
   beforeEach(() => {
-    useAuthStore.setState({ pinMaxTries: MAX_TRIES, pinTries: 0 })
+    useAuthStore.setState({
+      pinLockedUntil: 0,
+      pinMaxTries: MAX_TRIES,
+      pinTries: 0,
+      pinTriesPolicy: 'wipe'
+    })
   })
 
   afterEach(() => {
@@ -75,5 +80,27 @@ describe('usePinTriesFeedback', () => {
       `${t('auth.triesLeft', { count: 1 })}\n${t('auth.warningKeysErase')}`
     )
     expect(result.current?.feedbackBold).toBe(true)
+  })
+
+  it('never warns about erasing under the unlimited policy', () => {
+    useAuthStore.setState({ pinTriesPolicy: 'unlimited' })
+    const result = renderTriesFeedback()
+    failTries(MAX_TRIES - 1)
+
+    expect(result.current?.feedbackText).toBe('')
+    expect(result.current?.disabled).toBe(false)
+  })
+
+  it('shows the countdown and disables the pad while locked', () => {
+    useAuthStore.setState({
+      pinLockedUntil: Date.now() + 90_000,
+      pinTriesPolicy: 'unlimited'
+    })
+    const result = renderTriesFeedback()
+
+    expect(result.current?.feedbackText).toBe(
+      t('auth.pinLockedFor', { time: '1:30' })
+    )
+    expect(result.current?.disabled).toBe(true)
   })
 })

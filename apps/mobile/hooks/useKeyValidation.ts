@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 
 import type { Key } from '@/types/models/Account'
 import { hasStoredMnemonic } from '@/utils/account'
+import { secretHoldsSeed } from '@/utils/key'
 
 type UseKeyValidationParams = {
   keyDetails: Key | undefined
@@ -49,7 +50,7 @@ function useKeyValidation({
         !seedDropped &&
         keyDetails &&
         typeof keyDetails.secret === 'object' &&
-        keyDetails.secret.mnemonic
+        secretHoldsSeed(keyDetails.secret)
       ),
     [seedDropped, keyDetails]
   )
@@ -60,7 +61,7 @@ function useKeyValidation({
         isKeyCompleted &&
         keyDetails &&
         typeof keyDetails.secret === 'object' &&
-        !keyDetails.secret.mnemonic
+        !secretHoldsSeed(keyDetails.secret)
       ),
     [isKeyCompleted, keyDetails]
   )
