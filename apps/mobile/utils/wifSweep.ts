@@ -2,44 +2,33 @@ import ecc from '@bitcoinerlab/secp256k1'
 import * as bitcoinjs from 'bitcoinjs-lib'
 
 import { DUST_LIMIT } from '@/constants/btc'
-import type { ScriptVersionType } from '@/types/models/Script'
+import type {
+  SignedSweepTransaction,
+  SweepCandidateAddress,
+  SweepEstimate,
+  SweepScriptType,
+  SweepUtxo
+} from '@/types/models/WifSweep'
 import type { Network } from '@/types/settings/blockchain'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
 
 bitcoinjs.initEccLib(ecc)
 
-export type SweepScriptType = Extract<
-  ScriptVersionType,
-  'P2PKH' | 'P2SH-P2WPKH' | 'P2WPKH' | 'P2TR'
->
-
-export type SweepCandidateAddress = {
-  scriptType: SweepScriptType
-  address: string
-  outputScript: Uint8Array
-  redeemScript?: Uint8Array
+type SweepEstimateParams = {
+  utxos: readonly Pick<SweepUtxo, 'scriptType' | 'value'>[]
+  destinationAddress: string
+  feeRateSatPerVb: number
+  network: Network
 }
 
-export type SweepUtxo = {
-  txid: string
-  vout: number
-  value: number
-  scriptType: SweepScriptType
-  address: string
-  outputScript: Uint8Array
-  redeemScript?: Uint8Array
-  rawTxHex?: string
+type BuildSweepTransactionParams = {
+  utxos: readonly SweepUtxo[]
+  privateKeyHex: string
+  compressed: boolean
+  destinationAddress: string
+  feeRateSatPerVb: number
+  network: Network
 }
-
-export type SweepEstimate =
-  | {
-      ok: true
-      totalSats: number
-      feeSats: number
-      receiveSats: number
-      vbytes: number
-    }
-  | { ok: false; reason: 'empty' | 'belowDust'; totalSats: number }
 
 const TX_BASE_VBYTES = 10.5
 const INPUT_VBYTES: Record<SweepScriptType, number> = {
@@ -179,12 +168,7 @@ export function computeSweepEstimate({
   destinationAddress,
   feeRateSatPerVb,
   network
-}: {
-  utxos: readonly Pick<SweepUtxo, 'scriptType' | 'value'>[]
-  destinationAddress: string
-  feeRateSatPerVb: number
-  network: Network
-}): SweepEstimate {
+}: SweepEstimateParams): SweepEstimate {
   if (utxos.length === 0) {
     return { ok: false, reason: 'empty', totalSats: 0 }
   }
@@ -251,14 +235,7 @@ export function buildSignedSweepTransaction({
   destinationAddress,
   feeRateSatPerVb,
   network
-}: {
-  utxos: readonly SweepUtxo[]
-  privateKeyHex: string
-  compressed: boolean
-  destinationAddress: string
-  feeRateSatPerVb: number
-  network: Network
-}): { txHex: string; txid: string; feeSats: number; receiveSats: number } {
+}: BuildSweepTransactionParams): SignedSweepTransaction {
   const estimate = computeSweepEstimate({
     destinationAddress,
     feeRateSatPerVb,

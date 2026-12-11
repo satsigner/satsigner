@@ -21,6 +21,7 @@ import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
 import type { ScriptVersionType } from '@/types/models/Script'
+import type { WifDecodeResult, WifScriptLimitReason } from '@/types/models/Wif'
 import type { ImportWifSearchParams } from '@/types/navigation/searchParams'
 import { getNextDisplayIndex } from '@/utils/account'
 import { decryptBip38, isBip38 } from '@/utils/bip38'
@@ -32,7 +33,6 @@ import {
   wifImportSecret,
   wifScriptLimits
 } from '@/utils/wif'
-import type { WifDecodeResult, WifScriptLimitReason } from '@/utils/wif'
 
 function wifFieldError(
   text: string,

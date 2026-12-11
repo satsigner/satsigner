@@ -20,14 +20,14 @@ import { discoverSweepUtxos, executeWifSweep } from '@/services/wifSweep'
 import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
+import type { WifDecodeResult } from '@/types/models/Wif'
+import type { SweepUtxo } from '@/types/models/WifSweep'
 import { getArkSweepDestinations } from '@/utils/arkOnchainSweep'
 import { decryptBip38, isBip38 } from '@/utils/bip38'
 import type { DetectedContent } from '@/utils/contentDetector'
 import { formatNumber } from '@/utils/format'
 import { decodeWif, encodeWif } from '@/utils/wif'
-import type { WifDecodeResult } from '@/utils/wif'
 import { computeSweepEstimate, MIN_SWEEP_FEE_RATE } from '@/utils/wifSweep'
-import type { SweepUtxo } from '@/utils/wifSweep'
 
 // Placeholder P2WPKH output estimate used before a specific destination address
 // is reserved so fee previews stay accurate without burning a receive address.

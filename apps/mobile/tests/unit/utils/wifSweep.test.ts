@@ -1,11 +1,11 @@
 import * as bitcoinjs from 'bitcoinjs-lib'
 
+import type { SweepUtxo } from '@/types/models/WifSweep'
 import {
   buildSignedSweepTransaction,
   computeSweepEstimate,
   deriveSweepCandidateAddresses
 } from '@/utils/wifSweep'
-import type { SweepUtxo } from '@/utils/wifSweep'
 
 const PRIVATE_KEY_HEX =
   '0c28fca386c7a227600b2fe50b7cae11ec86d3bf1fbe471be89827e19d72aa1d'

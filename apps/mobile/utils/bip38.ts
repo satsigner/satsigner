@@ -5,6 +5,8 @@ import { sha256 } from '@noble/hashes/sha256'
 import * as bitcoinjs from 'bitcoinjs-lib'
 import bs58check from 'bs58check'
 
+import type { Bip38DecryptResult } from '@/types/bips/38'
+
 const BIP38_PAYLOAD_LENGTH = 39
 const BIP38_PREFIX_BYTE = 0x01
 const BIP38_TYPE_NO_EC_MULTIPLY = 0x42
@@ -54,16 +56,6 @@ function multiplyScalarsModN(a: Uint8Array, b: Uint8Array): Uint8Array | null {
   }
   return bigIntToBytes32(product)
 }
-
-export type Bip38DecryptFailure = 'invalid' | 'wrongPassphrase'
-
-export type Bip38DecryptResult =
-  | {
-      ok: true
-      privateKeyHex: string
-      compressed: boolean
-    }
-  | { ok: false; reason: Bip38DecryptFailure }
 
 function decodeBip38Payload(value: string): Uint8Array | undefined {
   const trimmed = value.trim()

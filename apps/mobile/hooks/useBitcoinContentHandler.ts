@@ -39,6 +39,8 @@ type UseBitcoinContentHandlerProps = {
   onSuccess: (message: string) => void
 }
 
+type ScannedPrivateKeyChoice = 'cancel' | 'import' | 'sweep'
+
 // Content that builds a transaction replaces the account's current draft,
 // but only once the user goes ahead with it.
 const DRAFT_REPLACING_TYPES = new Set<DetectedContent['type']>([
@@ -208,7 +210,7 @@ export function useBitcoinContentHandler({
   )
 
   const resolveScannedPrivateKeyPrompt = useCallback(
-    (choice: 'cancel' | 'import' | 'sweep') => {
+    (choice: ScannedPrivateKeyChoice) => {
       const key = scannedPrivateKey
       setScannedPrivateKey(null)
       if (!key || choice === 'cancel') {

@@ -3,12 +3,40 @@ import ElectrumClient from '@/api/electrum'
 import Esplora from '@/api/esplora'
 import { reserveFreshReceiveAddress } from '@/services/accountReceiveAddress'
 import type { Account } from '@/types/models/Account'
+import type {
+  SweepCandidateAddress,
+  SweepUtxo,
+  WifSweepResult
+} from '@/types/models/WifSweep'
 import type { Network, Server } from '@/types/settings/blockchain'
 import {
   buildSignedSweepTransaction,
   deriveSweepCandidateAddresses
 } from '@/utils/wifSweep'
-import type { SweepCandidateAddress, SweepUtxo } from '@/utils/wifSweep'
+
+type SweepUtxoEntry = {
+  candidate: SweepCandidateAddress
+  txid: string
+  vout: number
+  value: number
+}
+
+type DiscoverSweepUtxosParams = {
+  privateKeyHex: string
+  compressed: boolean
+  network: Network
+  server: Server
+}
+
+type ExecuteWifSweepParams = {
+  utxos: readonly SweepUtxo[]
+  privateKeyHex: string
+  compressed: boolean
+  destinationAccount: Account
+  feeRateSatPerVb: number
+  network: Network
+  server: Server
+}
 
 async function discoverViaEsplora(
   candidates: readonly SweepCandidateAddress[],
@@ -71,12 +99,7 @@ async function discoverViaElectrum(
   try {
     const found: SweepUtxo[] = []
     const p2pkhTxids = new Set<string>()
-    const entries: {
-      candidate: SweepCandidateAddress
-      txid: string
-      vout: number
-      value: number
-    }[] = []
+    const entries: SweepUtxoEntry[] = []
 
     for (const candidate of candidates) {
       const utxos = await client.getAddressUtxos(candidate.address)
@@ -129,12 +152,7 @@ export function discoverSweepUtxos({
   compressed,
   network,
   server
-}: {
-  privateKeyHex: string
-  compressed: boolean
-  network: Network
-  server: Server
-}): Promise<SweepUtxo[]> {
+}: DiscoverSweepUtxosParams): Promise<SweepUtxo[]> {
   const candidates = deriveSweepCandidateAddresses(
     privateKeyHex,
     compressed,
@@ -163,20 +181,7 @@ export async function executeWifSweep({
   feeRateSatPerVb,
   network,
   server
-}: {
-  utxos: readonly SweepUtxo[]
-  privateKeyHex: string
-  compressed: boolean
-  destinationAccount: Account
-  feeRateSatPerVb: number
-  network: Network
-  server: Server
-}): Promise<{
-  txid: string
-  feeSats: number
-  receiveSats: number
-  destinationAddress: string
-}> {
+}: ExecuteWifSweepParams): Promise<WifSweepResult> {
   const destinationAddress =
     await reserveFreshReceiveAddress(destinationAccount)
   const signed = buildSignedSweepTransaction({

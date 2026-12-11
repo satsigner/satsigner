@@ -3,6 +3,11 @@ import bs58check from 'bs58check'
 
 import type { Account, Secret } from '@/types/models/Account'
 import type { ScriptVersionType } from '@/types/models/Script'
+import type {
+  WifDecodeResult,
+  WifDetectResult,
+  WifScriptLimit
+} from '@/types/models/Wif'
 import type { Network } from '@/types/settings/blockchain'
 import { addDescriptorChecksum } from '@/utils/descriptor'
 
@@ -25,19 +30,6 @@ const SINGLE_SIG_SCRIPT_VERSIONS = [
   'P2WPKH',
   'P2TR'
 ] as const satisfies readonly ScriptVersionType[]
-
-export type WifDecodeFailure = 'invalid' | 'network'
-
-export type WifDecodeResult =
-  | { ok: true; privateKeyHex: string; compressed: boolean }
-  | { ok: false; reason: WifDecodeFailure }
-
-export type WifScriptLimitReason = 'uncompressed' | 'unsupported'
-
-export type WifScriptLimit = {
-  script: ScriptVersionType
-  reason: WifScriptLimitReason
-}
 
 function decodeWifPayload(wif: string) {
   try {
@@ -85,11 +77,7 @@ export function wifScriptLimits(compressed: boolean): WifScriptLimit[] {
   }))
 }
 
-export function detectWif(
-  wif: string
-):
-  | { ok: true; privateKeyHex: string; compressed: boolean; isMainnet: boolean }
-  | { ok: false } {
+export function detectWif(wif: string): WifDetectResult {
   const trimmed = wif.trim()
   if (!trimmed) {
     return { ok: false }
