@@ -4,6 +4,7 @@ import { __store as secureStore } from 'expo-secure-store'
 import QuickCrypto from 'react-native-quick-crypto'
 
 import {
+  DEFAULT_PIN_MAX_TRIES,
   DURESS_PIN_KEY,
   PIN_KDF_KEY,
   PIN_KEY,
@@ -168,6 +169,15 @@ describe('auth store PIN tries', () => {
       status: 'exhausted'
     })
     expect(useAuthStore.getState().pinTries).toBe(3)
+  })
+
+  it('incrementPinTries normalizes invalid stored limits', () => {
+    useAuthStore.setState({ pinMaxTries: 0, pinTries: 0 })
+
+    expect(useAuthStore.getState().incrementPinTries()).toStrictEqual({
+      left: DEFAULT_PIN_MAX_TRIES - 1,
+      status: 'counting'
+    })
   })
 
   it('incrementPinTries never locks the pad under the wipe policy', () => {

@@ -14,9 +14,11 @@ import { pinDigestOpensSecret } from '@/utils/decryption'
 import {
   deriveWithBestProductionKdf,
   deriveWithConfig,
+  getAvailableKdfs,
   getBestAvailableKdf,
   kdfConfigsEqual,
   LEGACY_KDF_CONFIG,
+  markKdfUnavailable,
   parseKdf,
   safeEqualHex,
   serializeKdf
@@ -137,6 +139,11 @@ export async function getPendingPinKdfCommitDigest(): Promise<
     return undefined
   }
   return parsePinKdfCommit(raw)?.digest
+}
+
+/** The stored PIN digest, counting an interrupted commit as applied. */
+export async function getCommittedPinDigest(): Promise<string | null> {
+  return (await getPendingPinKdfCommitDigest()) ?? getItem(PIN_KEY)
 }
 
 export function discardPendingPinKdfCommit(): Promise<void> {
@@ -261,6 +268,19 @@ export async function migratePinKdfIfNeeded(
   return newDigest
 }
 
+async function deriveCandidateDigest(
+  pin: string,
+  salt: string,
+  config: PinKdfConfig
+): Promise<string | null> {
+  try {
+    return await derivePinDigest(pin, salt, config)
+  } catch {
+    markKdfUnavailable(config)
+    return null
+  }
+}
+
 /**
  * If a previous KDF upgrade re-encrypted secrets and then crashed before
  * swapping PIN_KEY, storedDigest no longer opens them. Probe the upgraded
@@ -272,21 +292,26 @@ export async function recoverWorkingPinDigest(
   storedDigest: string,
   probe: EncryptedKeySecret | null
 ): Promise<string> {
+  await applyPendingPinKdfCommit().catch(() => undefined)
+  const activeDigest =
+    (await getItem(PIN_KEY).catch(() => null)) ?? storedDigest
   if (!probe) {
-    return storedDigest
+    return activeDigest
   }
-  await applyPendingPinKdfCommit()
-  if (await pinDigestOpensSecret(storedDigest, probe)) {
-    return storedDigest
+  if (await pinDigestOpensSecret(activeDigest, probe)) {
+    return activeDigest
   }
-  const currentConfig = getBestAvailableKdf()
-  const upgradedDigest = await derivePinDigest(pin, salt, currentConfig)
-  if (safeEqualHex(upgradedDigest, storedDigest)) {
-    return storedDigest
+  for (const config of getAvailableKdfs()) {
+    const upgradedDigest = await deriveCandidateDigest(pin, salt, config)
+    if (!upgradedDigest || safeEqualHex(upgradedDigest, activeDigest)) {
+      continue
+    }
+    if (await pinDigestOpensSecret(upgradedDigest, probe)) {
+      // A digest the keychain does not hold must not become the session key:
+      // every later PIN check would reject the right PIN against it.
+      await persistPinDigestAndKdf(upgradedDigest, config)
+      return upgradedDigest
+    }
   }
-  if (!(await pinDigestOpensSecret(upgradedDigest, probe))) {
-    return storedDigest
-  }
-  await persistPinDigestAndKdf(upgradedDigest, currentConfig)
-  return upgradedDigest
+  return activeDigest
 }

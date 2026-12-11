@@ -1,9 +1,11 @@
 import {
+  DEFAULT_PIN_MAX_TRIES,
   PIN_LOCKOUT_BASE_SECONDS,
   PIN_LOCKOUT_FREE_FAILURES,
   PIN_LOCKOUT_MAX_SECONDS
 } from '@/config/auth'
 import {
+  clampPinTries,
   formatPinLockoutRemaining,
   getPinLockoutRemainingMs,
   getPinLockoutSeconds,
@@ -24,11 +26,34 @@ describe('toPinAttempts', () => {
     expect(toPinAttempts(4, 3)).toStrictEqual({ status: 'exhausted' })
   })
 
+  it('does not treat NaN or non-positive limits as exhausted', () => {
+    expect(toPinAttempts(Number.NaN, 5)).toStrictEqual({
+      left: 5,
+      status: 'counting'
+    })
+    expect(toPinAttempts(0, Number.NaN)).toStrictEqual({
+      left: DEFAULT_PIN_MAX_TRIES,
+      status: 'counting'
+    })
+    expect(toPinAttempts(0, 0)).toStrictEqual({
+      left: DEFAULT_PIN_MAX_TRIES,
+      status: 'counting'
+    })
+  })
+
   it('is never exhausted under the unlimited policy', () => {
     expect(toPinAttempts(50, 5, 'unlimited')).toStrictEqual({
       failed: 50,
       status: 'unlimited'
     })
+  })
+})
+
+describe('clampPinTries', () => {
+  it('clamps negative and NaN failure counts to 0', () => {
+    expect(clampPinTries(-5, 5)).toBe(0)
+    expect(clampPinTries(Number.NaN, 5)).toBe(0)
+    expect(clampPinTries(10, 5)).toBe(4)
   })
 })
 
