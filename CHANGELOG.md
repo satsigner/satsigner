@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.22] - 2026-12-11
+
+### Added
+
+- Android HCE phone-to-phone NFC transfer protocol (`SS-NFC v1` over IsoDep + Type 4 NDEF fallback), NFC Test & Diagnostics screen, and NFC Plain Text Inspector.
+- Upgraded animated QR scanner/encoder (UR fountain, UR + Zlib, BBQR, RAW) and two-device animated QR benchmark & diagnostics suite.
+
+### Fixed
+
+- Keep PIN screen on unlocking state until unlock navigation completes.
+
 ## [0.3.21] - 2026-12-10
 
 ### Added
