@@ -9,6 +9,7 @@ import {
   buildSignerOnboardingWidgets,
   computeDifficultySnapshot,
   computeHalvingSnapshot,
+  countSignerActionableAlerts,
   countSignerBalanceAccounts,
   didLastFetchFail,
   formatBtcPrice,
@@ -497,5 +498,19 @@ describe('dashboardData', () => {
       remoteProviderLabel: 'Mempool'
     })
     expect(withoutTimestamp.points).toHaveLength(2)
+  })
+
+  it('counts exposed Bitcoin addresses as an actionable signer alert', () => {
+    const base = SIGNER_DESIGN_SCENARIOS[0].data
+    const baseline = countSignerActionableAlerts(base)
+    const withExposure = countSignerActionableAlerts({
+      ...base,
+      bitcoin: {
+        ...base.bitcoin,
+        exposedAddressCount: 2,
+        exposedSats: 120_000
+      }
+    })
+    expect(withExposure).toBe(baseline + 1)
   })
 })

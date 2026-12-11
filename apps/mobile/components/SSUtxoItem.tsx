@@ -6,11 +6,13 @@ import { t } from '@/locales'
 import { Colors } from '@/styles'
 import type { Utxo } from '@/types/models/Utxo'
 import type { DisplayPreferences } from '@/types/ui/displayPreferences'
+import type { AddressExposureRisk } from '@/utils/addressExposure'
 import { satsToFiat } from '@/utils/fiat'
 import { formatAddress, formatDate, formatNumber } from '@/utils/format'
 import { normalizeUtxoLabelForDisplay } from '@/utils/parse'
 
 import { SSIconExclude, SSIconPlus, SSIconX } from './icons'
+import SSExposureBadge from './SSExposureBadge'
 import SSIconButton from './SSIconButton'
 import SSPressable from './SSPressable'
 import SSStyledSatText from './SSStyledSatText'
@@ -31,6 +33,7 @@ type SSUtxoItemProps = Pick<
   onToggleSelected?: (utxo: Utxo) => void
   onToggleExcluded?: (utxo: Utxo) => void
   addressIndex?: number
+  exposureRisk?: AddressExposureRisk
   mode?: 'select' | 'readonly'
   excluded?: boolean
 }
@@ -42,6 +45,7 @@ function SSUtxoItem({
   onToggleSelected,
   onToggleExcluded,
   addressIndex,
+  exposureRisk,
   mode = 'select',
   excluded = false,
   btcPrice,
@@ -111,9 +115,14 @@ function SSUtxoItem({
           </SSText>
         </SSVStack>
       </SSHStack>
-      <SSText color={label ? 'white' : 'muted'}>
-        {label || t('utxo.noLabel')}
-      </SSText>
+      <SSHStack justifyBetween style={{ alignItems: 'center', gap: 8 }}>
+        <SSText color={label ? 'white' : 'muted'} style={{ flex: 1 }}>
+          {label || t('utxo.noLabel')}
+        </SSText>
+        {exposureRisk && exposureRisk !== 'clean' ? (
+          <SSExposureBadge risk={exposureRisk} compact />
+        ) : null}
+      </SSHStack>
     </SSVStack>
   )
 

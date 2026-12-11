@@ -71,6 +71,8 @@ export type SignerDashboardData = {
     utxoCount: number
     syncingCount: number
     topAccountName?: string
+    exposedAddressCount?: number
+    exposedSats?: number
   }
   ark: {
     active: boolean
