@@ -1,4 +1,5 @@
 import { RESTORE_ROLLBACK_ATTEMPTS } from '@/constants/backup'
+import { insertLockedAccount } from '@/db/mutations/accounts'
 import {
   deleteArkMnemonic,
   deleteEcashMnemonic,
@@ -21,7 +22,8 @@ import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import { useWalletsStore } from '@/store/wallets'
 import { WordListNameSchema } from '@/types/bips/39'
 import type { Label } from '@/types/bips/329'
-import type { Account, Key } from '@/types/models/Account'
+import type { Account, Key, LockedSecretEnvelope } from '@/types/models/Account'
+import { LockedSecretEnvelopeSchema } from '@/types/models/Account'
 import type {
   EcashAccount,
   EcashKeysetCounter,
@@ -42,6 +44,7 @@ import {
   cancelAllAccountSyncs,
   settleCancelledSyncStatuses
 } from '@/utils/accountSyncRuns'
+import { createLockedAccountStub } from '@/utils/accountVaultData'
 import {
   deleteLeftoverArkDatadirs,
   prepareArkMnemonics,
@@ -57,7 +60,11 @@ import {
 } from '@/utils/blockchainBackup'
 import type { BlockchainBackup } from '@/utils/blockchainBackup'
 import { aesEncrypt, randomIv } from '@/utils/crypto'
-import { hasBackupKeySecret, secretFromBackupKey } from '@/utils/keyBackup'
+import {
+  hasBackupKeySecret,
+  isLockedBackupKey,
+  secretFromBackupKey
+} from '@/utils/keyBackup'
 import type { BackupKeySecret } from '@/utils/keyBackup'
 import { restoreLightningFromBackup } from '@/utils/lightningBackup'
 import { resetInstance as resetNostrSync } from '@/utils/nostrSyncService'
@@ -79,6 +86,7 @@ type BackupAccount = {
   keys: BackupKey[]
   keysRequired?: number
   labels?: Record<string, Label>
+  lockedData?: LockedSecretEnvelope
   name: string
   network: Account['network']
   nostr?: NostrAccount
@@ -145,6 +153,7 @@ type PreparedRestore = {
   arkMnemonics: PreparedMnemonic[]
   ecashMnemonics: PreparedMnemonic[]
   keys: PreparedKey[]
+  lockedAccountData: Record<string, string>
 }
 
 type StoreSnapshot = {
@@ -311,6 +320,7 @@ async function prepareRestore(
 ): Promise<PreparedRestore> {
   const accounts: Account[] = []
   const keys: PreparedKey[] = []
+  const lockedAccountData: Record<string, string> = {}
   for (const [accountDisplayIndex, acc] of data.accounts.entries()) {
     const accountKeys: Key[] = []
     for (const k of acc.keys) {
@@ -354,6 +364,30 @@ async function prepareRestore(
           syncStart: parseBackupDate(acc.nostr.syncStart)
         }
       : defaultNostr
+    const lockedDataParsed = acc.lockedData
+      ? LockedSecretEnvelopeSchema.safeParse(acc.lockedData)
+      : null
+    const isProtected =
+      acc.keys.some(isLockedBackupKey) ||
+      Boolean(lockedDataParsed && lockedDataParsed.success)
+
+    if (isProtected && lockedDataParsed?.success) {
+      lockedAccountData[acc.id] = JSON.stringify(lockedDataParsed.data)
+      accounts.push(
+        createLockedAccountStub({
+          createdAt:
+            typeof acc.createdAt === 'string'
+              ? new Date(acc.createdAt)
+              : new Date(),
+          displayIndex: accountDisplayIndex,
+          id: acc.id,
+          name: acc.name,
+          network: acc.network
+        })
+      )
+      continue
+    }
+
     accounts.push({
       addresses: [],
       birthdayDate: acc.birthdayDate ? new Date(acc.birthdayDate) : undefined,
@@ -374,6 +408,7 @@ async function prepareRestore(
       name: acc.name,
       network: acc.network,
       nostr,
+      passwordProtected: isProtected,
       policyType: acc.policyType,
       rpcLastBlockHash: acc.rpcLastBlockHash,
       summary: {
@@ -395,7 +430,7 @@ async function prepareRestore(
         .map(([accountId, mnemonic]) => ({ accountId, mnemonic }))
     : []
   const arkMnemonics = prepareArkMnemonics(data.ark?.mnemonics)
-  return { accounts, arkMnemonics, ecashMnemonics, keys }
+  return { accounts, arkMnemonics, ecashMnemonics, keys, lockedAccountData }
 }
 
 function snapshotStores(): StoreSnapshot {
@@ -438,12 +473,23 @@ function nostrIdentityNpubsFromBackup(data: BackupData): string[] {
   return data.nostrIdentities?.identities.map((identity) => identity.npub) ?? []
 }
 
-async function replaceAccounts(restoredAccounts: Account[]): Promise<void> {
+async function replaceAccounts(
+  restoredAccounts: Account[],
+  lockedAccountData: Record<string, string>
+): Promise<void> {
   const accountsStore = useAccountsStore.getState()
   await accountsStore.deleteAccounts()
   useWalletsStore.getState().deleteWallets()
   for (const account of restoredAccounts) {
-    accountsStore.addAccount(account)
+    const lockedJson = lockedAccountData[account.id]
+    if (account.passwordProtected && lockedJson) {
+      insertLockedAccount(account, lockedJson)
+      useAccountsStore.setState((state) => {
+        state.accounts.push(account)
+      })
+    } else {
+      accountsStore.addAccount(account)
+    }
   }
 }
 
@@ -662,7 +708,7 @@ export async function performRecoverOverwrite(
   cancelAllAccountSyncs()
 
   try {
-    await replaceAccounts(prepared.accounts)
+    await replaceAccounts(prepared.accounts, prepared.lockedAccountData)
     await applyStoreRestore(data)
     await writeKeychain(prepared)
     releaseArkWalletsForRestore(arkAccountsToRelease)

@@ -67,6 +67,26 @@ describe('dropSeedFromKey', () => {
     })
   })
 
+  it('keeps a password-sealed secret untouched', async () => {
+    jest.mocked(aesDecrypt).mockResolvedValue(
+      JSON.stringify({
+        locked: {
+          cipher: 'c',
+          iv: 'i',
+          kdf: 'k',
+          salt: 's',
+          tag: 't',
+          v: 1
+        }
+      })
+    )
+
+    await expect(dropSeedFromKey('acc-1', key, 0)).rejects.toThrow(
+      'password-protected'
+    )
+    expect(storeKeySecret).not.toHaveBeenCalled()
+  })
+
   it('rejects a decrypted payload that is not a secret and keeps storage untouched', async () => {
     jest.mocked(aesDecrypt).mockResolvedValue(JSON.stringify('not a secret'))
 

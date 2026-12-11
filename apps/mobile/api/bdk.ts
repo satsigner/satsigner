@@ -13,7 +13,12 @@ import {
   SelectionStrategy,
   walletNameFromDescriptor
 } from 'react-native-bdk-sdk'
-import type { AddressInfo, Network, PsbtLike } from 'react-native-bdk-sdk'
+import type {
+  AddressInfo,
+  Network,
+  PsbtLike,
+  SyncScriptsRequest
+} from 'react-native-bdk-sdk'
 
 import { assertElectrumReachable } from '@/api/electrumReachability'
 import { BDK_PROGRESS_THROTTLE_MS } from '@/constants/bdk'
@@ -24,7 +29,11 @@ import {
   SEQUENCE_LOCKTIME_NO_RBF,
   SEQUENCE_RBF
 } from '@/constants/btc'
-import { SYNC_CANCELLED_ERROR } from '@/constants/sync'
+import {
+  BDK_ELECTRUM_BATCH_SIZE,
+  BDK_ESPLORA_PARALLEL_REQUESTS,
+  SYNC_CANCELLED_ERROR
+} from '@/constants/sync'
 import type { Account, Key, Secret } from '@/types/models/Account'
 import type { FeeReplacementRecipient } from '@/types/models/FeeReplacement'
 import type { Output } from '@/types/models/Output'
@@ -60,6 +69,7 @@ import {
   PrivateKeyDescriptorError
 } from '@/utils/descriptor'
 import { devLog } from '@/utils/devConsole'
+import type { PartialSyncTarget } from '@/utils/quickCheck'
 import { estimateBirthHeight } from '@/utils/rpcScanStartHeight'
 import { isCombinedDescriptor } from '@/utils/validation'
 import {
@@ -131,6 +141,88 @@ type WalletData = {
   /** True when no database existed for these descriptors before. */
   isNewDatabase: boolean
   wallet: BdkWallet
+}
+
+/**
+ * The receive and change descriptors a singlesig wallet opens with, which
+ * name its database file. Undefined for keys that have no singlesig wallet.
+ */
+async function getWalletDescriptorsForDb(
+  account: Account,
+  network: Network
+): Promise<[string, string] | undefined> {
+  const [key] = account.keys
+  if (
+    account.policyType !== 'singlesig' ||
+    !key ||
+    typeof key.secret === 'string'
+  ) {
+    return
+  }
+  const descriptors = await getSigningDescriptors(key, network)
+  return descriptors ? [descriptors.receive, descriptors.change] : undefined
+}
+
+/**
+ * Private receive and change descriptors of a singlesig key, the same ones
+ * its unlocked wallet opens with. Only for signing; drop them right after.
+ */
+async function getSigningDescriptors(
+  key: Key,
+  network: Network
+): Promise<{ change: string; receive: string } | undefined> {
+  if (typeof key.secret === 'string' || !key.scriptVersion) {
+    return
+  }
+  const { mnemonic, passphrase, privateKey, privateKeyCompressed } = key.secret
+  if (mnemonic) {
+    const receive = await getDescriptorString(
+      mnemonic,
+      key.scriptVersion,
+      KeychainKind.External,
+      passphrase,
+      network
+    )
+    const change = await getDescriptorString(
+      mnemonic,
+      key.scriptVersion,
+      KeychainKind.Internal,
+      passphrase,
+      network
+    )
+    return { change, receive }
+  }
+  if (privateKey && privateKeyCompressed !== undefined) {
+    return walletDescriptorsFromPrivateKey(
+      privateKey,
+      privateKeyCompressed,
+      key.scriptVersion,
+      toAppNetwork(network)
+    )
+  }
+}
+
+/**
+ * Signs with a password-unlocked secret instead of keys held by the wallet,
+ * for watch-only wallets of protected accounts. The descriptors live only
+ * for this call.
+ */
+async function signTransactionWithSecret(
+  psbt: PsbtLike,
+  wallet: BdkWallet,
+  key: Key,
+  network: Network
+): Promise<boolean> {
+  const descriptors = await getSigningDescriptors(key, network)
+  if (!descriptors) {
+    throw new Error('This key has no private key to sign with')
+  }
+  const signed = wallet.signWithDescriptors(psbt, [
+    normalizeWalletDescriptor(descriptors.receive),
+    normalizeWalletDescriptor(descriptors.change)
+  ])
+  wallet.persist()
+  return signed
 }
 
 async function getWalletData(
@@ -675,6 +767,41 @@ async function getWalletFromDescriptor(
   }
 }
 
+/**
+ * The database file a wallet with these descriptors opens. Its name hashes
+ * the descriptors, so the private and public descriptors of one wallet name
+ * different files.
+ */
+async function getWalletDbPath(
+  externalDescriptor: string,
+  internalDescriptor: string | undefined,
+  network: Network
+): Promise<string> {
+  const { ext, int, legacyInt } = resolveWalletDescriptors(
+    externalDescriptor,
+    internalDescriptor
+  )
+  const { uri } = await getWalletDbUris(ext, int, legacyInt, network)
+  return uriToPath(uri)
+}
+
+/**
+ * Moves a wallet database to the file another descriptor pair opens, so a
+ * wallet that switches to its public descriptors keeps its history. A file
+ * already at the destination wins.
+ */
+async function moveWalletDb(fromPath: string, toPath: string): Promise<void> {
+  if (fromPath === toPath) {
+    return
+  }
+  const from = `file://${fromPath}`
+  const to = `file://${toPath}`
+  if ((await fileExists(to)) || !(await fileExists(from))) {
+    return
+  }
+  await FileSystem.moveAsync({ from, to })
+}
+
 // Databases created before the network was part of the file name.
 async function openLegacyWallet(
   ext: string,
@@ -724,6 +851,16 @@ function electrumHost(url: string): string {
   }
 }
 
+/** Whether the wallet exposes partial script sync (`react-native-bdk-sdk` >= 0.9.0). */
+function supportsPartialScriptSync(
+  wallet: BdkWallet,
+  backend: Exclude<Backend, 'rpc'>
+): boolean {
+  return backend === 'electrum'
+    ? typeof wallet.raw.syncScriptsWithElectrum === 'function'
+    : typeof wallet.raw.syncScriptsWithEsplora === 'function'
+}
+
 /**
  * The BDK Electrum client connects inside its constructor, which is a
  * synchronous native call: until the TCP connect returns, the JS thread is
@@ -735,7 +872,9 @@ async function connectElectrum(url: string): Promise<BdkElectrumClient> {
   const host = electrumHost(url)
   const startedAt = Date.now()
   devLog('bdk', `electrum connect ${host}`)
-  const client = new BdkElectrumClient(url)
+  const client = new BdkElectrumClient(url, {
+    batchSize: BDK_ELECTRUM_BATCH_SIZE
+  })
   devLog('bdk', `electrum connected ${host} in ${Date.now() - startedAt} ms`)
   return client
 }
@@ -745,6 +884,11 @@ type ScanProgress = (done: number, total: number) => void
 
 type SyncWalletOptions = {
   onProgress?: ScanProgress
+  /**
+   * When set, syncs only these revealed scripts, UTXO outpoints and
+   * unconfirmed txids instead of every revealed address from index 0.
+   */
+  partialTarget?: PartialSyncTarget
   signal?: AbortSignal
 }
 
@@ -811,7 +955,7 @@ async function syncWallet(
   currentTip?: number,
   rpcScanFromHeight?: number,
   isGeneratedWallet?: boolean,
-  { onProgress, signal }: SyncWalletOptions = {}
+  { onProgress, partialTarget, signal }: SyncWalletOptions = {}
 ) {
   const progress = onProgress ? throttleProgress(onProgress) : undefined
   try {
@@ -821,6 +965,7 @@ async function syncWallet(
       isFullScan,
       isGeneratedWallet,
       onProgress: progress?.report,
+      partialTarget,
       rpcCredentials,
       rpcScanFromHeight,
       signal,
@@ -845,6 +990,7 @@ type ScanWalletParams = {
   isFullScan: boolean
   isGeneratedWallet?: boolean
   onProgress?: ScanProgress
+  partialTarget?: PartialSyncTarget
   rpcCredentials?: RpcCredentials
   rpcScanFromHeight?: number
   signal?: AbortSignal
@@ -861,6 +1007,7 @@ async function scanWallet(
     isFullScan,
     isGeneratedWallet,
     onProgress,
+    partialTarget,
     rpcCredentials,
     rpcScanFromHeight,
     signal,
@@ -914,16 +1061,34 @@ async function scanWallet(
   }
   await scanWithServer(wallet, backend, url, stopGap, isFullScan, {
     onProgress,
+    partialTarget,
     signal
   })
 }
 
+function toBdkSyncScriptsRequest(
+  target: PartialSyncTarget
+): SyncScriptsRequest {
+  return {
+    outpoints: target.outpoints,
+    scripts: target.scripts.map(({ index, keychain }) => ({
+      index,
+      keychain:
+        keychain === 'external' ? KeychainKind.External : KeychainKind.Internal
+    })),
+    txids: target.txids
+  }
+}
+
 /**
- * Electrum and Esplora scans go through the raw FFI wallet: the SDK wrapper
- * drops the abort signal, which is what lets a stalled sync be cancelled.
- * Their progress inspectors need the @ubjs/core patch: without it the runtime
- * cannot write a JS object into an optional argument and the scan throws
- * "Cannot lower this object to a pointer" before it starts.
+ * Electrum and Esplora scans go through the raw FFI wallet so progress
+ * inspectors and abort signals are passed directly to UniFFI. Their progress
+ * inspectors need the @ubjs/core patch: without it the runtime cannot write a
+ * JS object into an optional argument and the scan throws "Cannot lower this
+ * object to a pointer" before it starts.
+ *
+ * When `partialTarget` is supplied, only those scripts, outpoints and txids
+ * are queried instead of every revealed address from index 0.
  */
 async function scanWithServer(
   wallet: BdkWallet,
@@ -931,7 +1096,7 @@ async function scanWithServer(
   url: string,
   stopGap: number,
   isFullScan: boolean,
-  { onProgress, signal }: SyncWalletOptions
+  { onProgress, partialTarget, signal }: SyncWalletOptions
 ) {
   const asyncOpts = signal ? { signal } : undefined
   const gap = BigInt(stopGap)
@@ -943,10 +1108,23 @@ async function scanWithServer(
     inspect: (consumed: bigint, total: bigint) =>
       onProgress(Number(consumed), Number(total))
   }
+  const usePartial =
+    !isFullScan &&
+    partialTarget !== undefined &&
+    supportsPartialScriptSync(wallet, backend)
 
   if (backend === 'electrum') {
     const electrum = await connectElectrum(url)
     const client = electrum.raw
+    if (usePartial) {
+      await wallet.raw.syncScriptsWithElectrum(
+        client,
+        toBdkSyncScriptsRequest(partialTarget),
+        syncInspector,
+        asyncOpts
+      )
+      return
+    }
     await (isFullScan
       ? wallet.raw.fullScanWithElectrum(
           client,
@@ -958,7 +1136,18 @@ async function scanWithServer(
     return
   }
 
-  const client = new BdkEsploraClient(url).raw
+  const client = new BdkEsploraClient(url, {
+    parallelRequests: BDK_ESPLORA_PARALLEL_REQUESTS
+  }).raw
+  if (usePartial) {
+    await wallet.raw.syncScriptsWithEsplora(
+      client,
+      toBdkSyncScriptsRequest(partialTarget),
+      syncInspector,
+      asyncOpts
+    )
+    return
+  }
   await (isFullScan
     ? wallet.raw.fullScanWithEsplora(client, gap, fullScanInspector, asyncOpts)
     : wallet.raw.syncWithEsplora(client, gap, syncInspector, asyncOpts))
@@ -1287,7 +1476,7 @@ function broadcastTransaction(
  * Returns [externalDescriptor, internalDescriptor].
  */
 function getPublicDescriptorsForAccount(
-  account: Account,
+  account: Pick<Account, 'keys'>,
   network: Network
 ): [string, string] | null {
   const [key] = account.keys
@@ -1428,12 +1617,17 @@ export {
   getLastUnusedAddressFromWallet,
   getPublicDescriptorsForAccount,
   getTransactionInputValues,
+  getWalletDbPath,
+  getWalletDescriptorsForDb,
   getWalletData,
   getWalletFromDescriptor,
   hasInputsMissingFromWallet,
   isUtxoInWallet,
+  moveWalletDb,
   parseDescriptor,
   resolveRpcWalletName,
   signTransaction,
+  signTransactionWithSecret,
+  supportsPartialScriptSync,
   syncWallet
 }

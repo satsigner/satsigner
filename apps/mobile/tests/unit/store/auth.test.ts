@@ -160,13 +160,83 @@ describe('auth store PIN tries', () => {
   it('incrementPinTries counts down from tries persisted before a restart', () => {
     useAuthStore.setState({ pinMaxTries: 3, pinTries: 1 })
 
-    expect(useAuthStore.getState().incrementPinTries()).toBe(1)
-    expect(useAuthStore.getState().incrementPinTries()).toBe(0)
+    expect(useAuthStore.getState().incrementPinTries()).toStrictEqual({
+      left: 1,
+      status: 'counting'
+    })
+    expect(useAuthStore.getState().incrementPinTries()).toStrictEqual({
+      status: 'exhausted'
+    })
     expect(useAuthStore.getState().pinTries).toBe(3)
+  })
+
+  it('incrementPinTries never locks the pad under the wipe policy', () => {
+    useAuthStore.setState({ pinMaxTries: 10, pinTries: 8 })
+
+    useAuthStore.getState().incrementPinTries()
+
+    expect(useAuthStore.getState().pinLockedUntil).toBe(0)
+  })
+})
+
+describe('auth store - setPinTriesPolicy', () => {
+  afterEach(() => {
+    useAuthStore.setState(useAuthStore.getInitialState(), true)
+  })
+
+  it('brings failures counted while unlimited back below the wipe limit', () => {
+    useAuthStore.setState({
+      pinLockedUntil: Date.now() + 60_000,
+      pinMaxTries: 5,
+      pinTries: 12,
+      pinTriesPolicy: 'unlimited'
+    })
+
+    useAuthStore.getState().setPinTriesPolicy('wipe')
+
+    expect(useAuthStore.getState().pinTries).toBe(4)
+    expect(useAuthStore.getState().pinLockedUntil).toBe(0)
+  })
+
+  it('keeps the failures when switching to unlimited', () => {
+    useAuthStore.setState({ pinMaxTries: 5, pinTries: 3 })
+
+    useAuthStore.getState().setPinTriesPolicy('unlimited')
+
+    expect(useAuthStore.getState().pinTries).toBe(3)
+    expect(useAuthStore.getState().pinTriesPolicy).toBe('unlimited')
+  })
+})
+
+describe('auth store - account password tries', () => {
+  afterEach(() => {
+    useAuthStore.setState(useAuthStore.getInitialState(), true)
+  })
+
+  it('keeps failures and a running lockout across a policy round trip', () => {
+    const attempts = {
+      'acc-1': { failed: 9, lockedUntil: Date.now() + 60_000 }
+    }
+    useAuthStore.setState({
+      accountPasswordAttempts: attempts,
+      accountPasswordTriesPolicy: 'unlimited'
+    })
+
+    useAuthStore.getState().setAccountPasswordTriesPolicy('delete')
+    useAuthStore.getState().setAccountPasswordMaxTries(3)
+    useAuthStore.getState().setAccountPasswordTriesPolicy('unlimited')
+
+    expect(useAuthStore.getState().accountPasswordAttempts).toStrictEqual(
+      attempts
+    )
   })
 })
 
 describe('auth store - setPinMaxTries', () => {
+  afterEach(() => {
+    useAuthStore.setState(useAuthStore.getInitialState(), true)
+  })
+
   it('leaves one try when the limit drops to the failures already counted', () => {
     useAuthStore.setState({ pinMaxTries: 5, pinTries: 3 })
 
@@ -182,6 +252,18 @@ describe('auth store - setPinMaxTries', () => {
     useAuthStore.getState().setPinMaxTries(4)
 
     expect(useAuthStore.getState().pinTries).toBe(1)
+  })
+
+  it('keeps the escalating failures under the unlimited policy', () => {
+    useAuthStore.setState({
+      pinMaxTries: 5,
+      pinTries: 9,
+      pinTriesPolicy: 'unlimited'
+    })
+
+    useAuthStore.getState().setPinMaxTries(5)
+
+    expect(useAuthStore.getState().pinTries).toBe(9)
   })
 })
 

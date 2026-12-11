@@ -7,6 +7,7 @@ import { findSignedPsbtsPerCosignerInPsbt } from '@/services/cosignerSignatures'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import type { Account, Key } from '@/types/models/Account'
 import type { Notice } from '@/types/ui/notice'
+import type { SecretsRequest } from '@/utils/accountSigning'
 import { isFinalTransactionHex } from '@/utils/bitcoinContent'
 import {
   bindImportedSignature,
@@ -24,6 +25,7 @@ type UseCosignerSignaturesParams = {
   decryptedKeys: Key[]
   importedPsbtBase64: string | undefined
   onNotice: (notice: Notice) => void
+  requestSecrets?: SecretsRequest
 }
 
 type UseImportedPsbtSignatureDetectionParams = {
@@ -46,7 +48,8 @@ export function useCosignerSignatures({
   account,
   decryptedKeys,
   importedPsbtBase64,
-  onNotice
+  onNotice,
+  requestSecrets
 }: UseCosignerSignaturesParams) {
   const [txBuilderResult, setSignedTx, signedPsbtsFromStore] =
     useTransactionBuilderStore(
@@ -64,7 +67,8 @@ export function useCosignerSignatures({
   } = usePSBTManagement({
     account,
     decryptedKeys,
-    psbt: txBuilderResult
+    psbt: txBuilderResult,
+    requestSecrets
   })
 
   const validationResults = useCosignerSignatureValidation({

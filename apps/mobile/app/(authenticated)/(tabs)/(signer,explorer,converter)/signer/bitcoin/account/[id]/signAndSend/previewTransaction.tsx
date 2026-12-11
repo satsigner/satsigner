@@ -8,6 +8,7 @@ import Animated from 'react-native-reanimated'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
+import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
 import SSButton from '@/components/SSButton'
 import SSCameraModal from '@/components/SSCameraModal'
 import SSDustWarningBanner from '@/components/SSDustWarningBanner'
@@ -23,6 +24,7 @@ import SSTransactionChart from '@/components/SSTransactionChart'
 import SSTransactionDecoded from '@/components/SSTransactionDecoded'
 import SSTransactionIdFormatted from '@/components/SSTransactionIdFormatted'
 import { WATCH_ONLY_COSIGNER_INDEX } from '@/constants/account'
+import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import { useCosignerSignatures } from '@/hooks/useCosignerSignatures'
 import { useDecryptedKeys } from '@/hooks/useDecryptedKeys'
 import { useNfcPulseStyle } from '@/hooks/useNfcPulseStyle'
@@ -198,6 +200,7 @@ function PreviewTransaction() {
   >(null)
 
   const decryptedKeys = useDecryptedKeys(account)
+  const passwordPrompt = useAccountPasswordPrompt()
 
   const {
     isDustError,
@@ -227,7 +230,8 @@ function PreviewTransaction() {
     account,
     decryptedKeys,
     importedPsbtBase64: psbt,
-    onNotice: showNoticeAsToast
+    onNotice: showNoticeAsToast,
+    requestSecrets: passwordPrompt.requestAccountSecrets
   })
 
   const {
@@ -530,6 +534,14 @@ function PreviewTransaction() {
       <NfcTransferModal {...propsNfcScanModal} />
       <SSMnemonicWordCountSelectModal {...propsWordCountModal} />
       <SeedWordsSignModal {...propsSeedWordsModal} />
+      <SSAccountPasswordPrompt
+        error={passwordPrompt.prompt.error}
+        onCancel={passwordPrompt.cancel}
+        onSubmit={passwordPrompt.submit}
+        reason={passwordPrompt.prompt.reason}
+        submitting={passwordPrompt.prompt.submitting}
+        visible={passwordPrompt.prompt.visible}
+      />
     </SSMainLayout>
   )
 }
