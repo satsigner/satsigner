@@ -1,6 +1,7 @@
 import { broadcastRawTransaction } from '@/api/broadcast'
 import ElectrumClient from '@/api/electrum'
 import Esplora from '@/api/esplora'
+import { t } from '@/locales'
 import { reserveFreshReceiveAddress } from '@/services/accountReceiveAddress'
 import type {
   SweepCandidateAddress,
@@ -134,9 +135,7 @@ export function discoverSweepUtxos({
   if (server.backend === 'electrum') {
     return discoverViaElectrum(candidates, server, network)
   }
-  return Promise.reject(
-    new Error('Sweeping private keys requires an Electrum or Esplora server.')
-  )
+  return Promise.reject(new Error(t('account.sweep.error.unsupportedServer')))
 }
 
 export async function executeWifSweep({

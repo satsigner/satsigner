@@ -400,6 +400,7 @@
     "sweep.error.invalidFeeRate": "Enter a fee rate of at least 1 sat/vB.",
     "sweep.error.noDestination": "No eligible account on this network can receive a sweep.",
     "sweep.error.scanFailed": "Could not check balance for this key.",
+    "sweep.error.unsupportedServer": "Sweeping private keys requires an Electrum or Esplora server.",
     "sweep.fee": "Network fee",
     "sweep.feeRate": "Fee rate (sat/vB)",
     "sweep.inputLabel": "Private key (WIF or BIP38)",
