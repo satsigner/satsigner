@@ -475,6 +475,22 @@ describe('usePinAuth', () => {
     expect(hook.current?.verifying).toBe(false)
   })
 
+  it('checks the next PIN once the lockout has passed', async () => {
+    useAuthStore.setState({
+      pinLockedUntil: Date.now() + 60_000,
+      pinTriesPolicy: 'unlimited'
+    })
+    mock.safeEqualHex.mockReturnValue(true)
+    const hook = await renderPinAuth({ onSuccess: jest.fn() })
+
+    await enterPin(hook, '1234')
+    useAuthStore.setState({ pinLockedUntil: Date.now() - 1 })
+    await enterPin(hook, '1234')
+
+    expect(mock.derivePinDigest).toHaveBeenCalledTimes(1)
+    expect(mock.finalizePinAuthSuccess).toHaveBeenCalledTimes(1)
+  })
+
   it('clears the lockout after the correct PIN', async () => {
     useAuthStore.setState({
       pinLockedUntil: Date.now() - 1,

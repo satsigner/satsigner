@@ -149,6 +149,12 @@ function usePinAuth({
     )
   }
 
+  function finishVerifying() {
+    setEnteredPin(null)
+    verifyingRef.current = false
+    setVerifying(false)
+  }
+
   // Every prompt counts against the persisted tries, so closing a prompt or
   // restarting the app cannot reset them. The pad stays disabled while the
   // wipe after the last try runs.
@@ -156,9 +162,7 @@ function usePinAuth({
     const wiped = await secureWipeAfterMaxPinTries()
     if (!wiped) {
       toast.error(t('auth.wipeFailed'))
-      setEnteredPin(null)
-      verifyingRef.current = false
-      setVerifying(false)
+      finishVerifying()
       return
     }
     if (router.canDismiss()) {
@@ -178,8 +182,7 @@ function usePinAuth({
 
     const attempts = useAuthStore.getState().incrementPinTries()
     if (!isPinAttemptsExhausted(attempts)) {
-      verifyingRef.current = false
-      setVerifying(false)
+      finishVerifying()
       onFail?.()
       return
     }
@@ -202,33 +205,27 @@ function usePinAuth({
       return
     }
     if (gate === 'locked') {
-      setEnteredPin(null)
-      verifyingRef.current = false
-      setVerifying(false)
+      finishVerifying()
       return
     }
 
+    // checkPin resets the persisted tries as soon as the PIN matches.
     const { duressPinEnabled } = useAuthStore.getState()
     const result = await verifyPin(inputPin, duressPinEnabled, async () => {
-      useAuthStore.getState().resetPinTries()
       setEnteredPin(null)
       setTries(0)
       await onSuccess()
     })
 
     if (result === 'duress') {
-      setEnteredPin(null)
       setTries(0)
-      verifyingRef.current = false
-      setVerifying(false)
+      finishVerifying()
       await unlockAfterDuress()
       return
     }
 
     if (result === 'error') {
-      verifyingRef.current = false
-      setVerifying(false)
-      setEnteredPin(null)
+      finishVerifying()
       toast.error(t('auth.pinRetrieveFailed'))
       return
     }
@@ -238,11 +235,8 @@ function usePinAuth({
       return
     }
 
-    useAuthStore.getState().resetPinTries()
-    setEnteredPin(null)
     setTries(0)
-    verifyingRef.current = false
-    setVerifying(false)
+    finishVerifying()
   }
 
   return {
