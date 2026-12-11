@@ -280,10 +280,7 @@ function buildSignerDashData() {
   const d = getPersonaDashboard()
   const btcTotal = accounts.reduce((sum, a) => sum + (a.balance || 0), 0)
   const watchOnlySats = accounts.filter((a) => a.watchOnly).reduce((sum, a) => sum + (a.balance || 0), 0)
-  const mempoolSats = accounts.reduce((sum, a) => {
-    const stat = (a.stats || []).find((s) => s[1] === 'Mempool')
-    return sum + (stat ? Number(String(stat[0]).replace(/,/g, '')) || 0 : 0)
-  }, 0)
+  const mempoolPendingSats = accounts.reduce((sum, a) => sum + mempoolSats(a), 0)
   const btcTxs = Object.values(activity || {}).flat()
   const btcLabeled = btcTxs.filter((tx) => tx && (tx.label || (tx.tags && tx.tags.length))).length
   const ark = d.ark && d.ark.active ? d.ark : { active: false, accountCount: 0, vtxoCount: 0, spendableSats: 0, pendingSats: 0, needsRefreshSats: 0, totalSats: 0 }
@@ -310,7 +307,7 @@ function buildSignerDashData() {
   if (ecash.active && ecash.txLabels && ecash.txLabels.total > 0) txLabels.push({ layer: 'eCash', ...ecash.txLabels })
 
   return {
-    bitcoin: { active: bitcoinActive, accountCount: accounts.length, balanceSats: btcTotal, mempoolPendingSats: mempoolSats },
+    bitcoin: { active: bitcoinActive, accountCount: accounts.length, balanceSats: btcTotal, mempoolPendingSats },
     ark,
     lightning: ln,
     ecash,
@@ -1300,8 +1297,8 @@ const networkNames = { bitcoin: 'Bitcoin', testnet: 'Testnet', signet: 'Signet' 
 let activeNetwork = 'signet'
 
 function mempoolSats(account) {
-  const mempool = account.stats.find((stat) => stat[1] === 'Mempool')
-  return mempool ? Number(String(mempool[0]).replace(/,/g, '')) : 0
+  const mempool = (account.stats || []).find((stat) => stat[1] === 'Mempool')
+  return mempool ? Number(String(mempool[0]).replace(/,/g, '')) || 0 : 0
 }
 
 function renderAccounts() {
