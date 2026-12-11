@@ -299,6 +299,24 @@ describe('dashboardData', () => {
     )
   })
 
+  it('routes a single bitcoin account without a direct target through the account list', () => {
+    const [, singleBtc] = SIGNER_DESIGN_SCENARIOS
+    const lockedOrImported = {
+      ...singleBtc.data,
+      bitcoin: {
+        ...singleBtc.data.bitcoin,
+        accountCount: 1,
+        singleAccountId: undefined
+      }
+    }
+    expect(
+      resolveSignerQuickActionRoute(lockedOrImported, 'receive')
+    ).toStrictEqual({
+      params: { action: 'receive' },
+      pathname: '/signer/bitcoin/accountList'
+    })
+  })
+
   it('preserves send and receive actions through quick action routing', () => {
     const [, singleBtc, multiBtc] = SIGNER_DESIGN_SCENARIOS
     const singleBtcWithId = {

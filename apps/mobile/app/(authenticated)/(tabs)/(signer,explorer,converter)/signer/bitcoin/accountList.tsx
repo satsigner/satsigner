@@ -56,7 +56,11 @@ import { useWalletsStore } from '@/store/wallets'
 import { Colors } from '@/styles'
 import type { Account } from '@/types/models/Account'
 import type { Network } from '@/types/settings/blockchain'
-import { getAccountTotalBalance, isAutoSyncDue } from '@/utils/account'
+import {
+  getAccountTotalBalance,
+  isAutoSyncDue,
+  isImportedAddressAccount
+} from '@/utils/account'
 import { isAccountSyncing } from '@/utils/accountSyncRuns'
 import {
   getExtendedPublicKeyFromMnemonic,
@@ -309,13 +313,13 @@ export default function AccountList() {
         return
       }
     }
-    if (action === 'send') {
+    if (action === 'send' && !isImportedAddressAccount(account)) {
       router.navigate(
         `/signer/bitcoin/account/${account.id}/signAndSend/selectUtxoList`
       )
       return
     }
-    if (action === 'receive') {
+    if (action === 'receive' && !isImportedAddressAccount(account)) {
       router.navigate(`/signer/bitcoin/account/${account.id}/receive`)
       return
     }

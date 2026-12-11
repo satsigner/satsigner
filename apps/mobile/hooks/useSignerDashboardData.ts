@@ -19,7 +19,10 @@ import type {
   SignerDashboardData,
   SignerLayerKey
 } from '@/types/ui/dashboard'
-import { getAccountTotalBalance } from '@/utils/account'
+import {
+  getAccountTotalBalance,
+  isImportedAddressAccount
+} from '@/utils/account'
 import { getArkBalanceBreakdown } from '@/utils/ark'
 import type { CachedLndDashboard } from '@/utils/signerDashboardTotals'
 import {
@@ -131,6 +134,12 @@ export function useSignerDashboardData(): SignerDashboardData {
   )
   const accessibleBtcAccounts = networkBtcAccounts.filter(
     (account) => !(account.passwordProtected && !unlockedVaults[account.id])
+  )
+  // Quick actions skip the account list only for an account they can open
+  // as is: the list asks for the vault password and sends an imported
+  // address to the account page, which shows it.
+  const directActionBtcAccounts = accessibleBtcAccounts.filter(
+    (account) => !isImportedAddressAccount(account)
   )
   const btcBalanceSats = accessibleBtcAccounts.reduce(
     (sum, account) => sum + getAccountTotalBalance(account.summary),
@@ -367,7 +376,9 @@ export function useSignerDashboardData(): SignerDashboardData {
       balanceSats: btcBalanceSats,
       mempoolPendingSats: btcMempoolPendingSats,
       singleAccountId:
-        networkBtcAccounts.length === 1 ? networkBtcAccounts[0].id : undefined,
+        networkBtcAccounts.length === 1 && directActionBtcAccounts.length === 1
+          ? directActionBtcAccounts[0].id
+          : undefined,
       syncingCount: btcSyncingCount,
       topAccountName: topBtcAccount?.name,
       utxoCount: btcUtxoCount,
