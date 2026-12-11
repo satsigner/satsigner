@@ -118,15 +118,15 @@ export default function Home() {
   const router = useRouter()
   const pages = navMenuGroups.find((group) => group.title === tab)?.items
 
-  const useRevealOnThisTab = tabSegment === DEFAULT_TAB_SEGMENT
+  const revealsOnThisTab = tabSegment === DEFAULT_TAB_SEGMENT
   const revealTrigger = useSharedValue(0)
 
   useFocusEffect(
     useCallback(() => {
-      if (useRevealOnThisTab && revealTrigger.get() === 0) {
+      if (revealsOnThisTab && revealTrigger.get() === 0) {
         revealTrigger.set(1)
       }
-    }, [revealTrigger, useRevealOnThisTab])
+    }, [revealTrigger, revealsOnThisTab])
   )
 
   const handlePress = useCallback(
@@ -148,10 +148,10 @@ export default function Home() {
   }
 
   const isDashboard = viewMode === 'dashboard'
-  const rootReveal = useRevealOnThisTab
+  const rootReveal = revealsOnThisTab
     ? { startIndex: 0, trigger: revealTrigger }
     : null
-  const bodyReveal = useRevealOnThisTab
+  const bodyReveal = revealsOnThisTab
     ? { startIndex: 1, trigger: revealTrigger }
     : null
 
