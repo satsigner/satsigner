@@ -228,6 +228,19 @@ function createTaprootTweakedSigner(privateKey: Uint8Array): bitcoinjs.Signer {
   }
 }
 
+// A legacy signature does not commit to the amount it spends, and Esplora
+// UTXO values are not verified: an understated value would go to the fee.
+function verifiedNonWitnessUtxo({ rawTxHex, value, vout }: SweepUtxo): Buffer {
+  if (!rawTxHex) {
+    throw new Error('Missing previous transaction hex for P2PKH input')
+  }
+  const prevout = bitcoinjs.Transaction.fromHex(rawTxHex).outs[vout]
+  if (!prevout || prevout.value !== BigInt(value)) {
+    throw new Error('P2PKH input value does not match its previous transaction')
+  }
+  return Buffer.from(rawTxHex, 'hex')
+}
+
 export function buildSignedSweepTransaction({
   utxos,
   privateKeyHex,
@@ -264,13 +277,10 @@ export function buildSignedSweepTransaction({
 
   for (const utxo of utxos) {
     if (utxo.scriptType === 'P2PKH') {
-      if (!utxo.rawTxHex) {
-        throw new Error('Missing previous transaction hex for P2PKH input')
-      }
       psbt.addInput({
         hash: utxo.txid,
         index: utxo.vout,
-        nonWitnessUtxo: Buffer.from(utxo.rawTxHex, 'hex')
+        nonWitnessUtxo: verifiedNonWitnessUtxo(utxo)
       })
     } else if (utxo.scriptType === 'P2SH-P2WPKH') {
       if (!utxo.redeemScript) {

@@ -157,6 +157,39 @@ describe('buildSignedSweepTransaction', () => {
     expect(signed.feeSats / tx.virtualSize()).toBeGreaterThanOrEqual(5)
   })
 
+  it.each([
+    ['understates the value', { value: 40_000 }],
+    ['points past the outputs', { vout: 1 }]
+  ])('rejects a P2PKH input whose server data %s', (_description, override) => {
+    const [p2pkh] = deriveSweepCandidateAddresses(
+      PRIVATE_KEY_HEX,
+      false,
+      'bitcoin'
+    )
+    const prev = makeDummyPrevTx(p2pkh.outputScript, 50_000)
+    const utxo: SweepUtxo = {
+      address: p2pkh.address,
+      outputScript: p2pkh.outputScript,
+      rawTxHex: prev.rawTxHex,
+      scriptType: 'P2PKH',
+      txid: prev.txid,
+      value: 50_000,
+      vout: 0,
+      ...override
+    }
+
+    expect(() =>
+      buildSignedSweepTransaction({
+        compressed: false,
+        destinationAddress: DESTINATION_MAINNET,
+        feeRateSatPerVb: 5,
+        network: 'bitcoin',
+        privateKeyHex: PRIVATE_KEY_HEX,
+        utxos: [utxo]
+      })
+    ).toThrow('P2PKH input value does not match its previous transaction')
+  })
+
   it('signs and finalizes a mixed sweep across P2PKH, P2SH-P2WPKH, P2WPKH, and P2TR', () => {
     const candidates = deriveSweepCandidateAddresses(
       PRIVATE_KEY_HEX,
