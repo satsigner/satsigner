@@ -10,7 +10,11 @@ import {
 } from '@/storage/encrypted'
 import type { LNDConfig } from '@/types/models/Lightning'
 import { RpcCredentialsSchema } from '@/types/settings/blockchain'
-import type { Network, RpcCredentials } from '@/types/settings/blockchain'
+import type {
+  Network,
+  RpcCredentials,
+  Server
+} from '@/types/settings/blockchain'
 import { isAppLocked } from '@/utils/appLifecycle'
 import { aesDecrypt, aesEncrypt, randomIv } from '@/utils/crypto'
 import { getPin } from '@/utils/pin'
@@ -139,8 +143,8 @@ function isSameLndEndpoint(a: LNDConfig, b: LNDConfig): boolean {
 }
 
 function isSameServerEndpoint(
-  a: { backend: string; url: string },
-  b: { backend: string; url: string }
+  a: Pick<Server, 'backend' | 'url'>,
+  b: Pick<Server, 'backend' | 'url'>
 ): boolean {
   return a.backend === b.backend && a.url === b.url
 }
