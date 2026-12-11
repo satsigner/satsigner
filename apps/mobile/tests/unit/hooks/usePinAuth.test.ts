@@ -350,6 +350,25 @@ describe('usePinAuth', () => {
     expect(onFail).not.toHaveBeenCalled()
   })
 
+  it('keeps showing the unlock in progress while a duress unlock runs', async () => {
+    useAuthStore.setState({ duressPinEnabled: true })
+    mock.pinMatchesDuressDigest.mockResolvedValue(true)
+    mock.loadAuthenticatedSession.mockReturnValueOnce(
+      new Promise<never>(() => undefined)
+    )
+    const hook = await renderPinAuth({ onSuccess: jest.fn() })
+
+    await act(async () => {
+      void hook.current?.handleFillEnded('0000')
+      await new Promise((resolve) => {
+        setTimeout(resolve, 10)
+      })
+    })
+
+    expect(mock.secureWipeAllWalletData).toHaveBeenCalledTimes(1)
+    expect(hook.current?.verifying).toBe(true)
+  })
+
   it('keeps counting across prompts so reopening one cannot reset the tries', async () => {
     const first = await renderPinAuth({ maxTries: 3, onSuccess: jest.fn() })
     await enterPin(first, '9999')

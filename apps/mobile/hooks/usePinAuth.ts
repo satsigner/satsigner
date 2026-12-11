@@ -217,10 +217,11 @@ function usePinAuth({
       await onSuccess()
     })
 
+    // Like a real unlock, the pad stays on "unlocking" until navigation ends.
     if (result === 'duress') {
+      await unlockAfterDuress()
       setTries(0)
       finishVerifying()
-      await unlockAfterDuress()
       return
     }
 
