@@ -61,27 +61,34 @@ describe('decryptBip38', () => {
     )
   })
 
-  it('normalizes Unicode passphrases using NFC and decrypts EC-multiply keys', async () => {
-    // Official BIP38 EC-multiply vector without lot/sequence
-    const ecResult = await decryptBip38(
+  it('normalizes Unicode passphrases using NFC (BIP38 vector 3)', async () => {
+    const result = await decryptBip38(
+      '6PRW5o9FLp4gJDDVqJQKJFTpMvdsSGJxMYHtHaQBF3ooa8mwD69bapcDQn',
+      '\u03D2\u0301\u0000\uD801\uDC00\uD83D\uDCA9'
+    )
+    expect(result.ok).toBe(true)
+    if (!result.ok) {
+      return
+    }
+    expect(result.compressed).toBe(false)
+    expect(encodeWif(result.privateKeyHex, 'bitcoin', result.compressed)).toBe(
+      '5Jajm8eQ22H3pGWLEVCXyvND8dQZhiQhoLJNKjYXk9roUFTMSZ4'
+    )
+  })
+
+  it('decrypts EC-multiply keys without lot and sequence numbers', async () => {
+    const result = await decryptBip38(
       '6PfQu77ygVyJLZjfvMLyhLMQbYnu5uguoJJ4kMCLqWwPEdfpwANVS76gTX',
       'TestingOneTwoThree'
     )
-    expect(ecResult.ok).toBe(true)
-    if (!ecResult.ok) {
+    expect(result.ok).toBe(true)
+    if (!result.ok) {
       return
     }
-    expect(ecResult.compressed).toBe(false)
-    expect(
-      encodeWif(ecResult.privateKeyHex, 'bitcoin', ecResult.compressed)
-    ).toBe('5K4caxezwjGCGfnoPTZ8tMcJBLB7Jvyjv4xxeacadhq8nLisLR2')
-
-    // Official BIP38 Unicode vector (Satoshi's Unicode passphrase)
-    const unicodeResult = await decryptBip38(
-      '6PRW5o9FLp4gJDDBhJQKJFTpMvdsSGJxRwHtHaQ3wayijsqweiHWJb4Jyjt',
-      '\u03D2\u0301\u0000\uD801\uDC00\uD83D\uDCA9'
+    expect(result.compressed).toBe(false)
+    expect(encodeWif(result.privateKeyHex, 'bitcoin', result.compressed)).toBe(
+      '5K4caxezwjGCGfnoPTZ8tMcJBLB7Jvyjv4xxeacadhq8nLisLR2'
     )
-    expect(unicodeResult.ok).toBe(false)
   })
 
   it('decrypts EC-multiply keys with lot and sequence numbers', async () => {
