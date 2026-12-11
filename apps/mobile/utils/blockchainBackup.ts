@@ -1,6 +1,7 @@
 import { useBlockchainStore } from '@/store/blockchain'
 import type { Config, Network, Server } from '@/types/settings/blockchain'
 import { NetworkSchema } from '@/types/settings/blockchain'
+import { isSameServer } from '@/utils/server'
 import { loadRpcCredentials } from '@/utils/serviceSecrets'
 
 export const BLOCKCHAIN_BACKUP_NETWORKS: Network[] = NetworkSchema.options
@@ -23,6 +24,7 @@ type BlockchainStoreSlice = Pick<
   | 'setSelectedNetwork'
   | 'updateConfig'
   | 'updateConfigMempool'
+  | 'updateCustomServer'
   | 'updateServer'
 >
 
@@ -104,11 +106,23 @@ export function restoreBlockchainFromBackup(
       ...incoming.config
     })
   }
-  const existingServers = [...store.customServers]
-  for (const old of existingServers) {
-    store.removeCustomServer(old)
-  }
-  for (const server of backup.customServers) {
-    store.addCustomServer(server)
+  restoreCustomServers(backup.customServers, store)
+}
+
+function restoreCustomServers(servers: Server[], store: BlockchainStoreSlice) {
+  // The store refuses to remove a server that is still active, so a backup
+  // entry for it updates it in place instead of listing it twice.
+  const activeServers = store.customServers.filter(
+    (server) => !store.removeCustomServer(server)
+  )
+  for (const server of servers) {
+    const active = activeServers.find(
+      (old) => old.network === server.network && isSameServer(old, server)
+    )
+    if (!active) {
+      store.addCustomServer(server)
+      continue
+    }
+    store.updateCustomServer(active, server)
   }
 }
