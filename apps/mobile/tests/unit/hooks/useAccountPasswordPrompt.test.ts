@@ -1,3 +1,4 @@
+import { router } from 'expo-router'
 import { createElement } from 'react'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
@@ -89,6 +90,79 @@ describe('useAccountPasswordPrompt', () => {
     expect(hook.current?.prompt.visible).toBe(true)
     expect(hook.current?.prompt.error).not.toBe('')
     expect(result.value).toBeUndefined()
+  })
+
+  it('shows an error and lets the user retry when checking throws', async () => {
+    jest
+      .mocked(submitAccountPassword)
+      .mockRejectedValue(new Error('Key secret not found'))
+    const hook = renderPrompt()
+    request(hook)
+
+    await act(async () => {
+      await hook.current?.submit('Correct-Horse9')
+    })
+
+    expect(hook.current?.prompt.visible).toBe(true)
+    expect(hook.current?.prompt.submitting).toBe(false)
+    expect(hook.current?.prompt.error).not.toBe('')
+  })
+
+  it('checks a password submitted twice in one render once', async () => {
+    jest.mocked(submitAccountPassword).mockResolvedValue({ kind: 'wrong' })
+    const hook = renderPrompt()
+    request(hook)
+
+    await act(async () => {
+      const submit = hook.current?.submit
+      await Promise.all([submit?.('nope'), submit?.('nope')])
+    })
+
+    expect(submitAccountPassword).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores a result that arrives after the prompt was cancelled', async () => {
+    const pendingCheck: {
+      finish?: (value: { kind: 'unlocked'; secrets: UnlockedSecret[] }) => void
+    } = {}
+    jest.mocked(submitAccountPassword).mockReturnValue(
+      new Promise((resolve) => {
+        pendingCheck.finish = resolve
+      })
+    )
+    const hook = renderPrompt()
+    const first = request(hook)
+
+    await act(async () => {
+      const checking = hook.current?.submit('Correct-Horse9')
+      hook.current?.cancel()
+      void hook.current?.requestAccountSecrets(account, 'sign')
+      pendingCheck.finish?.({ kind: 'unlocked', secrets: [] })
+      await checking
+    })
+
+    expect(first.value).toBeNull()
+    expect(hook.current?.prompt.visible).toBe(true)
+  })
+
+  it('leaves a deleted account even after the prompt was cancelled', async () => {
+    const pendingCheck: { finish?: (value: { kind: 'deleted' }) => void } = {}
+    jest.mocked(submitAccountPassword).mockReturnValue(
+      new Promise((resolve) => {
+        pendingCheck.finish = resolve
+      })
+    )
+    const hook = renderPrompt()
+    request(hook)
+
+    await act(async () => {
+      const checking = hook.current?.submit('wrong')
+      hook.current?.cancel()
+      pendingCheck.finish?.({ kind: 'deleted' })
+      await checking
+    })
+
+    expect(router.replace).toHaveBeenCalledWith('/signer/bitcoin/accountList')
   })
 
   it('resolves null when cancelled', async () => {

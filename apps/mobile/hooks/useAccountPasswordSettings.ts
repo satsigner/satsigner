@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 
+import { t } from '@/locales'
 import type { Account } from '@/types/models/Account'
 import {
   changeAccountPasswordFlow,
@@ -11,10 +12,19 @@ import {
   getAccountPasswordFailures,
   normalizeAccountPassword
 } from '@/utils/accountPasswordRules'
+import { checkAccountPassword } from '@/utils/accountPasswordUnlock'
+import type { AccountPasswordRejection } from '@/utils/accountPasswordUnlock'
+import { formatPinLockoutRemaining } from '@/utils/pinAttempts'
 
 type AccountPasswordMode = 'set' | 'change' | 'remove'
 
-type AccountPasswordSettingsResult = 'saved' | 'wrongPassword' | 'failed'
+type AccountPasswordSettingsResult =
+  | { kind: 'saved' }
+  | { kind: 'failed' }
+  | AccountPasswordRejection
+
+const SAVED: AccountPasswordSettingsResult = { kind: 'saved' }
+const FAILED: AccountPasswordSettingsResult = { kind: 'failed' }
 
 type Fields = {
   confirmation: string
@@ -28,6 +38,34 @@ const EMPTY_FIELDS: Fields = {
   current: '',
   next: '',
   understood: false
+}
+
+function getAccountPasswordSettingsError(
+  result: Exclude<AccountPasswordSettingsResult, { kind: 'saved' }>
+): string {
+  switch (result.kind) {
+    case 'wrong': {
+      const wrong = t('accountPassword.settings.wrongPassword')
+      return result.left === undefined
+        ? wrong
+        : `${wrong}\n${t('accountPassword.prompt.triesLeft', { count: result.left })}`
+    }
+    case 'locked': {
+      return t('accountPassword.prompt.locked', {
+        time: formatPinLockoutRemaining(result.remainingMs)
+      })
+    }
+    case 'deleted': {
+      return t('accountPassword.prompt.deleted')
+    }
+    case 'failed': {
+      return t('accountPassword.settings.failed')
+    }
+    default: {
+      const _exhaustive: never = result
+      return _exhaustive
+    }
+  }
 }
 
 function canSubmit(mode: AccountPasswordMode, fields: Fields): boolean {
@@ -52,19 +90,25 @@ async function runPasswordChange(
   switch (mode) {
     case 'set': {
       await protectAccountWithPassword(account, fields.next)
-      return 'saved'
+      return SAVED
     }
+    // The current password goes through the same tries and lockout as the
+    // prompt, so this form is no way around them.
     case 'change': {
-      const changed = await changeAccountPasswordFlow(
-        account,
-        fields.current,
-        fields.next
+      const result = await checkAccountPassword(account.id, async () =>
+        (await changeAccountPasswordFlow(account, fields.current, fields.next))
+          ? SAVED
+          : null
       )
-      return changed ? 'saved' : 'wrongPassword'
+      return result.kind === 'passed' ? result.value : result
     }
     case 'remove': {
-      const removed = await removeAccountPasswordFlow(account, fields.current)
-      return removed ? 'saved' : 'wrongPassword'
+      const result = await checkAccountPassword(account.id, async () =>
+        (await removeAccountPasswordFlow(account, fields.current))
+          ? SAVED
+          : null
+      )
+      return result.kind === 'passed' ? result.value : result
     }
     default: {
       const _exhaustive: never = mode
@@ -84,12 +128,12 @@ function useAccountPasswordSettings(account: Account | undefined) {
   const mutation = useMutation({
     mutationFn: async (): Promise<AccountPasswordSettingsResult> => {
       if (!account) {
-        return 'failed'
+        return FAILED
       }
       try {
         return await runPasswordChange(account, mode, fields)
       } catch {
-        return 'failed'
+        return FAILED
       }
     },
     onSettled: () => setFields(EMPTY_FIELDS)
@@ -121,5 +165,6 @@ function useAccountPasswordSettings(account: Account | undefined) {
 export {
   type AccountPasswordMode,
   type AccountPasswordSettingsResult,
+  getAccountPasswordSettingsError,
   useAccountPasswordSettings
 }

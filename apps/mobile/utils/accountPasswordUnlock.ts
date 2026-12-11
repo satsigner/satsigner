@@ -10,17 +10,23 @@ import { unlockAccountVaultFlow } from '@/utils/accountPasswordFlow'
 import { deleteBitcoinAccount } from '@/utils/deleteBitcoinAccount'
 import { getPinLockoutRemainingMs } from '@/utils/pinAttempts'
 
-type AccountPasswordSubmitResult =
-  | { kind: 'unlocked'; secrets: UnlockedSecret[] }
+type AccountPasswordRejection =
   | { kind: 'wrong'; left?: number }
   | { kind: 'locked'; remainingMs: number }
   | { kind: 'deleted' }
 
+type AccountPasswordCheckResult<T> =
+  | { kind: 'passed'; value: T }
+  | AccountPasswordRejection
+
+type AccountPasswordSubmitResult =
+  | { kind: 'unlocked'; secrets: UnlockedSecret[] }
+  | AccountPasswordRejection
+
 type AccountVaultUnlockResult =
   | { kind: 'unlocked'; account: Account }
-  | { kind: 'wrong'; left?: number }
-  | { kind: 'locked'; remainingMs: number }
-  | { kind: 'deleted' }
+  | AccountPasswordRejection
+  | { kind: 'failed' }
 
 async function handlePasswordFailure(
   accountId: string,
@@ -49,18 +55,19 @@ async function handlePasswordFailure(
 }
 
 /**
- * Checks an account password and keeps the tries. A running lockout refuses
- * the try before any key is derived. Reaching the limit under the delete
- * policy deletes the account; otherwise nothing is ever deleted.
+ * Runs a check of an account password and keeps the tries; the check
+ * resolves null on a wrong password. A running lockout refuses the try
+ * before any key is derived. Reaching the limit under the delete policy
+ * deletes the account; otherwise nothing is ever deleted.
  */
-async function submitAccountPassword(
-  account: Pick<Account, 'id' | 'keys'>,
-  password: string,
+async function checkAccountPassword<T>(
+  accountId: string,
+  check: () => Promise<T | null>,
   nowMs: number = Date.now()
-): Promise<AccountPasswordSubmitResult> {
+): Promise<AccountPasswordCheckResult<T>> {
   const { accountPasswordAttempts, setAccountPasswordAttempt } =
     useAuthStore.getState()
-  const attempt = accountPasswordAttempts[account.id] ?? NO_ATTEMPT
+  const attempt = accountPasswordAttempts[accountId] ?? NO_ATTEMPT
 
   if (getAccountPasswordGate(attempt, nowMs) === 'locked') {
     return {
@@ -69,13 +76,29 @@ async function submitAccountPassword(
     }
   }
 
-  const secrets = await unlockAccountSecrets(account, password)
-  if (secrets) {
-    setAccountPasswordAttempt(account.id, null)
-    return { kind: 'unlocked', secrets }
+  const value = await check()
+  if (value !== null) {
+    setAccountPasswordAttempt(accountId, null)
+    return { kind: 'passed', value }
   }
 
-  return handlePasswordFailure(account.id, nowMs)
+  return handlePasswordFailure(accountId, nowMs)
+}
+
+async function submitAccountPassword(
+  account: Pick<Account, 'id' | 'keys'>,
+  password: string,
+  nowMs: number = Date.now()
+): Promise<AccountPasswordSubmitResult> {
+  const result = await checkAccountPassword(
+    account.id,
+    () => unlockAccountSecrets(account, password),
+    nowMs
+  )
+  if (result.kind !== 'passed') {
+    return result
+  }
+  return { kind: 'unlocked', secrets: result.value }
 }
 
 /**
@@ -98,18 +121,22 @@ async function submitAccountVaultUnlock(
     }
   }
 
-  const account = await unlockAccountVaultFlow(accountId, password)
-  if (account) {
-    setAccountPasswordAttempt(accountId, null)
-    return { account, kind: 'unlocked' }
+  const outcome = await unlockAccountVaultFlow(accountId, password)
+  if (outcome.kind === 'wrongPassword') {
+    return handlePasswordFailure(accountId, nowMs)
   }
-
-  return handlePasswordFailure(accountId, nowMs)
+  if (outcome.kind === 'failed') {
+    return { kind: 'failed' }
+  }
+  setAccountPasswordAttempt(accountId, null)
+  return { account: outcome.account, kind: 'unlocked' }
 }
 
 export {
+  type AccountPasswordRejection,
   type AccountPasswordSubmitResult,
   type AccountVaultUnlockResult,
+  checkAccountPassword,
   submitAccountPassword,
   submitAccountVaultUnlock
 }

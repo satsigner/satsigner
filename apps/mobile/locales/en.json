@@ -582,6 +582,7 @@
     "prompt.accessAccount": "Enter the password to unlock this account.",
     "prompt.checking": "Checking…",
     "prompt.deleted": "The account was deleted after too many wrong passwords.",
+    "prompt.failed": "Could not open the account. Try again.",
     "prompt.locked": "Too many wrong passwords\nTry again in %{time}",
     "prompt.placeholder": "Password",
     "prompt.signCancelled": "Signing cancelled. Nothing was signed.",

@@ -55,7 +55,7 @@ export const LEGACY_KDF_CONFIG: KdfConfig = {
   name: 'pbkdf2'
 }
 
-export const PREFERENCE_ORDER: KdfConfig[] = [
+const PREFERENCE_ORDER: KdfConfig[] = [
   ARGON2ID_CONFIG,
   SCRYPT_CONFIG,
   PBKDF2_CONFIG
@@ -125,7 +125,7 @@ export function deriveWithConfig(
               return
             }
             if (!isValidKdfOutput(derivedKey)) {
-              reject(new Error('KDF returned no result'))
+              reject(new Error('KDF returned invalid result'))
               return
             }
             resolve(digestToHex(derivedKey))
@@ -147,7 +147,7 @@ export function deriveWithConfig(
               return
             }
             if (!isValidKdfOutput(derivedKey)) {
-              reject(new Error('KDF returned no result'))
+              reject(new Error('KDF returned invalid result'))
               return
             }
             resolve(digestToHex(derivedKey))
@@ -168,7 +168,7 @@ export function markKdfUnavailable(config: KdfConfig) {
   availabilityCache.set(config.name, false)
 }
 
-export function isKdfAvailable(config: KdfConfig): boolean {
+function isKdfAvailable(config: KdfConfig): boolean {
   const cached = availabilityCache.get(config.name)
   if (cached !== undefined) {
     return cached
@@ -221,6 +221,11 @@ export function getBestAvailableKdf(): KdfConfig {
   }
   // pbkdf2 has shipped in every supported runtime; unreachable in practice.
   return PBKDF2_CONFIG
+}
+
+/** Every KDF usable in this environment, strongest first. */
+export function getAvailableKdfs(): KdfConfig[] {
+  return PREFERENCE_ORDER.filter((config) => isKdfAvailable(config))
 }
 
 /**

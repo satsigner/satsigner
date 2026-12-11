@@ -21,6 +21,8 @@ jest.mock<typeof import('react-native-quick-crypto')>(
 
 import { deleteWalletDb } from '@/api/bdk'
 import { writeLockedAccount } from '@/db/mutations/accounts'
+import { getAccountLockedData } from '@/db/queries/accounts'
+import { clearAccountStatusHashCache } from '@/storage/electrumStatusCache'
 import { useAccountsStore } from '@/store/accounts'
 import {
   isAccountVaultUnlocked,
@@ -31,13 +33,16 @@ import type { Account } from '@/types/models/Account'
 import {
   changeAccountPassword,
   removeAccountPassword,
-  setAccountPassword
+  setAccountPassword,
+  unlockAccountSecretsWithKey
 } from '@/utils/accountPassword'
 import {
   changeAccountPasswordFlow,
   lockAccountVaultFlow,
+  lockAllAccountVaultsFlow,
   protectAccountWithPassword,
-  removeAccountPasswordFlow
+  removeAccountPasswordFlow,
+  unlockAccountVaultFlow
 } from '@/utils/accountPasswordFlow'
 import {
   cancelAccountSync,
@@ -74,6 +79,15 @@ jest.mock<typeof import('@/utils/accountSyncRuns')>(
   () => ({
     cancelAccountSync: jest.fn(),
     waitForAccountSyncWork: jest.fn()
+  })
+)
+jest.mock<typeof import('@/storage/electrumStatusCache')>(
+  '@/storage/electrumStatusCache',
+  () => ({
+    ...jest.requireActual<typeof import('@/storage/electrumStatusCache')>(
+      '@/storage/electrumStatusCache'
+    ),
+    clearAccountStatusHashCache: jest.fn()
   })
 )
 jest.mock<typeof import('@/store/accounts')>('@/store/accounts', () => ({
@@ -156,6 +170,7 @@ describe('account password flows', () => {
 
     expect(cancelAccountSync).toHaveBeenCalledWith(account.id)
     expect(deleteWalletDb).toHaveBeenCalledWith(OLD_DB)
+    expect(clearAccountStatusHashCache).toHaveBeenCalledWith(account.id)
     expect(setAccountPassword).toHaveBeenCalledWith(account, 'Correct-Horse9')
     expect(isAccountVaultUnlocked(account.id)).toBe(true)
     expect(updateAccount).toHaveBeenCalledWith({
@@ -174,8 +189,29 @@ describe('account password flows', () => {
 
     expect(cancelAccountSync).toHaveBeenCalledWith(account.id)
     expect(deleteWalletDb).toHaveBeenCalledWith(OLD_DB)
+    expect(clearAccountStatusHashCache).toHaveBeenCalledWith(account.id)
     expect(isAccountVaultUnlocked(account.id)).toBe(false)
     expect(scrubLockedAccountInStore).toHaveBeenCalledWith(account.id)
+  })
+
+  it('locks every vault even when closing one wallet fails', async () => {
+    const other = { ...account, id: 'acc-2' }
+    useAccountVaultSessionStore
+      .getState()
+      .setUnlockedVault(account.id, FAKE_VAULT)
+    useAccountVaultSessionStore
+      .getState()
+      .setUnlockedVault(other.id, FAKE_VAULT)
+    jest
+      .mocked(waitForAccountSyncWork)
+      .mockRejectedValueOnce(new Error('sync stuck'))
+
+    await lockAllAccountVaultsFlow()
+
+    expect(isAccountVaultUnlocked(account.id)).toBe(false)
+    expect(isAccountVaultUnlocked(other.id)).toBe(false)
+    expect(scrubLockedAccountInStore).toHaveBeenCalledWith(account.id)
+    expect(scrubLockedAccountInStore).toHaveBeenCalledWith(other.id)
   })
 
   it('restores plaintext storage when the password is removed', async () => {
@@ -218,5 +254,42 @@ describe('account password flows', () => {
 
     expect(updateAccount).not.toHaveBeenCalled()
     expect(writeLockedAccount).not.toHaveBeenCalled()
+  })
+
+  it('reports a wrong password when the keys do not open', async () => {
+    jest.mocked(unlockAccountSecretsWithKey).mockResolvedValue(null)
+
+    await expect(
+      unlockAccountVaultFlow(account.id, 'Wrong-Pass1')
+    ).resolves.toStrictEqual({ kind: 'wrongPassword' })
+  })
+
+  it('does not count unreadable account data as a wrong password', async () => {
+    jest.mocked(unlockAccountSecretsWithKey).mockResolvedValue(FAKE_VAULT)
+    jest.mocked(getAccountLockedData).mockReturnValue({
+      cipher: 'AAAA',
+      iv: '00'.repeat(12),
+      kdf: FAKE_VAULT.passwordKey.kdf,
+      salt: FAKE_VAULT.passwordKey.salt,
+      tag: '00'.repeat(16),
+      v: 1
+    })
+
+    await expect(
+      unlockAccountVaultFlow(account.id, 'Correct-Horse9')
+    ).resolves.toStrictEqual({ kind: 'failed' })
+    expect(isAccountVaultUnlocked(account.id)).toBe(false)
+  })
+
+  it('drops an unlock that finishes after the app locked', async () => {
+    jest.mocked(unlockAccountSecretsWithKey).mockImplementation(() => {
+      useAccountVaultSessionStore.getState().clearAllUnlockedVaults()
+      return Promise.resolve(FAKE_VAULT)
+    })
+
+    await expect(
+      unlockAccountVaultFlow(account.id, 'Correct-Horse9')
+    ).resolves.toStrictEqual({ kind: 'failed' })
+    expect(isAccountVaultUnlocked(account.id)).toBe(false)
   })
 })

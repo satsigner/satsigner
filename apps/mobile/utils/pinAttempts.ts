@@ -43,8 +43,7 @@ function toPinAttempts(
   if (policy === 'unlimited') {
     return { failed: safeFailed, status: 'unlimited' }
   }
-  const safeMax = normalizeMaxTries(maxTries)
-  const left = safeMax - safeFailed
+  const left = normalizeMaxTries(maxTries) - safeFailed
   return left > 0 ? { left, status: 'counting' } : { status: 'exhausted' }
 }
 

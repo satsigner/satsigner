@@ -2,7 +2,6 @@ import type { Draft } from 'immer'
 import { create } from 'zustand'
 import { immer } from 'zustand/middleware/immer'
 
-import { MAX_ACCOUNT_KEY_SLOTS } from '@/config/auth'
 import {
   deleteAccount as deleteAccountDb,
   deleteAllAccounts as deleteAllAccountsDb,
@@ -53,7 +52,10 @@ import {
   applyTxLabelToAccount,
   applyUtxoLabelToAccount
 } from '@/utils/accountLabelMemory'
-import { createLockedAccountStub } from '@/utils/accountVaultData'
+import {
+  createLockedAccountStub,
+  getStoredKeySlotCount
+} from '@/utils/accountVaultData'
 import { sortDmsByCreatedAt } from '@/utils/nostrDms'
 import {
   deleteNostrAccountSecretSafe,
@@ -226,11 +228,7 @@ const useAccountsStore = create<AccountsState & AccountsAction>()(
     deleteAccount: (id) => {
       const account = get().accounts.find((a) => a.id === id)
       if (account) {
-        const keySlotCount =
-          account.passwordProtected && account.keys.length === 0
-            ? MAX_ACCOUNT_KEY_SLOTS
-            : account.keys.length
-        deleteAllKeySecrets(account.id, keySlotCount)
+        deleteAllKeySecrets(account.id, getStoredKeySlotCount(account))
         void deleteNostrAccountSecretSafe(account.id)
       }
       useNostrStore.getState().removeAccountNostrState(id)
@@ -250,11 +248,7 @@ const useAccountsStore = create<AccountsState & AccountsAction>()(
       const { accounts } = get()
       await Promise.all(
         accounts.map(async (account) => {
-          const keySlotCount =
-            account.passwordProtected && account.keys.length === 0
-              ? MAX_ACCOUNT_KEY_SLOTS
-              : account.keys.length
-          await deleteAllKeySecrets(account.id, keySlotCount)
+          await deleteAllKeySecrets(account.id, getStoredKeySlotCount(account))
           await deleteNostrAccountSecretSafe(account.id)
         })
       )

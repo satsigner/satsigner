@@ -167,6 +167,19 @@ describe('accountVaultData', () => {
     expect(hydrated.nostr.commonNsec).toBe('')
   })
 
+  it('does not restore a sync that a restart cut short', () => {
+    const envelope = sealAccountData(
+      { ...sampleAccount, syncStatus: 'syncing' },
+      PASSWORD_KEY
+    )
+    const opened = openAccountData(envelope, PASSWORD_KEY.key)
+    expect(opened).not.toBeNull()
+
+    const hydrated = hydrateUnlockedAccount(sampleAccount, opened!)
+
+    expect(hydrated.syncStatus).toBe('synced')
+  })
+
   it('returns null when opening with a wrong key', () => {
     const envelope = sealAccountData(sampleAccount, PASSWORD_KEY)
 

@@ -22,6 +22,11 @@ import { Colors } from '@/styles'
 import type { Account, Key, UnlockedSecret } from '@/types/models/Account'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import { resolveKeySecret } from '@/utils/accountSigning'
+import {
+  parseKeyIndex,
+  splitMnemonicWords,
+  toSeedLayoutCount
+} from '@/utils/seed'
 import { wifFromStoredSecret } from '@/utils/wif'
 
 // The PIN is asked once per visit: account updates (sync progress, labels)
@@ -47,33 +52,7 @@ function toReveal(
     : { status: 'empty' }
 }
 
-const DECIMAL_INDEX_PATTERN = /^\d+$/
 const MNEMONIC_COLUMNS = 3
-const VALID_SEED_COUNTS = [12, 15, 18, 21, 24] as const
-
-function parseKeyIndex(raw: string | string[] | undefined): number | null {
-  const value = Array.isArray(raw) ? raw[0] : raw
-  if (value === undefined || value === '') {
-    return 0
-  }
-  if (!DECIMAL_INDEX_PATTERN.test(value)) {
-    return null
-  }
-  return Number.parseInt(value, 10)
-}
-
-function splitMnemonicWords(mnemonic: string): string[] {
-  return mnemonic.replaceAll(',', ' ').trim().split(/\s+/).filter(Boolean)
-}
-
-function toSeedLayoutCount(wordCount: number): 12 | 15 | 18 | 21 | 24 {
-  for (const count of VALID_SEED_COUNTS) {
-    if (wordCount <= count) {
-      return count
-    }
-  }
-  return 24
-}
 
 export default function SeedWordsPage() {
   const { id: accountId, keyIndex } = useLocalSearchParams<
@@ -118,9 +97,8 @@ function SeedWordsContent({
   const mnemonic = reveal.status === 'revealed' ? reveal.mnemonic : ''
   const wif = reveal.status === 'revealed' ? reveal.wif : ''
   const noMnemonicAvailable = reveal.status === 'empty'
-  const words = mnemonic ? splitMnemonicWords(mnemonic) : []
+  const words = splitMnemonicWords(mnemonic)
   const normalizedMnemonic = words.join(' ')
-  const displayWordCount = words.length || key.mnemonicWordCount || 24
 
   // After the PIN, a protected account also asks for its password.
   async function handleSuccessPin() {
@@ -205,7 +183,7 @@ function SeedWordsContent({
                   {key.name || `Key ${keyIndexNum + 1}`}
                 </SSText>
                 <SSText center uppercase>
-                  {displayWordCount} {t('account.mnemonic.title')}
+                  {words.length} {t('account.mnemonic.title')}
                   {key.mnemonicWordList
                     ? ` (${key.mnemonicWordList.replaceAll('_', ' ')})`
                     : ''}

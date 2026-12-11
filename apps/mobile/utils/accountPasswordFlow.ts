@@ -2,6 +2,7 @@ import { deleteWalletDb } from '@/api/bdk'
 import { SUPERSEDED_SYNC_WAIT_TIMEOUT_MS } from '@/constants/sync'
 import { writeLockedAccount } from '@/db/mutations/accounts'
 import { getAccountById, getAccountLockedData } from '@/db/queries/accounts'
+import { clearAccountStatusHashCache } from '@/storage/electrumStatusCache'
 import { useAccountsStore } from '@/store/accounts'
 import { useAccountVaultSessionStore } from '@/store/accountVaultSession'
 import { useWalletsStore } from '@/store/wallets'
@@ -22,9 +23,12 @@ import {
   sealAccountData
 } from '@/utils/accountVaultData'
 
+// The wallet DB and the Electrum status cache both list the account's
+// addresses in plaintext, so neither may outlive the unlocked session.
 async function closeAndDeleteAccountWallet(accountId: string): Promise<void> {
   cancelAccountSync(accountId)
   await waitForAccountSyncWork(accountId, SUPERSEDED_SYNC_WAIT_TIMEOUT_MS)
+  clearAccountStatusHashCache(accountId)
   const dbPath = useWalletsStore.getState().dbPaths[accountId]
   useWalletsStore.getState().removeAccountWallet(accountId)
   if (dbPath) {
@@ -44,30 +48,42 @@ async function protectAccountWithPassword(
   updateAccount({ ...current, passwordProtected: true })
 }
 
+/** Only `wrongPassword` may count against the password tries. */
+type VaultUnlockOutcome =
+  | { kind: 'unlocked'; account: Account }
+  | { kind: 'wrongPassword' }
+  | { kind: 'failed' }
+
 async function unlockAccountVaultFlow(
   accountId: string,
   password: string
-): Promise<Account | null> {
+): Promise<VaultUnlockOutcome> {
   const account = useAccountsStore
     .getState()
     .accounts.find((a) => a.id === accountId)
   if (!account) {
-    return null
+    return { kind: 'failed' }
   }
+  const { sessionEpoch } = useAccountVaultSessionStore.getState()
   const vault = await unlockAccountSecretsWithKey(account, password)
   if (!vault) {
-    return null
+    return { kind: 'wrongPassword' }
+  }
+  // The app locked while the key was derived: that session is gone.
+  if (useAccountVaultSessionStore.getState().sessionEpoch !== sessionEpoch) {
+    return { kind: 'failed' }
   }
   const lockedEnvelope = getAccountLockedData(accountId)
   if (lockedEnvelope) {
+    // The keys opened, so the password is right even if the data does not.
     const data = openAccountData(lockedEnvelope, vault.passwordKey.key)
     if (!data) {
-      return null
+      return { kind: 'failed' }
     }
     const hydrated = hydrateUnlockedAccount(account, data)
     useAccountVaultSessionStore.getState().setUnlockedVault(accountId, vault)
     useAccountsStore.getState().hydrateUnlockedAccountInStore(hydrated)
-    return hydrated
+    return { account: hydrated, kind: 'unlocked' }
   }
   // Legacy password-protected account (restored from a backup or upgrade that
   // predates locked_data): hydrate from its SQLite row now that the password
@@ -77,13 +93,16 @@ async function unlockAccountVaultFlow(
   const migratedEnvelope = sealAccountData(legacyHydrated, vault.passwordKey)
   writeLockedAccount(legacyHydrated, JSON.stringify(migratedEnvelope))
   useAccountsStore.getState().hydrateUnlockedAccountInStore(legacyHydrated)
-  return legacyHydrated
+  return { account: legacyHydrated, kind: 'unlocked' }
 }
 
 async function lockAccountVaultFlow(accountId: string): Promise<void> {
-  await closeAndDeleteAccountWallet(accountId)
-  useAccountVaultSessionStore.getState().lockAccountVaultState(accountId)
-  useAccountsStore.getState().scrubLockedAccountInStore(accountId)
+  try {
+    await closeAndDeleteAccountWallet(accountId)
+  } finally {
+    useAccountVaultSessionStore.getState().lockAccountVaultState(accountId)
+    useAccountsStore.getState().scrubLockedAccountInStore(accountId)
+  }
 }
 
 async function lockAllAccountVaultsFlow(): Promise<void> {
@@ -100,10 +119,11 @@ async function lockAllAccountVaultsFlow(): Promise<void> {
     .map((a) => a.id)
 
   const allIds = [...new Set([...unlockedIds, ...protectedWithWallet])]
-  for (const id of allIds) {
-    await lockAccountVaultFlow(id)
-  }
+  // Dropping the keys first ends the session at once, so an unlock still
+  // deriving its key cannot land in it while the wallets close.
   useAccountVaultSessionStore.getState().clearAllUnlockedVaults()
+  // One account failing to close its wallet must not keep the others open.
+  await Promise.allSettled(allIds.map(lockAccountVaultFlow))
 }
 
 async function changeAccountPasswordFlow(

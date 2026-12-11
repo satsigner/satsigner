@@ -10,6 +10,8 @@ type UnlockedAccountVault = {
 
 type AccountVaultSessionState = {
   unlockedVaults: Record<string, UnlockedAccountVault>
+  /** Bumped by every app lock, so an unlock started before it can tell. */
+  sessionEpoch: number
   setUnlockedVault: (accountId: string, vault: UnlockedAccountVault) => void
   lockAccountVaultState: (accountId: string) => void
   clearAllUnlockedVaults: () => void
@@ -22,7 +24,11 @@ type AccountVaultSessionState = {
  */
 const useAccountVaultSessionStore = create<AccountVaultSessionState>()(
   (set) => ({
-    clearAllUnlockedVaults: () => set({ unlockedVaults: {} }),
+    clearAllUnlockedVaults: () =>
+      set((state) => ({
+        sessionEpoch: state.sessionEpoch + 1,
+        unlockedVaults: {}
+      })),
     lockAccountVaultState: (accountId) =>
       set((state) => {
         if (!(accountId in state.unlockedVaults)) {
@@ -31,6 +37,7 @@ const useAccountVaultSessionStore = create<AccountVaultSessionState>()(
         const { [accountId]: _, ...rest } = state.unlockedVaults
         return { unlockedVaults: rest }
       }),
+    sessionEpoch: 0,
     setUnlockedVault: (accountId, vault) =>
       set((state) => ({
         unlockedVaults: {

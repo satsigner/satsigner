@@ -172,7 +172,11 @@ export async function dropSeedFromKey(
 
   const decryptedString = await aesDecrypt(stored.secret, pin, stored.iv)
   const decryptedSecret = SecretSchema.parse(JSON.parse(decryptedString))
-  // A password envelope holds the seed too, so it goes with it.
+  // The password envelope also holds the xpub, fingerprint and descriptors;
+  // stripping it would leave the key with nothing.
+  if (decryptedSecret.locked) {
+    throw new Error('Cannot drop the seed of a password-protected key')
+  }
   const secretWithoutSeed: Secret = {
     extendedPublicKey: decryptedSecret.extendedPublicKey,
     externalDescriptor: decryptedSecret.externalDescriptor,

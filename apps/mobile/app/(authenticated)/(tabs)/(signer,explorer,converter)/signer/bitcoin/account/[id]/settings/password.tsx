@@ -6,7 +6,10 @@ import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
-import { useAccountPasswordSettings } from '@/hooks/useAccountPasswordSettings'
+import {
+  getAccountPasswordSettingsError,
+  useAccountPasswordSettings
+} from '@/hooks/useAccountPasswordSettings'
 import type { AccountPasswordMode } from '@/hooks/useAccountPasswordSettings'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
@@ -82,12 +85,15 @@ export default function AccountPasswordSettings() {
 
   async function handleSubmit() {
     const result = await form.submit()
-    if (result === 'saved') {
+    if (result.kind === 'saved') {
       toast.success(tn(`saved.${form.mode}`))
       router.back()
       return
     }
-    toast.error(result === 'wrongPassword' ? tn('wrongPassword') : tn('failed'))
+    toast.error(getAccountPasswordSettingsError(result))
+    if (result.kind === 'deleted') {
+      router.replace('/signer/bitcoin/accountList')
+    }
   }
 
   const askCurrent = form.mode !== 'set'

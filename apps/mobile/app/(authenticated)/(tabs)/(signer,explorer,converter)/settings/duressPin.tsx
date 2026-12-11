@@ -60,6 +60,11 @@ function SetDuressPinForm({ pinLength }: { pinLength: number }) {
     setConfirmationPinArray(emptyPin(pinLength))
   }
 
+  function resetPins() {
+    setPinArray(emptyPin(pinLength))
+    setConfirmationPinArray(emptyPin(pinLength))
+  }
+
   function handleConfirmationPinChange(update: SetStateAction<string[]>) {
     if (loading) {
       return
@@ -71,36 +76,28 @@ function SetDuressPinForm({ pinLength }: { pinLength: number }) {
     if (loading) {
       return
     }
-    setPinArray(emptyPin(pinLength))
-    setConfirmationPinArray(emptyPin(pinLength))
+    resetPins()
     setStage('set')
   }
 
   async function persistDuressPin(pin: string) {
-    try {
-      const result = await setDuressPinSafely(pin)
-      if (result === 'mainPinMissing') {
-        toast.error(t('auth.pinMustBeSetBeforeDuress'))
-      }
-      if (result === 'matchesMainPin') {
-        toast.error(t('auth.pinMatchDuressPin'))
-        setPinArray(emptyPin(pinLength))
-        setConfirmationPinArray(emptyPin(pinLength))
-        setStage('set')
-      }
-      if (result === 'failed') {
-        toast.error(t('auth.duressPinSetFailed'))
-      }
-      return result === 'set'
-    } catch {
-      toast.error(t('auth.duressPinSetFailed'))
-      return false
+    const result = await setDuressPinSafely(pin)
+    if (result === 'mainPinMissing') {
+      toast.error(t('auth.pinMustBeSetBeforeDuress'))
     }
+    if (result === 'matchesMainPin') {
+      toast.error(t('auth.pinMatchDuressPin'))
+      resetPins()
+      setStage('set')
+    }
+    if (result === 'failed') {
+      toast.error(t('auth.duressPinSetFailed'))
+    }
+    return result === 'set'
   }
 
   function handleSetPinLater() {
-    setPinArray(emptyPin(pinLength))
-    setConfirmationPinArray(emptyPin(pinLength))
+    resetPins()
     router.back()
   }
 
@@ -126,8 +123,7 @@ function SetDuressPinForm({ pinLength }: { pinLength: number }) {
       return
     }
 
-    setPinArray(emptyPin(pinLength))
-    setConfirmationPinArray(emptyPin(pinLength))
+    resetPins()
     router.back()
   }
 

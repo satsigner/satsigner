@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { MAX_ACCOUNT_KEY_SLOTS } from '@/config/auth'
 import { LabelSchema } from '@/types/bips/329'
 import type { Label } from '@/types/bips/329'
 import {
@@ -17,6 +18,7 @@ import {
   sealEnvelope
 } from '@/utils/accountPasswordEnvelope'
 import type { PasswordKey } from '@/utils/accountPasswordEnvelope'
+import { toRestoredSyncStatus } from '@/utils/accountSync'
 
 const LockedTransactionSchema = TransactionSchema.extend({
   timestamp: z.coerce.date().optional()
@@ -117,6 +119,18 @@ function createLockedAccountStub(base: LockedAccountStubBase): Account {
   }
 }
 
+/**
+ * How many key secret slots an account may hold in secure storage. A locked
+ * stub hides its key count, so every slot it could use is covered.
+ */
+function getStoredKeySlotCount(
+  account: Pick<Account, 'keys' | 'passwordProtected'>
+): number {
+  return account.passwordProtected && account.keys.length === 0
+    ? MAX_ACCOUNT_KEY_SLOTS
+    : account.keys.length
+}
+
 function stripKeySecret(key: Key) {
   const { accountId: _a, iv: _iv, secret: _s, ...meta } = key
   return meta
@@ -207,7 +221,7 @@ function hydrateUnlockedAccount(
     policyType: data.policyType,
     rpcLastBlockHash: data.rpcLastBlockHash,
     summary: data.summary,
-    syncStatus: data.syncStatus,
+    syncStatus: toRestoredSyncStatus(data.syncStatus, data.lastSyncedAt),
     transactions: data.transactions,
     utxos: data.utxos
   }
@@ -216,6 +230,7 @@ function hydrateUnlockedAccount(
 export {
   createLockedAccountStub,
   extractLockedAccountData,
+  getStoredKeySlotCount,
   hydrateUnlockedAccount,
   type LockedAccountData,
   LockedAccountDataSchema,

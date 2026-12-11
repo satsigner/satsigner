@@ -42,6 +42,13 @@ const CLOSED: PromptState = {
   visible: false
 }
 
+type PromptFailure =
+  | { kind: 'wrong'; left?: number }
+  | { kind: 'locked'; remainingMs: number }
+  | { kind: 'failed' }
+
+const ACCOUNT_LIST_ROUTE = '/signer/bitcoin/accountList'
+
 function wrongPasswordMessage(left: number | undefined) {
   if (left === undefined) {
     return t('accountPassword.prompt.wrong')
@@ -52,6 +59,26 @@ function wrongPasswordMessage(left: number | undefined) {
   )}`
 }
 
+function failureMessage(failure: PromptFailure) {
+  switch (failure.kind) {
+    case 'wrong': {
+      return wrongPasswordMessage(failure.left)
+    }
+    case 'locked': {
+      return t('accountPassword.prompt.locked', {
+        time: formatPinLockoutRemaining(failure.remainingMs)
+      })
+    }
+    case 'failed': {
+      return t('accountPassword.prompt.failed')
+    }
+    default: {
+      const _exhaustive: never = failure
+      return _exhaustive
+    }
+  }
+}
+
 /**
  * One password prompt per request:
  * - `requestAccountSecrets`: unlocks key secrets for a single signing/export op.
@@ -60,6 +87,7 @@ function wrongPasswordMessage(left: number | undefined) {
 function useAccountPasswordPrompt() {
   const [state, setState] = useState<PromptState>(CLOSED)
   const pending = useRef<PromptRequest | null>(null)
+  const inFlight = useRef<PromptRequest | null>(null)
 
   function cancelPending() {
     const request = pending.current
@@ -107,88 +135,90 @@ function useAccountPasswordPrompt() {
     })
   }
 
-  async function submit(password: string) {
-    const request = pending.current
-    if (!request || state.submitting) {
+  function close() {
+    pending.current = null
+    setState(CLOSED)
+  }
+
+  function showFailure(failure: PromptFailure) {
+    setState((current) => ({
+      ...current,
+      error: failureMessage(failure),
+      submitting: false
+    }))
+  }
+
+  function leaveDeletedAccount() {
+    cancelPending()
+    toast.error(t('accountPassword.prompt.deleted'))
+    router.replace(ACCOUNT_LIST_ROUTE)
+  }
+
+  async function submitVault(request: VaultPromptRequest, password: string) {
+    const result = await submitAccountVaultUnlock(request.accountId, password)
+    // The account is gone whether or not the prompt is still open.
+    if (result.kind === 'deleted') {
+      leaveDeletedAccount()
       return
     }
-    setState((current) => ({ ...current, error: '', submitting: true }))
-
-    if (request.kind === 'vault') {
-      const result = await submitAccountVaultUnlock(request.accountId, password)
-      switch (result.kind) {
-        case 'unlocked': {
-          pending.current = null
-          setState(CLOSED)
-          request.resolve(true)
-          return
-        }
-        case 'deleted': {
-          cancelPending()
-          toast.error(t('accountPassword.prompt.deleted'))
-          router.replace('/signer/bitcoin/accountList')
-          return
-        }
-        case 'locked': {
-          setState((current) => ({
-            ...current,
-            error: t('accountPassword.prompt.locked', {
-              time: formatPinLockoutRemaining(result.remainingMs)
-            }),
-            submitting: false
-          }))
-          return
-        }
-        case 'wrong': {
-          setState((current) => ({
-            ...current,
-            error: wrongPasswordMessage(result.left),
-            submitting: false
-          }))
-          return
-        }
-        default: {
-          const _exhaustive: never = result
-          return _exhaustive
-        }
-      }
+    // Cancelled or replaced (app lock included) while the key was derived.
+    if (pending.current !== request) {
+      return
     }
+    if (result.kind === 'unlocked') {
+      close()
+      request.resolve(true)
+      return
+    }
+    showFailure(result)
+  }
 
+  async function submitSecrets(
+    request: SecretsPromptRequest,
+    password: string
+  ) {
     const result = await submitAccountPassword(request.account, password)
-    switch (result.kind) {
-      case 'unlocked': {
-        pending.current = null
-        setState(CLOSED)
-        request.resolve(result.secrets)
-        return
-      }
-      case 'deleted': {
-        cancelPending()
-        toast.error(t('accountPassword.prompt.deleted'))
-        router.replace('/signer/bitcoin/accountList')
-        return
-      }
-      case 'locked': {
-        setState((current) => ({
-          ...current,
-          error: t('accountPassword.prompt.locked', {
-            time: formatPinLockoutRemaining(result.remainingMs)
-          }),
-          submitting: false
-        }))
-        return
-      }
-      case 'wrong': {
-        setState((current) => ({
-          ...current,
-          error: wrongPasswordMessage(result.left),
-          submitting: false
-        }))
-        return
-      }
-      default: {
-        const _exhaustive: never = result
-        return _exhaustive
+    if (result.kind === 'deleted') {
+      leaveDeletedAccount()
+      return
+    }
+    if (pending.current !== request) {
+      return
+    }
+    if (result.kind === 'unlocked') {
+      close()
+      request.resolve(result.secrets)
+      return
+    }
+    showFailure(result)
+  }
+
+  async function submit(password: string) {
+    const request = pending.current
+    // A ref, not state: two submits in one render must not both count.
+    if (!request || inFlight.current === request) {
+      return
+    }
+    inFlight.current = request
+    setState((current) => ({ ...current, error: '', submitting: true }))
+    await submitRequest(request, password)
+    if (inFlight.current === request) {
+      inFlight.current = null
+    }
+  }
+
+  // Never throws, so the caller can always release the request.
+  async function submitRequest(request: PromptRequest, password: string) {
+    // Async functions reject rather than throw, so this stays outside `try`.
+    const submission =
+      request.kind === 'vault'
+        ? submitVault(request, password)
+        : submitSecrets(request, password)
+    try {
+      await submission
+    } catch {
+      if (pending.current === request) {
+        showFailure({ kind: 'failed' })
       }
     }
   }

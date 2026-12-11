@@ -298,7 +298,9 @@ function updateAccountRow(
 function updateFullAccount(account: Account) {
   if (account.passwordProtected) {
     const vault = getUnlockedVault(account.id)
-    if (!vault) {
+    // A protected account always has keys; one without them is the name-only
+    // stub, and sealing it would overwrite the account's data.
+    if (!vault || account.keys.length === 0) {
       updateAccountName(account.id, account.name)
       return
     }

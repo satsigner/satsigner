@@ -19,9 +19,7 @@ function useStoredPinLength() {
     // The length changes with the PIN, so a cached value can be stale.
     gcTime: 0,
     queryFn: fetchStoredPinLength,
-    queryKey: STORED_PIN_LENGTH_QUERY_KEY,
-    refetchOnMount: 'always',
-    staleTime: 0
+    queryKey: STORED_PIN_LENGTH_QUERY_KEY
   })
   return data
 }
