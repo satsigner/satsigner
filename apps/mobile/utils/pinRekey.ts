@@ -227,6 +227,15 @@ async function rollBackPinRekey(journal: PinRekeyJournal): Promise<void> {
 }
 
 /**
+ * Returns whether an unresolved rekey journal is still present. While one
+ * exists, secrets may be split between `fromDigest` and `toDigest`, so a
+ * single-slot probe must not promote `toDigest` as committed.
+ */
+async function hasPendingPinRekey(): Promise<boolean> {
+  return (await readPinRekeyJournal()) !== null
+}
+
+/**
  * Finishes a PIN change cut short by a crash. Once the new digest is
  * committed every secret already moved, so only the journal is left;
  * otherwise the moved secrets go back to the digest the stored PIN opens.
@@ -234,13 +243,19 @@ async function rollBackPinRekey(journal: PinRekeyJournal): Promise<void> {
  * Run before checking a PIN.
  */
 async function applyPendingPinRekey(): Promise<void> {
+  await applyPendingPinKdfCommit()
   const journal = await readPinRekeyJournal()
   if (!journal) {
     return
   }
-  await applyPendingPinKdfCommit()
   const committedDigest = await getItem(PIN_KEY)
   if (committedDigest === journal.toDigest) {
+    await moveSecrets(
+      journal.slots,
+      journal.fromDigest,
+      journal.toDigest,
+      'skip'
+    )
     await clearPinRekeyJournal()
     return
   }
@@ -272,6 +287,7 @@ export {
   applyPendingPinRekey,
   clearPinRekeyJournal,
   clearPinRekeyJournalFor,
+  hasPendingPinRekey,
   listPinSecretSlots,
   type PinSecretSlot,
   rekeyPinSecrets

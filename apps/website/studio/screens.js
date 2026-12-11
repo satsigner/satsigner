@@ -192,7 +192,8 @@ coins.forEach((coin, i) => {
   if (coin.addressIndex === undefined) coin.addressIndex = i * 2
 })
 const coinSort = { field: 'amount', dir: 'desc' }
-const usd = (sats) => ((sats / SATS_PER_BTC) * USD_PER_BTC).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const kitMask = ss.maskIfPrivate
+const usd = (sats) => kitMask(((sats / SATS_PER_BTC) * USD_PER_BTC).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
 const shortDate = (ms) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 
 // SSUtxoSizeMeter: square-root scale, 1–82% width.
@@ -213,9 +214,9 @@ function utxoItem(coin, largest) {
               ss.hstack({ gap: 'xs', style: 'align-items:baseline' }, ss.styledSat({ amount: coin.value, textSize: 'md' }), ss.text({ size: 'xs', color: 'muted' }, t('bitcoin.sats'))),
               ss.hstack({ gap: 'xs', style: 'align-items:baseline' }, ss.text({}, usd(coin.value)), ss.text({ color: 'muted' }, 'USD')))),
           ss.vstack({ gap: 'xs', style: 'align-items:flex-end' },
-            ss.hstack({ gap: 'xs', style: 'align-items:baseline' }, ss.text({}, coin.address), ss.text({ color: 'muted' }, '(' + coin.addressIndex + ')')),
+            ss.hstack({ gap: 'xs', style: 'align-items:baseline' }, ss.text({}, kitMask(coin.address)), ss.text({ color: 'muted' }, '(' + coin.addressIndex + ')')),
             ss.text({ style: 'color:var(--gray-100)' }, shortDate(coin.timestamp)))),
-        ss.text({ color: coin.label ? 'white' : 'muted' }, coin.label || t('utxo.noLabel')))}</button>
+        ss.text({ color: coin.label && !ss.isPrivacyOn() ? 'white' : 'muted' }, kitMask(coin.label || t('utxo.noLabel'))))}</button>
       <button type="button" class="utxo-exclude${coin.excluded ? ' is-on' : ''}" data-exclude="${coin.id}" aria-label="Exclude">${ss.icon('exclude', { size: 16 })}</button>
     </div>
     ${sizeMeter(coin.value, largest, coin.selected)}
@@ -252,7 +253,7 @@ registerScreen('coin-list', {
       <div class="coin-head">${coinHeader('bubbles', 'coin-bubbles')}</div>
       ${ss.separator({ color: 'grayDark', style: 'margin-top:12px' })}
       <div class="coin-tools">
-        <button type="button" class="select-all" id="coin-all">${(all ? t('common.deselectAll') : t('common.selectAll')).toUpperCase()} ${total.toLocaleString('en-US')} ${t('bitcoin.sats')}</button>
+        <button type="button" class="select-all" id="coin-all">${(all ? t('common.deselectAll') : t('common.selectAll')).toUpperCase()} ${kitMask(total.toLocaleString('en-US'))} ${t('bitcoin.sats')}</button>
         ${ss.hstack({ gap: 'sm' }, ['date', 'amount', 'label'].map(sortToggle))}
       </div>
       <div class="coin-rows">${sorted.map((c) => utxoItem(c, largest)).join('')}</div>
@@ -345,13 +346,13 @@ function coinHeader(viewIcon, viewId) {
         ss.text({}, `${coins.filter((c) => c.selected).length} ${t('common.of').toLowerCase()} ${usable.length} ${t('common.selected').toLowerCase()}`),
         ss.hstack({ gap: 'xs' },
           ss.text({ size: 'xxs', style: 'color:var(--gray-400)' }, t('common.total')),
-          ss.text({ size: 'xxs', style: 'color:var(--gray-75)' }, total.toLocaleString('en-US')),
+          ss.text({ size: 'xxs', style: 'color:var(--gray-75)' }, kitMask(total.toLocaleString('en-US'))),
           ss.text({ size: 'xxs', style: 'color:var(--gray-400)' }, t('bitcoin.sats')),
           ss.text({ size: 'xxs', style: 'color:var(--gray-75)' }, usd(total)),
           ss.text({ size: 'xxs', style: 'color:var(--gray-400)' }, 'USD'))),
       ss.vstack({ itemsCenter: true, gap: 'none' },
         ss.hstack({ gap: 'xs', style: 'align-items:baseline' },
-          ss.text({ size: '7xl', weight: 'ultralight', style: 'line-height:62px' }, picked.toLocaleString('en-US')),
+          ss.text({ size: '7xl', weight: 'ultralight', style: 'line-height:62px' }, kitMask(picked.toLocaleString('en-US'))),
           ss.text({ size: 'xl', color: 'muted' }, t('bitcoin.sats'))),
         ss.hstack({ gap: 'xs', style: 'align-items:baseline' },
           ss.text({ size: 'md', color: 'muted' }, usd(picked)),
