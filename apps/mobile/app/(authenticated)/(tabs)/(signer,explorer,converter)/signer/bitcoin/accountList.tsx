@@ -12,6 +12,7 @@ import { useShallow } from 'zustand/react/shallow'
 
 import SSAccountCard from '@/components/SSAccountCard'
 import type { SSAccountCardStat } from '@/components/SSAccountCard'
+import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
 import SSActionButton from '@/components/SSActionButton'
 import SSBlockFeePriceRow from '@/components/SSBlockFeePriceRow'
 import SSButton from '@/components/SSButton'
@@ -34,6 +35,7 @@ import {
   sampleTestnet4Address
 } from '@/constants/samples'
 import useAccountBuilderFinish from '@/hooks/useAccountBuilderFinish'
+import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import useAccountsFingerprints from '@/hooks/useAccountsFingerprints'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import { useFiatData } from '@/hooks/useFiatData'
@@ -47,6 +49,7 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useAccountBuilderStore } from '@/store/accountBuilder'
 import { useAccountsStore } from '@/store/accounts'
+import { useAccountVaultSessionStore } from '@/store/accountVaultSession'
 import { useBlockchainStore } from '@/store/blockchain'
 import { usePriceStore } from '@/store/price'
 import { useWalletsStore } from '@/store/wallets'
@@ -160,6 +163,10 @@ export default function AccountList() {
   const [wallets, addresses] = useWalletsStore(
     useShallow((state) => [state.wallets, state.addresses])
   )
+  const unlockedVaults = useAccountVaultSessionStore(
+    (state) => state.unlockedVaults
+  )
+  const passwordPrompt = useAccountPasswordPrompt()
   const { syncAccountWithWallet } = useSyncAccountWithWallet()
   const { syncAccountWithAddress } = useSyncAccountWithAddress()
   const { accountBuilderFinish } = useAccountBuilderFinish()
@@ -181,23 +188,25 @@ export default function AccountList() {
   )
   const fingerprints = useAccountsFingerprints(filteredAccounts)
 
-  const totalBalance = useMemo(
-    () =>
-      filteredAccounts.reduce(
-        (value, account) => value + getAccountTotalBalance(account.summary),
-        0
-      ),
-    [filteredAccounts]
-  )
+  const totalBalance = useMemo(() => {
+    let total = 0
+    for (const account of filteredAccounts) {
+      if (!(account.passwordProtected && !unlockedVaults[account.id])) {
+        total += getAccountTotalBalance(account.summary)
+      }
+    }
+    return total
+  }, [filteredAccounts, unlockedVaults])
 
-  const totalSatsInMempoll = useMemo(
-    () =>
-      filteredAccounts.reduce(
-        (value, account) => value + account.summary.satsInMempool,
-        0
-      ),
-    [filteredAccounts]
-  )
+  const totalSatsInMempoll = useMemo(() => {
+    let total = 0
+    for (const account of filteredAccounts) {
+      if (!(account.passwordProtected && !unlockedVaults[account.id])) {
+        total += account.summary.satsInMempool
+      }
+    }
+    return total
+  }, [filteredAccounts, unlockedVaults])
 
   const ACCOUNT_CARD_HEIGHT = 160
   const SEPARATOR_VERTICAL = 32
@@ -226,6 +235,12 @@ export default function AccountList() {
 
     const eligibleAccounts = accounts.filter((account) => {
       if (account.network !== tabs[tabIndex].key) {
+        return false
+      }
+      if (
+        (account.passwordProtected && !unlockedVaults[account.id]) ||
+        account.keys.length === 0
+      ) {
         return false
       }
       if (account.syncStatus === 'syncing' || isAccountSyncing(account.id)) {
@@ -283,8 +298,17 @@ export default function AccountList() {
     router.navigate('/signer/bitcoin/account/add')
   }
 
-  function handleGoToAccount(accountId: string) {
-    router.navigate(`/signer/bitcoin/account/${accountId}`)
+  async function handleGoToAccount(account: Account) {
+    if (account.passwordProtected && !unlockedVaults[account.id]) {
+      const unlocked = await passwordPrompt.requestAccountUnlock(
+        account.id,
+        t('accountPassword.prompt.accessAccount')
+      )
+      if (!unlocked) {
+        return
+      }
+    }
+    router.navigate(`/signer/bitcoin/account/${account.id}`)
   }
 
   async function handleLoadSampleWallet(type: SampleWallet) {
@@ -842,10 +866,16 @@ export default function AccountList() {
                         fingerprint={fingerprints[item.id]}
                         showFingerprint={accountShowsFingerprint(item)}
                         watchOnly={item.policyType === 'watchonly'}
+                        passwordProtected={item.passwordProtected}
+                        locked={
+                          item.passwordProtected && !unlockedVaults[item.id]
+                        }
                         syncStatus={item.syncStatus}
                         lastSyncedAt={item.lastSyncedAt}
                         stats={buildAccountCardStats(item.summary)}
-                        onPress={() => handleGoToAccount(item.id)}
+                        onPress={() => {
+                          void handleGoToAccount(item)
+                        }}
                         onLongPress={drag}
                         longPressDisabled={isActive}
                       />
@@ -873,6 +903,14 @@ export default function AccountList() {
           </NestableScrollContainer>
         </View>
       </SSMainLayout>
+      <SSAccountPasswordPrompt
+        visible={passwordPrompt.prompt.visible}
+        reason={passwordPrompt.prompt.reason}
+        error={passwordPrompt.prompt.error}
+        submitting={passwordPrompt.prompt.submitting}
+        onSubmit={passwordPrompt.submit}
+        onCancel={passwordPrompt.cancel}
+      />
     </>
   )
 }

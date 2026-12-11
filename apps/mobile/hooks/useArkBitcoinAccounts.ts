@@ -7,6 +7,8 @@ import type { Network } from '@/types/settings/blockchain'
 /**
  * Returns singlesig on-chain Bitcoin accounts with a recoverable mnemonic
  * on the given network — the only accounts that can back an Ark wallet.
+ * A password-protected account is left out: Ark keeps its own copy of the
+ * mnemonic, which would sit outside the password.
  */
 export function useArkBitcoinAccounts(network: Network): Account[] {
   const accounts = useAccountsStore(useShallow((state) => state.accounts))
@@ -14,7 +16,7 @@ export function useArkBitcoinAccounts(network: Network): Account[] {
     if (account.network !== network) {
       return false
     }
-    if (account.policyType !== 'singlesig') {
+    if (account.policyType !== 'singlesig' || account.passwordProtected) {
       return false
     }
     const [firstKey] = account.keys

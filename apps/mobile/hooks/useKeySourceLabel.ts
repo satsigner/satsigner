@@ -5,6 +5,7 @@ import type { Key } from '@/types/models/Account'
 import type { ScriptVersionType } from '@/types/models/Script'
 import type { Network } from '@/types/settings/blockchain'
 import { getKeyFormatForScriptVersion } from '@/utils/bitcoin'
+import { secretHoldsSeed } from '@/utils/key'
 
 type UseKeySourceLabelParams = {
   keyDetails: Key | undefined
@@ -40,10 +41,10 @@ export function useKeySourceLabel({
     if (keyDetails.creationType === 'generateMnemonic') {
       const hasSeed =
         !seedDropped &&
-        ((decryptedKey?.secret &&
-          typeof decryptedKey.secret === 'object' &&
-          decryptedKey.secret.mnemonic) ||
-          (typeof keyDetails.secret === 'object' && keyDetails.secret.mnemonic))
+        ((typeof decryptedKey?.secret === 'object' &&
+          secretHoldsSeed(decryptedKey.secret)) ||
+          (typeof keyDetails.secret === 'object' &&
+            secretHoldsSeed(keyDetails.secret)))
 
       if (!hasSeed) {
         return t('account.seed.droppedSeed', {
@@ -58,10 +59,10 @@ export function useKeySourceLabel({
     if (keyDetails.creationType === 'importMnemonic') {
       const hasSeed =
         !seedDropped &&
-        ((decryptedKey?.secret &&
-          typeof decryptedKey.secret === 'object' &&
-          decryptedKey.secret.mnemonic) ||
-          (typeof keyDetails.secret === 'object' && keyDetails.secret.mnemonic))
+        ((typeof decryptedKey?.secret === 'object' &&
+          secretHoldsSeed(decryptedKey.secret)) ||
+          (typeof keyDetails.secret === 'object' &&
+            secretHoldsSeed(keyDetails.secret)))
 
       if (!hasSeed) {
         return t('account.seed.droppedSeed', {

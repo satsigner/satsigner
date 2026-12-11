@@ -1,12 +1,32 @@
+import {
+  PIN_LOCKOUT_BASE_SECONDS,
+  PIN_LOCKOUT_FREE_FAILURES,
+  PIN_LOCKOUT_MAX_SECONDS
+} from '@/config/auth'
+
+const MS_PER_SECOND = 1000
+
+type PinTriesPolicy = 'wipe' | 'unlimited'
+
 type PinAttempts =
   | { status: 'counting'; left: number }
   | { status: 'exhausted' }
+  | { status: 'unlimited'; failed: number }
 
 /**
  * Remaining PIN tries from the persisted failure counter. Once exhausted, a
  * PIN entry only retries the wipe: no PIN may be checked after the last try.
+ * Under the unlimited policy nothing is ever exhausted; the lockout below
+ * slows guessing instead.
  */
-function toPinAttempts(failed: number, maxTries: number): PinAttempts {
+function toPinAttempts(
+  failed: number,
+  maxTries: number,
+  policy: PinTriesPolicy = 'wipe'
+): PinAttempts {
+  if (policy === 'unlimited') {
+    return { failed, status: 'unlimited' }
+  }
   const left = maxTries - failed
   return left > 0 ? { left, status: 'counting' } : { status: 'exhausted' }
 }
@@ -19,4 +39,48 @@ function clampPinTries(failed: number, maxTries: number): number {
   return Math.min(failed, Math.max(0, maxTries - 1))
 }
 
-export { clampPinTries, type PinAttempts, toPinAttempts }
+/** Seconds the pad stays locked after `failed` wrong PINs in a row. */
+function getPinLockoutSeconds(failed: number): number {
+  const lockedFailures = failed - PIN_LOCKOUT_FREE_FAILURES
+  if (lockedFailures <= 0) {
+    return 0
+  }
+  const seconds = PIN_LOCKOUT_BASE_SECONDS * 2 ** (lockedFailures - 1)
+  return Math.min(PIN_LOCKOUT_MAX_SECONDS, seconds)
+}
+
+/** When the pad unlocks after a wrong PIN. A running lock is never shortened. */
+function nextPinLockedUntil(
+  failed: number,
+  nowMs: number,
+  currentLockedUntil: number
+): number {
+  const lockoutMs = getPinLockoutSeconds(failed) * MS_PER_SECOND
+  if (lockoutMs === 0) {
+    return currentLockedUntil
+  }
+  return Math.max(currentLockedUntil, nowMs + lockoutMs)
+}
+
+function getPinLockoutRemainingMs(lockedUntil: number, nowMs: number): number {
+  return Math.max(0, lockedUntil - nowMs)
+}
+
+/** `m:ss`, rounded up so the pad never shows 0:00 while still locked. */
+function formatPinLockoutRemaining(remainingMs: number): string {
+  const totalSeconds = Math.ceil(remainingMs / MS_PER_SECOND)
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = totalSeconds % 60
+  return `${minutes}:${String(seconds).padStart(2, '0')}`
+}
+
+export {
+  clampPinTries,
+  formatPinLockoutRemaining,
+  getPinLockoutRemainingMs,
+  getPinLockoutSeconds,
+  nextPinLockedUntil,
+  type PinAttempts,
+  type PinTriesPolicy,
+  toPinAttempts
+}

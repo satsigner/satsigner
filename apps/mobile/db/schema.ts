@@ -466,6 +466,13 @@ CREATE TABLE IF NOT EXISTS branta_payees (
 CREATE INDEX IF NOT EXISTS idx_branta_payees_account ON branta_payees(account_id)
 `
 
+// Password-protected accounts keep all data except id/name/network/order inside
+// `locked_data` (AES-256-GCM envelope keyed by the account password).
+const SCHEMA_V19 = `
+ALTER TABLE accounts ADD COLUMN password_protected INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE accounts ADD COLUMN locked_data TEXT
+`
+
 const SCHEMAS = [
   SCHEMA_V1,
   SCHEMA_V2,
@@ -484,7 +491,8 @@ const SCHEMAS = [
   SCHEMA_V15,
   SCHEMA_V16,
   SCHEMA_V17,
-  SCHEMA_V18
+  SCHEMA_V18,
+  SCHEMA_V19
 ]
 const CURRENT_VERSION = SCHEMAS.length
 
@@ -530,7 +538,9 @@ function ensureAccountsColumns(db: NitroSQLiteConnection) {
     ['nostr_device_mnemonic', 'TEXT'],
     ['excluded_utxo_outpoints', "TEXT DEFAULT '[]'"],
     ['display_index', 'INTEGER NOT NULL DEFAULT 0'],
-    ['last_full_check_at', 'TEXT']
+    ['last_full_check_at', 'TEXT'],
+    ['password_protected', 'INTEGER NOT NULL DEFAULT 0'],
+    ['locked_data', 'TEXT']
   ]
   for (const [column, sqlType] of columns) {
     if (tableHasColumn(db, 'accounts', column)) {

@@ -13,33 +13,51 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { getEcashMnemonic } from '@/storage/encrypted'
 import { Colors } from '@/styles'
+import { splitMnemonicWords } from '@/utils/seed'
+
+async function fetchStoredMnemonic(targetAccountId: string) {
+  try {
+    const storedMnemonic = await getEcashMnemonic(targetAccountId)
+    return {
+      error: false as const,
+      mnemonic: storedMnemonic ? storedMnemonic.trim() : ''
+    }
+  } catch {
+    return { error: true as const, mnemonic: '' }
+  }
+}
 
 export default function EcashSeedPage() {
-  const { id } = useLocalSearchParams<{ id: string }>()
+  const { id: accountId } = useLocalSearchParams<{ id: string }>()
   const [mnemonic, setMnemonic] = useState<string | null>(null)
   const [isRevealed, setIsRevealed] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [showPinEntry, setShowPinEntry] = useState(false)
 
-  async function loadStoredMnemonic(accountId: string) {
-    const storedMnemonic = await getEcashMnemonic(accountId)
-    if (!storedMnemonic) {
-      toast.error(t('ecash.account.seedDisplayWarning'))
+  async function loadStoredMnemonic(targetAccountId: string) {
+    const result = await fetchStoredMnemonic(targetAccountId)
+    if (result.error) {
+      toast.error(t('account.seed.unableToDecrypt'))
       return
     }
-    setMnemonic(storedMnemonic)
+    if (!result.mnemonic) {
+      toast.error(t('account.seed.noSeedAvailable'))
+      return
+    }
+    setMnemonic(result.mnemonic)
     setIsRevealed(true)
   }
 
   async function revealSeed() {
-    if (!id) {
+    if (!accountId) {
+      setShowPinEntry(false)
+      toast.error(t('account.seed.noSeedAvailable'))
       return
     }
     setIsLoading(true)
-    await loadStoredMnemonic(id).finally(() => {
-      setIsLoading(false)
-      setShowPinEntry(false)
-    })
+    await loadStoredMnemonic(accountId)
+    setIsLoading(false)
+    setShowPinEntry(false)
   }
 
   async function handleSuccessPin() {
@@ -55,7 +73,7 @@ export default function EcashSeedPage() {
     setIsRevealed(false)
   }
 
-  const words = mnemonic?.trim().split(/\s+/) ?? []
+  const words = splitMnemonicWords(mnemonic ?? '')
 
   return (
     <SSMainLayout>

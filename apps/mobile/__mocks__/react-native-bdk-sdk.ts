@@ -233,6 +233,7 @@ export class BdkWallet {
     keychain: KeychainKind.External
   }))
   sign = jest.fn(() => true)
+  signWithDescriptors = jest.fn(() => true)
   finalizePsbt = jest.fn(() => true)
   persist = jest.fn(() => true)
   syncWithEsplora = jest.fn(() => Promise.resolve())
