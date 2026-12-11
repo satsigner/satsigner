@@ -1,4 +1,5 @@
 import { HASH_HEX_LENGTH, TXID_HEX_PATTERN } from '@/constants/btc'
+import { PRIVACY_MASK } from '@/constants/privacy'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
 import type { Direction } from '@/types/logic/sort'
@@ -19,6 +20,8 @@ const LIGHTNING_SUBSYSTEM_KINDS = new Set([
 ])
 
 const COUNTERPARTY_TRUNCATE_CHARS = 8
+const BOLT11_AMOUNT_PREFIX_PATTERN =
+  /^((?:lightning:)?ln[a-z]+)\d+[munp]?(?=1)/i
 
 const STALE_EXIT_SUBSYSTEM_NAME = 'bark.exit'
 const STALE_EXIT_SUBSYSTEM_KIND = 'start'
@@ -273,6 +276,25 @@ export function truncateArkCounterparty(
     return value
   }
   return `${value.slice(0, chars)}...${value.slice(-chars)}`
+}
+
+export function formatArkInvoiceLabel(
+  invoice: string,
+  chars = COUNTERPARTY_TRUNCATE_CHARS,
+  privacyMode = false
+): string {
+  if (!privacyMode) {
+    return truncateArkCounterparty(invoice, chars)
+  }
+  const masked = invoice.replace(
+    BOLT11_AMOUNT_PREFIX_PATTERN,
+    `$1${PRIVACY_MASK}`
+  )
+  if (masked !== invoice) {
+    return truncateArkCounterparty(masked, chars)
+  }
+  const suffix = invoice.length > chars ? invoice.slice(-chars) : ''
+  return suffix ? `${PRIVACY_MASK}...${suffix}` : PRIVACY_MASK
 }
 
 export function getArkMovementStatusColor(status: string): string {

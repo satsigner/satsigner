@@ -30,7 +30,7 @@ import {
 import type { URStreamDecoder } from '@/utils/ur'
 import {
   decodeBBQRWalletPayload,
-  interpretAssembledBitcoinPayload
+  interpretAssembledTextPayload
 } from '@/utils/walletQrPayload'
 
 import SSPressable from './SSPressable'
@@ -136,13 +136,7 @@ function assembleRawMultiPart(
     .map(([, content]) => content)
 
   if (type === 'raw') {
-    const assembled = sortedChunks.join('')
-    // p1ofN-style payloads for ecash/lightning/nostr are plain text joins
-    // (e.g. Cashu token, BOLT11). Bitcoin may be a descriptor/xpub or a PSBT.
-    if (context !== 'bitcoin') {
-      return assembled
-    }
-    return interpretAssembledBitcoinPayload(assembled)
+    return interpretAssembledTextPayload(sortedChunks.join(''), context)
   }
 
   try {

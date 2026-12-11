@@ -9,6 +9,7 @@ import {
   generateMnemonicFromEntropy,
   getElectrumDerivationPath,
   getExtendedPublicKeyFromMnemonic,
+  getFingerprintFromElectrumMnemonic,
   getFingerprintFromMnemonic,
   getPublicDescriptorFromMnemonic,
   getWordList,
@@ -428,6 +429,23 @@ describe('electrum seed utils', () => {
       expect(Buffer.from(seed).toString('hex')).not.toBe(
         Buffer.from(seedWithPass).toString('hex')
       )
+    })
+  })
+
+  describe('getFingerprintFromElectrumMnemonic', () => {
+    it('derives the master key fingerprint of an Electrum seed', async () => {
+      const fingerprint = await getFingerprintFromElectrumMnemonic(
+        electrumSegwitMnemonic
+      )
+      expect(fingerprint).toBe(electrumSegwitFingerprint)
+    })
+
+    it('derives a different fingerprint when a passphrase is supplied', async () => {
+      const fingerprint = await getFingerprintFromElectrumMnemonic(
+        electrumSegwitMnemonic,
+        'passphrase'
+      )
+      expect(fingerprint).not.toBe(electrumSegwitFingerprint)
     })
   })
 

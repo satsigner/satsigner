@@ -8,6 +8,11 @@ const shots = [
     sub: 'Size, age, and labels\nfor every coin you hold.'
   },
   {
+    screen: 'coin-bubbles',
+    title: 'Pick your inputs.',
+    sub: 'Select UTXOs as bubbles\nbefore you spend a sat.'
+  },
+  {
     screen: 'send',
     title: 'Build the transaction.',
     sub: 'Fees, RBF, time-locks,\nand the outputs you choose.'

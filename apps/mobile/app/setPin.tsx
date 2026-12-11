@@ -1,6 +1,8 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { Redirect, useRouter } from 'expo-router'
 import React, { useRef, useState } from 'react'
 import { Pressable } from 'react-native'
+import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
@@ -10,10 +12,14 @@ import SSButton from '@/components/SSButton'
 import SSPinInput from '@/components/SSPinInput'
 import SSText from '@/components/SSText'
 import { PIN_MAX_LENGTH, PIN_MIN_LENGTH, PIN_SIZE } from '@/config/auth'
+import { useAnimatedShake } from '@/hooks/useAnimatedShake'
 import { useAuthHydrated } from '@/hooks/useAuthHydrated'
 import { usePinTriesFeedback } from '@/hooks/usePinTriesFeedback'
 import useReEncryptAccounts from '@/hooks/useReEncryptAccounts'
-import { useStoredPinLength } from '@/hooks/useStoredPinLength'
+import {
+  STORED_PIN_LENGTH_QUERY_KEY,
+  useStoredPinLength
+} from '@/hooks/useStoredPinLength'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
@@ -25,6 +31,7 @@ import { error as errorColor, warning } from '@/styles/colors'
 import { emptyPin } from '@/utils/pin'
 import { toPinAttempts } from '@/utils/pinAttempts'
 import { changePinOrFail } from '@/utils/pinChange'
+import { getPinGate, isPinAttemptsExhausted } from '@/utils/pinGate'
 import { getPinSetupStart, isPinSetupLocked } from '@/utils/pinSetup'
 import type { PinSetupStart } from '@/utils/pinSetup'
 import { secureWipeAfterMaxPinTries } from '@/utils/secureWipe'
@@ -54,11 +61,19 @@ export default function SetPin() {
       ])
     )
   const storedPinLength = useStoredPinLength()
+  // Latch the resolved initial form props once hydrated so post-commit auth
+  // flag updates inside SetPinForm cannot unmount the form mid-flow (e.g.
+  // while displaying a duress-cleared notice).
+  const [latchedFormProps, setLatchedFormProps] =
+    useState<SetPinFormProps | null>(null)
   if (!hydrated) {
     return null
   }
   if (isPinSetupLocked({ firstTime, lockTriggered, requiresAuth, skipPin })) {
     return <Redirect href="/unlock" />
+  }
+  if (latchedFormProps) {
+    return <SetPinForm {...latchedFormProps} />
   }
   const start = getPinSetupStart({ firstTime, requirePinMigration, skipPin })
   // The current PIN can only be typed at its stored length.
@@ -66,16 +81,20 @@ export default function SetPin() {
   if (initialPinLength === undefined) {
     return null
   }
-  return <SetPinForm initialPinLength={initialPinLength} start={start} />
+  const formProps = { initialPinLength, start }
+  setLatchedFormProps(formProps)
+  return <SetPinForm {...formProps} />
 }
 
 function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const insets = useSafeAreaInsets()
 
   const [
     setFirstTime,
     setRequiresAuth,
+    setLockTriggered,
     setSkipPin,
     enableDevSkipPin,
     validatePin,
@@ -86,6 +105,7 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
     useShallow((state) => [
       state.setFirstTime,
       state.setRequiresAuth,
+      state.setLockTriggered,
       state.setSkipPin,
       state.enableDevSkipPin,
       state.validatePin,
@@ -116,34 +136,60 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
   )
   const [currentPinWrong, setCurrentPinWrong] = useState(false)
   const [verifyPending, setVerifyPending] = useState(false)
+  const { shake, shakeStyle } = useAnimatedShake()
   const verifyingPin = useRef(false)
+  const settingPin = useRef(false)
   const [pinLength, setPinLength] = useState(initialPinLength)
 
   const currentPinFilled = !currentPinArray.includes('')
   const pinFilled = !pinArray.includes('')
   const confirmationPinFilled = !confirmationPinArray.includes('')
   const pinsMatch = pinArray.join('') === confirmationPinArray.join('')
+  const busy = loading || verifyPending
+  const attemptsExhausted =
+    useAuthStore((state) =>
+      isPinAttemptsExhausted(
+        toPinAttempts(state.pinTries, state.pinMaxTries, state.pinTriesPolicy)
+      )
+    ) && stage === 'verify'
 
   function handlePinLengthChange(length: number) {
+    if (busy) {
+      return
+    }
     setPinLength(length)
     setPinArray(emptyPin(length))
     setConfirmationPinArray(emptyPin(length))
   }
 
   function handleClearCurrentPin() {
+    if (busy) {
+      return
+    }
     setCurrentPinArray(emptyPin(currentPinArray.length))
   }
 
   function handleCurrentPinChange(newPin: React.SetStateAction<string[]>) {
+    if (busy) {
+      return
+    }
     setCurrentPinArray(newPin)
     if (currentPinWrong) {
       setCurrentPinWrong(false)
     }
   }
 
+  function handleConfirmationPinChange(newPin: React.SetStateAction<string[]>) {
+    if (busy) {
+      return
+    }
+    setConfirmationPinArray(newPin)
+  }
+
   async function wipeAfterMaxTries() {
     const wiped = await secureWipeAfterMaxPinTries()
     if (!wiped) {
+      setLockTriggered(true)
       toast.error(t('auth.wipeFailed'))
       return
     }
@@ -153,9 +199,13 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
   // Once the tries are used up no PIN may be checked here either; only the
   // wipe is retried.
   async function verifyCurrentPin() {
-    const { pinTries, pinMaxTries } = useAuthStore.getState()
-    if (toPinAttempts(pinTries, pinMaxTries).status === 'exhausted') {
+    const gate = getPinGate()
+    if (gate === 'exhausted') {
       await wipeAfterMaxTries()
+      return
+    }
+    if (gate === 'locked') {
+      setCurrentPinArray(emptyPin(currentPinArray.length))
       return
     }
     const isValid = await validatePin(currentPinArray.join(''))
@@ -168,8 +218,8 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
     setCurrentPinArray(emptyPin(currentPinArray.length))
     setCurrentPinWrong(true)
     // Shares the persisted unlock tries, so the PIN cannot be guessed here.
-    const remainingTries = incrementPinTries()
-    if (remainingTries > 0) {
+    if (!isPinAttemptsExhausted(incrementPinTries())) {
+      shake()
       return
     }
     await wipeAfterMaxTries()
@@ -218,6 +268,11 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
     setStage('re-enter')
   }
 
+  function handleCancelPinChange() {
+    setCurrentPinArray(emptyPin(currentPinArray.length))
+    router.back()
+  }
+
   function clearPin() {
     setPinArray(emptyPin(pinLength))
   }
@@ -250,17 +305,23 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
     setCurrentPinArray(emptyPin(currentPinArray.length))
     setCurrentPinWrong(true)
     setStage('verify')
+    shake()
   }
 
   async function handleSetPin() {
+    if (settingPin.current) {
+      return
+    }
     if (pinArray.join('') !== confirmationPinArray.join('')) {
       return
     }
+    settingPin.current = true
     setLoading(true)
     const result = await changePinOrFail(
       { currentPin: currentPinArray.join(''), newPin: pinArray.join('') },
       reEncryptAccounts
     )
+    settingPin.current = false
     setLoading(false)
 
     if (result === 'currentPinRejected') {
@@ -276,6 +337,13 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
       toast.error(t('auth.pinChangeError'))
       return
     }
+
+    setCurrentPinArray(emptyPin(currentPinArray.length))
+    clearPin()
+    clearConfirmationPin()
+    void queryClient.invalidateQueries({
+      queryKey: STORED_PIN_LENGTH_QUERY_KEY
+    })
 
     setSkipPin(false)
     setRequirePinMigration(false)
@@ -299,6 +367,9 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
     }
     if (stage === 'set') {
       return t('auth.setPinTitle')
+    }
+    if (stage === 'done') {
+      return t('auth.setPin')
     }
     return t('auth.reenterPinTitle')
   }
@@ -360,12 +431,14 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
             </SSText>
           </SSVStack>
           {stage === 'verify' && (
-            <SSPinInput
-              pin={currentPinArray}
-              setPin={handleCurrentPinChange}
-              feedback={getFeedback()}
-              {...triesFeedback}
-            />
+            <Animated.View style={[{ flex: 1, width: '100%' }, shakeStyle]}>
+              <SSPinInput
+                pin={currentPinArray}
+                setPin={handleCurrentPinChange}
+                feedback={getFeedback()}
+                {...triesFeedback}
+              />
+            </Animated.View>
           )}
           {stage === 'set' && (
             <SSPinInput
@@ -414,7 +487,7 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
           {stage === 're-enter' && (
             <SSPinInput
               pin={confirmationPinArray}
-              setPin={setConfirmationPinArray}
+              setPin={handleConfirmationPinChange}
               feedback={getFeedback()}
             />
           )}
@@ -432,6 +505,7 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
               label={t('auth.confirmPin')}
               variant="secondary"
               loading={verifyPending}
+              disabled={busy}
               onPress={handleVerifyPin}
             />
           )}
@@ -454,13 +528,15 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
               label={t('auth.setPin')}
               variant="secondary"
               loading={loading}
+              disabled={busy}
               onPress={() => handleSetPin()}
             />
           ) : null}
-          {stage === 'verify' && !currentPinFilled && (
+          {stage === 'verify' && !currentPinFilled && !attemptsExhausted && (
             <SSButton
               label={t('common.cancel')}
               variant="ghost"
+              disabled={busy}
               onPress={() => router.back()}
             />
           )}
@@ -468,6 +544,7 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
             <SSButton
               label={t('common.clear')}
               variant="ghost"
+              disabled={busy}
               onPress={() => handleClearCurrentPin()}
             />
           )}
@@ -485,6 +562,13 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
               onPress={() => handleSetPinLater()}
             />
           ) : null}
+          {!__DEV__ && stage === 'set' && !pinFilled && changingPin ? (
+            <SSButton
+              label={t('common.cancel')}
+              variant="ghost"
+              onPress={() => handleCancelPinChange()}
+            />
+          ) : null}
           {stage === 'set' && pinFilled && (
             <SSButton
               label={t('common.clear')}
@@ -496,6 +580,7 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
             <SSButton
               label={t('common.goBack')}
               variant="ghost"
+              disabled={busy}
               onPress={() => handleGoBack()}
             />
           )}
@@ -503,6 +588,7 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
             <SSButton
               label={t('common.clear')}
               variant="ghost"
+              disabled={busy}
               onPress={() => clearConfirmationPin()}
             />
           ) : null}

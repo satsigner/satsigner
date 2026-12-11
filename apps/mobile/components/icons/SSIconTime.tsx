@@ -18,7 +18,7 @@ export default function SSIconTime({
           cy={8.285_47}
           r={7.214_29}
           transform="rotate(-90 8.28557 8.28547)"
-          stroke="#DCDCDC"
+          stroke={color}
         />
       </G>
       <Path d="M8.04834 3.53813L8.04834 9.35352" stroke={color} />
