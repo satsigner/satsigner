@@ -60,6 +60,11 @@ function SetDuressPinForm({ pinLength }: { pinLength: number }) {
     setConfirmationPinArray(emptyPin(pinLength))
   }
 
+  function resetPins() {
+    setPinArray(emptyPin(pinLength))
+    setConfirmationPinArray(emptyPin(pinLength))
+  }
+
   function handleConfirmationPinChange(update: SetStateAction<string[]>) {
     if (loading) {
       return
@@ -71,8 +76,7 @@ function SetDuressPinForm({ pinLength }: { pinLength: number }) {
     if (loading) {
       return
     }
-    setPinArray(emptyPin(pinLength))
-    setConfirmationPinArray(emptyPin(pinLength))
+    resetPins()
     setStage('set')
   }
 
@@ -83,8 +87,7 @@ function SetDuressPinForm({ pinLength }: { pinLength: number }) {
     }
     if (result === 'matchesMainPin') {
       toast.error(t('auth.pinMatchDuressPin'))
-      setPinArray(emptyPin(pinLength))
-      setConfirmationPinArray(emptyPin(pinLength))
+      resetPins()
       setStage('set')
     }
     if (result === 'failed') {
@@ -94,8 +97,7 @@ function SetDuressPinForm({ pinLength }: { pinLength: number }) {
   }
 
   function handleSetPinLater() {
-    setPinArray(emptyPin(pinLength))
-    setConfirmationPinArray(emptyPin(pinLength))
+    resetPins()
     router.back()
   }
 
@@ -121,8 +123,7 @@ function SetDuressPinForm({ pinLength }: { pinLength: number }) {
       return
     }
 
-    setPinArray(emptyPin(pinLength))
-    setConfirmationPinArray(emptyPin(pinLength))
+    resetPins()
     router.back()
   }
 
