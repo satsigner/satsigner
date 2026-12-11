@@ -167,7 +167,7 @@ let explorerDashNetwork = 'bitcoin'
 let privacyMode = false
 let hasLandedMenu = false
 let pendingMenuSlide = null
-const PRIVACY_MASK = '••••'
+const PRIVACY_MASK = ss.PRIVACY_MASK
 
 function paintPrivacyToggles() {
   if (typeof ss === 'undefined') return
@@ -388,7 +388,7 @@ function renderDashboardHome(tab) {
   const fiatSpot = fiatSpotPrice()
   const fiatCode = fiatSpot ? fiatSpot.code : 'USD'
   const btcPrice = fiatSpot ? fiatSpot.price : USD_PER_BTC
-  const mask = (v) => (privacyMode ? PRIVACY_MASK : v)
+  const mask = ss.maskIfPrivate
   const fmtSats = (n) => mask(Math.round(n || 0).toLocaleString('en-US'))
   const fmtFiat = (sats) => mask(formatFiat(sats || 0, btcPrice, fiatCode))
 

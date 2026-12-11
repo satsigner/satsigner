@@ -115,8 +115,8 @@ document.head.insertAdjacentHTML(
 
 const LH_SRC = 'app/(authenticated)/(tabs)/(signer,explorer,converter)/signer/'
 const lhFmt = (n) => Number(n).toLocaleString('en-US')
-const lhMask = (v) => (typeof privacyMode !== 'undefined' && privacyMode) ? ss.PRIVACY_MASK : v
-const lhUsd = (sats) => (typeof privacyMode !== 'undefined' && privacyMode) ? ss.PRIVACY_MASK : ((sats / SATS_PER_BTC) * USD_PER_BTC).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const lhMask = ss.maskIfPrivate
+const lhUsd = (sats) => lhMask(((sats / SATS_PER_BTC) * USD_PER_BTC).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
 const lhView = () => document.getElementById('view-kit')
 const lhToast = (msg) => ss.toast(msg, lhView())
 

@@ -113,8 +113,8 @@ document.head.insertAdjacentHTML(
 const lbAcct = { tab: 0, chart: false, utxoView: 'list', expand: false, change: false, addrView: 'table', sort: { field: 'date', dir: 'desc' }, syncing: false }
 const lbSettings = {}
 let lbScript = 'P2WPKH'
-const lbUsd = (sats) => (typeof privacyMode !== 'undefined' && privacyMode) ? ss.PRIVACY_MASK : ((sats / SATS_PER_BTC) * USD_PER_BTC).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const lbMask = (v) => (typeof privacyMode !== 'undefined' && privacyMode) ? ss.PRIVACY_MASK : v
+const lbMask = ss.maskIfPrivate
+const lbUsd = (sats) => lbMask(((sats / SATS_PER_BTC) * USD_PER_BTC).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
 const lbTxs = () => activity[openAccountData.fingerprint] || []
 // en.json strings use %{x}; a few app strings fall back to their key — guard those.
 const lbT = (key, fallback, vars) => {
@@ -270,7 +270,7 @@ function lbUtxoCard(coin, total) {
           ss.vstack({ gap: 'none', style: 'align-items:flex-end' },
             ss.hstack({ gap: 'xs', style: 'align-items:baseline' }, ss.text({}, lbMask(coin.address)), ss.text({ color: 'muted' }, `(${coin.addressIndex ?? 0})`)),
             ss.text({ color: 'muted' }, coin.timestamp ? new Date(coin.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''))),
-        ss.text({ size: 'md', color: coin.label && !(typeof privacyMode !== 'undefined' && privacyMode) ? 'white' : 'muted' }, lbMask(coin.label || t('utxo.noLabel'))))}</button>
+        ss.text({ size: 'md', color: coin.label && !ss.isPrivacyOn() ? 'white' : 'muted' }, lbMask(coin.label || t('utxo.noLabel'))))}</button>
       <button type="button" class="lb-utxo-x${coin.excluded ? ' is-on' : ''}" data-lb-exclude="${coin.id}" aria-label="Exclude">${ss.icon('exclude', { size: 16 })}</button>
     </div>
   </div>`

@@ -938,8 +938,8 @@ registerScreen('nostr-chat', {
 
 // --- chat/[peer].tsx (SSChatThread, SSChatSessionState, SSChatAgentReply) ----------
 
-const noPrivacyOn = () => typeof privacyMode !== 'undefined' && Boolean(privacyMode)
-const noMask = (v) => (noPrivacyOn() ? ss.PRIVACY_MASK : v)
+const noPrivacyOn = ss.isPrivacyOn
+const noMask = ss.maskIfPrivate
 
 function noTrimDecimal(value) {
   const rounded = value < 10 ? Math.round(value * 10) / 10 : Math.round(value)
