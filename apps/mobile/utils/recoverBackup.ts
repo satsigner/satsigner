@@ -740,6 +740,10 @@ async function snapshotBeforeRestore(
   }
 }
 
+/**
+ * Wallets must not sync with a public server the backup switched to before
+ * the user has seen what it can learn about them.
+ */
 function holdSyncOnRestoredPublicServer(
   before: StoreSnapshot['blockchain'],
   restoredAccounts: Account[]
@@ -782,6 +786,18 @@ function holdSyncOnRestoredPublicServer(
   }
 }
 
+/**
+ * Overwrites app data with the decrypted backup. Call after PIN unlock when
+ * pendingRecoverData is set. Uses stored PIN from secure storage.
+ *
+ * Order: validate → encrypt secrets in memory → snapshot the stores and the
+ * persisted accounts and secrets → replace accounts → apply stores → hold
+ * sync on a restored public server → write keychain → release Ark wallets →
+ * restore Ark labels. A failure there rolls back both the stores and what is
+ * on disk (SQLite accounts, key and nostr secrets, mnemonics). Deleting
+ * leftover secrets and Ark datadirs, which cannot be undone, runs only once
+ * everything else succeeded.
+ */
 export async function performRecoverOverwrite(
   decrypted: string
 ): Promise<RecoverResult> {
