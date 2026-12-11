@@ -72,29 +72,18 @@ export default function SetPin() {
   if (isPinSetupLocked({ firstTime, lockTriggered, requiresAuth, skipPin })) {
     return <Redirect href="/unlock" />
   }
-  if (!latchedFormProps) {
-    const start = getPinSetupStart({ firstTime, requirePinMigration, skipPin })
-    // The current PIN can only be typed at its stored length.
-    const initialPinLength =
-      start.stage === 'verify' ? storedPinLength : PIN_SIZE
-    if (initialPinLength === undefined) {
-      return null
-    }
-    const resolved = { initialPinLength, start }
-    setLatchedFormProps(resolved)
-    return (
-      <SetPinForm
-        initialPinLength={resolved.initialPinLength}
-        start={resolved.start}
-      />
-    )
+  if (latchedFormProps) {
+    return <SetPinForm {...latchedFormProps} />
   }
-  return (
-    <SetPinForm
-      initialPinLength={latchedFormProps.initialPinLength}
-      start={latchedFormProps.start}
-    />
-  )
+  const start = getPinSetupStart({ firstTime, requirePinMigration, skipPin })
+  // The current PIN can only be typed at its stored length.
+  const initialPinLength = start.stage === 'verify' ? storedPinLength : PIN_SIZE
+  if (initialPinLength === undefined) {
+    return null
+  }
+  const formProps = { initialPinLength, start }
+  setLatchedFormProps(formProps)
+  return <SetPinForm {...formProps} />
 }
 
 function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
