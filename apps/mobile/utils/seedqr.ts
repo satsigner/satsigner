@@ -64,8 +64,6 @@ function decodeCompactSeedQR(seedQR: string): string | null {
 export function detectAndDecodeSeedQR(data: string): string | null {
   const trimmed = data.trim()
 
-  // Check binary CompactSeedQR before decimal Standard SeedQR because
-  // 12-word (132 bits) and 24-word (264 bits) bitstrings are also divisible by 4.
   if (/^[01]+$/.test(trimmed) && VALID_COMPACT_LENGTHS.has(trimmed.length)) {
     return decodeCompactSeedQR(trimmed)
   }
