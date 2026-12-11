@@ -354,7 +354,7 @@ describe('usePinAuth', () => {
     useAuthStore.setState({ duressPinEnabled: true })
     mock.pinMatchesDuressDigest.mockResolvedValue(true)
     mock.loadAuthenticatedSession.mockReturnValueOnce(
-      new Promise<never>(() => undefined)
+      new Promise<never>(jest.fn())
     )
     const hook = await renderPinAuth({ onSuccess: jest.fn() })
 
