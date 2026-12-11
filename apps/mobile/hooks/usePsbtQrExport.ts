@@ -14,10 +14,12 @@ import { useAnimatedQrFrameCycle } from '@/hooks/useAnimatedQrFrameCycle'
 import type { PsbtQrChunks } from '@/types/models/Psbt'
 import {
   createPsbtQrChunks,
+  createUrPsbtFountainEmitter,
   getQrAnimationIntervalMs,
   getQrDisplayModeDescription,
   getQrValue
 } from '@/utils/qrExport'
+import type { URFragmentEmitter } from '@/utils/ur'
 
 const EMPTY_CHUNKS: PsbtQrChunks = {
   [QRDisplayMode.BBQR]: [],
@@ -49,6 +51,9 @@ export function usePsbtQrExport(
 ) {
   const [displayMode, setDisplayModeState] = useState(initialDisplayMode)
   const [frameIndex, setFrameIndex] = useState(0)
+  const [urFountainFrame, setUrFountainFrame] = useState<string | undefined>(
+    undefined
+  )
   const [qrComplexity, setQrComplexityState] = useState(QR_COMPLEXITY_DEFAULT)
   const [animationSpeed, setAnimationSpeed] = useState(ANIMATION_SPEED_DEFAULT)
   const [hasExportBeenVisible, setHasExportBeenVisible] =
@@ -59,6 +64,8 @@ export function usePsbtQrExport(
   }
 
   const qrRef = useRef<ViewInstance>(null)
+  const urEmitterRef = useRef<URFragmentEmitter | null>(null)
+  const urEmitterKeyRef = useRef<string | null>(null)
 
   const psbtToEncodeOnceVisible = hasExportBeenVisible ? psbtBase64 : undefined
   const { chunks, errorKey } = useMemo(
@@ -70,8 +77,39 @@ export function usePsbtQrExport(
   const currentChunk =
     modeChunks.length > 0 ? frameIndex % modeChunks.length : 0
 
+  function advanceFrame() {
+    const nextIndex = frameIndex + 1
+    setFrameIndex(nextIndex)
+
+    if (
+      displayMode === QRDisplayMode.UR &&
+      isMultiPartQR &&
+      psbtToEncodeOnceVisible
+    ) {
+      const emitterKey = `${psbtToEncodeOnceVisible}:${qrComplexity}`
+      if (urEmitterKeyRef.current !== emitterKey || !urEmitterRef.current) {
+        try {
+          const emitter = createUrPsbtFountainEmitter(
+            psbtToEncodeOnceVisible,
+            qrComplexity
+          )
+          // Advance past the initial frame 0 already shown so the next call
+          // produces frame 2..N and then continuous fountain parity parts.
+          emitter.nextPart()
+          urEmitterRef.current = emitter
+          urEmitterKeyRef.current = emitterKey
+        } catch {
+          urEmitterRef.current = null
+        }
+      }
+      if (urEmitterRef.current) {
+        setUrFountainFrame(urEmitterRef.current.nextPart())
+      }
+    }
+  }
+
   useAnimatedQrFrameCycle(
-    () => setFrameIndex((prev) => prev + 1),
+    advanceFrame,
     getQrAnimationIntervalMs(animationSpeed),
     isExportVisible && isMultiPartQR
   )
@@ -79,14 +117,24 @@ export function usePsbtQrExport(
   function setDisplayMode(mode: QRDisplayMode) {
     setDisplayModeState(mode)
     setFrameIndex(0)
+    setUrFountainFrame(undefined)
+    urEmitterRef.current = null
+    urEmitterKeyRef.current = null
   }
 
   function setQrComplexity(complexity: number) {
     setQrComplexityState(complexity)
     setFrameIndex(0)
+    setUrFountainFrame(undefined)
+    urEmitterRef.current = null
+    urEmitterKeyRef.current = null
   }
 
-  const qrValue = getQrValue(modeChunks[currentChunk])
+  const activeChunk =
+    displayMode === QRDisplayMode.UR && isMultiPartQR && urFountainFrame
+      ? urFountainFrame
+      : modeChunks[currentChunk]
+  const qrValue = getQrValue(activeChunk)
   const displayModeDescription = getQrDisplayModeDescription({
     chunkCount: modeChunks.length,
     currentChunk,
