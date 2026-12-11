@@ -268,6 +268,11 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
     setStage('re-enter')
   }
 
+  function handleCancelPinChange() {
+    setCurrentPinArray(emptyPin(currentPinArray.length))
+    router.back()
+  }
+
   function clearPin() {
     setPinArray(emptyPin(pinLength))
   }
@@ -561,10 +566,7 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
             <SSButton
               label={t('common.cancel')}
               variant="ghost"
-              onPress={() => {
-                setCurrentPinArray(emptyPin(currentPinArray.length))
-                router.back()
-              }}
+              onPress={() => handleCancelPinChange()}
             />
           ) : null}
           {stage === 'set' && pinFilled && (
