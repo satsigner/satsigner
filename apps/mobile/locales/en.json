@@ -4052,6 +4052,7 @@
     "network.networkComparisonLink": "Learn more about bitcoin networks",
     "network.server.backend": "Backend",
     "network.server.custom.add": "Add custom",
+    "network.server.custom.cannotDeleteActive": "Select and save another server before deleting this one",
     "network.server.description.electrum": "Connect to node with ssl://, tls://, or tcp://",
     "network.server.description.esplora": "Data exchange with HTTP API using https://",
     "network.server.description.rpc": "Bitcoin Core JSON-RPC via http://",
