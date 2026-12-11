@@ -33,7 +33,7 @@ import {
   successToastDescription
 } from '@/utils/connectionTestDisplay'
 import { trimOnionAddress } from '@/utils/format'
-import { isSameServer } from '@/utils/server'
+import { findListedServer, isSameServer } from '@/utils/server'
 import {
   getNewlySelectedPublicServers,
   getServerPrivacy,
@@ -170,6 +170,19 @@ export default function NetworkSettings() {
     }
   }
 
+  function getNetworkServers(network: Network) {
+    return [...servers, ...customServers].filter(
+      (server) => server.network === network
+    )
+  }
+
+  function isSelectedServer(network: Network, server: Server) {
+    return (
+      findListedServer(getNetworkServers(network), selectedServers[network]) ===
+      server
+    )
+  }
+
   function isActiveServer(network: Network, server: Server) {
     return (
       network === selectedNetwork &&
@@ -258,120 +271,109 @@ export default function NetworkSettings() {
                 </SSVStack>
                 <SSVStack gap="md">
                   <SSVStack gap="sm">
-                    {[...servers, ...customServers]
-                      .filter((server) => server.network === network)
-                      .map((server, index) => (
+                    {getNetworkServers(network).map((server, index) => (
+                      <SSHStack
+                        key={index}
+                        justifyBetween
+                        style={{
+                          alignItems: 'center',
+                          alignSelf: 'stretch',
+                          minHeight: 48,
+                          overflow: 'hidden'
+                        }}
+                      >
                         <SSHStack
-                          key={index}
-                          justifyBetween
+                          gap="sm"
                           style={{
-                            alignItems: 'center',
-                            alignSelf: 'stretch',
-                            minHeight: 48,
-                            overflow: 'hidden'
+                            alignItems: 'flex-start',
+                            flex: 1,
+                            minWidth: 0
                           }}
                         >
-                          <SSHStack
-                            gap="sm"
-                            style={{
-                              alignItems: 'flex-start',
-                              flex: 1,
-                              minWidth: 0
-                            }}
+                          <SSCheckbox
+                            onPress={() => handleSelectServer(network, server)}
+                            selected={isSelectedServer(network, server)}
+                          />
+                          <SSPressable
+                            onPress={() =>
+                              customServers.includes(server)
+                                ? handleEditCustomServer(network, server)
+                                : handleSelectServer(network, server)
+                            }
+                            style={{ flex: 1, minWidth: 0 }}
+                            activeOpacity={0.7}
                           >
-                            <SSCheckbox
-                              onPress={() =>
-                                handleSelectServer(network, server)
-                              }
-                              selected={
-                                isSameServer(
-                                  selectedServers[network],
-                                  server
-                                ) &&
-                                selectedServers[network].network ===
-                                  server.network
-                              }
-                            />
-                            <SSPressable
-                              onPress={() =>
-                                customServers.includes(server)
-                                  ? handleEditCustomServer(network, server)
-                                  : handleSelectServer(network, server)
-                              }
-                              style={{ flex: 1, minWidth: 0 }}
-                              activeOpacity={0.7}
-                            >
-                              <SSVStack gap="none" style={{ flex: 1 }}>
-                                <SSHStack
-                                  gap="xs"
-                                  style={{ alignItems: 'center' }}
+                            <SSVStack gap="none" style={{ flex: 1 }}>
+                              <SSHStack
+                                gap="xs"
+                                style={{ alignItems: 'center' }}
+                              >
+                                <SSText
+                                  style={{
+                                    lineHeight: 16,
+                                    textTransform: 'capitalize'
+                                  }}
+                                  size="md"
                                 >
-                                  <SSText
-                                    style={{
-                                      lineHeight: 16,
+                                  {server.name}
+                                </SSText>
+                                <SSText
+                                  style={{
+                                    lineHeight: 16,
+                                    ...(server.backend !== 'rpc' && {
                                       textTransform: 'capitalize'
-                                    }}
-                                    size="md"
-                                  >
-                                    {server.name}
-                                  </SSText>
-                                  <SSText
-                                    style={{
-                                      lineHeight: 16,
-                                      ...(server.backend !== 'rpc' && {
-                                        textTransform: 'capitalize'
-                                      })
-                                    }}
-                                    size="md"
-                                    color="muted"
-                                  >
-                                    {server.backend === 'rpc'
-                                      ? 'RPC'
-                                      : server.backend}
-                                  </SSText>
-                                </SSHStack>
-                                <SSServerStatusLabel
-                                  isOnion={isOnionUrl(server.url)}
-                                  privacy={getServerPrivacy(server)}
-                                  status={
-                                    isActiveServer(network, server)
-                                      ? connectionStatus
-                                      : undefined
-                                  }
-                                />
-                                <SSHStack gap="xs">
-                                  <SSText
-                                    style={{ lineHeight: 14 }}
-                                    color="muted"
-                                    numberOfLines={1}
-                                    ellipsizeMode="tail"
-                                  >
-                                    {trimOnionAddress(server.url)}
-                                  </SSText>
-                                </SSHStack>
-                              </SSVStack>
-                            </SSPressable>
-                          </SSHStack>
-                          {customServers.includes(server) && (
-                            <SSIconButton
-                              style={{
-                                borderColor: Colors.gray[600],
-                                borderRadius: 400,
-                                borderWidth: 1,
-                                marginLeft: 8,
-                                padding: 6
-                              }}
-                              onPress={() => handleRemove(server)}
-                            >
-                              <SSIconCloseThin
-                                color={Colors.gray[200]}
-                                width={10}
-                                height={10}
+                                    })
+                                  }}
+                                  size="md"
+                                  color="muted"
+                                >
+                                  {server.backend === 'rpc'
+                                    ? 'RPC'
+                                    : server.backend}
+                                </SSText>
+                              </SSHStack>
+                              <SSServerStatusLabel
+                                isOnion={isOnionUrl(server.url)}
+                                privacy={getServerPrivacy(server)}
+                                status={
+                                  isActiveServer(network, server)
+                                    ? connectionStatus
+                                    : undefined
+                                }
                               />
-                            </SSIconButton>
-                          )}
+                              <SSHStack gap="xs">
+                                <SSText
+                                  style={{ lineHeight: 14 }}
+                                  color="muted"
+                                  numberOfLines={1}
+                                  ellipsizeMode="tail"
+                                >
+                                  {trimOnionAddress(server.url)}
+                                </SSText>
+                              </SSHStack>
+                            </SSVStack>
+                          </SSPressable>
                         </SSHStack>
-                      ))}
+                        {customServers.includes(server) && (
+                          <SSIconButton
+                            style={{
+                              borderColor: Colors.gray[600],
+                              borderRadius: 400,
+                              borderWidth: 1,
+                              marginLeft: 8,
+                              padding: 6
+                            }}
+                            onPress={() => handleRemove(server)}
+                          >
+                            <SSIconCloseThin
+                              color={Colors.gray[200]}
+                              width={10}
+                              height={10}
+                            />
+                          </SSIconButton>
+                        )}
+                      </SSHStack>
+                    ))}
                   </SSVStack>
                   <SSHStack gap="sm" style={{ marginBottom: 8, marginTop: 12 }}>
                     <SSButton
