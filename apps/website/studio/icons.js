@@ -50,7 +50,7 @@ const icons = {
   converter:
     '<svg viewBox="0 0 16 23" fill="none"><circle cx="8" cy="11" r="7.5" stroke="currentColor"/><path d="M7 16L10 19L7 22" stroke="currentColor"/><path d="M9 7L6 4L9 1" stroke="currentColor"/></svg>',
   converterActive:
-    '<svg viewBox="0 0 16 23" fill="none"><circle cx="8" cy="11" r="7" fill="currentColor" fill-opacity="0.15" stroke="currentColor"/><path d="M9 15L12 18L9 21" stroke="currentColor"/><path d="M11 7L8 4L11 1" stroke="currentColor"/></svg>',
+    '<svg viewBox="0 0 20 22" fill="none"><circle cx="10" cy="11" r="8" fill="currentColor" stroke="currentColor" stroke-width="3"/><circle cx="10" cy="11" r="7" stroke="#080808"/><path d="M9 15L12 18L9 21" stroke="#080808"/><path d="M11 7L8 4L11 1" stroke="#080808"/></svg>',
   chevron:
     '<svg viewBox="0 0 5 12" fill="none"><path d="M1 1l3 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
   back:
