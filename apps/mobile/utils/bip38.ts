@@ -1,7 +1,7 @@
 import ecc from '@bitcoinerlab/secp256k1'
 import { ecb } from '@noble/ciphers/aes.js'
 import { scryptAsync } from '@noble/hashes/scrypt'
-import { sha256 } from '@noble/hashes/sha256'
+import { concatBytes } from '@noble/hashes/utils'
 import * as bitcoinjs from 'bitcoinjs-lib'
 import bs58check from 'bs58check'
 
@@ -33,23 +33,12 @@ import {
 } from '@/constants/bip38'
 import { PRIVATE_KEY_BYTE_LENGTH, SECP256K1_ORDER } from '@/constants/btc'
 import type { Bip38DecryptResult } from '@/types/bips/38'
-
-function bytesToBigInt(bytes: Uint8Array): bigint {
-  return BigInt(`0x${Buffer.from(bytes).toString('hex')}`)
-}
-
-function bigIntToBytes32(value: bigint): Uint8Array {
-  const hex = value.toString(16).padStart(PRIVATE_KEY_BYTE_LENGTH * 2, '0')
-  return Uint8Array.from(Buffer.from(hex, 'hex'))
-}
-
-function multiplyScalarsModN(a: Uint8Array, b: Uint8Array): Uint8Array | null {
-  const product = (bytesToBigInt(a) * bytesToBigInt(b)) % SECP256K1_ORDER
-  if (product === 0n) {
-    return null
-  }
-  return bigIntToBytes32(product)
-}
+import {
+  bigIntToBytes,
+  bytesEqual,
+  bytesToBigInt,
+  xorBytes
+} from '@/utils/byteArray'
 
 function decodeBip38Payload(value: string): Uint8Array | undefined {
   const trimmed = value.trim()
@@ -90,40 +79,6 @@ export function isBip38(value: string): boolean {
   return true
 }
 
-function doubleSha256(data: Uint8Array): Uint8Array {
-  return sha256(sha256(data))
-}
-
-function xorBytes(a: Uint8Array, b: Uint8Array): Uint8Array {
-  const out = new Uint8Array(a.length)
-  for (let i = 0; i < a.length; i += 1) {
-    out[i] = a[i] ^ b[i]
-  }
-  return out
-}
-
-function concatBytes(...chunks: Uint8Array[]): Uint8Array {
-  const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0)
-  const out = new Uint8Array(total)
-  let offset = 0
-  for (const chunk of chunks) {
-    out.set(chunk, offset)
-    offset += chunk.length
-  }
-  return out
-}
-
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) {
-    return false
-  }
-  let diff = 0
-  for (let i = 0; i < a.length; i += 1) {
-    diff |= a[i] ^ b[i]
-  }
-  return diff === 0
-}
-
 function addressHashForPrivateKey(
   privateKey: Uint8Array,
   compressed: boolean
@@ -143,7 +98,9 @@ function addressHashForPrivateKey(
     return undefined
   }
   const addressBytes = new TextEncoder().encode(address)
-  return doubleSha256(addressBytes).subarray(0, BIP38_ADDRESS_HASH_LENGTH)
+  return bitcoinjs.crypto
+    .hash256(addressBytes)
+    .subarray(0, BIP38_ADDRESS_HASH_LENGTH)
 }
 
 function decryptAesEcbBlock(key: Uint8Array, block: Uint8Array): Uint8Array {
@@ -232,7 +189,7 @@ async function decryptEcMultiply(
     BIP38_EC_PREFACTOR_SCRYPT_PARAMS
   )
   const passFactor = hasLotSequence
-    ? doubleSha256(concatBytes(preFactor, ownerEntropy))
+    ? bitcoinjs.crypto.hash256(concatBytes(preFactor, ownerEntropy))
     : preFactor
 
   if (!ecc.isPrivate(passFactor)) {
@@ -268,16 +225,15 @@ async function decryptEcMultiply(
     decryptedPart1,
     decryptedPart2.subarray(BIP38_EC_QUARTER_LENGTH)
   )
-  const factorB = doubleSha256(seedB)
+  const factorB = bitcoinjs.crypto.hash256(seedB)
   if (!ecc.isPrivate(factorB)) {
     return { ok: false, reason: 'wrongPassphrase' }
   }
 
-  const privateKey = multiplyScalarsModN(passFactor, factorB)
-  if (!privateKey || privateKey.length !== PRIVATE_KEY_BYTE_LENGTH) {
-    return { ok: false, reason: 'wrongPassphrase' }
-  }
-
+  const privateKey = bigIntToBytes(
+    (bytesToBigInt(passFactor) * bytesToBigInt(factorB)) % SECP256K1_ORDER,
+    PRIVATE_KEY_BYTE_LENGTH
+  )
   const expectedHash = addressHashForPrivateKey(privateKey, compressed)
   if (!expectedHash || !bytesEqual(expectedHash, addressHash)) {
     return { ok: false, reason: 'wrongPassphrase' }
