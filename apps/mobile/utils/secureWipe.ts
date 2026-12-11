@@ -38,6 +38,7 @@ import { closeActiveChatPipeline } from '@/utils/nostrChat'
 import { stopNostrLifecycle } from '@/utils/nostrLifecycle'
 import { deleteAllNostrSecretsForWipe } from '@/utils/nostrSecrets'
 import { nostrSyncService } from '@/utils/nostrSyncService'
+import { isRecord } from '@/utils/object'
 import {
   deleteAllRpcCredentialsForWipe,
   deleteLndSecretsForWipe
@@ -46,9 +47,11 @@ import { teardownUnlockedSessionSafe } from '@/utils/sessionTeardown'
 
 const PENDING_WIPE_RETRY_KEY = 'secureWipe:pendingRetry'
 
+type BitcoinWipeTarget = { id: string; keyCount: number }
+
 type PendingWipeRetry = {
   arkAccountIds: string[]
-  bitcoinAccounts: { id: string; keyCount: number }[]
+  bitcoinAccounts: BitcoinWipeTarget[]
   ecashAccountIds: string[]
   nostrAccountIds: string[]
   nostrIdentityNpubs: string[]
@@ -62,45 +65,35 @@ const EMPTY_PENDING_WIPE_RETRY: PendingWipeRetry = {
   nostrIdentityNpubs: []
 }
 
+function stringsIn(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item) => typeof item === 'string')
+    : []
+}
+
+function isBitcoinWipeTarget(value: unknown): value is BitcoinWipeTarget {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.keyCount === 'number'
+  )
+}
+
 function readPendingWipeRetry(): PendingWipeRetry {
   try {
     const raw = mmkvStorage.getItem(PENDING_WIPE_RETRY_KEY)
-    if (typeof raw !== 'string') {
+    const parsed: unknown = typeof raw === 'string' ? JSON.parse(raw) : null
+    if (!isRecord(parsed)) {
       return EMPTY_PENDING_WIPE_RETRY
     }
-    const parsed: unknown = JSON.parse(raw)
-    if (!parsed || typeof parsed !== 'object') {
-      return EMPTY_PENDING_WIPE_RETRY
-    }
-    const record = parsed as Partial<PendingWipeRetry>
     return {
-      arkAccountIds: Array.isArray(record.arkAccountIds)
-        ? record.arkAccountIds.filter((v): v is string => typeof v === 'string')
+      arkAccountIds: stringsIn(parsed.arkAccountIds),
+      bitcoinAccounts: Array.isArray(parsed.bitcoinAccounts)
+        ? parsed.bitcoinAccounts.filter(isBitcoinWipeTarget)
         : [],
-      bitcoinAccounts: Array.isArray(record.bitcoinAccounts)
-        ? record.bitcoinAccounts.filter(
-            (v): v is { id: string; keyCount: number } =>
-              Boolean(v) &&
-              typeof v === 'object' &&
-              typeof v.id === 'string' &&
-              typeof v.keyCount === 'number'
-          )
-        : [],
-      ecashAccountIds: Array.isArray(record.ecashAccountIds)
-        ? record.ecashAccountIds.filter(
-            (v): v is string => typeof v === 'string'
-          )
-        : [],
-      nostrAccountIds: Array.isArray(record.nostrAccountIds)
-        ? record.nostrAccountIds.filter(
-            (v): v is string => typeof v === 'string'
-          )
-        : [],
-      nostrIdentityNpubs: Array.isArray(record.nostrIdentityNpubs)
-        ? record.nostrIdentityNpubs.filter(
-            (v): v is string => typeof v === 'string'
-          )
-        : []
+      ecashAccountIds: stringsIn(parsed.ecashAccountIds),
+      nostrAccountIds: stringsIn(parsed.nostrAccountIds),
+      nostrIdentityNpubs: stringsIn(parsed.nostrIdentityNpubs)
     }
   } catch {
     return EMPTY_PENDING_WIPE_RETRY
@@ -108,12 +101,7 @@ function readPendingWipeRetry(): PendingWipeRetry {
 }
 
 function writePendingWipeRetry(retry: PendingWipeRetry): boolean {
-  const hasAny =
-    retry.arkAccountIds.length > 0 ||
-    retry.bitcoinAccounts.length > 0 ||
-    retry.ecashAccountIds.length > 0 ||
-    retry.nostrAccountIds.length > 0 ||
-    retry.nostrIdentityNpubs.length > 0
+  const hasAny = Object.values(retry).some((ids) => ids.length > 0)
   try {
     if (!hasAny) {
       mmkvStorage.removeItem(PENDING_WIPE_RETRY_KEY)
@@ -188,7 +176,7 @@ export async function secureWipeAllWalletData(): Promise<void> {
       deleteAllKeySecrets(target.id, target.keyCount)
     )
   )
-  const failedBitcoinAccounts: { id: string; keyCount: number }[] = []
+  const failedBitcoinAccounts: BitcoinWipeTarget[] = []
   for (const [index, result] of keyResults.entries()) {
     if (result.status === 'rejected') {
       hadWipeFailure = true
