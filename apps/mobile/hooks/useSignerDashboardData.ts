@@ -217,14 +217,10 @@ export function useSignerDashboardData(): SignerDashboardData {
   const btcSyncingCount = accessibleBtcAccounts.filter(
     (account) => account.isSyncing === true || account.syncStatus === 'syncing'
   ).length
-  const topBtcAccount = { balance: -1, name: undefined as string | undefined }
-  for (const account of accessibleBtcAccounts) {
-    const bal = getAccountTotalBalance(account.summary)
-    if (bal > topBtcAccount.balance) {
-      topBtcAccount.balance = bal
-      topBtcAccount.name = account.name
-    }
-  }
+  const [topBtcAccount] = accessibleBtcAccounts.toSorted(
+    (a, b) =>
+      getAccountTotalBalance(b.summary) - getAccountTotalBalance(a.summary)
+  )
 
   const arkTotals = {
     needsRefreshSats: 0,
@@ -272,28 +268,22 @@ export function useSignerDashboardData(): SignerDashboardData {
     arkLabelTotals.total += total
   }
 
+  const ecashMintStatuses = ecashAccounts.flatMap((account) =>
+    (ecashMints[account.id] ?? []).map((mint) => Boolean(mint.isConnected))
+  )
   const ecashTotals = {
     balanceSats: 0,
-    connectedMints: 0,
-    mintCount: 0,
-    mintStatuses: [] as boolean[]
+    connectedMints: ecashMintStatuses.filter(Boolean).length,
+    mintCount: ecashMintStatuses.length,
+    mintStatuses: ecashMintStatuses
   }
   const ecashLabelTotals = { labeled: 0, total: 0 }
   for (const account of ecashAccounts) {
     const proofs = ecashProofs[account.id] ?? []
-    const mints = ecashMints[account.id] ?? []
     const txs = ecashTransactions[account.id] ?? []
     for (const proof of proofs) {
       ecashTotals.balanceSats += proof.amount
     }
-    for (const mint of mints) {
-      const isConnected = Boolean(mint.isConnected)
-      ecashTotals.mintStatuses.push(isConnected)
-      if (isConnected) {
-        ecashTotals.connectedMints += 1
-      }
-    }
-    ecashTotals.mintCount += mints.length
     ecashLabelTotals.total += txs.length
     for (const tx of txs) {
       if ((tx.label ?? tx.memo ?? '').trim().length > 0) {
@@ -442,7 +432,7 @@ export function useSignerDashboardData(): SignerDashboardData {
       singleAccountId:
         networkBtcAccounts.length === 1 ? networkBtcAccounts[0].id : undefined,
       syncingCount: btcSyncingCount,
-      topAccountName: topBtcAccount.name,
+      topAccountName: topBtcAccount?.name,
       utxoCount: btcUtxoCount,
       watchOnlyCount: btcWatchOnlyAccounts.length
     },
