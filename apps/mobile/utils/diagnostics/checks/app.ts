@@ -2,6 +2,10 @@ import { fetch as fetchNetInfo } from '@react-native-community/netinfo'
 import Constants from 'expo-constants'
 import { Platform } from 'react-native'
 
+import {
+  ANIMATION_INTERVAL_MIN_MS,
+  BBQR_PROTOCOL_MAX_PARTS
+} from '@/constants/qr'
 import { useAccountsStore } from '@/store/accounts'
 import { useArkStore } from '@/store/ark'
 import { useEcashStore } from '@/store/ecash'
@@ -68,6 +72,32 @@ const accountsOverviewCheck: DiagnosticCheck = {
   }
 }
 
-const APP_CHECKS = [appInfoCheck, connectivityCheck, accountsOverviewCheck]
+const qrScannerCapabilitiesCheck: DiagnosticCheck = {
+  category: 'app',
+  id: 'qrScannerCapabilities',
+  run() {
+    const engine =
+      Platform.OS === 'android'
+        ? 'ss-qr-scanner (CameraX 1080p + zxing-cpp two-pass)'
+        : 'expo-camera (AVFoundation)'
+    const maxFps = Math.round(1000 / ANIMATION_INTERVAL_MIN_MS)
+    const lines = [
+      `engine ${engine}`,
+      `protocols UR fountain, UR-deflate, BBQR (max ${BBQR_PROTOCOL_MAX_PARTS} parts), RAW`,
+      `animated playback up to ${maxFps} fps (ECL L)`
+    ]
+    return Promise.resolve({
+      lines,
+      status: 'ok'
+    })
+  }
+}
+
+const APP_CHECKS = [
+  appInfoCheck,
+  connectivityCheck,
+  accountsOverviewCheck,
+  qrScannerCapabilitiesCheck
+]
 
 export { APP_CHECKS }

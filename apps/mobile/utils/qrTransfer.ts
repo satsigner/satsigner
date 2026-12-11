@@ -1,0 +1,484 @@
+import { sha256 } from '@noble/hashes/sha2'
+import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils'
+import { deflate, inflate } from 'pako'
+
+import { QR_MAX_DATA_SIZE } from '@/constants/qr'
+import { BBQRFileTypes, createBBQRChunks, decodeBBQRChunks } from '@/utils/bbqr'
+import {
+  createURBytesEncoder,
+  createURStreamDecoder,
+  decodeURGeneric
+} from '@/utils/ur'
+import type { URFragmentEmitter, URStreamDecoder } from '@/utils/ur'
+
+export type QrTransferProtocol = 'ur' | 'ur-deflate' | 'bbqr' | 'raw'
+
+export type QrStreamStatus = 'idle' | 'scanning' | 'complete' | 'error'
+
+export type QrStreamSnapshot = {
+  bytesPerSecond: number
+  detectedProtocol: QrTransferProtocol | 'single' | null
+  elapsedMs: number
+  fountainPartsReceived: number
+  framesPerSecond: number
+  framesScanned: number
+  progress: number
+  receivedParts: number
+  scannedIndices: number[]
+  status: QrStreamStatus
+  totalParts: number
+  uniqueParts: number
+}
+
+export type QrTransferResult = {
+  bytesPerSecond: number
+  compressedByteLength: number | null
+  elapsedMs: number
+  fountainPartsReceived: number
+  framesPerSecond: number
+  framesScanned: number
+  payload: string
+  protocol: QrTransferProtocol | 'single'
+  rawByteLength: number
+  sha256Hex: string
+  totalParts: number
+  uniqueParts: number
+}
+
+export type QrEncoderSession = {
+  compressedByteLength: number | null
+  estimatedFrameChars: number
+  isMultiPart: boolean
+  nextFrame: () => string
+  protocol: QrTransferProtocol
+  rawByteLength: number
+  sha256Hex: string
+  totalLinearParts: number
+}
+
+export type QrStreamReceiver = {
+  feed: (frame: string, nowMs?: number) => QrStreamSnapshot
+  reset: () => void
+  result: () => QrTransferResult | null
+  snapshot: (nowMs?: number) => QrStreamSnapshot
+}
+
+// Prefix used inside UR:bytes payloads when Satsigner applies zlib deflate
+// before UR fountain encoding (allows ~3-6x faster transfer of JSON, labels,
+// PSBTs, and Cashu tokens while staying 100% standard UR:bytes on the wire).
+const UR_DEFLATE_PREFIX = 'SSZ1:'
+
+function isCompressedUrEnvelope(text: string): boolean {
+  return text.startsWith(UR_DEFLATE_PREFIX)
+}
+
+function encodeUrDeflateEnvelope(payload: string): {
+  compressedByteLength: number
+  encodedText: string
+} {
+  const rawBytes = utf8ToBytes(payload)
+  const compressed = deflate(rawBytes, { level: 6 })
+  const base64 = Buffer.from(compressed).toString('base64')
+  return {
+    compressedByteLength: compressed.length,
+    encodedText: `${UR_DEFLATE_PREFIX}${base64}`
+  }
+}
+
+function decodeUrDeflateEnvelope(text: string): {
+  compressedByteLength: number
+  payload: string
+} {
+  const base64 = text.slice(UR_DEFLATE_PREFIX.length)
+  const compressed = new Uint8Array(Buffer.from(base64, 'base64'))
+  const inflated = inflate(compressed)
+  return {
+    compressedByteLength: compressed.length,
+    payload: Buffer.from(inflated).toString('utf8')
+  }
+}
+
+export function formatQrByteSize(bytes: number): string {
+  if (bytes < 1024) {
+    return `${Math.round(bytes)} B`
+  }
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+}
+
+export function computePayloadSha256(payload: string): string {
+  return bytesToHex(sha256(utf8ToBytes(payload)))
+}
+
+/**
+ * Create a continuous animated QR encoder for any UTF-8 payload across all
+ * four supported protocols:
+ * - `ur`: standard UR:bytes fountain encoding (continuous XOR parity)
+ * - `ur-deflate`: zlib-compressed UR:bytes fountain encoding (fastest for
+ *   compressible payloads like BIP-329 labels, JSON, descriptors, PSBTs)
+ * - `bbqr`: Coinkite BBQR (auto-zlib + base32, up to 1295 parts)
+ * - `raw`: `p{i}of{N} <chunk>` plain UTF-8 chunking
+ */
+export function createQrEncoderSession(
+  payload: string,
+  protocol: QrTransferProtocol,
+  fragmentSize: number
+): QrEncoderSession {
+  if (!payload) {
+    throw new Error('Cannot encode empty QR payload')
+  }
+
+  const rawBytes = utf8ToBytes(payload)
+  const rawByteLength = rawBytes.length
+  const sha256Hex = bytesToHex(sha256(rawBytes))
+  const safeFragmentSize = Math.max(40, Math.min(fragmentSize, 1200))
+
+  if (protocol === 'ur' || protocol === 'ur-deflate') {
+    let wireText = payload
+    let compressedByteLength: number | null = null
+
+    if (protocol === 'ur-deflate') {
+      const envelope = encodeUrDeflateEnvelope(payload)
+      if (envelope.encodedText.length < payload.length) {
+        wireText = envelope.encodedText
+        compressedByteLength = envelope.compressedByteLength
+      }
+    }
+
+    const emitter: URFragmentEmitter = createURBytesEncoder(
+      wireText,
+      safeFragmentSize
+    )
+    const firstFrame = emitter.nextPart()
+    let servedFirst = false
+
+    return {
+      compressedByteLength,
+      estimatedFrameChars: firstFrame.length,
+      isMultiPart: !emitter.isSinglePart,
+      nextFrame() {
+        if (!servedFirst) {
+          servedFirst = true
+          return firstFrame
+        }
+        if (emitter.isSinglePart) {
+          return firstFrame
+        }
+        return emitter.nextPart()
+      },
+      protocol,
+      rawByteLength,
+      sha256Hex,
+      totalLinearParts: emitter.totalPartCount
+    }
+  }
+
+  if (protocol === 'bbqr') {
+    const chunks = createBBQRChunks(
+      rawBytes,
+      BBQRFileTypes.UNICODE,
+      safeFragmentSize
+    )
+    let index = 0
+    return {
+      compressedByteLength: null,
+      estimatedFrameChars: chunks[0]?.length ?? 0,
+      isMultiPart: chunks.length > 1,
+      nextFrame() {
+        const frame = chunks[index % chunks.length]
+        index += 1
+        return frame
+      },
+      protocol,
+      rawByteLength,
+      sha256Hex,
+      totalLinearParts: chunks.length
+    }
+  }
+
+  // RAW `p{i}of{N} <chunk>`
+  const maxRawChunk = Math.min(safeFragmentSize, QR_MAX_DATA_SIZE - 16)
+  const totalParts = Math.max(1, Math.ceil(payload.length / maxRawChunk))
+  const chunks =
+    totalParts === 1
+      ? [payload]
+      : Array.from({ length: totalParts }, (_, i) => {
+          const slice = payload.slice(i * maxRawChunk, (i + 1) * maxRawChunk)
+          return `p${i + 1}of${totalParts} ${slice}`
+        })
+  let index = 0
+  return {
+    compressedByteLength: null,
+    estimatedFrameChars: chunks[0]?.length ?? 0,
+    isMultiPart: chunks.length > 1,
+    nextFrame() {
+      const frame = chunks[index % chunks.length]
+      index += 1
+      return frame
+    },
+    protocol,
+    rawByteLength,
+    sha256Hex,
+    totalLinearParts: chunks.length
+  }
+}
+
+type DetectedFrame =
+  | { kind: 'ur'; content: string }
+  | { kind: 'bbqr'; content: string; index: number; total: number }
+  | { kind: 'raw'; content: string; index: number; total: number }
+  | { kind: 'single'; content: string }
+
+function classifyFrame(frame: string): DetectedFrame {
+  const rawMatch = frame.match(/^p(\d+)of(\d+)\s/i)
+  if (rawMatch) {
+    return {
+      content: frame.slice(rawMatch[0].length),
+      index: Number.parseInt(rawMatch[1], 10) - 1,
+      kind: 'raw',
+      total: Number.parseInt(rawMatch[2], 10)
+    }
+  }
+
+  if (frame.length >= 8 && frame.startsWith('B$')) {
+    const encoding = frame.slice(2, 3)
+    const fileType = frame.slice(3, 4)
+    const total = Number.parseInt(frame.slice(4, 6), 36)
+    const index = Number.parseInt(frame.slice(6, 8), 36)
+    if (
+      ['H', 'Z', '2'].includes(encoding) &&
+      /^[A-Z]$/.test(fileType) &&
+      !Number.isNaN(total) &&
+      !Number.isNaN(index) &&
+      total >= 1 &&
+      index < total
+    ) {
+      return { content: frame, index, kind: 'bbqr', total }
+    }
+  }
+
+  if (frame.toLowerCase().startsWith('ur:')) {
+    return { content: frame, kind: 'ur' }
+  }
+
+  return { content: frame, kind: 'single' }
+}
+
+/**
+ * Stateful streaming receiver for animated QR transfers. Automatically detects
+ * UR (plain and zlib-deflated), BBQR, RAW (`pNofM`), and single-frame payloads,
+ * tracks live FPS / throughput / fountain parity stats, and computes SHA-256
+ * upon completion.
+ */
+export function createQrStreamReceiver(): QrStreamReceiver {
+  let status: QrStreamStatus = 'idle'
+  let detectedProtocol: QrTransferProtocol | 'single' | null = null
+  let startedAtMs: number | null = null
+  let finishedAtMs: number | null = null
+  let framesScanned = 0
+  let totalParts = 0
+  let urDecoder: URStreamDecoder | null = null
+  let indexedParts = new Map<number, string>()
+  let indexedKind: 'bbqr' | 'raw' | null = null
+  let completedResult: QrTransferResult | null = null
+
+  function reset() {
+    status = 'idle'
+    detectedProtocol = null
+    startedAtMs = null
+    finishedAtMs = null
+    framesScanned = 0
+    totalParts = 0
+    if (urDecoder) {
+      urDecoder.reset()
+      urDecoder = null
+    }
+    indexedParts = new Map()
+    indexedKind = null
+    completedResult = null
+  }
+
+  function buildSnapshot(nowMs = Date.now()): QrStreamSnapshot {
+    const endMs = finishedAtMs ?? nowMs
+    const elapsedMs =
+      startedAtMs !== null ? Math.max(1, endMs - startedAtMs) : 0
+    const elapsedSec = elapsedMs / 1000
+    const framesPerSecond = elapsedSec > 0 ? framesScanned / elapsedSec : 0
+
+    let progress = 0
+    let receivedParts = 0
+    let uniqueParts = 0
+    let fountainPartsReceived = 0
+    let scannedIndices: number[] = []
+
+    if (status === 'complete') {
+      progress = 1
+      receivedParts = completedResult?.uniqueParts ?? totalParts
+      uniqueParts = completedResult?.uniqueParts ?? totalParts
+      fountainPartsReceived = completedResult?.fountainPartsReceived ?? 0
+      scannedIndices = [...indexedParts.keys()].toSorted((a, b) => a - b)
+    } else if (urDecoder) {
+      progress = urDecoder.progress()
+      receivedParts = urDecoder.receivedPartCount()
+      uniqueParts = urDecoder.receivedPartCount()
+      fountainPartsReceived = urDecoder.fountainPartCount()
+      totalParts = urDecoder.expectedPartCount()
+    } else if (indexedKind) {
+      uniqueParts = indexedParts.size
+      receivedParts = indexedParts.size
+      progress = totalParts > 0 ? Math.min(1, uniqueParts / totalParts) : 0
+      scannedIndices = [...indexedParts.keys()].toSorted((a, b) => a - b)
+    }
+
+    const bytesPerSecond =
+      completedResult && elapsedSec > 0
+        ? completedResult.rawByteLength / elapsedSec
+        : 0
+
+    return {
+      bytesPerSecond,
+      detectedProtocol,
+      elapsedMs,
+      fountainPartsReceived,
+      framesPerSecond,
+      framesScanned,
+      progress,
+      receivedParts,
+      scannedIndices,
+      status,
+      totalParts,
+      uniqueParts
+    }
+  }
+
+  function finalize(
+    payload: string,
+    protocol: QrTransferProtocol | 'single',
+    nowMs: number,
+    compressedByteLength: number | null,
+    uniqueParts: number,
+    fountainPartsReceived: number
+  ) {
+    finishedAtMs = nowMs
+    const elapsedMs =
+      startedAtMs !== null ? Math.max(1, finishedAtMs - startedAtMs) : 1
+    const elapsedSec = elapsedMs / 1000
+    const rawBytes = utf8ToBytes(payload)
+    completedResult = {
+      bytesPerSecond: rawBytes.length / elapsedSec,
+      compressedByteLength,
+      elapsedMs,
+      fountainPartsReceived,
+      framesPerSecond: framesScanned / elapsedSec,
+      framesScanned,
+      payload,
+      protocol,
+      rawByteLength: rawBytes.length,
+      sha256Hex: bytesToHex(sha256(rawBytes)),
+      totalParts: Math.max(totalParts, 1),
+      uniqueParts
+    }
+    detectedProtocol = protocol
+    status = 'complete'
+  }
+
+  function feed(frame: string, nowMs = Date.now()): QrStreamSnapshot {
+    if (!frame || status === 'complete') {
+      return buildSnapshot(nowMs)
+    }
+
+    if (startedAtMs === null) {
+      startedAtMs = nowMs
+      status = 'scanning'
+    }
+    framesScanned += 1
+
+    const classified = classifyFrame(frame)
+
+    if (classified.kind === 'ur') {
+      if (!urDecoder) {
+        urDecoder = createURStreamDecoder()
+        indexedKind = null
+        indexedParts.clear()
+      }
+      detectedProtocol = 'ur'
+      urDecoder.receivePart(classified.content)
+      totalParts = urDecoder.expectedPartCount()
+
+      if (urDecoder.isComplete()) {
+        const decoded =
+          urDecoder.result() ?? decodeURGeneric(classified.content)
+        if (decoded !== null) {
+          if (isCompressedUrEnvelope(decoded)) {
+            const inflated = decodeUrDeflateEnvelope(decoded)
+            finalize(
+              inflated.payload,
+              'ur-deflate',
+              nowMs,
+              inflated.compressedByteLength,
+              urDecoder.receivedPartCount(),
+              urDecoder.fountainPartCount()
+            )
+          } else {
+            finalize(
+              decoded,
+              'ur',
+              nowMs,
+              null,
+              urDecoder.receivedPartCount(),
+              urDecoder.fountainPartCount()
+            )
+          }
+        }
+      }
+      return buildSnapshot(nowMs)
+    }
+
+    if (classified.kind === 'bbqr' || classified.kind === 'raw') {
+      if (urDecoder) {
+        urDecoder.reset()
+        urDecoder = null
+      }
+      if (indexedKind !== classified.kind || totalParts !== classified.total) {
+        indexedKind = classified.kind
+        totalParts = classified.total
+        indexedParts = new Map()
+      }
+      detectedProtocol = classified.kind
+      indexedParts.set(classified.index, classified.content)
+
+      if (indexedParts.size === totalParts) {
+        const ordered = Array.from(
+          { length: totalParts },
+          (_, i) => indexedParts.get(i) ?? ''
+        )
+        if (classified.kind === 'raw') {
+          finalize(ordered.join(''), 'raw', nowMs, null, totalParts, 0)
+        } else {
+          const decodedBytes = decodeBBQRChunks(ordered)
+          if (decodedBytes) {
+            const text = Buffer.from(decodedBytes).toString('utf8')
+            finalize(text, 'bbqr', nowMs, null, totalParts, 0)
+          } else {
+            status = 'error'
+          }
+        }
+      }
+      return buildSnapshot(nowMs)
+    }
+
+    // Single unenveloped QR frame
+    totalParts = 1
+    finalize(classified.content, 'single', nowMs, null, 1, 0)
+    return buildSnapshot(nowMs)
+  }
+
+  return {
+    feed,
+    reset,
+    result: () => completedResult,
+    snapshot: buildSnapshot
+  }
+}

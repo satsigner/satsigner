@@ -51,6 +51,8 @@ type ProgressUI = {
   received: number
   scannedIndices: number[]
   urExpected: number
+  urProgress: number
+  urFountainParts: number
 }
 
 type RawState = {
@@ -94,7 +96,9 @@ const INITIAL_PROGRESS: ProgressUI = {
   scannedIndices: [],
   total: 0,
   type: null,
-  urExpected: 0
+  urExpected: 0,
+  urFountainParts: 0,
+  urProgress: 0
 }
 
 function detectQRType(data: string): QRInfo {
@@ -195,6 +199,7 @@ function SSCameraModal({
   const [isFinalizing, setIsFinalizing] = useState(false)
   const [progress, setProgress] = useState<ProgressUI>(INITIAL_PROGRESS)
   const [zoom, setZoom] = useState(0)
+  const [torch, setTorch] = useState(false)
   const [availableLenses, setAvailableLenses] = useState<string[]>([])
   const [selectedLens, setSelectedLens] = useState<string | undefined>(
     undefined
@@ -246,6 +251,7 @@ function SSCameraModal({
     resetScanRefs()
     setIsFinalizing(false)
     setZoom(0)
+    setTorch(false)
   }, [resetScanRefs])
 
   const finalizeWithContent = useCallback(
@@ -371,11 +377,15 @@ function SSCameraModal({
       // spurious re-renders on identical values.
       const received = decoder.receivedPartCount()
       const expected = decoder.expectedPartCount()
+      const urProgress = Math.min(1, Math.max(0, decoder.progress()))
+      const urFountainParts = decoder.fountainPartCount()
       setProgress((prev) => {
         if (
           prev.type === 'ur' &&
           prev.received === received &&
-          prev.urExpected === expected
+          prev.urExpected === expected &&
+          Math.abs(prev.urProgress - urProgress) < 0.01 &&
+          prev.urFountainParts === urFountainParts
         ) {
           return prev
         }
@@ -384,7 +394,9 @@ function SSCameraModal({
           scannedIndices: [],
           total: expected,
           type: 'ur',
-          urExpected: expected
+          urExpected: expected,
+          urFountainParts,
+          urProgress
         }
       })
     },
@@ -427,7 +439,9 @@ function SSCameraModal({
             scannedIndices: [current],
             total,
             type,
-            urExpected: 0
+            urExpected: 0,
+            urFountainParts: 0,
+            urProgress: 0
           }
         })
         return
@@ -454,7 +468,9 @@ function SSCameraModal({
           scannedIndices,
           total,
           type,
-          urExpected: 0
+          urExpected: 0,
+          urFountainParts: 0,
+          urProgress: 0
         }
       })
 
@@ -608,6 +624,7 @@ function SSCameraModal({
                 setAvailableLenses(lenses)
                 setSelectedLens((prev) => prev ?? lenses[0])
               }}
+              torch={torch}
               zoom={zoom}
               selectedLens={selectedLens}
               style={{ height: CAMERA_SIZE, width: CAMERA_SIZE }}
@@ -681,14 +698,36 @@ function SSCameraModal({
               })}
             </View>
           )}
-          <SSText
-            color="white"
-            size="xl"
-            weight="light"
-            style={{ opacity: 0.85, textAlign: 'center' }}
+          <View
+            style={{
+              alignItems: 'center',
+              flexDirection: 'row',
+              gap: 12
+            }}
           >
-            {(1 + zoom).toFixed(1)}×
-          </SSText>
+            <SSText
+              color="white"
+              size="xl"
+              weight="light"
+              style={{ opacity: 0.85, textAlign: 'center' }}
+            >
+              {(1 + zoom).toFixed(1)}×
+            </SSText>
+            <SSPressable
+              onPress={() => setTorch((prev) => !prev)}
+              accessibilityLabel={t('camera.torch')}
+              style={{
+                backgroundColor: torch ? Colors.white : 'rgba(0,0,0,0.45)',
+                borderRadius: 16,
+                paddingHorizontal: 12,
+                paddingVertical: 4
+              }}
+            >
+              <SSText color={torch ? 'black' : 'white'} size="xs" uppercase>
+                {torch ? t('camera.torchOn') : t('camera.torchOff')}
+              </SSText>
+            </SSPressable>
+          </View>
           <View
             style={{
               alignItems: 'center',
@@ -719,8 +758,8 @@ function SSCameraModal({
               <>
                 <SSText color="white" center>
                   {progress.urExpected > 0
-                    ? `UR fountain encoding: ${progressReceived}/${progress.urExpected} fragments`
-                    : `UR fountain encoding: ${progressReceived} fragments`}
+                    ? `UR fountain: ${Math.round(progress.urProgress * 100)}% (${progressReceived}/${progress.urExpected}${progress.urFountainParts > 0 ? ` + ${progress.urFountainParts} parity` : ''})`
+                    : `UR fountain: ${progressReceived} fragments`}
                 </SSText>
                 <View
                   style={{
@@ -736,13 +775,7 @@ function SSCameraModal({
                       borderRadius: 2,
                       height: 4,
                       maxWidth: 300,
-                      width:
-                        progress.urExpected > 0
-                          ? Math.min(
-                              300,
-                              (progressReceived / progress.urExpected) * 300
-                            )
-                          : 0
+                      width: Math.min(300, progress.urProgress * 300)
                     }}
                   />
                 </View>
