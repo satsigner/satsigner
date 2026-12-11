@@ -6,9 +6,11 @@ import android.util.Size
 import android.view.ViewGroup
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.SurfaceOrientedMeteringPointFactory
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -20,6 +22,7 @@ import expo.modules.kotlin.viewevent.EventDispatcher
 import expo.modules.kotlin.views.ExpoView
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import zxingcpp.BarcodeReader
 
 // The same payload is reported again only after this long, so a QR code held
@@ -32,11 +35,16 @@ private const val REPEAT_INTERVAL_MS = 1_000L
 // of the sensor's maximum resolution.
 private val ANALYSIS_TARGET_SIZE = Size(1920, 1080)
 
+// Periodic center autofocus pulse keeps close-up screen-to-screen QR scans
+// locked even when the animated QR changes brightness/pattern every frame.
+private const val AUTO_FOCUS_INTERVAL_SECONDS = 3L
+
 class SsQrScannerView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
   override val shouldUseAndroidLayout = true
 
   private val onCodeScanned by EventDispatcher()
   private val onCameraError by EventDispatcher()
+  private val onMetrics by EventDispatcher()
   private val previewView = PreviewView(context).apply {
     layoutParams = ViewGroup.LayoutParams(
       ViewGroup.LayoutParams.MATCH_PARENT,
@@ -45,7 +53,19 @@ class SsQrScannerView(context: Context, appContext: AppContext) : ExpoView(conte
     implementationMode = PreviewView.ImplementationMode.COMPATIBLE
   }
   private val analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor()
-  private val reader = BarcodeReader(
+  // Fast reader runs first on every camera frame with minimal CPU cost (~4-10 ms),
+  // enabling 10-20 FPS animated QR capture. Only if it misses does the harder
+  // fallback reader run (invert + rotate + downscale for tricky screens/angles).
+  private val fastReader = BarcodeReader(
+    BarcodeReader.Options(
+      formats = setOf(BarcodeReader.Format.QR_CODE),
+      tryHarder = false,
+      tryRotate = false,
+      tryInvert = false,
+      tryDownscale = false
+    )
+  )
+  private val thoroughReader = BarcodeReader(
     BarcodeReader.Options(
       formats = setOf(BarcodeReader.Format.QR_CODE),
       tryHarder = true,
@@ -60,12 +80,20 @@ class SsQrScannerView(context: Context, appContext: AppContext) : ExpoView(conte
   private var cameraProvider: ProcessCameraProvider? = null
   private var camera: Camera? = null
   private var zoom = 0f
+  private var torch = false
   private var lastPayload: String? = null
   private var lastReportedAt = 0L
   private var released = false
+  private var framesAnalyzed = 0L
+  private var framesDecoded = 0L
+  private var totalDecodeMs = 0L
+  private var lastMetricsAt = 0L
 
   @Volatile
   var scanning = true
+
+  @Volatile
+  var reportMetrics = false
 
   init {
     addView(previewView)
@@ -84,6 +112,11 @@ class SsQrScannerView(context: Context, appContext: AppContext) : ExpoView(conte
   fun setZoom(value: Float) {
     zoom = value.coerceIn(0f, 1f)
     camera?.cameraControl?.setLinearZoom(zoom)
+  }
+
+  fun setTorch(enabled: Boolean) {
+    torch = enabled
+    camera?.cameraControl?.enableTorch(torch)
   }
 
   fun release() {
@@ -140,6 +173,18 @@ class SsQrScannerView(context: Context, appContext: AppContext) : ExpoView(conte
       analysis
     )
     camera?.cameraControl?.setLinearZoom(zoom)
+    camera?.cameraControl?.enableTorch(torch)
+    // Lock continuous autofocus + auto-exposure onto the center of the preview
+    // so screen-to-screen animated QR scans stay sharp and don't hunt exposure.
+    val factory = SurfaceOrientedMeteringPointFactory(1f, 1f)
+    val centerPoint = factory.createPoint(0.5f, 0.5f)
+    val focusAction = FocusMeteringAction.Builder(
+      centerPoint,
+      FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE
+    )
+      .setAutoCancelDuration(AUTO_FOCUS_INTERVAL_SECONDS, TimeUnit.SECONDS)
+      .build()
+    runCatching { camera?.cameraControl?.startFocusAndMetering(focusAction) }
   }
 
   // No back camera, camera in use by another app, or disabled by device policy.
@@ -154,11 +199,46 @@ class SsQrScannerView(context: Context, appContext: AppContext) : ExpoView(conte
       if (!scanning) {
         return
       }
-      val payload = runCatching { reader.read(image) }
+      val startedAt = SystemClock.elapsedRealtime()
+      val fastPayload = runCatching { fastReader.read(image) }
         .getOrNull()
         ?.firstNotNullOfOrNull { result -> result.text?.takeIf { it.isNotEmpty() } }
-        ?: return
+      val payload = fastPayload ?: runCatching { thoroughReader.read(image) }
+        .getOrNull()
+        ?.firstNotNullOfOrNull { result -> result.text?.takeIf { it.isNotEmpty() } }
+      val elapsedMs = SystemClock.elapsedRealtime() - startedAt
+
+      framesAnalyzed += 1
+      totalDecodeMs += elapsedMs
+      if (payload != null) {
+        framesDecoded += 1
+      }
+
       val now = SystemClock.elapsedRealtime()
+      if (reportMetrics && now - lastMetricsAt >= 500L) {
+        val avgMs = if (framesAnalyzed > 0) totalDecodeMs.toDouble() / framesAnalyzed else 0.0
+        val analyzed = framesAnalyzed
+        val decoded = framesDecoded
+        val width = image.width
+        val height = image.height
+        lastMetricsAt = now
+        post {
+          onMetrics(
+            mapOf(
+              "framesAnalyzed" to analyzed,
+              "framesDecoded" to decoded,
+              "avgDecodeMs" to avgMs,
+              "lastDecodeMs" to elapsedMs,
+              "width" to width,
+              "height" to height
+            )
+          )
+        }
+      }
+
+      if (payload == null) {
+        return
+      }
       if (payload == lastPayload && now - lastReportedAt < REPEAT_INTERVAL_MS) {
         return
       }

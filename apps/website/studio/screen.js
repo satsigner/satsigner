@@ -56,6 +56,8 @@ function headerQuote() {
 
 function accountFiat(sats) {
   const spot = fiatSpotPrice()
+  const code = spot ? spot.code : 'USD'
+  if (privacyMode) return PRIVACY_MASK + ' <span>' + code + '</span>'
   if (!spot) return satsUsd(sats) + ' <span>USD</span>'
   return formatFiat(sats, spot.price, spot.code) + ' <span>' + spot.code + '</span>'
 }
@@ -63,6 +65,7 @@ function accountFiat(sats) {
 function txFiatHtml(tx) {
   const spot = fiatSpotPrice()
   const code = spot ? spot.code : 'USD'
+  if (privacyMode) return '<span class="tx-price">' + PRIVACY_MASK + '</span> <span class="tx-ccy">' + code + '</span>'
   const now = spot ? formatFiat(tx.amount, spot.price, code) : satsUsd(tx.amount)
   const unix = Math.floor(Date.now() / 1000) - (tx.conf || 0) * 600
   const thenPrice = spot ? bundledPriceAt(unix) : null
@@ -87,7 +90,6 @@ const groups = {
       { title: 'Bitcoin', icon: 'bitcoin', screen: 'accounts' },
       { title: 'Lightning', icon: 'lightning', screen: 'lightning' },
       { title: 'Ark', icon: 'ark', screen: 'ark' },
-      { title: 'Liquid', icon: 'liquid', soon: true, upcoming: 'liquid' },
       { title: 'ECash', icon: 'ecash', screen: 'ecash' },
       { title: 'Nostr', icon: 'nostr', screen: 'nostr' }
     ]
@@ -111,7 +113,7 @@ const groups = {
     title: 'Converter',
     items: [
       { title: 'Currency', icon: 'currency', screen: 'currency' },
-      { title: 'Time', icon: 'time', soon: true, upcoming: 'time' },
+      { title: 'Time', icon: 'time', screen: 'converter-time' },
       { title: 'Energy', icon: 'energy', screen: 'converter-energy' }
     ]
   }
@@ -156,8 +158,56 @@ document.querySelectorAll('.phone-screen > section').forEach((section) => {
 
 const titleEl = document.getElementById('menu-title')
 const listEl = document.getElementById('menu-list')
+const viewModeToggleEl = document.getElementById('view-mode-toggle')
 const tabs = document.querySelectorAll('.tab')
+const TAB_ORDER = ['explorer', 'signer', 'converter']
 let activeTab = 'signer'
+let homeViewMode = 'dashboard'
+let explorerDashNetwork = 'bitcoin'
+let privacyMode = false
+let hasLandedMenu = false
+let pendingMenuSlide = null
+const PRIVACY_MASK = '••••'
+
+function paintPrivacyToggles() {
+  if (typeof ss === 'undefined') return
+  const glyph = ss.icon(privacyMode ? 'eyeOff' : 'eyeOn', { size: 22 })
+  document.querySelectorAll('[data-privacy-toggle]').forEach((btn) => {
+    btn.innerHTML = glyph
+    btn.setAttribute('aria-pressed', String(privacyMode))
+    btn.setAttribute('aria-label', privacyMode ? 'Show sensitive data' : 'Hide sensitive data')
+  })
+}
+
+function refreshPrivacyViews() {
+  paintPrivacyToggles()
+  if (!views.menu.hidden) renderMenu(activeTab)
+  if (!views.accounts.hidden) renderAccounts()
+  if (!views.account.hidden) renderAccount()
+  if (views.kit && !views.kit.hidden && typeof kitCurrent !== 'undefined' && kitCurrent) {
+    openKitScreen(kitCurrent)
+  }
+}
+
+function togglePrivacyMode() {
+  privacyMode = !privacyMode
+  refreshPrivacyViews()
+}
+
+function paintViewModeToggle() {
+  if (!viewModeToggleEl || typeof ss === 'undefined') return
+  const nextIcon = homeViewMode === 'dashboard' ? 'listRectangles' : 'dashboardGrid'
+  viewModeToggleEl.innerHTML = ss.icon(nextIcon, { size: 20 })
+  viewModeToggleEl.setAttribute('aria-pressed', String(homeViewMode === 'dashboard'))
+}
+
+if (viewModeToggleEl) {
+  viewModeToggleEl.addEventListener('click', () => {
+    homeViewMode = homeViewMode === 'dashboard' ? 'list' : 'dashboard'
+    paintViewModeToggle()
+    renderMenu(activeTab)
+  })
+}
 
 const demoQuery = new URLSearchParams(location.search)
 const isStage = Boolean(document.querySelector('.stage'))
@@ -180,32 +230,726 @@ function show(name, route) {
     url.hash = routeId
     history.replaceState(null, '', url)
   }
+  if (demoQuery.has('persist') && window.parent !== window) {
+    window.parent.postMessage({ type: 'satsigner-screen', screen: routeId }, location.origin)
+  }
+}
+
+function planDashboardLayout(widgets) {
+  const bands = []
+  let pendingHalf = null
+  widgets.forEach((widget) => {
+    if (widget.size === 'full') {
+      if (pendingHalf) {
+        bands.push({ kind: 'full', widget: pendingHalf })
+        pendingHalf = null
+      }
+      bands.push({ kind: 'full', widget })
+      return
+    }
+    if (pendingHalf) {
+      bands.push({ kind: 'pair', left: pendingHalf, right: widget })
+      pendingHalf = null
+    } else {
+      pendingHalf = widget
+    }
+  })
+  if (pendingHalf) bands.push({ kind: 'full', widget: pendingHalf })
+  return bands
+}
+
+function renderDashboardBands(bands, renderWidget) {
+  const noReveal = hasLandedMenu
+  return `<div class="ss-dash-grid">${bands
+    .map((band, index) => {
+      const delay = noReveal ? 0 : index * 55
+      if (band.kind === 'pair') {
+        return `<div class="ss-dash-band-pair menu-item" style="animation-delay:${delay}ms">${renderWidget(band.left)}${renderWidget(band.right)}</div>`
+      }
+      return `<div class="ss-dash-band-full menu-item" style="animation-delay:${delay}ms">${renderWidget(band.widget)}</div>`
+    })
+    .join('')}</div>`
+}
+
+function getPersonaDashboard() {
+  const persona = typeof getActivePersona === 'function' ? getActivePersona() : null
+  return persona && persona.dashboard ? persona.dashboard : {}
+}
+
+function buildSignerDashData() {
+  const d = getPersonaDashboard()
+  const btcTotal = accounts.reduce((sum, a) => sum + (a.balance || 0), 0)
+  const watchOnlySats = accounts.filter((a) => a.watchOnly).reduce((sum, a) => sum + (a.balance || 0), 0)
+  const mempoolSats = accounts.reduce((sum, a) => {
+    const stat = (a.stats || []).find((s) => s[1] === 'Mempool')
+    return sum + (stat ? Number(String(stat[0]).replace(/,/g, '')) || 0 : 0)
+  }, 0)
+  const btcTxs = Object.values(activity || {}).flat()
+  const btcLabeled = btcTxs.filter((tx) => tx && (tx.label || (tx.tags && tx.tags.length))).length
+  const ark = d.ark && d.ark.active ? d.ark : { active: false, accountCount: 0, vtxoCount: 0, spendableSats: 0, pendingSats: 0, needsRefreshSats: 0, totalSats: 0 }
+  const ln = d.lightning && d.lightning.active ? d.lightning : { active: false, channelCount: 0, balanceSats: 0, localBalanceSats: 0, remoteBalanceSats: 0, onchainBalanceSats: 0 }
+  const ecash = d.ecash && d.ecash.active ? d.ecash : { active: false, accountCount: 0, mintCount: 0, connectedMints: 0, mintStatuses: [], balanceSats: 0 }
+  const nostr = d.nostr && d.nostr.active ? d.nostr : { active: false, alias: '', relayConnected: false, nip46Sessions: 0, nip46Pending: 0 }
+  const branta = d.branta && d.branta.active ? d.branta : { active: false, mode: 'standard', verifiedCount: 0 }
+  const agent = d.agentSessions && d.agentSessions.active ? d.agentSessions : { active: false, summary: null }
+  const calItems = typeof noCalendar !== 'undefined' && Array.isArray(noCalendar) ? noCalendar : []
+  const bitcoinActive = accounts.length > 0
+
+  const uncreatedLayers = [
+    !bitcoinActive && 'bitcoin',
+    !ark.active && 'ark',
+    !ln.active && 'lightning',
+    !ecash.active && 'ecash',
+    !nostr.active && 'nostr'
+  ].filter(Boolean)
+
+  const txLabels = []
+  if (btcTxs.length > 0) txLabels.push({ layer: 'Bitcoin', labeled: btcLabeled, total: btcTxs.length })
+  if (ark.active && ark.txLabels && ark.txLabels.total > 0) txLabels.push({ layer: 'Ark', ...ark.txLabels })
+  if (ln.active && ln.txLabels && ln.txLabels.total > 0) txLabels.push({ layer: 'Lightning', ...ln.txLabels })
+  if (ecash.active && ecash.txLabels && ecash.txLabels.total > 0) txLabels.push({ layer: 'eCash', ...ecash.txLabels })
+
+  return {
+    bitcoin: { active: bitcoinActive, accountCount: accounts.length, balanceSats: btcTotal, mempoolPendingSats: mempoolSats },
+    ark,
+    lightning: ln,
+    ecash,
+    nostr,
+    branta,
+    agentSessions: agent,
+    calendar: { active: calItems.length > 0, reminders: calItems.slice(0, 2), upcomingCount: calItems.length },
+    watchOnlyBalanceSats: watchOnlySats,
+    txLabels,
+    uncreatedLayers,
+    totalBalanceSats: btcTotal + (ark.totalSats || 0) + (ln.balanceSats || 0) + (ecash.balanceSats || 0)
+  }
+}
+
+function buildSignerDashboardWidgets(data) {
+  const activeLayersCount = [data.bitcoin.active, data.ark.active, data.ecash.active, data.lightning.active, data.nostr.active].filter(Boolean).length
+  const totalAccounts = data.bitcoin.accountCount + (data.ark.accountCount || 0) + (data.ecash.accountCount || 0) + (data.lightning.active ? 1 : 0)
+  const alertCount =
+    (data.ark.needsRefreshSats > 0 ? 1 : 0) +
+    (data.nostr.nip46Pending || 0) +
+    (data.agentSessions.active ? data.agentSessions.summary.pendingSignatures || 0 : 0) +
+    (data.calendar.active ? data.calendar.upcomingCount : 0)
+
+  const widgets = []
+  const showUnified = totalAccounts >= 2
+  if (showUnified) widgets.push({ id: 'signer-unified-balance', kind: 'unifiedBalance', route: 'accounts', size: 'full', tone: 'elevated' })
+  if (activeLayersCount >= 2 || alertCount > 0) {
+    const hasAgentSig = data.agentSessions.active && data.agentSessions.summary.pendingSignatures > 0
+    widgets.push(
+      { id: 'signer-stat-layers', kind: 'statLayers', size: 'half', tone: 'default' },
+      { id: 'signer-stat-alerts', kind: 'statAlerts', route: hasAgentSig ? 'nostr-chat' : undefined, size: 'half', tone: alertCount > 0 ? 'warning' : 'default' }
+    )
+  }
+  if (data.agentSessions.active) {
+    widgets.push({
+      id: 'signer-agent-sessions',
+      kind: 'agentSessions',
+      route: 'nostr-chat',
+      size: 'full',
+      tone: data.agentSessions.summary.pendingSignatures > 0 ? 'warning' : 'accent'
+    })
+  }
+  if (data.bitcoin.active) widgets.push({ id: 'signer-bitcoin', kind: 'bitcoin', route: 'accounts', size: 'half', tone: !showUnified && activeLayersCount === 1 ? 'elevated' : 'default' })
+  if (data.ark.active) widgets.push({ id: 'signer-ark', kind: 'ark', route: 'ark', size: 'half', tone: data.ark.needsRefreshSats > 0 ? 'warning' : 'default' })
+  if (data.ecash.active) widgets.push({ id: 'signer-ecash', kind: 'ecash', route: 'ecash', size: 'half', tone: 'default' })
+  if (data.lightning.active) widgets.push({ id: 'signer-lightning', kind: 'lightning', route: 'lightning', size: 'half', tone: 'default' })
+  if (data.nostr.active) widgets.push({ id: 'signer-nostr', kind: 'nostr', route: 'nostr', size: 'half', tone: data.nostr.nip46Pending > 0 ? 'warning' : 'default' })
+  if (data.branta.active) widgets.push({ id: 'signer-branta', kind: 'branta', route: 'settings-security', size: 'half', tone: 'accent' })
+  if (data.txLabels.length > 0) widgets.push({ id: 'signer-tx-labels', kind: 'txLabels', size: 'full', tone: 'default' })
+  if (data.calendar.active && data.calendar.reminders.length > 0) widgets.push({ id: 'signer-calendar', kind: 'calendar', route: 'nostr-calendar', size: 'full', tone: 'elevated' })
+  if (data.uncreatedLayers.length > 0) widgets.push({ id: 'signer-uncreated', kind: 'uncreatedLayers', size: 'full', tone: 'default' })
+  widgets.push({ id: 'signer-quick-actions', kind: 'quickActions', size: 'full', tone: 'default' })
+  return { widgets, activeLayersCount, alertCount }
+}
+
+function buildConverterChartData(btcPrice) {
+  const series = typeof bundledSeries === 'function' ? bundledSeries() : null
+  if (!series || !Array.isArray(series.prices) || series.prices.length < 2) {
+    const base = btcPrice || USD_PER_BTC
+    const deltas = [-0.048, -0.036, -0.041, -0.022, -0.015, -0.026, -0.008, 0.004, -0.003, 0.014, 0.021, 0.012, 0.028, 0.034]
+    const pts = deltas.map((d) => ({ price: Math.round(base * (1 + d)) }))
+    const change = ((pts[pts.length - 1].price - pts[0].price) / pts[0].price) * 100
+    return { source: 'bundled', points: pts, periodDays: 30, periodChangePercent: change }
+  }
+  const slice = series.prices.slice(-30)
+  const pts = slice.map((p) => ({ price: p }))
+  const first = pts[0].price
+  const last = pts[pts.length - 1].price
+  const change = first > 0 ? ((last - first) / first) * 100 : null
+  return { source: 'bundled', points: pts, periodDays: 30, periodChangePercent: change }
+}
+
+function renderDashboardHome(tab) {
+  if (typeof ss === 'undefined') return ''
+  const fiatSpot = fiatSpotPrice()
+  const fiatCode = fiatSpot ? fiatSpot.code : 'USD'
+  const btcPrice = fiatSpot ? fiatSpot.price : USD_PER_BTC
+  const mask = (v) => (privacyMode ? PRIVACY_MASK : v)
+  const fmtSats = (n) => mask(Math.round(n || 0).toLocaleString('en-US'))
+  const fmtFiat = (sats) => mask(formatFiat(sats || 0, btcPrice, fiatCode))
+
+  if (tab === 'signer') {
+    const data = buildSignerDashData()
+    const { widgets, activeLayersCount, alertCount } = buildSignerDashboardWidgets(data)
+    const layerMeta = {
+      bitcoin: { label: 'Bitcoin', icon: 'bitcoin', route: 'accounts' },
+      ark: { label: 'Ark', icon: 'triangle', route: 'ark' },
+      lightning: { label: 'Lightning', icon: 'lightning', route: 'lightning' },
+      ecash: { label: 'eCash', icon: 'eCash', route: 'ecash' },
+      nostr: { label: 'Nostr', icon: 'nostr', route: 'nostr' }
+    }
+    const bands = planDashboardLayout(widgets)
+    return renderDashboardBands(bands, (w) => {
+      if (w.kind === 'unifiedBalance') {
+        const segs = [
+          { key: 'bitcoin', label: 'Bitcoin', value: data.bitcoin.balanceSats, color: 'var(--white)' },
+          { key: 'ark', label: 'Ark', value: data.ark.totalSats || 0, color: 'var(--gray-200)' },
+          { key: 'lightning', label: 'Lightning', value: data.lightning.balanceSats || 0, color: 'var(--gray-400)' },
+          { key: 'ecash', label: 'eCash', value: data.ecash.balanceSats || 0, color: 'var(--gray-500)' }
+        ].filter((s) => s.value > 0)
+        return ss.dashboardCard({ go: w.route, tone: w.tone },
+          `<div class="ss-dash-space-between">
+            <div class="ss-dash-stack">
+              ${ss.dashboardHeader({ label: 'Total balance' })}
+              <div class="ss-dash-amount-block">
+                ${ss.dashboardAmount({ value: fmtSats(data.totalBalanceSats), unit: 'sats', variant: 'hero' })}
+                ${ss.dashboardAmount({ value: fmtFiat(data.totalBalanceSats), unit: fiatCode, variant: 'secondary' })}
+              </div>
+            </div>
+            ${segs.length > 1
+              ? `<div class="ss-dash-allocation">
+                  ${!privacyMode && data.totalBalanceSats > 0 ? ss.dashboardBar({ segments: segs, height: 5 }) : ''}
+                  <div class="ss-dash-ledger">
+                    ${segs
+                      .map((item) => `<div class="ss-dash-ledger-row">
+                        <div class="ss-dash-ledger-label">
+                          <span class="ss-dash-swatch" style="background:${item.color}"></span>
+                          <p class="ss-dash-kicker">${ss.esc(item.label)}</p>
+                        </div>
+                        ${ss.dashboardAmount({ value: fmtSats(item.value), unit: 'sats', variant: 'compact' })}
+                      </div>`)
+                      .join('')}
+                  </div>
+                </div>`
+              : ''}
+            ${data.watchOnlyBalanceSats > 0
+              ? `<div class="ss-dash-footnotes">${ss.dashboardMeta({ tone: 'faint' }, `Includes ${fmtSats(data.watchOnlyBalanceSats)} sats watch-only`)}</div>`
+              : ''}
+          </div>`
+        )
+      }
+      if (w.kind === 'statLayers') {
+        return ss.dashboardCard({ tone: w.tone }, ss.dashboardStat({ label: 'Active layers', value: String(activeLayersCount), variant: 'stat' }))
+      }
+      if (w.kind === 'statAlerts') {
+        return ss.dashboardCard({ go: w.route, tone: w.tone },
+          ss.dashboardStat({
+            label: alertCount > 0 ? 'Attention' : 'All clear',
+            value: String(alertCount),
+            attention: alertCount > 0,
+            variant: 'stat'
+          })
+        )
+      }
+      if (w.kind === 'agentSessions') {
+        const s = data.agentSessions.summary
+        return ss.dashboardCard({ go: w.route, tone: w.tone },
+          `<div class="ss-dash-stack">
+            ${ss.dashboardHeader({
+              icon: ss.icon('chatBubble', { size: 14 }),
+              label: 'Agent sessions',
+              trailing: s.pendingSignatures > 0 ? `<span class="ss-dash-attention-pill">${s.pendingSignatures} pending</span>` : ''
+            })}
+            <p class="ss-dash-title is-lg">${ss.esc(s.latestPeerName)}<span class="ss-dash-title-faint">  ·  ${ss.esc(s.latestStatusLabel)}</span></p>
+            <div class="ss-dash-meta-row">
+              ${ss.dashboardMeta({ tone: 'faint' }, `${s.activeSessions} active`)}
+              ${ss.dashboardMeta({ tone: 'faint' }, `${mask(String(s.lastReplyCostSats))} sats last reply`)}
+            </div>
+          </div>`
+        )
+      }
+      if (w.kind === 'bitcoin') {
+        const pending = data.bitcoin.mempoolPendingSats
+        const confirmed = Math.max(0, data.bitcoin.balanceSats - pending)
+        return ss.dashboardCard({ go: w.route, tone: w.tone },
+          `<div class="ss-dash-space-between-tight">
+            <div class="ss-dash-stack">
+              ${ss.dashboardHeader({ icon: ss.icon('bitcoin', { size: 14 }), label: 'Bitcoin', trailing: `${data.bitcoin.accountCount} ${data.bitcoin.accountCount === 1 ? 'account' : 'accounts'}` })}
+              ${ss.dashboardAmount({ value: fmtSats(data.bitcoin.balanceSats), unit: 'sats' })}
+              ${pending > 0 && !privacyMode
+                ? ss.dashboardBar({ height: 4, segments: [{ value: confirmed, color: 'var(--gray-200)' }, { value: pending, color: 'var(--white)' }] })
+                : ''}
+            </div>
+            <div class="ss-dash-details">
+              ${ss.dashboardMeta({ tone: pending > 0 ? 'attention' : 'faint' }, pending > 0 ? `${fmtSats(pending)} sats in mempool` : `${fmtFiat(data.bitcoin.balanceSats)} ${fiatCode}`)}
+            </div>
+          </div>`
+        )
+      }
+      if (w.kind === 'ark') {
+        const needs = data.ark.needsRefreshSats > 0
+        const hasBreakdown = (data.ark.pendingSats || 0) > 0 || needs
+        return ss.dashboardCard({ go: w.route, tone: w.tone },
+          `<div class="ss-dash-space-between-tight">
+            <div class="ss-dash-stack">
+              ${ss.dashboardHeader({ icon: ss.icon('triangle', { size: 14 }), label: 'Ark', trailing: `${data.ark.vtxoCount} VTXOs` })}
+              ${ss.dashboardAmount({ value: fmtSats(data.ark.totalSats), unit: 'sats', attention: needs })}
+              ${hasBreakdown && !privacyMode
+                ? ss.dashboardBar({
+                    height: 4,
+                    segments: [
+                      { value: data.ark.spendableSats, color: 'var(--gray-200)' },
+                      { value: data.ark.pendingSats, color: 'var(--gray-500)' },
+                      { value: data.ark.needsRefreshSats, color: 'var(--white)' }
+                    ]
+                  })
+                : ''}
+            </div>
+            <div class="ss-dash-details">
+              ${ss.dashboardMeta({ tone: needs ? 'attention' : 'faint' }, needs ? `${fmtSats(data.ark.needsRefreshSats)} sats expiring` : 'All VTXOs fresh')}
+            </div>
+          </div>`
+        )
+      }
+      if (w.kind === 'lightning') {
+        return ss.dashboardCard({ go: w.route, tone: w.tone },
+          `<div class="ss-dash-space-between-tight">
+            <div class="ss-dash-stack">
+              ${ss.dashboardHeader({
+                icon: ss.icon('lightning', { size: 14 }),
+                label: 'Lightning',
+                trailing: `<span class="ss-dash-dot ${data.lightning.isConnected ? 'is-live' : ''}"></span>`
+              })}
+              ${ss.dashboardAmount({ value: fmtSats(data.lightning.balanceSats), unit: 'sats' })}
+              ${!privacyMode && (data.lightning.localBalanceSats || data.lightning.remoteBalanceSats)
+                ? ss.dashboardBar({
+                    height: 4,
+                    segments: [
+                      { value: data.lightning.localBalanceSats, color: 'var(--muted-green, #6CCB8B)' },
+                      { value: data.lightning.remoteBalanceSats, color: 'var(--gray-600)' }
+                    ]
+                  })
+                : ''}
+            </div>
+            <div class="ss-dash-details">
+              ${ss.dashboardMeta({ tone: 'secondary', ellipsis: true }, `${data.lightning.alias || 'LND'} · ${data.lightning.channelCount} ch`)}
+            </div>
+          </div>`
+        )
+      }
+      if (w.kind === 'ecash') {
+        return ss.dashboardCard({ go: w.route, tone: w.tone },
+          `<div class="ss-dash-space-between-tight">
+            <div class="ss-dash-stack">
+              ${ss.dashboardHeader({ icon: ss.icon('eCash', { size: 14 }), label: 'eCash', trailing: `${data.ecash.mintCount} ${data.ecash.mintCount === 1 ? 'mint' : 'mints'}` })}
+              ${ss.dashboardAmount({ value: fmtSats(data.ecash.balanceSats), unit: 'sats' })}
+            </div>
+            <div class="ss-dash-details">
+              <div class="ss-dash-inline">
+                <span class="ss-dash-dot ${data.ecash.connectedMints > 0 ? 'is-live' : ''}"></span>
+                ${ss.dashboardMeta({}, `${data.ecash.connectedMints}/${data.ecash.mintCount} online`)}
+              </div>
+            </div>
+          </div>`
+        )
+      }
+      if (w.kind === 'nostr') {
+        const pending = data.nostr.nip46Pending || 0
+        return ss.dashboardCard({ go: w.route, tone: w.tone },
+          `<div class="ss-dash-space-between-tight">
+            <div class="ss-dash-stack">
+              ${ss.dashboardHeader({
+                icon: ss.icon('nostr', { size: 14 }),
+                label: 'Nostr',
+                trailing: `<span class="ss-dash-dot ${data.nostr.relayConnected ? 'is-live' : ''}"></span>`
+              })}
+              <p class="ss-dash-title">@${ss.esc(data.nostr.alias || 'nostr')}</p>
+            </div>
+            ${pending > 0
+              ? `<span class="ss-dash-attention-pill">${pending} pending</span>`
+              : ss.dashboardMeta({}, `${data.nostr.nip46Sessions || 0} bunker sessions`)}
+          </div>`
+        )
+      }
+      if (w.kind === 'branta') {
+        return ss.dashboardCard({ go: w.route, tone: w.tone },
+          `<div class="ss-dash-space-between-tight">
+            <div class="ss-dash-stack">
+              ${ss.dashboardHeader({ label: 'Branta' })}
+              <p class="ss-dash-title is-cap">${ss.esc(data.branta.mode)}</p>
+            </div>
+            ${ss.dashboardMeta({}, data.branta.verifiedCount > 0 ? `${data.branta.verifiedCount} verified` : 'Ready to verify')}
+          </div>`
+        )
+      }
+      if (w.kind === 'txLabels') {
+        const totalLabeled = data.txLabels.reduce((s, r) => s + r.labeled, 0)
+        const totalAll = data.txLabels.reduce((s, r) => s + r.total, 0)
+        const labelIcons = { Bitcoin: 'bitcoin', Ark: 'triangle', Lightning: 'lightning', eCash: 'eCash' }
+        return ss.dashboardCard({ go: 'accounts', tone: w.tone },
+          `<div class="ss-dash-stack">
+            ${ss.dashboardHeader({ label: 'Transaction labels', trailing: totalAll > 0 ? `${totalLabeled}/${totalAll}` : '' })}
+            <div class="ss-dash-ledger">
+              ${data.txLabels
+                .map((r) => `<div class="ss-dash-label-row">
+                  <div class="ss-dash-label-row-top">
+                    <div class="ss-dash-ledger-label">
+                      ${ss.icon(labelIcons[r.layer] || 'bitcoin', { size: 12 })}
+                      <p class="ss-dash-kicker">${ss.esc(r.layer)}</p>
+                    </div>
+                    ${ss.dashboardMeta({ tone: r.total > 0 ? 'secondary' : 'faint' }, r.total > 0 ? `${r.labeled} labeled · ${r.total - r.labeled} unlabeled` : 'No transactions')}
+                  </div>
+                  ${ss.dashboardBar({
+                    height: 3,
+                    segments: r.total > 0 ? [{ value: r.labeled, color: 'var(--gray-100)' }, { value: r.total - r.labeled, color: 'var(--gray-800)' }] : []
+                  })}
+                </div>`)
+                .join('')}
+            </div>
+          </div>`
+        )
+      }
+      if (w.kind === 'calendar') {
+        return ss.dashboardCard({ go: w.route, tone: w.tone },
+          `<div class="ss-dash-stack">
+            ${ss.dashboardHeader({ icon: ss.icon('calendar', { size: 14 }), label: 'Upcoming reminders', trailing: String(data.calendar.upcomingCount) })}
+            <div class="ss-dash-ledger">
+              ${data.calendar.reminders
+                .map((ev) => `<div class="ss-dash-calendar-row">
+                  <div class="ss-dash-calendar-when">
+                    <p class="ss-dash-calendar-time">${ss.esc(ev.time || '09:00')}</p>
+                    <p class="ss-dash-kicker">${ss.esc(ev.date || 'Soon')}</p>
+                  </div>
+                  <div class="ss-dash-calendar-body">
+                    <p class="ss-dash-calendar-title">${ss.esc(ev.title)}</p>
+                    ${ev.location ? ss.dashboardMeta({ tone: 'faint' }, ev.location) : ''}
+                  </div>
+                </div>`)
+                .join('')}
+            </div>
+          </div>`
+        )
+      }
+      if (w.kind === 'uncreatedLayers') {
+        return ss.dashboardCard({ tone: w.tone },
+          `<div class="ss-dash-stack">
+            ${ss.dashboardHeader({ label: 'Explore layers' })}
+            <div class="ss-dash-pill-wrap">${data.uncreatedLayers
+              .map((key) => {
+                const info = layerMeta[key]
+                return ss.dashboardChip({ go: info.route }, ss.icon(info.icon, { size: 12 }), info.label)
+              })
+              .join('')}</div>
+          </div>`
+        )
+      }
+      return ss.dashboardQuickActions({
+        title: 'Quick actions',
+        actions: [
+          { label: 'Send', go: 'send', icon: ss.icon('outgoing', { size: 18 }), primary: true },
+          { label: 'Receive', go: 'account-receive', icon: ss.icon('incoming', { size: 18 }) },
+          { label: 'Chat', go: 'nostr-chat', icon: ss.icon('chatBubble', { size: 18 }) },
+          { label: 'Calendar', go: 'nostr-calendar', icon: ss.icon('calendar', { size: 18 }) }
+        ]
+      })
+    })
+  }
+
+  if (tab === 'explorer') {
+    const exp = getPersonaDashboard().explorer || {}
+    const isMainnet = explorerDashNetwork === 'bitcoin'
+    const tipNum = isMainnet ? BLOCK_HEIGHT : 244910
+    const fastFee = isMainnet ? NEXT_BLOCK_FEE : 1
+    const econFee = isMainnet ? Math.max(1, Math.round(NEXT_BLOCK_FEE * 0.45)) : 1
+    const mempoolTxs = isMainnet ? 28410 : 42
+    const mempoolFill = isMainnet ? 0.64 : 0.08
+    const blocksToHalving = Math.max(0, 1050000 - tipNum)
+    const expWidgets = [
+      { id: 'explorer-chaintip', kind: 'chaintip', route: 'explorer-chaintip', size: 'full', tone: 'elevated' },
+      { id: 'explorer-fee-fast', kind: 'feeFast', route: 'explorer-mempool', size: 'half', tone: fastFee >= 40 ? 'warning' : 'accent' },
+      { id: 'explorer-fee-economy', kind: 'feeEconomy', route: 'explorer-mempool', size: 'half', tone: 'default' },
+      { id: 'explorer-mempool', kind: 'mempool', route: 'explorer-mempool', size: 'full', tone: mempoolFill >= 0.8 ? 'warning' : 'default' },
+      { id: 'explorer-difficulty', kind: 'difficulty', route: 'difficulty', size: 'half', tone: 'default' },
+      { id: 'explorer-halving', kind: 'halving', route: 'explorer-halving', size: 'half', tone: 'default' },
+      { id: 'explorer-node-status', kind: 'nodeStatus', route: 'explorer-node', size: 'full', tone: exp.connected === false ? 'warning' : 'default' },
+      { id: 'explorer-network', kind: 'networkToggle', size: 'full', tone: 'default' },
+      { id: 'explorer-quick-lookup', kind: 'quickLookup', size: 'full', tone: 'default' }
+    ]
+    return renderDashboardBands(planDashboardLayout(expWidgets), (w) => {
+      if (w.kind === 'chaintip') {
+        return ss.dashboardCard({ go: w.route, tone: w.tone },
+          `<div class="ss-dash-space-between">
+            <div class="ss-dash-stack">
+              ${ss.dashboardHeader({ icon: ss.icon('chainTip', { size: 14 }), label: 'Chain tip', trailing: isMainnet ? '' : `<span class="ss-dash-network-badge">SIGNET</span>` })}
+              ${ss.dashboardAmount({ value: tipNum.toLocaleString('en-US'), variant: 'hero' })}
+            </div>
+            <div class="ss-dash-details">
+              ${ss.dashboardBar({ height: 3, progress: 0.4, fillColor: 'var(--gray-200)' })}
+              <div class="ss-dash-meta-row">
+                ${ss.dashboardMeta({ tone: 'secondary' }, '4m ago')}
+                ${ss.dashboardMeta({ tone: 'faint', mono: true }, '000000…8f3a1c')}
+              </div>
+            </div>
+          </div>`
+        )
+      }
+      if (w.kind === 'feeFast' || w.kind === 'feeEconomy') {
+        const isFast = w.kind === 'feeFast'
+        const rate = isFast ? fastFee : econFee
+        const isHigh = isFast && rate >= 40
+        return ss.dashboardCard({ go: w.route, tone: w.tone },
+          `<div class="ss-dash-space-between-tight">
+            ${ss.dashboardStat({ label: isFast ? 'Next block' : 'Economy fee', value: String(rate), unit: 'sat/vB', variant: 'stat', attention: isHigh })}
+            ${ss.dashboardBar({ height: 3, progress: Math.min(1, rate / Math.max(fastFee, 20)), fillColor: isHigh ? 'var(--white)' : isFast ? 'var(--gray-100)' : 'var(--gray-400)' })}
+          </div>`
+        )
+      }
+      if (w.kind === 'mempool') {
+        const isCongested = mempoolFill >= 0.8
+        const filled = Math.round(mempoolFill * 20)
+        return ss.dashboardCard({ go: w.route, tone: w.tone },
+          `<div class="ss-dash-stack">
+            ${ss.dashboardHeader({ icon: ss.icon('mempool', { size: 14 }), label: 'Mempool pressure' })}
+            ${ss.dashboardAmount({ value: String(Math.round(mempoolFill * 100)), unit: '%', attention: isCongested })}
+            <div class="ss-dash-details">
+              <div class="ss-dash-bar">${Array.from({ length: 20 }, (_, i) => `<i class="${i < filled ? (isCongested ? 'is-warn' : 'is-on') : ''}"></i>`).join('')}</div>
+              <div class="ss-dash-scale-row">
+                ${ss.dashboardMeta({ tone: 'faint', mono: true }, '0')}
+                ${ss.dashboardMeta({ tone: 'faint', mono: true }, '150')}
+                ${ss.dashboardMeta({ tone: 'faint', mono: true }, '300 vMB')}
+              </div>
+            </div>
+            <div class="ss-dash-meta-row">
+              ${ss.dashboardMeta({}, `${mempoolTxs.toLocaleString('en-US')} unconfirmed txs`)}
+              ${ss.dashboardMeta({ tone: 'secondary' }, isMainnet ? '184 vMB' : '0.4 vMB')}
+            </div>
+          </div>`
+        )
+      }
+      if (w.kind === 'difficulty') {
+        return ss.dashboardCard({ go: w.route, tone: w.tone },
+          `<div class="ss-dash-space-between-tight">
+            <div class="ss-dash-stack">
+              ${ss.dashboardHeader({ icon: ss.icon('difficult', { size: 14 }), label: 'Difficulty' })}
+              ${ss.dashboardAmount({ value: '65', unit: '%' })}
+            </div>
+            <div class="ss-dash-details">
+              ${ss.dashboardBar({ height: 3, progress: 0.65 })}
+              ${ss.dashboardMeta({}, '705 blocks left')}
+            </div>
+          </div>`
+        )
+      }
+      if (w.kind === 'halving') {
+        return ss.dashboardCard({ go: w.route, tone: w.tone },
+          `<div class="ss-dash-space-between-tight">
+            <div class="ss-dash-stack">
+              ${ss.dashboardHeader({ icon: ss.icon('halving', { size: 14 }), label: 'Halving' })}
+              ${ss.dashboardAmount({ value: blocksToHalving.toLocaleString('en-US') })}
+            </div>
+            <div class="ss-dash-details">
+              ${ss.dashboardBar({ height: 3, progress: 1 - blocksToHalving / 210000 })}
+              ${ss.dashboardMeta({}, 'Est. Apr 2028')}
+            </div>
+          </div>`
+        )
+      }
+      if (w.kind === 'nodeStatus') {
+        return ss.dashboardCard({ go: w.route, tone: w.tone },
+          `<div class="ss-dash-space-between-tight">
+            <div class="ss-dash-stack">
+              ${ss.dashboardHeader({
+                icon: ss.icon('server', { size: 14 }),
+                label: 'Node',
+                trailing: `<span class="ss-dash-dot ${exp.connected === false ? 'is-err' : 'is-live'}"></span>`
+              })}
+              <p class="ss-dash-title is-lg">${ss.esc(exp.serverName || 'mempool.space')}</p>
+            </div>
+            ${ss.dashboardMeta({ tone: exp.connected === false ? 'attention' : 'faint', mono: exp.connected !== false }, (exp.backend || 'esplora').toUpperCase())}
+          </div>`
+        )
+      }
+      if (w.kind === 'networkToggle') {
+        return ss.dashboardCard({ tone: w.tone },
+          `<div class="ss-dash-stack">
+            ${ss.dashboardHeader({ icon: ss.icon('network', { size: 14 }), label: 'Explorer network' })}
+            <div class="ss-dash-segmented">
+              ${ss.dashboardChip({ clickable: true, active: isMainnet, data: { 'exp-net': 'bitcoin' } }, 'Mainnet')}
+              ${ss.dashboardChip({ clickable: true, active: !isMainnet, data: { 'exp-net': 'signet' } }, 'Signet')}
+            </div>
+            ${ss.dashboardMeta({ tone: 'faint' }, isMainnet ? 'Default mainnet mempool & chain view' : 'Signet test chain view')}
+          </div>`
+        )
+      }
+      return ss.dashboardQuickActions({
+        title: 'Quick lookup',
+        actions: [
+          { label: 'Block', go: 'explorer-block', icon: ss.icon('block', { size: 18 }), primary: true },
+          { label: 'Tx', go: 'explorer-transaction', icon: ss.icon('transaction', { size: 18 }) },
+          { label: 'Address', go: 'explorer-address', icon: ss.icon('bubbles', { size: 18 }) },
+          { label: 'Chain', go: 'explorer-chain', icon: ss.icon('chain', { size: 18 }) }
+        ]
+      })
+    })
+  }
+
+  const conv = getPersonaDashboard().converter || {}
+  const energy = conv.energy || { configured: false }
+  const satsPerUnit = btcPrice > 0 ? Math.round(SATS_PER_BTC / btcPrice) : 0
+  const chart = buildConverterChartData(btcPrice)
+  const convWidgets = [
+    { id: 'converter-btc-price', kind: 'btcPrice', route: 'currency', size: 'full', tone: 'elevated' },
+    { id: 'converter-sats-per-fiat', kind: 'satsPerFiat', route: 'currency', size: 'half', tone: 'accent' },
+    { id: 'converter-100k-sats', kind: 'oneHundredKSats', route: 'currency', size: 'half', tone: 'default' },
+    { id: 'converter-price-chart', kind: 'priceChart', route: 'currency', size: 'full', tone: 'default' },
+    { id: 'converter-quick-presets', kind: 'quickPresets', route: 'currency', size: 'full', tone: 'default' },
+    { id: 'converter-energy', kind: 'energy', route: 'converter-energy', size: 'half', tone: energy.configured ? 'accent' : 'default' },
+    { id: 'converter-block-time', kind: 'blockTime', route: 'converter-time', size: 'half', tone: 'default' },
+    { id: 'converter-quick-actions', kind: 'quickActions', size: 'full', tone: 'default' }
+  ]
+  const presets = [
+    { label: '1k sats', sats: 1000 },
+    { label: '10k sats', sats: 10000 },
+    { label: '1M sats', sats: 1000000 },
+    { label: '0.1 BTC', sats: 10000000 }
+  ]
+  const maxLog = Math.log10(10000000)
+
+  return renderDashboardBands(planDashboardLayout(convWidgets), (w) => {
+    if (w.kind === 'btcPrice') {
+      return ss.dashboardCard({ go: w.route, tone: w.tone },
+        `<div class="ss-dash-space-between">
+          <div class="ss-dash-stack">
+            ${ss.dashboardHeader({
+              icon: ss.icon('currency', { size: 14 }),
+              label: `BTC / ${fiatCode}`,
+              trailing: `<span class="ss-dash-source-badge"><span class="ss-dash-source-dot" style="background:#6CCB8B"></span>${ss.dashboardMeta({ tone: 'faint' }, conv.priceSourceLabel || 'mempool.space')}</span>`
+            })}
+            ${ss.dashboardAmount({ value: Math.round(btcPrice).toLocaleString('en-US'), unit: fiatCode, variant: 'hero' })}
+          </div>
+          ${ss.dashboardMeta({ tone: 'faint' }, 'Tap to convert')}
+        </div>`
+      )
+    }
+    if (w.kind === 'satsPerFiat') {
+      return ss.dashboardCard({ go: w.route, tone: w.tone },
+        ss.dashboardStat({ label: `Sats / ${fiatCode}`, value: satsPerUnit.toLocaleString('en-US'), unit: 'sats', variant: 'stat' })
+      )
+    }
+    if (w.kind === 'oneHundredKSats') {
+      return ss.dashboardCard({ go: w.route, tone: w.tone },
+        ss.dashboardStat({ label: '100k sats', value: formatFiat(100000, btcPrice, fiatCode), unit: fiatCode, variant: 'stat' })
+      )
+    }
+    if (w.kind === 'priceChart') {
+      return ss.dashboardCard({ go: w.route, tone: w.tone },
+        `<div class="ss-dash-stack">
+          ${ss.dashboardHeader({ icon: ss.icon('currency', { size: 14 }), label: `30d price history · ${fiatCode}` })}
+          ${ss.dashboardPriceChart({ chart, privacyMode })}
+        </div>`
+      )
+    }
+    if (w.kind === 'quickPresets') {
+      return ss.dashboardCard({ go: w.route, tone: w.tone },
+        `<div class="ss-dash-stack">
+          ${ss.dashboardHeader({ label: 'Quick reference' })}
+          <div class="ss-dash-preset-grid">${presets
+            .map((p) => `<div class="ss-dash-chip ss-dash-preset-cell">
+              <p class="ss-dash-kicker">${p.label}</p>
+              ${ss.dashboardAmount({ value: formatFiat(p.sats, btcPrice, fiatCode), unit: fiatCode, variant: 'secondary' })}
+              ${ss.dashboardBar({ height: 2, progress: Math.log10(p.sats) / maxLog, fillColor: 'var(--gray-400)' })}
+            </div>`)
+            .join('')}</div>
+        </div>`
+      )
+    }
+    if (w.kind === 'energy') {
+      return ss.dashboardCard({ go: w.route, tone: w.tone },
+        `<div class="ss-dash-space-between-tight">
+          <div class="ss-dash-stack">
+            ${ss.dashboardHeader({ icon: ss.icon('lightning', { size: 14 }), label: 'Energy', trailing: `<span class="ss-dash-dot ${energy.configured ? 'is-live' : ''}"></span>` })}
+            <p class="ss-dash-title is-lg">${ss.esc(energy.configured ? energy.opReturnContent || 'Configured' : 'Not set')}</p>
+          </div>
+          ${ss.dashboardMeta({ tone: 'faint', mono: energy.configured, ellipsis: true }, energy.configured ? energy.rpcUrl || 'Local RPC' : 'Sats ↔ joules')}
+        </div>`
+      )
+    }
+    if (w.kind === 'blockTime') {
+      return ss.dashboardCard({ go: w.route, tone: w.tone },
+        `<div class="ss-dash-space-between-tight">
+          <div class="ss-dash-stack">
+            ${ss.dashboardHeader({ icon: ss.icon('time', { size: 14 }), label: 'Bitcoin time' })}
+            ${ss.dashboardAmount({ value: BLOCK_HEIGHT.toLocaleString('en-US') })}
+          </div>
+          <div class="ss-dash-details">
+            ${ss.dashboardBar({ height: 3, progress: 0.65 })}
+            ${ss.dashboardMeta({ tone: 'secondary', ellipsis: true }, 'Est. Apr 2028')}
+            ${ss.dashboardMeta({ tone: 'faint', ellipsis: true }, 'World clock & zones')}
+          </div>
+        </div>`
+      )
+    }
+    return ss.dashboardQuickActions({
+      title: 'Quick actions',
+      actions: [
+        { label: 'Currency', go: 'currency', icon: ss.icon('currency', { size: 18 }), primary: true },
+        { label: 'Time', go: 'converter-time', icon: ss.icon('time', { size: 18 }) },
+        { label: 'Energy', go: 'converter-energy', icon: ss.icon('lightning', { size: 18 }) },
+        { label: 'Fiat', go: 'settings-fiat', icon: ss.icon('fiat', { size: 18 }) }
+      ]
+    })
+  })
 }
 
 function renderMenu(tab) {
   const group = groups[tab]
   titleEl.textContent = group.title
+  paintViewModeToggle()
+  listEl.classList.remove('is-slide-left', 'is-slide-right')
+  listEl.classList.toggle('is-no-reveal', hasLandedMenu)
   listEl.innerHTML = ''
-  group.items.forEach((item, index) => {
-    const row = document.createElement('div')
-    row.className = 'menu-item'
-    row.style.animationDelay = index * STAGGER_DELAY + 'ms'
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.className = 'menu-button' + (item.soon ? ' is-soon' : '')
-    button.innerHTML =
-      '<span class="edge-left"></span><span class="edge-right"></span><span class="menu-label">' +
-      icon(item.icon, 'menu-mark') +
-      '<span>' +
-      item.title +
-      '</span></span>'
-    button.addEventListener('click', () => {
-      if (item.screen) go(item.screen)
-      else if (item.upcoming && typeof esOpenUpcoming === 'function') esOpenUpcoming(item.upcoming)
+  if (homeViewMode === 'dashboard') {
+    listEl.innerHTML = renderDashboardHome(tab)
+    listEl.querySelectorAll('[data-exp-net]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation()
+        explorerDashNetwork = btn.dataset.expNet
+        renderMenu(tab)
+      })
     })
-    row.appendChild(button)
-    listEl.appendChild(row)
-  })
+  } else {
+    group.items.forEach((item, index) => {
+      const row = document.createElement('div')
+      row.className = 'menu-item'
+      row.style.animationDelay = (hasLandedMenu ? 0 : index * STAGGER_DELAY) + 'ms'
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = 'menu-button' + (item.soon ? ' is-soon' : '')
+      button.innerHTML =
+        '<span class="edge-left"></span><span class="edge-right"></span><span class="menu-label">' +
+        icon(item.icon, 'menu-mark') +
+        '<span>' +
+        item.title +
+        '</span></span>'
+      button.addEventListener('click', () => {
+        if (item.screen) go(item.screen)
+        else if (item.upcoming && typeof esOpenUpcoming === 'function') esOpenUpcoming(item.upcoming)
+      })
+      row.appendChild(button)
+      listEl.appendChild(row)
+    })
+  }
+  if (pendingMenuSlide) {
+    const cls = pendingMenuSlide === 'left' ? 'is-slide-left' : 'is-slide-right'
+    pendingMenuSlide = null
+    void listEl.offsetWidth
+    listEl.classList.add(cls)
+  }
+  hasLandedMenu = true
 }
 
 function paintTabs() {
@@ -273,6 +1017,19 @@ document.querySelectorAll('[data-back]').forEach((button) => {
 })
 
 document.querySelectorAll('.stack-header').forEach((header) => {
+  const backBtn = header.querySelector('.back')
+  if (backBtn && !header.querySelector('.stack-header-left')) {
+    const left = document.createElement('div')
+    left.className = 'stack-header-left'
+    backBtn.replaceWith(left)
+    left.appendChild(backBtn)
+    const eye = document.createElement('button')
+    eye.type = 'button'
+    eye.className = 'privacy-toggle'
+    eye.dataset.privacyToggle = ''
+    eye.setAttribute('aria-pressed', 'false')
+    left.appendChild(eye)
+  }
   if (header.querySelector('.settings') || header.closest('#view-account, #view-account-settings')) return
   const button = document.createElement('button')
   button.type = 'button'
@@ -280,6 +1037,12 @@ document.querySelectorAll('.stack-header').forEach((header) => {
   button.dataset.settings = ''
   button.setAttribute('aria-label', 'Settings')
   header.appendChild(button)
+})
+
+paintPrivacyToggles()
+document.addEventListener('click', (event) => {
+  const toggle = event.target.closest('[data-privacy-toggle]')
+  if (toggle) togglePrivacyMode()
 })
 
 document.querySelectorAll('[data-settings]').forEach((button) => {
@@ -547,8 +1310,8 @@ function renderAccounts() {
   const balance = visible.reduce((sum, account) => sum + account.balance, 0)
   const mempool = visible.reduce((sum, account) => sum + mempoolSats(account), 0)
   document.getElementById('network-label').textContent = networkNames[activeNetwork]
-  document.getElementById('total-balance').textContent = balance.toLocaleString('en-US')
-  document.getElementById('total-mempool').textContent = mempool.toLocaleString('en-US')
+  document.getElementById('total-balance').textContent = privacyMode ? PRIVACY_MASK : balance.toLocaleString('en-US')
+  document.getElementById('total-mempool').textContent = privacyMode ? PRIVACY_MASK : mempool.toLocaleString('en-US')
   networkTabs.forEach((tab) => {
     tab.classList.toggle('is-active', tab.dataset.network === activeNetwork)
   })
@@ -567,14 +1330,14 @@ function renderAccounts() {
       '</span><span class="account-name">' +
       account.name +
       '</span><span class="account-balance"><span class="account-amount">' +
-      account.balance.toLocaleString('en-US') +
+      (privacyMode ? PRIVACY_MASK : account.balance.toLocaleString('en-US')) +
       '</span> <span class="account-unit">sats</span></span><span class="account-fiat">' +
       accountFiat(account.balance) +
       '</span><span class="account-stats">' +
       account.stats
         .map(
           (stat) =>
-            '<span><strong>' + stat[0] + '</strong><small>' + stat[1] + '</small></span>'
+            '<span><strong>' + (privacyMode ? PRIVACY_MASK : stat[0]) + '</strong><small>' + stat[1] + '</small></span>'
         )
         .join('') +
       '</span>' +
@@ -1276,13 +2039,17 @@ function pctChange(now, base) {
 }
 
 function txCard(tx, previousBalance, max, compact) {
-  const tags = tx.tags.length
-    ? tx.tags
-        .map((tag) => '<span class="tx-tag">' + tag + '</span>')
-        .join('')
-    : '<span class="tx-tag is-empty">No tags</span>'
-  const balanceChange = pctChange(tx.balance, previousBalance)
-  const metaLeft = tx.ago ? tx.ago + ' ' + compactTxid(tx.txid) : compactTxid(tx.txid)
+  const tags = privacyMode
+    ? ''
+    : tx.tags.length
+      ? tx.tags
+          .map((tag) => '<span class="tx-tag">' + tag + '</span>')
+          .join('')
+      : '<span class="tx-tag is-empty">No tags</span>'
+  const balanceChange = privacyMode ? '' : pctChange(tx.balance, previousBalance)
+  const metaLeft = privacyMode
+    ? (tx.ago ? tx.ago + ' ' + PRIVACY_MASK : PRIVACY_MASK)
+    : (tx.ago ? tx.ago + ' ' + compactTxid(tx.txid) : compactTxid(tx.txid))
   // SSTransactionCard smallView: expanded, or a long sat count, or a padded string like "0.00 021 000".
   const small = compact || String(Math.abs(tx.amount)).length > 10 || ss.moneyText(tx.amount).length >= 12
   const amount = ss.amountDisplay({
@@ -1326,9 +2093,9 @@ function txCard(tx, previousBalance, max, compact) {
     '</p><p class="tx-fiat">' +
     txFiatHtml(tx) +
     '</p><p class="tx-label' +
-    (tx.label ? '' : ' is-empty') +
+    (tx.label && !privacyMode ? '' : ' is-empty') +
     '">' +
-    (tx.label || 'NO LABEL') +
+    (privacyMode ? PRIVACY_MASK : (tx.label || 'NO LABEL')) +
     '</p></div><div class="tx-side"><p class="tx-balance ' +
     tx.type +
     '">' +
@@ -1387,23 +2154,23 @@ function addressTable(account) {
         '<button type="button" class="addr-row"><span>' +
         row.index +
         '</span><span class="addr-mono">' +
-        shortAddress(row.address) +
+        (privacyMode ? PRIVACY_MASK : shortAddress(row.address)) +
         '</span><span class="' +
         dim(row.label) +
         '">' +
-        (row.label ? (row.label.length > 14 ? row.label.slice(0, 14) + '...' : row.label) : 'No label') +
+        (privacyMode ? PRIVACY_MASK : (row.label ? (row.label.length > 14 ? row.label.slice(0, 14) + '...' : row.label) : 'No label')) +
         '</span><span class="' +
         dim(row.balance) +
         '">' +
-        row.balance.toLocaleString('en-US') +
+        (privacyMode ? PRIVACY_MASK : row.balance.toLocaleString('en-US')) +
         '</span><span class="' +
         dim(row.txs) +
         '">' +
-        row.txs +
+        (privacyMode ? PRIVACY_MASK : row.txs) +
         '</span><span class="' +
         dim(row.utxos) +
         '">' +
-        row.utxos +
+        (privacyMode ? PRIVACY_MASK : row.utxos) +
         '</span></button>'
     )
     .join('')
@@ -1422,19 +2189,19 @@ function addressCards(account) {
         '<article class="addr-card"><p>Address #' +
         row.index +
         '</p><p class="addr-full">' +
-        row.address +
+        (privacyMode ? PRIVACY_MASK : row.address) +
         '</p><div class="addr-stats"><div><span>Current balance</span><strong>' +
-        row.balance.toLocaleString('en-US') +
+        (privacyMode ? PRIVACY_MASK : row.balance.toLocaleString('en-US')) +
         '</strong></div><div><span>Unconfirmed balance</span><strong>' +
-        row.mempool.toLocaleString('en-US') +
+        (privacyMode ? PRIVACY_MASK : row.mempool.toLocaleString('en-US')) +
         '</strong></div><div><span>Total Transactions</span><strong>' +
-        row.txs +
+        (privacyMode ? PRIVACY_MASK : row.txs) +
         '</strong></div><div><span>Total UTXOs</span><strong>' +
-        row.utxos +
+        (privacyMode ? PRIVACY_MASK : row.utxos) +
         '</strong></div><div class="is-wide"><span>Label</span><strong class="' +
         dim(row.label) +
         '">' +
-        (row.label || 'No label') +
+        (privacyMode ? PRIVACY_MASK : (row.label || 'No label')) +
         '</strong></div></div></article>'
     )
     .join('')
@@ -1645,8 +2412,8 @@ function historyChart(txs, boxW, boxH) {
 const coins = [
   { id: 'salary', label: 'Salary', value: 484308, fiat: '484.31', address: 'tb1q…4e20', selected: true },
   { id: 'refund', label: 'Coffee refund', value: 617433, fiat: '617.43', address: 'tb1q…10b3', selected: false },
-  { id: 'change', label: 'Change', value: 213847, fiat: '213.85', address: 'tb1q…91aa', selected: false },
-  { id: 'invoice', label: 'Invoice', value: 128447, fiat: '128.45', address: 'tb1q…77c1', selected: false },
+  { id: 'change', label: 'Change', value: 213847, fiat: '213.85', address: 'tb1q…91aa', selected: true },
+  { id: 'invoice', label: 'Invoice', value: 128447, fiat: '128.45', address: 'tb1q…77c1', selected: true },
   { id: 'gift', label: 'Gift', value: 86419, fiat: '86.42', address: 'tb1q…2aa9', selected: false },
   { id: 'tips', label: 'Tips', value: 39114, fiat: '39.11', address: 'tb1q…b014', selected: false },
   { id: 'dust', label: 'Dust', value: 1847, fiat: '1.85', address: 'tb1q…55e8', selected: false },
@@ -1826,9 +2593,9 @@ function bubblePack(enter, full) {
           'px"><strong style="font-size:' +
           font +
           'px">' +
-          (bubble.d < 48 ? '' : coin.value.toLocaleString('en-US')) +
+          (bubble.d < 48 ? '' : (privacyMode ? PRIVACY_MASK : coin.value.toLocaleString('en-US'))) +
           '</strong>' +
-          (showLabel ? '<span>' + coin.label + '</span>' : '') +
+          (showLabel ? '<span>' + (privacyMode ? PRIVACY_MASK : coin.label) + '</span>' : '') +
           '</button>'
         )
       })
@@ -1903,9 +2670,13 @@ function openSend() {
 
 // ioPreview.tsx — the transaction builder. `draft` mirrors the transactionBuilder store.
 const draft = {
-  outputs: [{ id: 1, amount: 50000, to: 'tb1qpayjoin0demo0000000000000000000000', label: 'Coffee' }],
-  feeRate: 2.2,
-  autoSelect: 'user',
+  outputs: [
+    { id: 1, amount: 350000, to: 'tb1qvault0cold0000000000000000000000', label: 'Hardware vault' },
+    { id: 2, amount: 185000, to: 'tb1qpayjoin0demo0000000000000000000000', label: 'Node hosting' },
+    { id: 3, amount: 42000, to: 'tb1qcoffee0demo00000000000000000000000', label: 'Coffee' }
+  ],
+  feeRate: 4.5,
+  autoSelect: 'privacy',
   editing: null
 }
 // Set by a fee replacement (bump, cancel-to-self, or CPFP) before go('send').
@@ -2294,7 +3065,7 @@ function renderAccount() {
     '<p class="connection"><span class="dot"></span>Signet — Default <span>mempool.space</span></p>' +
     '<p class="connection">Block ' + BLOCK_HEIGHT.toLocaleString('en-US') + ' · ' + NEXT_BLOCK_FEE + ' sat/vB · ' + headerQuote() + '</p>' +
     '<p class="landing-balance">' +
-    account.balance.toLocaleString('en-US') +
+    (privacyMode ? PRIVACY_MASK : account.balance.toLocaleString('en-US')) +
     ' <span>sats</span></p>' +
     '<p class="landing-fiat">' +
     accountFiat(account.balance) +
@@ -2768,7 +3539,7 @@ function renderSign() {
     ? ''
     : ss.vstack({},
         ss.vstack({ gap: 'xxs' }, ss.text({ color: 'muted', uppercase: true }, t('transaction.id')), ss.txid({ value: st.txid, size: 'lg' })),
-        ss.vstack({ gap: 'xxs' }, ss.text({ color: 'muted', uppercase: true }, t('transaction.build.preview.contents')), signSendSankey('tx-sankey')),
+        ss.vstack({ gap: 'xxs' }, ss.text({ color: 'muted', uppercase: true }, t('transaction.build.preview.contents')), signSendSankey('sign-tx-sankey')),
         ss.vstack({ gap: 'xxs' }, ss.text({ color: 'muted', uppercase: true }, tn('transaction')),
           ss.text({ type: 'mono', size: 'xs', color: 'muted', style: 'word-break:break-all' }, '0200000000010' + st.txid + st.txid.slice(0, 40) + '…')))
   const actions = waiting
@@ -4961,7 +5732,7 @@ const DEMO_FLOWS = {
     ]),
   ecash: (token) =>
     demoSteps([
-      () => tapDemo(token, '#menu-list .menu-item:nth-child(5) .menu-button'),
+      () => tapDemo(token, '#menu-list .menu-item:nth-child(4) .menu-button'),
       () => tapDemo(token, '#kit-body [data-go="ecash-account"]'),
       () => tapDemo(token, '#kit-body [data-lh-act="receive"]'),
       () => tapDemo(token, '#kit-body #es-paste-token', 1600),

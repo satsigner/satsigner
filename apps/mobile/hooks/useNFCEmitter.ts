@@ -1,12 +1,40 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppState } from 'react-native'
 import type { AppStateStatus } from 'react-native'
 import NfcManager, { Ndef, NfcTech } from 'react-native-nfc-manager'
 
-import { NFC_AVAILABILITY_RETRY_MS } from '@/constants/nfc'
+import {
+  NFC_AVAILABILITY_RETRY_MS,
+  NFC_MAX_NDEF_T4T_BYTES
+} from '@/constants/nfc'
+import type {
+  NfcPayloadKind,
+  NfcTransferProgress,
+  NfcTransferStats
+} from '@/types/models/Nfc'
 import { getNfcAdapterStatus } from '@/utils/nfcAdapterStatus'
 import { NfcCancelledError, NfcDisabledError } from '@/utils/nfcError'
+import {
+  addHceEventListener,
+  canUseAndroidHce,
+  startHceEmulation,
+  stopHceEmulation
+} from '@/utils/nfcHce'
+import type { NativeHceEvent } from '@/utils/nfcHce'
+import {
+  bytesToBase64,
+  computeThroughputBytesPerSec,
+  encodeTransferEnvelope
+} from '@/utils/nfcProtocol'
 import { toNfcSessionError } from '@/utils/nfcSession'
+
+export type EmitNfcOptions = {
+  compress?: boolean
+  kind?: NfcPayloadKind
+  mode?: 'auto' | 'hce' | 'tag'
+  onEvent?: (event: NativeHceEvent) => void
+  onProgress?: (progress: NfcTransferProgress) => void
+}
 
 function getVerboseError(error: unknown, defaultMessage: string) {
   if (!(error instanceof Error)) {
@@ -19,7 +47,6 @@ function getVerboseError(error: unknown, defaultMessage: string) {
         'Failed to write to NFC tag. Keep the tag steady and close to the device.',
       errorType: 'ioexception'
     },
-
     {
       errorMessage: 'This NFC tag does not support NDEF messages.',
       errorType: 'ndef'
@@ -35,17 +62,32 @@ function getVerboseError(error: unknown, defaultMessage: string) {
   ]
 
   for (const { errorType, errorMessage } of verboseErrors) {
-    if (error.message.includes(errorType)) {
+    if (error.message.toLowerCase().includes(errorType)) {
       return errorMessage
     }
   }
   return error.message
 }
 
+function encodeOptionalNdefBase64(data: string): string | null {
+  if (Buffer.byteLength(data, 'utf8') > NFC_MAX_NDEF_T4T_BYTES) {
+    return null
+  }
+  const encoded = Ndef.encodeMessage([Ndef.textRecord(data, 'en')])
+  if (!encoded || encoded.length > NFC_MAX_NDEF_T4T_BYTES) {
+    return null
+  }
+  return bytesToBase64(new Uint8Array(encoded))
+}
+
 export function useNFCEmitter() {
   const [isSupported, setIsSupported] = useState(false)
   const [isEnabled, setIsEnabled] = useState(false)
   const [isEmitting, setIsEmitting] = useState(false)
+  const [isHceSupported, setIsHceSupported] = useState(false)
+  const [progress, setProgress] = useState<NfcTransferProgress | null>(null)
+
+  const hceCancelRef = useRef<(() => void) | null>(null)
 
   const isHardwareSupported = isSupported
   const isAvailable = isSupported && isEnabled
@@ -54,6 +96,7 @@ export function useNFCEmitter() {
     const status = await getNfcAdapterStatus()
     setIsSupported(status.isSupported)
     setIsEnabled(status.isEnabled)
+    setIsHceSupported(canUseAndroidHce())
   }, [])
 
   useEffect(() => {
@@ -73,19 +116,152 @@ export function useNFCEmitter() {
     return () => {
       clearTimeout(retryTimer)
       appSub.remove()
+      hceCancelRef.current?.()
+      stopHceEmulation()
       NfcManager.cancelTechnologyRequest()
     }
   }, [checkNFCAvailability])
 
-  async function emitNFCTag(data: string): Promise<void> {
-    const status = await getNfcAdapterStatus()
-    if (!status.isSupported) {
-      throw new Error('NFC is not available on this device')
-    }
-    if (!status.isEnabled) {
-      throw new NfcDisabledError()
-    }
+  function emitViaHce(
+    data: string,
+    options: EmitNfcOptions
+  ): Promise<NfcTransferStats> {
+    const kind = options.kind ?? 'text'
+    const envelope = encodeTransferEnvelope(data, kind, {
+      compress: options.compress
+    })
+    const payloadBase64 = bytesToBase64(envelope.envelopeBytes)
+    const ndefBase64 = encodeOptionalNdefBase64(data)
+    const startedAtRef = { value: Date.now() }
+    const lastChunkInfo = { count: 0, size: 0 }
 
+    setIsEmitting(true)
+    setProgress({
+      bytesTransferred: 0,
+      chunkIndex: 0,
+      chunkSize: 0,
+      elapsedMs: 0,
+      protocol: 'satsigner-hce',
+      totalBytes: envelope.wireByteLength
+    })
+
+    return new Promise<NfcTransferStats>((resolve, reject) => {
+      const settled = { done: false }
+
+      const cleanup = () => {
+        subscription.remove()
+        hceCancelRef.current = null
+        setIsEmitting(false)
+        stopHceEmulation()
+      }
+
+      const subscription = addHceEventListener((event) => {
+        options.onEvent?.(event)
+
+        if (event.type === 'reader_selected') {
+          startedAtRef.value = Date.now()
+          const nextProgress: NfcTransferProgress = {
+            bytesTransferred: 0,
+            chunkIndex: 0,
+            chunkSize: 0,
+            elapsedMs: 0,
+            protocol:
+              event.protocol === 'satsigner' ? 'satsigner-hce' : 'ndef-t4t',
+            totalBytes: event.totalBytes
+          }
+          setProgress(nextProgress)
+          options.onProgress?.(nextProgress)
+          return
+        }
+
+        if (event.type === 'chunk_sent') {
+          lastChunkInfo.count = event.chunkIndex
+          lastChunkInfo.size = event.chunkSize
+          const nextProgress: NfcTransferProgress = {
+            bytesTransferred: event.bytesTransferred,
+            chunkIndex: event.chunkIndex,
+            chunkSize: event.chunkSize,
+            elapsedMs: Date.now() - startedAtRef.value,
+            protocol: 'satsigner-hce',
+            totalBytes: event.totalBytes
+          }
+          setProgress(nextProgress)
+          options.onProgress?.(nextProgress)
+          return
+        }
+
+        if (event.type === 'transfer_complete' && !settled.done) {
+          settled.done = true
+          const elapsedMs = Math.max(1, Date.now() - startedAtRef.value)
+          const wireBytes = event.totalBytes
+          const protocol =
+            event.protocol === 'satsigner' ? 'satsigner-hce' : 'ndef-t4t'
+          const finalProgress: NfcTransferProgress = {
+            bytesTransferred: wireBytes,
+            chunkIndex: lastChunkInfo.count,
+            chunkSize: lastChunkInfo.size,
+            elapsedMs,
+            protocol,
+            totalBytes: wireBytes
+          }
+          setProgress(finalProgress)
+          options.onProgress?.(finalProgress)
+          cleanup()
+          resolve({
+            chunkCount: lastChunkInfo.count,
+            chunkSize: lastChunkInfo.size,
+            compressed: envelope.compressed,
+            elapsedMs,
+            integrityVerified: true,
+            kind,
+            maxTransceiveLength: null,
+            protocol,
+            rawByteLength: envelope.rawByteLength,
+            sha256Hex: envelope.sha256Hex,
+            throughputBytesPerSec: computeThroughputBytesPerSec(
+              wireBytes,
+              elapsedMs
+            ),
+            wireByteLength: wireBytes
+          })
+        }
+      })
+
+      hceCancelRef.current = () => {
+        if (settled.done) {
+          return
+        }
+        settled.done = true
+        cleanup()
+        reject(new NfcCancelledError())
+      }
+
+      async function beginEmulation() {
+        try {
+          await startHceEmulation(
+            payloadBase64,
+            ndefBase64,
+            envelope.transferIdHash
+          )
+        } catch (startError) {
+          if (settled.done) {
+            return
+          }
+          settled.done = true
+          cleanup()
+          reject(
+            startError instanceof Error
+              ? startError
+              : new Error(String(startError))
+          )
+        }
+      }
+
+      void beginEmulation()
+    })
+  }
+
+  async function emitToPhysicalTag(data: string): Promise<void> {
     setIsEmitting(true)
     try {
       await NfcManager.requestTechnology(NfcTech.Ndef)
@@ -121,9 +297,38 @@ export function useNFCEmitter() {
     await NfcManager.cancelTechnologyRequest()
   }
 
+  async function emitNFCTag(
+    data: string,
+    options: EmitNfcOptions = {}
+  ): Promise<NfcTransferStats | undefined> {
+    const status = await getNfcAdapterStatus()
+    if (!status.isSupported) {
+      throw new Error('NFC is not available on this device')
+    }
+    if (!status.isEnabled) {
+      throw new NfcDisabledError()
+    }
+
+    const mode = options.mode ?? 'auto'
+    const shouldUseHce =
+      mode === 'hce' || (mode === 'auto' && canUseAndroidHce())
+
+    if (shouldUseHce) {
+      return emitViaHce(data, options)
+    }
+
+    await emitToPhysicalTag(data)
+    return undefined
+  }
+
   async function cancelNFCScan() {
+    if (hceCancelRef.current) {
+      hceCancelRef.current()
+      return
+    }
     if (isEmitting) {
       setIsEmitting(false)
+      await stopHceEmulation()
       await NfcManager.cancelTechnologyRequest()
     }
   }
@@ -134,6 +339,8 @@ export function useNFCEmitter() {
     isAvailable,
     isEmitting,
     isEnabled,
-    isHardwareSupported
+    isHardwareSupported,
+    isHceSupported,
+    progress
   }
 }

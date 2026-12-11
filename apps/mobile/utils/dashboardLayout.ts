@@ -1,53 +1,28 @@
 import type {
   DashboardLayoutBand,
-  DashboardWidgetSize,
   LayoutableWidget
 } from '@/types/ui/dashboard'
 
-const DEFAULT_ESTIMATED_HEIGHT: Record<DashboardWidgetSize, number> = {
-  compact: 92,
-  companion: 92,
-  full: 120,
-  half: 120,
-  hero: 196,
-  tall: 184
+function flushHalfBuffer<T extends LayoutableWidget>(
+  buffer: T[],
+  bands: DashboardLayoutBand<T>[]
+) {
+  let index = 0
+  while (index + 1 < buffer.length) {
+    bands.push({ kind: 'pair', left: buffer[index], right: buffer[index + 1] })
+    index += 2
+  }
+  if (index < buffer.length) {
+    bands.push({ kind: 'full', widget: buffer[index] })
+  }
+  buffer.length = 0
 }
 
-function getWidgetHeight(widget: LayoutableWidget): number {
-  return widget.estimatedHeight ?? DEFAULT_ESTIMATED_HEIGHT[widget.size]
-}
-
-function packMasonryBuffer<T extends LayoutableWidget>(
-  buffer: T[]
-): DashboardLayoutBand<T> | null {
-  if (buffer.length === 0) {
-    return null
-  }
-  if (buffer.length === 1) {
-    return { kind: 'full', widget: buffer[0] }
-  }
-  if (buffer.length === 2 && buffer[0].size === buffer[1].size) {
-    return { kind: 'pair', left: buffer[0], right: buffer[1] }
-  }
-
-  const left: T[] = []
-  const right: T[] = []
-  const heights = { left: 0, right: 0 }
-
-  for (const widget of buffer) {
-    const height = getWidgetHeight(widget)
-    if (heights.left <= heights.right) {
-      left.push(widget)
-      heights.left += height
-    } else {
-      right.push(widget)
-      heights.right += height
-    }
-  }
-
-  return { kind: 'masonry', left, right }
-}
-
+/**
+ * Packs widgets into a regular 1-column (`full`) or 2-column 50/50 (`pair`) grid.
+ * An odd trailing half widget promotes to full width so rows stay flush with
+ * consistent gaps and equal-height cells.
+ */
 export function planDashboardLayout<T extends LayoutableWidget>(
   widgets: T[]
 ): DashboardLayoutBand<T>[] {
@@ -57,53 +32,16 @@ export function planDashboardLayout<T extends LayoutableWidget>(
 
   const bands: DashboardLayoutBand<T>[] = []
   const buffer: T[] = []
-  const cursor = { skipCount: 0 }
 
-  for (const [index, widget] of widgets.entries()) {
-    if (cursor.skipCount > 0) {
-      cursor.skipCount -= 1
-      continue
-    }
-
+  for (const widget of widgets) {
     if (widget.size === 'full') {
-      const flushed = packMasonryBuffer(buffer)
-      if (flushed) {
-        bands.push(flushed)
-      }
-      buffer.length = 0
+      flushHalfBuffer(buffer, bands)
       bands.push({ kind: 'full', widget })
       continue
     }
-
-    if (widget.size === 'hero') {
-      const firstCompanion = widgets[index + 1]
-      const secondCompanion = widgets[index + 2]
-      const hasCompanionPair =
-        firstCompanion?.size === 'companion' &&
-        secondCompanion?.size === 'companion'
-
-      const flushed = packMasonryBuffer(buffer)
-      if (flushed) {
-        bands.push(flushed)
-      }
-      buffer.length = 0
-
-      if (hasCompanionPair) {
-        const companions: [T, T] = [firstCompanion, secondCompanion]
-        bands.push({ companions, hero: widget, kind: 'asymmetric' })
-        cursor.skipCount = 2
-      } else {
-        bands.push({ kind: 'full', widget })
-      }
-      continue
-    }
-
     buffer.push(widget)
   }
 
-  const trailing = packMasonryBuffer(buffer)
-  if (trailing) {
-    bands.push(trailing)
-  }
+  flushHalfBuffer(buffer, bands)
   return bands
 }

@@ -8,10 +8,12 @@ import SSConverterDashboard from '@/components/dashboard/SSConverterDashboard'
 import SSExplorerDashboard from '@/components/dashboard/SSExplorerDashboard'
 import SSSignerDashboard from '@/components/dashboard/SSSignerDashboard'
 import SSButton from '@/components/SSButton'
+import SSCameraModal from '@/components/SSCameraModal'
 import SSRevealItem from '@/components/SSRevealItem'
 import SSText from '@/components/SSText'
 import { navMenuGroups } from '@/constants/navItems'
 import { useConverterDashboardData } from '@/hooks/useConverterDashboardData'
+import { useDashboardScan } from '@/hooks/useDashboardScan'
 import {
   useExplorerDashboardData,
   useExplorerNetworkSelection
@@ -22,9 +24,11 @@ import { useTabSegment } from '@/hooks/useTabSegment'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
+import { t } from '@/locales'
 import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
 import type { NavMenuItem } from '@/types/navigation/navMenu'
+import { DEFAULT_TAB_SEGMENT } from '@/types/navigation/tabs'
 import type { DashboardSection } from '@/types/ui/dashboard'
 import {
   getTabSegmentLabel,
@@ -46,7 +50,23 @@ function LiveSignerDashboard({
   onNavigate: (route: Href) => void
 }) {
   const data = useSignerDashboardData()
-  return <SSSignerDashboard data={data} onNavigate={onNavigate} />
+  const scan = useDashboardScan()
+  return (
+    <>
+      <SSSignerDashboard
+        data={data}
+        onNavigate={onNavigate}
+        onScan={scan.openScan}
+      />
+      <SSCameraModal
+        visible={scan.cameraVisible}
+        onClose={scan.closeScan}
+        onContentScanned={scan.handleContentScanned}
+        context="all"
+        title={t('camera.scanQRCode')}
+      />
+    </>
+  )
 }
 
 function LiveExplorerDashboard({
@@ -97,12 +117,16 @@ export default function Home() {
   const viewMode = useSettingsStore((state) => state.tabViewMode)
   const router = useRouter()
   const pages = navMenuGroups.find((group) => group.title === tab)?.items
+
+  const useRevealOnThisTab = tabSegment === DEFAULT_TAB_SEGMENT
   const revealTrigger = useSharedValue(0)
 
   useFocusEffect(
     useCallback(() => {
-      revealTrigger.set(revealTrigger.get() + 1)
-    }, [revealTrigger])
+      if (useRevealOnThisTab && revealTrigger.get() === 0) {
+        revealTrigger.set(1)
+      }
+    }, [revealTrigger, useRevealOnThisTab])
   )
 
   const handlePress = useCallback(
@@ -124,9 +148,15 @@ export default function Home() {
   }
 
   const isDashboard = viewMode === 'dashboard'
+  const rootReveal = useRevealOnThisTab
+    ? { startIndex: 0, trigger: revealTrigger }
+    : null
+  const bodyReveal = useRevealOnThisTab
+    ? { startIndex: 1, trigger: revealTrigger }
+    : null
 
   return (
-    <RevealContext value={{ startIndex: 0, trigger: revealTrigger }}>
+    <RevealContext value={rootReveal}>
       <ScrollView showsVerticalScrollIndicator={false}>
         <SSMainLayout style={styles.mainLayout}>
           <SSRevealItem index={0}>
@@ -144,7 +174,7 @@ export default function Home() {
             </SSHStack>
           </SSRevealItem>
           {isDashboard ? (
-            <RevealContext value={{ startIndex: 1, trigger: revealTrigger }}>
+            <RevealContext value={bodyReveal}>
               <View style={styles.body}>
                 <LiveSectionDashboard
                   section={section}

@@ -272,10 +272,12 @@ export default function Security() {
         fullOpacity
         onClose={() => setUnlimitedPinModalVisible(false)}
       >
-        <SSPinAuth
-          title={tn('pinTriesUnlimitedConfirm')}
-          onSuccess={confirmUnlimitedPinTries}
-        />
+        {unlimitedPinModalVisible && (
+          <SSPinAuth
+            title={tn('pinTriesUnlimitedConfirm')}
+            onSuccess={confirmUnlimitedPinTries}
+          />
+        )}
       </SSModal>
 
       <SSModal
@@ -308,10 +310,12 @@ export default function Security() {
         fullOpacity
         onClose={() => setUnlimitedPasswordModalVisible(false)}
       >
-        <SSPinAuth
-          title={tn('accountPasswordUnlimitedConfirm')}
-          onSuccess={confirmUnlimitedAccountPasswords}
-        />
+        {unlimitedPasswordModalVisible && (
+          <SSPinAuth
+            title={tn('accountPasswordUnlimitedConfirm')}
+            onSuccess={confirmUnlimitedAccountPasswords}
+          />
+        )}
       </SSModal>
 
       <SSModal

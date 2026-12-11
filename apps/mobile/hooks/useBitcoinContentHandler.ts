@@ -6,8 +6,10 @@ import { useShallow } from 'zustand/react/shallow'
 import { UNSET_OUTPUT_AMOUNT_SATS } from '@/constants/btc'
 import { useAccountKeyFingerprintsLoader } from '@/hooks/useAccountKeyFingerprints'
 import { t } from '@/locales'
+import { useAccountBuilderStore } from '@/store/accountBuilder'
 import { useBlockchainStore } from '@/store/blockchain'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
+import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
 import type { Account } from '@/types/models/Account'
 import type { DetectedContent } from '@/utils/contentDetector'
 import {
@@ -178,6 +180,9 @@ export function useBitcoinContentHandler({
 
   const [uriExceedsBalanceModal, setUriExceedsBalanceModal] =
     useState<BitcoinUriExceedsBalancePromptInfo | null>(null)
+  const [scannedPrivateKey, setScannedPrivateKey] = useState<string | null>(
+    null
+  )
   const uriBalanceResolverRef = useRef<
     ((choice: 'cancel' | 'without_amount') => void) | null
   >(null)
@@ -202,6 +207,27 @@ export function useBitcoinContentHandler({
     []
   )
 
+  const resolveScannedPrivateKeyPrompt = useCallback(
+    (choice: 'cancel' | 'import' | 'sweep') => {
+      const key = scannedPrivateKey
+      setScannedPrivateKey(null)
+      if (!key || choice === 'cancel') {
+        return
+      }
+      if (choice === 'sweep') {
+        useWifSweepDraftStore
+          .getState()
+          .setDraft({ destinationAccountId: accountId, rawKey: key })
+        router.navigate('/signer/bitcoin/sweep')
+        return
+      }
+      useAccountBuilderStore.getState().clearAccount()
+      useWifSweepDraftStore.getState().setDraft({ rawKey: key })
+      router.navigate('/signer/bitcoin/account/add/import/wif/0')
+    },
+    [accountId, router, scannedPrivateKey]
+  )
+
   const handleContentScanned = useCallback(
     async (content: DetectedContent) => {
       if (!content.isValid) {
@@ -211,6 +237,12 @@ export function useBitcoinContentHandler({
 
       if (content.type === 'incompatible') {
         onError(t('paste.error.incompatibleContent'))
+        return
+      }
+
+      if (content.type === 'bitcoin_wif' || content.type === 'bitcoin_bip38') {
+        closePasteModal?.()
+        setScannedPrivateKey(content.cleaned)
         return
       }
 
@@ -256,6 +288,7 @@ export function useBitcoinContentHandler({
       addInput,
       addOutput,
       clearTransaction,
+      closePasteModal,
       ensureKeyFingerprints,
       nextBlockFee,
       onError,
@@ -274,7 +307,9 @@ export function useBitcoinContentHandler({
 
   return {
     handleContentScanned,
+    resolveScannedPrivateKeyPrompt,
     resolveUriExceedsBalancePrompt,
+    scannedPrivateKeyModalVisible: scannedPrivateKey !== null,
     uriExceedsBalanceModal
   }
 }

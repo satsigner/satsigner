@@ -13,6 +13,47 @@ import type { PsbtDetails } from '@/utils/psbtDetails'
 
 type ChatRequestAmountMode = 'fiat' | 'sats'
 
+type ChatAgentActionId =
+  | 'newSession'
+  | 'stop'
+  | 'status'
+  | 'sessions'
+  | 'usage'
+  | 'verboseOn'
+  | 'verboseOff'
+  | 'restart'
+  | 'deleteSession'
+
+type ChatAgentAction = {
+  id: ChatAgentActionId
+  command: string
+}
+
+const CHAT_AGENT_TOPUP_PRESETS_SATS = [2000, 5000, 10_000, 21_000] as const
+
+const CHAT_AGENT_ACTIONS: readonly ChatAgentAction[] = [
+  { command: '!pi new', id: 'newSession' },
+  { command: '!pi stop', id: 'stop' },
+  { command: '!pi status', id: 'status' },
+  { command: '!pi sessions', id: 'sessions' },
+  { command: '!pi usage', id: 'usage' },
+  { command: '!pi verbose on', id: 'verboseOn' },
+  { command: '!pi verbose off', id: 'verboseOff' },
+  { command: '!pi restart', id: 'restart' },
+  { command: '!pi delete', id: 'deleteSession' }
+]
+
+function buildChatAgentTopupCommand(amountSats?: number): string {
+  if (
+    amountSats !== undefined &&
+    Number.isSafeInteger(amountSats) &&
+    amountSats > 0
+  ) {
+    return `!pi topup ${amountSats}`
+  }
+  return '!pi topup'
+}
+
 type ChatRequestRail =
   | 'bitcoin'
   | 'lightning'
@@ -312,8 +353,11 @@ function convertChatRequestSatsToFiatInput(
 export {
   buildArkPaymentMessage,
   buildBitcoinPaymentUri,
+  buildChatAgentTopupCommand,
   buildChatRequestAccounts,
   buildNostrSignRequestMessage,
+  CHAT_AGENT_ACTIONS,
+  CHAT_AGENT_TOPUP_PRESETS_SATS,
   collectActiveDraftPsbts,
   convertChatRequestSatsToFiatInput,
   parseChatRequestAmountSats,
@@ -322,6 +366,8 @@ export {
   validateChatPsbt
 }
 export type {
+  ChatAgentAction,
+  ChatAgentActionId,
   ChatRequestAccounts,
   ChatRequestAmountMode,
   ChatRequestArkAccount,

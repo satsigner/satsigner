@@ -48,6 +48,7 @@ import {
   isChatThreadItemDelivered
 } from '@/utils/nostrChat'
 import { isChatSessionId } from '@/utils/nostrChatTags'
+import type { NostrChatAgentDeliveryMode } from '@/utils/nostrChatTags'
 import { getNostrErrorMessage } from '@/utils/nostrErrorMessage'
 import {
   nostrAuthorProfileHref,
@@ -182,9 +183,12 @@ export default function NostrChatThread() {
     }
   }
 
-  async function sendOrReport(text: string) {
+  async function sendOrReport(
+    text: string,
+    agentDelivery?: NostrChatAgentDeliveryMode
+  ) {
     try {
-      await send(text)
+      await send(text, agentDelivery ? { agentDelivery } : undefined)
     } catch (error) {
       // The draft is restored and the message stays marked failed.
       toast.error(getNostrErrorMessage(error))
@@ -201,6 +205,10 @@ export default function NostrChatThread() {
 
   function handleSend(text: string) {
     void sendOrReport(text)
+  }
+
+  function handleSendWithMode(text: string, mode: NostrChatAgentDeliveryMode) {
+    void sendOrReport(text, mode)
   }
 
   function handleLoadOlder() {
@@ -258,6 +266,9 @@ export default function NostrChatThread() {
     peerNpub,
     peerProfile
   })
+  const isAgentChat =
+    protocol === 'nip17' &&
+    (sessionState !== null || items.some((item) => item.agent !== undefined))
   const peerTitle =
     peerProfile?.displayName ?? `${peerNpub.slice(0, 12)}…${peerNpub.slice(-4)}`
   const sessionTitle = session.isDefault
@@ -265,7 +276,7 @@ export default function NostrChatThread() {
     : (session.title ?? t('nostrIdentity.chat.sessions.untitled'))
 
   return (
-    <SSMainLayout>
+    <SSMainLayout style={sessionState ? { paddingTop: 0 } : undefined}>
       <Stack.Screen
         options={{
           headerRight: session.canManage
@@ -281,7 +292,7 @@ export default function NostrChatThread() {
             : undefined,
           headerTitle: () => (
             <SSVStack gap="none" itemsCenter>
-              <SSText uppercase>
+              <SSText uppercase numberOfLines={1}>
                 {privacyMode ? NOSTR_PRIVACY_MASK : peerTitle}
               </SSText>
               {sessionTitle ? (
@@ -289,20 +300,23 @@ export default function NostrChatThread() {
                   {privacyMode ? NOSTR_PRIVACY_MASK : sessionTitle}
                 </SSText>
               ) : null}
-              {sessionState ? (
-                <SSChatSessionStateLine
-                  summary={sessionState.summary}
-                  onPress={openSessionState}
-                />
-              ) : null}
             </SSVStack>
           )
         }}
       />
       <SSChatThread
+        header={
+          sessionState ? (
+            <SSChatSessionStateLine
+              summary={sessionState.summary}
+              onPress={openSessionState}
+            />
+          ) : undefined
+        }
         items={items}
         formattedNpubs={formattedNpubs}
         onSend={handleSend}
+        onSendWithMode={isAgentChat ? handleSendWithMode : undefined}
         sending={sending}
         inputValue={input}
         onInputChange={setInput}

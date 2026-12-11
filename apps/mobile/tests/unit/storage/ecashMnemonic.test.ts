@@ -23,7 +23,8 @@ describe('ecash mnemonic storage', () => {
 
       expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
         '1_ecash_mnemonic.acc-1',
-        'word1 word2 word3'
+        'word1 word2 word3',
+        { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }
       )
     })
 

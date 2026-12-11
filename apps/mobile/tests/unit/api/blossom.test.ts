@@ -36,9 +36,11 @@ describe('listBlossomFiles', () => {
   })
 
   it('keeps only the entries that have a url and sha256', async () => {
+    const jsUrl = ['javascript', 'alert(1)'].join(':')
     mockFetchOnce(
       JSON.stringify([
         { ...blob, nip94: [['url', blob.url]] },
+        { ...blob, url: jsUrl },
         { url: blob.url },
         { sha256: BLOB_HASH },
         null

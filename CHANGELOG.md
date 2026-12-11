@@ -7,8 +7,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.22] - 2026-12-11
+
 ### Added
 
+- Android HCE phone-to-phone NFC transfer protocol (`SS-NFC v1` over IsoDep + Type 4 NDEF fallback), NFC Test & Diagnostics screen, and NFC Plain Text Inspector.
+- Upgraded animated QR scanner/encoder (UR fountain, UR + Zlib, BBQR, RAW) and two-device animated QR benchmark & diagnostics suite.
+
+### Fixed
+
+- Keep PIN screen on unlocking state until unlock navigation completes.
+
+## [0.3.21] - 2026-12-10
+
+### Added
+
+- Long-press send options for Nostr agent chats, collapsible agent actions in the Nostr chat request sheet, and send addresses on transaction preview and sign screens.
+
+### Changed
+
+- Update Zapstore listing screenshots from the latest Studio distribution artboards (including fixed UTXO bubble chart rasterization).
+- Replace Signer dashboard Send quick action with Scan, declutter dashboard rulers, show unified balance fiat, extract shared tab header, and refine Nostr chat cards and session state.
+
+### Fixed
+
+- Cover the screen natively on background (`ss-privacy-curtain`) to prevent UI flash before PIN unlock.
+- Sanitize untrusted URLs in Nostr events, chat images, Blossom, zaps, polls, NIP-46, and external link sinks.
+- Skip or bound pre-build sync on transaction preview to prevent hangs.
+- Harden secure storage, clipboard, and screen capture handling (tighter Keychain accessibility, reject corrupt encrypted pairs, drop SeedQR clipboard copy, guard SeedQR and seed entry against screen capture, replace read-only PIN TextInputs with Views).
+- Smooth tab pager swipes, inline Ark detail icon, and Nostr chat polish.
+
+## [0.3.17] - 2026-12-09
+
+### Added
+
+- **WIF & BIP38 private key sweep**: sweep WIF and BIP38-encrypted private keys
+  into an account, with QR detection and decryption support.
+- **Targeted partial BDK sync**: faster wallet sync via batched Electrum
+  requests and status-hash caching.
 - **Account passwords**: encrypt an entire Bitcoin account — keys, xpubs,
   descriptors, balances, transactions, addresses, and labels — with a
   password on top of the app PIN. Only the account name and a lock badge are
@@ -19,11 +55,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   longer each time; deleting the account after too many is an opt-in setting.
 - Option to keep the wallet after wrong PINs: instead of erasing everything,
   the pin pad locks for a longer delay after each wrong attempt.
+- Sync website and Studio with v0.3.15 screens, personas, and extracted assets.
 
 ### Fixed
 
 - Deleting a Bitcoin account left its wallet database file and payjoin
   sessions on the device.
+- Refuse deleting the active custom server.
+- Derive the account list network tab from `selectedNetwork`.
+- Harden PIN change, KDF recovery, duress, and unlock flows.
+- Harden backup restore, rollback, secure wipe, and secret utilities.
+- Fix key, descriptor, and seed export/input correctness bugs.
+- Polish dashboards, transaction icons, Ark payment hierarchy, and tab swipe.
 
 ## [0.3.15] - 2026-12-04
 

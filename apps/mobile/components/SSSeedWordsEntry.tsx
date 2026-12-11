@@ -4,6 +4,7 @@ import { ScrollView } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
 
 import SSKeyboardWordSelector from '@/components/SSKeyboardWordSelector'
+import SSScreenCaptureGuard from '@/components/SSScreenCaptureGuard'
 import SSSeedWordsInput from '@/components/SSSeedWordsInput'
 
 type SSSeedWordsEntryProps = Omit<
@@ -35,13 +36,25 @@ function SSSeedWordsEntry({
     INITIAL_WORD_SELECTOR_STATE
   )
 
+  function handleWordSelectorStateChange(
+    next: typeof INITIAL_WORD_SELECTOR_STATE
+  ) {
+    setWordSelectorState(next.visible ? next : INITIAL_WORD_SELECTOR_STATE)
+  }
+
   return (
     <>
-      <ScrollView style={scrollStyle} contentContainerStyle={contentStyle}>
+      <SSScreenCaptureGuard />
+      <ScrollView
+        style={scrollStyle}
+        contentContainerStyle={contentStyle}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+      >
         {children}
         <SSSeedWordsInput
           {...inputProps}
-          onWordSelectorStateChange={setWordSelectorState}
+          onWordSelectorStateChange={handleWordSelectorStateChange}
         />
       </ScrollView>
       <SSKeyboardWordSelector

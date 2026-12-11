@@ -13,6 +13,14 @@ function getTagString(tag: string[], index: number): string | undefined {
   return typeof value === 'string' ? value : undefined
 }
 
+function isSafeWssUrl(value: string): boolean {
+  try {
+    return new URL(value.trim()).protocol === 'wss:'
+  } catch {
+    return false
+  }
+}
+
 export function extractPollInfo(tags: string[][]): NostrPollInfo | null {
   const options: NostrPollOption[] = []
   for (const tag of tags) {
@@ -36,8 +44,10 @@ export function extractPollInfo(tags: string[][]): NostrPollInfo | null {
 
   const relays = tags
     .filter((tag) => tag[0] === 'relay')
-    .map((tag) => getTagString(tag, 1))
-    .filter((relay): relay is string => relay !== undefined)
+    .map((tag) => getTagString(tag, 1)?.trim())
+    .filter(
+      (relay): relay is string => relay !== undefined && isSafeWssUrl(relay)
+    )
 
   return {
     endsAt: endsAt !== undefined && !Number.isNaN(endsAt) ? endsAt : undefined,

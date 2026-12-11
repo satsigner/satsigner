@@ -4,6 +4,8 @@
  * for large binary data like PSBTs, using the official BBQR library.
  */
 
+import { BBQR_PROTOCOL_MAX_PARTS } from '@/constants/qr'
+
 import type { Version } from './bbrq'
 import { joinQRs, splitQRs } from './bbrq'
 
@@ -18,11 +20,12 @@ export const BBQRFileTypes = {
   UNICODE: 'U' as const
 } as const
 
-type BBQRFileType = (typeof BBQRFileTypes)[keyof typeof BBQRFileTypes]
+export type BBQRFileType = (typeof BBQRFileTypes)[keyof typeof BBQRFileTypes]
 
 const BBQR_DEFAULT_MAX_CHUNK_SIZE = 400
-// Hard cap on the number of QR parts a single BBQR sequence may be split into.
-const BBQR_MAX_SPLIT_PARTS = 50
+// Protocol limit is 1295 parts (base36 "ZZ"). Allow up to the full protocol cap
+// so large payloads (100 KB - 1 MB) can be split cleanly into valid BBQR frames.
+const BBQR_MAX_SPLIT_PARTS = BBQR_PROTOCOL_MAX_PARTS
 // bbrq's splitQRs() accepts QR versions 5-40; see utils/bbrq/consts.ts.
 const BBQR_MAX_QR_VERSION: Version = 40
 const BBQR_MIN_QR_VERSION: Version = 5

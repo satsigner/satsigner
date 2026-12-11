@@ -8,7 +8,10 @@ import { findChatPaymentRequests } from '@/utils/chatPaymentRequests'
 import {
   buildArkPaymentMessage,
   buildBitcoinPaymentUri,
+  buildChatAgentTopupCommand,
   buildNostrSignRequestMessage,
+  CHAT_AGENT_ACTIONS,
+  CHAT_AGENT_TOPUP_PRESETS_SATS,
   collectActiveDraftPsbts,
   convertChatRequestSatsToFiatInput,
   parseChatRequestAmountSats,
@@ -201,5 +204,33 @@ describe('chat request amount and historical rate conversion', () => {
     expect(convertChatRequestSatsToFiatInput(500_000, 20_000)).toBe('100.00')
     expect(convertChatRequestSatsToFiatInput(0, 20_000)).toBe('')
     expect(convertChatRequestSatsToFiatInput(500_000, 0)).toBe('')
+  })
+})
+
+describe('chat agent actions', () => {
+  it('exposes the pi bridge commands with unique ids', () => {
+    const ids = CHAT_AGENT_ACTIONS.map((action) => action.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(CHAT_AGENT_ACTIONS.map((action) => action.command)).toStrictEqual([
+      '!pi new',
+      '!pi stop',
+      '!pi status',
+      '!pi sessions',
+      '!pi usage',
+      '!pi verbose on',
+      '!pi verbose off',
+      '!pi restart',
+      '!pi delete'
+    ])
+  })
+
+  it('builds top-up commands for preset and custom amounts', () => {
+    expect(CHAT_AGENT_TOPUP_PRESETS_SATS).toStrictEqual([
+      2000, 5000, 10_000, 21_000
+    ])
+    expect(buildChatAgentTopupCommand()).toBe('!pi topup')
+    expect(buildChatAgentTopupCommand(0)).toBe('!pi topup')
+    expect(buildChatAgentTopupCommand(-500)).toBe('!pi topup')
+    expect(buildChatAgentTopupCommand(21_000)).toBe('!pi topup 21000')
   })
 })

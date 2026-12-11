@@ -1,21 +1,32 @@
+import { buildPriceChartData } from '@/hooks/useConverterDashboardData'
 import {
+  computeLightningDashboardBalance,
+  countArkTransactionLabels,
+  doesLndMatchNetwork
+} from '@/hooks/useSignerDashboardData'
+import type { ArkMovement } from '@/types/models/Ark'
+import type { LNDChannel } from '@/types/models/Lightning'
+import {
+  AMOUNT_SLOT,
   buildConverterDashboardWidgets,
   buildExplorerDashboardWidgets,
   buildSignerDashboardWidgets,
   buildSignerOnboardingWidgets,
   computeDifficultySnapshot,
   computeHalvingSnapshot,
-  AMOUNT_SLOT,
+  countSignerBalanceAccounts,
   didLastFetchFail,
   formatBtcPrice,
   formatFiatValue,
   formatSatsCompact,
   PRIVACY_MASK,
   resolveExplorerNetwork,
+  resolveSignerQuickActionRoute,
   splitAroundAmountSlot,
   splitBtcPrice,
   splitFiatAmount,
-  splitSatsAmount
+  splitSatsAmount,
+  splitSatsPerFiat
 } from '@/utils/dashboardData'
 import {
   CONVERTER_DESIGN_SCENARIOS,
@@ -31,9 +42,31 @@ describe('dashboardData', () => {
     expect(formatFiatValue(250_000, 95_000, 'USD', true)).toBe(PRIVACY_MASK)
   })
 
-  it('formats sats and BTC cleanly', () => {
+  it('formats sats and BTC cleanly and respects currencyUnit', () => {
     expect(formatSatsCompact(42_500)).toBe('42,500 sats')
     expect(formatSatsCompact(150_000_000)).toBe('1.5000 BTC')
+    expect(formatSatsCompact(42_500, false, 'btc')).toBe('0.0004 BTC')
+    expect(formatSatsCompact(1000, false, 'btc')).toBe('0.00001000 BTC')
+    expect(formatSatsCompact(0, false, 'btc')).toBe('0.0000 BTC')
+  })
+
+  it('formats sats per fiat with decimals for high-nominal currencies', () => {
+    expect(splitSatsPerFiat(0, 'sats')).toStrictEqual({
+      unit: '',
+      value: '—'
+    })
+    expect(splitSatsPerFiat(1062.4, 'sats')).toStrictEqual({
+      unit: 'sats',
+      value: '1,062'
+    })
+    expect(splitSatsPerFiat(6.98, 'sats')).toStrictEqual({
+      unit: 'sats',
+      value: '6.98'
+    })
+    expect(splitSatsPerFiat(0.42, 'sats')).toStrictEqual({
+      unit: 'sats',
+      value: '0.42'
+    })
   })
 
   it('splits amounts into a value and a unit so the unit can be muted', () => {
@@ -89,7 +122,7 @@ describe('dashboardData', () => {
     expect(difficulty.remainingBlocks).toBeLessThanOrEqual(2016)
   })
 
-  it('renders onboarding layout for empty signer scenario', () => {
+  it('renders onboarding layout in regular full/pair bands for empty signer scenario', () => {
     const [emptyScenario] = SIGNER_DESIGN_SCENARIOS
     const widgets = buildSignerDashboardWidgets(emptyScenario.data)
     expect(widgets.map((w) => w.id)).toStrictEqual([
@@ -100,30 +133,32 @@ describe('dashboardData', () => {
       'signer-setup-nostr'
     ])
     expect(planDashboardLayout(widgets).map((band) => band.kind)).toStrictEqual(
-      ['full', 'masonry']
+      ['full', 'pair', 'pair']
     )
   })
 
-  it('spans the odd setup tile across the full width', () => {
+  it('promotes the odd setup tile to full width in planDashboardLayout', () => {
     const widgets = buildSignerOnboardingWidgets(['ark', 'ecash', 'nostr'])
-    expect(widgets.map((w) => w.size)).toStrictEqual([
+    expect(planDashboardLayout(widgets).map((b) => b.kind)).toStrictEqual([
       'full',
-      'half',
-      'half',
+      'pair',
       'full'
     ])
   })
 
-  it('expands Bitcoin to full width when it is the only active signer layer', () => {
+  it('hides unified balance when there is only 1 account and expands Bitcoin to full', () => {
     const [, minimalBtc] = SIGNER_DESIGN_SCENARIOS
+    expect(countSignerBalanceAccounts(minimalBtc.data)).toBe(1)
     const widgets = buildSignerDashboardWidgets(minimalBtc.data)
-    const balanceWidget = widgets.find((w) => w.kind === 'unifiedBalance')
-    const btcWidget = widgets.find((w) => w.kind === 'bitcoin')
-    expect(balanceWidget?.size).toBe('full')
-    expect(btcWidget?.size).toBe('full')
+    expect(widgets.find((w) => w.kind === 'unifiedBalance')).toBeUndefined()
+    const bands = planDashboardLayout(widgets)
+    expect(bands[0]).toStrictEqual({
+      kind: 'full',
+      widget: expect.objectContaining({ kind: 'bitcoin' })
+    })
   })
 
-  it('builds asymmetric hero + calendar + agent sessions + branta for power user signer scenario', () => {
+  it('shows unified balance, txLabels, calendar, agent sessions, and branta for power user', () => {
     const powerUser = SIGNER_DESIGN_SCENARIOS.at(-1)
     expect(powerUser).toBeDefined()
     const widgets = buildSignerDashboardWidgets(powerUser!.data)
@@ -132,6 +167,7 @@ describe('dashboardData', () => {
     expect(kinds).toStrictEqual(
       expect.arrayContaining([
         'unifiedBalance',
+        'txLabels',
         'agentSessions',
         'calendar',
         'branta',
@@ -145,7 +181,22 @@ describe('dashboardData', () => {
     expect(powerUser!.data.excludedPasswordProtectedCount).toBeGreaterThan(0)
 
     const bands = planDashboardLayout(widgets)
-    expect(bands[0].kind).toBe('asymmetric')
+    expect(bands[0].kind).toBe('full')
+    expect(bands[1].kind).toBe('pair')
+  })
+
+  it('matches LND chains against selected Bitcoin network', () => {
+    expect(
+      doesLndMatchNetwork([{ chain: 'bitcoin', network: 'mainnet' }], 'bitcoin')
+    ).toBe(true)
+    expect(
+      doesLndMatchNetwork([{ chain: 'bitcoin', network: 'mainnet' }], 'signet')
+    ).toBe(false)
+    expect(
+      doesLndMatchNetwork([{ chain: 'bitcoin', network: 'signet' }], 'signet')
+    ).toBe(true)
+    expect(doesLndMatchNetwork(undefined, 'bitcoin')).toBe(true)
+    expect(doesLndMatchNetwork(undefined, 'signet')).toBe(false)
   })
 
   it('builds minimal offline fallback for disconnected explorer scenario', () => {
@@ -188,33 +239,220 @@ describe('dashboardData', () => {
     ).toBe(true)
   })
 
-  it('builds asymmetric chaintip + fee companion top band for connected explorer scenario', () => {
+  it('builds regular full chaintip + fee pair top bands for connected explorer scenario', () => {
     const [, calm] = EXPLORER_DESIGN_SCENARIOS
     const widgets = buildExplorerDashboardWidgets(calm.data)
     const bands = planDashboardLayout(widgets)
-    expect(bands[0].kind).toBe('asymmetric')
+    expect(bands[0].kind).toBe('full')
+    expect(bands[1].kind).toBe('pair')
   })
 
-  it('adapts converter dashboard between offline and live price states', () => {
+  it('always includes priceChart on converter and adapts between offline and live states', () => {
     const offlineWidgets = buildConverterDashboardWidgets(
       CONVERTER_DESIGN_SCENARIOS[0].data
     )
     expect(offlineWidgets.map((w) => w.kind)).toStrictEqual([
       'btcPrice',
+      'priceChart',
       'energy',
-      'blockTime'
+      'blockTime',
+      'quickActions'
     ])
 
     const liveWidgets = buildConverterDashboardWidgets(
       CONVERTER_DESIGN_SCENARIOS[1].data
     )
+    expect(liveWidgets.map((w) => w.kind)).toContain('priceChart')
     const bands = planDashboardLayout(liveWidgets)
-    expect(bands[0].kind).toBe('asymmetric')
+    expect(bands[0].kind).toBe('full')
+    expect(bands[1].kind).toBe('pair')
   })
 
   it('cycles scenario indices cleanly', () => {
     expect(getNextScenarioIndex(0, 4)).toBe(1)
     expect(getNextScenarioIndex(3, 4)).toBe(0)
     expect(getNextScenarioIndex(0, 1)).toBe(0)
+  })
+
+  it('preserves send and receive actions through quick action routing', () => {
+    const [, singleBtc, multiBtc] = SIGNER_DESIGN_SCENARIOS
+    const singleBtcWithId = {
+      ...singleBtc.data,
+      bitcoin: { ...singleBtc.data.bitcoin, singleAccountId: 'btc-1' }
+    }
+    expect(
+      resolveSignerQuickActionRoute(singleBtcWithId, 'send')
+    ).toStrictEqual({
+      params: { id: 'btc-1' },
+      pathname: '/signer/bitcoin/account/[id]/signAndSend/selectUtxoList'
+    })
+    expect(
+      resolveSignerQuickActionRoute(singleBtcWithId, 'receive')
+    ).toStrictEqual({
+      params: { id: 'btc-1' },
+      pathname: '/signer/bitcoin/account/[id]/receive'
+    })
+
+    expect(resolveSignerQuickActionRoute(multiBtc.data, 'send')).toStrictEqual({
+      params: { action: 'send' },
+      pathname: '/signer/bitcoin/accountList'
+    })
+    expect(
+      resolveSignerQuickActionRoute(multiBtc.data, 'receive')
+    ).toStrictEqual({
+      params: { action: 'receive' },
+      pathname: '/signer/bitcoin/accountList'
+    })
+
+    const arkOnly = {
+      ...singleBtc.data,
+      ark: {
+        ...singleBtc.data.ark,
+        accountCount: 1,
+        active: true,
+        singleAccountId: 'ark-1'
+      },
+      bitcoin: { ...singleBtc.data.bitcoin, accountCount: 0, active: false }
+    }
+    expect(resolveSignerQuickActionRoute(arkOnly, 'send')).toStrictEqual({
+      params: { id: 'ark-1' },
+      pathname: '/signer/ark/account/[id]/send'
+    })
+    expect(resolveSignerQuickActionRoute(arkOnly, 'receive')).toStrictEqual({
+      params: { id: 'ark-1' },
+      pathname: '/signer/ark/account/[id]/receive'
+    })
+
+    const lightningOnly = {
+      ...arkOnly,
+      ark: { ...arkOnly.ark, accountCount: 0, active: false },
+      lightning: { ...arkOnly.lightning, active: true }
+    }
+    expect(resolveSignerQuickActionRoute(lightningOnly, 'send')).toBe(
+      '/signer/lightning/pay'
+    )
+    expect(resolveSignerQuickActionRoute(lightningOnly, 'receive')).toBe(
+      '/signer/lightning/invoice'
+    )
+  })
+
+  it('excludes refresh labels from Ark transaction label coverage', () => {
+    const baseMovement: ArkMovement = {
+      completedAt: null,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      effectiveBalanceSats: 1000,
+      id: 1,
+      inputVtxoIds: [],
+      intendedBalanceSats: 1000,
+      metadata: {},
+      offchainFeeSats: 0,
+      outputVtxoIds: [],
+      receivedOnAddresses: [],
+      sentToAddresses: [],
+      status: 'successful',
+      subsystemKind: 'arkoor',
+      subsystemName: 'bark.send',
+      updatedAt: '2026-01-01T00:00:00.000Z'
+    }
+    const movements: ArkMovement[] = [
+      { ...baseMovement, id: 1 },
+      { ...baseMovement, id: 2 },
+      { ...baseMovement, id: 3, subsystemName: 'bark.refresh' }
+    ]
+    const labels = {
+      'movement:1': { label: 'Coffee', ref: 'movement:1', type: 'tx' as const },
+      'movement:2': { label: '   ', ref: 'movement:2', type: 'tx' as const },
+      'movement:3': {
+        label: 'Refresh note',
+        ref: 'movement:3',
+        type: 'tx' as const
+      }
+    }
+    expect(countArkTransactionLabels(movements, labels)).toStrictEqual({
+      labeled: 1,
+      total: 2
+    })
+  })
+
+  it('uses refreshed channels for Lightning balance while keeping on-chain total', () => {
+    const refreshedChannels = [
+      { local_balance: '12000', remote_balance: '8000' } as LNDChannel
+    ]
+    const cachedBalance = {
+      channel_balance: 50_000,
+      onchain_balance: 30_000,
+      pending_open_balance: 0,
+      unsettled_local_balance: 0
+    }
+    expect(
+      computeLightningDashboardBalance(refreshedChannels, cachedBalance)
+    ).toStrictEqual({
+      balanceSats: 42_000,
+      channelSats: 12_000,
+      localSats: 12_000,
+      onchainSats: 30_000,
+      remoteSats: 8000
+    })
+
+    expect(
+      computeLightningDashboardBalance(undefined, cachedBalance)
+    ).toStrictEqual({
+      balanceSats: 80_000,
+      channelSats: 50_000,
+      localSats: 0,
+      onchainSats: 30_000,
+      remoteSats: 0
+    })
+  })
+
+  it('uses priceFetchedAtSec for converter chart point and 12-hour append check', () => {
+    const day1 = 1_700_000_000
+    const day2 = day1 + 86_400
+    const localSeries = [
+      { price: 90_000, time: day1 },
+      { price: 92_000, time: day2 }
+    ]
+
+    const freshFetchTime = day2 + 50_000
+    const withFresh = buildPriceChartData({
+      btcPrice: 95_000,
+      fetchCurrentPrices: true,
+      fetchHistoricalPrices: true,
+      localSeries,
+      priceFetchedAtSec: freshFetchTime,
+      priceSource: 'remote',
+      remoteProviderLabel: 'Mempool'
+    })
+    expect(withFresh.points.at(-1)).toStrictEqual({
+      price: 95_000,
+      time: freshFetchTime
+    })
+
+    const staleFetchTime = day2 + 1000
+    const withStale = buildPriceChartData({
+      btcPrice: 95_000,
+      fetchCurrentPrices: true,
+      fetchHistoricalPrices: true,
+      localSeries,
+      priceFetchedAtSec: staleFetchTime,
+      priceSource: 'remote',
+      remoteProviderLabel: 'Mempool'
+    })
+    expect(withStale.points).toHaveLength(2)
+    expect(withStale.points.at(-1)).toStrictEqual({
+      price: 92_000,
+      time: day2
+    })
+
+    const withoutTimestamp = buildPriceChartData({
+      btcPrice: 95_000,
+      fetchCurrentPrices: true,
+      fetchHistoricalPrices: true,
+      localSeries,
+      priceFetchedAtSec: null,
+      priceSource: 'remote',
+      remoteProviderLabel: 'Mempool'
+    })
+    expect(withoutTimestamp.points).toHaveLength(2)
   })
 })

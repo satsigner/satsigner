@@ -18,19 +18,36 @@ export const QR_COMPLEXITY_DEFAULT = 8
 // Animation speed scale for cycling multi-part QR frames.
 export const ANIMATION_SPEED_MIN = 1
 export const ANIMATION_SPEED_MAX = 12
-export const ANIMATION_SPEED_DEFAULT = 6
+export const ANIMATION_SPEED_DEFAULT = 8
 export const ANIMATION_INTERVAL_MAX_MS = 2000 // slowest cycle (speed = min)
-export const ANIMATION_INTERVAL_MIN_MS = 200 // fastest cycle (speed = max)
-export const ANIMATION_INTERVAL_FLOOR_MS = 100 // hard per-frame lower bound
+export const ANIMATION_INTERVAL_MIN_MS = 80 // fastest cycle (speed = max, 12.5 FPS)
+export const ANIMATION_INTERVAL_FLOOR_MS = 50 // hard per-frame lower bound (20 FPS)
+
+// QR error correction levels. Animated frames rely on fountain parity /
+// per-frame re-reads rather than heavy on-symbol ECC, so Level L maximizes
+// module size and camera legibility on high-density frames.
+export const ANIMATED_QR_DEFAULT_ECL = 'L' as const
+export const STATIC_QR_DEFAULT_ECL = 'H' as const
 
 // Chunk/fragment sizing for the three export encodings.
 export const RAW_CHUNK_BASE_SIZE = 100
-export const RAW_CHUNK_MAX_MULTIPLIER = 8
-export const BBQR_CHUNK_BASE_SIZE = 30
+export const RAW_CHUNK_MAX_MULTIPLIER = 12
+export const BBQR_CHUNK_BASE_SIZE = 60
 export const BBQR_CHUNK_MIN_SIZE = 100
 export const BBQR_SINGLE_CHUNK_MULTIPLIER = 10
-export const UR_FRAGMENT_BASE_SIZE = 15
+export const UR_FRAGMENT_BASE_SIZE = 35
 export const UR_FRAGMENT_MIN_SIZE = 50
 export const QR_ENCODING_OVERHEAD = 1.5 // BBQR/UR add ~50% over the raw payload
 export const QR_VALUE_NO_DATA = 'NO_DATA'
 export const QR_VALUE_TOO_LARGE = 'DATA_TOO_LARGE_FOR_QR'
+
+// BBQR protocol cap is 36^2 - 1 = 1295 parts (two base36 digits).
+export const BBQR_PROTOCOL_MAX_PARTS = 1295
+
+// Diagnostic/benchmark protocol options.
+export const QR_BENCHMARK_FPS_MIN = 1
+export const QR_BENCHMARK_FPS_MAX = 20
+export const QR_BENCHMARK_FPS_DEFAULT = 8
+export const QR_BENCHMARK_FRAGMENT_MIN = 60
+export const QR_BENCHMARK_FRAGMENT_MAX = 1200
+export const QR_BENCHMARK_FRAGMENT_DEFAULT = 250

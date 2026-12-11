@@ -160,10 +160,18 @@ function parseEncryptedChatImageContent(
     const parsed = EncryptedChatImageSchema.safeParse(
       JSON.parse(content.slice(CHAT_ENCRYPTED_IMAGE_PREFIX.length))
     )
-    if (!parsed.success || !isHttpsUrl(parsed.data.url)) {
+    if (
+      !parsed.success ||
+      !isHttpsUrl(parsed.data.url) ||
+      !SUPPORTED_IMAGE_MIMES.has(parsed.data.mime.toLowerCase())
+    ) {
       return null
     }
-    return parsed.data
+    return {
+      ...parsed.data,
+      fallbacks: parsed.data.fallbacks.filter(isHttpsUrl),
+      mime: parsed.data.mime.toLowerCase()
+    }
   } catch {
     return null
   }

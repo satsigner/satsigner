@@ -1,7 +1,10 @@
 import {
   clearNostrFollowCaches,
+  getLastBackgroundTimestamp,
   getNostrFollowCache,
   mmkvStorage,
+  probeMmkvRoundtrip,
+  setLastBackgroundTimestamp,
   setNostrFollowCache
 } from '@/storage/mmkv'
 
@@ -32,5 +35,29 @@ describe('mmkv storage - getNostrFollowCache', () => {
     mmkvStorage.setItem('nostr:follows:npub1d', '{"pubkey4":true}')
 
     expect(getNostrFollowCache('npub1d')).toBeNull()
+  })
+})
+
+describe('mmkv storage - lastBackgroundTimestamp', () => {
+  it('stores and reads finite timestamps', () => {
+    setLastBackgroundTimestamp(1_700_000_000_000)
+
+    expect(getLastBackgroundTimestamp()).toBe(1_700_000_000_000)
+  })
+
+  it('clears the stored timestamp when given a non-finite number', () => {
+    setLastBackgroundTimestamp(1_700_000_000_000)
+    setLastBackgroundTimestamp(Number.NaN)
+    expect(getLastBackgroundTimestamp()).toBeNull()
+
+    setLastBackgroundTimestamp(1_700_000_000_000)
+    setLastBackgroundTimestamp(Number.POSITIVE_INFINITY)
+    expect(getLastBackgroundTimestamp()).toBeNull()
+  })
+})
+
+describe('mmkv storage - probeMmkvRoundtrip', () => {
+  it('returns true when write, read, and delete succeed', () => {
+    expect(probeMmkvRoundtrip()).toBe(true)
   })
 })

@@ -12,6 +12,7 @@ import type {
   NostrReactionSummaryEntry
 } from '@/types/models/Nostr'
 import { formatNpub } from '@/utils/format'
+import { isSafeHttpUrl } from '@/utils/markdown'
 import {
   dropDeletedEngagement,
   getLatestReactionByPubkey,
@@ -35,7 +36,9 @@ function findCustomEmojiUrl(
   const url = tags.find(
     (tag) => tag[0] === NIP30_EMOJI_TAG && tag[1] === shortcode
   )?.[2]
-  return url?.startsWith(CUSTOM_EMOJI_URL_PREFIX) ? url : undefined
+  return url && url.startsWith(CUSTOM_EMOJI_URL_PREFIX) && isSafeHttpUrl(url)
+    ? url
+    : undefined
 }
 
 // NIP-25: "+" or empty is a like, "-" a dislike, anything else an emoji.

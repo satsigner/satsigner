@@ -51,11 +51,18 @@ const mmkvStorage: StateStorage = {
 }
 
 function setLastBackgroundTimestamp(timestamp: number) {
+  if (!Number.isFinite(timestamp)) {
+    storage.remove(LAST_BACKGROUND_TIMESTAMP_KEY)
+    return
+  }
   storage.set(LAST_BACKGROUND_TIMESTAMP_KEY, timestamp)
 }
 
 function getLastBackgroundTimestamp() {
-  return storage.getNumber(LAST_BACKGROUND_TIMESTAMP_KEY) ?? null
+  const timestamp = storage.getNumber(LAST_BACKGROUND_TIMESTAMP_KEY)
+  return typeof timestamp === 'number' && Number.isFinite(timestamp)
+    ? timestamp
+    : null
 }
 
 function clearAllStorage() {
@@ -81,10 +88,19 @@ function listMmkvKeys(prefix: string): string[] {
 /** Write → read → delete roundtrip on a throwaway key. */
 function probeMmkvRoundtrip(): boolean {
   const value = `probe-${Date.now()}`
-  storage.set(MMKV_PROBE_KEY, value)
-  const roundtrip = storage.getString(MMKV_PROBE_KEY) === value
-  storage.remove(MMKV_PROBE_KEY)
-  return roundtrip && storage.getString(MMKV_PROBE_KEY) === undefined
+  try {
+    storage.set(MMKV_PROBE_KEY, value)
+    const roundtrip = storage.getString(MMKV_PROBE_KEY) === value
+    storage.remove(MMKV_PROBE_KEY)
+    return roundtrip && storage.getString(MMKV_PROBE_KEY) === undefined
+  } catch {
+    try {
+      storage.remove(MMKV_PROBE_KEY)
+    } catch {
+      /* best-effort cleanup */
+    }
+    return false
+  }
 }
 
 export {

@@ -3,7 +3,6 @@ import type { Href } from 'expo-router'
 import { SATS_PER_BITCOIN } from '@/constants/btc'
 import type {
   ConverterDashboardData,
-  DashboardWidgetSize,
   DashboardWidgetTone,
   ExplorerDashboardData,
   ExplorerNetwork,
@@ -11,6 +10,7 @@ import type {
   SignerDashboardData,
   SignerLayerKey
 } from '@/types/ui/dashboard'
+import type { CurrencyUnit } from '@/types/ui/displayPreferences'
 
 export const BLOCKS_PER_HALVING = 210_000
 export const BLOCKS_PER_DIFFICULTY_EPOCH = 2016
@@ -28,11 +28,13 @@ export type SignerWidgetKind =
   | 'ecash'
   | 'lightning'
   | 'nostr'
+  | 'txLabels'
   | 'calendar'
   | 'agentSessions'
   | 'branta'
   | 'uncreatedLayers'
   | 'layerSetup'
+  | 'quickActions'
 
 export type SignerWidgetDescriptor = LayoutableWidget & {
   kind: SignerWidgetKind
@@ -62,9 +64,11 @@ export type ConverterWidgetKind =
   | 'btcPrice'
   | 'satsPerFiat'
   | 'oneHundredKSats'
+  | 'priceChart'
   | 'quickPresets'
   | 'energy'
   | 'blockTime'
+  | 'quickActions'
 
 export type ConverterWidgetDescriptor = LayoutableWidget & {
   kind: ConverterWidgetKind
@@ -80,6 +84,60 @@ export const SIGNER_LAYER_ROUTES: Record<SignerLayerKey, Href> = {
   nostr: '/signer/nostr'
 }
 
+export type SignerWalletAction = 'send' | 'receive'
+
+export function resolveSignerQuickActionRoute(
+  data: SignerDashboardData,
+  action: SignerWalletAction
+): Href {
+  if (data.bitcoin.active) {
+    if (data.bitcoin.accountCount === 1 && data.bitcoin.singleAccountId) {
+      return action === 'send'
+        ? {
+            params: { id: data.bitcoin.singleAccountId },
+            pathname: '/signer/bitcoin/account/[id]/signAndSend/selectUtxoList'
+          }
+        : {
+            params: { id: data.bitcoin.singleAccountId },
+            pathname: '/signer/bitcoin/account/[id]/receive'
+          }
+    }
+    return {
+      params: { action },
+      pathname: '/signer/bitcoin/accountList'
+    }
+  }
+  if (data.ark.active) {
+    if (data.ark.accountCount === 1 && data.ark.singleAccountId) {
+      return action === 'send'
+        ? {
+            params: { id: data.ark.singleAccountId },
+            pathname: '/signer/ark/account/[id]/send'
+          }
+        : {
+            params: { id: data.ark.singleAccountId },
+            pathname: '/signer/ark/account/[id]/receive'
+          }
+    }
+    return {
+      params: { action },
+      pathname: '/signer/ark'
+    }
+  }
+  if (data.lightning.active) {
+    return action === 'send'
+      ? '/signer/lightning/pay'
+      : '/signer/lightning/invoice'
+  }
+  if (data.ecash.active) {
+    return {
+      params: { action },
+      pathname: '/signer/ecash'
+    }
+  }
+  return SIGNER_LAYER_ROUTES.bitcoin
+}
+
 export type SplitAmount = {
   value: string
   unit: string
@@ -92,15 +150,43 @@ export const AMOUNT_SLOT = '\u0000'
 // The unit stays hidden while masked: BTC versus sats would reveal magnitude.
 export function splitSatsAmount(
   sats: number,
-  privacyMode = false
+  privacyMode = false,
+  currencyUnit: CurrencyUnit = 'sats'
 ): SplitAmount {
   if (privacyMode) {
     return { unit: '', value: PRIVACY_MASK }
+  }
+  if (currencyUnit === 'btc') {
+    const btc = sats / SATS_PER_BITCOIN
+    const decimals = Math.abs(sats) > 0 && Math.abs(btc) < 0.0001 ? 8 : 4
+    return { unit: 'BTC', value: btc.toFixed(decimals) }
   }
   if (Math.abs(sats) >= SATS_PER_BITCOIN) {
     return { unit: 'BTC', value: (sats / SATS_PER_BITCOIN).toFixed(4) }
   }
   return { unit: 'sats', value: Math.round(sats).toLocaleString('en-US') }
+}
+
+export function splitSatsPerFiat(
+  satsPerFiatUnit: number,
+  unit: string
+): SplitAmount {
+  if (satsPerFiatUnit <= 0 || !Number.isFinite(satsPerFiatUnit)) {
+    return { unit: '', value: EMPTY_VALUE }
+  }
+  if (satsPerFiatUnit < 10) {
+    return {
+      unit,
+      value: satsPerFiatUnit.toLocaleString('en-US', {
+        maximumFractionDigits: 2,
+        minimumFractionDigits: satsPerFiatUnit < 1 ? 2 : 1
+      })
+    }
+  }
+  return {
+    unit,
+    value: Math.round(satsPerFiatUnit).toLocaleString('en-US')
+  }
 }
 
 export function splitFiatAmount(
@@ -143,8 +229,12 @@ function joinAmount({ value, unit }: SplitAmount) {
   return unit ? `${value} ${unit}` : value
 }
 
-export function formatSatsCompact(sats: number, privacyMode = false): string {
-  return joinAmount(splitSatsAmount(sats, privacyMode))
+export function formatSatsCompact(
+  sats: number,
+  privacyMode = false,
+  currencyUnit: CurrencyUnit = 'sats'
+): string {
+  return joinAmount(splitSatsAmount(sats, privacyMode, currencyUnit))
 }
 
 export function formatFiatValue(
@@ -224,6 +314,15 @@ export function countActiveSignerLayers(data: SignerDashboardData): number {
   ].filter(Boolean).length
 }
 
+export function countSignerBalanceAccounts(data: SignerDashboardData): number {
+  return (
+    data.bitcoin.accountCount +
+    data.ark.accountCount +
+    data.ecash.accountCount +
+    (data.lightning.active ? 1 : 0)
+  )
+}
+
 export function countSignerActionableAlerts(data: SignerDashboardData): number {
   const arkExpiryAlert = data.ark.needsRefreshSats > 0 ? 1 : 0
   const nip46Alerts = data.nostr.nip46PendingCount
@@ -234,31 +333,26 @@ export function countSignerActionableAlerts(data: SignerDashboardData): number {
   return arkExpiryAlert + nip46Alerts + agentSignAlerts + calendarAlerts
 }
 
-const LAYER_SETUP_HEIGHT = 140
-
 // The onboarding card leads with Bitcoin, so the setup tiles cover the rest.
-// An odd tile out spans the full width instead of leaving a hole in the grid.
+// Odd trailing tiles automatically promote to full width in `planDashboardLayout`.
 export function buildSignerOnboardingWidgets(
   uncreatedLayers: SignerLayerKey[]
 ): SignerWidgetDescriptor[] {
   const setupLayers = uncreatedLayers.filter((layer) => layer !== 'bitcoin')
-  const hasOddTile = setupLayers.length % 2 === 1
 
   const setupWidgets = setupLayers.map(
-    (layer, index): SignerWidgetDescriptor => ({
-      estimatedHeight: LAYER_SETUP_HEIGHT,
+    (layer): SignerWidgetDescriptor => ({
       id: `signer-setup-${layer}`,
       kind: 'layerSetup',
       layer,
       route: SIGNER_LAYER_ROUTES[layer],
-      size: hasOddTile && index === setupLayers.length - 1 ? 'full' : 'half',
+      size: 'half',
       tone: 'default'
     })
   )
 
   return [
     {
-      estimatedHeight: 236,
       id: 'signer-onboarding',
       kind: 'onboarding',
       route: SIGNER_LAYER_ROUTES.bitcoin,
@@ -282,40 +376,11 @@ export function buildSignerDashboardWidgets(
 
   const widgets: SignerWidgetDescriptor[] = []
   const alertCount = countSignerActionableAlerts(data)
-  const useAsymmetricHero = activeLayersCount >= 2 || alertCount > 0
+  const totalAccounts = countSignerBalanceAccounts(data)
+  const showUnifiedBalance = totalAccounts >= 2
 
-  if (useAsymmetricHero) {
-    const hasPendingAgentSigs =
-      data.agentSessions.active &&
-      data.agentSessions.summary.pendingSignatures > 0
-    widgets.push(
-      {
-        estimatedHeight: 204,
-        id: 'signer-unified-balance',
-        kind: 'unifiedBalance',
-        route: SIGNER_LAYER_ROUTES.bitcoin,
-        size: 'hero',
-        tone: 'elevated'
-      },
-      {
-        estimatedHeight: 96,
-        id: 'signer-stat-layers',
-        kind: 'statLayers',
-        size: 'companion',
-        tone: 'default'
-      },
-      {
-        estimatedHeight: 96,
-        id: 'signer-stat-alerts',
-        kind: 'statAlerts',
-        ...(hasPendingAgentSigs ? { route: SIGNER_LAYER_ROUTES.nostr } : {}),
-        size: 'companion',
-        tone: alertCount > 0 ? 'warning' : 'default'
-      }
-    )
-  } else {
+  if (showUnifiedBalance) {
     widgets.push({
-      estimatedHeight: 180,
       id: 'signer-unified-balance',
       kind: 'unifiedBalance',
       route: SIGNER_LAYER_ROUTES.bitcoin,
@@ -324,91 +389,118 @@ export function buildSignerDashboardWidgets(
     })
   }
 
+  if (activeLayersCount >= 2 || alertCount > 0) {
+    const hasPendingAgentSigs =
+      data.agentSessions.active &&
+      data.agentSessions.summary.pendingSignatures > 0
+    widgets.push(
+      {
+        id: 'signer-stat-layers',
+        kind: 'statLayers',
+        size: 'half',
+        tone: 'default'
+      },
+      {
+        id: 'signer-stat-alerts',
+        kind: 'statAlerts',
+        ...(hasPendingAgentSigs ? { route: SIGNER_LAYER_ROUTES.nostr } : {}),
+        size: 'half',
+        tone: alertCount > 0 ? 'warning' : 'default'
+      }
+    )
+  }
+
   if (data.agentSessions.active) {
     const hasPendingSig = data.agentSessions.summary.pendingSignatures > 0
     widgets.push({
-      estimatedHeight: hasPendingSig ? 156 : 148,
       id: 'signer-agent-sessions',
       kind: 'agentSessions',
       route: SIGNER_LAYER_ROUTES.nostr,
-      size: hasPendingSig ? 'full' : 'tall',
+      size: 'full',
       tone: hasPendingSig ? 'warning' : 'accent'
     })
   }
 
   if (data.bitcoin.active) {
-    const bitcoinSize: DashboardWidgetSize =
-      activeLayersCount === 1 ? 'full' : 'tall'
     widgets.push({
-      estimatedHeight: bitcoinSize === 'full' ? 148 : 176,
       id: 'signer-bitcoin',
       kind: 'bitcoin',
       route: SIGNER_LAYER_ROUTES.bitcoin,
-      size: bitcoinSize,
-      tone: 'default'
+      size: 'half',
+      tone:
+        !showUnifiedBalance && activeLayersCount === 1 ? 'elevated' : 'default'
     })
   }
 
   if (data.ark.active) {
     const needsRefresh = data.ark.needsRefreshSats > 0
     widgets.push({
-      estimatedHeight: needsRefresh ? 168 : 132,
       id: 'signer-ark',
       kind: 'ark',
       route: SIGNER_LAYER_ROUTES.ark,
-      size: needsRefresh ? 'tall' : 'half',
-      tone: needsRefresh ? 'warning' : 'default'
+      size: 'half',
+      tone: needsRefresh
+        ? 'warning'
+        : !showUnifiedBalance && activeLayersCount === 1
+          ? 'elevated'
+          : 'default'
     })
   }
 
   if (data.ecash.active) {
     widgets.push({
-      estimatedHeight: 126,
       id: 'signer-ecash',
       kind: 'ecash',
       route: SIGNER_LAYER_ROUTES.ecash,
       size: 'half',
-      tone: 'default'
+      tone:
+        !showUnifiedBalance && activeLayersCount === 1 ? 'elevated' : 'default'
     })
   }
 
   if (data.lightning.active) {
     widgets.push({
-      estimatedHeight: 126,
       id: 'signer-lightning',
       kind: 'lightning',
       route: SIGNER_LAYER_ROUTES.lightning,
       size: 'half',
-      tone: 'default'
+      tone:
+        !showUnifiedBalance && activeLayersCount === 1 ? 'elevated' : 'default'
     })
   }
 
   if (data.nostr.active) {
     const hasNip46 = data.nostr.nip46PendingCount > 0
     widgets.push({
-      estimatedHeight: hasNip46 ? 160 : 126,
       id: 'signer-nostr',
       kind: 'nostr',
       route: SIGNER_LAYER_ROUTES.nostr,
-      size: hasNip46 ? 'tall' : 'half',
+      size: 'half',
       tone: hasNip46 ? 'warning' : 'default'
     })
   }
 
   if (data.branta.active) {
     widgets.push({
-      estimatedHeight: 100,
       id: 'signer-branta',
       kind: 'branta',
       route: '/settings/security',
-      size: 'compact',
+      size: 'half',
       tone: 'accent'
+    })
+  }
+
+  if (data.txLabels.length > 0) {
+    widgets.push({
+      id: 'signer-tx-labels',
+      kind: 'txLabels',
+      size: 'full',
+      tone: 'default'
     })
   }
 
   if (data.calendar.active && data.calendar.reminders.length > 0) {
     widgets.push({
-      estimatedHeight: 172,
       id: 'signer-calendar',
       kind: 'calendar',
       route: SIGNER_LAYER_ROUTES.nostr,
@@ -419,13 +511,19 @@ export function buildSignerDashboardWidgets(
 
   if (data.uncreatedLayers.length > 0) {
     widgets.push({
-      estimatedHeight: 92,
       id: 'signer-uncreated',
       kind: 'uncreatedLayers',
       size: 'full',
       tone: 'default'
     })
   }
+
+  widgets.push({
+    id: 'signer-quick-actions',
+    kind: 'quickActions',
+    size: 'full',
+    tone: 'default'
+  })
 
   return widgets
 }
@@ -455,7 +553,6 @@ export function resolveExplorerNetwork(
 }
 
 const NETWORK_TOGGLE_WIDGET: ExplorerWidgetDescriptor = {
-  estimatedHeight: 132,
   id: 'explorer-network',
   kind: 'networkToggle',
   size: 'full',
@@ -468,7 +565,6 @@ export function buildExplorerDashboardWidgets(
   if (!data.connected && data.blockHeight === null) {
     return [
       {
-        estimatedHeight: 152,
         id: 'explorer-node-offline',
         kind: 'nodeStatus',
         route: '/explorer/node',
@@ -477,7 +573,6 @@ export function buildExplorerDashboardWidgets(
       },
       NETWORK_TOGGLE_WIDGET,
       {
-        estimatedHeight: 112,
         id: 'explorer-quick-lookup',
         kind: 'quickLookup',
         route: '/explorer/transaction',
@@ -488,42 +583,38 @@ export function buildExplorerDashboardWidgets(
   }
 
   const highFees = (data.fees.fast ?? 0) >= 40
+  const mempoolCongested = (data.mempool.fillRatio ?? 0) >= 0.8
 
   return [
     {
-      estimatedHeight: 196,
       id: 'explorer-chaintip',
       kind: 'chaintip',
       route: '/explorer/chaintip',
-      size: 'hero',
+      size: 'full',
       tone: 'elevated'
     },
     {
-      estimatedHeight: 94,
       id: 'explorer-fee-fast',
       kind: 'feeFast',
       route: '/explorer/mempool',
-      size: 'companion',
+      size: 'half',
       tone: highFees ? 'warning' : 'accent'
     },
     {
-      estimatedHeight: 94,
       id: 'explorer-fee-economy',
       kind: 'feeEconomy',
       route: '/explorer/mempool',
-      size: 'companion',
+      size: 'half',
       tone: 'default'
     },
     {
-      estimatedHeight: 112,
       id: 'explorer-mempool',
       kind: 'mempool',
       route: '/explorer/mempool',
       size: 'full',
-      tone: data.mempool.fillRatio >= 0.8 ? 'warning' : 'default'
+      tone: mempoolCongested ? 'warning' : 'default'
     },
     {
-      estimatedHeight: 128,
       id: 'explorer-difficulty',
       kind: 'difficulty',
       route: '/explorer/difficulty',
@@ -531,7 +622,6 @@ export function buildExplorerDashboardWidgets(
       tone: 'default'
     },
     {
-      estimatedHeight: 128,
       id: 'explorer-halving',
       kind: 'halving',
       route: '/explorer/halving',
@@ -539,22 +629,20 @@ export function buildExplorerDashboardWidgets(
       tone: 'default'
     },
     {
-      estimatedHeight: 112,
       id: 'explorer-node-status',
       kind: 'nodeStatus',
       route: '/explorer/node',
-      size: 'half',
+      size: 'full',
       tone: data.connected ? 'default' : 'warning'
     },
+    NETWORK_TOGGLE_WIDGET,
     {
-      estimatedHeight: 112,
       id: 'explorer-quick-lookup',
       kind: 'quickLookup',
       route: '/explorer/block',
-      size: 'half',
+      size: 'full',
       tone: 'default'
-    },
-    NETWORK_TOGGLE_WIDGET
+    }
   ]
 }
 
@@ -566,7 +654,6 @@ export function buildConverterDashboardWidgets(
   if (!hasPrice) {
     return [
       {
-        estimatedHeight: 156,
         id: 'converter-btc-price',
         kind: 'btcPrice',
         route: '/converter/currency',
@@ -574,7 +661,13 @@ export function buildConverterDashboardWidgets(
         tone: 'elevated'
       },
       {
-        estimatedHeight: 132,
+        id: 'converter-price-chart',
+        kind: 'priceChart',
+        route: '/settings/fiat',
+        size: 'full',
+        tone: 'default'
+      },
+      {
         id: 'converter-energy',
         kind: 'energy',
         route: '/converter/energy',
@@ -582,11 +675,16 @@ export function buildConverterDashboardWidgets(
         tone: data.energy.configured ? 'accent' : 'default'
       },
       {
-        estimatedHeight: 132,
         id: 'converter-block-time',
         kind: 'blockTime',
         route: '/converter/time',
         size: 'half',
+        tone: 'default'
+      },
+      {
+        id: 'converter-quick-actions',
+        kind: 'quickActions',
+        size: 'full',
         tone: 'default'
       }
     ]
@@ -594,31 +692,34 @@ export function buildConverterDashboardWidgets(
 
   return [
     {
-      estimatedHeight: 196,
       id: 'converter-btc-price',
       kind: 'btcPrice',
       route: '/converter/currency',
-      size: 'hero',
+      size: 'full',
       tone: 'elevated'
     },
     {
-      estimatedHeight: 94,
       id: 'converter-sats-per-fiat',
       kind: 'satsPerFiat',
       route: '/converter/currency',
-      size: 'companion',
+      size: 'half',
       tone: 'accent'
     },
     {
-      estimatedHeight: 94,
       id: 'converter-100k-sats',
       kind: 'oneHundredKSats',
       route: '/converter/currency',
-      size: 'companion',
+      size: 'half',
       tone: 'default'
     },
     {
-      estimatedHeight: 116,
+      id: 'converter-price-chart',
+      kind: 'priceChart',
+      route: '/converter/currency',
+      size: 'full',
+      tone: 'default'
+    },
+    {
       id: 'converter-quick-presets',
       kind: 'quickPresets',
       route: '/converter/currency',
@@ -626,7 +727,6 @@ export function buildConverterDashboardWidgets(
       tone: 'default'
     },
     {
-      estimatedHeight: data.energy.configured ? 148 : 120,
       id: 'converter-energy',
       kind: 'energy',
       route: '/converter/energy',
@@ -634,11 +734,16 @@ export function buildConverterDashboardWidgets(
       tone: data.energy.configured ? 'accent' : 'default'
     },
     {
-      estimatedHeight: 120,
       id: 'converter-block-time',
       kind: 'blockTime',
       route: '/converter/time',
       size: 'half',
+      tone: 'default'
+    },
+    {
+      id: 'converter-quick-actions',
+      kind: 'quickActions',
+      size: 'full',
       tone: 'default'
     }
   ]

@@ -210,12 +210,13 @@ function baBack(fn) {
 // SSBubbleChart with dimUnselected: highlighted coins white, others dimmed. Tap opens the UTXO.
 function baBubbles(selectedIds) {
   const bubbles = packCoins(coins, 340, 300)
+  const mask = (v) => (typeof privacyMode !== 'undefined' && privacyMode) ? ss.PRIVACY_MASK : v
   return `<div class="ba-map-wrap"><div class="ba-map">${bubbles
     .map((b) => {
       const on = selectedIds.includes(b.item.id)
       return `<button type="button" class="bubble${on ? ' is-selected' : ' ba-dim'}" data-ba-utxo="${b.item.id}" style="width:${b.d}px;height:${b.d}px;min-width:${b.d}px;min-height:${b.d}px;left:${b.x}px;top:${b.y}px"><strong style="font-size:${Math.max(7, Math.min(12, b.d * 0.16))}px">${
-        b.d < 48 ? '' : b.item.value.toLocaleString('en-US')
-      }</strong>${b.d >= 72 ? '<span>' + ss.esc(b.item.label) + '</span>' : ''}</button>`
+        b.d < 48 ? '' : mask(b.item.value.toLocaleString('en-US'))
+      }</strong>${b.d >= 72 ? '<span>' + ss.esc(mask(b.item.label)) + '</span>' : ''}</button>`
     })
     .join('')}</div><div class="ba-map-fade"></div></div>`
 }
@@ -464,10 +465,10 @@ registerScreen('account-address', {
         ss.detailsList({
           columns: 2,
           items: [
-            [t('address.details.balance.confirmed'), row.balance.toLocaleString('en-US')],
-            [t('bitcoin.confirmations.unconfirmed'), row.mempool.toLocaleString('en-US')],
-            [t('address.details.history.tx'), row.txs],
-            [t('address.details.history.utxo'), row.utxos]
+            [t('address.details.balance.confirmed'), kitMask(row.balance.toLocaleString('en-US'))],
+            [t('bitcoin.confirmations.unconfirmed'), kitMask(row.mempool.toLocaleString('en-US'))],
+            [t('address.details.history.tx'), kitMask(row.txs)],
+            [t('address.details.history.utxo'), kitMask(row.utxos)]
           ]
         })),
       ss.separator(),
@@ -783,7 +784,7 @@ registerScreen('account-utxo', {
             items: [
               [t('common.date'), shortDate(coin.timestamp)],
               [t('bitcoin.block'), (283270 - coins.indexOf(coin) * 412).toLocaleString('en-US')],
-              [t('common.value'), coin.value.toLocaleString('en-US') + ' ' + t('bitcoin.sats')],
+              [t('common.value'), kitMask(coin.value.toLocaleString('en-US')) + ' ' + t('bitcoin.sats')],
               [t('common.valueFiat'), usd(coin.value) + ' USD'],
               [t('utxo.outputIndex'), vout]
             ]

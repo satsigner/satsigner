@@ -39,6 +39,14 @@ export function toRestoredNip46Session(session: Nip46Session): Nip46Session {
   return isLive ? { ...session, connectionStatus: 'disconnected' } : session
 }
 
+function isSafeWssRelay(url: string): boolean {
+  try {
+    return new URL(url.trim()).protocol === 'wss:'
+  } catch {
+    return false
+  }
+}
+
 export function parseNostrConnectUri(uri: string): Nip46ParsedUri | null {
   const trimmed = uri.trim()
   if (!isNostrConnectUri(trimmed)) {
@@ -63,7 +71,10 @@ export function parseNostrConnectUri(uri: string): Nip46ParsedUri | null {
 
     const params = new URLSearchParams(queryString)
 
-    const relays = params.getAll('relay').filter(Boolean)
+    const relays = params
+      .getAll('relay')
+      .map((relay) => relay.trim())
+      .filter(isSafeWssRelay)
     if (relays.length === 0) {
       return null
     }

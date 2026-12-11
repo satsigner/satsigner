@@ -230,12 +230,35 @@ function assertBackupData(value: unknown): asserts value is BackupData {
   if (!Array.isArray(value.accounts)) {
     throw new TypeError('Backup missing accounts array')
   }
+  const seenAccountIds = new Set<string>()
   for (const acc of value.accounts) {
     if (!isRecord(acc) || !Array.isArray(acc.keys)) {
       throw new Error('Backup account missing keys array')
     }
-    if (!acc.keys.every(hasSeedData)) {
-      throw new Error('Backup key missing seed data')
+    if (typeof acc.id !== 'string' || acc.id.length === 0) {
+      throw new Error('Backup account missing valid id')
+    }
+    if (seenAccountIds.has(acc.id)) {
+      throw new Error('Backup contains duplicate account id')
+    }
+    seenAccountIds.add(acc.id)
+    const seenKeyIndexes = new Set<number>()
+    for (const key of acc.keys) {
+      if (!hasSeedData(key)) {
+        throw new Error('Backup key missing seed data')
+      }
+      if (
+        !isRecord(key) ||
+        typeof key.index !== 'number' ||
+        !Number.isInteger(key.index) ||
+        key.index < 0
+      ) {
+        throw new Error('Backup key missing valid index')
+      }
+      if (seenKeyIndexes.has(key.index)) {
+        throw new Error('Backup account contains duplicate key index')
+      }
+      seenKeyIndexes.add(key.index)
     }
   }
   const lightningConfig = isRecord(value.lightning)
@@ -250,6 +273,98 @@ function assertBackupData(value: unknown): asserts value is BackupData {
   if (value.serverSettings && !isBlockchainBackup(value.serverSettings)) {
     throw new Error('Backup server settings are invalid')
   }
+  if (
+    value.nostrIdentities !== undefined &&
+    !isNostrIdentitiesBackup(value.nostrIdentities)
+  ) {
+    throw new Error('Backup nostr identities are invalid')
+  }
+  if (value.ecash !== undefined && !isEcashBackup(value.ecash)) {
+    throw new Error('Backup ecash data is invalid')
+  }
+  if (value.ark !== undefined && !isArkBackup(value.ark)) {
+    throw new Error('Backup ark data is invalid')
+  }
+}
+
+function isNostrIdentitiesBackup(value: unknown): boolean {
+  if (!isRecord(value)) {
+    return false
+  }
+  if (!Array.isArray(value.identities)) {
+    return false
+  }
+  for (const identity of value.identities) {
+    if (
+      !isRecord(identity) ||
+      typeof identity.npub !== 'string' ||
+      identity.npub.length === 0
+    ) {
+      return false
+    }
+  }
+  if (
+    value.activeIdentityNpub !== null &&
+    value.activeIdentityNpub !== undefined &&
+    typeof value.activeIdentityNpub !== 'string'
+  ) {
+    return false
+  }
+  if (
+    !Array.isArray(value.relays) ||
+    !value.relays.every((relay) => typeof relay === 'string')
+  ) {
+    return false
+  }
+  return true
+}
+
+function isEcashBackup(value: unknown): boolean {
+  if (!isRecord(value)) {
+    return false
+  }
+  if (value.accounts !== undefined && !Array.isArray(value.accounts)) {
+    return false
+  }
+  if (value.mnemonics !== undefined) {
+    if (!isRecord(value.mnemonics)) {
+      return false
+    }
+    for (const mnemonic of Object.values(value.mnemonics)) {
+      if (
+        mnemonic !== undefined &&
+        mnemonic !== null &&
+        typeof mnemonic !== 'string'
+      ) {
+        return false
+      }
+    }
+  }
+  return true
+}
+
+function isArkBackup(value: unknown): boolean {
+  if (!isRecord(value)) {
+    return false
+  }
+  if (value.accounts !== undefined) {
+    if (!Array.isArray(value.accounts)) {
+      return false
+    }
+    for (const account of value.accounts) {
+      if (
+        !isRecord(account) ||
+        typeof account.id !== 'string' ||
+        account.id.length === 0
+      ) {
+        return false
+      }
+    }
+  }
+  if (value.mnemonics !== undefined && !isRecord(value.mnemonics)) {
+    return false
+  }
+  return true
 }
 
 function hasSeedData(key: unknown): boolean {
@@ -426,7 +541,10 @@ async function prepareRestore(
   }
   const ecashMnemonics: PreparedMnemonic[] = data.ecash?.mnemonics
     ? Object.entries(data.ecash.mnemonics)
-        .filter((entry): entry is [string, string] => Boolean(entry[1]))
+        .filter(
+          (entry): entry is [string, string] =>
+            typeof entry[1] === 'string' && entry[1].length > 0
+        )
         .map(([accountId, mnemonic]) => ({ accountId, mnemonic }))
     : []
   const arkMnemonics = prepareArkMnemonics(data.ark?.mnemonics)
@@ -466,11 +584,29 @@ function rollbackStores(snap: StoreSnapshot): void {
 }
 
 function arkAccountIdsFromBackup(data: BackupData): string[] {
-  return data.ark?.accounts?.map((account) => account.id) ?? []
+  if (!Array.isArray(data.ark?.accounts)) {
+    return []
+  }
+  const ids: string[] = []
+  for (const account of data.ark.accounts) {
+    if (isRecord(account) && typeof account.id === 'string') {
+      ids.push(account.id)
+    }
+  }
+  return ids
 }
 
 function nostrIdentityNpubsFromBackup(data: BackupData): string[] {
-  return data.nostrIdentities?.identities.map((identity) => identity.npub) ?? []
+  if (!Array.isArray(data.nostrIdentities?.identities)) {
+    return []
+  }
+  const npubs: string[] = []
+  for (const identity of data.nostrIdentities.identities) {
+    if (isRecord(identity) && typeof identity.npub === 'string') {
+      npubs.push(identity.npub)
+    }
+  }
+  return npubs
 }
 
 async function replaceAccounts(
@@ -494,6 +630,7 @@ async function replaceAccounts(
 }
 
 async function applyStoreRestore(data: BackupData): Promise<void> {
+  useTransactionBuilderStore.getState()?.clearAllData?.()
   useNostrStore.getState().clearAllNostrState()
   useEcashStore.getState().clearAllData()
   if (data.nostr) {
@@ -621,40 +758,48 @@ async function snapshotBeforeRestore(
   }
 }
 
-function getActiveServer({
-  configs,
-  selectedNetwork
-}: StoreSnapshot['blockchain']) {
-  return configs[selectedNetwork].server
-}
-
-/**
- * Wallets must not sync with a public server the backup switched to before
- * the user has seen what it can learn about them.
- */
-function holdSyncOnRestoredPublicServer(before: StoreSnapshot['blockchain']) {
-  const restoredPublicServer = getRestoredPublicServer(
-    getActiveServer(before),
-    getActiveServer(useBlockchainStore.getState())
-  )
-  if (restoredPublicServer) {
-    useAuthStore
-      .getState()
-      .setRestoredPublicServerName(restoredPublicServer.name)
+function holdSyncOnRestoredPublicServer(
+  before: StoreSnapshot['blockchain'],
+  restoredAccounts: Account[]
+) {
+  const after = useBlockchainStore.getState()
+  const activeBefore = before.configs[before.selectedNetwork]?.server
+  const activeAfter = after.configs[after.selectedNetwork]?.server
+  if (activeBefore && activeAfter) {
+    const activeRestoredPublic = getRestoredPublicServer(
+      activeBefore,
+      activeAfter
+    )
+    if (activeRestoredPublic) {
+      useAuthStore
+        .getState()
+        .setRestoredPublicServerName(activeRestoredPublic.name)
+      return
+    }
+  }
+  const networksToCheck = new Set<Account['network']>([
+    after.selectedNetwork,
+    ...restoredAccounts.map((account) => account.network)
+  ])
+  for (const network of networksToCheck) {
+    const beforeServer = before.configs[network]?.server
+    const afterServer = after.configs[network]?.server
+    if (!beforeServer || !afterServer) {
+      continue
+    }
+    const restoredPublicServer = getRestoredPublicServer(
+      beforeServer,
+      afterServer
+    )
+    if (restoredPublicServer) {
+      useAuthStore
+        .getState()
+        .setRestoredPublicServerName(restoredPublicServer.name)
+      return
+    }
   }
 }
 
-/**
- * Overwrites app data with the decrypted backup. Call after PIN unlock when
- * pendingRecoverData is set. Uses stored PIN from secure storage.
- *
- * Order: validate → encrypt secrets in memory → snapshot the stores and the
- * persisted accounts and secrets → replace accounts → apply stores → write
- * keychain → release Ark wallets → restore Ark labels. A failure there rolls
- * back both the stores and what is on disk (SQLite accounts, key and nostr
- * secrets, mnemonics). Deleting leftover secrets and Ark datadirs, which
- * cannot be undone, runs only once everything else succeeded.
- */
 export async function performRecoverOverwrite(
   decrypted: string
 ): Promise<RecoverResult> {
@@ -662,6 +807,9 @@ export async function performRecoverOverwrite(
   try {
     pin = await getPin()
   } catch {
+    return { error: 'PIN unavailable', success: false }
+  }
+  if (!pin) {
     return { error: 'PIN unavailable', success: false }
   }
 
@@ -682,19 +830,17 @@ export async function performRecoverOverwrite(
     .getState()
     .accounts.map((a) => a.id)
   const existingArkAccounts = useArkStore.getState().accounts
+  const existingArkAccountIds = existingArkAccounts.map((account) => account.id)
   const restoredArkAccountIds = arkAccountIdsFromBackup(data)
   const restoredArkIds = new Set(restoredArkAccountIds)
-  const leftoverArkAccountIds = existingArkAccounts
-    .map((account) => account.id)
-    .filter((id) => !restoredArkIds.has(id))
-  const arkAccountsToRelease = existingArkAccounts.filter(
-    (account) =>
-      leftoverArkAccountIds.includes(account.id) ||
-      restoredArkIds.has(account.id)
+  const leftoverArkAccountIds = existingArkAccountIds.filter(
+    (id) => !restoredArkIds.has(id)
   )
   const snapshot = snapshotStores()
+  const previousRestoredPublicServerName =
+    useAuthStore.getState().restoredPublicServerName
   const persisted = await snapshotBeforeRestore(
-    existingArkAccounts.map((account) => account.id),
+    existingArkAccountIds,
     existingEcashAccountIds
   )
   if ('error' in persisted) {
@@ -710,8 +856,9 @@ export async function performRecoverOverwrite(
   try {
     await replaceAccounts(prepared.accounts, prepared.lockedAccountData)
     await applyStoreRestore(data)
+    holdSyncOnRestoredPublicServer(snapshot.blockchain, prepared.accounts)
     await writeKeychain(prepared)
-    releaseArkWalletsForRestore(arkAccountsToRelease)
+    releaseArkWalletsForRestore(existingArkAccounts)
     restoreArkLabelsFromBackup(
       data.ark?.labels,
       leftoverArkAccountIds,
@@ -723,11 +870,18 @@ export async function performRecoverOverwrite(
       {
         arkAccountIds: prepared.arkMnemonics.map((m) => m.accountId),
         ecashAccountIds: prepared.ecashMnemonics.map((m) => m.accountId),
-        nostrIdentityNpubs: nostrIdentityNpubsFromBackup(data)
+        nostrIdentityNpubs: nostrIdentityNpubsFromBackup(data),
+        restoredAccounts: prepared.accounts.map((account) => ({
+          id: account.id,
+          keyIndexes: account.keys.map((key) => key.index)
+        }))
       },
       RESTORE_ROLLBACK_ATTEMPTS
     )
     rollbackStores(snapshot)
+    useAuthStore
+      .getState()
+      .setRestoredPublicServerName(previousRestoredPublicServerName)
     // The snapshot predates the cancel above, so it can hold the 'syncing' or
     // 'queued' status of a sync that no longer runs.
     settleCancelledSyncStatuses()
@@ -746,6 +900,5 @@ export async function performRecoverOverwrite(
     existingEcashAccountIds,
     leftoverArkAccountIds
   )
-  holdSyncOnRestoredPublicServer(snapshot.blockchain)
   return { success: true }
 }

@@ -35,6 +35,7 @@ import SSNFCModal from '@/components/SSNFCModal'
 import SSPaste from '@/components/SSPaste'
 import SSStyledSatText from '@/components/SSStyledSatText'
 import SSText from '@/components/SSText'
+import SSTransactionTypeIcon from '@/components/SSTransactionTypeIcon'
 import {
   LIGHTNING_BUBBLE_CHART_BLEED_MARGIN_FRAC,
   LIGHTNING_BUBBLE_CHART_LAYOUT_MAX_SIZE_PX,
@@ -507,6 +508,7 @@ export default function NodeDetailPage() {
     const isNonNormal = statusBadge !== null
 
     const { transactionType } = getTxDisplayInfo(tx, isReceive)
+    const isLightningTx = tx.type !== 'onchain'
     const feeSatString = getTxLightningSendFeeSatString(tx, privacyMode)
     const hasDescription = Boolean(tx.description?.trim())
 
@@ -533,13 +535,19 @@ export default function NodeDetailPage() {
           <SSHStack
             gap="xs"
             style={{
-              alignItems: 'baseline',
+              alignItems: 'center',
               flex: 1,
               flexShrink: 1,
               flexWrap: 'wrap',
               minWidth: 0
             }}
           >
+            <SSTransactionTypeIcon
+              type={transactionType}
+              textSize="md"
+              lightning={isLightningTx}
+              neutral={isNonNormal}
+            />
             {privacyMode ? (
               <SSText color="white" size="md" weight="light">
                 {PRIVACY_MASK}

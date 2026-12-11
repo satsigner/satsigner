@@ -18,12 +18,16 @@ const RPC_CREDENTIALS_SECRET_PREFIX = 'rpc_credentials_secret'
 const RPC_CREDENTIALS_IV_PREFIX = 'rpc_credentials_iv'
 const PAIR_SUFFIX = 'pair'
 
+const SECURE_STORE_OPTIONS: SecureStore.SecureStoreOptions = {
+  keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY
+}
+
 /**
  * Store an item in the SharedPreferences (android) or Keychain (iOS)
  */
 async function setItem(key: string, value: string): Promise<void> {
   const vKey = `${VERSION}_${key}`
-  await SecureStore.setItemAsync(vKey, value)
+  await SecureStore.setItemAsync(vKey, value, SECURE_STORE_OPTIONS)
 }
 
 /**
@@ -68,6 +72,9 @@ async function storeEncryptedPair(
   ivKey: string,
   value: EncryptedKeySecret
 ): Promise<void> {
+  if (!value.iv || !value.secret) {
+    throw new Error('Encrypted secret pair requires non-empty iv and secret')
+  }
   await setItem(
     `${secretKey}.${PAIR_SUFFIX}`,
     JSON.stringify({ iv: value.iv, secret: value.secret })
@@ -81,9 +88,8 @@ async function getEncryptedPair(
   ivKey: string
 ): Promise<EncryptedKeySecret | null> {
   const raw = await getItem(`${secretKey}.${PAIR_SUFFIX}`)
-  const pair = raw ? parseEncryptedPair(raw) : null
-  if (pair) {
-    return pair
+  if (raw !== null) {
+    return parseEncryptedPair(raw)
   }
   const secret = await getItem(secretKey)
   const iv = await getItem(ivKey)
@@ -141,8 +147,14 @@ async function deleteKeySecret(accountId: string, keyIndex: number) {
 }
 
 async function deleteAllKeySecrets(accountId: string, keyCount: number) {
-  for (let i = 0; i < keyCount; i += 1) {
-    await deleteKeySecret(accountId, i)
+  const results = await Promise.allSettled(
+    Array.from({ length: Math.max(0, keyCount) }, (_, index) =>
+      deleteKeySecret(accountId, index)
+    )
+  )
+  const rejected = results.find((result) => result.status === 'rejected')
+  if (rejected?.status === 'rejected') {
+    throw rejected.reason
   }
 }
 

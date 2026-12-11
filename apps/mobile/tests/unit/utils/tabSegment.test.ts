@@ -1,6 +1,7 @@
 import { t } from '@/locales'
 import {
   getTabSegmentLabel,
+  isTabRootRoute,
   isTabSegment,
   toTabSegment
 } from '@/utils/tabSegment'
@@ -48,5 +49,34 @@ describe('getTabSegmentLabel', () => {
     expect(getTabSegmentLabel('(converter)')).toBe(
       t('navigation.label.converter')
     )
+  })
+})
+
+describe('isTabRootRoute', () => {
+  it('returns true for tab index routes', () => {
+    expect(isTabRootRoute(['(authenticated)', '(tabs)', '(signer)'])).toBe(true)
+    expect(
+      isTabRootRoute(['(authenticated)', '(tabs)', '(explorer)', 'index'])
+    ).toBe(true)
+    expect(isTabRootRoute(['(authenticated)', '(tabs)', '(converter)'])).toBe(
+      true
+    )
+  })
+
+  it('returns false for nested screens inside a tab stack', () => {
+    expect(
+      isTabRootRoute([
+        '(authenticated)',
+        '(tabs)',
+        '(signer)',
+        'signer',
+        'bitcoin',
+        'accountList'
+      ])
+    ).toBe(false)
+    expect(
+      isTabRootRoute(['(authenticated)', '(tabs)', '(signer)', 'settings'])
+    ).toBe(false)
+    expect(isTabRootRoute(['(authenticated)', 'settings'])).toBe(false)
   })
 })

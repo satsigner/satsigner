@@ -1,0 +1,266 @@
+import { createElement } from 'react'
+import { Platform } from 'react-native'
+import { act, create } from 'react-test-renderer'
+import type { ReactTestRenderer } from 'react-test-renderer'
+
+import { useNFCEmitter } from '@/hooks/useNFCEmitter'
+import { useNFCReader } from '@/hooks/useNFCReader'
+import type { NativeHceEvent } from '@/utils/nfcHce'
+import { encodeTransferEnvelope } from '@/utils/nfcProtocol'
+
+const hceState: {
+  canUse: boolean
+  listener: ((event: NativeHceEvent) => void) | null
+  payloadBase64: string | null
+  ndefBase64: string | null
+} = {
+  canUse: true,
+  listener: null,
+  ndefBase64: null,
+  payloadBase64: null
+}
+
+const mockStartHceEmulation = jest.fn(
+  (payloadBase64: string, ndefBase64: string | null) => {
+    hceState.payloadBase64 = payloadBase64
+    hceState.ndefBase64 = ndefBase64
+    return Promise.resolve(true)
+  }
+)
+const mockStopHceEmulation = jest.fn(() => Promise.resolve(true))
+
+jest.mock<typeof import('@/utils/nfcHce')>('@/utils/nfcHce', () => ({
+  addHceEventListener: (listener: (event: NativeHceEvent) => void) => {
+    hceState.listener = listener
+    return {
+      remove: () => {
+        if (hceState.listener === listener) {
+          hceState.listener = null
+        }
+      }
+    }
+  },
+  canUseAndroidHce: () => hceState.canUse,
+  getNfcDeviceCapabilities: jest.fn(),
+  openDeviceNfcSettings: jest.fn(),
+  startHceEmulation: (
+    payloadBase64: string,
+    ndefBase64: string | null,
+    _hash: number
+  ) => mockStartHceEmulation(payloadBase64, ndefBase64),
+  stopHceEmulation: () => mockStopHceEmulation()
+}))
+
+const mockAdapterStatus = { isEnabled: true, isSupported: true }
+jest.mock<typeof import('@/utils/nfcAdapterStatus')>(
+  '@/utils/nfcAdapterStatus',
+  () => ({ getNfcAdapterStatus: () => Promise.resolve(mockAdapterStatus) })
+)
+
+const mockTransceive = jest.fn()
+const mockRequestTechnology = jest.fn()
+const mockGetTag = jest.fn()
+const mockCancelTechnologyRequest = jest.fn()
+const mockGetMaxTransceiveLength = jest.fn()
+
+jest.mock<typeof import('react-native-nfc-manager')>(
+  'react-native-nfc-manager',
+  () => {
+    class UserCancelError extends Error {
+      name = 'UserCancelError'
+    }
+    return {
+      Ndef: {
+        RTD_TEXT: 'T',
+        RTD_URI: 'U',
+        TNF_WELL_KNOWN: 0x01,
+        encodeMessage: () => [0xd1, 0x01, 0x05, 0x54, 0x02, 0x65, 0x6e, 0x61],
+        text: { decodePayload: () => 'fallback-ndef-text' },
+        textRecord: () => ({}),
+        uri: { decodePayload: () => 'bitcoin:bc1quri' }
+      },
+      NfcAdapter: {
+        FLAG_READER_NFC_A: 0x1,
+        FLAG_READER_NFC_B: 0x2,
+        FLAG_READER_NO_PLATFORM_SOUNDS: 0x1_00
+      },
+      NfcError: { UserCancel: UserCancelError },
+      NfcTech: { IsoDep: 'IsoDep', Ndef: 'Ndef' },
+      __esModule: true,
+      default: {
+        cancelTechnologyRequest: () => mockCancelTechnologyRequest(),
+        getMaxTransceiveLength: () => mockGetMaxTransceiveLength(),
+        getTag: () => mockGetTag(),
+        isoDepHandler: {
+          transceive: (bytes: number[]) => mockTransceive(bytes)
+        },
+        requestTechnology: (...args: unknown[]) =>
+          mockRequestTechnology(...args),
+        setTimeout: jest.fn(() => Promise.resolve())
+      }
+    }
+  }
+)
+
+const mountedRenderers: ReactTestRenderer[] = []
+
+async function renderHooks() {
+  const refs: {
+    emitter: ReturnType<typeof useNFCEmitter> | null
+    reader: ReturnType<typeof useNFCReader> | null
+  } = { emitter: null, reader: null }
+
+  function Harness() {
+    refs.emitter = useNFCEmitter()
+    refs.reader = useNFCReader()
+    return null
+  }
+  await act(async () => {
+    mountedRenderers.push(create(createElement(Harness)))
+  })
+  return refs
+}
+
+describe('android HCE <-> IsoDep P2P NFC transfer', () => {
+  const originalOs = Platform.OS
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    Object.defineProperty(Platform, 'OS', {
+      configurable: true,
+      value: 'android'
+    })
+    hceState.canUse = true
+    hceState.listener = null
+    hceState.payloadBase64 = null
+    hceState.ndefBase64 = null
+    mockCancelTechnologyRequest.mockResolvedValue(undefined)
+    mockGetMaxTransceiveLength.mockResolvedValue(261)
+  })
+
+  afterEach(() => {
+    act(() => {
+      for (const renderer of mountedRenderers.splice(0)) {
+        renderer.unmount()
+      }
+    })
+    Object.defineProperty(Platform, 'OS', {
+      configurable: true,
+      value: originalOs
+    })
+  })
+
+  it('emits via Android HCE and resolves with stats on transfer_complete', async () => {
+    const refs = await renderHooks()
+    const payload = 'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh'
+
+    const emitPromise = refs.emitter?.emitNFCTag(payload, { kind: 'address' })
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    expect(mockStartHceEmulation).toHaveBeenCalledTimes(1)
+    expect(hceState.payloadBase64).not.toBeNull()
+    expect(hceState.ndefBase64).not.toBeNull()
+
+    await act(async () => {
+      hceState.listener?.({
+        protocol: 'satsigner',
+        totalBytes: 86,
+        type: 'reader_selected'
+      })
+      hceState.listener?.({
+        bytesTransferred: 86,
+        chunkIndex: 1,
+        chunkSize: 86,
+        protocol: 'satsigner',
+        totalBytes: 86,
+        type: 'chunk_sent'
+      })
+      hceState.listener?.({
+        bytesTransferred: 86,
+        protocol: 'satsigner',
+        totalBytes: 86,
+        type: 'transfer_complete'
+      })
+    })
+
+    const stats = await emitPromise
+    expect(stats?.protocol).toBe('satsigner-hce')
+    expect(stats?.integrityVerified).toBe(true)
+    expect(stats?.rawByteLength).toBe(payload.length)
+    expect(mockStopHceEmulation).toHaveBeenCalledWith()
+  })
+
+  it('reads a multi-chunk Satsigner IsoDep payload and verifies SHA-256', async () => {
+    const refs = await renderHooks()
+    const largeText = 'bitcoin:bc1qtest?label='.repeat(80)
+    const encoded = encodeTransferEnvelope(largeText, 'address', {
+      compress: false
+    })
+    const wire = encoded.envelopeBytes
+
+    mockRequestTechnology.mockResolvedValue('IsoDep')
+    mockTransceive.mockImplementation((apdu: number[]) => {
+      const [, ins] = apdu
+      if (ins === 0xa4) {
+        const len = wire.length
+        return Promise.resolve([
+          0x01,
+          0x00,
+          (len >>> 24) & 0xff,
+          (len >>> 16) & 0xff,
+          (len >>> 8) & 0xff,
+          len & 0xff,
+          0x00,
+          0xf0,
+          0x01,
+          0x02,
+          0x03,
+          0x04,
+          0x90,
+          0x00
+        ])
+      }
+      if (ins === 0xb1) {
+        const offset =
+          apdu[5] * 0x01_00_00_00 + ((apdu[6] << 16) | (apdu[7] << 8) | apdu[8])
+        const reqLen = (apdu[9] << 8) | apdu[10]
+        const slice = wire.subarray(
+          offset,
+          Math.min(offset + reqLen, wire.length)
+        )
+        return Promise.resolve([...slice, 0x90, 0x00])
+      }
+      if (ins === 0xb2) {
+        return Promise.resolve([0x90, 0x00])
+      }
+      return Promise.resolve([0x6a, 0x82])
+    })
+
+    const result = await act(async () => refs.reader?.readNFCTag())
+    expect(result?.text).toBe(largeText)
+    expect(result?.stats?.protocol).toBe('satsigner-hce')
+    expect(result?.stats?.integrityVerified).toBe(true)
+    expect(result?.stats?.chunkCount).toBeGreaterThan(1)
+  })
+
+  it('falls back to NDEF URI decoding when peer does not select Satsigner AID', async () => {
+    const refs = await renderHooks()
+    mockRequestTechnology.mockResolvedValue('IsoDep')
+    mockTransceive.mockResolvedValue([0x6a, 0x82])
+    mockGetTag.mockResolvedValue({
+      ndefMessage: [
+        {
+          payload: [0x00, 0x62],
+          tnf: 0x01,
+          type: 'U'
+        }
+      ]
+    })
+
+    const result = await act(async () => refs.reader?.readNFCTag())
+    expect(result?.text).toBe('bitcoin:bc1quri')
+    expect(result?.stats?.protocol).toBe('ndef-tag')
+  })
+})

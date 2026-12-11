@@ -31,9 +31,11 @@ import SSText from '@/components/SSText'
 import SSTransactionChart from '@/components/SSTransactionChart'
 import SSTransactionDecoded from '@/components/SSTransactionDecoded'
 import SSTransactionIdFormatted from '@/components/SSTransactionIdFormatted'
+import SSTransactionSendAddresses from '@/components/SSTransactionSendAddresses'
 import { PAYJOIN_DEFAULT_PJOS } from '@/constants/payjoin'
 import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import { useArkBoardFundingIntent } from '@/hooks/useArkBoardFundingIntent'
+import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import useGetAccountWallet from '@/hooks/useGetAccountWallet'
 import { useNostrShareTransaction } from '@/hooks/useNostrShareTransaction'
 import { useNow } from '@/hooks/useNow'
@@ -291,7 +293,13 @@ export default function SignTransaction() {
   const account = useAccountsStore(
     useShallow((state) => state.accounts.find((account) => account.id === id))
   )
+  const { currencyUnit, privacyMode, useZeroPadding } = useDisplayPreferences()
   const ownAddresses = new Set(account?.addresses?.map((a) => a.address))
+  const internalAddresses = new Set(
+    account?.addresses
+      ?.filter((a) => a.keychain === 'internal')
+      .map((a) => a.address)
+  )
   const txLabelsById = useMemo(
     () => buildTxLabelsById(account?.transactions),
     [account?.transactions]
@@ -1078,6 +1086,16 @@ export default function SignTransaction() {
                   </View>
                 ) : null}
               </SSVStack>
+              {transaction ? (
+                <SSTransactionSendAddresses
+                  currencyUnit={currencyUnit}
+                  internalAddresses={internalAddresses}
+                  ownAddresses={ownAddresses}
+                  privacyMode={privacyMode}
+                  useZeroPadding={useZeroPadding}
+                  vout={transaction.vout}
+                />
+              ) : null}
               <SSVStack gap="xxs">
                 <SSText color="muted" size="sm" uppercase>
                   {tn('transaction')}

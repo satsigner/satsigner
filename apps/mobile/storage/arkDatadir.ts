@@ -2,21 +2,31 @@ import * as FileSystem from 'expo-file-system/legacy'
 
 import { assertSafePathSegment } from '@/utils/safePath'
 
-const ARK_DIR = `${FileSystem.documentDirectory}ark/`
-const ARK_SWAP_DIR = `${FileSystem.documentDirectory}ark-swap/`
+function getDocumentDirectory(): string {
+  const dir = FileSystem.documentDirectory
+  if (!dir) {
+    throw new Error('Document directory is unavailable')
+  }
+  return dir
+}
 
 function uriToPath(uri: string): string {
-  return uri.startsWith('file://') ? uri.slice('file://'.length) : uri
+  const stripped = uri.startsWith('file://') ? uri.slice('file://'.length) : uri
+  try {
+    return decodeURIComponent(stripped)
+  } catch {
+    return stripped
+  }
 }
 
 function getArkDatadirUri(accountId: string): string {
   const safeId = assertSafePathSegment(accountId, 'ark account id')
-  return `${ARK_DIR}${safeId}/`
+  return `${getDocumentDirectory()}ark/${safeId}/`
 }
 
 function getArkSwapUri(accountId: string): string {
   const safeId = assertSafePathSegment(accountId, 'ark account id')
-  return `${ARK_SWAP_DIR}${safeId}/`
+  return `${getDocumentDirectory()}ark-swap/${safeId}/`
 }
 
 async function ensureArkDatadir(accountId: string): Promise<string> {
@@ -29,21 +39,16 @@ async function ensureArkDatadir(accountId: string): Promise<string> {
 }
 
 async function deleteArkDatadir(accountId: string): Promise<void> {
-  const uri = getArkDatadirUri(accountId)
-  const info = await FileSystem.getInfoAsync(uri)
-  if (info.exists) {
-    await FileSystem.deleteAsync(uri, { idempotent: true })
-  }
+  await FileSystem.deleteAsync(getArkDatadirUri(accountId), {
+    idempotent: true
+  })
   await FileSystem.deleteAsync(getArkSwapUri(accountId), { idempotent: true })
 }
 
-const SQLITE_SIDECAR_SUFFIXES = ['-wal', '-shm', '-journal']
+const MAIN_SQLITE_FILE_RE = /\.(?:db|sqlite|sqlite3)$/i
 
 function isMainSqliteFile(name: string): boolean {
-  if (!name.endsWith('.db') && !name.endsWith('.sqlite')) {
-    return false
-  }
-  return !SQLITE_SIDECAR_SUFFIXES.some((suffix) => name.includes(suffix))
+  return MAIN_SQLITE_FILE_RE.test(name)
 }
 
 async function findArkDbFile(accountId: string): Promise<string | null> {

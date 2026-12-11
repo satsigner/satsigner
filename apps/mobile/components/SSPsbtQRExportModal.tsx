@@ -6,10 +6,12 @@ import SSPairedTabs from '@/components/SSPairedTabs'
 import SSShareableQR from '@/components/SSShareableQR'
 import SSText from '@/components/SSText'
 import {
+  ANIMATED_QR_DEFAULT_ECL,
   ANIMATION_SPEED_MAX,
   QR_COMPLEXITY_MAX,
   QR_VALUE_PREVIEW_LENGTH,
-  QRDisplayMode
+  QRDisplayMode,
+  STATIC_QR_DEFAULT_ECL
 } from '@/constants/qr'
 import { usePsbtQrExport } from '@/hooks/usePsbtQrExport'
 import SSHStack from '@/layouts/SSHStack'
@@ -97,6 +99,9 @@ function SSPsbtQRExportModal({
           <SSShareableQR
             qrRef={qrRef}
             value={qrValue}
+            ecl={
+              isMultiPartQR ? ANIMATED_QR_DEFAULT_ECL : STATIC_QR_DEFAULT_ECL
+            }
             color={Colors.black}
             backgroundColor={Colors.white}
             size={qrSize}

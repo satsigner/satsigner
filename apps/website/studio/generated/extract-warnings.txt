@@ -4,6 +4,7 @@ SSIconCheckCircleThin.tsx: dropped dynamic animatedProps
 SSIconGreenIndicator.tsx: no <Svg> root
 SSIconGreyIndicator.tsx: no <Svg> root
 SSIconMutedRedIndicator.tsx: no <Svg> root
+SSIconStatusDot.tsx: no <Svg> root
 SSIconSuccess.tsx: dropped dynamic viewBox
 SSIconSuccess.tsx: dropped dynamic animatedProps
 SSIconSuccess.tsx: dropped dynamic transform

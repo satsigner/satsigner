@@ -25,6 +25,8 @@ jest.mock<typeof import('@/utils/nostrSyncService')>(
 jest.mock<typeof import('@/storage/encrypted')>('@/storage/encrypted', () => ({
   deleteArkMnemonic: jest.fn().mockResolvedValue(undefined),
   deleteEcashMnemonic: jest.fn().mockResolvedValue(undefined),
+  deleteKeySecret: jest.fn().mockResolvedValue(undefined),
+  deleteNostrAccountSecret: jest.fn().mockResolvedValue(undefined),
   deleteNostrIdentitySecret: jest.fn().mockResolvedValue(undefined),
   getArkMnemonic: jest.fn().mockResolvedValue(null),
   getEcashMnemonic: jest.fn().mockResolvedValue(null),
@@ -1048,7 +1050,8 @@ describe('performRecoverOverwrite restore', () => {
     expect(rollbackPersistedState).toHaveBeenCalledWith(persisted, {
       arkAccountIds: [],
       ecashAccountIds: ['new-ecash'],
-      nostrIdentityNpubs: []
+      nostrIdentityNpubs: [],
+      restoredAccounts: [{ id: 'acc-1', keyIndexes: [0] }]
     })
     expect(deleteEcashMnemonic).not.toHaveBeenCalled()
     expect(deleteLeftoverArkDatadirs).not.toHaveBeenCalled()
@@ -1430,6 +1433,35 @@ describe('performRecoverOverwrite restore', () => {
       []
     )
     expect(deleteLeftoverArkDatadirs).toHaveBeenCalledWith(['old-ark'])
+  })
+
+  it('rejects malformed nostrIdentities before mutating stores', async () => {
+    const result = await performRecoverOverwrite(
+      minimalBackup({
+        nostrIdentities: { identities: null }
+      })
+    )
+
+    expect(result).toStrictEqual({
+      error: 'Backup nostr identities are invalid',
+      success: false
+    })
+    expect(deleteAccounts).not.toHaveBeenCalled()
+  })
+
+  it('rejects duplicate key indexes before mutating stores', async () => {
+    const payload = JSON.parse(minimalBackup()) as {
+      accounts: { keys: unknown[] }[]
+    }
+    payload.accounts[0].keys.push({ ...payload.accounts[0].keys[0] })
+
+    const result = await performRecoverOverwrite(JSON.stringify(payload))
+
+    expect(result).toStrictEqual({
+      error: 'Backup account contains duplicate key index',
+      success: false
+    })
+    expect(deleteAccounts).not.toHaveBeenCalled()
   })
 
   it('restores a legacy v1 backup with no passwordProtected or lockedData fields', async () => {

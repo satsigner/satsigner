@@ -38,8 +38,10 @@ import {
   formatNumber,
   formatTime
 } from '@/utils/format'
+import { getTransactionIconSize } from '@/utils/transactionIcon'
 
-const ICON_SIZE = 28
+const AMOUNT_TEXT_SIZE = '4xl'
+const ICON_SIZE = getTransactionIconSize(AMOUNT_TEXT_SIZE)
 const CHEVRON_HEIGHT = 11.6
 const CHEVRON_WIDTH = 6
 
@@ -165,32 +167,34 @@ export function MovementSummary({ movement }: { movement: ArkMovement }) {
 
   return (
     <SSVStack itemsCenter gap="sm" style={styles.summary}>
-      <SSArkMovementIcon
-        kind={kind}
-        isLightning={isLightning}
-        size={ICON_SIZE}
-      />
-      <SSHStack gap="xs" style={{ alignItems: 'baseline' }}>
-        {!privacyMode && kind === 'refresh' && amountSats === 0 ? (
-          <SSText size="2xl" weight="light" color="muted">
-            {t('ark.movement.refreshLabel')}
-          </SSText>
-        ) : (
-          <SSAmountDisplay
-            privacyMode={privacyMode}
-            amount={amountSats}
-            decimals={0}
-            useZeroPadding={useZeroPadding}
-            currency={currencyUnit}
-            type={getArkMovementSatTextType(kind)}
-            noColor={kind === 'refresh'}
-            showSign={false}
-            textSize="4xl"
-            weight="ultralight"
-            letterSpacing={Typography.amountLetterSpacing.header}
-            unitSize="lg"
-          />
-        )}
+      <SSHStack gap="sm" style={styles.amountRow}>
+        <SSArkMovementIcon
+          kind={kind}
+          isLightning={isLightning}
+          size={ICON_SIZE}
+        />
+        <SSHStack gap="xs" style={styles.amountCluster}>
+          {!privacyMode && kind === 'refresh' && amountSats === 0 ? (
+            <SSText size="2xl" weight="light" color="muted">
+              {t('ark.movement.refreshLabel')}
+            </SSText>
+          ) : (
+            <SSAmountDisplay
+              privacyMode={privacyMode}
+              amount={amountSats}
+              decimals={0}
+              useZeroPadding={useZeroPadding}
+              currency={currencyUnit}
+              type={getArkMovementSatTextType(kind)}
+              noColor={kind === 'refresh'}
+              showSign={false}
+              textSize={AMOUNT_TEXT_SIZE}
+              weight="ultralight"
+              letterSpacing={Typography.amountLetterSpacing.header}
+              unitSize="lg"
+            />
+          )}
+        </SSHStack>
       </SSHStack>
       {btcPrice > 0 && amountSats > 0 && kind !== 'refresh' && (
         <SSText color="muted" size="sm">
@@ -348,6 +352,12 @@ export default function ArkMovementDetailPage() {
 }
 
 const styles = StyleSheet.create({
+  amountCluster: {
+    alignItems: 'baseline'
+  },
+  amountRow: {
+    alignItems: 'center'
+  },
   codeBox: {
     backgroundColor: Colors.gray[900],
     borderColor: Colors.gray[800],

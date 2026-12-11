@@ -1,18 +1,26 @@
-import { useCallback } from 'react'
-import { StyleSheet } from 'react-native'
+import { useEffect, useEffectEvent, useRef } from 'react'
+import { Platform, StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { toast } from 'sonner-native'
 
+import { SSIconScanNFC } from '@/components/icons'
 import SSButton from '@/components/SSButton'
 import SSModal from '@/components/SSModal'
 import SSText from '@/components/SSText'
 import { useNFCEmitter } from '@/hooks/useNFCEmitter'
 import { useNfcPulseStyle } from '@/hooks/useNfcPulseStyle'
 import { useNFCReader } from '@/hooks/useNFCReader'
-import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import type { NFCReadResult } from '@/types/models/Nfc'
+import { Colors } from '@/styles'
+import type {
+  NfcPayloadKind,
+  NFCReadResult,
+  NfcTransferProgress
+} from '@/types/models/Nfc'
+import { NfcCancelledError } from '@/utils/nfcError'
+import { openDeviceNfcSettings } from '@/utils/nfcHce'
+import { formatByteSize } from '@/utils/nfcProtocol'
 import { sanitizeScannedText } from '@/utils/parse'
 
 type SSNFCModalProps = {
@@ -21,6 +29,7 @@ type SSNFCModalProps = {
   onContentRead: (content: string) => void
   mode: 'read' | 'write'
   dataToWrite?: string
+  payloadKind?: NfcPayloadKind
 }
 
 function getSanitizedNfcText(nfcData: NFCReadResult | null) {
@@ -30,17 +39,29 @@ function getSanitizedNfcText(nfcData: NFCReadResult | null) {
   return sanitizeScannedText(nfcData.text)
 }
 
+function getProgressPercent(progress: NfcTransferProgress | null): number {
+  if (!progress || progress.totalBytes <= 0) {
+    return 0
+  }
+  return Math.min(
+    100,
+    Math.round((progress.bytesTransferred / progress.totalBytes) * 100)
+  )
+}
+
 function SSNFCModal({
   visible,
   onClose,
   onContentRead,
   mode,
-  dataToWrite
+  dataToWrite,
+  payloadKind = 'text'
 }: SSNFCModalProps) {
   const {
     isEnabled: readerNfcEnabled,
     isHardwareSupported: readerHardware,
     isReading,
+    progress: readProgress,
     readNFCTag,
     cancelNFCScan
   } = useNFCReader()
@@ -49,16 +70,18 @@ function SSNFCModal({
     emitNFCTag,
     cancelNFCScan: cancelNFCEmitterScan,
     isEnabled: emitterNfcEnabled,
-    isHardwareSupported: emitterHardware
+    isHardwareSupported: emitterHardware,
+    progress: emitProgress
   } = useNFCEmitter()
 
-  const handleNFCRead = useCallback(async () => {
-    if (isReading) {
-      await cancelNFCScan()
-      onClose()
-      return
-    }
+  const autoStartedRef = useRef(false)
 
+  const hardwareSupported = mode === 'read' ? readerHardware : emitterHardware
+  const nfcEnabled = mode === 'read' ? readerNfcEnabled : emitterNfcEnabled
+  const isActive = mode === 'read' ? isReading : isEmitting
+  const activeProgress = mode === 'read' ? readProgress : emitProgress
+
+  async function startRead() {
     try {
       const text = getSanitizedNfcText(await readNFCTag())
 
@@ -71,117 +94,194 @@ function SSNFCModal({
       onClose()
       toast.success(t('watchonly.success.nfcRead'))
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : undefined
-      if (errorMessage) {
-        toast.error(errorMessage)
-      } else {
-        toast.error(t('nfc.error.readFailed'))
+      if (error instanceof NfcCancelledError) {
+        return
       }
+      const errorMessage = error instanceof Error ? error.message : undefined
+      toast.error(errorMessage ?? t('nfc.error.readFailed'))
     }
-  }, [isReading, cancelNFCScan, readNFCTag, onContentRead, onClose])
+  }
 
-  const handleNFCWrite = useCallback(async () => {
-    if (isEmitting) {
-      await cancelNFCEmitterScan()
-      onClose()
-      return
-    }
-
+  async function startWrite() {
     if (!dataToWrite) {
       toast.error(t('nfc.error.noDataToWrite'))
       return
     }
 
     try {
-      await emitNFCTag(dataToWrite)
+      await emitNFCTag(dataToWrite, { kind: payloadKind })
       toast.success(t('nfc.success.write'))
       onClose()
     } catch (error) {
+      if (error instanceof NfcCancelledError) {
+        return
+      }
       const reason = error instanceof Error ? error.message : 'unknown'
       toast.error(`${t('nfc.error.writeFailed')}: ${reason}`)
     }
-  }, [isEmitting, cancelNFCEmitterScan, emitNFCTag, dataToWrite, onClose])
-
-  const pulseCircleStyle = useNfcPulseStyle(visible)
-
-  const getModeTitle = () =>
-    mode === 'read' ? t('nfc.mode.read') : t('nfc.mode.write')
-
-  function getModeDescription() {
-    if (mode === 'read') {
-      return t('nfc.description.read')
-    }
-    return t('nfc.description.write')
   }
 
-  function getButtonLabel() {
-    if (mode === 'read') {
-      return isReading ? t('common.cancel') : t('nfc.button.startReading')
+  async function handleClose() {
+    if (isReading) {
+      await cancelNFCScan()
     }
-    return isEmitting ? t('common.cancel') : t('nfc.button.startWriting')
+    if (isEmitting) {
+      await cancelNFCEmitterScan()
+    }
+    onClose()
   }
 
-  function handleButtonPress() {
+  const triggerAutoStart = useEffectEvent(() => {
     if (mode === 'read') {
-      handleNFCRead()
+      void startRead()
     } else {
-      handleNFCWrite()
+      void startWrite()
+    }
+  })
+
+  useEffect(() => {
+    if (!visible) {
+      autoStartedRef.current = false
+      return
+    }
+    if (autoStartedRef.current || !hardwareSupported || !nfcEnabled) {
+      return
+    }
+    if (mode === 'write' && !dataToWrite) {
+      return
+    }
+    autoStartedRef.current = true
+    triggerAutoStart()
+  }, [visible, hardwareSupported, nfcEnabled, mode, dataToWrite])
+
+  const pulseCircleStyle = useNfcPulseStyle(visible && isActive)
+
+  const title = mode === 'read' ? t('nfc.mode.read') : t('nfc.mode.write')
+  const description =
+    mode === 'read' ? t('nfc.description.read') : t('nfc.description.write')
+  const statusLabel = isActive
+    ? mode === 'read'
+      ? t('watchonly.read.scanning')
+      : t('nfc.button.writing')
+    : title
+
+  const percent = getProgressPercent(activeProgress)
+  const showProgress =
+    isActive && activeProgress !== null && activeProgress.bytesTransferred > 0
+
+  function handlePrimaryPress() {
+    if (isActive) {
+      void handleClose()
+      return
+    }
+    if (mode === 'read') {
+      void startRead()
+    } else {
+      void startWrite()
     }
   }
-
-  const isActive = mode === 'read' ? isReading : isEmitting
 
   return (
-    <SSModal visible={visible} fullOpacity onClose={onClose}>
-      <SSVStack itemsCenter gap="lg">
-        <SSText center style={styles.descriptionText}>
-          {getModeDescription()}
-        </SSText>
+    <SSModal visible={visible} fullOpacity onClose={handleClose}>
+      <SSVStack itemsCenter gap="lg" style={styles.content}>
+        <SSVStack itemsCenter gap="xs">
+          <SSText uppercase weight="medium" size="md">
+            {title}
+          </SSText>
+          <SSText center color="muted" size="sm" style={styles.descriptionText}>
+            {description}
+          </SSText>
+        </SSVStack>
+
         <Animated.View style={pulseCircleStyle}>
-          <SSText uppercase>
-            {isActive
-              ? mode === 'read'
-                ? t('watchonly.read.scanning')
-                : t('nfc.button.writing')
-              : getModeTitle()}
-          </SSText>
+          <SSVStack itemsCenter gap="sm">
+            <SSIconScanNFC height={34} width={30} />
+            <SSText
+              uppercase
+              size="xs"
+              color={isActive ? 'white' : 'muted'}
+              weight="medium"
+            >
+              {statusLabel}
+            </SSText>
+          </SSVStack>
         </Animated.View>
-        {mode === 'read' && !readerHardware && (
+
+        {showProgress && activeProgress ? (
+          <SSVStack itemsCenter gap="xs" style={styles.progressContainer}>
+            <View style={styles.progressTrack}>
+              <View style={[styles.progressFill, { width: `${percent}%` }]} />
+            </View>
+            <SSText color="muted" size="xs" type="mono">
+              {`${percent}% · ${formatByteSize(activeProgress.bytesTransferred)} / ${formatByteSize(activeProgress.totalBytes)}`}
+            </SSText>
+          </SSVStack>
+        ) : null}
+
+        {!hardwareSupported ? (
           <SSText center color="muted" size="sm">
             {t('watchonly.read.nfcNotAvailable')}
           </SSText>
-        )}
-        {mode === 'write' && !emitterHardware && (
-          <SSText center color="muted" size="sm">
-            {t('watchonly.read.nfcNotAvailable')}
-          </SSText>
-        )}
-        {mode === 'read' && readerHardware && !readerNfcEnabled && (
-          <SSText center color="muted" size="sm">
-            {t('watchonly.read.nfcTurnOnInSettings')}
-          </SSText>
-        )}
-        {mode === 'write' && emitterHardware && !emitterNfcEnabled && (
-          <SSText center color="muted" size="sm">
-            {t('watchonly.read.nfcTurnOnInSettings')}
-          </SSText>
-        )}
-        <SSHStack>
+        ) : null}
+
+        {hardwareSupported && !nfcEnabled ? (
+          <SSVStack itemsCenter gap="sm" widthFull>
+            <SSText center color="muted" size="sm">
+              {t('watchonly.read.nfcTurnOnInSettings')}
+            </SSText>
+            {Platform.OS === 'android' ? (
+              <SSButton
+                label={t('settings.developer.nfc.openNfcSettings')}
+                variant="secondary"
+                onPress={() => void openDeviceNfcSettings()}
+              />
+            ) : null}
+          </SSVStack>
+        ) : null}
+
+        <SSVStack widthFull>
           <SSButton
-            label={getButtonLabel()}
-            variant={isActive ? 'secondary' : 'default'}
-            disabled={mode === 'read' ? !readerHardware : !emitterHardware}
-            onPress={handleButtonPress}
+            label={
+              isActive
+                ? t('common.cancel')
+                : mode === 'read'
+                  ? t('nfc.button.startReading')
+                  : t('nfc.button.startWriting')
+            }
+            variant={isActive ? 'outline' : 'secondary'}
+            disabled={!hardwareSupported || !nfcEnabled}
+            onPress={handlePrimaryPress}
           />
-        </SSHStack>
+        </SSVStack>
       </SSVStack>
     </SSModal>
   )
 }
 
 const styles = StyleSheet.create({
+  content: {
+    alignSelf: 'stretch',
+    paddingVertical: 12,
+    width: '100%'
+  },
   descriptionText: {
-    maxWidth: 300
+    maxWidth: 280
+  },
+  progressContainer: {
+    maxWidth: 260,
+    width: '100%'
+  },
+  progressFill: {
+    backgroundColor: Colors.white,
+    borderRadius: 2,
+    height: '100%'
+  },
+  progressTrack: {
+    backgroundColor: Colors.gray[800],
+    borderRadius: 2,
+    height: 4,
+    overflow: 'hidden',
+    width: '100%'
   }
 })
 
