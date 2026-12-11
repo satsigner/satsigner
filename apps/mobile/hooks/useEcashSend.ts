@@ -424,8 +424,8 @@ export function useEcashSend() {
     }
 
     try {
-      await emitNFCTag(generatedToken)
-      if (generatedToken.length > NFC_MAX_SIZE) {
+      const stats = await emitNFCTag(generatedToken, { kind: 'cashu' })
+      if (!stats && generatedToken.length > NFC_MAX_SIZE) {
         toast.warning(t('ecash.warning.tokenTruncated'))
       } else {
         toast.success(t('ecash.success.tokenEmitted'))

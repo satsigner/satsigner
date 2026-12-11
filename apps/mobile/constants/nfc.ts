@@ -42,6 +42,7 @@ export const NFC_PAYLOAD_KIND_CODE = {
   address: 1,
   backup: 5,
   binary: 6,
+  cashu: 7,
   invoice: 2,
   labels: 4,
   psbt: 3,

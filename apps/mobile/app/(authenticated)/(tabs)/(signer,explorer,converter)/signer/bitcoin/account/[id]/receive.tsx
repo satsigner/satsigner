@@ -16,6 +16,7 @@ import { SSIconSuccess } from '@/components/icons'
 import SSButton from '@/components/SSButton'
 import SSEllipsisAnimation from '@/components/SSEllipsisAnimation'
 import SSLoader from '@/components/SSLoader'
+import SSNFCModal from '@/components/SSNFCModal'
 import SSNumberInput from '@/components/SSNumberInput'
 import SSPriceDateSheet from '@/components/SSPriceDateSheet'
 import SSPsbtTransport from '@/components/SSPsbtTransport'
@@ -256,12 +257,8 @@ export default function Receive() {
   )
   const [manualBusy, setManualBusy] = useState(false)
 
-  const {
-    isHardwareSupported: nfcHardwareSupported,
-    isEmitting,
-    emitNFCTag,
-    cancelNFCScan
-  } = useNFCEmitter()
+  const { isHardwareSupported: nfcHardwareSupported } = useNFCEmitter()
+  const [nfcModalVisible, setNfcModalVisible] = useState(false)
 
   const { btcPrice, fiatCurrency, fiatEnabled } = useDisplayPreferences()
   const priceDateSheetRef = useRef<BottomSheetMethods>(null)
@@ -551,18 +548,11 @@ export default function Receive() {
     }, 1000)
   }
 
-  async function handleNFCExport() {
+  function handleNFCExport() {
     if (!localFinalAddressQR) {
       return
     }
-
-    try {
-      await emitNFCTag(localFinalAddressQR)
-      toast.success(t('receive.success.exportNFC'))
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : 'unknown'
-      toast.error(`${t('receive.error.exportNFC')}: ${reason}`)
-    }
+    setNfcModalVisible(true)
   }
 
   async function copyToClipboard(text: string) {
@@ -799,14 +789,10 @@ export default function Receive() {
                   <SSHStack>
                     {nfcHardwareSupported && (
                       <SSButton
-                        label={
-                          isEmitting
-                            ? t('receive.stopNFC')
-                            : t('receive.exportViaNFC')
-                        }
+                        label={t('receive.exportViaNFC')}
                         variant="outline"
                         disabled={!localFinalAddressQR}
-                        onPress={isEmitting ? cancelNFCScan : handleNFCExport}
+                        onPress={handleNFCExport}
                       />
                     )}
                   </SSHStack>
@@ -1194,6 +1180,14 @@ export default function Receive() {
           </SSVStack>
         </SSVStack>
       </SSScrollView>
+      <SSNFCModal
+        visible={nfcModalVisible}
+        mode="write"
+        dataToWrite={localFinalAddressQR}
+        payloadKind="address"
+        onClose={() => setNfcModalVisible(false)}
+        onContentRead={() => undefined}
+      />
       <SSPriceDateSheet
         ref={priceDateSheetRef}
         date={pendingPriceDate}

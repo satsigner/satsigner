@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import {
   cancelAnimation,
+  interpolate,
   interpolateColor,
   useAnimatedStyle,
   useSharedValue,
@@ -36,14 +37,17 @@ export function useNfcPulseStyle(isNfcTransferInProgress: boolean) {
 
   return useAnimatedStyle(() => ({
     alignItems: 'center',
-    backgroundColor: interpolateColor(
+    backgroundColor: Colors.gray[925],
+    borderColor: interpolateColor(
       pulse.value,
       [0, 1],
-      [Colors.gray[800], Colors.gray[400]]
+      [Colors.gray[700], Colors.white]
     ),
     borderRadius: NFC_PULSE_SIZE / 2,
+    borderWidth: 1.5,
     height: NFC_PULSE_SIZE,
     justifyContent: 'center',
+    transform: [{ scale: interpolate(pulse.value, [0, 1], [1, 1.03]) }],
     width: NFC_PULSE_SIZE
   }))
 }

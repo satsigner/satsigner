@@ -2,14 +2,17 @@ import * as Clipboard from 'expo-clipboard'
 import { Stack, useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native'
+import Animated from 'react-native-reanimated'
 import { toast } from 'sonner-native'
 
+import { SSIconScanNFC } from '@/components/icons'
 import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
 import { NFC_NDEF_T4T_AID_HEX, NFC_SATSIGNER_AID_HEX } from '@/constants/nfc'
 import { useNFCEmitter } from '@/hooks/useNFCEmitter'
+import { useNfcPulseStyle } from '@/hooks/useNfcPulseStyle'
 import { useNFCReader } from '@/hooks/useNFCReader'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
@@ -125,6 +128,7 @@ export default function DeveloperNfc() {
 
   const activeProgress = role === 'send' ? emitter.progress : reader.progress
   const isBusy = emitter.isEmitting || reader.isReading
+  const pulseStyle = useNfcPulseStyle(isBusy)
 
   async function handleStartSend() {
     if (emitter.isEmitting) {
@@ -437,6 +441,21 @@ export default function DeveloperNfc() {
                 />
               </SSVStack>
             )}
+
+            {isBusy ? (
+              <SSVStack itemsCenter gap="sm">
+                <Animated.View style={pulseStyle}>
+                  <SSVStack itemsCenter gap="sm">
+                    <SSIconScanNFC height={34} width={30} />
+                    <SSText uppercase size="xs" weight="medium">
+                      {role === 'send'
+                        ? t('nfc.button.writing')
+                        : t('watchonly.read.scanning')}
+                    </SSText>
+                  </SSVStack>
+                </Animated.View>
+              </SSVStack>
+            ) : null}
 
             {activeProgress ? (
               <SSVStack gap="xs" style={styles.card}>

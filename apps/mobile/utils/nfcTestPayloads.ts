@@ -16,6 +16,8 @@ const SAMPLE_BOLT11_INVOICE =
 const HEX_CHARS = '0123456789abcdef'
 const BASE64_CHARS =
   'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+const BASE64URL_CHARS =
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
 
 function deterministicStream(
   seed: number,
@@ -33,6 +35,13 @@ function deterministicStream(
     chars.push(alphabet[Math.abs(state.value) % mod])
   }
   return chars.join('')
+}
+
+function buildSyntheticCashuToken(bodyLength: number, seed: number): string {
+  // Cashu V4 (NUT-00) tokens start with "cashuB" followed by base64url-encoded CBOR proofs
+  const prefix = 'cashuBo2F0gaJhaUg'
+  const remaining = Math.max(0, bodyLength - prefix.length)
+  return prefix + deterministicStream(seed, remaining, BASE64URL_CHARS)
 }
 
 function buildSyntheticPsbt(bodyHexLength: number, seed: number): string {
@@ -92,6 +101,8 @@ export const NFC_TEST_PRESET_IDS: NfcTestPresetId[] = [
   'address',
   'bip21',
   'bolt11',
+  'cashuSmall',
+  'cashuLarge',
   'psbtSmall',
   'psbtLarge',
   'labels500',
@@ -139,6 +150,24 @@ function createNfcTestPreset(id: NfcTestPresetId): NfcTestPreset {
         'BOLT11 payment request',
         'invoice',
         SAMPLE_BOLT11_INVOICE
+      )
+    }
+    case 'cashuSmall': {
+      return makePreset(
+        'cashuSmall',
+        'Cashu Token — Single Proof (~320 B)',
+        'Typical Cashu V4 ecash token (cashuB...)',
+        'cashu',
+        buildSyntheticCashuToken(320, 0x0a_1b_2c_3d)
+      )
+    }
+    case 'cashuLarge': {
+      return makePreset(
+        'cashuLarge',
+        'Cashu Token — 64 Proofs (~12 KB)',
+        'Large multi-proof Cashu V4 ecash bundle',
+        'cashu',
+        buildSyntheticCashuToken(12_288, 0x0b_2c_3d_4e)
       )
     }
     case 'psbtSmall': {

@@ -65,6 +65,7 @@ const CODE_TO_KIND: Record<number, NfcPayloadKind> = {
   [NFC_PAYLOAD_KIND_CODE.text]: 'text',
   [NFC_PAYLOAD_KIND_CODE.address]: 'address',
   [NFC_PAYLOAD_KIND_CODE.invoice]: 'invoice',
+  [NFC_PAYLOAD_KIND_CODE.cashu]: 'cashu',
   [NFC_PAYLOAD_KIND_CODE.psbt]: 'psbt',
   [NFC_PAYLOAD_KIND_CODE.labels]: 'labels',
   [NFC_PAYLOAD_KIND_CODE.backup]: 'backup',
