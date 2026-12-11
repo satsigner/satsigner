@@ -7,6 +7,7 @@ import {
   encodeWif,
   isScriptVersionAllowedForWif,
   publicDescriptorFromPrivateKey,
+  unlockBip38Wif,
   walletDescriptorsFromPrivateKey,
   wifImportSecret,
   wifInputError,
@@ -41,6 +42,37 @@ describe('wifInputError', () => {
     expect(wifInputError('nope', decodeWif('nope', 'bitcoin'), false)).toBe(
       t('account.import.wif.invalid')
     )
+  })
+})
+
+describe('unlockBip38Wif', () => {
+  const ENCRYPTED_COMPRESSED =
+    '6PYNKZ1EAgYgmQfmNVamxyXVWHzK5s6DGhwP4J5o44cvXdoY7sRzhtpUeo'
+  const PASSPHRASE = 'TestingOneTwoThree'
+
+  it.each(['bitcoin', 'signet'] as const)(
+    'returns a WIF for the %s network',
+    async (network) => {
+      const result = await unlockBip38Wif(
+        ENCRYPTED_COMPRESSED,
+        PASSPHRASE,
+        network
+      )
+      if (!result.ok) {
+        throw new Error(`unlock failed: ${result.reason}`)
+      }
+      expect(decodeWif(result.wif, network)).toStrictEqual({
+        compressed: true,
+        ok: true,
+        privateKeyHex: result.privateKeyHex
+      })
+    }
+  )
+
+  it('reports a wrong passphrase', async () => {
+    await expect(
+      unlockBip38Wif(ENCRYPTED_COMPRESSED, 'wrong', 'bitcoin')
+    ).resolves.toStrictEqual({ ok: false, reason: 'wrongPassphrase' })
   })
 })
 

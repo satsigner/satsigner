@@ -6,6 +6,7 @@ import {
   PRIVATE_KEY_BYTE_LENGTH
 } from '@/constants/btc'
 import { t } from '@/locales'
+import type { Bip38UnlockResult } from '@/types/bips/38'
 import type { Account, Secret } from '@/types/models/Account'
 import type { ScriptVersionType } from '@/types/models/Script'
 import type {
@@ -14,6 +15,7 @@ import type {
   WifScriptLimit
 } from '@/types/models/Wif'
 import type { Network } from '@/types/settings/blockchain'
+import { decryptBip38 } from '@/utils/bip38'
 import { addDescriptorChecksum } from '@/utils/descriptor'
 
 const PRIVATE_KEY_HEX_LENGTH = PRIVATE_KEY_BYTE_LENGTH * 2
@@ -293,6 +295,22 @@ export function encodeWif(
       ])
     : Buffer.concat([Buffer.from([wifVersion(network)]), privateKey])
   return bs58check.encode(payload)
+}
+
+export async function unlockBip38Wif(
+  encryptedKey: string,
+  passphrase: string,
+  network: Network
+): Promise<Bip38UnlockResult> {
+  const decrypted = await decryptBip38(encryptedKey, passphrase)
+  if (!decrypted.ok) {
+    return decrypted
+  }
+  const wif = encodeWif(decrypted.privateKeyHex, network, decrypted.compressed)
+  if (!wif) {
+    return { ok: false, reason: 'invalid' }
+  }
+  return { ...decrypted, wif }
 }
 
 export function isWifAccount(account: Pick<Account, 'keys'>) {

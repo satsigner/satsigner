@@ -4,6 +4,7 @@ import { ScrollView } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
+import SSBip38Unlock from '@/components/SSBip38Unlock'
 import SSButton from '@/components/SSButton'
 import SSCameraModal from '@/components/SSCameraModal'
 import SSScreenCaptureGuard from '@/components/SSScreenCaptureGuard'
@@ -20,15 +21,15 @@ import { useAccountBuilderStore } from '@/store/accountBuilder'
 import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
+import type { Bip38UnlockedWif } from '@/types/bips/38'
 import type { ScriptVersionType } from '@/types/models/Script'
 import type { WifScriptLimitReason } from '@/types/models/Wif'
 import type { ImportWifSearchParams } from '@/types/navigation/searchParams'
 import { getNextDisplayIndex } from '@/utils/account'
-import { decryptBip38, isBip38 } from '@/utils/bip38'
+import { isBip38 } from '@/utils/bip38'
 import type { DetectedContent } from '@/utils/contentDetector'
 import {
   decodeWif,
-  encodeWif,
   scriptVersionForWifImport,
   wifImportSecret,
   wifInputError,
@@ -92,9 +93,6 @@ export default function ImportWif() {
   )
 
   const [wif, setWif] = useState(() => draftRawKey ?? '')
-  const [bip38Passphrase, setBip38Passphrase] = useState('')
-  const [bip38Error, setBip38Error] = useState('')
-  const [decrypting, setDecrypting] = useState(false)
   const [cameraVisible, setCameraVisible] = useState(false)
   const [scriptVersionModalVisible, setScriptVersionModalVisible] =
     useState(false)
@@ -117,7 +115,6 @@ export default function ImportWif() {
 
   function applyWifValue(text: string) {
     setWif(text)
-    setBip38Error('')
     const next = decodeWif(text, network)
     if (!next.ok) {
       return
@@ -128,33 +125,8 @@ export default function ImportWif() {
     }
   }
 
-  async function handleUnlockBip38() {
-    if (!isEncrypted || !bip38Passphrase) {
-      return
-    }
-    setDecrypting(true)
-    setBip38Error('')
-    const result = await decryptBip38(wif, bip38Passphrase)
-    setDecrypting(false)
-    if (!result.ok) {
-      setBip38Error(
-        result.reason === 'wrongPassphrase'
-          ? t('account.import.wif.bip38WrongPassphrase')
-          : t('account.import.wif.invalid')
-      )
-      return
-    }
-    const decryptedWif = encodeWif(
-      result.privateKeyHex,
-      network,
-      result.compressed
-    )
-    if (!decryptedWif) {
-      setBip38Error(t('account.import.wif.invalid'))
-      return
-    }
-    setBip38Passphrase('')
-    applyWifValue(decryptedWif)
+  function handleBip38Unlocked(unlocked: Bip38UnlockedWif) {
+    applyWifValue(unlocked.wif)
   }
 
   function handleQrScanned(content: DetectedContent) {
@@ -292,37 +264,12 @@ export default function ImportWif() {
               />
             </SSFormLayout.Item>
             {isEncrypted ? (
-              <SSFormLayout.Item>
-                <SSFormLayout.Label
-                  label={t('account.import.wif.bip38Passphrase')}
-                />
-                <SSText color="muted" size="sm">
-                  {t('account.import.wif.bip38Detected')}
-                </SSText>
-                <SSTextInput
-                  value={bip38Passphrase}
-                  onChangeText={(text) => {
-                    setBip38Passphrase(text)
-                    setBip38Error('')
-                  }}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  secureTextEntry
-                  status={bip38Error ? 'invalid' : undefined}
-                  error={bip38Error}
-                />
-                <SSButton
-                  label={
-                    decrypting
-                      ? t('account.import.wif.bip38Unlocking')
-                      : t('account.import.wif.bip38Unlock')
-                  }
-                  variant="secondary"
-                  loading={decrypting}
-                  disabled={!bip38Passphrase || decrypting}
-                  onPress={handleUnlockBip38}
-                />
-              </SSFormLayout.Item>
+              <SSBip38Unlock
+                key={wif}
+                encryptedKey={wif}
+                network={network}
+                onUnlock={handleBip38Unlocked}
+              />
             ) : null}
             <SSFormLayout.Item>
               <SSFormLayout.Label label={t('account.script')} />
