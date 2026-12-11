@@ -31,13 +31,9 @@ export default function Unlock() {
     useShallow((state) => [state.setLockTriggered, state.setJustUnlocked])
   )
 
+  // A failed session load rejects so the PIN pad shows the error and reopens.
   async function handleSuccess() {
-    try {
-      await loadAuthenticatedSession()
-    } catch {
-      toast.error(t('auth.pinRetrieveFailed'))
-      return
-    }
+    await loadAuthenticatedSession()
     setLockTriggered(false)
     setJustUnlocked(true)
     const { showWarning } = useSettingsStore.getState()
