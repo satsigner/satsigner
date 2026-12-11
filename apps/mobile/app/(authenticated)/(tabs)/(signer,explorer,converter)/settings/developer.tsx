@@ -22,6 +22,7 @@ import {
   SALT_KEY
 } from '@/config/auth'
 import { APP_VERSION, BUILD_NUMBER } from '@/constants/version'
+import { getAccountLockedData } from '@/db/queries/accounts'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
@@ -41,6 +42,7 @@ import { useWalletsStore } from '@/store/wallets'
 import { Colors } from '@/styles'
 import { DEFAULT_WORD_LIST } from '@/types/bips/39'
 import type { Key } from '@/types/models/Account'
+import { readRawAccountSecrets } from '@/utils/accountPassword'
 import { collectArkBackup } from '@/utils/arkBackup'
 import { encryptBackup } from '@/utils/backupEncryption'
 import { getBackupFilename } from '@/utils/backupFilename'
@@ -153,21 +155,38 @@ export default function Developer() {
     }
 
     const accountsWithSeeds = await Promise.all(
-      accounts.map(async (account) => ({
-        birthdayDate: account.birthdayDate,
-        excludedUtxoOutpoints: account.excludedUtxoOutpoints ?? [],
-        id: account.id,
-        keys: await keysWithSeeds(account.id, account.keys),
-        // branta_payees stay on the device. The payee name is already in
-        // labels when that setting is on.
-        labels: account.labels,
-        name: account.name,
-        network: account.network,
-        nostr: account.nostr,
-        policyType: account.policyType,
-        rpcLastBlockHash: account.rpcLastBlockHash,
-        summary: account.summary
-      }))
+      accounts.map(async (account) => {
+        if (account.passwordProtected) {
+          const rawSecrets = await readRawAccountSecrets(account)
+          const lockedData = getAccountLockedData(account.id)
+          return {
+            id: account.id,
+            keys: rawSecrets.map((secret, index) => ({
+              index,
+              ...backupKeySecretFields(secret)
+            })),
+            ...(lockedData && { lockedData }),
+            name: account.name,
+            network: account.network,
+            policyType: 'singlesig' as const
+          }
+        }
+        return {
+          birthdayDate: account.birthdayDate,
+          excludedUtxoOutpoints: account.excludedUtxoOutpoints ?? [],
+          id: account.id,
+          keys: await keysWithSeeds(account.id, account.keys),
+          // branta_payees stay on the device. The payee name is already in
+          // labels when that setting is on.
+          labels: account.labels,
+          name: account.name,
+          network: account.network,
+          nostr: account.nostr,
+          policyType: account.policyType,
+          rpcLastBlockHash: account.rpcLastBlockHash,
+          summary: account.summary
+        }
+      })
     )
 
     const nostrState = useNostrStore.getState()
@@ -221,7 +240,9 @@ export default function Developer() {
       },
       serverSettings: await collectBlockchainBackup(blockchainState),
       settings: { currencyUnit, mnemonicWordList, useZeroPadding },
-      version: 1
+      // 2: a password-protected key carries its sealed secret as
+      // `lockedSecret` instead of seed words. Older apps refuse such a key.
+      version: 2
     }
 
     return JSON.stringify(backupData)
@@ -356,8 +377,10 @@ export default function Developer() {
         lockDeltaTime: DEFAULT_LOCK_DELTA_TIME_SECONDS,
         lockTriggered: false,
         pageHistory: [],
+        pinLockedUntil: 0,
         pinMaxTries: DEFAULT_PIN_MAX_TRIES,
         pinTries: 0,
+        pinTriesPolicy: 'wipe',
         requiresAuth: false,
         skipPin: false
       })

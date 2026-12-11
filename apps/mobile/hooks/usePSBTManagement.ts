@@ -3,22 +3,54 @@ import { useCallback, useState } from 'react'
 import type { PsbtLike } from 'react-native-bdk-sdk'
 import { toast } from 'sonner-native'
 
-import type { Key } from '@/types/models/Account'
+import { t } from '@/locales'
+import type { Account, Key } from '@/types/models/Account'
+import { isSecretLocked } from '@/utils/accountPasswordEnvelope'
+import type { SecretsRequest } from '@/utils/accountSigning'
 import { getMultisigScriptTypeFromScriptVersion } from '@/utils/bitcoin'
 import { signPSBTWithSeed } from '@/utils/psbt'
 
+type SigningAccount = Pick<Account, 'id' | 'keys' | 'passwordProtected'>
+
 type UsePSBTManagementParams = {
   psbt: PsbtLike | null | undefined
-  account?: {
-    keys?: Key[]
-  }
+  account?: SigningAccount
   decryptedKeys: Key[]
+  /** Asks for the account password; absent, a locked key cannot sign here. */
+  requestSecrets?: SecretsRequest
+}
+
+/**
+ * The cosigner's secret to sign with: the decrypted one, or for a protected
+ * account the one the password prompt unlocks, for this signature only. An
+ * unlocked vault already decrypts its keys, so the account flag decides.
+ * Null when the user cancels.
+ */
+async function resolveCosignerSecret(
+  cosignerKey: Key,
+  index: number,
+  account: SigningAccount | undefined,
+  requestSecrets: SecretsRequest | undefined
+): Promise<Key['secret'] | null> {
+  const { secret } = cosignerKey
+  if (!account?.passwordProtected && !isSecretLocked(secret)) {
+    return secret
+  }
+  if (!account || !requestSecrets) {
+    return null
+  }
+  const secrets = await requestSecrets(
+    account,
+    t('accountPassword.reason.sign')
+  )
+  return secrets?.[index] ?? null
 }
 
 export function usePSBTManagement({
   psbt: txBuilderPsbt,
   account,
-  decryptedKeys
+  decryptedKeys,
+  requestSecrets
 }: UsePSBTManagementParams) {
   const [signedPsbt, setSignedPsbt] = useState('')
   const [signedPsbts, setSignedPsbts] = useState<Map<number, string>>(new Map())
@@ -122,14 +154,22 @@ export function usePSBTManagement({
   }, [])
 
   const handleSignWithLocalKey = useCallback(
-    (index: number) => {
+    async (index: number) => {
       const cosignerKey = decryptedKeys[index]
       if (!cosignerKey?.secret) {
         toast.error('No decrypted key found for this cosigner')
         return
       }
 
-      const { secret } = cosignerKey
+      const secret = await resolveCosignerSecret(
+        cosignerKey,
+        index,
+        account,
+        requestSecrets
+      )
+      if (!secret) {
+        return
+      }
       if (typeof secret === 'string' || !secret.mnemonic) {
         toast.error('No mnemonic found for this cosigner')
         return
@@ -158,7 +198,7 @@ export function usePSBTManagement({
         toast.error(`Failed to sign PSBT: ${signingResult.error}`)
       }
     },
-    [decryptedKeys, txBuilderPsbt, updateSignedPsbt]
+    [account, decryptedKeys, requestSecrets, txBuilderPsbt, updateSignedPsbt]
   )
 
   const handleSignWithSeedQR = useCallback(

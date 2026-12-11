@@ -41,6 +41,8 @@ function getInitialReveal(key: Key | undefined): SecretReveal {
   return { status: 'locked' }
 }
 
+// Keys in the builder are never password protected: a password is set on
+// an account after it is created.
 async function revealMnemonic(
   accountId: string,
   key: Key

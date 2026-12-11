@@ -42,7 +42,21 @@ export const CreationTypeSchema = z.enum([
   'importAddress'
 ])
 
-export const SecretSchema = z.object({
+/**
+ * An account key's secret, sealed under the account password with
+ * AES-256-GCM and a key from the stored KDF. It sits inside the
+ * PIN-encrypted secret, so a PIN change re-wraps it without the password.
+ */
+export const LockedSecretEnvelopeSchema = z.object({
+  cipher: z.string().min(1),
+  iv: z.string().min(1),
+  kdf: z.string().min(1),
+  salt: z.string().min(1),
+  tag: z.string().min(1),
+  v: z.literal(1)
+})
+
+export const UnlockedSecretSchema = z.object({
   extendedPublicKey: z.string().optional(),
   externalDescriptor: z.string().optional(),
   fingerprint: z.string().optional(),
@@ -51,6 +65,11 @@ export const SecretSchema = z.object({
   passphrase: z.string().optional(),
   privateKey: z.string().optional(),
   privateKeyCompressed: z.boolean().optional()
+})
+
+export const SecretSchema = UnlockedSecretSchema.extend({
+  /** The whole original secret, while the account is password protected. */
+  locked: LockedSecretEnvelopeSchema.optional()
 })
 
 export const KeyMetaSchema = z.object({
@@ -103,6 +122,8 @@ export const AccountSchema = z.object({
   name: z.string(),
   network: NetworkSchema,
   nostr: NostrAccountSchema,
+  /** Mirrors whether the key secrets hold a password envelope, for the UI. */
+  passwordProtected: z.boolean().optional(),
   policyType: PolicyTypeSchema,
   /**
    * The block hash returned by the last `listsinceblock` call.
@@ -133,6 +154,8 @@ export type CreationType = z.infer<typeof CreationTypeSchema>
 export type DecryptedAccount = z.infer<typeof DecryptedAccountSchema>
 export type DecryptedKey = z.infer<typeof DecryptedKeySchema>
 export type EncryptedKeySecret = z.infer<typeof EncryptedKeySecretSchema>
+export type LockedSecretEnvelope = z.infer<typeof LockedSecretEnvelopeSchema>
+export type UnlockedSecret = z.infer<typeof UnlockedSecretSchema>
 export type Key = z.infer<typeof KeySchema>
 export type KeyMeta = z.infer<typeof KeyMetaSchema>
 export type PolicyType = z.infer<typeof PolicyTypeSchema>
