@@ -13,6 +13,36 @@ export type DashboardScanTargets = {
   lightningConfigured: boolean
 }
 
+function lightningPayHref(content: DetectedContent): Href {
+  const href = getContentHref(content, 'lightning')
+  if (href) {
+    return href
+  }
+  return '/signer/lightning/pay'
+}
+
+function ecashSendHref(content: DetectedContent): Href {
+  const href = getContentHref(content, 'ecash')
+  if (href) {
+    return href
+  }
+  return '/signer/ecash/send'
+}
+
+function nostrContentHref(
+  content: DetectedContent,
+  activeNostrNpub: string | null
+): Href {
+  if (!activeNostrNpub) {
+    return '/signer/nostr'
+  }
+  const href = nostrScannedContentHref(activeNostrNpub, content)
+  if (href) {
+    return href
+  }
+  return '/signer/nostr'
+}
+
 export function resolveDashboardScanHref(
   content: DetectedContent,
   targets: DashboardScanTargets
@@ -69,7 +99,7 @@ export function resolveDashboardScanHref(
     case 'lnurl':
     case 'lightning_address': {
       if (targets.lightningConfigured) {
-        return getContentHref(content, 'lightning') ?? '/signer/lightning/pay'
+        return lightningPayHref(content)
       }
       if (targets.arkAccountIds.length === 1) {
         return {
@@ -78,7 +108,7 @@ export function resolveDashboardScanHref(
         }
       }
       if (targets.hasEcashAccounts) {
-        return getContentHref(content, 'ecash') ?? '/signer/ecash/send'
+        return ecashSendHref(content)
       }
       return '/signer/lightning/pay'
     }
@@ -93,13 +123,7 @@ export function resolveDashboardScanHref(
     case 'nostr_nprofile':
     case 'nostr_note':
     case 'nostr_nevent': {
-      if (targets.activeNostrNpub) {
-        return (
-          nostrScannedContentHref(targets.activeNostrNpub, content) ??
-          '/signer/nostr'
-        )
-      }
-      return '/signer/nostr'
+      return nostrContentHref(content, targets.activeNostrNpub)
     }
     case 'nostr_nsec': {
       return '/signer/nostr/import'

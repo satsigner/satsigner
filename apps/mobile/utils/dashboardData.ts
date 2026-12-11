@@ -11,6 +11,7 @@ import type {
   SignerLayerKey
 } from '@/types/ui/dashboard'
 import type { CurrencyUnit } from '@/types/ui/displayPreferences'
+import { nostrAccountHref } from '@/utils/nostrNavigation'
 
 export const BLOCKS_PER_HALVING = 210_000
 export const BLOCKS_PER_DIFFICULTY_EPOCH = 2016
@@ -136,6 +137,16 @@ export function resolveSignerQuickActionRoute(
     }
   }
   return SIGNER_LAYER_ROUTES.bitcoin
+}
+
+export function resolveSignerNostrRoute(
+  data: SignerDashboardData,
+  segment: 'chat' | 'calendar'
+): Href {
+  if (!data.nostr.activeNpub) {
+    return SIGNER_LAYER_ROUTES.nostr
+  }
+  return nostrAccountHref(data.nostr.activeNpub, segment)
 }
 
 export type SplitAmount = {

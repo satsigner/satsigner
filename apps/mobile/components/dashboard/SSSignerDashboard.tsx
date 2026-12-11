@@ -47,6 +47,7 @@ import {
   countSignerActionableAlerts,
   formatFiatValue,
   plainAmount,
+  resolveSignerNostrRoute,
   resolveSignerQuickActionRoute,
   SIGNER_LAYER_ROUTES,
   splitFiatAmount,
@@ -54,7 +55,6 @@ import {
 } from '@/utils/dashboardData'
 import type { SignerWidgetDescriptor } from '@/utils/dashboardData'
 import { planDashboardLayout } from '@/utils/dashboardLayout'
-import { nostrAccountHref } from '@/utils/nostrNavigation'
 
 const WIDGET_ICON_SIZE = 14
 const CHIP_ICON_SIZE = 12
@@ -855,12 +855,8 @@ function SSSignerDashboard({
 
     if (widget.kind === 'quickActions') {
       const receiveRoute = resolveSignerQuickActionRoute(data, 'receive')
-      const chatRoute: Href = data.nostr.activeNpub
-        ? nostrAccountHref(data.nostr.activeNpub, 'chat')
-        : SIGNER_LAYER_ROUTES.nostr
-      const calendarRoute: Href = data.nostr.activeNpub
-        ? nostrAccountHref(data.nostr.activeNpub, 'calendar')
-        : SIGNER_LAYER_ROUTES.nostr
+      const chatRoute = resolveSignerNostrRoute(data, 'chat')
+      const calendarRoute = resolveSignerNostrRoute(data, 'calendar')
       const actions: DashboardQuickActionItem[] = [
         {
           icon: (color, size) => (

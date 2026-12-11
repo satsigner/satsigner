@@ -21,6 +21,7 @@ import {
   formatSatsCompact,
   PRIVACY_MASK,
   resolveExplorerNetwork,
+  resolveSignerNostrRoute,
   resolveSignerQuickActionRoute,
   splitAroundAmountSlot,
   splitBtcPrice,
@@ -35,6 +36,7 @@ import {
   SIGNER_DESIGN_SCENARIOS
 } from '@/utils/dashboardFixtures'
 import { planDashboardLayout } from '@/utils/dashboardLayout'
+import { nostrAccountHref } from '@/utils/nostrNavigation'
 
 describe('dashboardData', () => {
   it('masks sats and fiat values when privacyMode is active', () => {
@@ -272,6 +274,29 @@ describe('dashboardData', () => {
     expect(getNextScenarioIndex(0, 4)).toBe(1)
     expect(getNextScenarioIndex(3, 4)).toBe(0)
     expect(getNextScenarioIndex(0, 1)).toBe(0)
+  })
+
+  it('routes nostr quick actions to the active identity or the nostr layer', () => {
+    const [, singleBtc] = SIGNER_DESIGN_SCENARIOS
+    const withoutIdentity = {
+      ...singleBtc.data,
+      nostr: { ...singleBtc.data.nostr, activeNpub: undefined }
+    }
+    expect(resolveSignerNostrRoute(withoutIdentity, 'chat')).toBe(
+      '/signer/nostr'
+    )
+
+    const npub = 'npub1test'
+    const withIdentity = {
+      ...singleBtc.data,
+      nostr: { ...singleBtc.data.nostr, activeNpub: npub }
+    }
+    expect(resolveSignerNostrRoute(withIdentity, 'chat')).toStrictEqual(
+      nostrAccountHref(npub, 'chat')
+    )
+    expect(resolveSignerNostrRoute(withIdentity, 'calendar')).toStrictEqual(
+      nostrAccountHref(npub, 'calendar')
+    )
   })
 
   it('preserves send and receive actions through quick action routing', () => {
