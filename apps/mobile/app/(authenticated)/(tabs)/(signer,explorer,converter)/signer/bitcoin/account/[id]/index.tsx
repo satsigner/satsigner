@@ -39,12 +39,10 @@ import {
   SSIconEyeOn,
   SSIconFilter,
   SSIconHistoryChart,
-  SSIconIncoming,
   SSIconKeys,
   SSIconList,
   SSIconLock,
   SSIconMenu,
-  SSIconOutgoing,
   SSIconRefresh,
   SSIconSearch,
   SSIconTable
@@ -75,6 +73,7 @@ import SSSyncDetailsModal from '@/components/SSSyncDetailsModal'
 import SSSyncTicker from '@/components/SSSyncTicker'
 import SSText from '@/components/SSText'
 import SSTransactionCard from '@/components/SSTransactionCard'
+import SSTransactionTypeIcon from '@/components/SSTransactionTypeIcon'
 import SSUtxoCard from '@/components/SSUtxoCard'
 import SSUtxoListControlsModal from '@/components/SSUtxoListControlsModal'
 import { SATS_PER_BITCOIN } from '@/constants/btc'
@@ -321,11 +320,10 @@ function PayjoinSessionCard({
         </SSHStack>
         <SSVStack gap="none" style={{ marginTop: 2 }}>
           <SSHStack gap="sm" style={{ alignItems: 'center' }}>
-            {isSender ? (
-              <SSIconOutgoing height={18} width={18} />
-            ) : (
-              <SSIconIncoming height={18} width={18} />
-            )}
+            <SSTransactionTypeIcon
+              type={isSender ? 'send' : 'receive'}
+              textSize="4xl"
+            />
             <SSText
               size="4xl"
               weight="light"
@@ -448,7 +446,7 @@ function DraftTransactionCard({ accountId }: { accountId: string }) {
         </SSHStack>
         <SSVStack gap="none" style={{ marginTop: 2 }}>
           <SSHStack gap="sm" style={{ alignItems: 'center' }}>
-            <SSIconOutgoing height={18} width={18} />
+            <SSTransactionTypeIcon type="send" textSize="4xl" />
             <SSText
               size="4xl"
               weight="light"

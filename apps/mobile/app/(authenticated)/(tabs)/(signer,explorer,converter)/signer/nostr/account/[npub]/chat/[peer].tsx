@@ -265,7 +265,7 @@ export default function NostrChatThread() {
     : (session.title ?? t('nostrIdentity.chat.sessions.untitled'))
 
   return (
-    <SSMainLayout>
+    <SSMainLayout style={sessionState ? { paddingTop: 0 } : undefined}>
       <Stack.Screen
         options={{
           headerRight: session.canManage
@@ -281,7 +281,7 @@ export default function NostrChatThread() {
             : undefined,
           headerTitle: () => (
             <SSVStack gap="none" itemsCenter>
-              <SSText uppercase>
+              <SSText uppercase numberOfLines={1}>
                 {privacyMode ? NOSTR_PRIVACY_MASK : peerTitle}
               </SSText>
               {sessionTitle ? (
@@ -289,17 +289,19 @@ export default function NostrChatThread() {
                   {privacyMode ? NOSTR_PRIVACY_MASK : sessionTitle}
                 </SSText>
               ) : null}
-              {sessionState ? (
-                <SSChatSessionStateLine
-                  summary={sessionState.summary}
-                  onPress={openSessionState}
-                />
-              ) : null}
             </SSVStack>
           )
         }}
       />
       <SSChatThread
+        header={
+          sessionState ? (
+            <SSChatSessionStateLine
+              summary={sessionState.summary}
+              onPress={openSessionState}
+            />
+          ) : undefined
+        }
         items={items}
         formattedNpubs={formattedNpubs}
         onSend={handleSend}

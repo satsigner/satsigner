@@ -1,12 +1,7 @@
 import { StyleSheet } from 'react-native'
 
-import {
-  SSIconIncoming,
-  SSIconIncomingLightning,
-  SSIconOutgoing,
-  SSIconOutgoingLightning
-} from '@/components/icons'
 import SSText from '@/components/SSText'
+import SSTransactionTypeIcon from '@/components/SSTransactionTypeIcon'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
@@ -32,19 +27,35 @@ type SSEcashTransactionCardProps = Pick<
   onPress: () => void
 }
 
+const AMOUNT_TEXT_SIZE = 'xl'
+
 function getTransactionIcon(type: EcashTransaction['type']) {
   switch (type) {
     case 'send': {
-      return <SSIconOutgoing height={12} width={12} />
+      return <SSTransactionTypeIcon type="send" textSize={AMOUNT_TEXT_SIZE} />
     }
     case 'receive': {
-      return <SSIconIncoming height={12} width={12} />
+      return (
+        <SSTransactionTypeIcon type="receive" textSize={AMOUNT_TEXT_SIZE} />
+      )
     }
     case 'mint': {
-      return <SSIconIncomingLightning height={12} width={12} />
+      return (
+        <SSTransactionTypeIcon
+          type="receive"
+          textSize={AMOUNT_TEXT_SIZE}
+          lightning
+        />
+      )
     }
     case 'melt': {
-      return <SSIconOutgoingLightning height={12} width={12} />
+      return (
+        <SSTransactionTypeIcon
+          type="send"
+          textSize={AMOUNT_TEXT_SIZE}
+          lightning
+        />
+      )
     }
     default: {
       return <SSText size="2xl">•</SSText>
@@ -203,7 +214,7 @@ function SSEcashTransactionCard({
                         ? 'send'
                         : transaction.type
                   }
-                  textSize="xl"
+                  textSize={AMOUNT_TEXT_SIZE}
                   noColor={false}
                   weight="light"
                   letterSpacing={Typography.amountLetterSpacing.card}

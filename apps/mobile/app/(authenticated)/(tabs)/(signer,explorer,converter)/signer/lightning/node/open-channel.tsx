@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
 import { toast } from 'sonner-native'
@@ -126,6 +126,7 @@ export default function OpenChannelPage() {
     isConnected,
     openChannel
   } = useLND()
+  const queryClient = useQueryClient()
 
   const [step, setStep] = useState<'form' | 'review'>('form')
   const [peerText, setPeerText] = useState(() => readPubkeyParam(params.pubkey))
@@ -280,6 +281,9 @@ export default function OpenChannelPage() {
         openChannel
       })
       await Promise.allSettled([getChannels(), getPendingChannels()])
+      void queryClient.invalidateQueries({
+        queryKey: ['lnd', 'node-dashboard']
+      })
       toast.success(t('lightning.openChannel.success'))
       back()
     } catch (error) {

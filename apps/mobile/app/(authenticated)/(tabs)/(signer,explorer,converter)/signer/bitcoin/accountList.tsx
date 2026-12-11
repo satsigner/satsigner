@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
 import { View } from 'react-native'
 import type { RenderItemParams } from 'react-native-draggable-flatlist'
@@ -56,7 +56,11 @@ import { useWalletsStore } from '@/store/wallets'
 import { Colors } from '@/styles'
 import type { Account } from '@/types/models/Account'
 import type { Network } from '@/types/settings/blockchain'
-import { getAccountTotalBalance, isAutoSyncDue } from '@/utils/account'
+import {
+  getAccountTotalBalance,
+  isAutoSyncDue,
+  isImportedAddressAccount
+} from '@/utils/account'
 import { isAccountSyncing } from '@/utils/accountSyncRuns'
 import {
   getExtendedPublicKeyFromMnemonic,
@@ -103,6 +107,7 @@ function buildAccountCardStats(
 
 export default function AccountList() {
   const router = useRouter()
+  const { action } = useLocalSearchParams<{ action?: string }>()
 
   const [network, setSelectedNetwork, connectionMode, autoConnectDelay] =
     useBlockchainStore(
@@ -307,6 +312,16 @@ export default function AccountList() {
       if (!unlocked) {
         return
       }
+    }
+    if (action === 'send' && !isImportedAddressAccount(account)) {
+      router.navigate(
+        `/signer/bitcoin/account/${account.id}/signAndSend/selectUtxoList`
+      )
+      return
+    }
+    if (action === 'receive' && !isImportedAddressAccount(account)) {
+      router.navigate(`/signer/bitcoin/account/${account.id}/receive`)
+      return
     }
     router.navigate(`/signer/bitcoin/account/${account.id}`)
   }
