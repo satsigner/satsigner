@@ -68,7 +68,9 @@ function SSShadedKeyText({
         <Text key={`${lineIndex}-${line}`}>
           <ShadedChunks
             segment={line}
-            chunkOffset={(lineIndex * lineBreakEvery) / SHADE_CHUNK_SIZE}
+            chunkOffset={Math.floor(
+              (lineIndex * lineBreakEvery) / SHADE_CHUNK_SIZE
+            )}
           />
           {lineIndex < lines.length - 1 ? '\n' : ''}
         </Text>

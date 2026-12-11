@@ -50,6 +50,21 @@ describe('isSeedDropped', () => {
     expect(isSeedDropped(key)).toBe(false)
   })
 
+  it('keeps a seed locked under an account password', () => {
+    const decryptedKey = makeKey({
+      extendedPublicKey: 'xpub...',
+      locked: {
+        cipher: 'c',
+        iv: 'i',
+        kdf: 'pbkdf2:i=1',
+        salt: 's',
+        tag: 't',
+        v: 1
+      }
+    })
+    expect(isSeedDropped(makeKey('encrypted'), decryptedKey)).toBe(false)
+  })
+
   it('returns true when mnemonic missing on keyDetails', () => {
     const key = makeKey({ extendedPublicKey: 'xpub...' })
     expect(isSeedDropped(key)).toBe(true)
