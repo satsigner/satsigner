@@ -423,15 +423,18 @@ export function useEcashSend() {
       return
     }
 
+    const statsRef: { value: unknown } = { value: undefined }
     try {
-      const stats = await emitNFCTag(generatedToken, { kind: 'cashu' })
-      if (!stats && generatedToken.length > NFC_MAX_SIZE) {
-        toast.warning(t('ecash.warning.tokenTruncated'))
-      } else {
-        toast.success(t('ecash.success.tokenEmitted'))
-      }
+      statsRef.value = await emitNFCTag(generatedToken, { kind: 'cashu' })
     } catch {
       toast.error(t('ecash.error.nfcEmissionFailed'))
+      return
+    }
+
+    if (!statsRef.value && generatedToken.length > NFC_MAX_SIZE) {
+      toast.warning(t('ecash.warning.tokenTruncated'))
+    } else {
+      toast.success(t('ecash.success.tokenEmitted'))
     }
   }
 

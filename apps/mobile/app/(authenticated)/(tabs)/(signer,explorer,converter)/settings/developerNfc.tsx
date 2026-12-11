@@ -78,6 +78,25 @@ function formatThroughput(bytesPerSec: number): string {
   return `${formatByteSize(bytesPerSec)}/s`
 }
 
+function buildSentOutcome(
+  useCustomPayload: boolean,
+  selectedPresetId: NfcTestPresetId,
+  activePayloadText: string,
+  stats: NfcTransferStats | undefined
+): TransferOutcome {
+  return {
+    direction: 'sent',
+    matchedPresetId: useCustomPayload ? null : selectedPresetId,
+    preview: activePayloadText.slice(0, 140),
+    stats: stats ?? null,
+    verified: true
+  }
+}
+
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
 export default function DeveloperNfc() {
   const router = useRouter()
   const emitter = useNFCEmitter()
@@ -147,8 +166,11 @@ export default function DeveloperNfc() {
       `Starting SEND (${mode}): preset=${useCustomPayload ? 'custom' : selectedPresetId}, raw=${formatByteSize(Buffer.byteLength(activePayloadText, 'utf8'))}, compress=${String(compress)}`
     )
 
+    const statsRef: { value: NfcTransferStats | undefined } = {
+      value: undefined
+    }
     try {
-      const stats = await emitter.emitNFCTag(activePayloadText, {
+      statsRef.value = await emitter.emitNFCTag(activePayloadText, {
         compress,
         kind: activePayloadKind,
         mode,
@@ -166,24 +188,26 @@ export default function DeveloperNfc() {
           }
         }
       })
-
-      setLastOutcome({
-        direction: 'sent',
-        matchedPresetId: useCustomPayload ? null : selectedPresetId,
-        preview: activePayloadText.slice(0, 140),
-        stats: stats ?? null,
-        verified: true
-      })
-      toast.success(t('settings.developer.nfc.sendSuccess'))
     } catch (error) {
       if (error instanceof NfcCancelledError) {
         appendLog('Send cancelled by user')
         return
       }
-      const message = error instanceof Error ? error.message : String(error)
+      const message = getErrorMessage(error)
       appendLog(`SEND ERROR: ${message}`)
       toast.error(message)
+      return
     }
+
+    setLastOutcome(
+      buildSentOutcome(
+        useCustomPayload,
+        selectedPresetId,
+        activePayloadText,
+        statsRef.value
+      )
+    )
+    toast.success(t('settings.developer.nfc.sendSuccess'))
   }
 
   async function handleStartReceive() {
@@ -198,42 +222,44 @@ export default function DeveloperNfc() {
       `Starting RECEIVE: chunkMode=${chunkMode}, preferIsoDep=${String(preferIsoDep)}`
     )
 
+    const resultRef: { value: Awaited<ReturnType<typeof reader.readNFCTag>> } =
+      { value: null }
     try {
-      const result = await reader.readNFCTag({
+      resultRef.value = await reader.readNFCTag({
         chunkMode,
         onLog: (line) => appendLog(line),
         preferIsoDep
       })
-
-      if (!result?.text) {
-        appendLog('RECEIVE: tag had no readable payload')
-        toast.error(t('watchonly.read.nfcErrorNoData'))
-        return
-      }
-
-      const matchedPresetId = matchPresetBySha256(
-        result.stats?.sha256Hex ?? null
-      )
-      appendLog(
-        `RECEIVE OK: ${formatByteSize(result.stats?.rawByteLength ?? result.text.length)}, presetMatch=${matchedPresetId ?? 'custom/other'}, verified=${String(result.stats?.integrityVerified ?? false)}`
-      )
-      setLastOutcome({
-        direction: 'received',
-        matchedPresetId,
-        preview: result.text.slice(0, 140),
-        stats: result.stats ?? null,
-        verified: result.stats?.integrityVerified ?? false
-      })
-      toast.success(t('settings.developer.nfc.receiveSuccess'))
     } catch (error) {
       if (error instanceof NfcCancelledError) {
         appendLog('Receive cancelled by user')
         return
       }
-      const message = error instanceof Error ? error.message : String(error)
+      const message = getErrorMessage(error)
       appendLog(`RECEIVE ERROR: ${message}`)
       toast.error(message)
+      return
     }
+
+    const result = resultRef.value
+    if (!result?.text) {
+      appendLog('RECEIVE: tag had no readable payload')
+      toast.error(t('watchonly.read.nfcErrorNoData'))
+      return
+    }
+
+    const matchedPresetId = matchPresetBySha256(result.stats?.sha256Hex ?? null)
+    appendLog(
+      `RECEIVE OK: ${formatByteSize(result.stats?.rawByteLength ?? result.text.length)}, presetMatch=${matchedPresetId ?? 'custom/other'}, verified=${String(result.stats?.integrityVerified ?? false)}`
+    )
+    setLastOutcome({
+      direction: 'received',
+      matchedPresetId,
+      preview: result.text.slice(0, 140),
+      stats: result.stats ?? null,
+      verified: result.stats?.integrityVerified ?? false
+    })
+    toast.success(t('settings.developer.nfc.receiveSuccess'))
   }
 
   async function handleCopyLogs() {

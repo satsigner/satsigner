@@ -76,6 +76,157 @@ function decodeNdefRecords(records: NdefRecord[]): NFCReadResult | null {
   return null
 }
 
+async function readSatsignerIsoDep(
+  options: ReadNfcOptions,
+  onProgressUpdate: (progress: NfcTransferProgress) => void
+): Promise<NFCReadResult | null> {
+  const log = options.onLog
+  try {
+    await NfcManager.setTimeout?.(NFC_ISODEP_TIMEOUT_MS)
+  } catch {
+    // Some controllers do not allow changing the default IsoDep timeout.
+  }
+
+  log?.('Sending SELECT Satsigner AID (F05341545349474E)...')
+  const selectResp = await NfcManager.isoDepHandler.transceive(
+    buildSelectSatsignerAidApdu()
+  )
+  const parsedSelect = parseSelectSatsignerResponse(selectResp)
+  if (!parsedSelect) {
+    log?.(
+      `Peer did not select Satsigner AID (SW=${formatApduStatusWord(selectResp)}), falling back to NDEF`
+    )
+    return null
+  }
+
+  if (
+    parsedSelect.totalLength <= 0 ||
+    parsedSelect.totalLength > NFC_MAX_ENVELOPE_BYTES
+  ) {
+    throw new Error(
+      `Invalid NFC payload size reported by peer: ${parsedSelect.totalLength} bytes`
+    )
+  }
+
+  const maxTransceiveRef: { value: number | null } = { value: null }
+  try {
+    if (NfcManager.getMaxTransceiveLength) {
+      maxTransceiveRef.value = await NfcManager.getMaxTransceiveLength()
+    }
+  } catch {
+    maxTransceiveRef.value = null
+  }
+
+  const chunkMode = options.chunkMode ?? 'auto'
+  const activeChunkSizeRef = {
+    value: resolveChunkSize(maxTransceiveRef.value, chunkMode)
+  }
+  log?.(
+    `Connected to Satsigner HCE peer: wire=${parsedSelect.totalLength}B, maxTransceive=${String(maxTransceiveRef.value)}, chunk=${activeChunkSizeRef.value}B`
+  )
+
+  const buffer = new Uint8Array(parsedSelect.totalLength)
+  const startedAt = Date.now()
+  const cursor = { chunkIndex: 0, offset: 0 }
+
+  while (cursor.offset < parsedSelect.totalLength) {
+    const remaining = parsedSelect.totalLength - cursor.offset
+    const reqLen = Math.min(activeChunkSizeRef.value, remaining)
+    const readApdu = buildReadChunkApdu(cursor.offset, reqLen)
+
+    const responseRef: { bytes: number[] | null } = { bytes: null }
+    try {
+      responseRef.bytes = await NfcManager.isoDepHandler.transceive(readApdu)
+    } catch (chunkError) {
+      if (
+        cursor.chunkIndex === 0 &&
+        activeChunkSizeRef.value > NFC_SHORT_APDU_CHUNK_BYTES
+      ) {
+        log?.(
+          `Extended APDU failed at ${activeChunkSizeRef.value}B, retrying with ${NFC_SHORT_APDU_CHUNK_BYTES}B short APDUs`
+        )
+        activeChunkSizeRef.value = NFC_SHORT_APDU_CHUNK_BYTES
+        continue
+      }
+      throw chunkError
+    }
+
+    const response = responseRef.bytes
+    if (!response || !isApduSuccess(response)) {
+      throw new Error(
+        `NFC chunk read failed at offset ${cursor.offset} (SW=${formatApduStatusWord(response ?? [])})`
+      )
+    }
+
+    const chunk = stripApduStatus(response)
+    if (chunk.length === 0) {
+      throw new Error(
+        `NFC peer returned empty chunk at offset ${cursor.offset}`
+      )
+    }
+
+    buffer.set(chunk, cursor.offset)
+    cursor.offset += chunk.length
+    cursor.chunkIndex += 1
+
+    const nextProgress: NfcTransferProgress = {
+      bytesTransferred: cursor.offset,
+      chunkIndex: cursor.chunkIndex,
+      chunkSize: chunk.length,
+      elapsedMs: Date.now() - startedAt,
+      protocol: 'satsigner-hce',
+      totalBytes: parsedSelect.totalLength
+    }
+    onProgressUpdate(nextProgress)
+    options.onProgress?.(nextProgress)
+  }
+
+  try {
+    await NfcManager.isoDepHandler.transceive(buildAckCompleteApdu())
+  } catch {
+    // Best-effort ACK; full payload is already received.
+  }
+
+  const elapsedMs = Math.max(1, Date.now() - startedAt)
+  const decoded = decodeTransferEnvelope(buffer)
+  log?.(
+    `Verified SHA-256 ${decoded.sha256Hex.slice(0, 16)}... (${decoded.rawByteLength}B raw, ${decoded.wireByteLength}B wire, ${elapsedMs}ms)`
+  )
+
+  return {
+    rawBytes: decoded.dataBytes,
+    stats: {
+      chunkCount: cursor.chunkIndex,
+      chunkSize: activeChunkSizeRef.value,
+      compressed: decoded.compressed,
+      elapsedMs,
+      integrityVerified: true,
+      kind: decoded.kind,
+      maxTransceiveLength: maxTransceiveRef.value,
+      protocol: 'satsigner-hce',
+      rawByteLength: decoded.rawByteLength,
+      sha256Hex: decoded.sha256Hex,
+      throughputBytesPerSec: computeThroughputBytesPerSec(
+        decoded.wireByteLength,
+        elapsedMs
+      ),
+      wireByteLength: decoded.wireByteLength
+    },
+    text: decoded.text
+  }
+}
+
+function getIsoDepReaderModeFlags(): number | undefined {
+  if (NfcAdapter?.FLAG_READER_NFC_A === undefined) {
+    return undefined
+  }
+  return (
+    NfcAdapter.FLAG_READER_NFC_A |
+    NfcAdapter.FLAG_READER_NFC_B |
+    NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS
+  )
+}
+
 export function useNFCReader() {
   const [isSupported, setIsSupported] = useState(false)
   const [isEnabled, setIsEnabled] = useState(false)
@@ -112,156 +263,12 @@ export function useNFCReader() {
     }
   }, [checkNFCAvailability])
 
-  async function readSatsignerIsoDep(
-    options: ReadNfcOptions
-  ): Promise<NFCReadResult | null> {
-    const log = options.onLog
-    try {
-      await NfcManager.setTimeout?.(NFC_ISODEP_TIMEOUT_MS)
-    } catch {
-      // Some controllers do not allow changing the default IsoDep timeout.
-    }
-
-    log?.('Sending SELECT Satsigner AID (F05341545349474E)...')
-    const selectResp = await NfcManager.isoDepHandler.transceive(
-      buildSelectSatsignerAidApdu()
-    )
-    const parsedSelect = parseSelectSatsignerResponse(selectResp)
-    if (!parsedSelect) {
-      log?.(
-        `Peer did not select Satsigner AID (SW=${formatApduStatusWord(selectResp)}), falling back to NDEF`
-      )
-      return null
-    }
-
-    if (
-      parsedSelect.totalLength <= 0 ||
-      parsedSelect.totalLength > NFC_MAX_ENVELOPE_BYTES
-    ) {
-      throw new Error(
-        `Invalid NFC payload size reported by peer: ${parsedSelect.totalLength} bytes`
-      )
-    }
-
-    const maxTransceiveRef: { value: number | null } = { value: null }
-    try {
-      if (NfcManager.getMaxTransceiveLength) {
-        maxTransceiveRef.value = await NfcManager.getMaxTransceiveLength()
-      }
-    } catch {
-      maxTransceiveRef.value = null
-    }
-
-    const chunkMode = options.chunkMode ?? 'auto'
-    const activeChunkSizeRef = {
-      value: resolveChunkSize(maxTransceiveRef.value, chunkMode)
-    }
-    log?.(
-      `Connected to Satsigner HCE peer: wire=${parsedSelect.totalLength}B, maxTransceive=${String(maxTransceiveRef.value)}, chunk=${activeChunkSizeRef.value}B`
-    )
-
-    const buffer = new Uint8Array(parsedSelect.totalLength)
-    const startedAt = Date.now()
-    const cursor = { chunkIndex: 0, offset: 0 }
-
-    while (cursor.offset < parsedSelect.totalLength) {
-      const remaining = parsedSelect.totalLength - cursor.offset
-      const reqLen = Math.min(activeChunkSizeRef.value, remaining)
-      const readApdu = buildReadChunkApdu(cursor.offset, reqLen)
-
-      const responseRef: { bytes: number[] | null } = { bytes: null }
-      try {
-        responseRef.bytes = await NfcManager.isoDepHandler.transceive(readApdu)
-      } catch (chunkError) {
-        if (
-          cursor.chunkIndex === 0 &&
-          activeChunkSizeRef.value > NFC_SHORT_APDU_CHUNK_BYTES
-        ) {
-          log?.(
-            `Extended APDU failed at ${activeChunkSizeRef.value}B, retrying with ${NFC_SHORT_APDU_CHUNK_BYTES}B short APDUs`
-          )
-          activeChunkSizeRef.value = NFC_SHORT_APDU_CHUNK_BYTES
-          continue
-        }
-        throw chunkError
-      }
-
-      const response = responseRef.bytes
-      if (!response || !isApduSuccess(response)) {
-        throw new Error(
-          `NFC chunk read failed at offset ${cursor.offset} (SW=${formatApduStatusWord(response ?? [])})`
-        )
-      }
-
-      const chunk = stripApduStatus(response)
-      if (chunk.length === 0) {
-        throw new Error(
-          `NFC peer returned empty chunk at offset ${cursor.offset}`
-        )
-      }
-
-      buffer.set(chunk, cursor.offset)
-      cursor.offset += chunk.length
-      cursor.chunkIndex += 1
-
-      const nextProgress: NfcTransferProgress = {
-        bytesTransferred: cursor.offset,
-        chunkIndex: cursor.chunkIndex,
-        chunkSize: chunk.length,
-        elapsedMs: Date.now() - startedAt,
-        protocol: 'satsigner-hce',
-        totalBytes: parsedSelect.totalLength
-      }
-      setProgress(nextProgress)
-      options.onProgress?.(nextProgress)
-    }
-
-    try {
-      await NfcManager.isoDepHandler.transceive(buildAckCompleteApdu())
-    } catch {
-      // Best-effort ACK; full payload is already received.
-    }
-
-    const elapsedMs = Math.max(1, Date.now() - startedAt)
-    const decoded = decodeTransferEnvelope(buffer)
-    log?.(
-      `Verified SHA-256 ${decoded.sha256Hex.slice(0, 16)}... (${decoded.rawByteLength}B raw, ${decoded.wireByteLength}B wire, ${elapsedMs}ms)`
-    )
-
-    return {
-      rawBytes: decoded.dataBytes,
-      stats: {
-        chunkCount: cursor.chunkIndex,
-        chunkSize: activeChunkSizeRef.value,
-        compressed: decoded.compressed,
-        elapsedMs,
-        integrityVerified: true,
-        kind: decoded.kind,
-        maxTransceiveLength: maxTransceiveRef.value,
-        protocol: 'satsigner-hce',
-        rawByteLength: decoded.rawByteLength,
-        sha256Hex: decoded.sha256Hex,
-        throughputBytesPerSec: computeThroughputBytesPerSec(
-          decoded.wireByteLength,
-          elapsedMs
-        ),
-        wireByteLength: decoded.wireByteLength
-      },
-      text: decoded.text
-    }
-  }
-
   async function requestTechnologyOrEndReading(
     useIsoDep: boolean
   ): Promise<NfcTech | null> {
+    const readerModeFlags = useIsoDep ? getIsoDepReaderModeFlags() : undefined
     try {
       if (useIsoDep) {
-        const readerModeFlags =
-          NfcAdapter?.FLAG_READER_NFC_A !== undefined
-            ? NfcAdapter.FLAG_READER_NFC_A |
-              NfcAdapter.FLAG_READER_NFC_B |
-              NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS
-            : undefined
         return await NfcManager.requestTechnology(
           [NfcTech.IsoDep, NfcTech.Ndef],
           {
@@ -311,7 +318,7 @@ export function useNFCReader() {
 
     if (useIsoDep && matchedTech === NfcTech.IsoDep) {
       try {
-        const isoDepResult = await readSatsignerIsoDep(options)
+        const isoDepResult = await readSatsignerIsoDep(options, setProgress)
         if (isoDepResult) {
           await Promise.allSettled([NfcManager.cancelTechnologyRequest()])
           setIsReading(false)
