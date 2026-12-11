@@ -5604,8 +5604,9 @@ async function playDemo(flow, runId) {
 // Confirms every seed word by picking the right candidate, then acknowledges the warning.
 // Multisig keys skip the warning and return to the key manager instead.
 async function confirmSeedDemo(token) {
-  for (let i = 0; i < BD_MNEMONIC.length; i += 1) {
-    const pick = bdCandidates(i).indexOf(BD_MNEMONIC[i]) + 1
+  const words = bdMnemonic()
+  for (let i = 0; i < words.length; i += 1) {
+    const pick = bdCandidates(i).indexOf(words[i]) + 1
     if (!(await tapDemo(token, '#kit-body [data-choice="' + pick + '"]', 420, true))) return false
     if (!(await tapDemo(token, '#bd-next', 200, true))) return false
   }
