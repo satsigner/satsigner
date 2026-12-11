@@ -11,6 +11,7 @@ import SSCameraModal from '@/components/SSCameraModal'
 import SSEcashLightningTabs from '@/components/SSEcashLightningTabs'
 import SSEcashMintSelector from '@/components/SSEcashMintSelector'
 import SSLNURLDetails from '@/components/SSLNURLDetails'
+import SSNFCModal from '@/components/SSNFCModal'
 import SSPaymentDetails from '@/components/SSPaymentDetails'
 import SSShareableQR from '@/components/SSShareableQR'
 import SSShareButton from '@/components/SSShareButton'
@@ -34,6 +35,7 @@ export default function EcashSendPage() {
   const { invoice: invoiceParam } = useLocalSearchParams()
   const [activeTab, setActiveTab] = useState<'ecash' | 'lightning'>('ecash')
   const [cameraModalVisible, setCameraModalVisible] = useState(false)
+  const [nfcModalVisible, setNfcModalVisible] = useState(false)
   const qrRef = useRef<ViewInstance>(null)
 
   const {
@@ -44,14 +46,12 @@ export default function EcashSendPage() {
     comment,
     currentChunkIndex,
     decodedInvoice,
-    emitNFC,
     generatedToken,
     generateToken,
     getQRValue,
     getTokenURFragments,
     handleInvoiceChange,
     invoice,
-    isEmitting,
     isFetchingLNURL,
     isGenerating,
     isLNURLMode,
@@ -331,9 +331,8 @@ export default function EcashSendPage() {
                     />
                     <SSButton
                       label={t('common.emitNFC')}
-                      onPress={emitNFC}
+                      onPress={() => setNfcModalVisible(true)}
                       variant="subtle"
-                      loading={isEmitting}
                       disabled={!nfcHardwareSupported || !generatedToken}
                       style={{ flex: 1 }}
                     />
@@ -422,6 +421,14 @@ export default function EcashSendPage() {
           )}
         </SSVStack>
       </SSScrollView>
+      <SSNFCModal
+        visible={nfcModalVisible}
+        mode="write"
+        dataToWrite={generatedToken}
+        payloadKind="cashu"
+        onClose={() => setNfcModalVisible(false)}
+        onContentRead={() => undefined}
+      />
       <SSCameraModal
         visible={cameraModalVisible}
         onClose={() => setCameraModalVisible(false)}
