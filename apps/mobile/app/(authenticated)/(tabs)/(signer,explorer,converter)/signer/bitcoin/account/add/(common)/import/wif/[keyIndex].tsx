@@ -112,6 +112,9 @@ export default function ImportWif() {
   const importScript = decoded.ok
     ? scriptVersionForWifImport(scriptVersion, decoded.compressed)
     : scriptVersion
+  const canImport =
+    decoded.ok &&
+    (!needsAccountName || (localAccountName !== '' && isValidName === 'valid'))
 
   function applyWifValue(text: string) {
     setWif(text)
@@ -164,13 +167,7 @@ export default function ImportWif() {
   }
 
   async function handleImport() {
-    if (!decoded.ok) {
-      return
-    }
-    if (
-      needsAccountName &&
-      (localAccountName === '' || isValidName !== 'valid')
-    ) {
+    if (!canImport || !decoded.ok) {
       return
     }
     const secret = wifImportSecret(decoded, importScript)
@@ -209,9 +206,6 @@ export default function ImportWif() {
   }
 
   const wifError = wifInputError(wif, decoded, isEncrypted)
-  const canImport =
-    decoded.ok &&
-    (!needsAccountName || (localAccountName !== '' && isValidName === 'valid'))
 
   return (
     <SSMainLayout>
