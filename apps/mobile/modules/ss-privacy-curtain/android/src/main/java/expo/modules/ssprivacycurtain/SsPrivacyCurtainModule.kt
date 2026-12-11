@@ -23,6 +23,7 @@ private const val CURTAIN_TAG = "ss_privacy_curtain"
 class SsPrivacyCurtainModule : Module() {
   private val mainHandler = Handler(Looper.getMainLooper())
   private var enabled = false
+  @Volatile private var isForeground = true
 
   override fun definition() = ModuleDefinition {
     Name("SsPrivacyCurtain")
@@ -37,13 +38,18 @@ class SsPrivacyCurtainModule : Module() {
       }
     }
 
+    // A hide queued by JS before the activity paused must not remove the
+    // curtain the pause installed; the next `active` event issues a fresh hide.
     Function("hideCurtain") {
       runOnMain {
-        removeCurtain()
+        if (isForeground) {
+          removeCurtain()
+        }
       }
     }
 
     OnActivityEntersBackground {
+      isForeground = false
       if (!enabled) {
         return@OnActivityEntersBackground
       }
@@ -53,6 +59,7 @@ class SsPrivacyCurtainModule : Module() {
     }
 
     OnActivityEntersForeground {
+      isForeground = true
       runOnMain {
         applyRecentsScreenshotPolicy(enabled)
       }

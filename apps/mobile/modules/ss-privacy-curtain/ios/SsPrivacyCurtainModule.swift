@@ -13,6 +13,7 @@ private let curtainTag = 0x5353_5043
  */
 public final class SsPrivacyCurtainModule: Module {
   private var enabled = false
+  private var isAppActive = true
   private var observers: [NSObjectProtocol] = []
 
   public func definition() -> ModuleDefinition {
@@ -34,7 +35,14 @@ public final class SsPrivacyCurtainModule: Module {
       ) { [weak self] _ in
         self?.handleWillResignActive()
       }
-      observers = [resignObserver, backgroundObserver]
+      let activeObserver = center.addObserver(
+        forName: UIApplication.didBecomeActiveNotification,
+        object: nil,
+        queue: .main
+      ) { [weak self] _ in
+        self?.isAppActive = true
+      }
+      observers = [resignObserver, backgroundObserver, activeObserver]
     }
 
     OnDestroy {
@@ -57,14 +65,19 @@ public final class SsPrivacyCurtainModule: Module {
       }
     }
 
+    // A hide queued by JS before a resign or background transition must not
+    // remove the curtain that transition installed; the next `active` event
+    // issues a fresh hide.
     Function("hideCurtain") {
       DispatchQueue.main.async { [weak self] in
-        self?.removeCurtain()
+        guard let self, self.isAppActive else { return }
+        self.removeCurtain()
       }
     }
   }
 
   private func handleWillResignActive() {
+    isAppActive = false
     guard enabled else { return }
     showCurtain()
   }
