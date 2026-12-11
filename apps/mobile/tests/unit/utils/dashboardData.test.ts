@@ -1,11 +1,6 @@
-import { buildPriceChartData } from '@/hooks/useConverterDashboardData'
-import {
-  computeLightningDashboardBalance,
-  countArkTransactionLabels,
-  doesLndMatchNetwork
-} from '@/hooks/useSignerDashboardData'
 import type { ArkMovement } from '@/types/models/Ark'
 import type { LNDChannel } from '@/types/models/Lightning'
+import { buildPriceChartData } from '@/utils/converterPriceChart'
 import {
   AMOUNT_SLOT,
   buildConverterDashboardWidgets,
@@ -37,6 +32,11 @@ import {
 } from '@/utils/dashboardFixtures'
 import { planDashboardLayout } from '@/utils/dashboardLayout'
 import { nostrAccountHref } from '@/utils/nostrNavigation'
+import {
+  computeLightningDashboardBalance,
+  countArkTransactionLabels,
+  doesLndMatchNetwork
+} from '@/utils/signerDashboardTotals'
 
 describe('dashboardData', () => {
   it('masks sats and fiat values when privacyMode is active', () => {
