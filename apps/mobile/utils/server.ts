@@ -14,6 +14,11 @@ export function isSameServer(
   return isSameServerEndpoint(a, b) && a.name === b.name
 }
 
+/** One entry of the custom server list, which holds servers of every network. */
+export function isSameCustomServer(a: Server, b: Server) {
+  return a.network === b.network && isSameServer(a, b)
+}
+
 /**
  * The list row for a saved server: its exact entry, else the first row on the
  * same endpoint, as a saved server can carry a name the list no longer uses.

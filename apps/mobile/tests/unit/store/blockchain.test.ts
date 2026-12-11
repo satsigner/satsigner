@@ -92,6 +92,33 @@ describe('blockchain store - setSelectedNetwork', () => {
   })
 })
 
+describe('blockchain store - updateCustomServer', () => {
+  beforeEach(() => {
+    useBlockchainStore.setState(useBlockchainStore.getInitialState(), true)
+  })
+
+  it('updates only the entry on the same backend', () => {
+    const esplora: Server = {
+      backend: 'esplora',
+      name: 'Node',
+      network: 'bitcoin',
+      url: 'http://node.local:3002'
+    }
+    const rpc: Server = { ...esplora, backend: 'rpc' }
+    const store = useBlockchainStore.getState()
+    store.addCustomServer(rpc)
+    store.addCustomServer(esplora)
+
+    const updated = { ...esplora, isPrivate: true }
+    store.updateCustomServer({ ...esplora }, updated)
+
+    expect(useBlockchainStore.getState().customServers).toStrictEqual([
+      rpc,
+      updated
+    ])
+  })
+})
+
 describe('blockchain store - removeCustomServer', () => {
   const customServer: Server = {
     backend: 'electrum',
