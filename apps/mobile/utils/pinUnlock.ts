@@ -3,6 +3,7 @@ import { useAccountsStore } from '@/store/accounts'
 import type { EncryptedKeySecret } from '@/types/models/Account'
 import {
   commitPinMaterial,
+  getCommittedPinDigest,
   migratePinKdfIfNeeded,
   preparePinMaterial,
   recoverWorkingPinDigest
@@ -33,23 +34,25 @@ async function getFirstEncryptedKeyProbe(): Promise<EncryptedKeySecret | null> {
   return null
 }
 
-/** Freeze the AES key for this unlocked session, recovering a crashed KDF upgrade. */
+/**
+ * Freeze the AES key for this unlocked session, recovering a crashed KDF
+ * upgrade. While a re-key journal is unsettled no probe may promote a digest:
+ * the session takes the keychain's digest, which the journal settles every
+ * secret on. Fails the unlock rather than bind a digest the keychain lacks.
+ */
 async function bindSessionPinDigest(
   pin: string,
   salt: string,
   storedDigest: string
 ): Promise<void> {
-  try {
-    if (await hasPendingPinRekey()) {
-      setSessionPinDigest(storedDigest)
-      return
-    }
-    const probe = await getFirstEncryptedKeyProbe()
-    const digest = await recoverWorkingPinDigest(pin, salt, storedDigest, probe)
-    setSessionPinDigest(digest)
-  } catch {
-    setSessionPinDigest(storedDigest)
+  const rekeyPending = await hasPendingPinRekey().catch(() => true)
+  if (rekeyPending) {
+    setSessionPinDigest((await getCommittedPinDigest()) ?? storedDigest)
+    return
   }
+  const probe = await getFirstEncryptedKeyProbe()
+  const digest = await recoverWorkingPinDigest(pin, salt, storedDigest, probe)
+  setSessionPinDigest(digest)
 }
 
 /**
