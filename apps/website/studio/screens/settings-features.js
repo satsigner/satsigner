@@ -73,7 +73,7 @@ registerScreen('settings-features', {
       ss.settingsCard({ title: t('settings.features.autoSelectUtxos.title'), description: t('settings.features.autoSelectUtxos.description'), icon: ss.icon('bubbles', { size: 24 }), go: 'settings-features-auto-select' }),
       ss.settingsCard({ title: t('settings.features.bip39.title'), description: t('settings.features.bip39.description'), icon: ss.icon('seed', { size: 24 }), go: 'settings-features-bip39' }),
       ss.settingsCard({ title: t('settings.payjoin.title'), description: t('settings.payjoin.description'), icon: ss.icon('bubbles', { size: 24 }), go: 'settings-features-payjoin' }),
-      ss.settingsCard({ title: 'Branta', description: 'Opt-in merchant & payee verification before sending', icon: ss.icon('eye', { size: 24 }), go: 'settings-features-branta' }))}</div>`
+      ss.settingsCard({ title: t('settings.branta.title'), description: t('settings.branta.description'), icon: ss.icon('lock', { size: 24 }), go: 'settings-features-branta' }))}</div>`
 })
 
 // features/autoSelectUtxos.tsx — saves immediately
