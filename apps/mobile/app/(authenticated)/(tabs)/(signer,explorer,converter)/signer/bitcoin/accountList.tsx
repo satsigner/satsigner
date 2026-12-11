@@ -55,7 +55,7 @@ import { usePriceStore } from '@/store/price'
 import { useWalletsStore } from '@/store/wallets'
 import { Colors } from '@/styles'
 import type { Account } from '@/types/models/Account'
-import type { Network } from '@/types/settings/blockchain'
+import { NetworkSchema } from '@/types/settings/blockchain'
 import {
   getAccountTotalBalance,
   isAutoSyncDue,
@@ -77,6 +77,8 @@ import type { SampleWallet } from '@/utils/sampleWallet'
 import { buildSampleWalletLabels } from '@/utils/sampleWalletLabels'
 import { createSyncFailureBatch } from '@/utils/syncFailureToasts'
 import { time } from '@/utils/time'
+
+const NETWORK_TABS = NetworkSchema.options
 
 function accountShowsFingerprint(account: Account) {
   return account.keys[0]?.creationType !== 'importAddress'
@@ -178,19 +180,7 @@ export default function AccountList() {
 
   const [loadingWallet, setLoadingWallet] = useState<SampleWallet>()
 
-  const tabs: { key: Network }[] = [
-    { key: 'bitcoin' },
-    { key: 'testnet' },
-    { key: 'signet' }
-  ]
-  const [tabIndex, setTabIndex] = useState(() => {
-    const index = tabs.findIndex((tab) => tab.key === network)
-    return Math.max(index, 0)
-  })
-
-  const filteredAccounts = accounts.filter(
-    (acc) => acc.network === tabs[tabIndex].key
-  )
+  const filteredAccounts = accounts.filter((acc) => acc.network === network)
   const fingerprints = useAccountsFingerprints(filteredAccounts)
 
   const totalBalance = useMemo(() => {
@@ -224,13 +214,6 @@ export default function AccountList() {
     useVerifyConnection()
   const { blockHeight, nextBlockFee, blockHeightSource } = useNetworkInfo()
 
-  useEffect(() => {
-    const currentNetwork = tabs[tabIndex].key
-    if (currentNetwork !== network) {
-      setSelectedNetwork(currentNetwork)
-    }
-  }, [tabIndex]) // eslint-disable-line react-hooks/exhaustive-deps
-
   async function syncAccounts() {
     if (connectionMode !== 'auto') {
       return
@@ -239,7 +222,7 @@ export default function AccountList() {
     const now = time.now()
 
     const eligibleAccounts = accounts.filter((account) => {
-      if (account.network !== tabs[tabIndex].key) {
+      if (account.network !== network) {
         return false
       }
       if (
@@ -327,7 +310,7 @@ export default function AccountList() {
   }
 
   async function handleLoadSampleWallet(type: SampleWallet) {
-    if (isSampleWalletLoaded(type, tabs[tabIndex].key, accounts, addresses)) {
+    if (isSampleWalletLoaded(type, network, accounts, addresses)) {
       toast.info(t('accounts.sampleAlreadyLoaded'))
       return
     }
@@ -350,15 +333,9 @@ export default function AccountList() {
     setKeyCount(1)
     setKeysRequired(1)
 
-    const currentNetwork = tabs[tabIndex].key
+    const bdkNetwork = appNetworkToBdkNetwork(network)
 
-    const bdkNetwork = appNetworkToBdkNetwork(currentNetwork)
-
-    setNetwork(currentNetwork)
-
-    if (currentNetwork !== network) {
-      setSelectedNetwork(currentNetwork)
-    }
+    setNetwork(network)
 
     switch (type) {
       case 'segwit': {
@@ -589,9 +566,7 @@ export default function AccountList() {
   }
 
   function handleReorderAccounts(reorderedAccounts: Account[]) {
-    const otherNetworkAccounts = accounts.filter(
-      (a) => a.network !== tabs[tabIndex].key
-    )
+    const otherNetworkAccounts = accounts.filter((a) => a.network !== network)
     const newAccounts = [...otherNetworkAccounts, ...reorderedAccounts]
     setAccounts(newAccounts)
   }
@@ -606,11 +581,11 @@ export default function AccountList() {
         paddingVertical: 0
       }}
     >
-      {tabs.map((tab, index) => (
+      {NETWORK_TABS.map((tabNetwork) => (
         <SSActionButton
-          key={tab.key}
+          key={tabNetwork}
           style={{ height: 48, width: '30%' }}
-          onPress={() => setTabIndex(index)}
+          onPress={() => setSelectedNetwork(tabNetwork)}
         >
           <SSVStack gap="none">
             <SSText
@@ -618,9 +593,9 @@ export default function AccountList() {
               uppercase
               style={{ letterSpacing: 3, lineHeight: 20 }}
             >
-              {tab.key}
+              {t(`bitcoin.network.${tabNetwork}`)}
             </SSText>
-            {tabIndex === index && (
+            {tabNetwork === network && (
               <View
                 style={{
                   alignSelf: 'center',
