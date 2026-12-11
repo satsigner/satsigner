@@ -60,6 +60,7 @@ describe('computeSweepEstimate', () => {
   it('returns empty when no UTXOs exist', () => {
     expect(
       computeSweepEstimate({
+        compressed: true,
         destinationAddress: DESTINATION_MAINNET,
         feeRateSatPerVb: 5,
         network: 'bitcoin',
@@ -76,6 +77,7 @@ describe('computeSweepEstimate', () => {
     'prices the %s preview address as a P2WPKH output',
     (network, address) => {
       const result = computeSweepEstimate({
+        compressed: true,
         destinationAddress: address,
         feeRateSatPerVb: 1,
         network,
@@ -86,8 +88,26 @@ describe('computeSweepEstimate', () => {
     }
   )
 
+  it.each([
+    [true, 190],
+    [false, 222]
+  ])(
+    'prices a P2PKH input by its public key (compressed: %s)',
+    (compressed, vbytes) => {
+      const result = computeSweepEstimate({
+        compressed,
+        destinationAddress: DESTINATION_MAINNET,
+        feeRateSatPerVb: 1,
+        network: 'bitcoin',
+        utxos: [{ scriptType: 'P2PKH', value: 10_000 }]
+      })
+      expect(result).toMatchObject({ ok: true, vbytes })
+    }
+  )
+
   it('returns belowDust when balance cannot cover fee + dust', () => {
     const result = computeSweepEstimate({
+      compressed: true,
       destinationAddress: DESTINATION_MAINNET,
       feeRateSatPerVb: 10,
       network: 'bitcoin',
@@ -134,6 +154,7 @@ describe('buildSignedSweepTransaction', () => {
     expect(tx.outs).toHaveLength(1)
     expect(Number(tx.outs[0].value)).toBe(signed.receiveSats)
     expect(signed.receiveSats + signed.feeSats).toBe(50_000)
+    expect(signed.feeSats / tx.virtualSize()).toBeGreaterThanOrEqual(5)
   })
 
   it('signs and finalizes a mixed sweep across P2PKH, P2SH-P2WPKH, P2WPKH, and P2TR', () => {
@@ -173,5 +194,6 @@ describe('buildSignedSweepTransaction', () => {
     expect(tx.outs).toHaveLength(1)
     expect(Number(tx.outs[0].value)).toBe(signed.receiveSats)
     expect(signed.receiveSats + signed.feeSats).toBe(total)
+    expect(signed.feeSats / tx.virtualSize()).toBeGreaterThanOrEqual(5)
   })
 })

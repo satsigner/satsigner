@@ -10,12 +10,14 @@ import {
   SWEEP_DEFAULT_OUTPUT_VBYTES,
   SWEEP_INPUT_VBYTES,
   SWEEP_OUTPUT_OVERHEAD_VBYTES,
-  SWEEP_TX_BASE_VBYTES
+  SWEEP_TX_BASE_VBYTES,
+  SWEEP_UNCOMPRESSED_P2PKH_INPUT_VBYTES
 } from '@/constants/wifSweep'
 import type {
   SignedSweepTransaction,
   SweepCandidateAddress,
   SweepEstimate,
+  SweepScriptType,
   SweepUtxo
 } from '@/types/models/WifSweep'
 import type { Network } from '@/types/settings/blockchain'
@@ -25,6 +27,7 @@ bitcoinjs.initEccLib(ecc)
 
 type SweepEstimateParams = {
   utxos: readonly Pick<SweepUtxo, 'scriptType' | 'value'>[]
+  compressed: boolean
   destinationAddress: string
   feeRateSatPerVb: number
   network: Network
@@ -130,13 +133,24 @@ export function deriveSweepCandidateAddresses(
   return candidates
 }
 
+function estimateInputVbytes(
+  scriptType: SweepScriptType,
+  compressed: boolean
+): number {
+  if (scriptType === 'P2PKH' && !compressed) {
+    return SWEEP_UNCOMPRESSED_P2PKH_INPUT_VBYTES
+  }
+  return SWEEP_INPUT_VBYTES[scriptType]
+}
+
 export function estimateSweepVbytes(
   utxos: readonly Pick<SweepUtxo, 'scriptType'>[],
+  compressed: boolean,
   destinationAddress: string,
   network: Network
 ): number {
   const inputsVbytes = utxos.reduce(
-    (sum, utxo) => sum + SWEEP_INPUT_VBYTES[utxo.scriptType],
+    (sum, utxo) => sum + estimateInputVbytes(utxo.scriptType, compressed),
     0
   )
   const outputVbytes = estimateOutputVbytes(destinationAddress, network)
@@ -145,6 +159,7 @@ export function estimateSweepVbytes(
 
 export function computeSweepEstimate({
   utxos,
+  compressed,
   destinationAddress,
   feeRateSatPerVb,
   network
@@ -153,7 +168,12 @@ export function computeSweepEstimate({
     return { ok: false, reason: 'empty', totalSats: 0 }
   }
   const totalSats = utxos.reduce((sum, utxo) => sum + utxo.value, 0)
-  const vbytes = estimateSweepVbytes(utxos, destinationAddress, network)
+  const vbytes = estimateSweepVbytes(
+    utxos,
+    compressed,
+    destinationAddress,
+    network
+  )
   const feeSats = Math.ceil(vbytes * feeRateSatPerVb)
   const receiveSats = totalSats - feeSats
   if (receiveSats < DUST_LIMIT) {
@@ -217,6 +237,7 @@ export function buildSignedSweepTransaction({
   network
 }: BuildSweepTransactionParams): SignedSweepTransaction {
   const estimate = computeSweepEstimate({
+    compressed,
     destinationAddress,
     feeRateSatPerVb,
     network,

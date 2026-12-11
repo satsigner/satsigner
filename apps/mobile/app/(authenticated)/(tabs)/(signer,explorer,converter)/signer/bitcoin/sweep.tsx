@@ -101,8 +101,9 @@ export default function SweepPrivateKey() {
       : SWEEP_PREVIEW_ADDRESS_TESTNET
 
   const estimate =
-    scanned && validFeeRate
+    scanned && validFeeRate && decoded.ok
       ? computeSweepEstimate({
+          compressed: decoded.compressed,
           destinationAddress: previewAddress,
           feeRateSatPerVb: parsedFeeRate,
           network,
