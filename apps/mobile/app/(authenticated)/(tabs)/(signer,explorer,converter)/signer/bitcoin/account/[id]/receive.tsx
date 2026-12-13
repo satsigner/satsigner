@@ -688,13 +688,9 @@ export default function Receive() {
     setAmountMode('fiat')
   }
 
+  // Fiat edits and repricing already keep the sats amount in step, so going
+  // back must not re-derive it from the cent-rounded fiat value.
   function handleSwitchToSats() {
-    if (localFiatAmount) {
-      const sats = getSatsFromFiat(localFiatAmount)
-      if (sats !== null) {
-        setLocalCustomAmount(sats.toString())
-      }
-    }
     setAmountMode('sats')
   }
 
