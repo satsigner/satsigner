@@ -3,8 +3,31 @@ import {
   isHistoricalFiatAvailable,
   missingHistoricalFiatData,
   normalizeFiatPriceApiUrl,
+  satsOnFiatExit,
   satsToFiat
 } from '@/utils/fiat'
+
+describe('satsOnFiatExit', () => {
+  it('keeps the exact sats when the fiat only came from toggling', () => {
+    expect(satsOnFiatExit('12346', '12.35', 100_000)).toBe('12346')
+  })
+
+  it('converts the fiat again when the price changed after it was entered', () => {
+    expect(satsOnFiatExit('10100', '10.10', 101_000)).toBe('10000')
+  })
+
+  it('converts an edited fiat amount', () => {
+    expect(satsOnFiatExit('12345', '20', 100_000)).toBe('20000')
+  })
+
+  it('keeps the sats when the price is unknown', () => {
+    expect(satsOnFiatExit('12345', '20', 0)).toBe('12345')
+  })
+
+  it('clears the sats when the fiat amount is empty', () => {
+    expect(satsOnFiatExit('', '', 100_000)).toBe('')
+  })
+})
 
 describe('satsToFiat', () => {
   it('converts sats at the given bitcoin price', () => {

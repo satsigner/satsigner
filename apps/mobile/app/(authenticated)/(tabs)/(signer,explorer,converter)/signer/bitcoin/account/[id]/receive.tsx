@@ -67,7 +67,7 @@ import {
   receiveAddressPath,
   resolveReceiveAddressSelection
 } from '@/utils/externalAddress'
-import { fiatToSats, satsToFiat } from '@/utils/fiat'
+import { fiatToSats, satsOnFiatExit, satsToFiat } from '@/utils/fiat'
 import { formatDate, formatNumber } from '@/utils/format'
 import { formatPayjoinExpiringLabel } from '@/utils/payjoinExpiry'
 import { isPayjoinSuccess } from '@/utils/payjoinSessionStatus'
@@ -696,9 +696,10 @@ export default function Receive() {
     setAmountMode('fiat')
   }
 
-  // Fiat edits and repricing already keep the sats amount in step, so going
-  // back must not re-derive it from the cent-rounded fiat value.
   function handleSwitchToSats() {
+    setLocalCustomAmount(
+      satsOnFiatExit(localCustomAmount, localFiatAmount ?? '', conversionPrice)
+    )
     setAmountMode('sats')
   }
 
