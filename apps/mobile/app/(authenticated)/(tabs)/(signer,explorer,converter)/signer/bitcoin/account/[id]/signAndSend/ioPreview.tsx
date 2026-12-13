@@ -773,19 +773,20 @@ export default function IOPreview() {
 
   const [selectedPeriod] = useState<SSFeeRateChartProps['timeRange']>('2hours')
 
-  const { data: mempoolStatistics } = useQuery<MempoolStatistics[]>({
-    enabled: isFocused,
-    queryFn: () =>
-      mempoolOracle.getMempoolStatistics(
-        selectedPeriod === '2hours'
-          ? '2h'
-          : selectedPeriod === 'day'
-            ? '24h'
-            : '1w'
-      ),
-    queryKey: ['statistics', selectedPeriod],
-    staleTime: time.minutes(5)
-  })
+  const { data: mempoolStatistics, isError: mempoolStatisticsFailed } =
+    useQuery<MempoolStatistics[]>({
+      enabled: isFocused,
+      queryFn: () =>
+        mempoolOracle.getMempoolStatistics(
+          selectedPeriod === '2hours'
+            ? '2h'
+            : selectedPeriod === 'day'
+              ? '24h'
+              : '1w'
+        ),
+      queryKey: ['statistics', selectedPeriod],
+      staleTime: time.minutes(5)
+    })
 
   const remainingBalance = getTransactionRemainingBalance(
     utxosSelectedValue,
@@ -1116,7 +1117,6 @@ export default function IOPreview() {
     setInputToRemove(null)
   }
 
-  // Only the privacy mode excludes a removed input and rebuilds around it.
   const rebuildsOnRemove = selectedAutoSelectUtxos === 'privacy'
 
   function handleConfirmRemoveInput() {
@@ -2084,6 +2084,7 @@ export default function IOPreview() {
         >
           <SSFeeRateChart
             mempoolStatistics={mempoolStatistics}
+            loadFailed={mempoolStatisticsFailed}
             timeRange="2hours"
           />
           <SSFeeInput

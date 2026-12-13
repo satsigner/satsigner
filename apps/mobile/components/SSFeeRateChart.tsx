@@ -57,7 +57,6 @@ type YKey = (typeof Y_KEYS)[number]
 
 export type SSFeeRateChartProps = {
   mempoolStatistics: MempoolStatistics[] | undefined
-  /** The statistics request failed, so they will not arrive. */
   loadFailed?: boolean
   timeRange: 'week' | 'day' | '2hours'
 }
