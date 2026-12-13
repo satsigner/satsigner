@@ -224,10 +224,10 @@ export const useNodesAndLinks = ({
     if (inputs.size > 0 && transactions.size > 0) {
       const blockDepth = maxExistingDepth + 2
 
+      // Both callers pass the full output list, change included.
       const { size, vsize } = estimateTransactionSize(
         [...inputs.values()],
-        outputs,
-        true
+        outputs
       )
       const minerFee =
         minerFeeSats !== undefined

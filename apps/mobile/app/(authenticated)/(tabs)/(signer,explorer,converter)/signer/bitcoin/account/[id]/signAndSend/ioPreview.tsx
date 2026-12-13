@@ -1360,6 +1360,7 @@ export default function IOPreview() {
               inputs={inputs}
               outputs={singleTxOutputs}
               feeRate={localFeeRate}
+              minerFeeSats={fundingMinerFee}
               elevatedFeeRateHighlight={elevatedFeeRateHighlight}
               ownAddresses={ownAddressesSet}
               txLabelsById={txLabelsById}
