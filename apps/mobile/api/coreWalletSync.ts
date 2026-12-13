@@ -25,7 +25,7 @@ import { peekDerivedAddress } from '@/utils/derivedAddress'
 import { RpcError } from '@/utils/errors'
 import { computeRpcScanStartHeight } from '@/utils/rpcScanStartHeight'
 import { sleep } from '@/utils/time'
-import { sumUtxoValues } from '@/utils/utxo'
+import { sumUtxoValues, withAddressKeychain } from '@/utils/utxo'
 import {
   annotateTransactionsWithWalletOwnership,
   collectTransactionOutputAddresses,
@@ -784,14 +784,7 @@ async function syncWithCoreWallet(
     internal: coreMaxInternal
   })
 
-  const keychainByAddress = new Map(
-    addresses.map((address) => [address.address, address.keychain])
-  )
-  // Core's listunspent has no keychain, so it comes from the derived address.
-  const keyedUtxos = utxos.map((utxo) => ({
-    ...utxo,
-    keychain: keychainByAddress.get(utxo.addressTo ?? '') ?? utxo.keychain
-  }))
+  const keyedUtxos = withAddressKeychain(utxos, addresses)
 
   const ownedTransactions = annotateTransactionsWithWalletOwnership(
     transactions,
