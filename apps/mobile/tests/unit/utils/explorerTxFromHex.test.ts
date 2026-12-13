@@ -1,6 +1,6 @@
 import * as bitcoinjs from 'bitcoinjs-lib'
 
-import { explorerTxFromHex } from '@/hooks/useExplorerTransaction'
+import { explorerTxFromHex } from '@/utils/explorerTxFromHex'
 
 const P2WPKH_SCRIPT = Buffer.from(`0014${'ab'.repeat(20)}`, 'hex')
 const OP_RETURN_SCRIPT = bitcoinjs.script.compile([
@@ -17,22 +17,25 @@ function buildTxHex() {
 }
 
 describe('explorerTxFromHex', () => {
-  it('derives standard output addresses for the selected network', () => {
+  it('derives a signet address for a standard output', () => {
     const { outputs } = explorerTxFromHex(buildTxHex(), 'signet')
 
     expect(outputs[0]?.address).toBe(
-      bitcoinjs.address.fromOutputScript(
-        P2WPKH_SCRIPT,
-        bitcoinjs.networks.testnet
-      )
+      'tb1q4w46h2at4w46h2at4w46h2at4w46h2atqjldwr'
     )
-    expect(outputs[0]?.address).toMatch(/^tb1q/)
   })
 
-  it('leaves outputs without an address form empty', () => {
+  it('derives a mainnet address on bitcoin', () => {
     const { outputs } = explorerTxFromHex(buildTxHex(), 'bitcoin')
 
-    expect(outputs[0]?.address).toMatch(/^bc1q/)
+    expect(outputs[0]?.address).toBe(
+      'bc1q4w46h2at4w46h2at4w46h2at4w46h2at25y74s'
+    )
+  })
+
+  it('leaves an OP_RETURN output without an address', () => {
+    const { outputs } = explorerTxFromHex(buildTxHex(), 'signet')
+
     expect(outputs[1]?.address).toBeUndefined()
   })
 })
