@@ -7,6 +7,7 @@ import {
   formatConfirmations,
   formatConfirmationsWithBlock,
   formatDate,
+  formatDifficulty,
   formatFeeRateSatPerVb,
   formatLargeNumber,
   formatMaskedSats,
@@ -306,5 +307,15 @@ describe('formatConfirmationsWithBlock', () => {
 describe('formatBlockWeight', () => {
   it('shows the weight against the block limit in weight units', () => {
     expect(formatBlockWeight(1_039_432)).toBe('1,039,432 / 4,000,000 WU')
+  })
+})
+
+describe('formatDifficulty', () => {
+  it('keeps significant digits for difficulties below 1', () => {
+    expect(formatDifficulty(0.048_597_145_348_733_74)).toBe('0.0486')
+  })
+
+  it('rounds difficulties of 1 and above to whole numbers', () => {
+    expect(formatDifficulty(1_234_567.89)).toBe('1,234,568')
   })
 })
