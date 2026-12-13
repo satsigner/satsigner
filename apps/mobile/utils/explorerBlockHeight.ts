@@ -1,6 +1,7 @@
 const BLOCK_HEIGHT_DIGITS_REGEX = /^[0-9]+$/
-// Digit grouping the user may copy from a displayed height ("334,997").
-const BLOCK_HEIGHT_GROUPING_REGEX = /[,\s]/g
+// Thousands grouping as shown for heights elsewhere ("334,997", "334 997").
+const GROUPED_BLOCK_HEIGHT_REGEX = /^\d{1,3}([, ]\d{3})+$/
+const BLOCK_HEIGHT_SEPARATOR_REGEX = /[, ]/g
 
 export function parseBlockHeightInput(text: string, maxHeight: number) {
   if (!BLOCK_HEIGHT_DIGITS_REGEX.test(text)) {
@@ -14,8 +15,12 @@ export function parseBlockHeightInput(text: string, maxHeight: number) {
 }
 
 export function parseGroupedBlockHeightInput(text: string, maxHeight: number) {
+  const trimmed = text.trim()
+  if (!GROUPED_BLOCK_HEIGHT_REGEX.test(trimmed)) {
+    return parseBlockHeightInput(trimmed, maxHeight)
+  }
   return parseBlockHeightInput(
-    text.replaceAll(BLOCK_HEIGHT_GROUPING_REGEX, ''),
+    trimmed.replaceAll(BLOCK_HEIGHT_SEPARATOR_REGEX, ''),
     maxHeight
   )
 }
