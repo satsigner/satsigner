@@ -145,7 +145,7 @@ function SSTransactionVoutList({
               ) : null}
               <SSVStack>
                 <SSText color="muted">
-                  {t('transaction.unlockingScript')}
+                  {t('transaction.lockingScript')}
                 </SSText>
                 <SSScriptDecoded script={output.script || []} />
               </SSVStack>
