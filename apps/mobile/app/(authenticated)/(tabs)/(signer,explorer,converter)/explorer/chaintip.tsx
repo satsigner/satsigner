@@ -94,7 +94,8 @@ export default function ChainTip() {
   const { data: chainData, isError, isLoading } = useChainTipData()
   const { data: externalData, isLoading: isLoadingExternal } =
     useMempoolExtendedData(showExternal)
-  const { data: mempoolStatistics } = useChainTipMempoolStats(
+  const { data: mempoolStatistics, isError: mempoolStatisticsFailed } =
+    useChainTipMempoolStats(
     '2h',
     showExternal
   )
@@ -298,6 +299,7 @@ export default function ChainTip() {
               <SSVStack gap="sm" style={{ marginTop: 8 }}>
                 <SSFeeRateChart
                   mempoolStatistics={mempoolStatistics}
+                  loadFailed={mempoolStatisticsFailed}
                   timeRange="2hours"
                 />
               </SSVStack>

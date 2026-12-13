@@ -1329,6 +1329,8 @@
     "key": "Key",
     "label": "Label",
     "less": "Less",
+    "feeChartFailed": "Could not load fee data. Check the mempool URL in Network settings.",
+    "feeChartLoading": "Loading chart...",
     "loading": "Loading",
     "loadingX": "Loading %{x}...",
     "loadMore": "Load more",

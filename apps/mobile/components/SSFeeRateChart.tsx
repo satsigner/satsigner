@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import { CartesianChart, StackedArea } from 'victory-native'
 
 import { MS_PER_SECOND } from '@/constants/time'
+import { t } from '@/locales'
 import { Colors } from '@/styles'
 import type { MempoolStatistics } from '@/types/models/Blockchain'
 import { bytes } from '@/utils/bytes'
@@ -56,6 +57,8 @@ type YKey = (typeof Y_KEYS)[number]
 
 export type SSFeeRateChartProps = {
   mempoolStatistics: MempoolStatistics[] | undefined
+  /** The statistics request failed, so they will not arrive. */
+  loadFailed?: boolean
   timeRange: 'week' | 'day' | '2hours'
 }
 
@@ -64,7 +67,11 @@ const LABEL_LINE_HEIGHT = LABEL_FONT_SIZE + 4
 const CHART_HEIGHT = 300
 const MIN_KEY_SHARE = 0.02 // Only show key if its band is at least 2% of total at latest point
 
-function SSFeeRateChart({ mempoolStatistics, timeRange }: SSFeeRateChartProps) {
+function SSFeeRateChart({
+  mempoolStatistics,
+  loadFailed = false,
+  timeRange
+}: SSFeeRateChartProps) {
   const font = useFont(sansSerif, 12)
   const labelFont = useFont(sansSerif, LABEL_FONT_SIZE)
   const [chartBounds, setChartBounds] = useState<{
@@ -194,7 +201,9 @@ function SSFeeRateChart({ mempoolStatistics, timeRange }: SSFeeRateChartProps) {
   if (!mempoolStatistics) {
     return (
       <View style={{ flex: 1 }}>
-        <Text style={{ color: '#fff', padding: 16 }}>Loading chart...</Text>
+        <Text style={{ color: '#fff', padding: 16 }}>
+          {loadFailed ? t('common.feeChartFailed') : t('common.feeChartLoading')}
+        </Text>
       </View>
     )
   }
