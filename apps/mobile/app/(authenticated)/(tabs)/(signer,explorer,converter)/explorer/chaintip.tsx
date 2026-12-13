@@ -95,10 +95,7 @@ export default function ChainTip() {
   const { data: externalData, isLoading: isLoadingExternal } =
     useMempoolExtendedData(showExternal)
   const { data: mempoolStatistics, isError: mempoolStatisticsFailed } =
-    useChainTipMempoolStats(
-    '2h',
-    showExternal
-  )
+    useChainTipMempoolStats('2h', showExternal)
   const { data: priceHistoryResult, isLoading: isLoadingPrice } =
     useChainTipPriceHistory(fiatCurrency, showExternal)
   const priceChartFont = useFont(chartFont, 10)

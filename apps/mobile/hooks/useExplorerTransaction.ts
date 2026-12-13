@@ -275,7 +275,12 @@ export function useExplorerTransaction(txid: string | null) {
 
     try {
       const result = await withExplorerTimeout(
-        fetchFromMempool(normalizedTxid, oracle, selectedNetwork, setLoadingPhase),
+        fetchFromMempool(
+          normalizedTxid,
+          oracle,
+          selectedNetwork,
+          setLoadingPhase
+        ),
         oracle.baseUrl
       )
       setMempoolTx(result)

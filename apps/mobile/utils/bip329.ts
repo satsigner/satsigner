@@ -37,14 +37,12 @@ export const bip329mimes: Record<Bip329FileType, string> = {
 
 // Android's MediaStore types .jsonl files as application/octet-stream and
 // .csv files as text/comma-separated-values, so the picker must accept those.
-export const bip329importMimes: Record<
-  Bip329FileType,
-  PickFileProps['type']
-> = {
-  CSV: ['text/csv', 'text/comma-separated-values'],
-  JSON: 'application/json',
-  JSONL: ['text/plain', 'application/octet-stream']
-}
+export const bip329importMimes: Record<Bip329FileType, PickFileProps['type']> =
+  {
+    CSV: ['text/csv', 'text/comma-separated-values'],
+    JSON: 'application/json',
+    JSONL: ['text/plain', 'application/octet-stream']
+  }
 
 // These aliases is to handle importing from wallets which do not respect the
 // standard names defined in BIP329 but define their own nonsense

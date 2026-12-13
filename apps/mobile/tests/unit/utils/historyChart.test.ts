@@ -481,9 +481,9 @@ describe('formatFiatAxisTick', () => {
 describe('formatTimeAxisTick', () => {
   it('labels year boundaries with the year', () => {
     expect(formatTimeAxisTick(new Date(2025, 0, 1))).toBe('2025')
-    expect(
-      formatTimeAxisTick(new Date(2026, 0, 1), new Date(2025, 0, 1))
-    ).toBe('2026')
+    expect(formatTimeAxisTick(new Date(2026, 0, 1), new Date(2025, 0, 1))).toBe(
+      '2026'
+    )
   })
 
   it('labels other ticks with month and day', () => {

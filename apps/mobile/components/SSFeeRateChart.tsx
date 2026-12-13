@@ -202,7 +202,9 @@ function SSFeeRateChart({
     return (
       <View style={{ flex: 1 }}>
         <Text style={{ color: '#fff', padding: 16 }}>
-          {loadFailed ? t('common.feeChartFailed') : t('common.feeChartLoading')}
+          {loadFailed
+            ? t('common.feeChartFailed')
+            : t('common.feeChartLoading')}
         </Text>
       </View>
     )

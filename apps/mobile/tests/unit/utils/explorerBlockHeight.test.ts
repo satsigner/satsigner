@@ -32,7 +32,10 @@ describe('parseGroupedBlockHeightInput', () => {
     expect(parseGroupedBlockHeightInput(text, MAX_HEIGHT)).toBe(height)
   })
 
-  it.each(['200.000', '1.5', '12a', '', ',', '330,001'])('rejects %p', (text) => {
-    expect(parseGroupedBlockHeightInput(text, MAX_HEIGHT)).toBeNull()
-  })
+  it.each(['200.000', '1.5', '12a', '', ',', '330,001'])(
+    'rejects %p',
+    (text) => {
+      expect(parseGroupedBlockHeightInput(text, MAX_HEIGHT)).toBeNull()
+    }
+  )
 })
