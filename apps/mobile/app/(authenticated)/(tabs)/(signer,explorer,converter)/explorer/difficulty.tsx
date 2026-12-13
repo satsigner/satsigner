@@ -34,7 +34,7 @@ import {
   formatExplorerBackendSource,
   getExplorerCapability
 } from '@/utils/explorerCapabilities'
-import { formatDate, formatNumber, formatTimeFromNow } from '@/utils/format'
+import { formatDate, formatDifficulty, formatTimeFromNow } from '@/utils/format'
 import { time } from '@/utils/time'
 import { weightToVsize } from '@/utils/transaction'
 
@@ -201,7 +201,9 @@ function ExplorerDifficulty() {
         sourceLabel={backendSourceLabel}
       >
         <SSText weight="bold">
-          {chainData?.difficulty ? formatNumber(chainData.difficulty, 2) : '--'}
+          {chainData?.difficulty
+            ? formatDifficulty(chainData.difficulty)
+            : '--'}
         </SSText>
         <SSText color="muted" size="xs">
           {tn('tipHeight', {
