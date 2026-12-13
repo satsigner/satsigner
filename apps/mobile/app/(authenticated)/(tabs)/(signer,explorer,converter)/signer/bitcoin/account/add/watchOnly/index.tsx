@@ -730,6 +730,8 @@ export default function WatchOnly() {
     }
 
     updateAccount(data.accountWithEncryptedSecret)
+    // Only a created account ends the draft; a failed try keeps it for a retry.
+    clearAccount()
     toast.success(t('watchonly.success.accountCreated'))
     router.dismissAll()
     router.navigate(
@@ -752,7 +754,6 @@ export default function WatchOnly() {
         toast.error(t('watchonly.error.creationFailed'))
       })
       .finally(() => {
-        clearAccount()
         setIsLoadingWallet(false)
       })
   }
