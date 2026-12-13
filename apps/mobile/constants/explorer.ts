@@ -11,7 +11,8 @@ export const EXPLORER_REQUEST_TOR_TIMEOUT_MS = 90_000
 // One retry absorbs a blip without multiplying the wait on a dead server.
 export const EXPLORER_QUERY_RETRY = 1
 
-export const BITNODES_API = 'https://bitnodes.io/api/v1'
+export const BITNODES_ORIGIN = 'https://bitnodes.io'
+export const BITNODES_API = `${BITNODES_ORIGIN}/api/v1`
 export const BITNODES_SNAPSHOT_NODES_LIMIT = 500
 export const BITNODES_TOP_VERSIONS_LIMIT = 10
 export const BITNODES_TOP_COUNTRIES_LIMIT = 15
