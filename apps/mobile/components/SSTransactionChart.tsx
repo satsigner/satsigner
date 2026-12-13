@@ -4,7 +4,6 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useShallow } from 'zustand/react/shallow'
 
-import { COINBASE_PREV_TXID } from '@/constants/btc'
 import {
   BLOCK_WIDTH,
   NODE_WIDTH,
@@ -20,6 +19,7 @@ import { usePriceStore } from '@/store/price'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Node } from '@/types/ui/sankey'
 import { isChangeOutputAddress, normalizeAddressSet } from '@/utils/address'
+import { chartMinerFee } from '@/utils/chartMinerFee'
 import {
   equalizeSankeyColumnsByDepthH,
   minSankeyStackedColumnInnerHeightPx
@@ -294,15 +294,7 @@ function SSTransactionChartCanvas({
     txid: transaction.id
   })
 
-  const isCoinbase = inputs.every((input) => input.txid === COINBASE_PREV_TXID)
-  const rawMinerFee =
-    !isCoinbase && inputs.every((input) => input.valueIsKnown)
-      ? inputs.reduce((prevValue, input) => prevValue + input.value, 0) -
-        totalOutputValue
-      : undefined
-  // Hide invalid fees (e.g. rounding when prevouts were synthesized).
-  const minerFee =
-    rawMinerFee !== undefined && rawMinerFee >= 0 ? rawMinerFee : undefined
+  const minerFee = chartMinerFee(inputs, totalOutputValue)
 
   const txSize = transaction.size
   const txVsize = transaction.vsize
