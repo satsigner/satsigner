@@ -146,6 +146,19 @@ function appendDirectionTarget(
     .addText(target)
 }
 
+function fiatLine({
+  fiatCurrency,
+  fiatValue
+}: {
+  fiatCurrency?: string
+  fiatValue?: string
+}) {
+  if (!fiatValue || !fiatCurrency) {
+    return ''
+  }
+  return `${fiatValue} ${fiatCurrency}\n`
+}
+
 function SSSankeyNodes({
   nodes,
   ribbonPlan,
@@ -520,7 +533,7 @@ function NodeText({
           fontSize: XS_FONT_SIZE
         })
         .addText(`${SATS_UNIT}\n`)
-        .addText(`${ioData.fiatValue} ${ioData.fiatCurrency}\n`)
+        .addText(fiatLine(ioData))
         .pushStyle({
           ...baseTextStyle,
           color: Skia.Color(mainRed),
@@ -597,7 +610,7 @@ function NodeText({
           color: Skia.Color(gray[300]),
           fontSize: XS_FONT_SIZE
         })
-        .addText(`${ioData.fiatValue} ${ioData.fiatCurrency}\n`)
+        .addText(fiatLine(ioData))
       if (ioData?.address) {
         appendDirectionTarget(para, baseTextStyle, 'to', ioData.address)
         para.addText('\n')
@@ -776,7 +789,7 @@ function NodeText({
           color: Skia.Color(gray[300]),
           fontSize: XS_FONT_SIZE
         })
-        .addText(`${ioData.fiatValue} ${ioData.fiatCurrency}\n`)
+        .addText(fiatLine(ioData))
       if (ioData?.address) {
         appendDirectionTarget(para, baseTextStyle, 'to', ioData.address)
         para.addText('\n')
