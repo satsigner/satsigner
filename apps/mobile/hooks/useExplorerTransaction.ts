@@ -14,7 +14,12 @@ import type {
   ExplorerTxInput,
   ExplorerTxOutput
 } from '@/types/models/ExplorerTransaction'
-import type { Backend, RpcCredentials } from '@/types/settings/blockchain'
+import type {
+  Backend,
+  Network,
+  RpcCredentials
+} from '@/types/settings/blockchain'
+import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import {
   retryExplorerQuery,
   withExplorerTimeout
@@ -33,8 +38,12 @@ function outpointHashBytesToTxid(hash: Uint8Array): string {
   return Buffer.from(hash).reverse().toString('hex')
 }
 
-function explorerTxFromHex(rawHex: string): ExplorerTransaction {
+export function explorerTxFromHex(
+  rawHex: string,
+  network: Network
+): ExplorerTransaction {
   const tx = TxDecoded.fromHex(rawHex.trim())
+  const outputNetwork = bitcoinjsNetwork(network)
 
   const inputs: ExplorerTxInput[] = tx.ins.map((inp) => ({
     isCoinbase: tx.isCoinbase(),
@@ -46,6 +55,8 @@ function explorerTxFromHex(rawHex: string): ExplorerTransaction {
   }))
 
   const outputs: ExplorerTxOutput[] = tx.outs.map((out, i) => ({
+    // Empty for scripts without an address form, such as OP_RETURN.
+    address: tx.generateOutputScriptAddress(i, outputNetwork) || undefined,
     index: i,
     script: hex.encode(out.script),
     value: Number(out.value)
@@ -69,6 +80,7 @@ function explorerTxFromHex(rawHex: string): ExplorerTransaction {
 async function fetchFromElectrum(
   txid: string,
   url: string,
+  network: Network,
   onPhase: (phase: ExplorerLoadingPhase) => void
 ): Promise<ExplorerTransaction> {
   const shortUrl =
@@ -78,7 +90,7 @@ async function fetchFromElectrum(
   try {
     onPhase(`Loading ${txid.slice(0, 8)}...${txid.slice(-8)}`)
     const hex = await client.getTransactionRaw(txid)
-    return explorerTxFromHex(hex)
+    return explorerTxFromHex(hex, network)
   } finally {
     client.close()
   }
@@ -134,6 +146,7 @@ async function fetchFromEsplora(
 async function fetchFromRpc(
   txid: string,
   url: string,
+  network: Network,
   rpcCredentials: RpcCredentials | undefined,
   onPhase: (phase: ExplorerLoadingPhase) => void
 ): Promise<ExplorerTransaction> {
@@ -146,12 +159,13 @@ async function fetchFromRpc(
     rpcCredentials?.password ?? ''
   )
   const hex = await rpc.getRawTransactionHex(txid)
-  return explorerTxFromHex(hex)
+  return explorerTxFromHex(hex, network)
 }
 
 async function fetchFromMempool(
   txid: string,
   oracle: Pick<MempoolOracle, 'baseUrl' | 'getTransactionHex'>,
+  network: Network,
   onPhase: (phase: ExplorerLoadingPhase) => void
 ): Promise<ExplorerTransaction> {
   onPhase(`Loading ${txid.slice(0, 8)}...${txid.slice(-8)} from mempool.space`)
@@ -165,11 +179,11 @@ async function fetchFromMempool(
 
   try {
     const hex = await oracle.getTransactionHex(txid)
-    return explorerTxFromHex(hex)
+    return explorerTxFromHex(hex, network)
   } catch {
     const esplora = new Esplora(oracle.baseUrl)
     const hex = await esplora.getTxHex(txid)
-    return explorerTxFromHex(hex)
+    return explorerTxFromHex(hex, network)
   }
 }
 
@@ -177,15 +191,19 @@ function fetchTransaction(
   txid: string,
   url: string,
   backend: Backend,
+  network: Network,
   onPhase: (phase: ExplorerLoadingPhase) => void,
   rpcCredentials?: RpcCredentials
 ): Promise<ExplorerTransaction> {
   if (backend === 'electrum') {
-    return withExplorerTimeout(fetchFromElectrum(txid, url, onPhase), url)
+    return withExplorerTimeout(
+      fetchFromElectrum(txid, url, network, onPhase),
+      url
+    )
   }
   if (backend === 'rpc') {
     return withExplorerTimeout(
-      fetchFromRpc(txid, url, rpcCredentials, onPhase),
+      fetchFromRpc(txid, url, network, rpcCredentials, onPhase),
       url
     )
   }
@@ -227,6 +245,7 @@ export function useExplorerTransaction(txid: string | null) {
         normalizedTxid,
         server.url,
         server.backend,
+        selectedNetwork,
         setLoadingPhase,
         server.rpcCredentials
       )
@@ -256,7 +275,7 @@ export function useExplorerTransaction(txid: string | null) {
 
     try {
       const result = await withExplorerTimeout(
-        fetchFromMempool(normalizedTxid, oracle, setLoadingPhase),
+        fetchFromMempool(normalizedTxid, oracle, selectedNetwork, setLoadingPhase),
         oracle.baseUrl
       )
       setMempoolTx(result)
