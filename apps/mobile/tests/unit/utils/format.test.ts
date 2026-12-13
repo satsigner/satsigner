@@ -312,10 +312,12 @@ describe('formatBlockWeight', () => {
 
 describe('formatDifficulty', () => {
   it('keeps significant digits for difficulties below 1', () => {
-    expect(formatDifficulty(0.048_597_145_348_733_74)).toBe('0.0486')
+    expect(formatDifficulty(0.048_597_145_348_733_74)).toBe(
+      (0.0486).toLocaleString(undefined, { maximumFractionDigits: 4 })
+    )
   })
 
   it('rounds difficulties of 1 and above to whole numbers', () => {
-    expect(formatDifficulty(1_234_567.89)).toBe('1,234,568')
+    expect(formatDifficulty(1_234_567.89)).toBe((1_234_568).toLocaleString())
   })
 })
