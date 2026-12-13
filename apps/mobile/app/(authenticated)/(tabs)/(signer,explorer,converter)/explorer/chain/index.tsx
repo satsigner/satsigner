@@ -129,9 +129,14 @@ export default function ExplorerChain() {
               <SSExplorerRow
                 label={tn('difficulty')}
                 value={
-                  difficulty?.toLocaleString(undefined, {
-                    maximumFractionDigits: 0
-                  }) ?? '--'
+                  difficulty !== undefined && difficulty !== null
+                    ? difficulty.toLocaleString(
+                        undefined,
+                        difficulty > 0 && difficulty < 1
+                          ? { maximumSignificantDigits: 3 }
+                          : { maximumFractionDigits: 0 }
+                      )
+                    : '--'
                 }
                 loading={isLoading}
               />
