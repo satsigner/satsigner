@@ -95,15 +95,10 @@ describe('wallet overview lookups', () => {
     }
   }
 
-  function localOutput(
-    vout: number,
-    scriptPubkeyHex: string,
-    txid = TXID,
-    keychain = KeychainKind.External
-  ) {
+  function localOutput(vout: number, scriptPubkeyHex: string, txid = TXID) {
     return {
       isSpent: false,
-      keychain,
+      keychain: KeychainKind.External,
       outpoint: { txid, vout },
       txout: { scriptPubkeyHex, value: 1000 }
     }
@@ -149,7 +144,7 @@ describe('wallet overview lookups', () => {
     wallet.transactions.mockReturnValue([confirmedTxDetails()])
     wallet.listUnspent.mockReturnValue([
       localOutput(0, P2WPKH_SCRIPT_HEX),
-      localOutput(1, P2WPKH_SCRIPT_HEX, TXID, KeychainKind.Internal)
+      { ...localOutput(1, P2WPKH_SCRIPT_HEX), keychain: KeychainKind.Internal }
     ])
 
     const overview = getWalletOverview(wallet, Network.Testnet, 20)

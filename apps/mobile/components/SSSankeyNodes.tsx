@@ -146,13 +146,7 @@ function appendDirectionTarget(
     .addText(target)
 }
 
-function fiatLine({
-  fiatCurrency,
-  fiatValue
-}: {
-  fiatCurrency?: string
-  fiatValue?: string
-}) {
+function fiatLine(fiatValue?: string, fiatCurrency?: string) {
   if (!fiatValue || !fiatCurrency) {
     return ''
   }
@@ -533,7 +527,7 @@ function NodeText({
           fontSize: XS_FONT_SIZE
         })
         .addText(`${SATS_UNIT}\n`)
-        .addText(fiatLine(ioData))
+        .addText(fiatLine(ioData.fiatValue, ioData.fiatCurrency))
         .pushStyle({
           ...baseTextStyle,
           color: Skia.Color(mainRed),
@@ -610,7 +604,7 @@ function NodeText({
           color: Skia.Color(gray[300]),
           fontSize: XS_FONT_SIZE
         })
-        .addText(fiatLine(ioData))
+        .addText(fiatLine(ioData.fiatValue, ioData.fiatCurrency))
       if (ioData?.address) {
         appendDirectionTarget(para, baseTextStyle, 'to', ioData.address)
         para.addText('\n')
@@ -789,7 +783,7 @@ function NodeText({
           color: Skia.Color(gray[300]),
           fontSize: XS_FONT_SIZE
         })
-        .addText(fiatLine(ioData))
+        .addText(fiatLine(ioData.fiatValue, ioData.fiatCurrency))
       if (ioData?.address) {
         appendDirectionTarget(para, baseTextStyle, 'to', ioData.address)
         para.addText('\n')

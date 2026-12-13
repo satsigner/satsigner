@@ -7,7 +7,7 @@ const STATUS = {
   confirmed: true
 }
 
-describe('TxSchema', () => {
+describe('tx schema', () => {
   it('parses a coinbase transaction whose input has a null prevout', () => {
     const coinbase = {
       fee: 0,
@@ -27,7 +27,7 @@ describe('TxSchema', () => {
           vout: 4_294_967_295
         }
       ],
-      vout: [{ scriptpubkey: '0014' + 'ef'.repeat(20), value: 312_500_000 }],
+      vout: [{ scriptpubkey: `0014${'ef'.repeat(20)}`, value: 312_500_000 }],
       weight: 800
     }
 

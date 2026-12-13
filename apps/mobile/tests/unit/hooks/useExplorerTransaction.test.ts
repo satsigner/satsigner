@@ -2,7 +2,7 @@ import * as bitcoinjs from 'bitcoinjs-lib'
 
 import { explorerTxFromHex } from '@/hooks/useExplorerTransaction'
 
-const P2WPKH_SCRIPT = Buffer.from('0014' + 'ab'.repeat(20), 'hex')
+const P2WPKH_SCRIPT = Buffer.from(`0014${'ab'.repeat(20)}`, 'hex')
 const OP_RETURN_SCRIPT = bitcoinjs.script.compile([
   bitcoinjs.opcodes.OP_RETURN,
   Buffer.from('hello')
