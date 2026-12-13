@@ -278,7 +278,7 @@ export default function WatchOnly() {
       toast.error(t('watchonly.error.networkMismatch'))
     }
 
-    setIsValidXpub(!nextXpub || validXpub)
+    setIsValidXpub(!nextXpub || validForNetwork)
 
     if (parsed.fingerprint) {
       setLocalFingerprint(parsed.fingerprint)
@@ -288,7 +288,7 @@ export default function WatchOnly() {
     }
 
     if (selectedOption === 'importExtendedPub') {
-      setIsDisabled(!validXpub)
+      setIsDisabled(!validForNetwork)
     }
 
     setXpub(nextXpub)
