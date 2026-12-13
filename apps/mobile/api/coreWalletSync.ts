@@ -784,10 +784,19 @@ async function syncWithCoreWallet(
     internal: coreMaxInternal
   })
 
+  const keychainByAddress = new Map(
+    addresses.map((address) => [address.address, address.keychain])
+  )
+  // Core's listunspent has no keychain, so it comes from the derived address.
+  const keyedUtxos = utxos.map((utxo) => ({
+    ...utxo,
+    keychain: keychainByAddress.get(utxo.addressTo ?? '') ?? utxo.keychain
+  }))
+
   const ownedTransactions = annotateTransactionsWithWalletOwnership(
     transactions,
     addresses,
-    utxos
+    keyedUtxos
   )
   const confirmedTxids = new Set(
     ownedTransactions
@@ -798,18 +807,20 @@ async function syncWithCoreWallet(
     addresses,
     rpcLastBlockHash: sinceResult.lastblock,
     summary: {
-      balance: sumUtxoValues(utxos.filter((u) => confirmedTxids.has(u.txid))),
+      balance: sumUtxoValues(
+        keyedUtxos.filter((u) => confirmedTxids.has(u.txid))
+      ),
       numberOfAddresses: addresses.filter(
         (a) => a.keychain === 'external' && usedAddresses.has(a.address)
       ).length,
       numberOfTransactions: ownedTransactions.length,
-      numberOfUtxos: utxos.length,
+      numberOfUtxos: keyedUtxos.length,
       satsInMempool: sumUtxoValues(
-        utxos.filter((u) => !confirmedTxids.has(u.txid))
+        keyedUtxos.filter((u) => !confirmedTxids.has(u.txid))
       )
     },
     transactions: ownedTransactions,
-    utxos
+    utxos: keyedUtxos
   }
 }
 

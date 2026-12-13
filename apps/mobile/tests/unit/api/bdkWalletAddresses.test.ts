@@ -95,10 +95,15 @@ describe('wallet overview lookups', () => {
     }
   }
 
-  function localOutput(vout: number, scriptPubkeyHex: string, txid = TXID) {
+  function localOutput(
+    vout: number,
+    scriptPubkeyHex: string,
+    txid = TXID,
+    keychain = KeychainKind.External
+  ) {
     return {
       isSpent: false,
-      keychain: KeychainKind.External,
+      keychain,
       outpoint: { txid, vout },
       txout: { scriptPubkeyHex, value: 1000 }
     }
@@ -136,6 +141,22 @@ describe('wallet overview lookups', () => {
     expect(overview.utxos.map((utxo) => utxo.timestamp)).toStrictEqual([
       new Date(LATER_CONFIRMED_AT_SECONDS * MS_PER_SECOND),
       new Date(CONFIRMED_AT_SECONDS * MS_PER_SECOND)
+    ])
+  })
+
+  it('keeps the keychain of each unspent output', () => {
+    const wallet = singleScriptWallet()
+    wallet.transactions.mockReturnValue([confirmedTxDetails()])
+    wallet.listUnspent.mockReturnValue([
+      localOutput(0, P2WPKH_SCRIPT_HEX),
+      localOutput(1, P2WPKH_SCRIPT_HEX, TXID, KeychainKind.Internal)
+    ])
+
+    const overview = getWalletOverview(wallet, Network.Testnet, 20)
+
+    expect(overview.utxos.map((utxo) => utxo.keychain)).toStrictEqual([
+      'external',
+      'internal'
     ])
   })
 })
