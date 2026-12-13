@@ -1116,12 +1116,15 @@ export default function IOPreview() {
     setInputToRemove(null)
   }
 
+  // Only the privacy mode excludes a removed input and rebuilds around it.
+  const rebuildsOnRemove = selectedAutoSelectUtxos === 'privacy'
+
   function handleConfirmRemoveInput() {
     if (!inputToRemove) {
       return
     }
 
-    if (selectedAutoSelectUtxos === 'privacy') {
+    if (rebuildsOnRemove) {
       const outpoint = getUtxoOutpoint(inputToRemove)
       const nextExcluded = new Set([...excludedUtxoOutpoints, outpoint])
 
@@ -1893,14 +1896,20 @@ export default function IOPreview() {
                 </SSVStack>
               ) : null}
               <SSText color="muted" center>
-                {t('transaction.build.remove.input.message')}
+                {rebuildsOnRemove
+                  ? t('transaction.build.remove.input.message')
+                  : t('transaction.build.remove.input.messageRemoveOnly')}
               </SSText>
             </SSVStack>
           </View>
           <SSVStack gap="md">
             <SSButton
               variant="danger"
-              label={t('transaction.build.remove.input.confirm')}
+              label={
+                rebuildsOnRemove
+                  ? t('transaction.build.remove.input.confirm')
+                  : t('transaction.build.remove.input.confirmRemoveOnly')
+              }
               onPress={handleConfirmRemoveInput}
             />
             <SSButton
