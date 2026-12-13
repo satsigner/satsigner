@@ -360,6 +360,7 @@ export default function SelectUtxoList() {
               key={field}
               label={utxoSortFieldLabel(field)}
               active={sortField === field}
+              initialDirection={sortField === field ? sortDirection : undefined}
               onDirectionChanged={(direction) =>
                 handleOnDirectionChanged(field, direction)
               }
