@@ -102,7 +102,7 @@ export async function saveFile({
   return true
 }
 
-type PickFileMimeType =
+export type PickFileMimeType =
   | 'application/json'
   | 'application/octet-stream'
   | 'text/comma-separated-values'
