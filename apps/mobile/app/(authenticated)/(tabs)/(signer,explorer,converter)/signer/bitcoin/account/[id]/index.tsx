@@ -927,7 +927,7 @@ function TotalTransactions({
               key={field}
               label={utxoSortFieldLabel(field)}
               active={sortField === field}
-              initialDirection={sortField === field ? sortDirection : undefined}
+              direction={sortField === field ? sortDirection : undefined}
               onDirectionChanged={(direction) =>
                 handleTransactionSortChanged(field, direction)
               }
@@ -1814,7 +1814,7 @@ function SpendableOutputs({
             key={field}
             label={utxoSortFieldLabel(field)}
             active={sortField === field}
-            initialDirection={sortField === field ? sortDirection : undefined}
+            direction={sortField === field ? sortDirection : undefined}
             onDirectionChanged={(direction) =>
               handleOnDirectionChanged(field, direction)
             }
