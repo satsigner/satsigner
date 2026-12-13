@@ -99,6 +99,32 @@ describe('summarizeSyncFailures', () => {
     ])
   })
 
+  it('reads the message of a plain error object', () => {
+    expect(
+      summarizeSyncFailures([
+        {
+          accountName: 'Watch',
+          error: { code: -32_600, message: 'history too large' }
+        }
+      ])
+    ).toStrictEqual([
+      {
+        accountName: 'Watch',
+        kind: 'account',
+        reason: 'history too large',
+        server: undefined
+      }
+    ])
+  })
+
+  it('falls back to a generic reason for an unreadable error', () => {
+    const [notice] = summarizeSyncFailures([
+      { accountName: 'Watch', error: { code: -32_600 } }
+    ])
+
+    expect(notice?.reason).toBe(t('account.sync.unknownError'))
+  })
+
   it('counts an account once when several of its addresses fail', () => {
     const notices = summarizeSyncFailures([
       { accountName: 'Imported', error: unreachable() },
