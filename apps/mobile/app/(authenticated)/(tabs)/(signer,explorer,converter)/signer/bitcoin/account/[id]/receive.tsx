@@ -550,18 +550,25 @@ export default function Receive() {
       clearTimeout(saveLabelTimeoutRef.current)
     }
 
+    const label = text.trim()
+    // An emptied field clears a label saved earlier; it never adds an empty one.
+    const hasSavedLabel = Boolean(
+      account?.addresses.find((addr) => addr.address === localAddress)?.label
+    )
+
     saveLabelTimeoutRef.current = setTimeout(() => {
-      if (localAddress && text.trim()) {
-        const updatedAccount = setAddrLabel(id, localAddress, text.trim())
-        if (updatedAccount?.nostr?.autoSync) {
-          const singleLabelData: Label = {
-            label: text.trim(),
-            ref: localAddress,
-            spendable: true,
-            type: 'addr'
-          }
-          sendLabelsToNostr(updatedAccount, singleLabelData)
+      if (!localAddress || (!label && !hasSavedLabel)) {
+        return
+      }
+      const updatedAccount = setAddrLabel(id, localAddress, label)
+      if (updatedAccount?.nostr?.autoSync) {
+        const singleLabelData: Label = {
+          label,
+          ref: localAddress,
+          spendable: true,
+          type: 'addr'
         }
+        sendLabelsToNostr(updatedAccount, singleLabelData)
       }
     }, 1000)
   }
