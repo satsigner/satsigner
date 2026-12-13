@@ -21,7 +21,7 @@ import { Colors } from '@/styles'
 import type { Bip329FileType, Label } from '@/types/bips/329'
 import { bip329FileTypes } from '@/types/bips/329'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
-import { bip329mimes, bip329parser } from '@/utils/bip329'
+import { bip329importMimes, bip329parser } from '@/utils/bip329'
 import { pickFile } from '@/utils/filesystem'
 
 export default function ImportLabels() {
@@ -102,7 +102,7 @@ export default function ImportLabels() {
   }
 
   async function importLabelsFromFile() {
-    const type = bip329mimes[importType]
+    const type = bip329importMimes[importType]
     const fileContent = await pickFile({ type })
     if (!fileContent) {
       return
