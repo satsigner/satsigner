@@ -314,6 +314,9 @@ function SSFeeRateChart({
                 )
               }}
             </CartesianChart>
+            {loadFailed && (
+              <Text style={styles.staleText}>{t('common.feeChartStale')}</Text>
+            )}
           </View>
           {labelTopsFromChart.length > 0 && (
             <View style={styles.keyLabels}>
@@ -378,6 +381,13 @@ const styles = StyleSheet.create({
     paddingLeft: 8,
     paddingVertical: 2,
     position: 'relative'
+  },
+  staleText: {
+    color: Colors.mainRed,
+    fontSize: LABEL_FONT_SIZE,
+    left: 8,
+    position: 'absolute',
+    top: 4
   }
 })
 

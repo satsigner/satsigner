@@ -1331,6 +1331,7 @@
     "less": "Less",
     "feeChartFailed": "Could not load fee data. Check the mempool URL in Network settings.",
     "feeChartLoading": "Loading chart...",
+    "feeChartStale": "Could not refresh fee data. Showing the last loaded chart.",
     "loading": "Loading",
     "loadingX": "Loading %{x}...",
     "loadMore": "Load more",
