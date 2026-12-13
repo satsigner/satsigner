@@ -75,6 +75,7 @@ import { preparePayjoinPsbtForWalletSign } from '@/utils/payjoinSign'
 import { parsePayjoinUri } from '@/utils/payjoinUri'
 import { buildPayjoinWalletCallbacks } from '@/utils/payjoinWallet'
 import { isSamePriceDay } from '@/utils/priceAtDate'
+import { shouldSaveReceiveLabel } from '@/utils/receiveAddressLabel'
 import { appendLabelNote, buildPriceLabelNote } from '@/utils/receivePriceLabel'
 import {
   buildReceiveQrUri,
@@ -165,6 +166,15 @@ function peekNextExternalAddress(
 
 function findAddressLabel(addresses: Account['addresses'], address: string) {
   return addresses.find((addr) => addr.address === address)?.label || ''
+}
+
+// Addresses past the derived window keep their label only in account.labels.
+function findSavedLabel(account: Account, address: string) {
+  return (
+    findAddressLabel(account.addresses, address) ||
+    account.labels[address]?.label ||
+    ''
+  )
 }
 
 function formatAddressInGroups(address: string): string {
@@ -551,13 +561,11 @@ export default function Receive() {
     }
 
     const label = text.trim()
-    // An emptied field clears a label saved earlier; it never adds an empty one.
-    const hasSavedLabel = Boolean(
-      account?.addresses.find((addr) => addr.address === localAddress)?.label
-    )
+    const savedLabel =
+      account && localAddress ? findSavedLabel(account, localAddress) : ''
 
     saveLabelTimeoutRef.current = setTimeout(() => {
-      if (!localAddress || (!label && !hasSavedLabel)) {
+      if (!localAddress || !shouldSaveReceiveLabel(label, savedLabel)) {
         return
       }
       const updatedAccount = setAddrLabel(id, localAddress, label)
