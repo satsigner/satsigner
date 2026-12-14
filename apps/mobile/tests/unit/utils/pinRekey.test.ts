@@ -162,6 +162,43 @@ describe('pinRekey', () => {
     expect(journalIsStored()).toBe(false)
   })
 
+  it('finishes moving remaining slots before dropping the journal when the new digest was committed', async () => {
+    await storeAllUnder(OLD)
+    await storeKeySecret('acc', 0, `${NEW}|${KEY_PLAINTEXT}`, 'iv')
+    await setItem(PIN_KEY, NEW)
+    await setItem(
+      PIN_REKEY_JOURNAL_KEY,
+      JSON.stringify({ fromDigest: OLD, slots: SLOTS, toDigest: NEW })
+    )
+
+    await applyPendingPinRekey()
+
+    await expect(owners()).resolves.toStrictEqual([NEW, NEW, NEW])
+    expect(journalIsStored()).toBe(false)
+  })
+
+  it('preserves the journal when reconciliation fails partway through', async () => {
+    await storeAllUnder(OLD)
+    await storeKeySecret('acc', 0, `${NEW}|${KEY_PLAINTEXT}`, 'iv')
+    await setItem(PIN_KEY, NEW)
+    await setItem(
+      PIN_REKEY_JOURNAL_KEY,
+      JSON.stringify({ fromDigest: OLD, slots: SLOTS, toDigest: NEW })
+    )
+    const writeError = new Error('keychain locked')
+    jest
+      .mocked(SecureStore.setItemAsync)
+      .mockImplementation((key: string, value: string) =>
+        key.includes('lnd_config')
+          ? Promise.reject(writeError)
+          : (defaultSetItem?.(key, value) ?? Promise.resolve())
+      )
+
+    await expect(applyPendingPinRekey()).rejects.toBe(writeError)
+
+    expect(journalIsStored()).toBe(true)
+  })
+
   it('applies a journaled digest commit before deciding to roll back', async () => {
     await storeAllUnder(NEW)
     await setItem(PIN_KEY, OLD)

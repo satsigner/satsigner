@@ -115,7 +115,8 @@ document.head.insertAdjacentHTML(
 
 const LH_SRC = 'app/(authenticated)/(tabs)/(signer,explorer,converter)/signer/'
 const lhFmt = (n) => Number(n).toLocaleString('en-US')
-const lhUsd = (sats) => ((sats / SATS_PER_BTC) * USD_PER_BTC).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const lhMask = ss.maskIfPrivate
+const lhUsd = (sats) => lhMask(((sats / SATS_PER_BTC) * USD_PER_BTC).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
 const lhView = () => document.getElementById('view-kit')
 const lhToast = (msg) => ss.toast(msg, lhView())
 
@@ -175,7 +176,7 @@ function lhTabs(items, active, attr) {
   return `<div class="lh-tabs">${items
     .map(
       (it, i) =>
-        `<button type="button" class="lh-tab${i === active ? ' is-on' : ''}" data-${attr}="${i}">${ss.text({ center: true, size: 'lg' }, String(it.count))}${ss.text(
+        `<button type="button" class="lh-tab${i === active ? ' is-on' : ''}" data-${attr}="${i}">${ss.text({ center: true, size: 'lg' }, String(lhMask(it.count)))}${ss.text(
           { center: true, color: 'muted', className: 'lh-tab-label' },
           ss.esc(it.label)
         )}</button>`
@@ -191,7 +192,7 @@ function lhAccountCard(p) {
       ss.hstack({ gap: 'xs', style: 'align-items:baseline' }, ss.amountDisplay({ amount: p.balance, textSize: '3xl', weight: 'light', unitSize: 'xl' })),
       ss.hstack({ gap: 'xs', style: 'align-items:baseline;margin-top:-4px' }, ss.text({ color: 'muted' }, lhUsd(p.balance)), ss.text({ size: 'xs', style: 'color:var(--gray-500)' }, 'USD'))),
     p.stats
-      ? ss.hstack({}, p.stats.map((s) => ss.vstack({ gap: 'none' }, ss.text({ size: 'md' }, lhFmt(s.value)), ss.text({ size: 'xs', color: 'muted' }, ss.esc(s.label)))))
+      ? ss.hstack({}, p.stats.map((s) => ss.vstack({ gap: 'none' }, ss.text({ size: 'md' }, lhMask(lhFmt(s.value))), ss.text({ size: 'xs', color: 'muted' }, ss.esc(s.label)))))
       : ''
   )}${ss.icon('chevronRight', { width: 6, height: 11.6 })}</button>`
 }
@@ -202,11 +203,11 @@ function lhLiquidity(total, local, remote, sizeOfTotal) {
   return ss.vstack({ gap: 'xs' },
     ss.hstack({ gap: 'md', justifyBetween: true, style: 'align-items:baseline' },
       ss.text({ color: 'muted', size: 'xs', weight: 'medium' }, t('lightning.landing.totalCapacity')),
-      ss.text({ size: sizeOfTotal || 'sm', weight: 'medium' }, lhFmt(total))),
+      ss.text({ size: sizeOfTotal || 'sm', weight: 'medium' }, lhMask(lhFmt(total)))),
     `<div class="lh-bar"><i style="width:${pct(local)}%;background:var(--white)"></i><i style="width:${pct(remote)}%;background:var(--gray-200)"></i></div>`,
     ss.hstack({ gap: 'md', justifyBetween: true, style: 'align-items:baseline' },
-      ss.hstack({ gap: 'xs', style: 'align-items:baseline' }, ss.text({ weight: 'medium' }, lhFmt(local)), ss.text({ color: 'muted', size: 'xxs', weight: 'medium' }, t('lightning.node.channelLiquidityLocal'))),
-      ss.hstack({ gap: 'xs', style: 'align-items:baseline' }, ss.text({ color: 'muted', size: 'xxs', weight: 'medium' }, t('lightning.node.channelLiquidityRemote')), ss.text({ weight: 'medium' }, lhFmt(remote)))))
+      ss.hstack({ gap: 'xs', style: 'align-items:baseline' }, ss.text({ weight: 'medium' }, lhMask(lhFmt(local))), ss.text({ color: 'muted', size: 'xxs', weight: 'medium' }, t('lightning.node.channelLiquidityLocal'))),
+      ss.hstack({ gap: 'xs', style: 'align-items:baseline' }, ss.text({ color: 'muted', size: 'xxs', weight: 'medium' }, t('lightning.node.channelLiquidityRemote')), ss.text({ weight: 'medium' }, lhMask(lhFmt(remote))))))
 }
 
 // --- Ark --------------------------------------------------------------------------------------
@@ -265,7 +266,7 @@ function lhMovementCard(m) {
   const right = ss.vstack({ gap: 'xxs', style: 'align-items:flex-end' },
     ss.text({ size: 'xs', color: 'muted' }, lhAgo(m.at)),
     m.status !== 'successful' ? ss.text({ size: 'xxs', style: `color:${alStatusColor(m.status)}` }, t('ark.movement.status.' + m.status)) : '',
-    m.fee > 0 ? ss.text({ size: 'xs', style: 'color:var(--gray-400);text-align:right' }, t('ark.movement.feeLabel', { amount: lhFmt(m.fee), unit: t('bitcoin.sats') })) : '')
+    m.fee > 0 ? ss.text({ size: 'xs', style: 'color:var(--gray-400);text-align:right' }, t('ark.movement.feeLabel', { amount: lhMask(lhFmt(m.fee)), unit: t('bitcoin.sats') })) : '')
   if (m.kind === 'refresh')
     return `<button type="button" class="lh-row" data-movement="${m.id}">${ss.vstack({ gap: 'xxs', style: 'flex-shrink:1' },
       ss.text({ size: 'lg', weight: 'light' }, `${m.inputs.length} → ${m.outputs.length} VTXOs`),
@@ -317,8 +318,8 @@ registerScreen('ark-account', {
                   ss.text({ size: 'xs', color: 'muted', uppercase: true }, x.used ? t('ark.address.used') : t('ark.address.unused')),
                   `<button type="button" class="lh-icon-btn" data-ark-addr="${x.address}" aria-label="Edit label">${ss.icon('editPencil', { size: 14 })}</button>`)),
               lhArkLabel('address:' + x.address) ? ss.text({}, ss.esc(lhArkLabel('address:' + x.address))) : '',
-              ss.addressDisplay({ address: x.address, size: 'sm' }),
-              ss.detailsList({ columns: 2, items: [[t('ark.address.received'), lhFmt(x.receivedSats)], [t('ark.address.receiveCount'), lhFmt(x.receiveCount)]] })))
+              ss.addressDisplay({ address: lhMask(x.address), size: 'sm' }),
+              ss.detailsList({ columns: 2, items: [[t('ark.address.received'), lhMask(lhFmt(x.receivedSats))], [t('ark.address.receiveCount'), lhMask(lhFmt(x.receiveCount))]] })))
           .join(sep) +
         '</div>'
     } else if (lhArkUi.tab === 2) {
@@ -343,7 +344,7 @@ registerScreen('ark-account', {
               alArk.vtxos.map((v) => {
                 const d = Math.round(40 + Math.sqrt(v.amountSats) / 3)
                 const on = lhArkUi.selected.has(v.fullId)
-                return `<button type="button" ${v.state === 'Spendable' ? `data-vtxo="${v.fullId}"` : ''} style="width:${d}px;height:${d}px;border-radius:50%;border:0;background:${on ? 'var(--white)' : 'var(--gray-600)'};color:${on ? 'var(--black)' : 'var(--white)'};font:inherit;font-size:10px;cursor:pointer">${lhFmt(v.amountSats)}</button>`
+                return `<button type="button" ${v.state === 'Spendable' ? `data-vtxo="${v.fullId}"` : ''} style="width:${d}px;height:${d}px;border-radius:50%;border:0;background:${on ? 'var(--white)' : 'var(--gray-600)'};color:${on ? 'var(--black)' : 'var(--white)'};font:inherit;font-size:10px;cursor:pointer">${lhMask(lhFmt(v.amountSats))}</button>`
               }))}</div>`
           : ss.hstack({ justifyBetween: true, style: 'padding:16px 0 4px' },
               ss.text({ color: 'muted', size: 'xs', uppercase: true }, `${t('ark.vtxo.spendable')} (${spendable.length})`),
@@ -369,7 +370,7 @@ registerScreen('ark-account', {
         ss.text({ color: 'muted', size: 'xs', uppercase: true }, t('ark.balance.title')),
         ss.hstack({ gap: 'xs', style: 'align-items:baseline;max-width:100%' }, ss.amountDisplay({ amount: a.balance, textSize: ss.moneySize(a.balance), weight: 'ultralight', unitSize: 'xl', letterSpacing: -1, fitMax: 250 })),
         ss.hstack({ gap: 'xs', style: 'align-items:baseline' }, ss.text({ color: 'muted' }, lhUsd(a.balance)), ss.text({ size: 'xs', style: 'color:var(--gray-500)' }, 'USD')),
-        a.pending > 0 ? ss.hstack({ gap: 'xs' }, ss.icon('time', { size: 13 }), ss.text({ color: 'muted', size: 'xs' }, t('ark.balance.pending', { amount: lhFmt(a.pending) }))) : ''),
+        a.pending > 0 ? ss.hstack({ gap: 'xs' }, ss.icon('time', { size: 13 }), ss.text({ color: 'muted', size: 'xs' }, t('ark.balance.pending', { amount: lhMask(lhFmt(a.pending)) }))) : ''),
       `<div style="width:100%;padding:12px 0;margin-bottom:8px">${lhActions(true)}</div>`)}${lhTabs(tabs, lhArkUi.tab, 'ark-tab')}${scene}</div>`
   },
   overlays: () =>
@@ -675,7 +676,7 @@ registerScreen('ecash-account', {
           ? `<div class="lh-empty">${ss.hstack({ gap: 'md', style: 'justify-content:center;flex-wrap:wrap' },
               proofs.map((p, i) => {
                 const d = Math.round(30 + Math.sqrt(p.amount) / 2.2)
-                return `<button type="button" data-ecash-proof="${i}" style="width:${d}px;height:${d}px;border-radius:50%;border:0;background:var(--gray-600);color:var(--white);font:inherit;font-size:10px;cursor:pointer">${lhFmt(p.amount)}</button>`
+                return `<button type="button" data-ecash-proof="${i}" style="width:${d}px;height:${d}px;border-radius:50%;border:0;background:var(--gray-600);color:var(--white);font:inherit;font-size:10px;cursor:pointer">${lhMask(lhFmt(p.amount))}</button>`
               }))}</div>`
           : proofs
               .map(

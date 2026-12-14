@@ -8,8 +8,12 @@ const NOSTR_SECRET_KEY = new RegExp(`\\bnsec1[${BECH32}]{20,}`, 'gi')
 // Mainnet (5, K, L) and testnet (9, c) WIF private keys.
 const WIF_PRIVATE_KEY = new RegExp(`\\b[5KLc9][${BASE58}]{50,51}\\b`, 'g')
 const LABELLED_HEX_SECRET =
-  /(\b\w*(?:priv|secret|seed)\w*(?:\s+key)?["']?\s*[:=]?\s*["']?)(?:0x)?[0-9a-fA-F]{64}\b/gi
-const BASE64_PSBT = /cHNidP8[A-Za-z0-9+/=]*/g
+  /(\b\w*(?:priv|secret|seed|nsec|macaroon)\w*(?:\s+key)?["']?\s*[:=]?\s*["']?)(?:0x)?[0-9a-fA-F]{64,128}\b/gi
+const CASHU_TOKEN = /\bcashu[AB][A-Za-z0-9+/=_-]+/g
+const LND_MACAROON_HEX = /\b0201036c6e64[0-9a-fA-F]+/gi
+const LND_MACAROON_B64 = /\bAgEDbG5k[A-Za-z0-9+/=_-]+/g
+const BUNKER_SECRET_PARAM = /(\bsecret=)[^&\s"']+/gi
+const BASE64_PSBT = /cHNidP8[A-Za-z0-9+/=_-]*/g
 const HEX_PSBT = /\b70736274ff[0-9a-fA-F]*/gi
 
 /**
@@ -22,6 +26,10 @@ export function redactSecrets(text: string): string {
     .replace(NOSTR_SECRET_KEY, REDACTED)
     .replace(WIF_PRIVATE_KEY, REDACTED)
     .replace(LABELLED_HEX_SECRET, `$1${REDACTED}`)
+    .replace(CASHU_TOKEN, REDACTED)
+    .replace(LND_MACAROON_HEX, REDACTED)
+    .replace(LND_MACAROON_B64, REDACTED)
+    .replace(BUNKER_SECRET_PARAM, `$1${REDACTED}`)
     .replace(BASE64_PSBT, REDACTED)
     .replace(HEX_PSBT, REDACTED)
 }

@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native'
 
 import { SSIconPlus, SSIconX } from '@/components/icons'
 import SSButton from '@/components/SSButton'
+import SSPressable from '@/components/SSPressable'
 import SSText from '@/components/SSText'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
@@ -9,8 +10,11 @@ import { t } from '@/locales'
 import { Colors } from '@/styles'
 
 const COMPOSER_HEIGHT = 56
-const ADD_BUTTON_WIDTH = 44
-const ADD_ICON_SIZE = 16
+const ADD_BUTTON_SIZE = 40
+const ADD_BUTTON_ACTIVE_OPACITY = 0.6
+const ADD_BUTTON_DISABLED_OPACITY = 0.45
+const ADD_BUTTON_HIT_SLOP = 8
+const ADD_ICON_SIZE = 14
 const CANCEL_ICON_SIZE = 12
 const CANCEL_HIT_SLOP = 12
 
@@ -71,18 +75,17 @@ function SSChatComposer({
       ) : null}
       <SSHStack gap="sm" style={styles.inputRow}>
         {onAddPress ? (
-          <Pressable
+          <SSPressable
             accessibilityLabel={t('nostrIdentity.chat.request.openMenu')}
             accessibilityRole="button"
+            activeOpacity={ADD_BUTTON_ACTIVE_OPACITY}
             disabled={disabled}
+            hitSlop={ADD_BUTTON_HIT_SLOP}
             onPress={onAddPress}
-            style={({ pressed }) => [
-              styles.addButton,
-              (pressed || disabled) && styles.addButtonPressed
-            ]}
+            style={[styles.addButton, disabled && styles.addButtonDisabled]}
           >
             <SSIconPlus height={ADD_ICON_SIZE} width={ADD_ICON_SIZE} />
-          </Pressable>
+          </SSPressable>
         ) : null}
         <TextInput
           style={styles.input}
@@ -109,16 +112,17 @@ function SSChatComposer({
 const styles = StyleSheet.create({
   addButton: {
     alignItems: 'center',
-    backgroundColor: Colors.gray[900],
-    borderColor: Colors.gray[700],
-    borderRadius: 8,
+    backgroundColor: Colors.gray[850],
+    borderColor: Colors.gray[800],
+    borderRadius: ADD_BUTTON_SIZE / 2,
     borderWidth: 1,
-    height: COMPOSER_HEIGHT,
+    height: ADD_BUTTON_SIZE,
     justifyContent: 'center',
-    width: ADD_BUTTON_WIDTH
+    marginBottom: (COMPOSER_HEIGHT - ADD_BUTTON_SIZE) / 2,
+    width: ADD_BUTTON_SIZE
   },
-  addButtonPressed: {
-    opacity: 0.6
+  addButtonDisabled: {
+    opacity: ADD_BUTTON_DISABLED_OPACITY
   },
   container: {
     paddingBottom: 16

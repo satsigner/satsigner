@@ -71,6 +71,7 @@ function baseSlice() {
     setSelectedNetwork: jest.fn(),
     updateConfig: jest.fn(),
     updateConfigMempool: jest.fn(),
+    updateCustomServer: jest.fn(),
     updateServer: jest.fn()
   }
 }
@@ -215,5 +216,42 @@ describe('restoreBlockchainFromBackup', () => {
     )
     expect(store.updateServer).not.toHaveBeenCalled()
     expect(store.updateConfig).not.toHaveBeenCalled()
+  })
+
+  it('updates a custom server the store keeps as active instead of adding it twice', () => {
+    const activeServer = {
+      backend: 'electrum' as const,
+      name: 'Home',
+      network: 'signet' as const,
+      url: 'tcp://home.local:60601'
+    }
+    const staleServer = {
+      ...activeServer,
+      name: 'Old',
+      url: 'tcp://old.local:60601'
+    }
+    const backupServer = { ...activeServer, isPrivate: true }
+    const store = {
+      ...storeSlice(),
+      customServers: [activeServer, staleServer],
+      removeCustomServer: jest.fn((server) => server !== activeServer)
+    }
+
+    restoreBlockchainFromBackup(
+      {
+        configs: {},
+        configsMempool: { bitcoin: '', signet: '', testnet: '' },
+        customServers: [backupServer],
+        selectedNetwork: 'signet'
+      },
+      store
+    )
+
+    expect(store.removeCustomServer).toHaveBeenCalledWith(staleServer)
+    expect(store.updateCustomServer).toHaveBeenCalledWith(
+      activeServer,
+      backupServer
+    )
+    expect(store.addCustomServer).not.toHaveBeenCalled()
   })
 })

@@ -11,15 +11,17 @@ async function fetchStoredPinLength() {
   return (await getStoredPinLength()) ?? PIN_SIZE
 }
 
+const STORED_PIN_LENGTH_QUERY_KEY = ['stored-pin-length'] as const
+
 /** Undefined until the stored PIN length has loaded. */
 function useStoredPinLength() {
   const { data } = useQuery({
     // The length changes with the PIN, so a cached value can be stale.
     gcTime: 0,
     queryFn: fetchStoredPinLength,
-    queryKey: ['stored-pin-length']
+    queryKey: STORED_PIN_LENGTH_QUERY_KEY
   })
   return data
 }
 
-export { useStoredPinLength }
+export { STORED_PIN_LENGTH_QUERY_KEY, useStoredPinLength }

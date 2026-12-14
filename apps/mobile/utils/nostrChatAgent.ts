@@ -43,6 +43,8 @@ type SessionStateSummary = {
   contextTone: ContextTone
   line: string
   lowBalance: boolean
+  metricsLine: string
+  modelLine: string
   stale: boolean
   updated: string
 }
@@ -210,9 +212,10 @@ function getBalanceTotal(state: NostrChatSessionState): number | undefined {
 }
 
 /**
- * The thread header line: model · thinking · context share · session spend ·
- * agent balance. Fields the agent left out are skipped, so a partial document
- * still reads.
+ * The thread header summary split into two intentional lines:
+ * - modelLine: model · thinking
+ * - metricsLine: context share · session spend · agent balance
+ * Fields the agent left out are skipped, so a partial document still reads.
  */
 function buildSessionStateSummary(
   { state, updatedAt }: NostrChatStoredSessionState,
@@ -222,9 +225,10 @@ function buildSessionStateSummary(
   const { session } = state
   const spent = session?.spent
   const balance = getBalanceTotal(state)
-  const line = [
-    session?.model?.id,
-    session?.thinkingLevel,
+  const modelLine = [session?.model?.id, session?.thinkingLevel]
+    .filter(isPresent)
+    .join(SEPARATOR)
+  const metricsLine = [
     formatContextShare(state),
     spent
       ? t('nostrIdentity.chat.agent.spentShort', {
@@ -239,11 +243,14 @@ function buildSessionStateSummary(
   ]
     .filter(isPresent)
     .join(SEPARATOR)
+  const line = [modelLine, metricsLine].filter(isPresent).join(SEPARATOR)
   return {
     busy: session?.busy === true,
     contextTone: getContextTone(getContextRatio(state)),
     line,
     lowBalance: state.agent?.balance?.low === true,
+    metricsLine,
+    modelLine,
     stale: isSessionStateStale(updatedAt, nowMs),
     updated: formatCreatedRelative(updatedAt * MS_PER_SECOND, nowMs)
   }

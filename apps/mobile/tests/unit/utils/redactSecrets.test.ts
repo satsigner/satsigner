@@ -42,6 +42,18 @@ describe('redactSecrets', () => {
     expect(redactSecrets(`${label}${value}`)).toContain(REDACTED)
   })
 
+  it('masks 128-hex seeds, cashu tokens, LND macaroons, bunker secrets, and base64url PSBTs', () => {
+    const hex128 = `${HEX_64}${HEX_64}`
+    expect(redactSecrets(`seed=${hex128}`)).toBe(`seed=${REDACTED}`)
+    expect(redactSecrets('cashuBo2F0a1-abc_123')).toBe(REDACTED)
+    expect(redactSecrets('0201036c6e6402f80103')).toBe(REDACTED)
+    expect(redactSecrets('AgEDbG5kAv8BAw==')).toBe(REDACTED)
+    expect(
+      redactSecrets('bunker://pub?relay=wss://r&secret=topsecret123&x=1')
+    ).toBe(`bunker://pub?relay=wss://r&secret=${REDACTED}&x=1`)
+    expect(redactSecrets('cHNidP8BAHUC-abc_123')).toBe(REDACTED)
+  })
+
   it.each([
     ['a txid', `broadcast ${HEX_64}`],
     ['an xpub', `watching ${XPUB}`],

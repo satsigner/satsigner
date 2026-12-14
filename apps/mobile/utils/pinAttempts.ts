@@ -1,4 +1,5 @@
 import {
+  DEFAULT_PIN_MAX_TRIES,
   PIN_LOCKOUT_BASE_SECONDS,
   PIN_LOCKOUT_FREE_FAILURES,
   PIN_LOCKOUT_MAX_SECONDS
@@ -13,6 +14,20 @@ type PinAttempts =
   | { status: 'exhausted' }
   | { status: 'unlimited'; failed: number }
 
+function normalizeFailed(failed: number): number {
+  if (!Number.isFinite(failed) || failed < 0) {
+    return 0
+  }
+  return Math.floor(failed)
+}
+
+function normalizeMaxTries(maxTries: number): number {
+  if (!Number.isFinite(maxTries) || maxTries < 1) {
+    return DEFAULT_PIN_MAX_TRIES
+  }
+  return Math.floor(maxTries)
+}
+
 /**
  * Remaining PIN tries from the persisted failure counter. Once exhausted, a
  * PIN entry only retries the wipe: no PIN may be checked after the last try.
@@ -24,10 +39,11 @@ function toPinAttempts(
   maxTries: number,
   policy: PinTriesPolicy = 'wipe'
 ): PinAttempts {
+  const safeFailed = normalizeFailed(failed)
   if (policy === 'unlimited') {
-    return { failed, status: 'unlimited' }
+    return { failed: safeFailed, status: 'unlimited' }
   }
-  const left = maxTries - failed
+  const left = normalizeMaxTries(maxTries) - safeFailed
   return left > 0 ? { left, status: 'counting' } : { status: 'exhausted' }
 }
 
@@ -36,7 +52,9 @@ function toPinAttempts(
  * the wallet before any PIN is checked, so the correct PIN would wipe too.
  */
 function clampPinTries(failed: number, maxTries: number): number {
-  return Math.min(failed, Math.max(0, maxTries - 1))
+  const safeMax = normalizeMaxTries(maxTries)
+  const safeFailed = normalizeFailed(failed)
+  return Math.min(safeFailed, Math.max(0, safeMax - 1))
 }
 
 /** Seconds the pad stays locked after `failed` wrong PINs in a row. */
@@ -80,6 +98,7 @@ export {
   getPinLockoutRemainingMs,
   getPinLockoutSeconds,
   nextPinLockedUntil,
+  normalizeMaxTries,
   type PinAttempts,
   type PinTriesPolicy,
   toPinAttempts

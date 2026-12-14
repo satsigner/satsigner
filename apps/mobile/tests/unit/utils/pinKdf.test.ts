@@ -1,5 +1,6 @@
 import * as nodeCrypto from 'node:crypto'
 
+import * as SecureStore from 'expo-secure-store'
 import { __store as secureStore } from 'expo-secure-store'
 import QuickCrypto from 'react-native-quick-crypto'
 
@@ -18,6 +19,7 @@ import {
   commitPinMaterial,
   derivePinDigest,
   getBestAvailableKdf,
+  getCommittedPinDigest,
   getStoredKdfConfig,
   kdfConfigsEqual,
   LEGACY_KDF_CONFIG,
@@ -364,6 +366,32 @@ describe('pinKdf', () => {
         ARGON2_CONFIG
       )
     })
+
+    it('rejects without marking the KDF unavailable when the recovered digest cannot be saved', async () => {
+      const stored = realPbkdf2(PIN, SALT, 10_000)
+      const originalSetItem = jest
+        .mocked(SecureStore.setItemAsync)
+        .getMockImplementation()
+      const writeError = new Error('keychain locked')
+      jest.mocked(SecureStore.setItemAsync).mockRejectedValueOnce(writeError)
+      jest
+        .mocked(pinDigestOpensSecret)
+        .mockResolvedValueOnce(false)
+        .mockResolvedValueOnce(true)
+
+      try {
+        await expect(
+          recoverWorkingPinDigest(PIN, SALT, stored, probe)
+        ).rejects.toBe(writeError)
+
+        expect(secureStore[sk(PIN_KEY)]).toBeUndefined()
+        expect(getBestAvailableKdf()).toStrictEqual(ARGON2_CONFIG)
+      } finally {
+        jest
+          .mocked(SecureStore.setItemAsync)
+          .mockImplementation(originalSetItem)
+      }
+    })
   })
 
   describe('applyPendingPinKdfCommit', () => {
@@ -399,6 +427,24 @@ describe('pinKdf', () => {
 
       expect(secureStore[sk(PIN_LENGTH_KEY)]).toBe('6')
       expect(secureStore[sk(PIN_KDF_COMMIT_KEY)]).toBeUndefined()
+    })
+  })
+
+  describe('getCommittedPinDigest', () => {
+    it('counts an interrupted commit as applied', async () => {
+      secureStore[sk(PIN_KEY)] = 'old-digest'
+      secureStore[sk(PIN_KDF_COMMIT_KEY)] = JSON.stringify({
+        digest: 'new-digest',
+        kdf: serializeKdf(PBKDF2_600K)
+      })
+
+      await expect(getCommittedPinDigest()).resolves.toBe('new-digest')
+    })
+
+    it('returns the stored digest when no commit is pending', async () => {
+      secureStore[sk(PIN_KEY)] = 'old-digest'
+
+      await expect(getCommittedPinDigest()).resolves.toBe('old-digest')
     })
   })
 })

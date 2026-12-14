@@ -1,25 +1,52 @@
-import { SSIconIncoming, SSIconOutgoing } from '@/components/icons'
-import { Colors } from '@/styles'
+import {
+  SSIconIncoming,
+  SSIconIncomingLightning,
+  SSIconOutgoing,
+  SSIconOutgoingLightning
+} from '@/components/icons'
+import type { TextFontSize } from '@/styles/sizes'
 import type { Transaction } from '@/types/models/Transaction'
-
-const ICON_SIZE = {
-  compact: 12,
-  default: 21
-} as const
+import {
+  getTransactionIconColor,
+  getTransactionIconSize
+} from '@/utils/transactionIcon'
 
 type SSTransactionTypeIconProps = {
   type: Transaction['type']
+  textSize?: TextFontSize
   compact?: boolean
+  lightning?: boolean
+  neutral?: boolean
+  size?: number
 }
 
 function SSTransactionTypeIcon({
   type,
-  compact = false
+  textSize,
+  compact = false,
+  lightning = false,
+  neutral = false,
+  size
 }: SSTransactionTypeIconProps) {
-  const size = compact ? ICON_SIZE.compact : ICON_SIZE.default
-  const Icon = type === 'receive' ? SSIconIncoming : SSIconOutgoing
+  const resolvedTextSize: TextFontSize = textSize ?? (compact ? 'xl' : '4xl')
+  const iconSize = size ?? getTransactionIconSize(resolvedTextSize)
+  const color = getTransactionIconColor(type, neutral)
 
-  return <Icon height={size} width={size} color={Colors.gray[300]} />
+  if (lightning) {
+    const LightningIcon =
+      type === 'receive' ? SSIconIncomingLightning : SSIconOutgoingLightning
+    return (
+      <LightningIcon
+        height={iconSize}
+        width={iconSize}
+        color={color}
+        boltColor={color}
+      />
+    )
+  }
+
+  const Icon = type === 'receive' ? SSIconIncoming : SSIconOutgoing
+  return <Icon height={iconSize} width={iconSize} color={color} />
 }
 
 export default SSTransactionTypeIcon

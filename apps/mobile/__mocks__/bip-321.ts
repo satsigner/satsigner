@@ -182,3 +182,18 @@ export function validateBolt12Offer(offer: string): {
   }
   return { error: 'Invalid BOLT12 offer', valid: false }
 }
+
+export function validateArkAddress(address: string): {
+  valid: boolean
+  network?: Network
+  error?: string
+} {
+  const lower = address.trim().toLowerCase()
+  if (lower.startsWith('ark1') && lower.length >= 20) {
+    return { network: 'mainnet', valid: true }
+  }
+  if (lower.startsWith('tark1') && lower.length >= 20) {
+    return { network: 'testnet', valid: true }
+  }
+  return { error: 'Invalid Ark address', valid: false }
+}
