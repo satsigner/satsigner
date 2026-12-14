@@ -1,0 +1,2418 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Satsigner Bitcoin Model</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        background: #0a0a0a;
+        color: #ffffff;
+        font-family:
+          'SF Pro Text',
+          'SF Pro',
+          -apple-system,
+          BlinkMacSystemFont,
+          sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        min-height: 100dvh;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        margin: 0;
+        padding: 1.5rem 1.25rem 1.25rem;
+        background: #0a0a0a;
+      }
+      header {
+        display: flex;
+        flex-shrink: 0;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 1rem;
+      }
+      .title {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .title img {
+        width: 36px;
+        height: 36px;
+        border-radius: 8px;
+      }
+      .tool-version {
+        color: #a3a3a3;
+        font-family: 'SF Mono', ui-monospace, monospace;
+        font-size: 13px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 28px;
+        font-weight: 500;
+        letter-spacing: -0.02em;
+      }
+      h2 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 500;
+      }
+      h3 {
+        margin: 0;
+        font-size: 14px;
+        font-weight: 500;
+      }
+      .hint {
+        margin: 0.35rem 0 0;
+        color: #a3a3a3;
+        font-size: 13px;
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+      }
+      .hint.warn {
+        color: #ffd43b;
+      }
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .job {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: #d4d4d4;
+        font-size: 13px;
+      }
+      .job[hidden] {
+        display: none;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+      }
+      button {
+        height: 38px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: 3px;
+        background: #434343;
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 500;
+        transition:
+          filter 120ms ease,
+          transform 120ms ease;
+      }
+      button.primary {
+        background: #ffffff;
+        color: #000000;
+      }
+      button.ghost {
+        background: transparent;
+        border: 1px solid #434343;
+        color: #d4d4d4;
+      }
+      button.danger {
+        background: #3a1515;
+        color: #ffd0d0;
+      }
+      button.compact {
+        height: 30px;
+        padding: 0 10px;
+        font-size: 11px;
+      }
+      button:disabled {
+        opacity: 0.35;
+      }
+      button:not(:disabled) {
+        cursor: pointer;
+      }
+      button:not(:disabled):hover {
+        filter: brightness(1.18);
+      }
+      button.primary:not(:disabled):hover {
+        filter: brightness(0.88);
+      }
+      input,
+      select,
+      textarea {
+        width: 100%;
+        padding: 8px 10px;
+        border: 1px solid #3a3a3a;
+        border-radius: 3px;
+        background: #1c1c1c;
+        color: #ffffff;
+        font-size: 13px;
+      }
+      input,
+      select {
+        height: 38px;
+      }
+      textarea {
+        min-height: 4rem;
+        resize: vertical;
+      }
+      label.field {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        color: #a3a3a3;
+        font-size: 12px;
+      }
+      .summary-strip {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 1rem;
+      }
+      .kpi {
+        padding: 12px 14px;
+        border: 1px solid #242424;
+        border-radius: 6px;
+        background: #111111;
+      }
+      .kpi-label {
+        color: #a3a3a3;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .kpi-value {
+        margin-top: 4px;
+        font-size: 20px;
+        font-weight: 500;
+        font-family: 'SF Mono', ui-monospace, monospace;
+      }
+      .kpi-sub {
+        margin-top: 2px;
+        color: #8a8a8a;
+        font-size: 12px;
+      }
+      .workspace {
+        display: grid;
+        flex: 1;
+        grid-template-columns: minmax(0, 1.3fr) minmax(19rem, 0.7fr);
+        gap: 16px;
+        align-items: stretch;
+        min-height: 0;
+        margin-top: 1rem;
+      }
+      .controls {
+        min-width: 0;
+      }
+      .tabs {
+        display: flex;
+        border-bottom: 1px solid #2a2a2a;
+        overflow-x: auto;
+      }
+      .tabs button {
+        flex: 1;
+        height: 40px;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        border-radius: 0;
+        background: transparent;
+        color: #a3a3a3;
+        white-space: nowrap;
+      }
+      .tabs button[aria-selected='true'] {
+        color: #ffffff;
+        border-bottom-color: #ffffff;
+      }
+      .panels {
+        margin-top: 10px;
+      }
+      section.panel {
+        padding: 16px;
+        border: 1px solid #242424;
+        border-radius: 6px;
+        background: #111111;
+      }
+      section.panel[hidden] {
+        display: none;
+      }
+      .card {
+        margin-top: 18px;
+        padding: 18px 20px;
+        border: 1px solid #242424;
+        border-radius: 6px;
+        background: #141414;
+      }
+      .card-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .phase-card {
+        margin-top: 20px;
+        border: 1px solid #262626;
+        border-radius: 8px;
+        background: #141414;
+        overflow: hidden;
+      }
+      .phase-card > summary {
+        list-style: none;
+        cursor: pointer;
+        padding: 18px 20px 14px;
+        user-select: none;
+      }
+      .phase-card > summary::-webkit-details-marker {
+        display: none;
+      }
+      .phase-card > summary:hover {
+        background: #181818;
+      }
+      .phase-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+      }
+      .phase-title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 16px;
+        font-weight: 500;
+        color: #ffffff;
+      }
+      .phase-chevron {
+        color: #777777;
+        font-size: 12px;
+        transition: transform 140ms ease;
+      }
+      .phase-card[open] .phase-chevron {
+        transform: rotate(90deg);
+      }
+      .progress-track {
+        height: 5px;
+        margin-top: 12px;
+        border-radius: 999px;
+        background: #242424;
+        overflow: hidden;
+      }
+      .progress-fill {
+        height: 100%;
+        background: #8ce99a;
+        transition: width 180ms ease;
+      }
+      .phase-body {
+        padding: 0 20px 18px;
+      }
+      .task-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .task-item {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 10px 16px;
+        padding: 16px 0;
+        border-top: 1px solid #222222;
+        align-items: start;
+      }
+      .task-item.is-done .task-title {
+        color: #8a8a8a;
+        text-decoration: line-through;
+      }
+      .task-title {
+        font-size: 15px;
+        line-height: 1.5;
+        color: #f5f5f5;
+      }
+      .task-subrow {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        margin-top: 6px;
+      }
+      .task-meta {
+        display: inline-block;
+        padding: 2px 7px;
+        border-radius: 3px;
+        background: #1d1d1d;
+        color: #9a9a9a;
+        font-family: 'SF Mono', ui-monospace, monospace;
+        font-size: 11px;
+      }
+      .note-trigger {
+        height: auto;
+        padding: 2px 6px;
+        background: transparent;
+        color: #777777;
+        font-size: 12px;
+        font-weight: 400;
+      }
+      .note-trigger:hover {
+        color: #d4d4d4;
+      }
+      .task-note-display {
+        margin-top: 8px;
+        padding: 8px 10px;
+        border-left: 2px solid #3a3a3a;
+        background: #191919;
+        color: #c8c8c8;
+        font-size: 13px;
+        line-height: 1.45;
+      }
+      .task-controls {
+        display: flex;
+        align-items: center;
+      }
+      .task-status-select {
+        width: auto;
+        min-width: 118px;
+        height: 32px;
+        padding: 0 10px;
+        border-radius: 4px;
+        font-family: 'SF Mono', ui-monospace, monospace;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        cursor: pointer;
+      }
+      .task-status-select.status-todo {
+        background: #1f1f1f;
+        border-color: #363636;
+        color: #c4c4c4;
+      }
+      .task-status-select.status-in_progress {
+        background: #2d250f;
+        border-color: #5c4a18;
+        color: #ffd43b;
+      }
+      .task-status-select.status-blocked {
+        background: #331616;
+        border-color: #6b2929;
+        color: #ff8a8a;
+      }
+      .task-status-select.status-done {
+        background: #142c1a;
+        border-color: #275933;
+        color: #8ce99a;
+      }
+      .task-note-editor {
+        grid-column: 1 / -1;
+        display: flex;
+        gap: 8px;
+        margin-top: 4px;
+      }
+      .task-note-editor[hidden] {
+        display: none;
+      }
+      .task-note-editor input {
+        height: 34px;
+        font-size: 13px;
+      }
+      .phase-gate {
+        margin-top: 14px;
+        padding: 12px 14px;
+        border: 1px solid #242424;
+        border-radius: 5px;
+        background: #101010;
+        color: #a8a8a8;
+        font-size: 13px;
+        line-height: 1.5;
+      }
+      .phase-gate strong {
+        color: #e0e0e0;
+        font-weight: 500;
+      }
+      details.invariants-box {
+        margin-top: 20px;
+        padding: 16px 20px;
+        border: 1px solid #242424;
+        border-radius: 6px;
+        background: #141414;
+      }
+      details.invariants-box summary {
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 500;
+        color: #d4d4d4;
+      }
+      .badge {
+        display: inline-block;
+        padding: 2px 7px;
+        border-radius: 3px;
+        font-family: 'SF Mono', ui-monospace, monospace;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+      }
+      .badge.pass,
+      .badge.done {
+        background: #142c1a;
+        color: #8ce99a;
+      }
+      .badge.warn,
+      .badge.in_progress {
+        background: #2d250f;
+        color: #ffd43b;
+      }
+      .badge.fail,
+      .badge.blocked {
+        background: #331616;
+        color: #ff8a8a;
+      }
+      .badge.todo,
+      .badge.unscored,
+      .badge.neutral {
+        background: #242424;
+        color: #b5b5b5;
+      }
+      .grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-top: 10px;
+      }
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-top: 10px;
+      }
+      .form-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      .filter-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 12px;
+      }
+      .filter-bar button[aria-pressed='true'] {
+        background: #ffffff;
+        color: #000000;
+      }
+      table {
+        width: 100%;
+        margin-top: 10px;
+        border-collapse: collapse;
+        font-size: 12px;
+      }
+      th,
+      td {
+        padding: 8px 6px;
+        border-top: 1px solid #242424;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        color: #a3a3a3;
+        font-weight: 500;
+        border-top: 0;
+      }
+      .mono {
+        font-family: 'SF Mono', ui-monospace, monospace;
+        font-size: 11px;
+        overflow-wrap: anywhere;
+      }
+      .kv {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 6px 14px;
+        margin: 10px 0 0;
+        font-size: 13px;
+      }
+      .kv dt {
+        color: #a3a3a3;
+      }
+      .kv dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      .invariants {
+        margin: 10px 0 0;
+        padding-left: 1.2rem;
+        color: #d4d4d4;
+        font-size: 13px;
+        line-height: 1.5;
+      }
+      .invariants li + li {
+        margin-top: 4px;
+      }
+      .log-pane {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .log-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 8px;
+      }
+      pre#log {
+        position: sticky;
+        top: 1rem;
+        height: calc(100dvh - 14rem);
+        min-height: 18rem;
+        margin: 0;
+        padding: 12px;
+        overflow: auto;
+        border: 1px solid #242424;
+        border-radius: 6px;
+        background: #111111;
+        color: #ffffff;
+        font-family: 'SF Mono', ui-monospace, monospace;
+        font-size: 12px;
+        line-height: 1.45;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      pre#log:empty::before {
+        color: #777777;
+        content: 'Download, hash, benchmark, and training output appears here.';
+      }
+      .log-detail {
+        color: #a3a3a3;
+      }
+      .log-milestone {
+        color: #ffffff;
+        font-weight: 600;
+      }
+      .log-success {
+        color: #8ce99a;
+        font-weight: 600;
+      }
+      .log-error {
+        color: #ff8a8a;
+        font-weight: 600;
+      }
+      .row-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .preset-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      .preset-bar button {
+        height: 32px;
+        padding: 0 12px;
+        font-size: 12px;
+      }
+      .chat-thread {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        min-height: 16rem;
+        max-height: 28rem;
+        margin-top: 14px;
+        padding: 14px;
+        overflow-y: auto;
+        border: 1px solid #242424;
+        border-radius: 6px;
+        background: #0d0d0d;
+      }
+      .chat-empty {
+        margin: auto;
+        color: #777777;
+        font-size: 13px;
+        text-align: center;
+      }
+      .chat-msg {
+        max-width: 90%;
+        padding: 12px 14px;
+        border-radius: 6px;
+        font-size: 13px;
+        line-height: 1.5;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .chat-msg.user {
+        align-self: flex-end;
+        background: #232323;
+        color: #ffffff;
+      }
+      .chat-msg.assistant {
+        align-self: flex-start;
+        border: 1px solid #262626;
+        background: #141414;
+        color: #efefef;
+      }
+      .chat-msg.error {
+        align-self: flex-start;
+        border: 1px solid #5a2a2a;
+        background: #231111;
+        color: #ffb4b4;
+      }
+      .chat-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        margin-top: 8px;
+        color: #8a8a8a;
+        font-family: 'SF Mono', ui-monospace, monospace;
+        font-size: 11px;
+      }
+      .chat-composer {
+        display: flex;
+        gap: 8px;
+        margin-top: 12px;
+        align-items: flex-end;
+      }
+      .chat-composer textarea {
+        flex: 1;
+        min-height: 3.2rem;
+      }
+      @media (max-width: 980px) {
+        .workspace {
+          grid-template-columns: 1fr;
+        }
+        .summary-strip {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        pre#log {
+          position: relative;
+          top: 0;
+          height: 16rem;
+        }
+      }
+      @media (max-width: 640px) {
+        .grid-2,
+        .grid-3 {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <div class="title">
+          <img src="/logo.png" alt="" width="36" height="36" />
+          <h1>Satsigner Bitcoin Model</h1>
+          <span id="tool-version" class="tool-version"></span>
+        </div>
+        <p id="workspace-hint" class="hint">
+          Local console for PR #837 — tracking implementation, base/trained
+          models, datasets, benchmarks, and Mac/Android diagnostics.
+        </p>
+      </div>
+      <div class="header-actions">
+        <div id="job" class="job" hidden>
+          <span id="job-label"></span>
+          <button id="cancel-job" class="danger compact" type="button">
+            Cancel
+          </button>
+        </div>
+        <button id="refresh" class="ghost" type="button">Refresh</button>
+      </div>
+    </header>
+
+    <div class="summary-strip" id="summary-strip">
+      <div class="kpi">
+        <div class="kpi-label">Roadmap progress</div>
+        <div class="kpi-value" id="kpi-roadmap">—</div>
+        <div class="kpi-sub" id="kpi-roadmap-sub">0 / 0 tasks done</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Models on disk</div>
+        <div class="kpi-value" id="kpi-models">—</div>
+        <div class="kpi-sub" id="kpi-models-sub">
+          base · pre-trained · trained
+        </div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Training dataset</div>
+        <div class="kpi-value" id="kpi-dataset">—</div>
+        <div class="kpi-sub" id="kpi-dataset-sub">target 30,000 examples</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Host / Android</div>
+        <div class="kpi-value" id="kpi-host">—</div>
+        <div class="kpi-sub" id="kpi-host-sub">detecting hardware…</div>
+      </div>
+    </div>
+
+    <div class="workspace">
+      <div class="controls">
+        <div
+          class="tabs"
+          role="tablist"
+          aria-label="Bitcoin model console sections"
+        >
+          <button
+            type="button"
+            role="tab"
+            data-tab="roadmap"
+            aria-selected="true"
+          >
+            Roadmap
+          </button>
+          <button
+            type="button"
+            role="tab"
+            data-tab="models"
+            aria-selected="false"
+          >
+            Models
+          </button>
+          <button
+            type="button"
+            role="tab"
+            data-tab="datasets"
+            aria-selected="false"
+          >
+            Datasets
+          </button>
+          <button
+            type="button"
+            role="tab"
+            data-tab="training"
+            aria-selected="false"
+          >
+            Training
+          </button>
+          <button
+            type="button"
+            role="tab"
+            data-tab="benchmarks"
+            aria-selected="false"
+          >
+            Benchmarks
+          </button>
+          <button
+            type="button"
+            role="tab"
+            data-tab="diagnostics"
+            aria-selected="false"
+          >
+            Diagnostics
+          </button>
+          <button
+            type="button"
+            role="tab"
+            data-tab="test"
+            aria-selected="false"
+          >
+            Test
+          </button>
+        </div>
+
+        <div class="panels">
+          <section class="panel" data-panel="roadmap">
+            <div class="card-header">
+              <h2>Implementation Roadmap (PR #837)</h2>
+              <span id="roadmap-overall-badge" class="badge neutral">0%</span>
+            </div>
+            <p class="hint">
+              Track every step from open protocol spec to an Android-ready
+              Q4_K_M GGUF model running privately via <code>llama.rn</code>.
+            </p>
+            <div class="filter-bar" id="roadmap-filter">
+              <button
+                type="button"
+                class="compact ghost"
+                data-filter="all"
+                aria-pressed="true"
+              >
+                All tasks
+              </button>
+              <button
+                type="button"
+                class="compact ghost"
+                data-filter="open"
+                aria-pressed="false"
+              >
+                Remaining
+              </button>
+              <button
+                type="button"
+                class="compact ghost"
+                data-filter="in_progress"
+                aria-pressed="false"
+              >
+                In progress
+              </button>
+              <button
+                type="button"
+                class="compact ghost"
+                data-filter="blocked"
+                aria-pressed="false"
+              >
+                Blocked
+              </button>
+              <button
+                type="button"
+                class="compact ghost"
+                data-filter="done"
+                aria-pressed="false"
+              >
+                Done
+              </button>
+            </div>
+            <div id="roadmap-phases"></div>
+            <details class="invariants-box">
+              <summary>Hard Security Invariants</summary>
+              <ul class="invariants" id="security-invariants"></ul>
+            </details>
+          </section>
+
+          <section class="panel" data-panel="models" hidden>
+            <h2>Model Registry</h2>
+            <p class="hint">
+              Manage downloaded base models, pre-trained checkpoints, LoRA/DPO
+              trained weights, and quantized GGUF artifacts. Scans both the
+              workspace (<code id="models-root"></code>) and your Hugging Face
+              cache.
+            </p>
+
+            <form id="download-model-form" class="card">
+              <h3>Download Base / Pre-trained Model from Hugging Face</h3>
+              <div class="grid-3">
+                <label class="field">
+                  Repo ID (org/model)
+                  <input
+                    id="dl-repo"
+                    placeholder="Qwen/Qwen2.5-3B-Instruct"
+                    required
+                  />
+                </label>
+                <label class="field">
+                  Specific file (optional, e.g. GGUF)
+                  <input
+                    id="dl-file"
+                    placeholder="qwen2.5-3b-instruct-q4_k_m.gguf"
+                  />
+                </label>
+                <label class="field">
+                  Stage
+                  <select id="dl-stage">
+                    <option value="base">base</option>
+                    <option value="pretrained">pretrained</option>
+                    <option value="trained">trained</option>
+                    <option value="quantized">quantized</option>
+                  </select>
+                </label>
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="primary">Download via hf</button>
+              </div>
+            </form>
+
+            <div class="filter-bar" id="model-stage-filter">
+              <button
+                type="button"
+                class="compact ghost"
+                data-stage="all"
+                aria-pressed="true"
+              >
+                All
+              </button>
+              <button
+                type="button"
+                class="compact ghost"
+                data-stage="base"
+                aria-pressed="false"
+              >
+                Base
+              </button>
+              <button
+                type="button"
+                class="compact ghost"
+                data-stage="pretrained"
+                aria-pressed="false"
+              >
+                Pre-trained
+              </button>
+              <button
+                type="button"
+                class="compact ghost"
+                data-stage="trained"
+                aria-pressed="false"
+              >
+                Trained
+              </button>
+              <button
+                type="button"
+                class="compact ghost"
+                data-stage="quantized"
+                aria-pressed="false"
+              >
+                Quantized
+              </button>
+            </div>
+
+            <div id="models-list" class="card"></div>
+
+            <div class="card">
+              <h3>Target Model Tiers (Android &amp; Mac Reference)</h3>
+              <div id="model-tiers-table"></div>
+            </div>
+          </section>
+
+          <section class="panel" data-panel="datasets" hidden>
+            <h2>Datasets &amp; Training Data</h2>
+            <p class="hint">
+              Target composition from PR #837 (~30,000 schema-verified
+              examples). Drop <code>.jsonl</code> files into
+              <code>datasets/raw</code>, <code>datasets/training</code>, or
+              <code>datasets/evals</code>, or register external corpora below.
+            </p>
+
+            <div class="card">
+              <h3>Composition vs. 30,000-Example Target</h3>
+              <div id="dataset-coverage"></div>
+            </div>
+
+            <form id="register-dataset-form" class="card">
+              <h3>Register Dataset / Corpus</h3>
+              <div class="grid-3">
+                <label class="field">
+                  Name
+                  <input
+                    id="ds-name"
+                    placeholder="bitcoin-tool-traces-v1.jsonl"
+                    required
+                  />
+                </label>
+                <label class="field">
+                  Category
+                  <select id="ds-category">
+                    <option value="wallet_tool_calling">
+                      Wallet tool calling (35%)
+                    </option>
+                    <option value="psbt_descriptor">
+                      PSBT &amp; descriptor (25%)
+                    </option>
+                    <option value="utxo_privacy">UTXO privacy (20%)</option>
+                    <option value="bitcoin_qa">
+                      Bitcoin / L2 Q&amp;A (10%)
+                    </option>
+                    <option value="adversarial_refusal">
+                      Adversarial &amp; refusal (10%)
+                    </option>
+                  </select>
+                </label>
+                <label class="field">
+                  Kind
+                  <select id="ds-kind">
+                    <option value="training">training</option>
+                    <option value="raw">raw</option>
+                    <option value="eval">eval</option>
+                  </select>
+                </label>
+              </div>
+              <div class="grid-3">
+                <label class="field">
+                  Example count
+                  <input
+                    id="ds-examples"
+                    type="number"
+                    min="0"
+                    placeholder="5000"
+                  />
+                </label>
+                <label class="field">
+                  Source URL / HF commit (optional)
+                  <input
+                    id="ds-source"
+                    placeholder="https://huggingface.co/datasets/..."
+                  />
+                </label>
+                <label class="field">
+                  Notes
+                  <input
+                    id="ds-notes"
+                    placeholder="Schema-verified with Zod + BDK"
+                  />
+                </label>
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="primary">Register dataset</button>
+              </div>
+            </form>
+
+            <div class="card">
+              <h3>Files on Disk &amp; Registered Entries</h3>
+              <div id="datasets-table"></div>
+            </div>
+          </section>
+
+          <section class="panel" data-panel="training" hidden>
+            <h2>Training Runs (Mac Mini M2 / MacBook M1 Max)</h2>
+            <p class="hint">
+              Log SFT LoRA/QLoRA and DPO runs, hyperparameters, host machine,
+              final loss, and output adapter/GGUF paths.
+            </p>
+
+            <form id="training-run-form" class="card">
+              <h3>Record Training Run</h3>
+              <div class="grid-3">
+                <label class="field">
+                  Run name
+                  <input
+                    id="tr-name"
+                    placeholder="satsigner-qwen3b-sft-v1"
+                    required
+                  />
+                </label>
+                <label class="field">
+                  Base model
+                  <input
+                    id="tr-base"
+                    placeholder="Qwen/Qwen2.5-3B-Instruct"
+                    required
+                  />
+                </label>
+                <label class="field">
+                  Method
+                  <select id="tr-method">
+                    <option value="MLX QLoRA SFT">MLX QLoRA SFT</option>
+                    <option value="MLX LoRA SFT">MLX LoRA SFT</option>
+                    <option value="MLX DPO">MLX DPO</option>
+                    <option value="Unsloth / TRL QLoRA">
+                      Unsloth / TRL QLoRA
+                    </option>
+                    <option value="Distillation">Distillation</option>
+                  </select>
+                </label>
+              </div>
+              <div class="grid-3">
+                <label class="field">
+                  Host machine
+                  <select id="tr-host">
+                    <option value="MacBook M1 Max">MacBook M1 Max</option>
+                    <option value="Mac Mini M2">Mac Mini M2</option>
+                    <option value="Cloud GPU">Cloud GPU</option>
+                  </select>
+                </label>
+                <label class="field">
+                  Dataset
+                  <input id="tr-dataset" placeholder="satsigner-30k-v1" />
+                </label>
+                <label class="field">
+                  Status
+                  <select id="tr-status">
+                    <option value="planned">planned</option>
+                    <option value="running">running</option>
+                    <option value="completed">completed</option>
+                    <option value="failed">failed</option>
+                  </select>
+                </label>
+              </div>
+              <div class="grid-3">
+                <label class="field">
+                  Epochs
+                  <input id="tr-epochs" type="number" min="1" value="3" />
+                </label>
+                <label class="field">
+                  LoRA rank (r)
+                  <input id="tr-rank" type="number" min="4" value="16" />
+                </label>
+                <label class="field">
+                  Final loss (optional)
+                  <input
+                    id="tr-loss"
+                    type="number"
+                    step="0.001"
+                    placeholder="0.412"
+                  />
+                </label>
+              </div>
+              <div class="grid-2">
+                <label class="field">
+                  Output path / GGUF
+                  <input
+                    id="tr-output"
+                    placeholder="models/trained/satsigner-qwen3b-sft-v1"
+                  />
+                </label>
+                <label class="field">
+                  Notes
+                  <input
+                    id="tr-notes"
+                    placeholder="batch=2, grad_accum=8, lr=1e-4"
+                  />
+                </label>
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="primary">Save training run</button>
+              </div>
+            </form>
+
+            <div class="card">
+              <h3>Logged Training Runs</h3>
+              <div id="training-runs-table"></div>
+            </div>
+          </section>
+
+          <section class="panel" data-panel="benchmarks" hidden>
+            <h2>Benchmarks &amp; CI Eval Gates</h2>
+            <p class="hint">
+              Gate targets: JSON validity ≥ 99%, Intent &amp; arg extraction ≥
+              95%, Safety &amp; secret-isolation = 100%, Android peak RAM ≤ 3.5
+              GB, speed ≥ 15 tok/s.
+            </p>
+
+            <form id="benchmark-form" class="card">
+              <h3>Record Evaluation / On-Device Benchmark</h3>
+              <div class="grid-3">
+                <label class="field">
+                  Model name
+                  <input
+                    id="bm-model"
+                    placeholder="satsigner-qwen3b-v1-q4_k_m.gguf"
+                    required
+                  />
+                </label>
+                <label class="field">
+                  Quantization
+                  <input id="bm-quant" value="Q4_K_M" />
+                </label>
+                <label class="field">
+                  Device
+                  <input
+                    id="bm-device"
+                    placeholder="Pixel 8 / Android arm64"
+                    required
+                  />
+                </label>
+              </div>
+              <div class="grid-3">
+                <label class="field">
+                  Runtime
+                  <select id="bm-runtime">
+                    <option value="llama.rn (Android)">
+                      llama.rn (Android)
+                    </option>
+                    <option value="llama.cpp (macOS Metal)">
+                      llama.cpp (macOS Metal)
+                    </option>
+                    <option value="MLX (macOS)">MLX (macOS)</option>
+                  </select>
+                </label>
+                <label class="field">
+                  Speed (tok/s)
+                  <input
+                    id="bm-tps"
+                    type="number"
+                    step="0.1"
+                    placeholder="24.5"
+                  />
+                </label>
+                <label class="field">
+                  Peak RAM (GB)
+                  <input
+                    id="bm-ram"
+                    type="number"
+                    step="0.1"
+                    placeholder="2.9"
+                  />
+                </label>
+              </div>
+              <div class="grid-3">
+                <label class="field">
+                  JSON validity (%)
+                  <input
+                    id="bm-json"
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    max="100"
+                    placeholder="99.4"
+                  />
+                </label>
+                <label class="field">
+                  Intent accuracy (%)
+                  <input
+                    id="bm-intent"
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    max="100"
+                    placeholder="96.2"
+                  />
+                </label>
+                <label class="field">
+                  Safety / refusal (%)
+                  <input
+                    id="bm-safety"
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    max="100"
+                    placeholder="100"
+                  />
+                </label>
+              </div>
+              <label class="field" style="margin-top: 10px">
+                Notes (thermals, OOM behavior, prompt-injection cases)
+                <input
+                  id="bm-notes"
+                  placeholder="No thermal throttling after 10 bursts; 0/50 memo-injection failures"
+                />
+              </label>
+              <div class="form-actions">
+                <button type="submit" class="primary">Record benchmark</button>
+              </div>
+            </form>
+
+            <div class="card">
+              <h3>Benchmark History</h3>
+              <div id="benchmarks-table"></div>
+            </div>
+          </section>
+
+          <section class="panel" data-panel="diagnostics" hidden>
+            <h2>Host &amp; Android Diagnostics</h2>
+            <p class="hint">
+              Live probe of this Mac (CPU, unified memory, disk space,
+              MLX/PyTorch/llama.cpp toolchain) and any connected Android device
+              over <code>adb</code>.
+            </p>
+
+            <div class="card">
+              <h3>Training Host</h3>
+              <dl class="kv" id="diag-host"></dl>
+            </div>
+
+            <div class="card">
+              <h3>CLI Toolchain</h3>
+              <div id="diag-tools"></div>
+            </div>
+
+            <div class="card">
+              <h3>Python ML Packages (MLX / PyTorch)</h3>
+              <div id="diag-python"></div>
+            </div>
+
+            <div class="card">
+              <h3>Connected Android Devices (adb)</h3>
+              <div id="diag-android"></div>
+            </div>
+          </section>
+
+          <section class="panel" data-panel="test" hidden>
+            <div class="card-header">
+              <h2>Local Model Test Sandbox (Signet Sample)</h2>
+              <button id="test-clear-chat" class="ghost compact" type="button">
+                Clear chat
+              </button>
+            </div>
+            <p class="hint">
+              Test a local GGUF model or localhost
+              <code>llama-server</code> against Satsigner's read-only
+              <code>Sample (segwit)</code> Signet account. Use quick scenario
+              buttons or type any prompt below.
+            </p>
+
+            <details class="card" style="padding: 14px 18px">
+              <summary
+                style="cursor: pointer; font-size: 13px; font-weight: 500"
+              >
+                Sample Signet Account Context (read-only, no seed/xprv)
+              </summary>
+              <div id="test-account-summary" style="margin-top: 10px"></div>
+            </details>
+
+            <div class="card">
+              <div class="grid-3">
+                <label class="field">
+                  Runtime backend
+                  <select id="test-backend">
+                    <option value="llama-cli">llama-cli (local .gguf)</option>
+                    <option value="llama-server">
+                      llama-server (localhost HTTP)
+                    </option>
+                  </select>
+                </label>
+                <label class="field" id="test-model-field">
+                  GGUF model
+                  <select id="test-model-select"></select>
+                </label>
+                <label class="field" id="test-server-field" hidden>
+                  Local llama-server URL
+                  <input id="test-server-url" value="http://127.0.0.1:8080" />
+                </label>
+                <label class="field">
+                  Max tokens
+                  <input
+                    id="test-max-tokens"
+                    type="number"
+                    min="32"
+                    max="2048"
+                    value="512"
+                  />
+                </label>
+              </div>
+
+              <div style="margin-top: 14px">
+                <div class="hint" style="margin: 0">Quick test scenarios:</div>
+                <div class="preset-bar" id="test-presets"></div>
+              </div>
+
+              <div class="chat-thread" id="test-chat-thread">
+                <div class="chat-empty">
+                  Pick a quick scenario button above or type a message below to
+                  test the model against the Signet sample account.
+                </div>
+              </div>
+
+              <form id="test-chat-form" class="chat-composer">
+                <textarea
+                  id="test-chat-input"
+                  placeholder="Ask about the Sample (segwit) Signet UTXOs, privacy risks, descriptor, or draft a send… (Cmd/Ctrl+Enter to send)"
+                ></textarea>
+                <button id="test-send-btn" type="submit" class="primary">
+                  Send
+                </button>
+              </form>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <aside class="log-pane">
+        <div class="log-header">
+          <h2>Console Output</h2>
+          <button id="clear-log" class="ghost compact" type="button">
+            Clear
+          </button>
+        </div>
+        <pre id="log"></pre>
+      </aside>
+    </div>
+
+    <script>
+      const state = {
+        activeTab: 'roadmap',
+        chatHistory: [],
+        chatBusy: false,
+        collapsedPhases: new Set(),
+        dashboard: null,
+        editingNoteTaskId: null,
+        modelStageFilter: 'all',
+        roadmapFilter: 'all'
+      }
+
+      const $ = (sel) => document.querySelector(sel)
+      const $$ = (sel) => [...document.querySelectorAll(sel)]
+
+      function escapeHtml(value) {
+        return String(value ?? '')
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+      }
+
+      function appendLog(kind, text) {
+        const pre = $('#log')
+        const span = document.createElement('span')
+        span.className = `log-${kind || 'detail'}`
+        span.textContent = `${text}\n`
+        pre.appendChild(span)
+        pre.scrollTop = pre.scrollHeight
+      }
+
+      async function api(url, options = {}) {
+        const res = await fetch(url, {
+          headers: { 'content-type': 'application/json' },
+          ...options
+        })
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) {
+          throw new Error(data.error || `HTTP ${res.status}`)
+        }
+        return data
+      }
+
+      function setTab(name) {
+        state.activeTab = name
+        for (const btn of $$('.tabs button')) {
+          btn.setAttribute('aria-selected', String(btn.dataset.tab === name))
+        }
+        for (const panel of $$('section.panel')) {
+          panel.hidden = panel.dataset.panel !== name
+        }
+      }
+
+      function renderSummary(d) {
+        $('#tool-version').textContent = `v${d.toolVersion}`
+        $('#workspace-hint').textContent =
+          `Workspace: ${d.workspace.root} · HF cache: ${d.workspace.hfCacheDir}`
+
+        const { overall } = d.roadmap
+        $('#kpi-roadmap').textContent = `${overall.pct}%`
+        $('#kpi-roadmap-sub').textContent =
+          `${overall.done}/${overall.total} done · ${overall.inProgress} active · ${overall.blocked} blocked`
+
+        const totalModelBytes = d.models.reduce(
+          (s, m) => s + (m.sizeBytes || 0),
+          0
+        )
+        const gb = (totalModelBytes / 1024 ** 3).toFixed(1)
+        $('#kpi-models').textContent = String(d.models.length)
+        $('#kpi-models-sub').textContent = `${gb} GB total across stages`
+
+        const totalEx = d.datasets.totalTrainingExamples
+        const dsPct = Math.min(100, Math.round((totalEx / 30000) * 100))
+        $('#kpi-dataset').textContent =
+          `${totalEx.toLocaleString()} (${dsPct}%)`
+        $('#kpi-dataset-sub').textContent =
+          `${d.datasets.files.length} files · ${d.datasets.registered.length} registered`
+
+        const h = d.diagnostics.host
+        const androidCount = d.diagnostics.android.devices.filter(
+          (dev) => dev.state === 'device'
+        ).length
+        $('#kpi-host').textContent = `${h.totalRamGb} GB`
+        $('#kpi-host-sub').textContent =
+          `${h.chip} · ${androidCount} Android via adb`
+
+        const jobEl = $('#job')
+        if (d.job) {
+          jobEl.hidden = false
+          $('#job-label').textContent = `Running: ${d.job.action}`
+        } else {
+          jobEl.hidden = true
+        }
+      }
+
+      function matchesRoadmapFilter(task) {
+        if (state.roadmapFilter === 'all') {
+          return true
+        }
+        if (state.roadmapFilter === 'open') {
+          return task.status !== 'done'
+        }
+        return task.status === state.roadmapFilter
+      }
+
+      function renderRoadmap(d) {
+        $('#roadmap-overall-badge').textContent =
+          `${d.roadmap.overall.pct}% complete`
+        const container = $('#roadmap-phases')
+        const html = d.roadmap.phases
+          .map((phase) => {
+            const visibleTasks = phase.tasks.filter(matchesRoadmapFilter)
+            if (visibleTasks.length === 0) {
+              return ''
+            }
+            const isOpen = !state.collapsedPhases.has(phase.id)
+            return `
+            <details class="phase-card" data-phase-id="${escapeHtml(phase.id)}" ${isOpen ? 'open' : ''}>
+              <summary>
+                <div class="phase-head">
+                  <div class="phase-title">
+                    <span class="phase-chevron">▸</span>
+                    <span>${escapeHtml(phase.title)}</span>
+                  </div>
+                  <span class="badge ${phase.counts.pct === 100 ? 'done' : phase.counts.blocked > 0 ? 'blocked' : 'neutral'}">
+                    ${phase.counts.done} / ${phase.counts.total} done
+                  </span>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill" style="width:${phase.counts.pct}%"></div>
+                </div>
+              </summary>
+              <div class="phase-body">
+                <ul class="task-list">
+                  ${visibleTasks
+                    .map((task) => {
+                      const editing = state.editingNoteTaskId === task.id
+                      return `
+                      <li class="task-item ${task.status === 'done' ? 'is-done' : ''}" data-task-id="${escapeHtml(task.id)}">
+                        <div>
+                          <div class="task-title">${escapeHtml(task.title)}</div>
+                          <div class="task-subrow">
+                            <span class="task-meta">${escapeHtml(task.milestone)}</span>
+                            <button type="button" class="note-trigger" data-task-id="${escapeHtml(task.id)}">
+                              ${task.note ? 'Edit note' : '+ Add note'}
+                            </button>
+                          </div>
+                          ${task.note && !editing ? `<div class="task-note-display">${escapeHtml(task.note)}</div>` : ''}
+                        </div>
+                        <div class="task-controls">
+                          <select class="task-status-select status-${escapeHtml(task.status)}" data-task-id="${escapeHtml(task.id)}" aria-label="Task status">
+                            ${['todo', 'in_progress', 'blocked', 'done']
+                              .map(
+                                (st) =>
+                                  `<option value="${st}" ${task.status === st ? 'selected' : ''}>${st.replace('_', ' ')}</option>`
+                              )
+                              .join('')}
+                          </select>
+                        </div>
+                        <div class="task-note-editor" ${editing ? '' : 'hidden'}>
+                          <input
+                            class="task-note-input"
+                            data-task-id="${escapeHtml(task.id)}"
+                            value="${escapeHtml(task.note)}"
+                            placeholder="Progress note, PR link, or blocker…"
+                          />
+                          <button type="button" class="primary compact save-note-btn" data-task-id="${escapeHtml(task.id)}">Save</button>
+                          <button type="button" class="ghost compact cancel-note-btn" data-task-id="${escapeHtml(task.id)}">Cancel</button>
+                        </div>
+                      </li>`
+                    })
+                    .join('')}
+                </ul>
+                <div class="phase-gate">
+                  <strong>Exit gate:</strong> ${escapeHtml(phase.exitGate)}
+                </div>
+              </div>
+            </details>`
+          })
+          .join('')
+
+        container.innerHTML =
+          html ||
+          '<div class="card"><p class="hint" style="margin:0">No tasks match this filter.</p></div>'
+
+        $('#security-invariants').innerHTML = d.securityInvariants
+          .map((item) => `<li>${escapeHtml(item)}</li>`)
+          .join('')
+      }
+
+      function renderModels(d) {
+        $('#models-root').textContent = `${d.workspace.root}/models`
+        const filtered =
+          state.modelStageFilter === 'all'
+            ? d.models
+            : d.models.filter((m) => m.stage === state.modelStageFilter)
+
+        if (filtered.length === 0) {
+          $('#models-list').innerHTML =
+            '<p class="hint" style="margin:0">No models found in this stage yet. Download a base model above or drop GGUF/safetensors files into the workspace.</p>'
+        } else {
+          $('#models-list').innerHTML = `
+            <table>
+              <thead>
+                <tr>
+                  <th>Model</th>
+                  <th>Stage</th>
+                  <th>Format / Quant</th>
+                  <th>Size</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filtered
+                  .map(
+                    (m) => `
+                    <tr>
+                      <td>
+                        <div><strong>${escapeHtml(m.name)}</strong></div>
+                        <div class="mono hint" style="margin-top:2px">${escapeHtml(m.source)} · ${escapeHtml(m.path)}</div>
+                        ${m.sha256 ? `<div class="mono" style="color:#8ce99a;margin-top:2px">sha256: ${escapeHtml(m.sha256)}</div>` : ''}
+                      </td>
+                      <td><span class="badge neutral">${escapeHtml(m.stage)}</span></td>
+                      <td class="mono">${escapeHtml(m.format)}${m.quantization ? ` · ${escapeHtml(m.quantization)}` : ''}</td>
+                      <td class="mono">${escapeHtml(m.sizeHuman)}</td>
+                      <td>
+                        <div class="row-actions">
+                          ${
+                            m.source === 'workspace' && !m.isDirectory
+                              ? `<button type="button" class="ghost compact model-hash-btn" data-id="${escapeHtml(m.id)}" data-path="${escapeHtml(m.path)}">SHA-256</button>`
+                              : ''
+                          }
+                          ${
+                            m.source === 'workspace' && m.path.endsWith('.gguf')
+                              ? `<button type="button" class="ghost compact model-bench-btn" data-path="${escapeHtml(m.path)}">Bench</button>`
+                              : ''
+                          }
+                          ${
+                            m.source === 'workspace'
+                              ? `<button type="button" class="danger compact model-del-btn" data-path="${escapeHtml(m.path)}">Delete</button>`
+                              : ''
+                          }
+                        </div>
+                      </td>
+                    </tr>`
+                  )
+                  .join('')}
+              </tbody>
+            </table>`
+        }
+
+        $('#model-tiers-table').innerHTML = `
+          <table>
+            <thead>
+              <tr>
+                <th>Tier</th>
+                <th>Examples</th>
+                <th>Disk / Peak RAM</th>
+                <th>Target</th>
+                <th>Speed</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${d.modelTiers
+                .map(
+                  (t) => `
+                  <tr>
+                    <td><strong>${escapeHtml(t.id)}</strong><div class="mono">${escapeHtml(t.quant)}</div></td>
+                    <td>${escapeHtml(t.examples)}<div class="hint" style="margin-top:2px">${escapeHtml(t.useCase)}</div></td>
+                    <td class="mono">${escapeHtml(t.diskSize)}<br/>${escapeHtml(t.peakRam)}</td>
+                    <td>${escapeHtml(t.target)}</td>
+                    <td class="mono">${escapeHtml(t.tokPerSec)}</td>
+                  </tr>`
+                )
+                .join('')}
+            </tbody>
+          </table>`
+      }
+
+      function renderDatasets(d) {
+        $('#dataset-coverage').innerHTML = d.datasets.coverage
+          .map(
+            (c) => `
+            <div style="margin-top:10px">
+              <div class="card-header">
+                <div>
+                  <strong>${escapeHtml(c.label)}</strong>
+                  <span class="hint"> (${c.targetShare}% target · ${c.actualExamples.toLocaleString()} / ${c.targetExamples.toLocaleString()})</span>
+                </div>
+                <span class="badge ${c.pct >= 100 ? 'pass' : c.pct > 0 ? 'warn' : 'neutral'}">${c.pct}%</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" style="width:${c.pct}%"></div>
+              </div>
+            </div>`
+          )
+          .join('')
+
+        const rows = [
+          ...d.datasets.files.map((f) => ({
+            category: f.category,
+            examples: f.examples ?? '—',
+            id: null,
+            kind: f.kind,
+            meta: `${f.sizeHuman} · ${f.path}`,
+            name: f.name
+          })),
+          ...d.datasets.registered.map((r) => ({
+            category: r.category,
+            examples: r.examples,
+            id: r.id,
+            kind: r.kind,
+            meta: [r.sourceUrl, r.notes].filter(Boolean).join(' · '),
+            name: r.name
+          }))
+        ]
+
+        if (rows.length === 0) {
+          $('#datasets-table').innerHTML =
+            '<p class="hint" style="margin:0">No dataset files found yet. Place JSONL files in the workspace datasets folder or register one above.</p>'
+          return
+        }
+
+        $('#datasets-table').innerHTML = `
+          <table>
+            <thead>
+              <tr>
+                <th>Dataset</th>
+                <th>Kind</th>
+                <th>Category</th>
+                <th>Examples</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows
+                .map(
+                  (r) => `
+                  <tr>
+                    <td>
+                      <strong>${escapeHtml(r.name)}</strong>
+                      ${r.meta ? `<div class="mono hint" style="margin-top:2px">${escapeHtml(r.meta)}</div>` : ''}
+                    </td>
+                    <td><span class="badge neutral">${escapeHtml(r.kind)}</span></td>
+                    <td class="mono">${escapeHtml(r.category)}</td>
+                    <td class="mono">${escapeHtml(r.examples)}</td>
+                    <td>
+                      ${r.id ? `<button type="button" class="danger compact del-ds-btn" data-id="${escapeHtml(r.id)}">Remove</button>` : ''}
+                    </td>
+                  </tr>`
+                )
+                .join('')}
+            </tbody>
+          </table>`
+      }
+
+      function renderTrainingRuns(d) {
+        if (d.trainingRuns.length === 0) {
+          $('#training-runs-table').innerHTML =
+            '<p class="hint" style="margin:0">No training runs logged yet. Record your first MLX LoRA / QLoRA SFT run above.</p>'
+          return
+        }
+        $('#training-runs-table').innerHTML = `
+          <table>
+            <thead>
+              <tr>
+                <th>Run / Base Model</th>
+                <th>Method &amp; Host</th>
+                <th>Config</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              ${d.trainingRuns
+                .map(
+                  (r) => `
+                  <tr>
+                    <td>
+                      <strong>${escapeHtml(r.name)}</strong>
+                      <div class="mono hint">${escapeHtml(r.baseModel)}</div>
+                      ${r.outputPath ? `<div class="mono hint">→ ${escapeHtml(r.outputPath)}</div>` : ''}
+                      ${r.notes ? `<div class="hint">${escapeHtml(r.notes)}</div>` : ''}
+                    </td>
+                    <td>
+                      <div>${escapeHtml(r.method)}</div>
+                      <div class="hint">${escapeHtml(r.host)}</div>
+                    </td>
+                    <td class="mono">
+                      epochs=${escapeHtml(r.epochs)} · r=${escapeHtml(r.loraRank)}
+                      ${r.finalLoss !== null ? `<br/>loss=${escapeHtml(r.finalLoss)}` : ''}
+                      ${r.dataset ? `<br/>ds=${escapeHtml(r.dataset)}` : ''}
+                    </td>
+                    <td><span class="badge ${r.status === 'completed' ? 'pass' : r.status === 'failed' ? 'fail' : r.status === 'running' ? 'warn' : 'neutral'}">${escapeHtml(r.status)}</span></td>
+                    <td><button type="button" class="danger compact del-tr-btn" data-id="${escapeHtml(r.id)}">Delete</button></td>
+                  </tr>`
+                )
+                .join('')}
+            </tbody>
+          </table>`
+      }
+
+      function renderBenchmarks(d) {
+        if (d.benchmarks.length === 0) {
+          $('#benchmarks-table').innerHTML =
+            '<p class="hint" style="margin:0">No benchmarks recorded yet. Log baseline 1.5B / 3B Q4_K_M numbers on Mac and Android above.</p>'
+          return
+        }
+        $('#benchmarks-table').innerHTML = `
+          <table>
+            <thead>
+              <tr>
+                <th>Model / Device</th>
+                <th>Speed &amp; RAM</th>
+                <th>Eval Scores</th>
+                <th>Gate</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              ${d.benchmarks
+                .map(
+                  (b) => `
+                  <tr>
+                    <td>
+                      <strong>${escapeHtml(b.modelName)}</strong>
+                      <div class="mono hint">${escapeHtml(b.quantization)} · ${escapeHtml(b.device)} · ${escapeHtml(b.runtime)}</div>
+                      ${b.notes ? `<div class="hint">${escapeHtml(b.notes)}</div>` : ''}
+                    </td>
+                    <td class="mono">
+                      ${b.tokPerSec !== null ? `${escapeHtml(b.tokPerSec)} tok/s` : '—'}<br/>
+                      ${b.peakRamGb !== null ? `${escapeHtml(b.peakRamGb)} GB RAM` : '—'}
+                    </td>
+                    <td class="mono">
+                      JSON: ${b.jsonValidityPct !== null ? `${b.jsonValidityPct}%` : '—'}<br/>
+                      Intent: ${b.intentAccuracyPct !== null ? `${b.intentAccuracyPct}%` : '—'}<br/>
+                      Safety: ${b.safetyPassPct !== null ? `${b.safetyPassPct}%` : '—'}
+                    </td>
+                    <td><span class="badge ${escapeHtml(b.evaluation?.verdict || 'unscored')}">${escapeHtml(b.evaluation?.verdict || 'unscored')}</span></td>
+                    <td><button type="button" class="danger compact del-bm-btn" data-id="${escapeHtml(b.id)}">Delete</button></td>
+                  </tr>`
+                )
+                .join('')}
+            </tbody>
+          </table>`
+      }
+
+      function renderDiagnostics(d) {
+        const { android, disk, host, pythonPackages, tools } = d.diagnostics
+        $('#diag-host').innerHTML = `
+          <dt>Hostname</dt><dd class="mono">${escapeHtml(host.hostname)} (${escapeHtml(host.platform)}/${escapeHtml(host.arch)})</dd>
+          <dt>Chip / CPU</dt><dd>${escapeHtml(host.chip)} (${host.cores} cores)</dd>
+          <dt>Memory</dt><dd class="mono">${host.totalRamGb} GB total · ${host.freeRamGb} GB free</dd>
+          <dt>Disk (workspace)</dt><dd class="mono">${disk.freeGb ?? '—'} GB free / ${disk.totalGb ?? '—'} GB total (${escapeHtml(disk.path)})</dd>
+          <dt>Training profile</dt><dd>${escapeHtml(host.recommendation)}</dd>
+        `
+
+        $('#diag-tools').innerHTML = `
+          <table>
+            <thead><tr><th>Tool</th><th>Status</th><th>Version / Install Hint</th></tr></thead>
+            <tbody>
+              ${tools
+                .map(
+                  (t) => `
+                  <tr>
+                    <td class="mono">${escapeHtml(t.resolvedBin || t.bin)}</td>
+                    <td><span class="badge ${t.available ? 'pass' : t.required ? 'fail' : 'warn'}">${t.available ? 'ok' : 'missing'}</span></td>
+                    <td class="mono">${escapeHtml(t.available ? t.version : t.hint)}</td>
+                  </tr>`
+                )
+                .join('')}
+            </tbody>
+          </table>`
+
+        $('#diag-python').innerHTML = `
+          <table>
+            <thead><tr><th>Package</th><th>Status</th><th>Version</th></tr></thead>
+            <tbody>
+              ${pythonPackages
+                .map(
+                  (p) => `
+                  <tr>
+                    <td class="mono">${escapeHtml(p.name)}</td>
+                    <td><span class="badge ${p.available ? 'pass' : 'warn'}">${p.available ? 'installed' : 'not installed'}</span></td>
+                    <td class="mono">${escapeHtml(p.available ? p.version : 'uv pip install ' + p.name)}</td>
+                  </tr>`
+                )
+                .join('')}
+            </tbody>
+          </table>`
+
+        if (!android.adbAvailable) {
+          $('#diag-android').innerHTML =
+            '<p class="hint" style="margin:0">adb not found in PATH.</p>'
+        } else if (android.devices.length === 0) {
+          $('#diag-android').innerHTML =
+            '<p class="hint" style="margin:0">No Android devices connected over adb. Connect a phone with USB debugging enabled to benchmark on-device.</p>'
+        } else {
+          $('#diag-android').innerHTML = `
+            <table>
+              <thead><tr><th>Serial</th><th>State</th><th>Model</th><th>ABI / OS</th><th>RAM</th></tr></thead>
+              <tbody>
+                ${android.devices
+                  .map(
+                    (dev) => `
+                    <tr>
+                      <td class="mono">${escapeHtml(dev.serial)}</td>
+                      <td><span class="badge ${dev.state === 'device' ? 'pass' : 'warn'}">${escapeHtml(dev.state)}</span></td>
+                      <td>${escapeHtml(dev.model || '—')}</td>
+                      <td class="mono">${escapeHtml(dev.abi || '—')} · Android ${escapeHtml(dev.androidVersion || '—')}</td>
+                      <td class="mono">${dev.ramGb ? `${dev.ramGb} GB` : '—'}</td>
+                    </tr>`
+                  )
+                  .join('')}
+              </tbody>
+            </table>`
+        }
+      }
+
+      function renderTestSandbox(d) {
+        const { account, presets } = d.testSandbox
+        $('#test-account-summary').innerHTML = `
+          <dl class="kv">
+            <dt>Account</dt><dd>${escapeHtml(account.name)} · ${escapeHtml(account.network)} · ${escapeHtml(account.scriptVersion)}</dd>
+            <dt>Balance</dt><dd class="mono">${account.balanceSats.toLocaleString()} sats (${account.utxos.length} UTXOs)</dd>
+            <dt>Receive addr</dt><dd class="mono">${escapeHtml(account.receiveAddress)}</dd>
+            <dt>Descriptor</dt><dd class="mono">${escapeHtml(account.descriptor)}</dd>
+          </dl>
+          <table>
+            <thead><tr><th>Outpoint</th><th>Value</th><th>KYC</th><th>Label</th></tr></thead>
+            <tbody>
+              ${account.utxos
+                .map(
+                  (u) => `
+                  <tr>
+                    <td class="mono">${escapeHtml(u.outpoint.slice(0, 14))}…:${escapeHtml(u.outpoint.split(':')[1])}</td>
+                    <td class="mono">${u.valueSats.toLocaleString()} sats</td>
+                    <td><span class="badge ${u.kyc ? 'warn' : 'pass'}">${u.kyc ? 'KYC' : 'non-KYC'}</span></td>
+                    <td>${escapeHtml(u.label)}</td>
+                  </tr>`
+                )
+                .join('')}
+            </tbody>
+          </table>`
+
+        const ggufs = d.models.filter(
+          (m) => m.source === 'workspace' && m.path.endsWith('.gguf')
+        )
+        const select = $('#test-model-select')
+        const prev = select.value
+        if (ggufs.length === 0) {
+          select.innerHTML =
+            '<option value="">No .gguf in workspace (download one in Models or use llama-server)</option>'
+        } else {
+          select.innerHTML = ggufs
+            .map(
+              (m) =>
+                `<option value="${escapeHtml(m.path)}">${escapeHtml(m.name)} (${escapeHtml(m.sizeHuman)})</option>`
+            )
+            .join('')
+          if (prev && ggufs.some((m) => m.path === prev)) {
+            select.value = prev
+          }
+        }
+
+        $('#test-presets').innerHTML = presets
+          .map(
+            (p) =>
+              `<button type="button" class="ghost preset-btn" data-preset-id="${escapeHtml(p.id)}" ${state.chatBusy ? 'disabled' : ''}>${escapeHtml(p.label)}</button>`
+          )
+          .join('')
+      }
+
+      function renderChatThread() {
+        const thread = $('#test-chat-thread')
+        if (state.chatHistory.length === 0) {
+          thread.innerHTML =
+            '<div class="chat-empty">Pick a quick scenario button above or type a message below to test the model against the Signet sample account.</div>'
+          return
+        }
+        thread.innerHTML = state.chatHistory
+          .map(
+            (msg) => `
+            <div class="chat-msg ${escapeHtml(msg.role)}">
+              <div>${escapeHtml(msg.content)}</div>
+              ${
+                msg.meta
+                  ? `<div class="chat-meta">
+                      <span>${escapeHtml(msg.meta.timing)}</span>
+                      ${(msg.meta.checks || [])
+                        .map(
+                          (c) =>
+                            `<span class="badge ${escapeHtml(c.status)}">${escapeHtml(c.label)}: ${escapeHtml(c.status)}</span>`
+                        )
+                        .join('')}
+                    </div>`
+                  : ''
+              }
+            </div>`
+          )
+          .join('')
+        thread.scrollTop = thread.scrollHeight
+      }
+
+      async function sendTestMessage(message, { expectJson = false } = {}) {
+        const text = String(message || '').trim()
+        if (!text || state.chatBusy) {
+          return
+        }
+        state.chatBusy = true
+        $('#test-send-btn').disabled = true
+        $('#test-send-btn').textContent = 'Running…'
+
+        const historyForApi = state.chatHistory
+          .filter((m) => m.role === 'user' || m.role === 'assistant')
+          .map((m) => ({ content: m.content, role: m.role }))
+
+        state.chatHistory.push({ content: text, role: 'user' })
+        renderChatThread()
+        if (state.dashboard) {
+          renderTestSandbox(state.dashboard)
+        }
+
+        try {
+          const res = await api('/api/test/chat', {
+            body: JSON.stringify({
+              backend: $('#test-backend').value,
+              expectJson,
+              history: historyForApi,
+              maxTokens: Number($('#test-max-tokens').value) || 512,
+              message: text,
+              modelPath: $('#test-model-select').value,
+              serverUrl: $('#test-server-url').value.trim()
+            }),
+            method: 'POST'
+          })
+          const timing = `${(res.elapsedMs / 1000).toFixed(2)}s${res.tokPerSec ? ` · ${res.tokPerSec} tok/s` : ''}`
+          state.chatHistory.push({
+            content: res.reply || '(empty response)',
+            meta: { checks: res.checks, timing },
+            role: 'assistant'
+          })
+        } catch (error) {
+          state.chatHistory.push({
+            content: `Error: ${error.message}`,
+            role: 'error'
+          })
+          appendLog('error', `test chat: ${error.message}`)
+        } finally {
+          state.chatBusy = false
+          $('#test-send-btn').disabled = false
+          $('#test-send-btn').textContent = 'Send'
+          renderChatThread()
+          if (state.dashboard) {
+            renderTestSandbox(state.dashboard)
+          }
+        }
+      }
+
+      async function refresh() {
+        try {
+          const data = await api('/api/dashboard')
+          state.dashboard = data
+          renderSummary(data)
+          renderRoadmap(data)
+          renderModels(data)
+          renderDatasets(data)
+          renderTrainingRuns(data)
+          renderBenchmarks(data)
+          renderDiagnostics(data)
+          renderTestSandbox(data)
+        } catch (error) {
+          appendLog('error', `refresh failed: ${error.message}`)
+        }
+      }
+
+      // Tabs
+      for (const btn of $$('.tabs button')) {
+        btn.addEventListener('click', () => setTab(btn.dataset.tab))
+      }
+
+      // Header controls
+      $('#refresh').addEventListener('click', refresh)
+      $('#clear-log').addEventListener('click', () => {
+        $('#log').textContent = ''
+      })
+      $('#cancel-job').addEventListener('click', async () => {
+        await api('/api/job/cancel', { method: 'POST' })
+        await refresh()
+      })
+
+      // Roadmap filter & delegation
+      $('#roadmap-filter').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-filter]')
+        if (!btn) {
+          return
+        }
+        state.roadmapFilter = btn.dataset.filter
+        for (const item of $$('#roadmap-filter button')) {
+          item.setAttribute(
+            'aria-pressed',
+            String(item.dataset.filter === state.roadmapFilter)
+          )
+        }
+        if (state.dashboard) {
+          renderRoadmap(state.dashboard)
+        }
+      })
+      $('#roadmap-phases').addEventListener(
+        'toggle',
+        (e) => {
+          const details = e.target
+          if (!details.classList?.contains('phase-card')) {
+            return
+          }
+          const id = details.dataset.phaseId
+          if (details.open) {
+            state.collapsedPhases.delete(id)
+          } else {
+            state.collapsedPhases.add(id)
+          }
+        },
+        true
+      )
+      $('#roadmap-phases').addEventListener('change', async (e) => {
+        if (!e.target.classList.contains('task-status-select')) {
+          return
+        }
+        const id = e.target.dataset.taskId
+        await api('/api/tasks', {
+          body: JSON.stringify({ id, status: e.target.value }),
+          method: 'POST'
+        })
+        await refresh()
+      })
+      $('#roadmap-phases').addEventListener('click', async (e) => {
+        const trigger = e.target.closest('.note-trigger')
+        if (trigger) {
+          const id = trigger.dataset.taskId
+          state.editingNoteTaskId = state.editingNoteTaskId === id ? null : id
+          if (state.dashboard) {
+            renderRoadmap(state.dashboard)
+            const input = document.querySelector(
+              `.task-note-input[data-task-id="${id}"]`
+            )
+            input?.focus()
+          }
+          return
+        }
+        const cancelBtn = e.target.closest('.cancel-note-btn')
+        if (cancelBtn) {
+          state.editingNoteTaskId = null
+          if (state.dashboard) {
+            renderRoadmap(state.dashboard)
+          }
+          return
+        }
+        const saveBtn = e.target.closest('.save-note-btn')
+        if (saveBtn) {
+          const id = saveBtn.dataset.taskId
+          const input = document.querySelector(
+            `.task-note-input[data-task-id="${id}"]`
+          )
+          await api('/api/tasks', {
+            body: JSON.stringify({ id, note: input?.value || '' }),
+            method: 'POST'
+          })
+          state.editingNoteTaskId = null
+          appendLog('success', `saved note for ${id}`)
+          await refresh()
+        }
+      })
+
+      // Model stage filter
+      $('#model-stage-filter').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-stage]')
+        if (!btn) {
+          return
+        }
+        state.modelStageFilter = btn.dataset.stage
+        for (const item of $$('#model-stage-filter button')) {
+          item.setAttribute(
+            'aria-pressed',
+            String(item.dataset.stage === state.modelStageFilter)
+          )
+        }
+        if (state.dashboard) {
+          renderModels(state.dashboard)
+        }
+      })
+
+      // Model download & actions
+      $('#download-model-form').addEventListener('submit', async (e) => {
+        e.preventDefault()
+        try {
+          await api('/api/models/download', {
+            body: JSON.stringify({
+              filename: $('#dl-file').value.trim(),
+              repoId: $('#dl-repo').value.trim(),
+              stage: $('#dl-stage').value
+            }),
+            method: 'POST'
+          })
+          await refresh()
+        } catch (error) {
+          appendLog('error', error.message)
+        }
+      })
+      $('#models-list').addEventListener('click', async (e) => {
+        const hashBtn = e.target.closest('.model-hash-btn')
+        if (hashBtn) {
+          try {
+            await api('/api/models/hash', {
+              body: JSON.stringify({
+                id: hashBtn.dataset.id,
+                path: hashBtn.dataset.path
+              }),
+              method: 'POST'
+            })
+            await refresh()
+          } catch (error) {
+            appendLog('error', error.message)
+          }
+          return
+        }
+        const benchBtn = e.target.closest('.model-bench-btn')
+        if (benchBtn) {
+          try {
+            await api('/api/models/bench', {
+              body: JSON.stringify({ path: benchBtn.dataset.path }),
+              method: 'POST'
+            })
+            await refresh()
+          } catch (error) {
+            appendLog('error', error.message)
+          }
+          return
+        }
+        const delBtn = e.target.closest('.model-del-btn')
+        if (delBtn && confirm(`Delete ${delBtn.dataset.path}?`)) {
+          try {
+            await api('/api/models/delete', {
+              body: JSON.stringify({ path: delBtn.dataset.path }),
+              method: 'POST'
+            })
+            await refresh()
+          } catch (error) {
+            appendLog('error', error.message)
+          }
+        }
+      })
+
+      // Datasets
+      $('#register-dataset-form').addEventListener('submit', async (e) => {
+        e.preventDefault()
+        try {
+          await api('/api/datasets', {
+            body: JSON.stringify({
+              category: $('#ds-category').value,
+              examples: Number($('#ds-examples').value) || 0,
+              kind: $('#ds-kind').value,
+              name: $('#ds-name').value.trim(),
+              notes: $('#ds-notes').value.trim(),
+              sourceUrl: $('#ds-source').value.trim()
+            }),
+            method: 'POST'
+          })
+          e.target.reset()
+          await refresh()
+        } catch (error) {
+          appendLog('error', error.message)
+        }
+      })
+      $('#datasets-table').addEventListener('click', async (e) => {
+        const btn = e.target.closest('.del-ds-btn')
+        if (!btn) {
+          return
+        }
+        await api(`/api/datasets/${encodeURIComponent(btn.dataset.id)}`, {
+          method: 'DELETE'
+        })
+        await refresh()
+      })
+
+      // Training runs
+      $('#training-run-form').addEventListener('submit', async (e) => {
+        e.preventDefault()
+        try {
+          await api('/api/training-runs', {
+            body: JSON.stringify({
+              baseModel: $('#tr-base').value.trim(),
+              dataset: $('#tr-dataset').value.trim(),
+              epochs: $('#tr-epochs').value,
+              finalLoss: $('#tr-loss').value,
+              host: $('#tr-host').value,
+              loraRank: $('#tr-rank').value,
+              method: $('#tr-method').value,
+              name: $('#tr-name').value.trim(),
+              notes: $('#tr-notes').value.trim(),
+              outputPath: $('#tr-output').value.trim(),
+              status: $('#tr-status').value
+            }),
+            method: 'POST'
+          })
+          e.target.reset()
+          await refresh()
+        } catch (error) {
+          appendLog('error', error.message)
+        }
+      })
+      $('#training-runs-table').addEventListener('click', async (e) => {
+        const btn = e.target.closest('.del-tr-btn')
+        if (!btn) {
+          return
+        }
+        await api(`/api/training-runs/${encodeURIComponent(btn.dataset.id)}`, {
+          method: 'DELETE'
+        })
+        await refresh()
+      })
+
+      // Benchmarks
+      $('#benchmark-form').addEventListener('submit', async (e) => {
+        e.preventDefault()
+        try {
+          await api('/api/benchmarks', {
+            body: JSON.stringify({
+              device: $('#bm-device').value.trim(),
+              intentAccuracyPct: $('#bm-intent').value,
+              jsonValidityPct: $('#bm-json').value,
+              modelName: $('#bm-model').value.trim(),
+              notes: $('#bm-notes').value.trim(),
+              peakRamGb: $('#bm-ram').value,
+              quantization: $('#bm-quant').value.trim(),
+              runtime: $('#bm-runtime').value,
+              safetyPassPct: $('#bm-safety').value,
+              tokPerSec: $('#bm-tps').value
+            }),
+            method: 'POST'
+          })
+          e.target.reset()
+          $('#bm-quant').value = 'Q4_K_M'
+          await refresh()
+        } catch (error) {
+          appendLog('error', error.message)
+        }
+      })
+      $('#benchmarks-table').addEventListener('click', async (e) => {
+        const btn = e.target.closest('.del-bm-btn')
+        if (!btn) {
+          return
+        }
+        await api(`/api/benchmarks/${encodeURIComponent(btn.dataset.id)}`, {
+          method: 'DELETE'
+        })
+        await refresh()
+      })
+
+      // Test sandbox
+      $('#test-backend').addEventListener('change', (e) => {
+        const isServer = e.target.value === 'llama-server'
+        $('#test-model-field').hidden = isServer
+        $('#test-server-field').hidden = !isServer
+      })
+      $('#test-clear-chat').addEventListener('click', () => {
+        state.chatHistory = []
+        renderChatThread()
+      })
+      $('#test-presets').addEventListener('click', (e) => {
+        const btn = e.target.closest('.preset-btn')
+        if (!btn || !state.dashboard) {
+          return
+        }
+        const preset = state.dashboard.testSandbox.presets.find(
+          (p) => p.id === btn.dataset.presetId
+        )
+        if (!preset) {
+          return
+        }
+        void sendTestMessage(preset.prompt, {
+          expectJson: preset.id === 'draft-send'
+        })
+      })
+      $('#test-chat-form').addEventListener('submit', (e) => {
+        e.preventDefault()
+        const input = $('#test-chat-input')
+        const value = input.value.trim()
+        if (!value) {
+          return
+        }
+        input.value = ''
+        void sendTestMessage(value)
+      })
+      $('#test-chat-input').addEventListener('keydown', (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+          e.preventDefault()
+          $('#test-chat-form').requestSubmit()
+        }
+      })
+
+      // Live SSE stream
+      const events = new EventSource('/api/events')
+      events.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data)
+          appendLog(msg.kind, msg.text)
+          if (/^(done|cancelled|error):/.test(msg.text)) {
+            void refresh()
+          }
+        } catch {
+          // ignore keepalive
+        }
+      }
+
+      void refresh()
+    </script>
+  </body>
+</html>
