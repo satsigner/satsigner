@@ -9,7 +9,7 @@ import { MS_PER_SECOND } from '@/constants/time'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useNostrStore } from '@/store/nostr'
-import { Colors } from '@/styles'
+import { Colors, Sizes } from '@/styles'
 import type { NostrChatConversationItem } from '@/types/models/Nostr'
 import { formatNpub } from '@/utils/format'
 import {
@@ -326,7 +326,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: Colors.gray[900],
-    borderRadius: 12,
+    borderRadius: Sizes.panel.borderRadius,
     marginTop: 8,
     overflow: 'hidden'
   },

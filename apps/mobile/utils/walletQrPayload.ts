@@ -2,6 +2,7 @@ import { Buffer } from 'buffer'
 
 import { PSBT_MAGIC_BASE64, PSBT_MAGIC_HEX } from '@/constants/btc'
 import { decodeBBQRChunks } from '@/utils/bbqr'
+import type { ContentContext } from '@/utils/contentDetector'
 import { validateAddress } from '@/utils/validation'
 
 const WALLET_TEXT_PATTERN =
@@ -60,4 +61,29 @@ export function interpretAssembledBitcoinPayload(assembled: string): string {
   } catch {
     return assembled
   }
+}
+
+function interpretAssembledUniversalPayload(assembled: string): string {
+  const trimmed = assembled.trim()
+  if (trimmed.startsWith(PSBT_MAGIC_BASE64)) {
+    return Buffer.from(trimmed, 'base64').toString('hex')
+  }
+  return assembled
+}
+
+/**
+ * Joined p1ofN text frames. Bech32 strings such as LNURL fit the base64
+ * alphabet, so only the bitcoin context may fall back to base64 decoding.
+ */
+export function interpretAssembledTextPayload(
+  assembled: string,
+  context: ContentContext
+): string {
+  if (context === 'bitcoin') {
+    return interpretAssembledBitcoinPayload(assembled)
+  }
+  if (context === 'all') {
+    return interpretAssembledUniversalPayload(assembled)
+  }
+  return assembled
 }

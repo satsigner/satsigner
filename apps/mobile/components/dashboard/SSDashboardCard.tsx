@@ -96,6 +96,7 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: Colors.gray[925],
     borderRadius: Sizes.button.borderRadius,
+    flex: 1,
     overflow: 'hidden',
     position: 'relative'
   },

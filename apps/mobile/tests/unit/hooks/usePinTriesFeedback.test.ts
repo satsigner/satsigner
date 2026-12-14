@@ -65,6 +65,13 @@ describe('usePinTriesFeedback', () => {
     expect(result.current?.feedbackBold).toBe(false)
   })
 
+  it('normalizes an invalid stored limit so zero failures show no warning', () => {
+    useAuthStore.setState({ pinMaxTries: 0, pinTries: 0 })
+    const result = renderTriesFeedback()
+
+    expect(result.current?.feedbackText).toBe('')
+  })
+
   it('warns that the keys will be erased before the last tries', () => {
     const result = renderTriesFeedback()
     failTries(MAX_TRIES - 1)

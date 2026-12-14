@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, useWindowDimensions } from 'react-native'
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 
 import SSDetailRow from '@/components/SSDetailRow'
 import SSLoader from '@/components/SSLoader'
@@ -42,18 +42,27 @@ type SSChatSessionStateLineProps = {
 }
 
 /**
- * One dim line under the session title: what the agent runs on, what the
- * session has cost and the balance left. Wraps to a second line when narrow.
- * While the agent works, the app's loader animates in front of it.
- * A document with nothing for the line still has details, so the line falls
- * back to a label that opens them.
+ * Compact session status strip below the chat navigation header:
+ * line 1 shows model · thinking (with the busy loader inline when working),
+ * line 2 shows context share · session spend · agent balance.
+ * A document with nothing for either line falls back to a label that opens
+ * the details sheet.
  */
 function SSChatSessionStateLine({
   summary,
   onPress
 }: SSChatSessionStateLineProps) {
-  const line =
-    summary.line.length > 0 ? summary.line : t('nostrIdentity.chat.agent.title')
+  const hasModel = summary.modelLine.length > 0
+  const hasMetrics = summary.metricsLine.length > 0
+  const primaryText = hasModel
+    ? summary.modelLine
+    : hasMetrics
+      ? summary.metricsLine
+      : t('nostrIdentity.chat.agent.title')
+  const primaryToneStyle =
+    !hasModel && hasMetrics ? TONE_STYLES[summary.contextTone] : undefined
+  const secondaryText = hasModel && hasMetrics ? summary.metricsLine : undefined
+
   return (
     <SSPressable
       accessibilityRole="button"
@@ -65,25 +74,41 @@ function SSChatSessionStateLine({
       activeOpacity={PRESSED_OPACITY}
       hitSlop={HIT_SLOP}
       onPress={onPress}
-      style={summary.stale ? styles.stale : undefined}
+      style={[styles.bar, summary.stale && styles.stale]}
     >
-      <SSHStack gap="xs" style={styles.line}>
-        {summary.busy ? (
-          <SSLoader
-            size={BUSY_LOADER_SIZE}
-            color={TONE_LOADER_COLORS[summary.contextTone]}
-          />
+      <SSVStack gap="none" itemsCenter style={styles.lines}>
+        <SSHStack gap="xs" style={styles.line}>
+          <View style={styles.loaderSlot}>
+            {summary.busy ? (
+              <SSLoader
+                size={BUSY_LOADER_SIZE}
+                color={TONE_LOADER_COLORS[summary.contextTone]}
+              />
+            ) : null}
+          </View>
+          <SSText
+            size={secondaryText ? 'xs' : 'xxs'}
+            color="muted"
+            numberOfLines={1}
+            center
+            style={[styles.lineText, primaryToneStyle]}
+          >
+            {primaryText}
+          </SSText>
+          <View style={styles.loaderSlot} />
+        </SSHStack>
+        {secondaryText ? (
+          <SSText
+            size="xxs"
+            color="muted"
+            numberOfLines={1}
+            center
+            style={[styles.lineText, TONE_STYLES[summary.contextTone]]}
+          >
+            {secondaryText}
+          </SSText>
         ) : null}
-        <SSText
-          size="xxs"
-          color="muted"
-          numberOfLines={2}
-          center
-          style={[styles.lineText, TONE_STYLES[summary.contextTone]]}
-        >
-          {line}
-        </SSText>
-      </SSHStack>
+      </SSVStack>
     </SSPressable>
   )
 }
@@ -148,11 +173,31 @@ function SSChatSessionStateSheet({
 }
 
 const styles = StyleSheet.create({
+  bar: {
+    alignSelf: 'stretch',
+    borderBottomColor: Colors.gray[900],
+    borderBottomWidth: 1,
+    paddingBottom: 6,
+    paddingHorizontal: 12,
+    paddingTop: 2
+  },
   line: {
-    justifyContent: 'center'
+    alignItems: 'center',
+    justifyContent: 'center',
+    maxWidth: '100%'
   },
   lineText: {
     flexShrink: 1
+  },
+  lines: {
+    gap: 2,
+    width: '100%'
+  },
+  loaderSlot: {
+    alignItems: 'center',
+    height: BUSY_LOADER_SIZE,
+    justifyContent: 'center',
+    width: BUSY_LOADER_SIZE
   },
   sheet: {
     alignSelf: 'stretch'

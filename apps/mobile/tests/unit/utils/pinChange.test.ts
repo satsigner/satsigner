@@ -173,15 +173,57 @@ describe('changePin', () => {
     )
   })
 
-  it('keeps the duress PIN when the stored length is missing', async () => {
+  it('clears the duress PIN on a length change even when stored length is missing', async () => {
     delete secureStore[sk(PIN_LENGTH_KEY)]
 
     await expect(
       changePin(request('135791'), jest.fn().mockResolvedValue(undefined))
+    ).resolves.toBe('duressCleared')
+
+    expect(secureStore[sk(DURESS_PIN_KEY)]).toBeUndefined()
+    expect(useAuthStore.getState().duressPinEnabled).toBe(false)
+  })
+
+  it('keeps the duress PIN on an equal-length change when stored length is missing', async () => {
+    delete secureStore[sk(PIN_LENGTH_KEY)]
+
+    await expect(
+      changePin(request('1357'), jest.fn().mockResolvedValue(undefined))
     ).resolves.toBe('changed')
 
     expect(secureStore[sk(DURESS_PIN_KEY)]).toBeDefined()
     expect(useAuthStore.getState().duressPinEnabled).toBe(true)
+  })
+
+  it('fails instead of skipping re-encryption when reading PIN_KEY throws', async () => {
+    const pinDigest = secureStore[sk(PIN_KEY)]
+    setSessionPinDigest(null)
+    let pinReads = 0
+    const mockGet = jest.mocked(SecureStore.getItemAsync)
+    mockGet.mockImplementation((key: string) => {
+      if (key === sk(PIN_KEY)) {
+        pinReads += 1
+        // First read is during validatePin; fail the subsequent read in getCurrentPinDigest.
+        if (pinReads >= 2) {
+          return Promise.reject(new Error('keychain locked'))
+        }
+      }
+      return Promise.resolve(secureStore[key] ?? null)
+    })
+    const reEncrypt = jest.fn().mockResolvedValue(undefined)
+
+    try {
+      await expect(changePinOrFail(request('1357'), reEncrypt)).resolves.toBe(
+        'reEncryptFailed'
+      )
+
+      expect(reEncrypt).not.toHaveBeenCalled()
+      expect(secureStore[sk(PIN_KEY)]).toBe(pinDigest)
+    } finally {
+      mockGet.mockImplementation((key: string) =>
+        Promise.resolve(secureStore[key] ?? null)
+      )
+    }
   })
 
   it('keeps the current PIN when re-encryption fails', async () => {

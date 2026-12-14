@@ -1,7 +1,7 @@
 import { DURESS_PIN_KEY, PIN_KEY } from '@/config/auth'
 import { getItem } from '@/storage/encrypted'
 import { useAuthStore } from '@/store/auth'
-import { getPin, getStoredPinLength } from '@/utils/pin'
+import { getStoredPinLength } from '@/utils/pin'
 import {
   applyPendingPinKdfCommit,
   commitPinMaterial,
@@ -12,7 +12,7 @@ import {
 } from '@/utils/pinKdf'
 import type { PinMaterial } from '@/utils/pinKdf'
 import { applyPendingPinRekey, clearPinRekeyJournalFor } from '@/utils/pinRekey'
-import { setSessionPinDigest } from '@/utils/pinSession'
+import { getSessionPinDigest, setSessionPinDigest } from '@/utils/pinSession'
 import { isCurrentPinRequired } from '@/utils/pinSetup'
 
 type PinChangeRequest = {
@@ -75,14 +75,19 @@ function isCurrentPinAccepted(currentPin: string): Promise<boolean> {
   return authState.validatePin(currentPin)
 }
 
-/** Returns null on first-time setup, where no PIN exists yet. */
-async function getCurrentPinDigest(): Promise<string | null> {
-  try {
-    return await getPin()
-  } catch {
-    return null
+/**
+ * Returns null only when no PIN exists yet (first-time setup). Keychain read
+ * errors propagate so changePin never skips secret re-encryption on a read glitch.
+ */
+function getCurrentPinDigest(): Promise<string | null> {
+  const sessionDigest = getSessionPinDigest()
+  if (sessionDigest) {
+    return Promise.resolve(sessionDigest)
   }
+  return getItem(PIN_KEY)
 }
+
+let pinChangeInFlight: Promise<PinChangeResult> | null = null
 
 /**
  * Sets a new main PIN, re-encrypting every PIN-bound secret first.
@@ -98,10 +103,11 @@ async function getCurrentPinDigest(): Promise<string | null> {
  * The unlock pad uses the main PIN length, so a duress PIN of the old length
  * could no longer be entered after a length change; it is cleared instead.
  */
-async function changePin(
+async function runChangePin(
   { currentPin, newPin }: PinChangeRequest,
   reEncryptSecrets: (oldDigest: string, newDigest: string) => Promise<void>
 ): Promise<PinChangeResult> {
+  const currentPinRequired = isCurrentPinRequired(useAuthStore.getState())
   if (!(await isCurrentPinAccepted(currentPin))) {
     return 'currentPinRejected'
   }
@@ -111,6 +117,9 @@ async function changePin(
   }
 
   const currentDigest = await getCurrentPinDigest()
+  if (currentPinRequired && !currentDigest) {
+    return 'reEncryptFailed'
+  }
   const currentLength = await getStoredPinLength()
   const material = await preparePinMaterial(newPin)
   if (currentDigest && currentDigest !== material.digest) {
@@ -125,12 +134,14 @@ async function changePin(
     return 'reEncryptFailed'
   }
 
-  // A missing length belongs to an older install. Clearing duress here would
-  // drop it on an equal-length change, because the stored length is unknown.
+  // Legacy installs lack PIN_LENGTH_KEY, but the verified currentPin tells us
+  // the old length so a length change still clears an un-enterable duress PIN.
+  const effectiveCurrentLength =
+    currentLength ?? (currentPinRequired ? currentPin.length : null)
   if (
     !duressDigest ||
-    currentLength === null ||
-    material.length === currentLength
+    effectiveCurrentLength === null ||
+    material.length === effectiveCurrentLength
   ) {
     return 'changed'
   }
@@ -140,6 +151,24 @@ async function changePin(
     return 'duressClearFailed'
   }
   return 'duressCleared'
+}
+
+async function changePin(
+  request: PinChangeRequest,
+  reEncryptSecrets: (oldDigest: string, newDigest: string) => Promise<void>
+): Promise<PinChangeResult> {
+  if (pinChangeInFlight) {
+    return 'reEncryptFailed'
+  }
+  const task = runChangePin(request, reEncryptSecrets)
+  pinChangeInFlight = task
+  try {
+    return await task
+  } finally {
+    if (pinChangeInFlight === task) {
+      pinChangeInFlight = null
+    }
+  }
 }
 
 /**
