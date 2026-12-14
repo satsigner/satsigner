@@ -1395,7 +1395,7 @@
     "currency.usd": "USD",
     "energy.adjustmentProgress": "Difficulty Adjustment Progress",
     "energy.bestHash": "Best Block Hash",
-    "energy.blockCandidate": "Blcok candidate",
+    "energy.blockCandidate": "Block candidate",
     "energy.blockHeaderCandidate": "Block Header Candidate",
     "energy.blockMinedMinutesAgo": "mins ago",
     "energy.blocksFound": "%{blocks} Blocks found",
