@@ -7,6 +7,7 @@ import {
   MAINNET_CHAIN_QUERY_PREFIX,
   useChainTip
 } from '@/hooks/useChainTip'
+import { useNow } from '@/hooks/useNow'
 import { useBlockchainStore } from '@/store/blockchain'
 import { useSettingsStore } from '@/store/settings'
 import type {
@@ -17,6 +18,7 @@ import {
   computeDifficultySnapshot,
   computeHalvingSnapshot
 } from '@/utils/dashboardData'
+import { getServerPrivacy } from '@/utils/serverPrivacy'
 
 const MEMPOOL_CAPACITY_VBYTES = 300_000_000
 const BYTES_PER_MB = 1_000_000
@@ -30,6 +32,7 @@ function shortenBlockHash(hash: string | null): string | null {
 
 export function useExplorerDashboardData(): ExplorerDashboardData {
   const nextBlockFee = useBlockchainStore((state) => state.nextBlockFee)
+  const nowMs = useNow()
   const {
     chainQuery,
     height: blockHeight,
@@ -59,10 +62,7 @@ export function useExplorerDashboardData(): ExplorerDashboardData {
 
   const minutesSinceBlock =
     timestampSec !== null
-      ? Math.max(
-          0,
-          Math.round((Date.now() / MS_PER_SECOND - timestampSec) / 60)
-        )
+      ? Math.max(0, Math.round((nowMs / MS_PER_SECOND - timestampSec) / 60))
       : null
 
   const mempoolData = mempoolQuery.data
@@ -77,7 +77,7 @@ export function useExplorerDashboardData(): ExplorerDashboardData {
   const fillRatio =
     vsize !== null
       ? Math.min(1, Math.max(0, vsize / MEMPOOL_CAPACITY_VBYTES))
-      : 0
+      : null
 
   const connected =
     hasServerUrl &&
@@ -106,6 +106,7 @@ export function useExplorerDashboardData(): ExplorerDashboardData {
     networkFallback: isFallback,
     preferredNetwork,
     serverName: server.name,
+    serverPrivacy: getServerPrivacy(server),
     serverUrl: server.url
   }
 }

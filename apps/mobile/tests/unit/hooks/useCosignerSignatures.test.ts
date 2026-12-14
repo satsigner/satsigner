@@ -7,6 +7,7 @@ import type { ReactTestRenderer } from 'react-test-renderer'
 import { useCosignerSignatures } from '@/hooks/useCosignerSignatures'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import type { Account } from '@/types/models/Account'
+import type { SecretsRequest } from '@/utils/accountSigning'
 import { createMockPsbt } from '@/utils/psbt'
 
 // The pubkeys are G and 2G, so private keys 1 and 2 sign for them.
@@ -90,16 +91,22 @@ const mounted: ReactTestRenderer[] = []
 
 type CosignerSignatures = ReturnType<typeof useCosignerSignatures>
 
-async function renderCosignerSignatures() {
+async function renderCosignerSignatures({
+  account = makeAccount(),
+  requestSecrets
+}: {
+  account?: Account
+  requestSecrets?: SecretsRequest
+} = {}) {
   const onNotice = jest.fn()
-  const account = makeAccount()
   const hook: { current: CosignerSignatures | null } = { current: null }
   function Harness() {
     hook.current = useCosignerSignatures({
       account,
       decryptedKeys: account.keys,
       importedPsbtBase64: undefined,
-      onNotice
+      onNotice,
+      requestSecrets
     })
     return null
   }
@@ -247,6 +254,30 @@ describe('useCosignerSignatures', () => {
     const pubkey =
       bitcoinjs.Psbt.fromBase64(combined).data.inputs[0].partialSig?.[0].pubkey
     expect(pubkey && Buffer.from(pubkey)).toStrictEqual(PUBKEYS[1])
+  })
+
+  it('asks for the password before a protected account cosigns', async () => {
+    reviewPsbt(buildMultisigPsbt())
+    const unlockedAccount: Account = {
+      ...makeAccount(),
+      keys: makeAccount().keys.map((key) => ({
+        ...key,
+        secret: { mnemonic: 'unlocked vault mnemonic' }
+      })),
+      passwordProtected: true
+    }
+    const requestSecrets = jest.fn().mockResolvedValue(null)
+    const { hook } = await renderCosignerSignatures({
+      account: unlockedAccount,
+      requestSecrets
+    })
+
+    await act(async () => {
+      await hook.current?.signWithLocalKey(0)
+    })
+
+    expect(requestSecrets).toHaveBeenCalledTimes(1)
+    expect(hook.current?.signedPsbts.has(0)).toBe(false)
   })
 
   it('reports that there is nothing to share without a PSBT', async () => {

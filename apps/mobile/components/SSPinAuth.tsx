@@ -21,16 +21,21 @@ function SSPinAuth({
   onTitlePress,
   title,
   onSuccess,
+  onFail,
   onTriesOver,
   maxTries,
   ...props
 }: SSPinAuthProps) {
+  const { shake, shakeStyle } = useAnimatedShake()
   const { pin, verifying, handleFillEnded, setPin } = usePinAuth({
     maxTries,
+    onFail: () => {
+      shake()
+      onFail?.()
+    },
     onSuccess,
     onTriesOver
   })
-  const { shakeStyle } = useAnimatedShake()
   const triesFeedback = usePinTriesFeedback()
 
   const titleText = (

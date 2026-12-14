@@ -611,7 +611,12 @@ function SSChatRequestSheet({
   const hasEcash = accounts.ecash.length > 0
 
   return (
-    <SSModal visible={visible} onClose={handleClose} closeButtonVariant="ghost">
+    <SSModal
+      visible={visible}
+      fullOpacity
+      onClose={handleClose}
+      closeButtonVariant="ghost"
+    >
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}

@@ -4,6 +4,7 @@ import { decodeURGeneric, getURBytesFragments } from '@/utils/ur'
 import {
   decodeBBQRWalletPayload,
   interpretAssembledBitcoinPayload,
+  interpretAssembledTextPayload,
   interpretBinaryWalletPayload,
   looksLikeWalletText
 } from '@/utils/walletQrPayload'
@@ -34,6 +35,20 @@ describe('wallet QR payload', () => {
     const payload = interpretAssembledBitcoinPayload(DESCRIPTOR)
     expect(payload).toBe(DESCRIPTOR)
     expect(typeof payload).toBe('string')
+  })
+
+  it('keeps joined LNURL text intact in the universal and lightning contexts', () => {
+    const lnurl =
+      'lnurl1dp68gurn8ghj7mrww4exctn0d3skccne9e3k7mf0d3h82unvwqhhxarj9e3k7mg'
+    expect(interpretAssembledTextPayload(lnurl, 'all')).toBe(lnurl)
+    expect(interpretAssembledTextPayload(lnurl, 'lightning')).toBe(lnurl)
+  })
+
+  it('turns a joined base64 PSBT into hex in the universal context', () => {
+    const psbtHex = '70736274ff0100'
+    const psbtBase64 = Buffer.from(psbtHex, 'hex').toString('base64')
+    expect(interpretAssembledTextPayload(psbtBase64, 'all')).toBe(psbtHex)
+    expect(interpretAssembledTextPayload(psbtBase64, 'bitcoin')).toBe(psbtHex)
   })
 
   it('decodes UR bytes fragments to a descriptor string', () => {

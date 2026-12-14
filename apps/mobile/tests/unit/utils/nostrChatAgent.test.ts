@@ -273,6 +273,8 @@ describe('buildSessionStateSummary', () => {
       contextTone: 'normal',
       line: 'claude-opus-5.5 · medium · 6.2% of 1M · 1.9k sats spent · 24k sats left',
       lowBalance: false,
+      metricsLine: '6.2% of 1M · 1.9k sats spent · 24k sats left',
+      modelLine: 'claude-opus-5.5 · medium',
       stale: false,
       updated: '2m ago'
     })

@@ -663,6 +663,17 @@ if (typeof Swiper !== 'undefined') {
     });
   });
 
+  var HERO_SCREEN_KEY = 'hero-studio-screen';
+  function readHeroScreen() {
+    try { return sessionStorage.getItem(HERO_SCREEN_KEY) || ''; } catch (e) { return ''; }
+  }
+  function saveHeroScreen(screen) {
+    try {
+      if (screen && screen !== 'intro') sessionStorage.setItem(HERO_SCREEN_KEY, screen);
+      else sessionStorage.removeItem(HERO_SCREEN_KEY);
+    } catch (e) {}
+  }
+
   function studioFrame() {
     return app.querySelector('.hero-studio');
   }
@@ -679,6 +690,23 @@ if (typeof Swiper !== 'undefined') {
     splash.setAttribute('aria-hidden', 'true');
     app.removeAttribute('aria-hidden');
   }
+
+  var savedScreen = readHeroScreen();
+  if (savedScreen) {
+    var initialFrame = studioFrame();
+    if (initialFrame) {
+      initialFrame.src = '/studio/?embed=1&bare=1&persist=1&screen=' + encodeURIComponent(savedScreen);
+    }
+    revealApp();
+  }
+
+  window.addEventListener('message', function (event) {
+    if (event.origin !== location.origin) return;
+    var data = event.data;
+    if (data && data.type === 'satsigner-screen' && hero.classList.contains('is-live')) {
+      saveHeroScreen(data.screen);
+    }
+  });
 
   function whenDemo(done) {
     var settled = false;

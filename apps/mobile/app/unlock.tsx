@@ -1,3 +1,4 @@
+import { router } from 'expo-router'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -14,8 +15,6 @@ import {
 } from '@/utils/devConsole'
 import { navigateAfterUnlock } from '@/utils/lastRouteSession'
 
-void loadAuthenticatedSession()
-
 function handleTitlePress() {
   const enabled = registerDevConsoleSecretTap()
   if (enabled === null) {
@@ -31,13 +30,18 @@ export default function Unlock() {
   const [setLockTriggered, setJustUnlocked] = useAuthStore(
     useShallow((state) => [state.setLockTriggered, state.setJustUnlocked])
   )
-  const showWarning = useSettingsStore((state) => state.showWarning)
 
+  // A failed session load rejects so the PIN pad shows the error and reopens.
   async function handleSuccess() {
     await loadAuthenticatedSession()
     setLockTriggered(false)
     setJustUnlocked(true)
-    await navigateAfterUnlock(showWarning)
+    const { showWarning } = useSettingsStore.getState()
+    try {
+      await navigateAfterUnlock(showWarning)
+    } catch {
+      router.replace('/')
+    }
   }
 
   return (

@@ -7,6 +7,7 @@ import type { Account, Key, Secret } from '@/types/models/Account'
 import { getAccountAddressSets } from '@/utils/address'
 import { aesDecrypt, aesEncrypt } from '@/utils/crypto'
 import { decryptKeySecret } from '@/utils/decryption'
+import { secretHoldsSeed } from '@/utils/key'
 import { addLabelTag } from '@/utils/parse'
 import { getPin } from '@/utils/pin'
 import { time } from '@/utils/time'
@@ -171,6 +172,11 @@ export async function dropSeedFromKey(
 
   const decryptedString = await aesDecrypt(stored.secret, pin, stored.iv)
   const decryptedSecret = SecretSchema.parse(JSON.parse(decryptedString))
+  // The password envelope also holds the xpub, fingerprint and descriptors;
+  // stripping it would leave the key with nothing.
+  if (decryptedSecret.locked) {
+    throw new Error('Cannot drop the seed of a password-protected key')
+  }
   const secretWithoutSeed: Secret = {
     extendedPublicKey: decryptedSecret.extendedPublicKey,
     externalDescriptor: decryptedSecret.externalDescriptor,
@@ -218,6 +224,11 @@ export function createResetKey(index: Key['index']): Key {
     scriptVersion: undefined,
     secret: ''
   }
+}
+
+/** A single imported address has no wallet, so it cannot derive or spend. */
+export function isImportedAddressAccount(account: Account): boolean {
+  return account.keys[0]?.creationType === 'importAddress'
 }
 
 export function isZeroFingerprint(fingerprint?: string): boolean {
@@ -313,10 +324,11 @@ export function haveSameKeys(keys: Key[], otherKeys: Key[]) {
   )
 }
 
-// True when the (decrypted) key keeps its mnemonic on this device.
+// True when the (decrypted) key keeps its mnemonic on this device, readable
+// or locked under an account password.
 export function hasStoredMnemonic(key: Key | undefined) {
   const secret = key?.secret
-  return typeof secret === 'object' && !!secret.mnemonic
+  return typeof secret === 'object' && secretHoldsSeed(secret)
 }
 
 function hasLabelOfType(
