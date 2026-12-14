@@ -2,6 +2,7 @@ import { FlashList } from '@shopify/flash-list'
 import type { ListRenderItemInfo } from '@shopify/flash-list'
 import { useHeaderHeight } from 'expo-router/react-navigation'
 import { createContext, use, useState } from 'react'
+import type { ReactNode } from 'react'
 import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller'
 import { toast } from 'sonner-native'
@@ -246,6 +247,8 @@ type SSChatThreadProps = {
   peerHex?: string
   /** Lets my reaction chips take my reactions back; without it they are read-only. */
   onRemoveReaction?: (reactionIds: string[]) => void
+  /** Optional pinned strip below the navigation header (e.g. agent session state). */
+  header?: ReactNode
   /** Signature request cards; without it requests show as plain text. */
   signActions?: ChatSignActions
 }
@@ -275,6 +278,7 @@ export default function SSChatThread({
   onCancelReply,
   peerHex,
   onRemoveReaction,
+  header,
   signActions
 }: SSChatThreadProps) {
   const [visibleComponents, setVisibleComponents] = useState(
@@ -423,6 +427,7 @@ export default function SSChatThread({
       keyboardVerticalOffset={headerHeight}
       style={styles.container}
     >
+      {header}
       <View style={styles.messagesContainer}>
         {items.length === 0 ? (
           <View style={styles.emptyContainer}>

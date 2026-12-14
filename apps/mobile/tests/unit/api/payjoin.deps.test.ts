@@ -22,6 +22,7 @@ import type {
   PayjoinSessionStore,
   PayjoinWalletCallbacks
 } from '@/types/payjoin'
+import { SigningCancelledError } from '@/utils/errors'
 import { parsePayjoinUri } from '@/utils/payjoinUri'
 
 const TTL_MS = 120_000
@@ -236,6 +237,55 @@ describe('payjoin injected dependencies', () => {
       'completed'
     )
     expect(usePayjoinSessionsStore.getState().sessions).toHaveLength(0)
+  })
+
+  it('falls back to the original when the proposal signature is cancelled', async () => {
+    const deps = createDeps()
+    const handle = await createReceiverSession({
+      address: RECEIVE_ADDRESS,
+      directoryUrl: PAYJOIN_DIRECTORY_URL,
+      expireSeconds: 600,
+      ohttpRelayUrl: 'https://pj.bobspacebkk.com',
+      receiveScriptHex: '0014751e76e8199196d454941c45d1b3a323f1433bd6'
+    })
+    const cancellingCallbacks: PayjoinWalletCallbacks = {
+      ...callbacks,
+      signPsbt: () => {
+        throw new SigningCancelledError('cancelled')
+      }
+    }
+    const sendParams = {
+      callbacks: cancellingCallbacks,
+      disableOutputSubstitution: false,
+      fetchImpl: noopFetch,
+      outputScriptsHex: [PAYMENT_SCRIPT.toString('hex')],
+      paymentAmountSats: 50_000
+    }
+    const started = await startBip77Send({
+      ...sendParams,
+      accountId: 'acct-send',
+      deps,
+      originalPsbtBase64: ORIGINAL_PSBT,
+      payjoinUri: handle.pjUri,
+      quickPollMs: 0
+    })
+    if (started.kind !== 'waiting') {
+      throw new Error(`expected waiting, got ${started.kind}`)
+    }
+    const mailboxId = parsePayjoinUri(handle.pjUri)
+      .params?.pj.split('/')
+      .pop()
+      ?.split('#')[0]
+    __setMailboxProposal(mailboxId ?? '', PROPOSAL_PSBT)
+
+    const polled = await pollBip77Send({
+      ...sendParams,
+      deps,
+      session: started.session,
+      timeoutMs: 2000
+    })
+
+    expect(polled.kind).toBe('fallback')
   })
 
   it('ends a negotiation whose proposal cannot be used', async () => {

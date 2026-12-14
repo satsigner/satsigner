@@ -42,6 +42,18 @@ async function saveLastRoute({ segments, searchParams }: CurrentRoute) {
     return
   }
   const route = routeFromSegments(segments, searchParams)
+  const protectedIds = new Set(
+    useAccountsStore
+      .getState()
+      .accounts.filter((account) => account.passwordProtected)
+      .map(({ id }) => id)
+  )
+  const routeAccountId =
+    typeof searchParams.id === 'string' ? searchParams.id : undefined
+  if (routeAccountId && protectedIds.has(routeAccountId)) {
+    await clearLastRoute()
+    return
+  }
   await setItem(LAST_ROUTE_STORAGE_KEY, serializeHref(route)).catch(
     () => undefined
   )
@@ -49,7 +61,10 @@ async function saveLastRoute({ segments, searchParams }: CurrentRoute) {
 
 function getRouteOwnership(): RouteOwnership {
   return {
-    accountIds: useAccountsStore.getState().accounts.map(({ id }) => id),
+    accountIds: useAccountsStore
+      .getState()
+      .accounts.filter((account) => !account.passwordProtected)
+      .map(({ id }) => id),
     arkAccountIds: useArkStore.getState().accounts.map(({ id }) => id),
     ecashAccountIds: useEcashStore.getState().accounts.map(({ id }) => id),
     identityNpubs: useNostrIdentityStore

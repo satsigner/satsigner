@@ -1,12 +1,9 @@
 import {
   SSIconBoardCircle,
-  SSIconIncoming,
-  SSIconIncomingLightning,
   SSIconOffboardCircle,
-  SSIconOutgoing,
-  SSIconOutgoingLightning,
   SSIconRefresh
 } from '@/components/icons'
+import SSTransactionTypeIcon from '@/components/SSTransactionTypeIcon'
 import { Colors } from '@/styles'
 import type { ArkMovementKind } from '@/types/models/Ark'
 
@@ -14,19 +11,25 @@ type SSArkMovementIconProps = {
   kind: ArkMovementKind
   isLightning: boolean
   size: number
+  neutral?: boolean
 }
 
 function SSArkMovementIcon({
   kind,
   isLightning,
-  size
+  size,
+  neutral = false
 }: SSArkMovementIconProps) {
   if (kind === 'refresh') {
     return <SSIconRefresh height={size} width={size} />
   }
   if (kind === 'board') {
     return (
-      <SSIconBoardCircle height={size} width={size} stroke={Colors.mainGreen} />
+      <SSIconBoardCircle
+        height={size}
+        width={size}
+        stroke={neutral ? Colors.gray[400] : Colors.mutedGreen}
+      />
     )
   }
   if (kind === 'offboard') {
@@ -34,21 +37,17 @@ function SSArkMovementIcon({
       <SSIconOffboardCircle
         height={size}
         width={size}
-        stroke={Colors.mainRed}
+        stroke={neutral ? Colors.gray[400] : Colors.mutedRed}
       />
     )
   }
-  if (kind === 'receive') {
-    return isLightning ? (
-      <SSIconIncomingLightning height={size} width={size} />
-    ) : (
-      <SSIconIncoming height={size} width={size} />
-    )
-  }
-  return isLightning ? (
-    <SSIconOutgoingLightning height={size} width={size} />
-  ) : (
-    <SSIconOutgoing height={size} width={size} />
+  return (
+    <SSTransactionTypeIcon
+      type={kind === 'receive' ? 'receive' : 'send'}
+      lightning={isLightning}
+      neutral={neutral}
+      size={size}
+    />
   )
 }
 

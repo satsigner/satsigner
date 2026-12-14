@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Account passwords**: encrypt an entire Bitcoin account — keys, xpubs,
+  descriptors, balances, transactions, addresses, and labels — with a
+  password on top of the app PIN. Only the account name and a lock badge are
+  visible until unlocked; signing, cosigning, signed messages, and key
+  reveals also prompt for the password. Locked accounts stay excluded from
+  totals, dashboard balances, and auto-sync, lock automatically when the app
+  locks, and stay sealed in backups. Wrong passwords lock the prompt for
+  longer each time; deleting the account after too many is an opt-in setting.
+- Option to keep the wallet after wrong PINs: instead of erasing everything,
+  the pin pad locks for a longer delay after each wrong attempt.
+
+### Fixed
+
+- Deleting a Bitcoin account left its wallet database file and payjoin
+  sessions on the device.
+
 ## [0.3.15] - 2026-12-04
 
 ### Added

@@ -1,5 +1,7 @@
 import type { Currency } from '@/types/models/Blockchain'
 import type { Backend, Network } from '@/types/settings/blockchain'
+import type { CurrencyUnit } from '@/types/ui/displayPreferences'
+import type { ServerPrivacy } from '@/utils/serverPrivacy'
 
 export type DashboardBrantaMode = 'off' | 'manual' | 'always'
 
@@ -9,29 +11,29 @@ export type TabViewMode = 'dashboard' | 'list'
 
 export type ExplorerNetwork = Extract<Network, 'bitcoin' | 'signet'>
 
-export type DashboardWidgetSize =
-  | 'full'
-  | 'hero'
-  | 'companion'
-  | 'half'
-  | 'tall'
-  | 'compact'
+export type DashboardWidgetSize = 'full' | 'half'
 
 export type DashboardWidgetTone = 'default' | 'elevated' | 'accent' | 'warning'
 
 export type LayoutableWidget = {
   id: string
   size: DashboardWidgetSize
-  estimatedHeight?: number
 }
 
 export type DashboardLayoutBand<T extends LayoutableWidget> =
   | { kind: 'full'; widget: T }
-  | { kind: 'asymmetric'; hero: T; companions: [T, T] }
   | { kind: 'pair'; left: T; right: T }
-  | { kind: 'masonry'; left: T[]; right: T[] }
 
 export type SignerLayerKey = 'bitcoin' | 'lightning' | 'ark' | 'ecash' | 'nostr'
+
+export type SignerProtocolKey = 'bitcoin' | 'ark' | 'ecash' | 'lightning'
+
+export type ProtocolLabelStats = {
+  protocol: SignerProtocolKey
+  labeled: number
+  unlabeled: number
+  total: number
+}
 
 export type SignerCalendarReminder = {
   id: string
@@ -53,6 +55,7 @@ export type SignerAgentSessionSummary = {
 export type SignerDashboardData = {
   network: Network
   fiatCurrency: Currency
+  currencyUnit: CurrencyUnit
   btcPrice: number
   privacyMode: boolean
   totalBalanceSats: number
@@ -61,6 +64,7 @@ export type SignerDashboardData = {
   bitcoin: {
     active: boolean
     accountCount: number
+    singleAccountId?: string
     watchOnlyCount: number
     balanceSats: number
     mempoolPendingSats: number
@@ -71,7 +75,10 @@ export type SignerDashboardData = {
   ark: {
     active: boolean
     accountCount: number
+    singleAccountId?: string
+    totalSats: number
     spendableSats: number
+    onchainSats: number
     pendingSats: number
     needsRefreshSats: number
     vtxoCount: number
@@ -79,14 +86,21 @@ export type SignerDashboardData = {
   ecash: {
     active: boolean
     accountCount: number
+    singleAccountId?: string
     balanceSats: number
+    includedInTotal: boolean
     mintCount: number
     connectedMints: number
+    mintStatuses: boolean[]
   }
   lightning: {
     active: boolean
     isConnected: boolean
     balanceSats: number
+    localBalanceSats: number
+    remoteBalanceSats: number
+    onchainBalanceSats: number
+    includedInTotal: boolean
     channelCount: number
     alias?: string
   }
@@ -94,10 +108,12 @@ export type SignerDashboardData = {
     active: boolean
     identityCount: number
     activeAlias?: string
+    activeNpub?: string
     relayConnected: boolean
     nip46PendingCount: number
     nip46SessionCount: number
   }
+  txLabels: ProtocolLabelStats[]
   calendar: {
     active: boolean
     upcomingCount: number
@@ -122,6 +138,7 @@ export type ExplorerDashboardData = {
   networkFallback: boolean
   connected: boolean
   backend: Backend
+  serverPrivacy: ServerPrivacy
   serverName: string
   serverUrl: string
   blockHeight: number | null
@@ -135,7 +152,7 @@ export type ExplorerDashboardData = {
   mempool: {
     txCount: number | null
     vsizeMb: number | null
-    fillRatio: number
+    fillRatio: number | null
   }
   difficulty: {
     progressPercent: number
@@ -151,15 +168,36 @@ export type ExplorerDashboardData = {
 
 export type ConverterQuickPreset = {
   sats: number
-  label: string
+  labelKey: string
+}
+
+export type ConverterPriceChartSource = 'remote' | 'local' | 'none'
+
+export type ConverterPricePoint = {
+  time: number
+  price: number
+}
+
+export type ConverterPriceChartData = {
+  points: ConverterPricePoint[]
+  source: ConverterPriceChartSource
+  sourceLabel: string
+  minPrice: number | null
+  maxPrice: number | null
+  periodChangePercent: number | null
+  periodDays: number
 }
 
 export type ConverterDashboardData = {
   btcPrice: number
   fiatCurrency: Currency
   fetchCurrentPrices: boolean
+  privacyMode: boolean
+  priceSource: ConverterPriceChartSource
+  priceSourceLabel: string
   satsPerFiatUnit: number
   quickPresets: ConverterQuickPreset[]
+  priceChart: ConverterPriceChartData
   energy: {
     configured: boolean
     rpcUrl: string
@@ -168,6 +206,7 @@ export type ConverterDashboardData = {
   }
   blockHeight: number | null
   halvingRemainingBlocks: number | null
+  halvingProgressPercent: number
   nextHalvingTimestampSec: number | null
 }
 

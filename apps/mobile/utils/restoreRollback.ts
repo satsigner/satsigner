@@ -1,6 +1,10 @@
+import { writeLockedAccount } from '@/db/mutations/accounts'
+import { getAccountLockedData } from '@/db/queries/accounts'
 import {
   deleteArkMnemonic,
   deleteEcashMnemonic,
+  deleteKeySecret,
+  deleteNostrAccountSecret,
   deleteNostrIdentitySecret,
   getArkMnemonic,
   getEcashMnemonic,
@@ -15,7 +19,12 @@ import {
 } from '@/storage/encrypted'
 import { useAccountsStore } from '@/store/accounts'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
-import type { Account, EncryptedKeySecret } from '@/types/models/Account'
+import type {
+  Account,
+  EncryptedKeySecret,
+  LockedSecretEnvelope
+} from '@/types/models/Account'
+import { getStoredKeySlotCount } from '@/utils/accountVaultData'
 
 type StoredKeySecret = {
   accountId: string
@@ -33,28 +42,46 @@ type StoredNostrAccountSecret = EncryptedKeySecret & { accountId: string }
 
 type StoredNostrIdentitySecret = EncryptedKeySecret & { npub: string }
 
+type StoredLockedData = { accountId: string; envelope: LockedSecretEnvelope }
+
 /**
  * What a restore overwrites outside the in-memory stores: the accounts in
- * SQLite and the secrets in secure storage. Key and nostr secrets are copied
- * as stored (already encrypted), so taking the snapshot needs no PIN.
+ * SQLite and the secrets in secure storage. Key and nostr secrets and the
+ * sealed data of password-protected accounts are copied as stored (already
+ * encrypted), so taking the snapshot needs no PIN or password.
  */
 export type PersistedSnapshot = {
   accounts: Account[]
   arkMnemonics: StoredMnemonic[]
   ecashMnemonics: StoredMnemonic[]
   keySecrets: StoredKeySecret[]
+  lockedData: StoredLockedData[]
   nostrAccountSecrets: StoredNostrAccountSecret[]
   nostrIdentitySecrets: StoredNostrIdentitySecret[]
+}
+
+export type RestoredAccountSlots = {
+  id: string
+  keyIndexes: number[]
 }
 
 export type RestoredIds = {
   arkAccountIds: string[]
   ecashAccountIds: string[]
   nostrIdentityNpubs: string[]
+  restoredAccounts?: RestoredAccountSlots[]
 }
 
 async function readKeySecrets(account: Account): Promise<StoredKeySecret[]> {
-  const indexes = account.keys.map((_, index) => index)
+  const indexes = [
+    ...new Set([
+      ...Array.from(
+        { length: getStoredKeySlotCount(account) },
+        (_, index) => index
+      ),
+      ...account.keys.map((key) => key.index)
+    ])
+  ]
   const secrets = await Promise.all(
     indexes.map(async (index) => {
       const stored = await getKeySecret(account.id, index)
@@ -75,6 +102,15 @@ async function readMnemonics(
     })
   )
   return mnemonics.filter((mnemonic) => mnemonic !== null)
+}
+
+function readLockedData(accounts: Account[]): StoredLockedData[] {
+  return accounts.flatMap((account) => {
+    const envelope = account.passwordProtected
+      ? getAccountLockedData(account.id)
+      : null
+    return envelope ? [{ accountId: account.id, envelope }] : []
+  })
 }
 
 async function readNostrAccountSecrets(
@@ -116,6 +152,7 @@ export async function snapshotPersistedState({
     arkMnemonics: await readMnemonics(arkAccountIds, getArkMnemonic),
     ecashMnemonics: await readMnemonics(ecashAccountIds, getEcashMnemonic),
     keySecrets: keySecrets.flat(),
+    lockedData: readLockedData(accounts),
     nostrAccountSecrets: await readNostrAccountSecrets(
       accounts.map((account) => account.id)
     ),
@@ -149,11 +186,41 @@ export async function rollbackPersistedState(
   for (const account of snapshot.accounts) {
     accountsStore.addAccount(account)
   }
+  // A locked account in the store is only its name; its data comes back from
+  // the sealed copy.
+  for (const { accountId, envelope } of snapshot.lockedData) {
+    const account = snapshot.accounts.find(({ id }) => id === accountId)
+    if (account) {
+      writeLockedAccount(account, JSON.stringify(envelope))
+    }
+  }
   for (const { accountId, index, iv, secret } of snapshot.keySecrets) {
     await storeKeySecret(accountId, index, secret, iv)
   }
   const snapshotNpubs = snapshot.nostrIdentitySecrets.map(({ npub }) => npub)
+  const snapshotKeySecretKeys = new Set(
+    snapshot.keySecrets.map(({ accountId, index }) => `${accountId}:${index}`)
+  )
+  const snapshotNostrAccountIds = new Set(
+    snapshot.nostrAccountSecrets.map(({ accountId }) => accountId)
+  )
+  const restoredAccounts = restored.restoredAccounts ?? []
+  const keySecretsToDelete = restoredAccounts.flatMap(({ id, keyIndexes }) =>
+    keyIndexes
+      .filter((index) => !snapshotKeySecretKeys.has(`${id}:${index}`))
+      .map((index) => ({ accountId: id, index }))
+  )
+  const nostrAccountsToDelete = restoredAccounts
+    .map(({ id }) => id)
+    .filter((id) => !snapshotNostrAccountIds.has(id))
+
   await Promise.all([
+    ...keySecretsToDelete.map(({ accountId, index }) =>
+      deleteKeySecret(accountId, index)
+    ),
+    ...nostrAccountsToDelete.map((accountId) =>
+      deleteNostrAccountSecret(accountId)
+    ),
     ...idsMissingFrom(
       restored.ecashAccountIds,
       mnemonicAccountIds(snapshot.ecashMnemonics)

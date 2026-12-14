@@ -1,3 +1,5 @@
+import bs58check from 'bs58check'
+
 import { descriptorHasPrivateKeyMaterial } from '@/utils/descriptor'
 import {
   decodeWif,
@@ -52,7 +54,13 @@ describe('decodeWif', () => {
 
   it('rejects a key outside the curve order without throwing', () => {
     for (const keyHex of [ZERO_KEY_HEX, CURVE_ORDER_HEX]) {
-      const wif = encodeWif(keyHex, 'bitcoin', true) ?? ''
+      expect(encodeWif(keyHex, 'bitcoin', true)).toBeUndefined()
+      const payload = Buffer.concat([
+        Buffer.from([0x80]),
+        Buffer.from(keyHex, 'hex'),
+        Buffer.from([0x01])
+      ])
+      const wif = bs58check.encode(payload)
       expect(decodeWif(wif, 'bitcoin')).toStrictEqual({
         ok: false,
         reason: 'invalid'
@@ -113,14 +121,29 @@ describe('wifImportSecret', () => {
     expect(secret?.externalDescriptor?.includes(PRIVATE_KEY_HEX)).toBe(false)
   })
 
-  it('builds wpkh and tr descriptors from the compressed public key', () => {
+  it('builds wpkh and 64-hex x-only tr descriptors from the compressed public key', () => {
     const wpkh = publicDescriptorFromPrivateKey(PRIVATE_KEY_HEX, true, 'P2WPKH')
     const tr = publicDescriptorFromPrivateKey(PRIVATE_KEY_HEX, true, 'P2TR')
     expect(wpkh?.startsWith('wpkh(02')).toBe(true)
-    expect(tr?.startsWith('tr(')).toBe(true)
+    const wpkhKey = wpkh?.match(/^wpkh\(([0-9a-f]+)\)#/)?.[1]
+    const trKey = tr?.match(/^tr\(([0-9a-f]+)\)#/)?.[1]
+    expect(wpkhKey).toHaveLength(66)
+    expect(trKey).toHaveLength(64)
+    expect(trKey).toBe(wpkhKey?.slice(2))
     expect(tr?.includes('/*')).toBe(false)
     expect(
       publicDescriptorFromPrivateKey(PRIVATE_KEY_HEX, false, 'P2WPKH')
+    ).toBeUndefined()
+  })
+
+  it('returns undefined without throwing for non-hex or out-of-range keys', () => {
+    const nonHex64 = `zzzz${'01'.repeat(30)}`
+    expect(
+      publicDescriptorFromPrivateKey(nonHex64, true, 'P2WPKH')
+    ).toBeUndefined()
+    expect(encodeWif(nonHex64, 'bitcoin', true)).toBeUndefined()
+    expect(
+      encodeWif(`${PRIVATE_KEY_HEX}garbage`, 'bitcoin', true)
     ).toBeUndefined()
   })
 })

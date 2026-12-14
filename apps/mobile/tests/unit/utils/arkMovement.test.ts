@@ -4,6 +4,7 @@ import type {
   ArkMovementStatus
 } from '@/types/models/Ark'
 import {
+  formatArkInvoiceLabel,
   getArkMovementAmountSats,
   getArkMovementCounterparty,
   getArkMovementKind,
@@ -450,6 +451,39 @@ describe('arkMovement utils', () => {
       expect(getArkMovementLabelRef(pending)).toBe(
         getArkMovementLabelRef(settled)
       )
+    })
+  })
+
+  describe('formatArkInvoiceLabel', () => {
+    const invoice =
+      'lnbc500u1p3x9k2qpp5abcdef1234567890abcdef1234567890abcdef12345678'
+
+    it('truncates normally when privacyMode is disabled', () => {
+      expect(formatArkInvoiceLabel(invoice, 14, false)).toBe(
+        truncateArkCounterparty(invoice, 14)
+      )
+      expect(formatArkInvoiceLabel(invoice, 14, false)).toContain('500u')
+    })
+
+    it('masks the amount-revealing prefix when privacyMode is enabled', () => {
+      const masked = formatArkInvoiceLabel(invoice, 14, true)
+      expect(masked).not.toContain('500u')
+      expect(masked.startsWith('lnbc••••1')).toBe(true)
+      expect(masked.endsWith(invoice.slice(-14))).toBe(true)
+    })
+
+    it('masks lightning:-prefixed invoices in privacyMode', () => {
+      const prefixed = `lightning:${invoice}`
+      const masked = formatArkInvoiceLabel(prefixed, 14, true)
+      expect(masked).not.toContain('500u')
+      expect(masked.startsWith('lightning:lnbc')).toBe(true)
+    })
+
+    it('masks amountless invoices in privacyMode without leaking prefix', () => {
+      const amountless =
+        'lnbc1p3x9k2qpp5abcdef1234567890abcdef1234567890abcdef12345678'
+      const masked = formatArkInvoiceLabel(amountless, 14, true)
+      expect(masked).toBe(`••••...${amountless.slice(-14)}`)
     })
   })
 })

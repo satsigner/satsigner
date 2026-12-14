@@ -1,4 +1,5 @@
 import type { Account } from '@/types/models/Account'
+import { applyPendingAccountPasswordChange } from '@/utils/accountPassword'
 import { listPinSecretSlots, rekeyPinSecrets } from '@/utils/pinRekey'
 
 /**
@@ -11,6 +12,11 @@ export async function reEncryptPinBoundSecrets(
   newDigest: string,
   accounts: Account[]
 ): Promise<void> {
+  // A password change journal is encrypted under the old PIN, so it is
+  // settled before the secrets it would rewrite move to the new one.
+  for (const account of accounts) {
+    await applyPendingAccountPasswordChange(account, oldDigest)
+  }
   const { useNostrIdentityStore } = await import('@/store/nostrIdentity')
   const identityNpubs = useNostrIdentityStore
     .getState()

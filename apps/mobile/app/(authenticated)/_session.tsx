@@ -21,6 +21,7 @@ import { useFetchBitcoinPrice } from '@/hooks/useFetchBitcoinPrice'
 import useSyncAccountWithAddress from '@/hooks/useSyncAccountWithAddress'
 import useSyncAccountWithWallet from '@/hooks/useSyncAccountWithWallet'
 import { useAccountsStore } from '@/store/accounts'
+import { isAccountVaultUnlocked } from '@/store/accountVaultSession'
 import { useAuthStore } from '@/store/auth'
 import { useBlockchainStore } from '@/store/blockchain'
 import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
@@ -102,6 +103,12 @@ function AuthenticatedSession() {
     account: Account,
     reportFailure: SyncErrorReporter
   ) {
+    if (
+      (account.passwordProtected && !isAccountVaultUnlocked(account.id)) ||
+      account.keys.length === 0
+    ) {
+      return null
+    }
     const { wallets: currentWallets, addresses: currentAddresses } =
       useWalletsStore.getState()
     if (account.keys[0].creationType === 'importAddress') {

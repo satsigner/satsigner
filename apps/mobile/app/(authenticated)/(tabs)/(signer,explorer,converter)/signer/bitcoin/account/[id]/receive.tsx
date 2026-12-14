@@ -10,9 +10,9 @@ import type { BdkWallet } from 'react-native-bdk-sdk'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
-import { signTransaction } from '@/api/bdk'
 import { processManualOriginalPsbt } from '@/api/payjoin'
 import { SSIconSuccess } from '@/components/icons'
+import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
 import SSButton from '@/components/SSButton'
 import SSEllipsisAnimation from '@/components/SSEllipsisAnimation'
 import SSLoader from '@/components/SSLoader'
@@ -31,6 +31,7 @@ import {
   PAYJOIN_MIN_RECEIVE_SATS
 } from '@/constants/payjoin'
 import { FIAT_DATA_SETTINGS_ROUTE } from '@/constants/routes'
+import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import useGetAccountWallet from '@/hooks/useGetAccountWallet'
 import useGetFirstUnusedAddress from '@/hooks/useGetFirstUnusedAddress'
@@ -56,8 +57,10 @@ import type { Label } from '@/types/bips/329'
 import type { Account } from '@/types/models/Account'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import type { PayjoinSession } from '@/types/payjoin'
+import { signAccountPsbt } from '@/utils/accountSigning'
 import { isAddressUsed } from '@/utils/address'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
+import { SigningCancelledError } from '@/utils/errors'
 import {
   findExternalAddressIndex,
   hasSingleExternalAddress,
@@ -179,6 +182,7 @@ export default function Receive() {
     ])
   )
   const wallet = useGetAccountWallet(id)
+  const passwordPrompt = useAccountPasswordPrompt()
   const { sendLabelsToNostr } = useNostrSync()
   const existingPayjoinSession = getActiveReceiverSession(id)
 
@@ -280,17 +284,28 @@ export default function Receive() {
     ? parseReceiveAmountSats(localCustomAmount)
     : undefined
 
-  function signPayjoinPsbt(psbtBase64: string) {
-    if (!wallet) {
+  // A protected account asks for its password when the sender's proposal
+  // arrives; the screen is open and in the foreground while it polls.
+  async function signPayjoinPsbt(psbtBase64: string) {
+    if (!wallet || !account) {
       return psbtBase64
     }
     const prepared = preparePayjoinPsbtForWalletSign({
       getPrevTxHex: (txid) => wallet.getTx(txid),
       psbtBase64,
-      utxos: account?.utxos ?? []
+      utxos: account.utxos ?? []
     })
     const proposal = new Psbt(prepared)
-    signTransaction(proposal, wallet)
+    const signed = await signAccountPsbt({
+      account,
+      psbt: proposal,
+      reason: t('accountPassword.reason.payjoinReceive'),
+      requestSecrets: passwordPrompt.requestAccountSecrets,
+      wallet
+    })
+    if (!signed) {
+      throw new SigningCancelledError('payjoin receive signing cancelled')
+    }
     return proposal.toBase64()
   }
 
@@ -970,6 +985,11 @@ export default function Receive() {
                               {t(statusLabelKey)}
                             </SSText>
                           </SSHStack>
+                          {account?.passwordProtected ? (
+                            <SSText color="muted" size="xs" center>
+                              {t('accountPassword.receive.payjoinNote')}
+                            </SSText>
+                          ) : null}
                           {payjoinHintKey ? (
                             <SSText
                               testID="receive-payjoin-status-hint"
@@ -1206,6 +1226,14 @@ export default function Receive() {
         onApply={handleApplyPriceDate}
         onUseCurrentPrice={handleUseCurrentPrice}
         onOpenPriceSettings={handleOpenPriceSettings}
+      />
+      <SSAccountPasswordPrompt
+        error={passwordPrompt.prompt.error}
+        onCancel={passwordPrompt.cancel}
+        onSubmit={passwordPrompt.submit}
+        reason={passwordPrompt.prompt.reason}
+        submitting={passwordPrompt.prompt.submitting}
+        visible={passwordPrompt.prompt.visible}
       />
     </SSMainLayout>
   )

@@ -27,6 +27,8 @@ import SSText from './SSText'
 
 export type SSPinInputProps = {
   belowInput?: ReactNode
+  /** Ignores key presses, e.g. while a PIN lockout runs. */
+  disabled?: boolean
   feedback?: ReactNode
   feedbackColor?: string
   feedbackBold?: boolean
@@ -43,6 +45,7 @@ function SSPinInput({
   setPin,
   onFillEnded,
   belowInput,
+  disabled = false,
   feedback,
   feedbackText,
   feedbackColor = Colors.gray[300],
@@ -85,14 +88,23 @@ function SSPinInput({
   }, [pin, onFillEnded])
 
   function handleDelete() {
+    if (disabled) {
+      return
+    }
     setPin(deletePinDigit)
   }
 
   function handleClear() {
+    if (disabled) {
+      return
+    }
     setPin(emptyPin(pin.length))
   }
 
   function handlePress(digit: string) {
+    if (disabled) {
+      return
+    }
     setPin((prev) => fillPinDigit(prev, digit))
   }
 

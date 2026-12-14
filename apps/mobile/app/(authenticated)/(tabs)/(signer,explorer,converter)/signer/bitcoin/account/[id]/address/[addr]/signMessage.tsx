@@ -4,20 +4,22 @@ import { Share } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
+import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
 import SSAddressDisplay from '@/components/SSAddressDisplay'
 import SSButton from '@/components/SSButton'
 import SSClipboardCopy from '@/components/SSClipboardCopy'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
+import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import type { Address } from '@/types/models/Address'
 import type { AddrSearchParams } from '@/types/navigation/searchParams'
+import { resolveKeySecret } from '@/utils/accountSigning'
 import { getAddressDerivationPath } from '@/utils/bitcoin'
-import { decryptAccountKeySecret } from '@/utils/decryption'
 import { getAddressKeyPair } from '@/utils/key'
 import { getSupportedSignMethods, signAddressMessage } from '@/utils/message'
 import type { MessageSignMethod } from '@/utils/message'
@@ -36,6 +38,7 @@ function signWithPrivateKey(
 
 function AddressSignMessage() {
   const { id: accountId, addr } = useLocalSearchParams<AddrSearchParams>()
+  const passwordPrompt = useAccountPasswordPrompt()
 
   const [account, address] = useAccountsStore(
     useShallow((state) => [
@@ -73,7 +76,16 @@ function AddressSignMessage() {
     setSignature('')
 
     try {
-      const secret = await decryptAccountKeySecret(account.id, key.index)
+      const secret = await resolveKeySecret({
+        account,
+        keyIndex: key.index,
+        reason: t('accountPassword.reason.signMessage'),
+        requestSecrets: passwordPrompt.requestAccountSecrets
+      })
+      if (!secret) {
+        setIsSigning(false)
+        return
+      }
       const addressWithDerivationPath: Address = { ...address, derivationPath }
       const keyPair = getAddressKeyPair(
         secret,
@@ -223,6 +235,14 @@ function AddressSignMessage() {
           </SSVStack>
         )}
       </SSVStack>
+      <SSAccountPasswordPrompt
+        error={passwordPrompt.prompt.error}
+        onCancel={passwordPrompt.cancel}
+        onSubmit={passwordPrompt.submit}
+        reason={passwordPrompt.prompt.reason}
+        submitting={passwordPrompt.prompt.submitting}
+        visible={passwordPrompt.prompt.visible}
+      />
     </SSScrollView>
   )
 }

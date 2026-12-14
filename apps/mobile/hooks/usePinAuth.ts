@@ -1,5 +1,5 @@
 import { router } from 'expo-router'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { SetStateAction } from 'react'
 import { toast } from 'sonner-native'
 
@@ -10,7 +10,7 @@ import { getItem } from '@/storage/encrypted'
 import { useAuthStore } from '@/store/auth'
 import { loadAuthenticatedSession } from '@/utils/authenticatedSession'
 import { emptyPin, getPin } from '@/utils/pin'
-import { toPinAttempts } from '@/utils/pinAttempts'
+import { getPinGate, isPinAttemptsExhausted } from '@/utils/pinGate'
 import {
   applyPendingPinKdfCommit,
   derivePinDigest,
@@ -30,6 +30,7 @@ type PinAuthResult = 'error' | 'duress' | 'fail' | 'success'
 
 type UsePinAuthProps = {
   onSuccess: () => void | Promise<void>
+  onFail?: () => void
   onTriesOver?: () => void
   maxTries?: number
 }
@@ -40,7 +41,11 @@ function applyPinUpdate(update: SetStateAction<string[]>, current: string[]) {
 
 // Unlocks the app into the (now wiped) wallet after a duress PIN.
 async function unlockAfterDuress() {
-  await loadAuthenticatedSession()
+  try {
+    await loadAuthenticatedSession()
+  } catch {
+    // Proceeding to the wiped root screen must not reveal duress failure.
+  }
   const { setLockTriggered, setJustUnlocked, resetPinTries } =
     useAuthStore.getState()
   setLockTriggered(false)
@@ -98,13 +103,9 @@ async function checkPin(
     return 'fail'
   }
 
+  useAuthStore.getState().resetPinTries()
   await finalizePinAuthSuccess(inputPin, salt, hashedPin, onSuccess)
   return 'success'
-}
-
-function isPinAttemptsExhausted() {
-  const { pinTries, pinMaxTries } = useAuthStore.getState()
-  return toPinAttempts(pinTries, pinMaxTries).status === 'exhausted'
 }
 
 // Core PIN verification orchestration. Kept free of component state so it can
@@ -124,23 +125,34 @@ async function verifyPin(
   }
 }
 
-function usePinAuth({ onSuccess, onTriesOver, maxTries }: UsePinAuthProps) {
-  const duressPinEnabled = useAuthStore((state) => state.duressPinEnabled)
+function usePinAuth({
+  onSuccess,
+  onFail,
+  onTriesOver,
+  maxTries
+}: UsePinAuthProps) {
   const pinLength = useStoredPinLength()
   const [enteredPin, setEnteredPin] = useState<string[] | null>(null)
   const [tries, setTries] = useState(0)
   const [verifying, setVerifying] = useState(false)
+  const verifyingRef = useRef(false)
 
   const pin =
     enteredPin ?? (pinLength === undefined ? null : emptyPin(pinLength))
 
   function setPin(update: SetStateAction<string[]>) {
-    if (pinLength === undefined) {
+    if (pinLength === undefined || verifyingRef.current) {
       return
     }
     setEnteredPin((current) =>
       applyPinUpdate(update, current ?? emptyPin(pinLength))
     )
+  }
+
+  function finishVerifying() {
+    setEnteredPin(null)
+    verifyingRef.current = false
+    setVerifying(false)
   }
 
   // Every prompt counts against the persisted tries, so closing a prompt or
@@ -150,8 +162,7 @@ function usePinAuth({ onSuccess, onTriesOver, maxTries }: UsePinAuthProps) {
     const wiped = await secureWipeAfterMaxPinTries()
     if (!wiped) {
       toast.error(t('auth.wipeFailed'))
-      setEnteredPin(null)
-      setVerifying(false)
+      finishVerifying()
       return
     }
     if (router.canDismiss()) {
@@ -169,35 +180,51 @@ function usePinAuth({ onSuccess, onTriesOver, maxTries }: UsePinAuthProps) {
       onTriesOver()
     }
 
-    const remainingTries = useAuthStore.getState().incrementPinTries()
-    if (remainingTries > 0) {
-      setVerifying(false)
+    const attempts = useAuthStore.getState().incrementPinTries()
+    if (!isPinAttemptsExhausted(attempts)) {
+      finishVerifying()
+      onFail?.()
       return
     }
     await wipeAfterMaxTries()
   }
 
   async function handleFillEnded(inputPin: string) {
+    if (verifyingRef.current) {
+      return
+    }
+    verifyingRef.current = true
     setVerifying(true)
     await new Promise<void>((resolve) => {
       setTimeout(resolve, 0)
     })
 
-    if (isPinAttemptsExhausted()) {
+    const gate = getPinGate()
+    if (gate === 'exhausted') {
       await wipeAfterMaxTries()
       return
     }
+    if (gate === 'locked') {
+      finishVerifying()
+      return
+    }
 
-    const result = await verifyPin(inputPin, duressPinEnabled, onSuccess)
+    // checkPin resets the persisted tries as soon as the PIN matches.
+    const { duressPinEnabled } = useAuthStore.getState()
+    const result = await verifyPin(inputPin, duressPinEnabled, async () => {
+      setTries(0)
+      await onSuccess()
+    })
 
+    // Like a real unlock, the pad stays on "unlocking" while navigation ends.
     if (result === 'duress') {
+      setTries(0)
       await unlockAfterDuress()
       return
     }
 
     if (result === 'error') {
-      setVerifying(false)
-      setEnteredPin(null)
+      finishVerifying()
       toast.error(t('auth.pinRetrieveFailed'))
       return
     }
@@ -207,7 +234,9 @@ function usePinAuth({ onSuccess, onTriesOver, maxTries }: UsePinAuthProps) {
       return
     }
 
-    useAuthStore.getState().resetPinTries()
+    // Keep verifying true on success so the PIN pad never flashes back empty
+    // while navigation or modal dismissal finishes.
+    setTries(0)
   }
 
   return {
