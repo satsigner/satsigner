@@ -1,6 +1,6 @@
 import ElectrumClient from '@/api/electrum'
 import Esplora from '@/api/esplora'
-import { discoverSweepUtxos } from '@/services/wifSweep'
+import { discoverSweepUtxos, scanSweepKey } from '@/services/wifSweep'
 import type { Server } from '@/types/settings/blockchain'
 import { deriveSweepCandidateAddresses } from '@/utils/wifSweep'
 
@@ -121,5 +121,44 @@ describe('discoverSweepUtxos', () => {
         server: server('rpc')
       })
     ).rejects.toThrow('Electrum or Esplora')
+  })
+})
+
+describe('scanSweepKey', () => {
+  it('ties the UTXOs found to the key and its compression', async () => {
+    jest.mocked(Esplora).mockReturnValue({
+      getAddressUtxos: jest.fn().mockResolvedValue([]),
+      getTxHex: jest.fn()
+    })
+
+    await expect(
+      scanSweepKey({
+        compressed: false,
+        network: 'bitcoin',
+        privateKeyHex: PRIVATE_KEY_HEX,
+        server: server('esplora')
+      })
+    ).resolves.toStrictEqual({
+      compressed: false,
+      error: '',
+      privateKeyHex: PRIVATE_KEY_HEX,
+      utxos: []
+    })
+  })
+
+  it('turns a failed lookup into an error for that key', async () => {
+    const scan = await scanSweepKey({
+      compressed: true,
+      network: 'bitcoin',
+      privateKeyHex: PRIVATE_KEY_HEX,
+      server: server('rpc')
+    })
+
+    expect(scan).toMatchObject({
+      compressed: true,
+      privateKeyHex: PRIVATE_KEY_HEX,
+      utxos: []
+    })
+    expect(scan.error).toContain('Electrum or Esplora')
   })
 })

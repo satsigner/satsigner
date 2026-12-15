@@ -1,5 +1,5 @@
 import { Stack, useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ScrollView } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
@@ -21,13 +21,13 @@ import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { discoverSweepUtxos, executeWifSweep } from '@/services/wifSweep'
+import { executeWifSweep, scanSweepKey } from '@/services/wifSweep'
 import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
 import type { Bip38UnlockedWif } from '@/types/bips/38'
 import type {
-  SweepUtxo,
+  SweepKeyScan,
   WifSweepRequest,
   WifSweepResult
 } from '@/types/models/WifSweep'
@@ -40,13 +40,6 @@ import {
   computeSweepEstimate,
   sweepOutputVbytesForScript
 } from '@/utils/wifSweep'
-
-type KeyScan = {
-  privateKeyHex: string
-  compressed: boolean
-  utxos: SweepUtxo[]
-  error: string
-}
 
 export default function SweepPrivateKey() {
   const router = useRouter()
@@ -88,7 +81,8 @@ export default function SweepPrivateKey() {
   )
 
   const [scanning, setScanning] = useState(false)
-  const [keyScan, setKeyScan] = useState<KeyScan>()
+  const [keyScan, setKeyScan] = useState<SweepKeyScan>()
+  const latestScanId = useRef(0)
   const [broadcasting, setBroadcasting] = useState(false)
 
   const encrypted = isBip38(rawKey)
@@ -128,24 +122,22 @@ export default function SweepPrivateKey() {
     !scanning &&
     !broadcasting
 
+  // A BIP38 unlock can start a scan while another runs: only the latest lands.
   async function scanKeyBalance(privateKeyHex: string, compressed: boolean) {
+    latestScanId.current += 1
+    const scanId = latestScanId.current
     setScanning(true)
     setKeyScan(undefined)
-    try {
-      const found = await discoverSweepUtxos({
-        compressed,
-        network,
-        privateKeyHex,
-        server
-      })
-      setKeyScan({ compressed, error: '', privateKeyHex, utxos: found })
-    } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : t('account.sweep.error.scanFailed')
-      setKeyScan({ compressed, error: message, privateKeyHex, utxos: [] })
+    const scan = await scanSweepKey({
+      compressed,
+      network,
+      privateKeyHex,
+      server
+    })
+    if (scanId !== latestScanId.current) {
+      return
     }
+    setKeyScan(scan)
     setScanning(false)
   }
 

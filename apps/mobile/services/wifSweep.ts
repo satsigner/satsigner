@@ -5,6 +5,7 @@ import { t } from '@/locales'
 import { reserveFreshReceiveAddress } from '@/services/accountReceiveAddress'
 import type {
   SweepCandidateAddress,
+  SweepKeyScan,
   SweepUtxo,
   WifSweepRequest,
   WifSweepResult
@@ -136,6 +137,22 @@ export function discoverSweepUtxos({
     return discoverViaElectrum(candidates, server, network)
   }
   return Promise.reject(new Error(t('account.sweep.error.unsupportedServer')))
+}
+
+export async function scanSweepKey(
+  params: DiscoverSweepUtxosParams
+): Promise<SweepKeyScan> {
+  const { compressed, privateKeyHex } = params
+  try {
+    const utxos = await discoverSweepUtxos(params)
+    return { compressed, error: '', privateKeyHex, utxos }
+  } catch (error) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : t('account.sweep.error.scanFailed')
+    return { compressed, error: message, privateKeyHex, utxos: [] }
+  }
 }
 
 export async function executeWifSweep({

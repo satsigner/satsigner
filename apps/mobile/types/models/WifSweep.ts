@@ -25,6 +25,13 @@ export type SweepUtxo = {
   rawTxHex?: string
 }
 
+export type SweepKeyScan = {
+  privateKeyHex: string
+  compressed: boolean
+  utxos: SweepUtxo[]
+  error: string
+}
+
 export type SweepEstimateRejection = 'empty' | 'belowDust'
 
 export type SweepEstimate =
