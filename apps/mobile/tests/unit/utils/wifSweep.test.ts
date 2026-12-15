@@ -105,6 +105,24 @@ describe('computeSweepEstimate', () => {
     }
   )
 
+  it('prices the empty witness of each P2PKH input next to a witness input', () => {
+    const result = computeSweepEstimate({
+      compressed: true,
+      destinationAddress: DESTINATION_MAINNET,
+      feeRateSatPerVb: 1,
+      network: 'bitcoin',
+      utxos: [
+        { scriptType: 'P2PKH', value: 10_000 },
+        { scriptType: 'P2PKH', value: 10_000 },
+        { scriptType: 'P2PKH', value: 10_000 },
+        { scriptType: 'P2PKH', value: 10_000 },
+        { scriptType: 'P2WPKH', value: 10_000 }
+      ]
+    })
+    // 10.5 base + 4 × (148 + 0.25) + 68 for the P2WPKH input + 31 output
+    expect(result).toMatchObject({ ok: true, vbytes: 703 })
+  })
+
   it('returns belowDust when balance cannot cover fee + dust', () => {
     const result = computeSweepEstimate({
       compressed: true,

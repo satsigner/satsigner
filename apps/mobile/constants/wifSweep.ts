@@ -15,6 +15,8 @@ export const SWEEP_INPUT_VBYTES: Record<SweepScriptType, number> = {
 }
 // The scriptSig of an uncompressed key carries its 65-byte public key.
 export const SWEEP_UNCOMPRESSED_P2PKH_INPUT_VBYTES = 180
+// Once any input has a witness, every legacy input serializes an empty one.
+export const SWEEP_EMPTY_WITNESS_VBYTES = 0.25
 // Value[8] and script length[1], followed by the output script itself.
 export const SWEEP_OUTPUT_OVERHEAD_VBYTES = 9
 // Used when the destination cannot be parsed: the size of a P2TR output.

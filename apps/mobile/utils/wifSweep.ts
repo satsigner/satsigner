@@ -8,6 +8,7 @@ import {
 } from '@/constants/btc'
 import {
   SWEEP_DEFAULT_OUTPUT_VBYTES,
+  SWEEP_EMPTY_WITNESS_VBYTES,
   SWEEP_INPUT_VBYTES,
   SWEEP_OUTPUT_OVERHEAD_VBYTES,
   SWEEP_TX_BASE_VBYTES,
@@ -153,8 +154,17 @@ export function estimateSweepVbytes(
     (sum, utxo) => sum + estimateInputVbytes(utxo.scriptType, compressed),
     0
   )
+  const legacyInputCount = utxos.filter(
+    (utxo) => utxo.scriptType === 'P2PKH'
+  ).length
+  const emptyWitnessesVbytes =
+    legacyInputCount < utxos.length
+      ? legacyInputCount * SWEEP_EMPTY_WITNESS_VBYTES
+      : 0
   const outputVbytes = estimateOutputVbytes(destinationAddress, network)
-  return Math.ceil(SWEEP_TX_BASE_VBYTES + inputsVbytes + outputVbytes)
+  return Math.ceil(
+    SWEEP_TX_BASE_VBYTES + inputsVbytes + emptyWitnessesVbytes + outputVbytes
+  )
 }
 
 export function computeSweepEstimate({
