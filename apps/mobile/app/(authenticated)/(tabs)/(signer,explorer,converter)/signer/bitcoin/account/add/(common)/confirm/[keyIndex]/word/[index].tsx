@@ -166,7 +166,7 @@ export default function Confirm() {
       router.dismiss(Number(index) + 1)
     } else if (policyType === 'singlesig') {
       useAccountBuilderStore.getState().clearKeyState()
-      router.replace('/')
+      router.dismissAll()
     }
   }
 

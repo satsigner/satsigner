@@ -26,6 +26,9 @@ function applyAddrLabelToAccount(
     }
     const ref = `${utxo.txid}:${utxo.vout}`
     const existing = labels[ref]
+    if (!existing && !label) {
+      return utxo
+    }
     if (!existing) {
       labels[ref] = { label, ref, type: 'output' }
       return { ...utxo, label }
@@ -42,6 +45,9 @@ function applyAddrLabelToAccount(
       return tx
     }
     const existing = labels[tx.id]
+    if (!existing && !label) {
+      return tx
+    }
     if (!existing) {
       labels[tx.id] = { label, ref: tx.id, type: 'tx' }
       return { ...tx, label }

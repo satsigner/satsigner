@@ -19,6 +19,7 @@ import { useBlockchainStore } from '@/store/blockchain'
 import { Colors, Sizes } from '@/styles'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import { isToday } from '@/utils/date'
+import { parseGroupedBlockHeightInput } from '@/utils/explorerBlockHeight'
 import { formatDate } from '@/utils/format'
 import {
   estimateBirthHeight,
@@ -54,13 +55,15 @@ export default function AccountBirthdayPage() {
   const [blockError, setBlockError] = useState(false)
   const [saving, setSaving] = useState(false)
 
+  const maxBlockHeight = tip > 0 ? tip : Number.MAX_SAFE_INTEGER
+
   const estimatedBlockDate = useMemo(() => {
-    const height = Number.parseInt(blockInput.trim(), 10)
-    if (!Number.isFinite(height) || height < 0 || tip <= 0) {
+    const height = parseGroupedBlockHeightInput(blockInput, maxBlockHeight)
+    if (height === null || tip <= 0) {
       return null
     }
     return estimateDateFromHeight(height, tip)
-  }, [blockInput, tip])
+  }, [blockInput, maxBlockHeight, tip])
 
   if (!account || !id) {
     return <Redirect href="/" />
@@ -77,8 +80,8 @@ export default function AccountBirthdayPage() {
   }
 
   async function handleSaveBlock() {
-    const height = Number.parseInt(blockInput.trim(), 10)
-    if (!Number.isFinite(height) || height < 0 || (tip > 0 && height > tip)) {
+    const height = parseGroupedBlockHeightInput(blockInput, maxBlockHeight)
+    if (height === null) {
       setBlockError(true)
       return
     }
