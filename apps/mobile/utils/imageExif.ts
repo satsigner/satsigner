@@ -1,3 +1,5 @@
+import { Buffer } from 'buffer'
+
 import { isSafeHttpUrl } from '@/utils/url'
 
 export type ImageExifData = {
@@ -24,6 +26,12 @@ export type ImageExifData = {
 }
 
 const EXIF_FETCH_RANGE_BYTES = 131_072
+const BASE64_CHARS_PER_GROUP = 4
+const BYTES_PER_BASE64_GROUP = 3
+const EXIF_DATA_URI_PAYLOAD_CHARS =
+  Math.ceil(EXIF_FETCH_RANGE_BYTES / BYTES_PER_BASE64_GROUP) *
+  BASE64_CHARS_PER_GROUP
+const DATA_IMAGE_BASE64_PREFIX_RE = /^data:image\/[\w.+-]+;base64,/i
 
 const TIFF_BYTE = 1
 const TIFF_ASCII = 2
@@ -269,17 +277,40 @@ function num(v: unknown): number | undefined {
   return v
 }
 
-export async function parseImageExif(
-  uri: string
-): Promise<ImageExifData | null> {
+function decodeDataImageHead(uri: string): ArrayBuffer | null {
+  const prefix = DATA_IMAGE_BASE64_PREFIX_RE.exec(uri)?.[0]
+  if (!prefix) {
+    return null
+  }
+  const payload = uri.slice(
+    prefix.length,
+    prefix.length + EXIF_DATA_URI_PAYLOAD_CHARS
+  )
+  return new Uint8Array(Buffer.from(payload, 'base64')).buffer
+}
+
+async function readImageHead(uri: string): Promise<ArrayBuffer | null> {
+  const dataImageHead = decodeDataImageHead(uri)
+  if (dataImageHead) {
+    return dataImageHead
+  }
   if (!isSafeHttpUrl(uri)) {
     return null
   }
+  const res = await fetch(uri, {
+    headers: { Range: `bytes=0-${EXIF_FETCH_RANGE_BYTES - 1}` }
+  })
+  return res.arrayBuffer()
+}
+
+export async function parseImageExif(
+  uri: string
+): Promise<ImageExifData | null> {
   try {
-    const res = await fetch(uri, {
-      headers: { Range: `bytes=0-${EXIF_FETCH_RANGE_BYTES - 1}` }
-    })
-    const buffer = await res.arrayBuffer()
+    const buffer = await readImageHead(uri)
+    if (!buffer) {
+      return null
+    }
     const view = new DataView(buffer)
 
     // Verify JPEG SOI marker
