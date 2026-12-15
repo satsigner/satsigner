@@ -117,7 +117,6 @@ export function useNFCEmitter() {
       clearTimeout(retryTimer)
       appSub.remove()
       hceCancelRef.current?.()
-      stopHceEmulation()
       NfcManager.cancelTechnologyRequest()
     }
   }, [checkNFCAvailability])
@@ -328,7 +327,6 @@ export function useNFCEmitter() {
     }
     if (isEmitting) {
       setIsEmitting(false)
-      await stopHceEmulation()
       await NfcManager.cancelTechnologyRequest()
     }
   }

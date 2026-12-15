@@ -239,6 +239,35 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     expect(mockStopHceEmulation).toHaveBeenCalledWith()
   })
 
+  it('keeps another emitter session running when an idle emitter unmounts', async () => {
+    const sender = await renderHooks()
+    await renderHooks()
+    const idleRenderer = mountedRenderers.pop()
+
+    const pendingSend = sender.emitter
+      ?.emitNFCTag('bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh')
+      .catch(() => null)
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(mockStartHceEmulation).toHaveBeenCalledTimes(1)
+
+    act(() => {
+      idleRenderer?.unmount()
+    })
+
+    expect(mockStopHceEmulation).not.toHaveBeenCalled()
+    expect(sender.emitter?.isEmitting).toBe(true)
+
+    act(() => {
+      for (const renderer of mountedRenderers.splice(0)) {
+        renderer.unmount()
+      }
+    })
+    await pendingSend
+    expect(mockStopHceEmulation).toHaveBeenCalledTimes(1)
+  })
+
   it('reads a multi-chunk Satsigner IsoDep payload and verifies SHA-256', async () => {
     const refs = await renderHooks()
     const largeText = 'bitcoin:bc1qtest?label='.repeat(80)
