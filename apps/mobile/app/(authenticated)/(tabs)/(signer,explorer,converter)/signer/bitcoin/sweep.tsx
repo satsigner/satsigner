@@ -16,6 +16,7 @@ import {
   MIN_SWEEP_FEE_RATE,
   SWEEP_FALLBACK_FEE_RATE
 } from '@/constants/wifSweep'
+import { useSelectModalDraft } from '@/hooks/useSelectModalDraft'
 import SSFormLayout from '@/layouts/SSFormLayout'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
@@ -69,8 +70,7 @@ export default function SweepPrivateKey() {
   const [rawKey, setRawKey] = useState(() => draftRawKey ?? '')
   const [cameraVisible, setCameraVisible] = useState(false)
 
-  const [destinationId, setDestinationId] = useState(defaultDestinationId)
-  const [destinationModalVisible, setDestinationModalVisible] = useState(false)
+  const destinationPicker = useSelectModalDraft(defaultDestinationId)
   const [feeRateInput, setFeeRateInput] = useState(() =>
     String(
       Math.max(
@@ -97,8 +97,11 @@ export default function SweepPrivateKey() {
   const scanned = currentScan !== undefined && !scanError
   const utxos = currentScan?.utxos ?? []
   const destinationAccount = eligibleDestinations.find(
-    (acc) => acc.id === destinationId
+    (acc) => acc.id === destinationPicker.value
   )
+  const draftDestinationName =
+    eligibleDestinations.find((acc) => acc.id === destinationPicker.draft)
+      ?.name ?? ''
   const parsedFeeRate = Number(feeRateInput)
   const validFeeRate =
     Number.isFinite(parsedFeeRate) && parsedFeeRate >= MIN_SWEEP_FEE_RATE
@@ -308,7 +311,7 @@ export default function SweepPrivateKey() {
                         t('account.sweep.destinationPlaceholder')
                       }
                       withSelect
-                      onPress={() => setDestinationModalVisible(true)}
+                      onPress={destinationPicker.open}
                     />
                   ) : (
                     <SSText color="muted">
@@ -401,18 +404,18 @@ export default function SweepPrivateKey() {
       />
 
       <SSSelectModal
-        visible={destinationModalVisible}
+        visible={destinationPicker.visible}
         title={t('account.sweep.destination')}
-        selectedText={destinationAccount?.name ?? ''}
-        onSelect={() => setDestinationModalVisible(false)}
-        onCancel={() => setDestinationModalVisible(false)}
+        selectedText={draftDestinationName}
+        onSelect={destinationPicker.select}
+        onCancel={destinationPicker.cancel}
       >
         {eligibleDestinations.map((acc) => (
           <SSRadioButton
             key={acc.id}
             label={acc.name}
-            selected={acc.id === destinationId}
-            onPress={() => setDestinationId(acc.id)}
+            selected={acc.id === destinationPicker.draft}
+            onPress={() => destinationPicker.setDraft(acc.id)}
           />
         ))}
       </SSSelectModal>
