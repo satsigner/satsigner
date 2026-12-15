@@ -19,6 +19,7 @@ import {
   computeThroughputBytesPerSec,
   decodeTransferEnvelope,
   encodeTransferEnvelope,
+  exceedsNfcPayloadLimit,
   formatApduStatusWord,
   formatByteSize,
   getTransferProgressPercent,
@@ -145,6 +146,24 @@ describe('nfcProtocol envelope encode/decode', () => {
     const envelope = buildCompressedEnvelope(NFC_MAX_PAYLOAD_BYTES + 1, body)
 
     expect(() => decodeTransferEnvelope(envelope)).toThrow(NfcProtocolError)
+  })
+
+  it('encodes a payload at the limit even without compression', () => {
+    const atLimit = new Uint8Array(NFC_MAX_PAYLOAD_BYTES)
+
+    expect(() =>
+      encodeTransferEnvelope(atLimit, 'binary', { compress: false })
+    ).not.toThrow()
+  })
+
+  it('measures the payload limit in UTF-8 bytes', () => {
+    const twoByteChar = 'é'
+    const charsAtLimit = NFC_MAX_PAYLOAD_BYTES / 2
+
+    expect(exceedsNfcPayloadLimit(twoByteChar.repeat(charsAtLimit))).toBe(false)
+    expect(exceedsNfcPayloadLimit(twoByteChar.repeat(charsAtLimit + 1))).toBe(
+      true
+    )
   })
 
   it('refuses to encode a payload above the payload limit', () => {

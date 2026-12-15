@@ -10,7 +10,11 @@ import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
-import { NFC_NDEF_T4T_AID_HEX, NFC_SATSIGNER_AID_HEX } from '@/constants/nfc'
+import {
+  NFC_MAX_PAYLOAD_BYTES,
+  NFC_NDEF_T4T_AID_HEX,
+  NFC_SATSIGNER_AID_HEX
+} from '@/constants/nfc'
 import { useNFCEmitter } from '@/hooks/useNFCEmitter'
 import { useNfcPulseStyle } from '@/hooks/useNfcPulseStyle'
 import { useNFCReader } from '@/hooks/useNFCReader'
@@ -23,7 +27,6 @@ import { Colors } from '@/styles'
 import type {
   NfcChunkMode,
   NfcDeviceCapabilities,
-  NfcPayloadKind,
   NfcTestPresetId,
   NfcTransferStats
 } from '@/types/models/Nfc'
@@ -31,10 +34,10 @@ import { NfcCancelledError } from '@/utils/nfcError'
 import { getNfcDeviceCapabilities, openDeviceNfcSettings } from '@/utils/nfcHce'
 import {
   encodeTransferEnvelope,
+  exceedsNfcPayloadLimit,
   formatByteSize,
   getTransferProgressPercent
 } from '@/utils/nfcProtocol'
-import type { EncodedNfcEnvelope } from '@/utils/nfcProtocol'
 import {
   buildNfcTestPreset,
   matchPresetBySha256,
@@ -93,21 +96,6 @@ function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-function encodePreviewEnvelope(
-  text: string,
-  kind: NfcPayloadKind,
-  compress: boolean
-): EncodedNfcEnvelope | null {
-  if (text.length === 0) {
-    return null
-  }
-  try {
-    return encodeTransferEnvelope(text, kind, { compress })
-  } catch {
-    return null
-  }
-}
-
 export default function DeveloperNfc() {
   const router = useRouter()
   const emitter = useNFCEmitter()
@@ -149,11 +137,13 @@ export default function DeveloperNfc() {
     : activePreset.payload
   const activePayloadKind = useCustomPayload ? 'text' : activePreset.kind
 
-  const previewEnvelope = encodePreviewEnvelope(
-    activePayloadText,
-    activePayloadKind,
-    compress
-  )
+  const payloadTooLarge = exceedsNfcPayloadLimit(activePayloadText)
+  const previewEnvelope =
+    activePayloadText.length > 0 && !payloadTooLarge
+      ? encodeTransferEnvelope(activePayloadText, activePayloadKind, {
+          compress
+        })
+      : null
 
   const activeProgress = role === 'send' ? emitter.progress : reader.progress
   const isBusy = emitter.isEmitting || reader.isReading
@@ -427,6 +417,13 @@ export default function DeveloperNfc() {
                     </SSText>
                   </SSVStack>
                 ) : null}
+                {payloadTooLarge ? (
+                  <SSText size="xs" color="muted">
+                    {t('settings.developer.nfc.payloadTooLarge', {
+                      limit: formatByteSize(NFC_MAX_PAYLOAD_BYTES)
+                    })}
+                  </SSText>
+                ) : null}
 
                 <SSButton
                   label={
@@ -435,6 +432,7 @@ export default function DeveloperNfc() {
                       : t('settings.developer.nfc.startSending')
                   }
                   variant={emitter.isEmitting ? 'danger' : 'default'}
+                  disabled={payloadTooLarge && !emitter.isEmitting}
                   onPress={handleStartSend}
                 />
               </SSVStack>

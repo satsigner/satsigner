@@ -136,6 +136,10 @@ function inflateToDeclaredLength(
   return output.subarray(0, stream.offset)
 }
 
+export function exceedsNfcPayloadLimit(text: string): boolean {
+  return Buffer.byteLength(text, 'utf8') > NFC_MAX_PAYLOAD_BYTES
+}
+
 export function bytesToUtf8(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString('utf8')
 }

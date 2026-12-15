@@ -4205,6 +4205,7 @@
     "developer.nfc.openNfcSettings": "Open NFC Settings",
     "developer.nfc.openTestSuite": "Open NFC Test & Diagnostics",
     "developer.nfc.payloadSection": "Test Payload Preset",
+    "developer.nfc.payloadTooLarge": "Payload is larger than the %{limit} NFC limit. Shorten it to send.",
     "developer.nfc.preferIsoDep": "Prefer Satsigner IsoDep protocol (uncheck to test raw NDEF)",
     "developer.nfc.receiveSuccess": "NFC payload received",
     "developer.nfc.receiverOptions": "Receiver Options",
