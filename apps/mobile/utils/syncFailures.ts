@@ -3,6 +3,7 @@ import { SYNC_FAILURE_TOAST_LIMIT } from '@/constants/sync'
 import { MS_PER_MINUTE } from '@/constants/time'
 import { t } from '@/locales'
 import { SyncTimeoutError } from '@/services/syncQueue'
+import { isRecord } from '@/utils/object'
 
 export type SyncFailure = {
   accountName: string
@@ -19,6 +20,20 @@ export type SyncFailureNotice =
   | { accountName: string; kind: 'account'; reason: string; server?: string }
   | { count: number; kind: 'accounts'; reason: string; server?: string }
 
+// Electrum rejects with plain JSON-RPC error objects, not Error instances.
+function errorReason(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message
+  }
+  if (typeof error === 'string') {
+    return error
+  }
+  if (isRecord(error) && typeof error.message === 'string') {
+    return error.message
+  }
+  return t('account.sync.unknownError')
+}
+
 function failureCause(error: unknown): FailureCause {
   if (error instanceof ElectrumUnreachableError) {
     return {
@@ -34,7 +49,7 @@ function failureCause(error: unknown): FailureCause {
       reason: t('account.sync.stalled', { minutes })
     }
   }
-  const reason = error instanceof Error ? error.message : String(error)
+  const reason = errorReason(error)
   return { key: `error:${reason}`, reason }
 }
 

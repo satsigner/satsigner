@@ -101,6 +101,7 @@ type AccountBuilderAction = {
   clearKeyState: () => void
   clearAccount: () => void
   clearAllKeys: () => void
+  clearKeys: () => void
   dropSeedFromKey: (index: Key['index']) => {
     success: boolean
     message: string
@@ -189,6 +190,9 @@ const useAccountBuilderStore = create<
         privateKeyCompressed: undefined,
         scriptVersion
       })
+    },
+    clearKeys: () => {
+      set({ keys: [] })
     },
     dropSeedFromKey: (index) => {
       // TODO: store should not be the one responsible for validation & error
