@@ -223,6 +223,8 @@ function getIsoDepReaderModeFlags(): number | undefined {
   return (
     NfcAdapter.FLAG_READER_NFC_A |
     NfcAdapter.FLAG_READER_NFC_B |
+    NfcAdapter.FLAG_READER_NFC_F |
+    NfcAdapter.FLAG_READER_NFC_V |
     NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS
   )
 }

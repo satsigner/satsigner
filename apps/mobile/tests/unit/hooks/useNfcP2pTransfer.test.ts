@@ -82,6 +82,8 @@ jest.mock<typeof import('react-native-nfc-manager')>(
       NfcAdapter: {
         FLAG_READER_NFC_A: 0x1,
         FLAG_READER_NFC_B: 0x2,
+        FLAG_READER_NFC_F: 0x4,
+        FLAG_READER_NFC_V: 0x8,
         FLAG_READER_NO_PLATFORM_SOUNDS: 0x1_00
       },
       NfcError: { UserCancel: UserCancelError },
@@ -262,5 +264,20 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     const result = await act(async () => refs.reader?.readNFCTag())
     expect(result?.text).toBe('bitcoin:bc1quri')
     expect(result?.stats?.protocol).toBe('ndef-tag')
+  })
+
+  it('keeps polling NFC-F and NFC-V tags in reader mode', async () => {
+    const refs = await renderHooks()
+    mockRequestTechnology.mockResolvedValue('Ndef')
+    mockGetTag.mockResolvedValue({
+      ndefMessage: [{ payload: [0x00, 0x62], tnf: 0x01, type: 'U' }]
+    })
+
+    await act(async () => refs.reader?.readNFCTag())
+
+    expect(mockRequestTechnology).toHaveBeenCalledWith(['IsoDep', 'Ndef'], {
+      isReaderModeEnabled: true,
+      readerModeFlags: 0x1 | 0x2 | 0x4 | 0x8 | 0x1_00
+    })
   })
 })
