@@ -84,7 +84,6 @@ export function useNFCEmitter() {
   const [isSupported, setIsSupported] = useState(false)
   const [isEnabled, setIsEnabled] = useState(false)
   const [isEmitting, setIsEmitting] = useState(false)
-  const [isHceSupported, setIsHceSupported] = useState(false)
   const [progress, setProgress] = useState<NfcTransferProgress | null>(null)
 
   const hceCancelRef = useRef<(() => void) | null>(null)
@@ -96,7 +95,6 @@ export function useNFCEmitter() {
     const status = await getNfcAdapterStatus()
     setIsSupported(status.isSupported)
     setIsEnabled(status.isEnabled)
-    setIsHceSupported(canUseAndroidHce())
   }, [])
 
   useEffect(() => {
@@ -338,7 +336,6 @@ export function useNFCEmitter() {
     isEmitting,
     isEnabled,
     isHardwareSupported,
-    isHceSupported,
     progress
   }
 }
