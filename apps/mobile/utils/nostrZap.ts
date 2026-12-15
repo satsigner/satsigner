@@ -39,12 +39,11 @@ import type {
   ZapSortField
 } from '@/types/models/Nostr'
 import { formatNpub } from '@/utils/format'
-import { fetchLNURLPayDetails } from '@/utils/lnurl'
+import { assertHttpsUrl, fetchLNURLPayDetails } from '@/utils/lnurl'
 import { getSecretFromNsec } from '@/utils/nostr'
 import { getNostrErrorCode } from '@/utils/nostrErrorMessage'
 import { getNostrTagValue } from '@/utils/nostrEvent'
 import { isRecord } from '@/utils/object'
-import { isSafeHttpUrl } from '@/utils/url'
 
 type ZapFetchResult = NostrFetchResult<ZapReceiptInfo[]>
 
@@ -336,15 +335,10 @@ export async function requestZapInvoice(
   comment?: string,
   lnurlDetails?: LNURLPayResponse
 ): Promise<string> {
-  if (!isSafeHttpUrl(callback)) {
-    throw new Error('Invalid LNURL callback URL')
-  }
+  assertHttpsUrl(callback)
   const amountMsats = amountSats * MILLISATS_PER_SAT
 
   const url = new URL(callback)
-  if (url.protocol !== 'https:') {
-    throw new Error('LNURL callback URL must use https')
-  }
   url.searchParams.set('amount', amountMsats.toString())
   url.searchParams.set('nostr', zapRequestJson)
   if (comment && lnurlDetails?.commentAllowed) {
