@@ -40,6 +40,12 @@ import { formatNumber } from '@/utils/format'
 import { decodeWif, wifInputError } from '@/utils/wif'
 import { computeSweepEstimate } from '@/utils/wifSweep'
 
+type KeyScan = {
+  privateKeyHex: string
+  utxos: SweepUtxo[]
+  error: string
+}
+
 export default function SweepPrivateKey() {
   const router = useRouter()
   const accounts = useAccountsStore((state) => state.accounts)
@@ -80,13 +86,18 @@ export default function SweepPrivateKey() {
   )
 
   const [scanning, setScanning] = useState(false)
-  const [scanned, setScanned] = useState(false)
-  const [scanError, setScanError] = useState('')
-  const [utxos, setUtxos] = useState<SweepUtxo[]>([])
+  const [keyScan, setKeyScan] = useState<KeyScan>()
   const [broadcasting, setBroadcasting] = useState(false)
 
   const encrypted = isBip38(rawKey)
   const decoded = decodeWif(rawKey, network)
+  const currentScan =
+    decoded.ok && keyScan?.privateKeyHex === decoded.privateKeyHex
+      ? keyScan
+      : undefined
+  const scanError = currentScan?.error ?? ''
+  const scanned = currentScan !== undefined && !scanError
+  const utxos = currentScan?.utxos ?? []
   const destinationAccount = eligibleDestinations.find(
     (acc) => acc.id === destinationId
   )
@@ -117,17 +128,9 @@ export default function SweepPrivateKey() {
     !scanning &&
     !broadcasting
 
-  function handleKeyChange(text: string) {
-    setRawKey(text)
-    setScanned(false)
-    setScanError('')
-    setUtxos([])
-  }
-
   async function scanKeyBalance(privateKeyHex: string, compressed: boolean) {
     setScanning(true)
-    setScanError('')
-    setScanned(false)
+    setKeyScan(undefined)
     try {
       const found = await discoverSweepUtxos({
         compressed,
@@ -135,15 +138,13 @@ export default function SweepPrivateKey() {
         privateKeyHex,
         server
       })
-      setUtxos(found)
-      setScanned(true)
+      setKeyScan({ error: '', privateKeyHex, utxos: found })
     } catch (error) {
       const message =
         error instanceof Error
           ? error.message
           : t('account.sweep.error.scanFailed')
-      setScanError(message)
-      setUtxos([])
+      setKeyScan({ error: message, privateKeyHex, utxos: [] })
     }
     setScanning(false)
   }
@@ -160,7 +161,7 @@ export default function SweepPrivateKey() {
   function handleQrScanned(content: DetectedContent) {
     setCameraVisible(false)
     if (content.type === 'bitcoin_wif' || content.type === 'bitcoin_bip38') {
-      handleKeyChange(content.cleaned)
+      setRawKey(content.cleaned)
       return
     }
     toast.error(t('account.import.wif.invalid'))
@@ -247,7 +248,7 @@ export default function SweepPrivateKey() {
               <SSFormLayout.Label label={t('account.sweep.inputLabel')} />
               <SSTextInput
                 value={rawKey}
-                onChangeText={handleKeyChange}
+                onChangeText={setRawKey}
                 autoCapitalize="none"
                 autoCorrect={false}
                 secureTextEntry
