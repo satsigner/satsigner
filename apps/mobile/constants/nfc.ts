@@ -35,6 +35,8 @@ export const NFC_EXTENDED_4K_CHUNK_BYTES = 4096
 export const NFC_APDU_OVERHEAD_BYTES = 16
 export const NFC_MAX_NDEF_T4T_BYTES = 32_765
 export const NFC_MAX_ENVELOPE_BYTES = 2 * 1024 * 1024 // 2 MiB hard safety cap
+// Caps the decoded size too, so a small deflate body cannot expand without bound.
+export const NFC_MAX_PAYLOAD_BYTES = 2 * 1024 * 1024
 export const NFC_ISODEP_TIMEOUT_MS = 5000
 export const NFC_MIN_COMPRESS_BYTES = 128
 
