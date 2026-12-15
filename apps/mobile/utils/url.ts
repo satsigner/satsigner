@@ -5,6 +5,7 @@ const PORT_DIGITS_REGEX = /^[0-9]+$/
 const MIN_PORT = 1
 const MAX_PORT = 65_535
 const HTTP_PROTOCOLS = new Set(['http:', 'https:'])
+const WSS_PROTOCOLS = new Set(['wss:'])
 
 function hasUrlProtocol(url: string, protocols: ReadonlySet<string>): boolean {
   try {
@@ -16,6 +17,10 @@ function hasUrlProtocol(url: string, protocols: ReadonlySet<string>): boolean {
 
 export function isSafeHttpUrl(url: string): boolean {
   return hasUrlProtocol(url, HTTP_PROTOCOLS)
+}
+
+export function isWssUrl(url: string): boolean {
+  return hasUrlProtocol(url, WSS_PROTOCOLS)
 }
 
 export async function openUrl(url: string) {

@@ -5,20 +5,13 @@ import type {
   NostrPollResponse,
   NostrPollType
 } from '@/types/models/Nostr'
+import { isWssUrl } from '@/utils/url'
 
 export type { NostrPollInfo, NostrPollResponse, NostrPollType }
 
 function getTagString(tag: string[], index: number): string | undefined {
   const value = tag[index]
   return typeof value === 'string' ? value : undefined
-}
-
-function isSafeWssUrl(value: string): boolean {
-  try {
-    return new URL(value.trim()).protocol === 'wss:'
-  } catch {
-    return false
-  }
 }
 
 export function extractPollInfo(tags: string[][]): NostrPollInfo | null {
@@ -45,9 +38,7 @@ export function extractPollInfo(tags: string[][]): NostrPollInfo | null {
   const relays = tags
     .filter((tag) => tag[0] === 'relay')
     .map((tag) => getTagString(tag, 1)?.trim())
-    .filter(
-      (relay): relay is string => relay !== undefined && isSafeWssUrl(relay)
-    )
+    .filter((relay): relay is string => relay !== undefined && isWssUrl(relay))
 
   return {
     endsAt: endsAt !== undefined && !Number.isNaN(endsAt) ? endsAt : undefined,

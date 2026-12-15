@@ -1,12 +1,49 @@
 import {
   canAutoApproveRequest,
   getEventPreview,
-  parseNip46Request
+  parseNip46Request,
+  parseNostrConnectUri
 } from '@/utils/nip46'
+
+const CLIENT_PUBKEY = 'c'.repeat(64)
 
 function signEventParams(template: object): string[] {
   return [JSON.stringify(template)]
 }
+
+function nostrConnectUri(relays: string[]): string {
+  const query = relays
+    .map((relay) => `relay=${encodeURIComponent(relay)}`)
+    .join('&')
+  return `nostrconnect://${CLIENT_PUBKEY}?${query}&secret=s3cret`
+}
+
+describe('parseNostrConnectUri', () => {
+  it('keeps only wss relays', () => {
+    const jsUrl = ['javascript', 'alert(1)'].join(':')
+    const parsed = parseNostrConnectUri(
+      nostrConnectUri([
+        ' wss://relay.example.com ',
+        'ws://insecure.example.com',
+        jsUrl
+      ])
+    )
+
+    expect(parsed).toStrictEqual({
+      clientPubkey: CLIENT_PUBKEY,
+      name: undefined,
+      perms: undefined,
+      relays: ['wss://relay.example.com'],
+      secret: 's3cret'
+    })
+  })
+
+  it('returns null when no wss relay is left', () => {
+    expect(
+      parseNostrConnectUri(nostrConnectUri(['ws://insecure.example.com']))
+    ).toBeNull()
+  })
+})
 
 describe('canAutoApproveRequest', () => {
   it('never auto-approves decryption methods (decryption oracle)', () => {

@@ -16,6 +16,7 @@ import type {
 import { isLentFromChat, isOpenBunkerOffer } from '@/utils/nip46Bunker'
 import { isNostrTags } from '@/utils/nostrEvent'
 import { isRecord } from '@/utils/object'
+import { isWssUrl } from '@/utils/url'
 
 const HEX_PUBKEY_REGEX = /^[0-9a-f]{64}$/
 
@@ -37,14 +38,6 @@ export function toRestoredNip46Session(session: Nip46Session): Nip46Session {
     session.connectionStatus === 'connected' ||
     session.connectionStatus === 'connecting'
   return isLive ? { ...session, connectionStatus: 'disconnected' } : session
-}
-
-function isSafeWssRelay(url: string): boolean {
-  try {
-    return new URL(url.trim()).protocol === 'wss:'
-  } catch {
-    return false
-  }
 }
 
 export function parseNostrConnectUri(uri: string): Nip46ParsedUri | null {
@@ -74,7 +67,7 @@ export function parseNostrConnectUri(uri: string): Nip46ParsedUri | null {
     const relays = params
       .getAll('relay')
       .map((relay) => relay.trim())
-      .filter(isSafeWssRelay)
+      .filter(isWssUrl)
     if (relays.length === 0) {
       return null
     }
