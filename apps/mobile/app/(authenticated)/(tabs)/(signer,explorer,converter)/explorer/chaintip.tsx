@@ -94,10 +94,8 @@ export default function ChainTip() {
   const { data: chainData, isError, isLoading } = useChainTipData()
   const { data: externalData, isLoading: isLoadingExternal } =
     useMempoolExtendedData(showExternal)
-  const { data: mempoolStatistics } = useChainTipMempoolStats(
-    '2h',
-    showExternal
-  )
+  const { data: mempoolStatistics, isError: mempoolStatisticsFailed } =
+    useChainTipMempoolStats('2h', showExternal)
   const { data: priceHistoryResult, isLoading: isLoadingPrice } =
     useChainTipPriceHistory(fiatCurrency, showExternal)
   const priceChartFont = useFont(chartFont, 10)
@@ -298,6 +296,7 @@ export default function ChainTip() {
               <SSVStack gap="sm" style={{ marginTop: 8 }}>
                 <SSFeeRateChart
                   mempoolStatistics={mempoolStatistics}
+                  loadFailed={mempoolStatisticsFailed}
                   timeRange="2hours"
                 />
               </SSVStack>

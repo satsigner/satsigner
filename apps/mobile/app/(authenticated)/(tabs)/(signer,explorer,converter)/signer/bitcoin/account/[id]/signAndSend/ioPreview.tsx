@@ -773,19 +773,20 @@ export default function IOPreview() {
 
   const [selectedPeriod] = useState<SSFeeRateChartProps['timeRange']>('2hours')
 
-  const { data: mempoolStatistics } = useQuery<MempoolStatistics[]>({
-    enabled: isFocused,
-    queryFn: () =>
-      mempoolOracle.getMempoolStatistics(
-        selectedPeriod === '2hours'
-          ? '2h'
-          : selectedPeriod === 'day'
-            ? '24h'
-            : '1w'
-      ),
-    queryKey: ['statistics', selectedPeriod],
-    staleTime: time.minutes(5)
-  })
+  const { data: mempoolStatistics, isError: mempoolStatisticsFailed } =
+    useQuery<MempoolStatistics[]>({
+      enabled: isFocused,
+      queryFn: () =>
+        mempoolOracle.getMempoolStatistics(
+          selectedPeriod === '2hours'
+            ? '2h'
+            : selectedPeriod === 'day'
+              ? '24h'
+              : '1w'
+        ),
+      queryKey: ['statistics', selectedPeriod],
+      staleTime: time.minutes(5)
+    })
 
   const remainingBalance = getTransactionRemainingBalance(
     utxosSelectedValue,
@@ -1116,12 +1117,14 @@ export default function IOPreview() {
     setInputToRemove(null)
   }
 
+  const rebuildsOnRemove = selectedAutoSelectUtxos === 'privacy'
+
   function handleConfirmRemoveInput() {
     if (!inputToRemove) {
       return
     }
 
-    if (selectedAutoSelectUtxos === 'privacy') {
+    if (rebuildsOnRemove) {
       const outpoint = getUtxoOutpoint(inputToRemove)
       const nextExcluded = new Set([...excludedUtxoOutpoints, outpoint])
 
@@ -1357,6 +1360,7 @@ export default function IOPreview() {
               inputs={inputs}
               outputs={singleTxOutputs}
               feeRate={localFeeRate}
+              minerFeeSats={fundingMinerFee}
               elevatedFeeRateHighlight={elevatedFeeRateHighlight}
               ownAddresses={ownAddressesSet}
               txLabelsById={txLabelsById}
@@ -1893,14 +1897,20 @@ export default function IOPreview() {
                 </SSVStack>
               ) : null}
               <SSText color="muted" center>
-                {t('transaction.build.remove.input.message')}
+                {rebuildsOnRemove
+                  ? t('transaction.build.remove.input.message')
+                  : t('transaction.build.remove.input.messageRemoveOnly')}
               </SSText>
             </SSVStack>
           </View>
           <SSVStack gap="md">
             <SSButton
               variant="danger"
-              label={t('transaction.build.remove.input.confirm')}
+              label={
+                rebuildsOnRemove
+                  ? t('transaction.build.remove.input.confirm')
+                  : t('transaction.build.remove.input.confirmRemoveOnly')
+              }
               onPress={handleConfirmRemoveInput}
             />
             <SSButton
@@ -2074,6 +2084,7 @@ export default function IOPreview() {
         >
           <SSFeeRateChart
             mempoolStatistics={mempoolStatistics}
+            loadFailed={mempoolStatisticsFailed}
             timeRange="2hours"
           />
           <SSFeeInput

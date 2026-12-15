@@ -25,7 +25,7 @@ import {
   estimatedDifficultyAdjustmentDate,
   estimatedHashRateEHs
 } from '@/utils/bitcoin/consensus'
-import { formatDate } from '@/utils/format'
+import { formatDate, formatDifficulty } from '@/utils/format'
 import { time } from '@/utils/time'
 
 const tn = _tn('explorer.chain')
@@ -129,9 +129,7 @@ export default function ExplorerChain() {
               <SSExplorerRow
                 label={tn('difficulty')}
                 value={
-                  difficulty?.toLocaleString(undefined, {
-                    maximumFractionDigits: 0
-                  }) ?? '--'
+                  difficulty === null ? '--' : formatDifficulty(difficulty)
                 }
                 loading={isLoading}
               />

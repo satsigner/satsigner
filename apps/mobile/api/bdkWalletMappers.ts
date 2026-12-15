@@ -446,7 +446,8 @@ function parseLocalOutputToUtxo(
 
   return {
     addressTo,
-    keychain: 'external',
+    keychain:
+      localOutput.keychain === KeychainKind.Internal ? 'internal' : 'external',
     label: '',
     script,
     timestamp: txDetails?.confirmationBlockTime?.timestamp
