@@ -67,7 +67,7 @@ import {
   receiveAddressPath,
   resolveReceiveAddressSelection
 } from '@/utils/externalAddress'
-import { fiatToSats, satsOnFiatExit, satsToFiat } from '@/utils/fiat'
+import { fiatToSats, resolveFiatModeSats, satsToFiat } from '@/utils/fiat'
 import { formatDate, formatNumber } from '@/utils/format'
 import { formatPayjoinExpiringLabel } from '@/utils/payjoinExpiry'
 import { isPayjoinSuccess } from '@/utils/payjoinSessionStatus'
@@ -285,13 +285,23 @@ export default function Receive() {
   const datedPrice = usePriceAtDate(priceDate, fiatCurrency)
   const pendingPrice = usePriceAtDate(pendingPriceDate, fiatCurrency)
   const conversionPrice = priceDate ? (datedPrice.price ?? 0) : btcPrice
+  const conversionEnabled = Boolean(priceDate) || fiatEnabled
 
   const saveLabelTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined
   )
 
+  const effectiveCustomAmount =
+    amountMode === 'fiat'
+      ? resolveFiatModeSats(
+          localCustomAmount,
+          localFiatAmount ?? '',
+          conversionPrice
+        )
+      : localCustomAmount
+
   const amountSatsForPayjoin = includeAmount
-    ? parseReceiveAmountSats(localCustomAmount)
+    ? parseReceiveAmountSats(effectiveCustomAmount)
     : undefined
 
   // A protected account asks for its password when the sender's proposal
@@ -604,7 +614,11 @@ export default function Receive() {
     if (!sats || Number.isNaN(Number(sats)) || Number(sats) <= 0) {
       return ''
     }
-    const fiatAmount = satsToFiat(Number(sats), conversionPrice, fiatEnabled)
+    const fiatAmount = satsToFiat(
+      Number(sats),
+      conversionPrice,
+      conversionEnabled
+    )
     return fiatAmount > 0 ? `≈ ${fiatAmount.toFixed(2)} ${fiatCurrency}` : ''
   }
 
@@ -634,7 +648,11 @@ export default function Receive() {
     const fiatAmount =
       amountMode === 'fiat'
         ? Number(localFiatAmount)
-        : satsToFiat(Number(localCustomAmount), conversionPrice, fiatEnabled)
+        : satsToFiat(
+            Number(localCustomAmount),
+            conversionPrice,
+            conversionEnabled
+          )
     const note = buildPriceLabelNote({
       currency: fiatCurrency,
       date: priceDate ?? new Date(),
@@ -682,14 +700,14 @@ export default function Receive() {
   }
 
   function handleSwitchToFiat() {
-    if (!conversionPrice || conversionPrice <= 0) {
+    if (!conversionEnabled || !conversionPrice || conversionPrice <= 0) {
       return
     }
     if (localCustomAmount && Number(localCustomAmount) > 0) {
       const fiat = satsToFiat(
         Number(localCustomAmount),
         conversionPrice,
-        fiatEnabled
+        conversionEnabled
       )
       setLocalFiatAmount(fiat > 0 ? fiat.toFixed(2) : '')
     }
@@ -698,7 +716,11 @@ export default function Receive() {
 
   function handleSwitchToSats() {
     setLocalCustomAmount(
-      satsOnFiatExit(localCustomAmount, localFiatAmount ?? '', conversionPrice)
+      resolveFiatModeSats(
+        localCustomAmount,
+        localFiatAmount ?? '',
+        conversionPrice
+      )
     )
     setAmountMode('sats')
   }
@@ -1064,7 +1086,7 @@ export default function Receive() {
                         alwaysTriggerOnChange
                         style={styles.amountTextInput}
                       />
-                      {conversionPrice > 0 && (
+                      {conversionEnabled && conversionPrice > 0 && (
                         <SSText
                           color="muted"
                           size="sm"

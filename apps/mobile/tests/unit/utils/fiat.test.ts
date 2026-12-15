@@ -3,29 +3,44 @@ import {
   isHistoricalFiatAvailable,
   missingHistoricalFiatData,
   normalizeFiatPriceApiUrl,
-  satsOnFiatExit,
+  resolveFiatModeSats,
   satsToFiat
 } from '@/utils/fiat'
+import { buildReceiveQrUri, parseReceiveAmountSats } from '@/utils/receiveQrUri'
 
-describe('satsOnFiatExit', () => {
+describe('resolveFiatModeSats', () => {
   it('keeps the exact sats when the fiat only came from toggling', () => {
-    expect(satsOnFiatExit('12346', '12.35', 100_000)).toBe('12346')
+    expect(resolveFiatModeSats('12346', '12.35', 100_000)).toBe('12346')
   })
 
   it('converts the fiat again when the price changed after it was entered', () => {
-    expect(satsOnFiatExit('10100', '10.10', 101_000)).toBe('10000')
+    expect(resolveFiatModeSats('10100', '10.10', 101_000)).toBe('10000')
+  })
+
+  it('keeps the receive QR amount in sync with a price update before leaving fiat mode', () => {
+    const effectiveSats = resolveFiatModeSats('10100', '10.10', 101_000)
+    const uri = buildReceiveQrUri({
+      amountSats: parseReceiveAmountSats(effectiveSats),
+      includeBitcoinPrefix: true,
+      includeLabel: false,
+      includePayjoin: false,
+      localAddress: 'bc1qexample',
+      localAddressQR: 'bitcoin:bc1qexample',
+      payjoinEnabled: false
+    })
+    expect(uri).toBe('bitcoin:bc1qexample?amount=0.0001')
   })
 
   it('converts an edited fiat amount', () => {
-    expect(satsOnFiatExit('12345', '20', 100_000)).toBe('20000')
+    expect(resolveFiatModeSats('12345', '20', 100_000)).toBe('20000')
   })
 
   it('keeps the sats when the price is unknown', () => {
-    expect(satsOnFiatExit('12345', '20', 0)).toBe('12345')
+    expect(resolveFiatModeSats('12345', '20', 0)).toBe('12345')
   })
 
   it('clears the sats when the fiat amount is empty', () => {
-    expect(satsOnFiatExit('', '', 100_000)).toBe('')
+    expect(resolveFiatModeSats('', '', 100_000)).toBe('')
   })
 })
 

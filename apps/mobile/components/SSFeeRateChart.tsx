@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { CartesianChart, StackedArea } from 'victory-native'
 
+import SSText from '@/components/SSText'
 import { MS_PER_SECOND } from '@/constants/time'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
@@ -315,7 +316,9 @@ function SSFeeRateChart({
               }}
             </CartesianChart>
             {loadFailed && (
-              <Text style={styles.staleText}>{t('common.feeChartStale')}</Text>
+              <SSText style={styles.staleText}>
+                {t('common.feeChartStale')}
+              </SSText>
             )}
           </View>
           {labelTopsFromChart.length > 0 && (

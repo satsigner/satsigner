@@ -24,11 +24,16 @@ export function fiatToSats(fiat: number, btcPrice: number) {
 }
 
 /**
- * Sats amount to keep when leaving fiat entry. A fiat value that still matches
- * the sats at this price only came from toggling the display, so the exact
- * sats stay; otherwise the fiat amount was edited or repriced and wins.
+ * Effective sats amount while in fiat mode (used for live QR/Payjoin output
+ * and when switching back to sats). A fiat value that still matches the sats
+ * at this price only came from toggling the display, so the exact sats stay;
+ * otherwise the fiat amount was edited or repriced and wins.
  */
-export function satsOnFiatExit(sats: string, fiat: string, btcPrice: number) {
+export function resolveFiatModeSats(
+  sats: string,
+  fiat: string,
+  btcPrice: number
+) {
   if (!(btcPrice > 0)) {
     return sats
   }
