@@ -1,6 +1,6 @@
 import { sha256 } from '@noble/hashes/sha2'
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils'
-import { deflate, Inflate } from 'pako'
+import { constants, deflate, Inflate } from 'pako'
 
 import {
   NFC_APDU_OVERHEAD_BYTES,
@@ -104,23 +104,36 @@ function inflateToDeclaredLength(
   declaredLength: number
 ): Uint8Array {
   const output = new Uint8Array(declaredLength)
-  const cursor = { offset: 0 }
+  const stream: { endStatus: number | null; offset: number } = {
+    endStatus: null,
+    offset: 0
+  }
   const inflator = new Inflate()
   inflator.onData = (chunk) => {
     const bytes = new Uint8Array(chunk)
-    if (cursor.offset + bytes.length > declaredLength) {
+    if (stream.offset + bytes.length > declaredLength) {
       throw new NfcIntegrityError(
         `Decoded payload exceeds declared length of ${declaredLength} bytes`
       )
     }
-    output.set(bytes, cursor.offset)
-    cursor.offset += bytes.length
+    output.set(bytes, stream.offset)
+    stream.offset += bytes.length
+  }
+  // pako only calls onEnd once the stream finishes or fails; a body cut
+  // short before its trailer returns from push() without either.
+  inflator.onEnd = (status) => {
+    stream.endStatus = status
   }
   inflator.push(body, true)
-  if (inflator.err) {
-    throw new NfcProtocolError(`Failed to inflate NFC payload: ${inflator.msg}`)
+  if (stream.endStatus === null) {
+    throw new NfcProtocolError('NFC payload compressed stream ended early')
   }
-  return output.subarray(0, cursor.offset)
+  if (stream.endStatus !== constants.Z_OK) {
+    throw new NfcProtocolError(
+      `Failed to inflate NFC payload (zlib status ${stream.endStatus})`
+    )
+  }
+  return output.subarray(0, stream.offset)
 }
 
 export function bytesToUtf8(bytes: Uint8Array): string {

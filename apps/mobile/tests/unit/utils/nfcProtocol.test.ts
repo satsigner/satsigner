@@ -1,3 +1,4 @@
+import { sha256 } from '@noble/hashes/sha2'
 import { deflate } from 'pako'
 
 import {
@@ -31,13 +32,15 @@ import {
 
 function buildCompressedEnvelope(
   declaredLength: number,
-  body: Uint8Array
+  body: Uint8Array,
+  digest: Uint8Array = new Uint8Array(32)
 ): Uint8Array {
   const envelope = new Uint8Array(NFC_ENVELOPE_HEADER_BYTES + body.length)
   envelope.set(NFC_PROTOCOL_MAGIC, 0)
   envelope[4] = NFC_PROTOCOL_VERSION
   envelope[5] = NFC_FLAG_COMPRESSED_DEFLATE
   new DataView(envelope.buffer).setUint32(8, declaredLength)
+  envelope.set(digest, 12)
   envelope.set(body, NFC_ENVELOPE_HEADER_BYTES)
   return envelope
 }
@@ -116,6 +119,24 @@ describe('nfcProtocol envelope encode/decode', () => {
 
     expect(() => decodeTransferEnvelope(envelope)).toThrow(
       'exceeds declared length'
+    )
+  })
+
+  it('rejects a compressed stream that ends before its trailer', () => {
+    const raw = new Uint8Array(65_536)
+    const truncated = deflate(raw).slice(0, -1)
+    const envelope = buildCompressedEnvelope(raw.length, truncated, sha256(raw))
+
+    expect(() => decodeTransferEnvelope(envelope)).toThrow(
+      'compressed stream ended early'
+    )
+  })
+
+  it('rejects a compressed body that is not a zlib stream', () => {
+    const envelope = buildCompressedEnvelope(16, Uint8Array.of(0, 0, 0, 0))
+
+    expect(() => decodeTransferEnvelope(envelope)).toThrow(
+      'Failed to inflate NFC payload'
     )
   })
 
