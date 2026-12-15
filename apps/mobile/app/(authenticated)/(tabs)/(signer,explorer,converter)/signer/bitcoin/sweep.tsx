@@ -390,6 +390,7 @@ export default function SweepPrivateKey() {
             <SSButton
               label={t('common.cancel')}
               variant="ghost"
+              disabled={broadcasting}
               onPress={handleCancel}
             />
           </SSVStack>
