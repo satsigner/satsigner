@@ -13,14 +13,13 @@ import { useNFCReader } from '@/hooks/useNFCReader'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
-import type {
-  NfcPayloadKind,
-  NFCReadResult,
-  NfcTransferProgress
-} from '@/types/models/Nfc'
+import type { NfcPayloadKind, NFCReadResult } from '@/types/models/Nfc'
 import { NfcCancelledError } from '@/utils/nfcError'
 import { openDeviceNfcSettings } from '@/utils/nfcHce'
-import { formatByteSize } from '@/utils/nfcProtocol'
+import {
+  formatByteSize,
+  getTransferProgressPercent
+} from '@/utils/nfcProtocol'
 import { sanitizeScannedText } from '@/utils/parse'
 
 type SSNFCModalProps = {
@@ -37,16 +36,6 @@ function getSanitizedNfcText(nfcData: NFCReadResult | null) {
     return null
   }
   return sanitizeScannedText(nfcData.text)
-}
-
-function getProgressPercent(progress: NfcTransferProgress | null): number {
-  if (!progress || progress.totalBytes <= 0) {
-    return 0
-  }
-  return Math.min(
-    100,
-    Math.round((progress.bytesTransferred / progress.totalBytes) * 100)
-  )
 }
 
 function SSNFCModal({
@@ -165,7 +154,7 @@ function SSNFCModal({
       : t('nfc.button.writing')
     : title
 
-  const percent = getProgressPercent(activeProgress)
+  const percent = getTransferProgressPercent(activeProgress)
   const showProgress =
     isActive && activeProgress !== null && activeProgress.bytesTransferred > 0
 

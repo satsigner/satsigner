@@ -23,10 +23,13 @@ import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors, Typography } from '@/styles'
-import type { NFCReadResult, NfcTransferProgress } from '@/types/models/Nfc'
+import type { NFCReadResult } from '@/types/models/Nfc'
 import { NfcCancelledError } from '@/utils/nfcError'
 import { openDeviceNfcSettings } from '@/utils/nfcHce'
-import { formatByteSize } from '@/utils/nfcProtocol'
+import {
+  formatByteSize,
+  getTransferProgressPercent
+} from '@/utils/nfcProtocol'
 
 type InspectorViewMode = 'text' | 'hex'
 
@@ -56,16 +59,6 @@ function extractInspectedPayload(result: NFCReadResult): InspectedPayload {
   }
 }
 
-function getProgressPercent(progress: NfcTransferProgress | null): number {
-  if (!progress || progress.totalBytes <= 0) {
-    return 0
-  }
-  return Math.min(
-    100,
-    Math.round((progress.bytesTransferred / progress.totalBytes) * 100)
-  )
-}
-
 export default function DeveloperNfcInspector() {
   const router = useRouter()
   const reader = useNFCReader()
@@ -75,7 +68,7 @@ export default function DeveloperNfcInspector() {
   const [scanCount, setScanCount] = useState(0)
 
   const pulseStyle = useNfcPulseStyle(reader.isReading)
-  const percent = getProgressPercent(reader.progress)
+  const percent = getTransferProgressPercent(reader.progress)
 
   async function handleToggleScan() {
     if (reader.isReading) {

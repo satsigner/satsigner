@@ -24,7 +24,11 @@ import {
   NFC_SW_OK_1,
   NFC_SW_OK_2
 } from '@/constants/nfc'
-import type { NfcChunkMode, NfcPayloadKind } from '@/types/models/Nfc'
+import type {
+  NfcChunkMode,
+  NfcPayloadKind,
+  NfcTransferProgress
+} from '@/types/models/Nfc'
 
 export class NfcProtocolError extends Error {
   name = 'NfcProtocolError'
@@ -348,6 +352,18 @@ export function computeThroughputBytesPerSec(
     return 0
   }
   return Math.round((bytes * 1000) / elapsedMs)
+}
+
+export function getTransferProgressPercent(
+  progress: NfcTransferProgress | null
+): number {
+  if (!progress || progress.totalBytes <= 0) {
+    return 0
+  }
+  return Math.min(
+    100,
+    Math.round((progress.bytesTransferred / progress.totalBytes) * 100)
+  )
 }
 
 export function formatByteSize(bytes: number): string {

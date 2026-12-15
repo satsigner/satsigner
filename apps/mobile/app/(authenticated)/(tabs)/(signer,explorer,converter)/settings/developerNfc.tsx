@@ -24,12 +24,15 @@ import type {
   NfcDeviceCapabilities,
   NfcPayloadKind,
   NfcTestPresetId,
-  NfcTransferProgress,
   NfcTransferStats
 } from '@/types/models/Nfc'
 import { NfcCancelledError } from '@/utils/nfcError'
 import { getNfcDeviceCapabilities, openDeviceNfcSettings } from '@/utils/nfcHce'
-import { encodeTransferEnvelope, formatByteSize } from '@/utils/nfcProtocol'
+import {
+  encodeTransferEnvelope,
+  formatByteSize,
+  getTransferProgressPercent
+} from '@/utils/nfcProtocol'
 import type { EncodedNfcEnvelope } from '@/utils/nfcProtocol'
 import {
   buildNfcTestPreset,
@@ -61,16 +64,6 @@ function timestampPrefix(): string {
   const ss = String(now.getSeconds()).padStart(2, '0')
   const ms = String(now.getMilliseconds()).padStart(3, '0')
   return `[${hh}:${mm}:${ss}.${ms}]`
-}
-
-function progressPercent(progress: NfcTransferProgress | null): number {
-  if (!progress || progress.totalBytes <= 0) {
-    return 0
-  }
-  return Math.min(
-    100,
-    Math.round((progress.bytesTransferred / progress.totalBytes) * 100)
-  )
 }
 
 function formatThroughput(bytesPerSec: number): string {
@@ -292,7 +285,7 @@ export default function DeveloperNfc() {
     toast.success(t('common.copiedToClipboard'))
   }
 
-  const pct = progressPercent(activeProgress)
+  const pct = getTransferProgressPercent(activeProgress)
 
   return (
     <>

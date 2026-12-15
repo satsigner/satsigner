@@ -10,6 +10,7 @@ import {
   NFC_PROTOCOL_VERSION,
   NFC_SHORT_APDU_CHUNK_BYTES
 } from '@/constants/nfc'
+import type { NfcTransferProgress } from '@/types/models/Nfc'
 import {
   buildAckCompleteApdu,
   buildReadChunkApdu,
@@ -19,6 +20,7 @@ import {
   encodeTransferEnvelope,
   formatApduStatusWord,
   formatByteSize,
+  getTransferProgressPercent,
   isApduSuccess,
   NfcIntegrityError,
   NfcProtocolError,
@@ -198,5 +200,23 @@ describe('nfcProtocol APDU helpers', () => {
     expect(formatByteSize(1_048_576)).toBe('1.00 MB')
     expect(computeThroughputBytesPerSec(10_000, 500)).toBe(20_000)
     expect(computeThroughputBytesPerSec(10_000, 0)).toBe(0)
+  })
+
+  it('computes transfer progress as a clamped percentage', () => {
+    const progress: NfcTransferProgress = {
+      bytesTransferred: 512,
+      chunkIndex: 2,
+      chunkSize: 256,
+      elapsedMs: 40,
+      protocol: 'satsigner-hce',
+      totalBytes: 2048
+    }
+
+    expect(getTransferProgressPercent(null)).toBe(0)
+    expect(getTransferProgressPercent({ ...progress, totalBytes: 0 })).toBe(0)
+    expect(getTransferProgressPercent(progress)).toBe(25)
+    expect(
+      getTransferProgressPercent({ ...progress, bytesTransferred: 4096 })
+    ).toBe(100)
   })
 })
