@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard'
 import { Stack, useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native'
+import { StyleSheet, TextInput, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { toast } from 'sonner-native'
 
@@ -16,6 +16,7 @@ import { useNfcPulseStyle } from '@/hooks/useNfcPulseStyle'
 import { useNFCReader } from '@/hooks/useNFCReader'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
+import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
@@ -298,10 +299,7 @@ export default function DeveloperNfc() {
         }}
       />
       <SSMainLayout>
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
+        <SSScrollView showsVerticalScrollIndicator={false}>
           <SSVStack gap="lg" style={styles.container}>
             <SSText color="muted" size="sm">
               {t('settings.developer.nfc.description')}
@@ -595,7 +593,7 @@ export default function DeveloperNfc() {
               onPress={() => router.back()}
             />
           </SSVStack>
-        </ScrollView>
+        </SSScrollView>
       </SSMainLayout>
     </>
   )

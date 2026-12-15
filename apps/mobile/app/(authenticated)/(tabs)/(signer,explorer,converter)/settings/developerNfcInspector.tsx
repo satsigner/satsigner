@@ -1,14 +1,7 @@
 import * as Clipboard from 'expo-clipboard'
 import { Stack, useRouter } from 'expo-router'
 import { useState } from 'react'
-import {
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View
-} from 'react-native'
+import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { toast } from 'sonner-native'
 
@@ -20,16 +13,14 @@ import { useNfcPulseStyle } from '@/hooks/useNfcPulseStyle'
 import { useNFCReader } from '@/hooks/useNFCReader'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
+import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors, Typography } from '@/styles'
 import type { NFCReadResult } from '@/types/models/Nfc'
 import { NfcCancelledError } from '@/utils/nfcError'
 import { openDeviceNfcSettings } from '@/utils/nfcHce'
-import {
-  formatByteSize,
-  getTransferProgressPercent
-} from '@/utils/nfcProtocol'
+import { formatByteSize, getTransferProgressPercent } from '@/utils/nfcProtocol'
 
 type InspectorViewMode = 'text' | 'hex'
 
@@ -126,10 +117,7 @@ export default function DeveloperNfcInspector() {
         }}
       />
       <SSMainLayout>
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
+        <SSScrollView showsVerticalScrollIndicator={false}>
           <SSVStack gap="lg" style={styles.container}>
             <SSText color="muted" size="sm">
               {t('settings.developer.nfcInspector.description')}
@@ -293,7 +281,7 @@ export default function DeveloperNfcInspector() {
               onPress={() => router.back()}
             />
           </SSVStack>
-        </ScrollView>
+        </SSScrollView>
       </SSMainLayout>
     </>
   )
