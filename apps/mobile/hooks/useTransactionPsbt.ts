@@ -5,6 +5,7 @@ import {
   buildPsbtWithRpcOrBdkWallet,
   hasInputsMissingFromWallet
 } from '@/api/bdk'
+import { PRE_BUILD_SYNC_TIMEOUT_MS } from '@/constants/sync'
 import useGetAccountWallet from '@/hooks/useGetAccountWallet'
 import useSyncAccountWithWallet from '@/hooks/useSyncAccountWithWallet'
 import { useAccountsStore } from '@/store/accounts'
@@ -14,6 +15,7 @@ import type { Account } from '@/types/models/Account'
 import type { PsbtBuildStatus } from '@/types/models/Psbt'
 import type { Utxo } from '@/types/models/Utxo'
 import type { Message, Notice } from '@/types/ui/notice'
+import { isAccountSyncing } from '@/utils/accountSyncRuns'
 import {
   createMockPsbt,
   createPlaceholderTransactionId,
@@ -23,6 +25,7 @@ import {
   getPsbtExtractionNotice
 } from '@/utils/psbt'
 import type { ExtractedTransactionData } from '@/utils/psbt'
+import { withTimeout } from '@/utils/time'
 import {
   findFirstInvalidOutputAddress,
   mapBuildTransactionError
@@ -214,8 +217,27 @@ export function useTransactionPsbt({
     importPsbtWithLatestAccount(importedPsbtBase64)
   }, [importedPsbtBase64, loadedAccountIdToReimportOn])
 
+  // Stores the result even when the preview stopped waiting for it: only the
+  // caller of a sync writes it, so the account would otherwise stay "syncing".
+  async function syncAndStoreAccount(
+    accountToSync: Account,
+    loadedWallet: NonNullable<typeof wallet>
+  ) {
+    const synced = await syncAccountWithWallet(
+      accountToSync,
+      loadedWallet,
+      false,
+      true
+    )
+    if (synced) {
+      updateAccount(synced)
+    }
+  }
+
   // The change of a send broadcast moments ago can be picked before the BDK
-  // wallet has synced its transaction. In manual mode the user syncs.
+  // wallet has synced its transaction. Skip for manual mode, accounts that
+  // have not finished syncing, or an already-running sync so preview does not
+  // hang on a full scan; BDK then builds or reports the missing UTXO.
   async function syncWalletForMissingInputs(
     loadedWallet: NonNullable<typeof wallet>,
     inputArray: Utxo[]
@@ -223,18 +245,20 @@ export function useTransactionPsbt({
     if (
       !account ||
       config.connectionMode === 'manual' ||
+      account.syncStatus !== 'synced' ||
+      isAccountSyncing(account.id) ||
       !hasInputsMissingFromWallet(loadedWallet, server, account, inputArray)
     ) {
       return
     }
-    const synced = await syncAccountWithWallet(
-      account,
-      loadedWallet,
-      false,
-      true
-    )
-    if (synced) {
-      updateAccount(synced)
+    try {
+      await withTimeout(
+        syncAndStoreAccount(account, loadedWallet),
+        PRE_BUILD_SYNC_TIMEOUT_MS
+      )
+    } catch {
+      // Timed out waiting for the catch-up sync; proceed so BDK can build or
+      // report the missing UTXO instead of hanging on "Building transaction…".
     }
   }
 

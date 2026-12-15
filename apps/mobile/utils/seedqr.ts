@@ -10,20 +10,33 @@ const VALID_COMPACT_LENGTHS = new Set(
   [...VALID_SEED_WORD_COUNTS].map((count) => count * COMPACT_WORD_BITS)
 )
 
+type StandardSeedQR = {
+  value: string
+  wordCount: number
+}
+
+/**
+ * Null when the word count is not a BIP39 one or a word is not in the list.
+ * Words are compared in NFKD, the form the BIP39 wordlists are stored in.
+ */
 export function encodeStandardSeedQR(
   mnemonic: string,
   wordList: string[]
-): string {
-  const words = mnemonic.trim().split(/\s+/).filter(Boolean)
-  return words
-    .map((word) => {
-      const index = wordList.indexOf(word)
-      if (index === -1) {
-        throw new Error(`Invalid mnemonic word: ${word}`)
-      }
-      return index.toString().padStart(STANDARD_WORD_DIGITS, '0')
-    })
-    .join('')
+): StandardSeedQR | null {
+  const words = mnemonic.normalize('NFKD').trim().split(/\s+/).filter(Boolean)
+  if (!VALID_SEED_WORD_COUNTS.has(words.length)) {
+    return null
+  }
+  const indexes = words.map((word) => wordList.indexOf(word))
+  if (indexes.includes(-1)) {
+    return null
+  }
+  return {
+    value: indexes
+      .map((index) => index.toString().padStart(STANDARD_WORD_DIGITS, '0'))
+      .join(''),
+    wordCount: words.length
+  }
 }
 
 function decodeStandardSeedQR(seedQR: string): string | null {
