@@ -25,6 +25,8 @@ jest.mock<typeof import('@/utils/nostrSyncService')>(
 jest.mock<typeof import('@/storage/encrypted')>('@/storage/encrypted', () => ({
   deleteArkMnemonic: jest.fn().mockResolvedValue(undefined),
   deleteEcashMnemonic: jest.fn().mockResolvedValue(undefined),
+  deleteKeySecret: jest.fn().mockResolvedValue(undefined),
+  deleteNostrAccountSecret: jest.fn().mockResolvedValue(undefined),
   deleteNostrIdentitySecret: jest.fn().mockResolvedValue(undefined),
   getArkMnemonic: jest.fn().mockResolvedValue(null),
   getEcashMnemonic: jest.fn().mockResolvedValue(null),
@@ -349,6 +351,7 @@ describe('performRecoverOverwrite restore', () => {
   const clearAllNostrState = jest.fn()
   const clearAllDataEcash = jest.fn()
   const clearAllDataArk = jest.fn()
+  const clearAllDataTransactionBuilder = jest.fn()
   const deleteAccounts = jest.fn()
   const deleteWallets = jest.fn()
   const clearAllIdentities = jest.fn()
@@ -401,6 +404,11 @@ describe('performRecoverOverwrite restore', () => {
     }
     const { useWalletsStore } = jest.requireMock('@/store/wallets') as {
       useWalletsStore: { getState: jest.Mock }
+    }
+    const { useTransactionBuilderStore } = jest.requireMock(
+      '@/store/transactionBuilder'
+    ) as {
+      useTransactionBuilderStore: { getState: jest.Mock }
     }
 
     useAccountsStore.getState.mockReturnValue({
@@ -480,6 +488,16 @@ describe('performRecoverOverwrite restore', () => {
     useWalletsStore.getState.mockReturnValue({
       deleteWallets
     })
+    useTransactionBuilderStore.getState.mockReturnValue({
+      clearAllData: clearAllDataTransactionBuilder
+    })
+  })
+
+  it('drops the transaction draft of the replaced accounts', async () => {
+    const result = await performRecoverOverwrite(minimalBackup())
+
+    expect(result).toStrictEqual({ success: true })
+    expect(clearAllDataTransactionBuilder).toHaveBeenCalledTimes(1)
   })
 
   it('restores labels, nostr sync credentials, and custom backends', async () => {
@@ -1048,7 +1066,8 @@ describe('performRecoverOverwrite restore', () => {
     expect(rollbackPersistedState).toHaveBeenCalledWith(persisted, {
       arkAccountIds: [],
       ecashAccountIds: ['new-ecash'],
-      nostrIdentityNpubs: []
+      nostrIdentityNpubs: [],
+      restoredAccounts: [{ id: 'acc-1', keyIndexes: [0] }]
     })
     expect(deleteEcashMnemonic).not.toHaveBeenCalled()
     expect(deleteLeftoverArkDatadirs).not.toHaveBeenCalled()
@@ -1145,7 +1164,7 @@ describe('performRecoverOverwrite restore', () => {
     }
     const swaps = { jobs: [{ id: 'swap-1' }] }
     const exitClaims = { claims: [{ id: 'claim-1' }] }
-    const draft = { inputs: [{ txid: 'draft-input' }] }
+    const draft = { clearAllData: jest.fn(), inputs: [{ txid: 'draft-input' }] }
     useArkSwapsStore.getState.mockReturnValue(swaps)
     useArkExitClaimsStore.getState.mockReturnValue(exitClaims)
     useTransactionBuilderStore.getState.mockReturnValue(draft)
@@ -1430,6 +1449,35 @@ describe('performRecoverOverwrite restore', () => {
       []
     )
     expect(deleteLeftoverArkDatadirs).toHaveBeenCalledWith(['old-ark'])
+  })
+
+  it('rejects malformed nostrIdentities before mutating stores', async () => {
+    const result = await performRecoverOverwrite(
+      minimalBackup({
+        nostrIdentities: { identities: null }
+      })
+    )
+
+    expect(result).toStrictEqual({
+      error: 'Backup nostr identities are invalid',
+      success: false
+    })
+    expect(deleteAccounts).not.toHaveBeenCalled()
+  })
+
+  it('rejects duplicate key indexes before mutating stores', async () => {
+    const payload = JSON.parse(minimalBackup()) as {
+      accounts: { keys: unknown[] }[]
+    }
+    payload.accounts[0].keys.push({ ...payload.accounts[0].keys[0] })
+
+    const result = await performRecoverOverwrite(JSON.stringify(payload))
+
+    expect(result).toStrictEqual({
+      error: 'Backup account contains duplicate key index',
+      success: false
+    })
+    expect(deleteAccounts).not.toHaveBeenCalled()
   })
 
   it('restores a legacy v1 backup with no passwordProtected or lockedData fields', async () => {

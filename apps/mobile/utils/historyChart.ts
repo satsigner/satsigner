@@ -1,5 +1,6 @@
 import { format } from 'd3-format'
 import { curveLinear, line } from 'd3-shape'
+import { timeFormat } from 'd3-time-format'
 
 import { SATS_PER_BITCOIN } from '@/constants/btc'
 import { Colors } from '@/styles'
@@ -23,6 +24,34 @@ import type {
 } from '@/types/ui/historyChart'
 import { formatFiatPrice, formatNumber } from '@/utils/format'
 import { isOverlapping } from '@/utils/geometry'
+
+const formatAxisDay = timeFormat('%b %d')
+const formatAxisDayTime = timeFormat('%b %d %H:%M')
+const formatAxisYear = timeFormat('%Y')
+
+function isYearStart(date: Date) {
+  return (
+    date.getMonth() === 0 &&
+    date.getDate() === 1 &&
+    date.getHours() === 0 &&
+    date.getMinutes() === 0
+  )
+}
+
+/**
+ * Time axis label. Multi-year spans tick on year boundaries, which would all
+ * read "Jan 01", so those show the year; ticks sharing a day add the time.
+ */
+export function formatTimeAxisTick(tick: Date, previousTick?: Date): string {
+  if (isYearStart(tick)) {
+    return formatAxisYear(tick)
+  }
+  const day = formatAxisDay(tick)
+  if (previousTick && formatAxisDay(previousTick) === day) {
+    return formatAxisDayTime(tick)
+  }
+  return day
+}
 
 export function hexToRgba(hex: string, opacity: number): string {
   const r = Number.parseInt(hex.slice(1, 3), 16)

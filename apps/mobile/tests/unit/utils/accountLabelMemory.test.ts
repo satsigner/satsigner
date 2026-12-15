@@ -86,6 +86,18 @@ describe('accountLabelMemory', () => {
     expect(updated.transactions[0]?.label).toBe('Rent')
   })
 
+  it('lets a new address label reach UTXOs after a clear', () => {
+    const cleared = applyAddrLabelToAccount(makeAccount(), 'tb1qaddr1', '')
+
+    expect(cleared.labels['tx1:0']).toBeUndefined()
+    expect(cleared.labels.tx1).toBeUndefined()
+
+    const relabeled = applyAddrLabelToAccount(cleared, 'tb1qaddr1', 'Rent')
+
+    expect(relabeled.utxos[0]?.label).toBe('Rent')
+    expect(relabeled.transactions[0]?.label).toBe('Rent')
+  })
+
   it('cascades a tx label to unlabeled UTXOs and output addresses', () => {
     const updated = applyTxLabelToAccount(makeAccount(), 'tx1', 'Payroll')
 

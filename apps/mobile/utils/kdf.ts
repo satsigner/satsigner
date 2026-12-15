@@ -67,6 +67,16 @@ function digestToHex(result: ArrayBufferView): string {
   ).toString('hex')
 }
 
+function isValidKdfOutput(
+  result: ArrayBufferView | null | undefined
+): result is ArrayBufferView {
+  return (
+    Boolean(result) &&
+    ArrayBuffer.isView(result) &&
+    result.byteLength === DIGEST_BYTES
+  )
+}
+
 export function deriveWithConfig(
   secret: string,
   salt: string,
@@ -86,6 +96,10 @@ export function deriveWithConfig(
         QuickCrypto.argon2('argon2id', params, (err, result) => {
           if (err) {
             reject(err)
+            return
+          }
+          if (!isValidKdfOutput(result)) {
+            reject(new Error('KDF returned invalid result'))
             return
           }
           resolve(digestToHex(result))
@@ -110,8 +124,8 @@ export function deriveWithConfig(
               reject(err)
               return
             }
-            if (!derivedKey) {
-              reject(new Error('KDF returned no result'))
+            if (!isValidKdfOutput(derivedKey)) {
+              reject(new Error('KDF returned invalid result'))
               return
             }
             resolve(digestToHex(derivedKey))
@@ -132,8 +146,8 @@ export function deriveWithConfig(
               reject(err)
               return
             }
-            if (!derivedKey) {
-              reject(new Error('KDF returned no result'))
+            if (!isValidKdfOutput(derivedKey)) {
+              reject(new Error('KDF returned invalid result'))
               return
             }
             resolve(digestToHex(derivedKey))
@@ -150,7 +164,7 @@ export function deriveWithConfig(
 
 const availabilityCache = new Map<string, boolean>()
 
-function markKdfUnavailable(config: KdfConfig) {
+export function markKdfUnavailable(config: KdfConfig) {
   availabilityCache.set(config.name, false)
 }
 
@@ -207,6 +221,11 @@ export function getBestAvailableKdf(): KdfConfig {
   }
   // pbkdf2 has shipped in every supported runtime; unreachable in practice.
   return PBKDF2_CONFIG
+}
+
+/** Every KDF usable in this environment, strongest first. */
+export function getAvailableKdfs(): KdfConfig[] {
+  return PREFERENCE_ORDER.filter((config) => isKdfAvailable(config))
 }
 
 /**

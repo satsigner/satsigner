@@ -226,6 +226,11 @@ export function createResetKey(index: Key['index']): Key {
   }
 }
 
+/** A single imported address has no wallet, so it cannot derive or spend. */
+export function isImportedAddressAccount(account: Account): boolean {
+  return account.keys[0]?.creationType === 'importAddress'
+}
+
 export function isZeroFingerprint(fingerprint?: string): boolean {
   return !fingerprint || /^0+$/.test(fingerprint)
 }

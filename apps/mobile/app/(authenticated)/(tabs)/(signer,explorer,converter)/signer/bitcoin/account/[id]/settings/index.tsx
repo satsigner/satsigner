@@ -759,12 +759,14 @@ export default function AccountSettings() {
         onClose={() => setSheet({ kind: 'mnemonic', mnemonic: shownMnemonic })}
       />
       <SSModal visible={sheet.kind === 'pin'} fullOpacity onClose={closeSheet}>
-        <SSPinAuth
-          title={t('account.enter.pin')}
-          onSuccess={handleSuccessPin}
-          onTriesOver={closeSheet}
-          maxTries={3}
-        />
+        {sheet.kind === 'pin' && (
+          <SSPinAuth
+            title={t('account.enter.pin')}
+            onSuccess={handleSuccessPin}
+            onTriesOver={closeSheet}
+            maxTries={3}
+          />
+        )}
       </SSModal>
       <SSAccountPasswordPrompt
         error={passwordPrompt.prompt.error}

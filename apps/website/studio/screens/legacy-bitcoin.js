@@ -113,7 +113,8 @@ document.head.insertAdjacentHTML(
 const lbAcct = { tab: 0, chart: false, utxoView: 'list', expand: false, change: false, addrView: 'table', sort: { field: 'date', dir: 'desc' }, syncing: false }
 const lbSettings = {}
 let lbScript = 'P2WPKH'
-const lbUsd = (sats) => ((sats / SATS_PER_BTC) * USD_PER_BTC).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const lbMask = ss.maskIfPrivate
+const lbUsd = (sats) => lbMask(((sats / SATS_PER_BTC) * USD_PER_BTC).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
 const lbTxs = () => activity[openAccountData.fingerprint] || []
 // en.json strings use %{x}; a few app strings fall back to their key — guard those.
 const lbT = (key, fallback, vars) => {
@@ -171,7 +172,7 @@ function lbAccountCard(account, index) {
       ss.vstack({ gap: 'none' },
         ss.hstack({ gap: 'xs', style: 'align-items:baseline;max-width:100%' }, ss.amountDisplay({ amount: account.balance, textSize: ss.moneySize(account.balance, '3xl', 'xl'), weight: 'light', unitSize: 'xl', fitMax: 230 })),
         ss.hstack({ gap: 'xs', style: 'align-items:baseline;margin-top:-4px' }, ss.text({ color: 'muted' }, lbUsd(account.balance)), ss.text({ size: 'xs', style: 'color:var(--gray-500)' }, 'USD'))),
-      `<span class="lb-stats">${stats.map((s) => `<span>${ss.text({ as: 'span', size: 'md' }, s.value.toLocaleString('en-US'))}<small>${s.label}</small></span>`).join('')}</span>`)}
+      `<span class="lb-stats">${stats.map((s) => `<span>${ss.text({ as: 'span', size: 'md' }, lbMask(s.value.toLocaleString('en-US')))}<small>${s.label}</small></span>`).join('')}</span>`)}
     <span class="lb-chevron">${ss.icon('chevronRight', { width: 6, height: 11.6 })}</span>
   </button>`
 }
@@ -193,7 +194,7 @@ registerScreen('accounts', {
     return `<div class="lb-flush" style="padding:0 var(--layout-main-container-padding-horizontal)">
       ${ss.vstack({ gap: 'none', itemsCenter: true, style: 'margin-bottom:24px' },
         lbInfoRows(),
-        `<span class="lb-row">${ss.text({ as: 'span', size: 'xxs', style: 'color:var(--gray-500)' }, t('accounts.totalBalance'))}${ss.text({ as: 'span', size: 'xxs', style: 'color:var(--gray-200)' }, total.toLocaleString('en-US'))}<i style="width:12px"></i>${ss.text({ as: 'span', size: 'xxs', style: 'color:var(--gray-500)' }, t('accounts.satsInMempool').replace('\n', ' '))}${ss.text({ as: 'span', size: 'xxs', style: 'color:var(--gray-200)' }, mempool.toLocaleString('en-US'))}</span>`)}
+        `<span class="lb-row">${ss.text({ as: 'span', size: 'xxs', style: 'color:var(--gray-500)' }, t('accounts.totalBalance'))}${ss.text({ as: 'span', size: 'xxs', style: 'color:var(--gray-200)' }, lbMask(total.toLocaleString('en-US')))}<i style="width:12px"></i>${ss.text({ as: 'span', size: 'xxs', style: 'color:var(--gray-500)' }, t('accounts.satsInMempool').replace('\n', ' '))}${ss.text({ as: 'span', size: 'xxs', style: 'color:var(--gray-200)' }, lbMask(mempool.toLocaleString('en-US')))}</span>`)}
       ${ss.button({ label: t('account.add'), variant: 'elevated', go: 'new-account', style: 'margin-bottom:24px' })}
       <div class="lb-tabs">${['bitcoin', 'testnet', 'signet'].map((n) => `<button type="button" class="lb-tab${n === activeNetwork ? ' is-on' : ''}" data-lb-network="${n}">${n}</button>`).join('')}</div>
       <div style="padding-top:16px">
@@ -267,9 +268,9 @@ function lbUtxoCard(coin, total) {
             ss.hstack({ gap: 'xxs', style: 'align-items:baseline' }, ss.styledSat({ amount: coin.value, textSize: 'xl' }), ss.text({ as: 'span', color: 'muted' }, t('bitcoin.sats').toLowerCase())),
             ss.hstack({}, ss.text({}, lbUsd(coin.value)), ss.text({ style: 'color:var(--gray-400)' }, 'USD'))),
           ss.vstack({ gap: 'none', style: 'align-items:flex-end' },
-            ss.hstack({ gap: 'xs', style: 'align-items:baseline' }, ss.text({}, coin.address), ss.text({ color: 'muted' }, `(${coin.addressIndex ?? 0})`)),
+            ss.hstack({ gap: 'xs', style: 'align-items:baseline' }, ss.text({}, lbMask(coin.address)), ss.text({ color: 'muted' }, `(${coin.addressIndex ?? 0})`)),
             ss.text({ color: 'muted' }, coin.timestamp ? new Date(coin.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''))),
-        ss.text({ size: 'md', color: coin.label ? 'white' : 'muted' }, coin.label || t('utxo.noLabel')))}</button>
+        ss.text({ size: 'md', color: coin.label && !ss.isPrivacyOn() ? 'white' : 'muted' }, lbMask(coin.label || t('utxo.noLabel'))))}</button>
       <button type="button" class="lb-utxo-x${coin.excluded ? ' is-on' : ''}" data-lb-exclude="${coin.id}" aria-label="Exclude">${ss.icon('exclude', { size: 16 })}</button>
     </div>
   </div>`
@@ -349,7 +350,7 @@ function lbAccountMarkup() {
               ss.hstack({ gap: 'xs', style: 'align-items:baseline' }, ss.text({ color: 'muted' }, lbUsd(account.balance)), ss.text({ size: 'xs', style: 'color:var(--gray-500)' }, 'USD'))),
             actions)}</div>
           <div class="lb-stat-tabs">${stats
-            .map((s, i) => `<button type="button" class="lb-stat${lbAcct.tab === i ? ' is-on' : ''}" data-lb-tab="${i}"><strong>${s.value.toLocaleString('en-US')}</strong><small>${s.label}</small></button>`)
+            .map((s, i) => `<button type="button" class="lb-stat${lbAcct.tab === i ? ' is-on' : ''}" data-lb-tab="${i}"><strong>${lbMask(s.value.toLocaleString('en-US'))}</strong><small>${s.label}</small></button>`)
             .join('')}</div>`
     }
     <div class="lb-pad" style="flex:1">${content}</div>

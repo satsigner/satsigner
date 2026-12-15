@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
 import { View } from 'react-native'
 import type { RenderItemParams } from 'react-native-draggable-flatlist'
@@ -14,6 +14,7 @@ import SSAccountCard from '@/components/SSAccountCard'
 import type { SSAccountCardStat } from '@/components/SSAccountCard'
 import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
 import SSActionButton from '@/components/SSActionButton'
+import SSAmountDisplay from '@/components/SSAmountDisplay'
 import SSBlockFeePriceRow from '@/components/SSBlockFeePriceRow'
 import SSButton from '@/components/SSButton'
 import SSConnectionStatusIndicator from '@/components/SSConnectionStatusIndicator'
@@ -55,8 +56,12 @@ import { usePriceStore } from '@/store/price'
 import { useWalletsStore } from '@/store/wallets'
 import { Colors } from '@/styles'
 import type { Account } from '@/types/models/Account'
-import type { Network } from '@/types/settings/blockchain'
-import { getAccountTotalBalance, isAutoSyncDue } from '@/utils/account'
+import { NetworkSchema } from '@/types/settings/blockchain'
+import {
+  getAccountTotalBalance,
+  isAutoSyncDue,
+  isImportedAddressAccount
+} from '@/utils/account'
 import { isAccountSyncing } from '@/utils/accountSyncRuns'
 import {
   getExtendedPublicKeyFromMnemonic,
@@ -73,6 +78,8 @@ import type { SampleWallet } from '@/utils/sampleWallet'
 import { buildSampleWalletLabels } from '@/utils/sampleWalletLabels'
 import { createSyncFailureBatch } from '@/utils/syncFailureToasts'
 import { time } from '@/utils/time'
+
+const NETWORK_TABS = NetworkSchema.options
 
 function accountShowsFingerprint(account: Account) {
   return account.keys[0]?.creationType !== 'importAddress'
@@ -103,6 +110,7 @@ function buildAccountCardStats(
 
 export default function AccountList() {
   const router = useRouter()
+  const { action } = useLocalSearchParams<{ action?: string }>()
 
   const [network, setSelectedNetwork, connectionMode, autoConnectDelay] =
     useBlockchainStore(
@@ -173,19 +181,7 @@ export default function AccountList() {
 
   const [loadingWallet, setLoadingWallet] = useState<SampleWallet>()
 
-  const tabs: { key: Network }[] = [
-    { key: 'bitcoin' },
-    { key: 'testnet' },
-    { key: 'signet' }
-  ]
-  const [tabIndex, setTabIndex] = useState(() => {
-    const index = tabs.findIndex((tab) => tab.key === network)
-    return Math.max(index, 0)
-  })
-
-  const filteredAccounts = accounts.filter(
-    (acc) => acc.network === tabs[tabIndex].key
-  )
+  const filteredAccounts = accounts.filter((acc) => acc.network === network)
   const fingerprints = useAccountsFingerprints(filteredAccounts)
 
   const totalBalance = useMemo(() => {
@@ -219,13 +215,6 @@ export default function AccountList() {
     useVerifyConnection()
   const { blockHeight, nextBlockFee, blockHeightSource } = useNetworkInfo()
 
-  useEffect(() => {
-    const currentNetwork = tabs[tabIndex].key
-    if (currentNetwork !== network) {
-      setSelectedNetwork(currentNetwork)
-    }
-  }, [tabIndex]) // eslint-disable-line react-hooks/exhaustive-deps
-
   async function syncAccounts() {
     if (connectionMode !== 'auto') {
       return
@@ -234,7 +223,7 @@ export default function AccountList() {
     const now = time.now()
 
     const eligibleAccounts = accounts.filter((account) => {
-      if (account.network !== tabs[tabIndex].key) {
+      if (account.network !== network) {
         return false
       }
       if (
@@ -308,11 +297,21 @@ export default function AccountList() {
         return
       }
     }
+    if (action === 'send' && !isImportedAddressAccount(account)) {
+      router.navigate(
+        `/signer/bitcoin/account/${account.id}/signAndSend/selectUtxoList`
+      )
+      return
+    }
+    if (action === 'receive' && !isImportedAddressAccount(account)) {
+      router.navigate(`/signer/bitcoin/account/${account.id}/receive`)
+      return
+    }
     router.navigate(`/signer/bitcoin/account/${account.id}`)
   }
 
   async function handleLoadSampleWallet(type: SampleWallet) {
-    if (isSampleWalletLoaded(type, tabs[tabIndex].key, accounts, addresses)) {
+    if (isSampleWalletLoaded(type, network, accounts, addresses)) {
       toast.info(t('accounts.sampleAlreadyLoaded'))
       return
     }
@@ -335,15 +334,9 @@ export default function AccountList() {
     setKeyCount(1)
     setKeysRequired(1)
 
-    const currentNetwork = tabs[tabIndex].key
+    const bdkNetwork = appNetworkToBdkNetwork(network)
 
-    const bdkNetwork = appNetworkToBdkNetwork(currentNetwork)
-
-    setNetwork(currentNetwork)
-
-    if (currentNetwork !== network) {
-      setSelectedNetwork(currentNetwork)
-    }
+    setNetwork(network)
 
     switch (type) {
       case 'segwit': {
@@ -574,9 +567,7 @@ export default function AccountList() {
   }
 
   function handleReorderAccounts(reorderedAccounts: Account[]) {
-    const otherNetworkAccounts = accounts.filter(
-      (a) => a.network !== tabs[tabIndex].key
-    )
+    const otherNetworkAccounts = accounts.filter((a) => a.network !== network)
     const newAccounts = [...otherNetworkAccounts, ...reorderedAccounts]
     setAccounts(newAccounts)
   }
@@ -591,11 +582,11 @@ export default function AccountList() {
         paddingVertical: 0
       }}
     >
-      {tabs.map((tab, index) => (
+      {NETWORK_TABS.map((tabNetwork) => (
         <SSActionButton
-          key={tab.key}
+          key={tabNetwork}
           style={{ height: 48, width: '30%' }}
-          onPress={() => setTabIndex(index)}
+          onPress={() => setSelectedNetwork(tabNetwork)}
         >
           <SSVStack gap="none">
             <SSText
@@ -603,9 +594,9 @@ export default function AccountList() {
               uppercase
               style={{ letterSpacing: 3, lineHeight: 20 }}
             >
-              {tab.key}
+              {t(`bitcoin.network.${tabNetwork}`)}
             </SSText>
-            {tabIndex === index && (
+            {tabNetwork === network && (
               <View
                 style={{
                   alignSelf: 'center',
@@ -805,13 +796,15 @@ export default function AccountList() {
                 <SSText size="xxs" style={{ color: Colors.gray['500'] }}>
                   {t('accounts.totalBalance')}
                 </SSText>
-                <SSText size="xxs" style={{ color: Colors.gray['200'] }}>
-                  {privacyMode
-                    ? '••••'
-                    : totalBalance.toLocaleString(undefined, {
-                        maximumFractionDigits: 0
-                      })}
-                </SSText>
+                <SSAmountDisplay
+                  privacyMode={privacyMode}
+                  amount={totalBalance}
+                  decimals={0}
+                  useZeroPadding={display.useZeroPadding}
+                  currency={display.currencyUnit}
+                  textSize="xxs"
+                  unitSize="xxs"
+                />
               </SSHStack>
               <View style={{ width: 12 }} />
               <SSHStack gap="xxs" style={{ alignItems: 'baseline' }}>

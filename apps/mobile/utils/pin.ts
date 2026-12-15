@@ -89,7 +89,7 @@ function getPinCursorIndex(pin: string[]): number {
 }
 
 function isPinFilled(pin: string[]): boolean {
-  return !pin.includes('')
+  return pin.length >= PIN_MIN_LENGTH && !pin.includes('')
 }
 
 function fillPinDigit(pin: string[], digit: string): string[] {

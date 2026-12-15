@@ -107,6 +107,20 @@ function sumUtxoValues(utxos: readonly Utxo[]): number {
   return utxos.reduce((sum, utxo) => sum + utxo.value, 0)
 }
 
+// For backends whose unspent list carries no keychain (Bitcoin Core RPC).
+function withAddressKeychain(
+  utxos: readonly Utxo[],
+  addresses: readonly Pick<Address, 'address' | 'keychain'>[]
+): Utxo[] {
+  const keychainByAddress = new Map(
+    addresses.map((address) => [address.address, address.keychain])
+  )
+  return utxos.map((utxo) => ({
+    ...utxo,
+    keychain: keychainByAddress.get(utxo.addressTo ?? '') ?? utxo.keychain
+  }))
+}
+
 function sumValue(groups: OutputGroup[]) {
   return groups.reduce((sum, group) => sum + group.value, 0)
 }
@@ -975,5 +989,6 @@ export {
   selectUtxos,
   sortUtxosForSparrowSelection,
   splitStonewallOutputValues,
-  sumUtxoValues
+  sumUtxoValues,
+  withAddressKeychain
 }

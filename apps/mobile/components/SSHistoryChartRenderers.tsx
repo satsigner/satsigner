@@ -14,7 +14,6 @@ import {
 } from '@shopify/react-native-skia'
 import type { SkParagraph } from '@shopify/react-native-skia'
 import type { ScaleLinear, ScaleTime } from 'd3-scale'
-import { timeFormat } from 'd3-time-format'
 import { Fragment, memo, useEffect, useMemo } from 'react'
 
 import type { useGeistFonts } from '@/hooks/useGeistFonts'
@@ -22,7 +21,7 @@ import type { Utxo } from '@/types/models/Utxo'
 import type { Rectangle } from '@/types/ui/geometry'
 import type { UtxoLabel, UtxoRectangle } from '@/types/ui/historyChart'
 import { formatNumber, formatTxId } from '@/utils/format'
-import { hexToRgba } from '@/utils/historyChart'
+import { formatTimeAxisTick, hexToRgba } from '@/utils/historyChart'
 import { getUtxoOutpoint } from '@/utils/utxo'
 
 const Y_AXIS_TICK_COUNT = 4
@@ -379,20 +378,19 @@ function XAxisRenderer({
   }
   const font = matchFont(fontStyle, customFontManager)
   const ticks = xScale.ticks(3)
-  const tickData = ticks.map((tick, index) => {
-    const currentDate = timeFormat('%b %d')(tick)
-    const previousDate = index > 0 ? timeFormat('%b %d')(ticks[index - 1]) : ''
-    const displayTime = previousDate === currentDate
-    return { currentDate, displayTime, tick, x: xScale(tick) }
-  })
+  const tickData = ticks.map((tick, index) => ({
+    label: formatTimeAxisTick(tick, ticks[index - 1]),
+    tick,
+    x: xScale(tick)
+  }))
   return (
     <>
-      {tickData.map(({ tick, currentDate, displayTime, x }) => (
+      {tickData.map(({ tick, label, x }) => (
         <Group key={tick.getTime().toString()}>
           <Text
             x={x}
             y={chartHeight + (showTransactionInfo ? 60 : 20)}
-            text={displayTime ? timeFormat('%b %d %H:%M')(tick) : currentDate}
+            text={label}
             font={font}
             color="#777777"
           />
