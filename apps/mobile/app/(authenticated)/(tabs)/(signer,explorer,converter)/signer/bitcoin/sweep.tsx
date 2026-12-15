@@ -43,6 +43,7 @@ import {
 
 type KeyScan = {
   privateKeyHex: string
+  compressed: boolean
   utxos: SweepUtxo[]
   error: string
 }
@@ -93,7 +94,9 @@ export default function SweepPrivateKey() {
   const encrypted = isBip38(rawKey)
   const decoded = decodeWif(rawKey, network)
   const currentScan =
-    decoded.ok && keyScan?.privateKeyHex === decoded.privateKeyHex
+    decoded.ok &&
+    keyScan?.privateKeyHex === decoded.privateKeyHex &&
+    keyScan.compressed === decoded.compressed
       ? keyScan
       : undefined
   const scanError = currentScan?.error ?? ''
@@ -135,13 +138,13 @@ export default function SweepPrivateKey() {
         privateKeyHex,
         server
       })
-      setKeyScan({ error: '', privateKeyHex, utxos: found })
+      setKeyScan({ compressed, error: '', privateKeyHex, utxos: found })
     } catch (error) {
       const message =
         error instanceof Error
           ? error.message
           : t('account.sweep.error.scanFailed')
-      setKeyScan({ error: message, privateKeyHex, utxos: [] })
+      setKeyScan({ compressed, error: message, privateKeyHex, utxos: [] })
     }
     setScanning(false)
   }
