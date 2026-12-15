@@ -16,6 +16,7 @@ import {
   BIP38_EC_PREFACTOR_SCRYPT_PARAMS,
   BIP38_EC_QUARTER_LENGTH,
   BIP38_EC_SEEDB_SCRYPT_PARAMS,
+  BIP38_ENCODED_LENGTH,
   BIP38_ENCRYPTED_HALF2_OFFSET,
   BIP38_FLAG_INDEX,
   BIP38_HALF_KEY_LENGTH,
@@ -42,7 +43,10 @@ import {
 
 function decodeBip38Payload(value: string): Uint8Array | undefined {
   const trimmed = value.trim()
-  if (!trimmed.startsWith(BIP38_PREFIX)) {
+  if (
+    trimmed.length !== BIP38_ENCODED_LENGTH ||
+    !trimmed.startsWith(BIP38_PREFIX)
+  ) {
     return undefined
   }
   try {

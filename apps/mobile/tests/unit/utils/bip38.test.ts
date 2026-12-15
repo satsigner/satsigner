@@ -1,3 +1,5 @@
+import bs58check from 'bs58check'
+
 import { decryptBip38, isBip38 } from '@/utils/bip38'
 import { encodeWif } from '@/utils/wif'
 
@@ -27,6 +29,14 @@ describe('isBip38', () => {
       isBip38('6PRVWUbkzzsbcVac2qwfssoUJAN1Xhrg6bNk8J7Nzm5H7kxEbn2Nh2ZoGX')
     ).toBe(false)
     expect(isBip38('')).toBe(false)
+  })
+
+  it('turns away text longer than a BIP38 key without decoding it', () => {
+    const decode = jest.spyOn(bs58check, 'decode')
+
+    expect(isBip38(`6P${'z'.repeat(40_000)}`)).toBe(false)
+    expect(decode).not.toHaveBeenCalled()
+    decode.mockRestore()
   })
 })
 

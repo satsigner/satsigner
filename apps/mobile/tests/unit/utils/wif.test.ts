@@ -4,6 +4,7 @@ import { t } from '@/locales'
 import { descriptorHasPrivateKeyMaterial } from '@/utils/descriptor'
 import {
   decodeWif,
+  detectWif,
   encodeWif,
   isScriptVersionAllowedForWif,
   publicDescriptorFromPrivateKey,
@@ -73,6 +74,18 @@ describe('unlockBip38Wif', () => {
     await expect(
       unlockBip38Wif(ENCRYPTED_COMPRESSED, 'wrong', 'bitcoin')
     ).resolves.toStrictEqual({ ok: false, reason: 'wrongPassphrase' })
+  })
+})
+
+describe('detectWif', () => {
+  it('turns away text longer than a WIF without decoding it', () => {
+    const decode = jest.spyOn(bs58check, 'decode')
+
+    expect(detectWif(`cHNidP8B${'z'.repeat(40_000)}`)).toStrictEqual({
+      ok: false
+    })
+    expect(decode).not.toHaveBeenCalled()
+    decode.mockRestore()
   })
 })
 

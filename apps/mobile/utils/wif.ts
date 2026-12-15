@@ -22,6 +22,9 @@ const PRIVATE_KEY_HEX_LENGTH = PRIVATE_KEY_BYTE_LENGTH * 2
 const WIF_VERSION_MAINNET = 0x80
 const WIF_VERSION_TESTNET = 0xef
 const WIF_COMPRESSED_FLAG = 0x01
+// A WIF is 51 (uncompressed) or 52 (compressed) Base58 characters. Longer
+// text, such as a pasted PSBT, is turned away before the quadratic decode.
+const WIF_MAX_ENCODED_LENGTH = 52
 const COMPRESSED_PUBLIC_KEY_PREFIX_HEX_LENGTH =
   COMPRESSED_PUBKEY_PREFIX_BYTES * 2
 const HEX_PATTERN = /^[0-9a-f]+$/i
@@ -84,7 +87,7 @@ export function wifScriptLimits(compressed: boolean): WifScriptLimit[] {
 
 export function detectWif(wif: string): WifDetectResult {
   const trimmed = wif.trim()
-  if (!trimmed) {
+  if (!trimmed || trimmed.length > WIF_MAX_ENCODED_LENGTH) {
     return { ok: false }
   }
 

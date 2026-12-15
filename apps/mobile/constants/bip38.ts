@@ -1,6 +1,7 @@
 // BIP38 encrypted private keys:
 // https://github.com/bitcoin/bips/blob/master/bip-0038.mediawiki
 export const BIP38_PREFIX = '6P'
+export const BIP38_ENCODED_LENGTH = 58
 export const BIP38_PAYLOAD_LENGTH = 39
 export const BIP38_PREFIX_BYTE = 0x01
 export const BIP38_TYPE_NO_EC_MULTIPLY = 0x42
