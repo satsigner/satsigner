@@ -4,6 +4,7 @@ import type { MMKV } from 'react-native-mmkv'
 import QuickCrypto from 'react-native-quick-crypto'
 
 import { DEV_CONSOLE_PERSISTED_SLOTS } from '@/constants/devConsole'
+import { SECURE_STORE_OPTIONS } from '@/storage/encrypted'
 import type { DevConsoleEntry } from '@/types/models/DevConsole'
 import { isRecord } from '@/utils/object'
 
@@ -11,10 +12,6 @@ const STORAGE_ID = 'mmkv.devconsole'
 export const DEV_CONSOLE_LOG_KEY_STORE_KEY = 'dev_console_log_key'
 // MMKV's AES-256 takes at most 32 key bytes: 16 random bytes as hex.
 const ENCRYPTION_KEY_BYTES = 16
-
-const SECURE_STORE_OPTIONS: SecureStore.SecureStoreOptions = {
-  keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY
-}
 
 const opened: { storage: MMKV | null } = { storage: null }
 
