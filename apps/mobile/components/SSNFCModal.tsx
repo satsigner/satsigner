@@ -16,10 +16,7 @@ import { Colors } from '@/styles'
 import type { NfcPayloadKind, NFCReadResult } from '@/types/models/Nfc'
 import { NfcCancelledError } from '@/utils/nfcError'
 import { openDeviceNfcSettings } from '@/utils/nfcHce'
-import {
-  formatByteSize,
-  getTransferProgressPercent
-} from '@/utils/nfcProtocol'
+import { formatByteSize, getTransferProgressPercent } from '@/utils/nfcProtocol'
 import { sanitizeScannedText } from '@/utils/parse'
 
 type SSNFCModalProps = {

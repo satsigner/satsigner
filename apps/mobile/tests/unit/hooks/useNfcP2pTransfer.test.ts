@@ -135,7 +135,10 @@ function mockSatsignerPeer(wire: Uint8Array) {
       const offset =
         apdu[5] * 0x01_00_00_00 + ((apdu[6] << 16) | (apdu[7] << 8) | apdu[8])
       const reqLen = (apdu[9] << 8) | apdu[10]
-      const slice = wire.subarray(offset, Math.min(offset + reqLen, wire.length))
+      const slice = wire.subarray(
+        offset,
+        Math.min(offset + reqLen, wire.length)
+      )
       return Promise.resolve([...slice, 0x90, 0x00])
     }
     if (ins === INS_ACK_COMPLETE) {
