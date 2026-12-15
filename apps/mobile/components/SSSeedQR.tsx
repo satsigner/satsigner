@@ -37,6 +37,7 @@ export default function SSSeedQR({
   const encoded = visible
     ? encodeStandardSeedQR(mnemonic, getWordList(mnemonicWordList))
     : null
+  const encodeFailed = visible && !encoded
 
   const maxQrSize =
     encoded?.wordCount === SEED_QR_12_WORDS
@@ -88,6 +89,11 @@ export default function SSSeedQR({
               {t('account.seed.qr.description')}
             </SSText>
           </>
+        ) : null}
+        {encodeFailed ? (
+          <SSText center color="muted">
+            {t('account.seed.qr.encodeFailed')}
+          </SSText>
         ) : null}
       </SSVStack>
     </SSModal>
