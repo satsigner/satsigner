@@ -16,6 +16,7 @@ import {
   MIN_SWEEP_FEE_RATE,
   SWEEP_FALLBACK_FEE_RATE
 } from '@/constants/wifSweep'
+import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import { useSelectModalDraft } from '@/hooks/useSelectModalDraft'
 import SSFormLayout from '@/layouts/SSFormLayout'
 import SSHStack from '@/layouts/SSHStack'
@@ -35,7 +36,7 @@ import type {
 import { getArkSweepDestinations } from '@/utils/arkOnchainSweep'
 import { isBip38 } from '@/utils/bip38'
 import type { DetectedContent } from '@/utils/contentDetector'
-import { formatNumber } from '@/utils/format'
+import { formatMaskedNumber, formatMaskedSats } from '@/utils/format'
 import { decodeWif, wifInputError } from '@/utils/wif'
 import {
   computeSweepEstimate,
@@ -44,6 +45,7 @@ import {
 
 export default function SweepPrivateKey() {
   const router = useRouter()
+  const { privacyMode } = useDisplayPreferences()
   const accounts = useAccountsStore((state) => state.accounts)
   const [network, nextBlockFee, server] = useBlockchainStore(
     useShallow((state) => [
@@ -192,7 +194,7 @@ export default function SweepPrivateKey() {
     toast.success(
       t('account.sweep.success', {
         account: sweptTo.name,
-        amount: formatNumber(receiveSats)
+        amount: formatMaskedNumber(receiveSats, privacyMode)
       })
     )
     setBroadcasting(false)
@@ -342,7 +344,7 @@ export default function SweepPrivateKey() {
                         {t('account.sweep.balanceFound')}
                       </SSText>
                       <SSText weight="medium">
-                        {`${formatNumber(estimate.totalSats)} sats (${t(
+                        {`${formatMaskedSats(estimate.totalSats, privacyMode)} (${t(
                           'account.sweep.utxoCount',
                           { count: utxos.length }
                         )})`}
@@ -350,14 +352,16 @@ export default function SweepPrivateKey() {
                     </SSHStack>
                     <SSHStack justifyBetween>
                       <SSText color="muted">{t('account.sweep.fee')}</SSText>
-                      <SSText>{`${formatNumber(estimate.feeSats)} sats`}</SSText>
+                      <SSText>
+                        {formatMaskedSats(estimate.feeSats, privacyMode)}
+                      </SSText>
                     </SSHStack>
                     <SSHStack justifyBetween>
                       <SSText color="muted">
                         {t('account.sweep.receive')}
                       </SSText>
                       <SSText weight="bold">
-                        {`${formatNumber(estimate.receiveSats)} sats`}
+                        {formatMaskedSats(estimate.receiveSats, privacyMode)}
                       </SSText>
                     </SSHStack>
                     <SSText color="muted" size="xs">
