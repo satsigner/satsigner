@@ -119,12 +119,10 @@ function parseDirectVideoEmbed(
   if (!declaredVideo && !VIDEO_FILE_EXT_RE.test(u)) {
     return null
   }
-  const thumbnailUrl =
-    imeta?.image && isSafeHttpUrl(imeta.image) ? imeta.image : undefined
   return {
     ...(imeta?.aspectRatio ? { aspectRatio: imeta.aspectRatio } : {}),
     provider: 'direct',
-    ...(thumbnailUrl ? { thumbnailUrl } : {}),
+    ...(imeta?.image ? { thumbnailUrl: imeta.image } : {}),
     watchUrl: u
   }
 }
