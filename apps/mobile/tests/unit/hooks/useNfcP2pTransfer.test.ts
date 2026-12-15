@@ -6,7 +6,7 @@ import type { ReactTestRenderer } from 'react-test-renderer'
 import { useNFCEmitter } from '@/hooks/useNFCEmitter'
 import { useNFCReader } from '@/hooks/useNFCReader'
 import type { NativeHceEvent } from '@/utils/nfcHce'
-import { encodeTransferEnvelope } from '@/utils/nfcProtocol'
+import { encodeTransferEnvelope, NfcIntegrityError } from '@/utils/nfcProtocol'
 
 const hceState: {
   canUse: boolean
@@ -104,6 +104,51 @@ jest.mock<typeof import('react-native-nfc-manager')>(
   }
 )
 
+const INS_SELECT = 0xa4
+const INS_READ_CHUNK = 0xb1
+const INS_ACK_COMPLETE = 0xb2
+
+function mockSatsignerPeer(wire: Uint8Array) {
+  mockRequestTechnology.mockResolvedValue('IsoDep')
+  mockTransceive.mockImplementation((apdu: number[]) => {
+    const [, ins] = apdu
+    if (ins === INS_SELECT) {
+      const len = wire.length
+      return Promise.resolve([
+        0x01,
+        0x00,
+        (len >>> 24) & 0xff,
+        (len >>> 16) & 0xff,
+        (len >>> 8) & 0xff,
+        len & 0xff,
+        0x00,
+        0xf0,
+        0x01,
+        0x02,
+        0x03,
+        0x04,
+        0x90,
+        0x00
+      ])
+    }
+    if (ins === INS_READ_CHUNK) {
+      const offset =
+        apdu[5] * 0x01_00_00_00 + ((apdu[6] << 16) | (apdu[7] << 8) | apdu[8])
+      const reqLen = (apdu[9] << 8) | apdu[10]
+      const slice = wire.subarray(offset, Math.min(offset + reqLen, wire.length))
+      return Promise.resolve([...slice, 0x90, 0x00])
+    }
+    if (ins === INS_ACK_COMPLETE) {
+      return Promise.resolve([0x90, 0x00])
+    }
+    return Promise.resolve([0x6a, 0x82])
+  })
+}
+
+function sentInstructions(): number[] {
+  return mockTransceive.mock.calls.map(([apdu]: [number[]]) => apdu[1])
+}
+
 const mountedRenderers: ReactTestRenderer[] = []
 
 async function renderHooks() {
@@ -200,51 +245,39 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     const encoded = encodeTransferEnvelope(largeText, 'address', {
       compress: false
     })
-    const wire = encoded.envelopeBytes
-
-    mockRequestTechnology.mockResolvedValue('IsoDep')
-    mockTransceive.mockImplementation((apdu: number[]) => {
-      const [, ins] = apdu
-      if (ins === 0xa4) {
-        const len = wire.length
-        return Promise.resolve([
-          0x01,
-          0x00,
-          (len >>> 24) & 0xff,
-          (len >>> 16) & 0xff,
-          (len >>> 8) & 0xff,
-          len & 0xff,
-          0x00,
-          0xf0,
-          0x01,
-          0x02,
-          0x03,
-          0x04,
-          0x90,
-          0x00
-        ])
-      }
-      if (ins === 0xb1) {
-        const offset =
-          apdu[5] * 0x01_00_00_00 + ((apdu[6] << 16) | (apdu[7] << 8) | apdu[8])
-        const reqLen = (apdu[9] << 8) | apdu[10]
-        const slice = wire.subarray(
-          offset,
-          Math.min(offset + reqLen, wire.length)
-        )
-        return Promise.resolve([...slice, 0x90, 0x00])
-      }
-      if (ins === 0xb2) {
-        return Promise.resolve([0x90, 0x00])
-      }
-      return Promise.resolve([0x6a, 0x82])
-    })
+    mockSatsignerPeer(encoded.envelopeBytes)
 
     const result = await act(async () => refs.reader?.readNFCTag())
     expect(result?.text).toBe(largeText)
     expect(result?.stats?.protocol).toBe('satsigner-hce')
     expect(result?.stats?.integrityVerified).toBe(true)
     expect(result?.stats?.chunkCount).toBeGreaterThan(1)
+    expect(sentInstructions()).toContain(INS_ACK_COMPLETE)
+  })
+
+  it('rejects a corrupted payload without acknowledging completion', async () => {
+    const refs = await renderHooks()
+    const encoded = encodeTransferEnvelope(
+      'bitcoin:bc1qtest?label='.repeat(20),
+      'address',
+      { compress: false }
+    )
+    const corrupted = new Uint8Array(encoded.envelopeBytes)
+    corrupted[corrupted.length - 1] ^= 0xff
+    mockSatsignerPeer(corrupted)
+
+    const outcome: { error?: unknown } = {}
+    await act(async () => {
+      try {
+        await refs.reader?.readNFCTag()
+      } catch (error) {
+        outcome.error = error
+      }
+    })
+
+    expect(outcome.error).toBeInstanceOf(NfcIntegrityError)
+    expect(sentInstructions()).not.toContain(INS_ACK_COMPLETE)
+    expect(refs.reader?.isReading).toBe(false)
   })
 
   it('falls back to NDEF URI decoding when peer does not select Satsigner AID', async () => {

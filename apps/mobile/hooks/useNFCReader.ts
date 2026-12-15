@@ -181,14 +181,15 @@ async function readSatsignerIsoDep(
     options.onProgress?.(nextProgress)
   }
 
+  const elapsedMs = Math.max(1, Date.now() - startedAt)
+  const decoded = decodeTransferEnvelope(buffer)
+
   try {
     await NfcManager.isoDepHandler.transceive(buildAckCompleteApdu())
   } catch {
-    // Best-effort ACK; full payload is already received.
+    // Best-effort ACK; full payload is already received and verified.
   }
 
-  const elapsedMs = Math.max(1, Date.now() - startedAt)
-  const decoded = decodeTransferEnvelope(buffer)
   log?.(
     `Verified SHA-256 ${decoded.sha256Hex.slice(0, 16)}... (${decoded.rawByteLength}B raw, ${decoded.wireByteLength}B wire, ${elapsedMs}ms)`
   )
