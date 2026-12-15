@@ -1,5 +1,6 @@
 import { createElement } from 'react'
 import { Platform } from 'react-native'
+import { NfcError } from 'react-native-nfc-manager'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
 
@@ -63,6 +64,7 @@ const mockRequestTechnology = jest.fn()
 const mockGetTag = jest.fn()
 const mockCancelTechnologyRequest = jest.fn()
 const mockGetMaxTransceiveLength = jest.fn()
+const mockWriteNdefMessage = jest.fn()
 
 jest.mock<typeof import('react-native-nfc-manager')>(
   'react-native-nfc-manager',
@@ -96,6 +98,9 @@ jest.mock<typeof import('react-native-nfc-manager')>(
         getTag: () => mockGetTag(),
         isoDepHandler: {
           transceive: (bytes: number[]) => mockTransceive(bytes)
+        },
+        ndefHandler: {
+          writeNdefMessage: (bytes: number[]) => mockWriteNdefMessage(bytes)
         },
         requestTechnology: (...args: unknown[]) =>
           mockRequestTechnology(...args),
@@ -177,6 +182,10 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
 
   beforeEach(() => {
     jest.clearAllMocks()
+    mockRequestTechnology.mockReset()
+    mockTransceive.mockReset()
+    mockGetTag.mockReset()
+    mockWriteNdefMessage.mockReset()
     Object.defineProperty(Platform, 'OS', {
       configurable: true,
       value: 'android'
@@ -205,7 +214,10 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     const refs = await renderHooks()
     const payload = 'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh'
 
-    const emitPromise = refs.emitter?.emitNFCTag(payload, { kind: 'address' })
+    const emitPromise = refs.emitter?.emitNFCTag(payload, {
+      kind: 'address',
+      mode: 'hce'
+    })
     await act(async () => {
       await Promise.resolve()
     })
@@ -247,7 +259,9 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     const refs = await renderHooks()
     const compressiblePayload = 'A'.repeat(500)
 
-    const emitPromise = refs.emitter?.emitNFCTag(compressiblePayload)
+    const emitPromise = refs.emitter?.emitNFCTag(compressiblePayload, {
+      mode: 'hce'
+    })
     await act(async () => {
       await Promise.resolve()
     })
@@ -277,7 +291,9 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     const idleRenderer = mountedRenderers.pop()
 
     const pendingSend = sender.emitter
-      ?.emitNFCTag('bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh')
+      ?.emitNFCTag('bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh', {
+        mode: 'hce'
+      })
       .catch(() => null)
     await act(async () => {
       await Promise.resolve()
@@ -298,6 +314,92 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     })
     await pendingSend
     expect(mockStopHceEmulation).toHaveBeenCalledTimes(1)
+  })
+
+  it('writes to a physical tag unless phone emulation is asked for', async () => {
+    const refs = await renderHooks()
+    mockRequestTechnology.mockResolvedValueOnce('Ndef')
+    mockWriteNdefMessage.mockResolvedValueOnce(undefined)
+
+    await act(async () => {
+      await refs.emitter?.emitNFCTag('70736274ff01', { kind: 'psbt' })
+    })
+
+    expect(refs.emitter?.isHceSupported).toBe(true)
+    expect(mockStartHceEmulation).not.toHaveBeenCalled()
+    expect(mockRequestTechnology).toHaveBeenCalledWith('Ndef')
+    expect(mockWriteNdefMessage).toHaveBeenCalledTimes(1)
+  })
+
+  it('switches a send from phone emulation to a tag', async () => {
+    const refs = await renderHooks()
+    mockRequestTechnology.mockReturnValueOnce(
+      Promise.withResolvers<string>().promise
+    )
+
+    const phoneSend = refs.emitter
+      ?.emitNFCTag('bc1qtest', { mode: 'hce' })
+      .catch((error: unknown) => error)
+    await act(async () => {
+      await Promise.resolve()
+    })
+    await act(async () => {
+      hceState.listener?.({
+        bytesTransferred: 40,
+        chunkIndex: 1,
+        chunkSize: 40,
+        protocol: 'satsigner',
+        totalBytes: 86,
+        type: 'chunk_sent'
+      })
+    })
+    expect(refs.emitter?.progress?.bytesTransferred).toBe(40)
+
+    await act(async () => {
+      void refs.emitter?.cancelNFCScan()
+      void refs.emitter
+        ?.emitNFCTag('bc1qtest', { mode: 'tag' })
+        .catch(() => null)
+      await Promise.resolve()
+    })
+
+    await expect(phoneSend).resolves.toBeInstanceOf(NfcCancelledError)
+    expect(mockStopHceEmulation).toHaveBeenCalledTimes(1)
+    expect(mockRequestTechnology).toHaveBeenCalledWith('Ndef')
+    expect(refs.emitter?.isEmitting).toBe(true)
+    expect(refs.emitter?.progress).toBeNull()
+  })
+
+  it('keeps the new phone send active when the cancelled tag request settles late', async () => {
+    const refs = await renderHooks()
+    const tagRequest = Promise.withResolvers<string>()
+    mockRequestTechnology.mockReturnValueOnce(tagRequest.promise)
+
+    const tagSend = refs.emitter
+      ?.emitNFCTag('bc1qtest', { mode: 'tag' })
+      .catch((error: unknown) => error)
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(refs.emitter?.isEmitting).toBe(true)
+
+    await act(async () => {
+      void refs.emitter?.cancelNFCScan()
+      void refs.emitter
+        ?.emitNFCTag('bc1qtest', { mode: 'hce' })
+        .catch(() => null)
+      await Promise.resolve()
+    })
+    expect(mockStartHceEmulation).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      tagRequest.reject(new NfcError.UserCancel())
+      await tagSend
+    })
+
+    await expect(tagSend).resolves.toBeInstanceOf(NfcCancelledError)
+    expect(mockCancelTechnologyRequest).toHaveBeenCalledWith()
+    expect(refs.emitter?.isEmitting).toBe(true)
   })
 
   it('does not start emulation when the send is cancelled while starting', async () => {

@@ -2533,13 +2533,16 @@
     "button.startWriting": "Send via NFC",
     "button.writing": "Sending",
     "description.read": "Hold your device near another Satsigner or NFC tag",
-    "description.write": "Hold your device near another Satsigner or NFC tag",
+    "description.writePhone": "Hold your phone against the other phone while it scans",
+    "description.writeTag": "Hold your phone against the NFC tag or signer",
     "error.noDataToWrite": "No data to send over NFC",
     "error.readFailed": "Failed to read NFC data",
     "error.writeFailed": "Failed to send NFC data",
     "mode.read": "Receive NFC",
     "mode.write": "Send NFC",
-    "success.write": "Data sent via NFC"
+    "success.write": "Data sent via NFC",
+    "target.phone": "Phone",
+    "target.tag": "Tag or signer"
   },
   "nip46": {
     "chat.approve.one": "Sign",

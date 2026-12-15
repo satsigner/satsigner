@@ -8,6 +8,7 @@ import {
   NFC_MAX_NDEF_T4T_BYTES
 } from '@/constants/nfc'
 import type {
+  NfcEmitMode,
   NfcPayloadKind,
   NfcTransferProgress,
   NfcTransferStats
@@ -31,7 +32,7 @@ import { toNfcSessionError } from '@/utils/nfcSession'
 export type EmitNfcOptions = {
   compress?: boolean
   kind?: NfcPayloadKind
-  mode?: 'auto' | 'hce' | 'tag'
+  mode?: NfcEmitMode
   onEvent?: (event: NativeHceEvent) => void
   onProgress?: (progress: NfcTransferProgress) => void
 }
@@ -84,6 +85,7 @@ export function useNFCEmitter() {
   const [isSupported, setIsSupported] = useState(false)
   const [isEnabled, setIsEnabled] = useState(false)
   const [isEmitting, setIsEmitting] = useState(false)
+  const [isHceSupported, setIsHceSupported] = useState(false)
   const [progress, setProgress] = useState<NfcTransferProgress | null>(null)
 
   const hceCancelRef = useRef<(() => void) | null>(null)
@@ -97,6 +99,7 @@ export function useNFCEmitter() {
     const status = await getNfcAdapterStatus()
     setIsSupported(status.isSupported)
     setIsEnabled(status.isEnabled)
+    setIsHceSupported(canUseAndroidHce())
   }, [])
 
   useEffect(() => {
@@ -284,6 +287,7 @@ export function useNFCEmitter() {
   ): Promise<void> {
     tagRequestActiveRef.current = true
     setIsEmitting(true)
+    setProgress(null)
     try {
       await NfcManager.requestTechnology(NfcTech.Ndef)
     } catch (requestError) {
@@ -344,7 +348,9 @@ export function useNFCEmitter() {
       throw new NfcDisabledError()
     }
 
-    const mode = options.mode ?? 'auto'
+    // A tag or hardware signer cannot read a phone acting as a card, so
+    // emulation only runs when the caller asks for it.
+    const mode = options.mode ?? 'tag'
     const shouldUseHce =
       mode === 'hce' || (mode === 'auto' && canUseAndroidHce())
 
@@ -377,6 +383,7 @@ export function useNFCEmitter() {
     isEmitting,
     isEnabled,
     isHardwareSupported,
+    isHceSupported,
     progress
   }
 }

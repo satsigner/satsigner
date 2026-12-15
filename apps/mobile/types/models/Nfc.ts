@@ -10,6 +10,10 @@ export type NfcPayloadKind =
 
 export type NfcChunkMode = 'auto' | 'short' | 'extended1k' | 'extended4k'
 
+export type NfcEmitMode = 'auto' | 'hce' | 'tag'
+
+export type NfcWriteTarget = Exclude<NfcEmitMode, 'auto'>
+
 export type NfcTransferProtocol = 'satsigner-hce' | 'ndef-t4t' | 'ndef-tag'
 
 export type NfcTransferProgress = {
