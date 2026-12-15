@@ -23,6 +23,14 @@ function createEncryptionKey(): string {
   return key
 }
 
+function openLogStorage(encryptionKey: string): MMKV {
+  return createMMKV({
+    encryptionKey,
+    encryptionType: 'AES-256',
+    id: STORAGE_ID
+  })
+}
+
 /**
  * Opened on first use so production builds, which never log, never touch the
  * keychain. The key lives in secure storage, so the log file is unreadable
@@ -34,11 +42,7 @@ function getStorage(): MMKV | null {
   }
   try {
     const storedKey = SecureStore.getItem(DEV_CONSOLE_LOG_KEY_STORE_KEY)
-    const storage = createMMKV({
-      encryptionKey: storedKey ?? createEncryptionKey(),
-      encryptionType: 'AES-256',
-      id: STORAGE_ID
-    })
+    const storage = openLogStorage(storedKey ?? createEncryptionKey())
     if (!storedKey) {
       // Whatever is on disk was written without this key: drop it.
       storage.clearAll()
@@ -159,11 +163,7 @@ export function clearDevConsoleStorage(): void {
   try {
     const storedKey = SecureStore.getItem(DEV_CONSOLE_LOG_KEY_STORE_KEY)
     if (storedKey) {
-      createMMKV({
-        encryptionKey: storedKey,
-        encryptionType: 'AES-256',
-        id: STORAGE_ID
-      }).clearAll()
+      openLogStorage(storedKey).clearAll()
     }
   } catch {
     /* best-effort */
