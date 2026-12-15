@@ -84,6 +84,7 @@ export default function WatchOnly() {
     fingerprint,
     setCreationType,
     clearAccount,
+    clearKeys,
     getAccountData,
     setFingerprint,
     setExternalDescriptor,
@@ -99,6 +100,7 @@ export default function WatchOnly() {
       state.fingerprint,
       state.setCreationType,
       state.clearAccount,
+      state.clearKeys,
       state.getAccountData,
       state.setFingerprint,
       state.setExternalDescriptor,
@@ -278,7 +280,8 @@ export default function WatchOnly() {
       toast.error(t('watchonly.error.networkMismatch'))
     }
 
-    setIsValidXpub(!nextXpub || validXpub)
+    const validKey = validXpub && validForNetwork
+    setIsValidXpub(!nextXpub || validKey)
 
     if (parsed.fingerprint) {
       setLocalFingerprint(parsed.fingerprint)
@@ -288,7 +291,7 @@ export default function WatchOnly() {
     }
 
     if (selectedOption === 'importExtendedPub') {
-      setIsDisabled(!validXpub)
+      setIsDisabled(!validKey)
     }
 
     setXpub(nextXpub)
@@ -680,6 +683,8 @@ export default function WatchOnly() {
   }
 
   async function createWatchOnlyAccount() {
+    // A failed earlier try leaves its keys in the draft.
+    clearKeys()
     if (selectedOption === 'importExtendedPub') {
       if (!xpub || !scriptVersion) {
         toast.error(t('watchonly.error.missingFields'))
@@ -730,6 +735,8 @@ export default function WatchOnly() {
     }
 
     updateAccount(data.accountWithEncryptedSecret)
+    // Only a created account ends the draft; a failed try keeps it for a retry.
+    clearAccount()
     toast.success(t('watchonly.success.accountCreated'))
     router.dismissAll()
     router.navigate(
@@ -752,7 +759,6 @@ export default function WatchOnly() {
         toast.error(t('watchonly.error.creationFailed'))
       })
       .finally(() => {
-        clearAccount()
         setIsLoadingWallet(false)
       })
   }

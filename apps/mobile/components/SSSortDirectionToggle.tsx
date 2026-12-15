@@ -17,6 +17,8 @@ type SSSortDirectionToggleProps = {
   /** When false, label and arrow are muted (inactive sort field). */
   active?: boolean
   initialDirection?: Direction
+  /** Controls the arrow when the sort direction is owned by the caller. */
+  direction?: Direction
   onDirectionChanged(direction: Direction): void
 }
 
@@ -24,14 +26,16 @@ function SSSortDirectionToggle({
   label,
   active = true,
   initialDirection = 'desc',
+  direction: controlledDirection,
   onDirectionChanged
 }: SSSortDirectionToggleProps) {
-  const [direction, setDirection] = useState(initialDirection)
+  const [localDirection, setLocalDirection] = useState(initialDirection)
+  const direction = controlledDirection ?? localDirection
 
   function handleToggle() {
     const newDirection = direction === 'asc' ? 'desc' : 'asc'
 
-    setDirection(newDirection)
+    setLocalDirection(newDirection)
     onDirectionChanged(newDirection)
   }
 

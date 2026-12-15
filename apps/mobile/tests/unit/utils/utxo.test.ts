@@ -9,7 +9,8 @@ import {
   selectStonewallUtxos,
   selectUtxos,
   sortUtxosForSparrowSelection,
-  sumUtxoValues
+  sumUtxoValues,
+  withAddressKeychain
 } from '@/utils/utxo'
 
 const STONEWALL_TEST_SEED = 42
@@ -481,5 +482,35 @@ describe('getOrphanedInputs', () => {
     expect(
       getOrphanedInputs([input], [{ txid: input.txid, vout: input.vout }])
     ).toStrictEqual([])
+  })
+})
+
+describe('withAddressKeychain', () => {
+  const base = { txid: 'ab'.repeat(32), value: 1000, vout: 0 }
+
+  it('takes the keychain of the matching derived address', () => {
+    const utxos: Utxo[] = [
+      { ...base, addressTo: 'tb1qreceive', keychain: 'external' },
+      { ...base, addressTo: 'tb1qchange', keychain: 'external', vout: 1 }
+    ]
+
+    const keyed = withAddressKeychain(utxos, [
+      { address: 'tb1qreceive', keychain: 'external' },
+      { address: 'tb1qchange', keychain: 'internal' }
+    ])
+
+    expect(keyed.map((utxo) => utxo.keychain)).toStrictEqual([
+      'external',
+      'internal'
+    ])
+  })
+
+  it('keeps the keychain of an output with no known address', () => {
+    const [keyed] = withAddressKeychain(
+      [{ ...base, addressTo: 'tb1qunknown', keychain: 'external' }],
+      [{ address: 'tb1qchange', keychain: 'internal' }]
+    )
+
+    expect(keyed?.keychain).toBe('external')
   })
 })

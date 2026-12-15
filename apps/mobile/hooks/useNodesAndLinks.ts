@@ -226,8 +226,7 @@ export const useNodesAndLinks = ({
 
       const { size, vsize } = estimateTransactionSize(
         [...inputs.values()],
-        outputs,
-        true
+        outputs
       )
       const minerFee =
         minerFeeSats !== undefined

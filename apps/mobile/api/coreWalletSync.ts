@@ -25,7 +25,7 @@ import { peekDerivedAddress } from '@/utils/derivedAddress'
 import { RpcError } from '@/utils/errors'
 import { computeRpcScanStartHeight } from '@/utils/rpcScanStartHeight'
 import { sleep } from '@/utils/time'
-import { sumUtxoValues } from '@/utils/utxo'
+import { sumUtxoValues, withAddressKeychain } from '@/utils/utxo'
 import {
   annotateTransactionsWithWalletOwnership,
   collectTransactionOutputAddresses,
@@ -784,10 +784,12 @@ async function syncWithCoreWallet(
     internal: coreMaxInternal
   })
 
+  const keyedUtxos = withAddressKeychain(utxos, addresses)
+
   const ownedTransactions = annotateTransactionsWithWalletOwnership(
     transactions,
     addresses,
-    utxos
+    keyedUtxos
   )
   const confirmedTxids = new Set(
     ownedTransactions
@@ -798,18 +800,20 @@ async function syncWithCoreWallet(
     addresses,
     rpcLastBlockHash: sinceResult.lastblock,
     summary: {
-      balance: sumUtxoValues(utxos.filter((u) => confirmedTxids.has(u.txid))),
+      balance: sumUtxoValues(
+        keyedUtxos.filter((u) => confirmedTxids.has(u.txid))
+      ),
       numberOfAddresses: addresses.filter(
         (a) => a.keychain === 'external' && usedAddresses.has(a.address)
       ).length,
       numberOfTransactions: ownedTransactions.length,
-      numberOfUtxos: utxos.length,
+      numberOfUtxos: keyedUtxos.length,
       satsInMempool: sumUtxoValues(
-        utxos.filter((u) => !confirmedTxids.has(u.txid))
+        keyedUtxos.filter((u) => !confirmedTxids.has(u.txid))
       )
     },
     transactions: ownedTransactions,
-    utxos
+    utxos: keyedUtxos
   }
 }
 

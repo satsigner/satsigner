@@ -13,6 +13,7 @@ import {
   fiatSeriesColor,
   fiatYDomain,
   formatFiatAxisTick,
+  formatTimeAxisTick,
   hexToRgba,
   historyChartMargin,
   maxFiatValue,
@@ -474,5 +475,24 @@ describe('formatFiatAxisTick', () => {
     expect(formatFiatAxisTick(1000)).toBe('1k')
     expect(formatFiatAxisTick(1500)).toBe('1.5k')
     expect(formatFiatAxisTick(12_345_678)).toBe('12.3M')
+  })
+})
+
+describe('formatTimeAxisTick', () => {
+  it('labels year boundaries with the year', () => {
+    expect(formatTimeAxisTick(new Date(2025, 0, 1))).toBe('2025')
+    expect(formatTimeAxisTick(new Date(2026, 0, 1), new Date(2025, 0, 1))).toBe(
+      '2026'
+    )
+  })
+
+  it('labels other ticks with month and day', () => {
+    expect(formatTimeAxisTick(new Date(2025, 2, 15))).toBe('Mar 15')
+  })
+
+  it('adds the time when the previous tick falls on the same day', () => {
+    expect(
+      formatTimeAxisTick(new Date(2025, 2, 15, 12), new Date(2025, 2, 15, 6))
+    ).toBe('Mar 15 12:00')
   })
 })
