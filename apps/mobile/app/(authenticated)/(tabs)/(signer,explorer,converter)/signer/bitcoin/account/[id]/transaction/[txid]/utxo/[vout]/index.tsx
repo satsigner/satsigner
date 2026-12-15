@@ -235,7 +235,7 @@ function UtxoDetails({
           <SSSeparator color="gradient" />
           <SSVStack>
             <SSText weight="bold" uppercase>
-              {t('utxo.unlockingScript')}
+              {t('utxo.lockingScript')}
             </SSText>
             <SSScriptDecoded script={utxo?.script || []} />
           </SSVStack>

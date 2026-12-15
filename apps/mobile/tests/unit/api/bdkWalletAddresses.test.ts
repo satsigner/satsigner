@@ -138,4 +138,20 @@ describe('wallet overview lookups', () => {
       new Date(CONFIRMED_AT_SECONDS * MS_PER_SECOND)
     ])
   })
+
+  it('keeps the keychain of each unspent output', () => {
+    const wallet = singleScriptWallet()
+    wallet.transactions.mockReturnValue([confirmedTxDetails()])
+    wallet.listUnspent.mockReturnValue([
+      localOutput(0, P2WPKH_SCRIPT_HEX),
+      { ...localOutput(1, P2WPKH_SCRIPT_HEX), keychain: KeychainKind.Internal }
+    ])
+
+    const overview = getWalletOverview(wallet, Network.Testnet, 20)
+
+    expect(overview.utxos.map((utxo) => utxo.keychain)).toStrictEqual([
+      'external',
+      'internal'
+    ])
+  })
 })

@@ -305,6 +305,9 @@ export class MempoolOracle implements BlockchainOracle {
     const fiatPrice = await this.getPriceAt(currency, timestamp)
     const priceValues: PriceValue[] = []
     for (const vin of tx.vin) {
+      if (!vin.prevout) {
+        continue
+      }
       const { value } = vin.prevout
       const fiatValue = satoshiToFiat(fiatPrice, value)
       priceValues.push({ currency, fiatPrice, fiatValue, value })

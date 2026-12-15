@@ -134,12 +134,12 @@ function cascadeAddrLabel(accountId: string, addr: string, label: string) {
       `INSERT OR IGNORE INTO labels (ref, account_id, type, label)
        SELECT (u.txid || ':' || u.vout), ?, 'output', ?
        FROM utxos u
-       WHERE u.address_to = ? AND u.account_id = ?
+       WHERE u.address_to = ? AND u.account_id = ? AND ? != ''
          AND NOT EXISTS (
            SELECT 1 FROM labels l
            WHERE l.ref = (u.txid || ':' || u.vout) AND l.account_id = ?
          )`,
-      [accountId, label, addr, accountId, accountId]
+      [accountId, label, addr, accountId, label, accountId]
     )
     tx.execute(
       `UPDATE utxos SET label = ?
@@ -158,11 +158,11 @@ function cascadeAddrLabel(accountId: string, addr: string, label: string) {
       `INSERT OR IGNORE INTO labels (ref, account_id, type, label)
        SELECT o.tx_id, ?, 'tx', ?
        FROM tx_outputs o
-       WHERE o.address = ? AND o.account_id = ?
+       WHERE o.address = ? AND o.account_id = ? AND ? != ''
          AND NOT EXISTS (
            SELECT 1 FROM labels l WHERE l.ref = o.tx_id AND l.account_id = ?
          )`,
-      [accountId, label, addr, accountId, accountId]
+      [accountId, label, addr, accountId, label, accountId]
     )
     tx.execute(
       `UPDATE transactions SET label = ?
@@ -183,11 +183,11 @@ function cascadeAddrLabel(accountId: string, addr: string, label: string) {
        SELECT i.tx_id, ?, 'tx', ?
        FROM tx_inputs i
        JOIN tx_outputs o ON o.tx_id = i.prev_txid AND o.output_index = i.prev_vout AND o.account_id = ?
-       WHERE i.account_id = ? AND o.address = ?
+       WHERE i.account_id = ? AND o.address = ? AND ? != ''
          AND NOT EXISTS (
            SELECT 1 FROM labels l WHERE l.ref = i.tx_id AND l.account_id = ?
          )`,
-      [accountId, label, accountId, accountId, addr, accountId]
+      [accountId, label, accountId, accountId, addr, label, accountId]
     )
     tx.execute(
       `UPDATE transactions SET label = ?

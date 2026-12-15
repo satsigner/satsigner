@@ -400,6 +400,18 @@ function formatBlockWeight(weight: number): string {
   return `${formatNumber(weight)} / ${formatNumber(MAX_BLOCK_WEIGHT)} WU`
 }
 
+const SMALL_DIFFICULTY_SIGNIFICANT_DIGITS = 4
+
+// Signet and regtest difficulties sit below 1, so whole numbers would show 0.
+function formatDifficulty(difficulty: number): string {
+  if (difficulty >= 1) {
+    return difficulty.toLocaleString(undefined, { maximumFractionDigits: 0 })
+  }
+  return difficulty.toLocaleString(undefined, {
+    maximumSignificantDigits: SMALL_DIFFICULTY_SIGNIFICANT_DIGITS
+  })
+}
+
 /**
  * Human-readable byte size (B/KB/MB/GB). `base` selects SI (1000, default) or
  * binary (1024) units. Bytes stay whole, larger units keep per-unit decimals
@@ -561,6 +573,7 @@ export {
   formatConfirmations,
   formatConfirmationsWithBlock,
   formatDate,
+  formatDifficulty,
   formatFeeRateSatPerVb,
   formatFiatPrice,
   formatLargeNumber,
