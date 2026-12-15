@@ -12,7 +12,7 @@ import type { Address } from '@/types/models/Address'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
 
-import type { PickFileProps } from './filesystem'
+import type { PickFileMimeType, PickFileProps } from './filesystem'
 import { isRecord } from './object'
 import { getUtxoOutpoint } from './utxo'
 
@@ -29,11 +29,20 @@ export const bip329export: Record<Bip329FileType, (labels: Label[]) => string> =
     JSONL: labelsToJSONL
   }
 
-export const bip329mimes: Record<Bip329FileType, PickFileProps['type']> = {
+export const bip329mimes: Record<Bip329FileType, PickFileMimeType> = {
   CSV: 'text/csv',
   JSON: 'application/json',
   JSONL: 'text/plain'
 }
+
+// Android's MediaStore types .jsonl files as application/octet-stream and
+// .csv files as text/comma-separated-values, so the picker must accept those.
+export const bip329importMimes: Record<Bip329FileType, PickFileProps['type']> =
+  {
+    CSV: [bip329mimes.CSV, 'text/comma-separated-values'],
+    JSON: bip329mimes.JSON,
+    JSONL: [bip329mimes.JSONL, 'application/octet-stream']
+  }
 
 // These aliases is to handle importing from wallets which do not respect the
 // standard names defined in BIP329 but define their own nonsense

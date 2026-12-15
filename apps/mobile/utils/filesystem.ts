@@ -102,8 +102,16 @@ export async function saveFile({
   return true
 }
 
+export type PickFileMimeType =
+  | 'application/json'
+  | 'application/octet-stream'
+  | 'text/comma-separated-values'
+  | 'text/csv'
+  | 'text/plain'
+  | '*/*'
+
 export type PickFileProps = {
-  type: 'application/json' | 'text/csv' | 'text/plain' | '*/*'
+  type: PickFileMimeType | PickFileMimeType[]
   encodingOrOptions?: FileSystem.ReadingOptions
 }
 

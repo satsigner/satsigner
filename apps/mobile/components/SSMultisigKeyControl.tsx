@@ -417,7 +417,7 @@ function SSMultisigKeyControl({
             gap="sm"
             style={{ alignItems: 'center', flex: 1, minWidth: 0 }}
           >
-            {keyDetails ? (
+            {keyDetails?.creationType ? (
               hasNoSecret ? (
                 <SSIconGreenNoSecret width={24} height={24} />
               ) : (

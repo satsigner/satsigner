@@ -110,7 +110,8 @@ export const TxOutSchema = z.object({
 
 export const TxInSchema = z.object({
   is_coinbase: z.boolean(),
-  prevout: TxOutSchema,
+  // Esplora sends null for a coinbase input, which spends no output.
+  prevout: TxOutSchema.nullable(),
   scriptsig: z.string(),
   scriptsig_asm: z.string(),
   sequence: z.number(),

@@ -533,7 +533,9 @@ export default function Energy() {
         return response
       } catch (error) {
         clearTimeout(timeoutId)
-        if (error instanceof Error && error.name === 'AbortError') {
+        // React Native's fetch rejects an abort with a generic error, not an
+        // AbortError, so the signal is the reliable timeout check.
+        if (controller.signal.aborted) {
           const platformSpecificAdvice =
             Platform.OS === 'android'
               ? '\n\nFor Android Emulator:\n' +
