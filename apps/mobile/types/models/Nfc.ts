@@ -14,6 +14,8 @@ export type NfcEmitMode = 'auto' | 'hce' | 'tag'
 
 export type NfcWriteTarget = Exclude<NfcEmitMode, 'auto'>
 
+export type NfcModalMode = 'read' | 'write'
+
 export type NfcTransferProtocol = 'satsigner-hce' | 'ndef-t4t' | 'ndef-tag'
 
 export type NfcTransferProgress = {
