@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { Platform } from 'react-native'
+import { AppState, Platform } from 'react-native'
 import { NfcError } from 'react-native-nfc-manager'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
@@ -400,6 +400,29 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     await expect(tagSend).resolves.toBeInstanceOf(NfcCancelledError)
     expect(mockCancelTechnologyRequest).toHaveBeenCalledWith()
     expect(refs.emitter?.isEmitting).toBe(true)
+  })
+
+  it('stops emulation when the app goes to the background', async () => {
+    const appStateSpy = jest.spyOn(AppState, 'addEventListener')
+    const refs = await renderHooks()
+
+    const phoneSend = refs.emitter
+      ?.emitNFCTag('bc1qtest', { mode: 'hce' })
+      .catch((error: unknown) => error)
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(mockStartHceEmulation).toHaveBeenCalledTimes(1)
+
+    act(() => {
+      for (const [, listener] of appStateSpy.mock.calls) {
+        listener('background')
+      }
+    })
+
+    await expect(phoneSend).resolves.toBeInstanceOf(NfcCancelledError)
+    expect(mockStopHceEmulation).toHaveBeenCalledTimes(1)
+    expect(refs.emitter?.isEmitting).toBe(false)
   })
 
   it('does not start emulation when the send is cancelled while starting', async () => {

@@ -110,6 +110,12 @@ export function useNFCEmitter() {
     }, NFC_AVAILABILITY_RETRY_MS)
 
     const onAppState = (next: AppStateStatus) => {
+      // Emulation keeps answering readers after the app leaves the screen, so
+      // stop it rather than serve the payload while the user cannot see it.
+      if (next === 'background') {
+        hceCancelRef.current?.()
+        return
+      }
       if (next === 'active') {
         checkNFCAvailability()
       }
