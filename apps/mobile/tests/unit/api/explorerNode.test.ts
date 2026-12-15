@@ -139,6 +139,24 @@ describe('explorerNode api', () => {
       expect(result.countryDistribution).toHaveLength(2)
     })
 
+    it('resolves a relative snapshot url against the bitnodes origin', async () => {
+      mockFetchOnce({
+        results: [{ total_nodes: 1, url: '/api/v1/snapshots/1797118869/' }]
+      })
+      mockFetchOnce({
+        nodes: {
+          'a:8333': [70_016, '/Satoshi:25.0.0/', '', '', '', '', '', 'US']
+        },
+        total_nodes: 1
+      })
+
+      const result = await fetchBitnodesNetworkStats()
+      expect(global.fetch).toHaveBeenLastCalledWith(
+        'https://bitnodes.io/api/v1/snapshots/1797118869/?limit=500'
+      )
+      expect(result.totalNodes).toBe(1)
+    })
+
     it('counts node rows without a country as unknown', async () => {
       mockFetchOnce({
         results: [{ total_nodes: 1, url: 'https://bitnodes.io/api/v1/snap/1/' }]

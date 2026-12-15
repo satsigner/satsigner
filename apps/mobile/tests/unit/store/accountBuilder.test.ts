@@ -27,6 +27,23 @@ describe('account builder keys', () => {
     )
   })
 
+  it('clears only the keys, keeping the rest of the draft', () => {
+    const store = useAccountBuilderStore.getState()
+    store.setName('Watch')
+    store.setCreationType('importExtendedPub')
+    store.setExternalDescriptor('wpkh(tpubKey/0/*)')
+    addMnemonicKey(0)
+    addMnemonicKey(1)
+    store.setCreationType('importExtendedPub')
+
+    useAccountBuilderStore.getState().clearKeys()
+
+    const state = useAccountBuilderStore.getState()
+    expect(state.keys).toStrictEqual([])
+    expect(state.name).toBe('Watch')
+    expect(state.creationType).toBe('importExtendedPub')
+  })
+
   it('ignores a fingerprint update for a missing key', () => {
     useAccountBuilderStore.getState().updateKeyFingerprint(3, '12345678')
     expect(useAccountBuilderStore.getState().keys).toStrictEqual([])

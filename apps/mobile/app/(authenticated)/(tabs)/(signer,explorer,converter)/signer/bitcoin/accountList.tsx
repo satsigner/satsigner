@@ -14,6 +14,7 @@ import SSAccountCard from '@/components/SSAccountCard'
 import type { SSAccountCardStat } from '@/components/SSAccountCard'
 import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
 import SSActionButton from '@/components/SSActionButton'
+import SSAmountDisplay from '@/components/SSAmountDisplay'
 import SSBlockFeePriceRow from '@/components/SSBlockFeePriceRow'
 import SSButton from '@/components/SSButton'
 import SSConnectionStatusIndicator from '@/components/SSConnectionStatusIndicator'
@@ -795,13 +796,15 @@ export default function AccountList() {
                 <SSText size="xxs" style={{ color: Colors.gray['500'] }}>
                   {t('accounts.totalBalance')}
                 </SSText>
-                <SSText size="xxs" style={{ color: Colors.gray['200'] }}>
-                  {privacyMode
-                    ? '••••'
-                    : totalBalance.toLocaleString(undefined, {
-                        maximumFractionDigits: 0
-                      })}
-                </SSText>
+                <SSAmountDisplay
+                  privacyMode={privacyMode}
+                  amount={totalBalance}
+                  decimals={0}
+                  useZeroPadding={display.useZeroPadding}
+                  currency={display.currencyUnit}
+                  textSize="xxs"
+                  unitSize="xxs"
+                />
               </SSHStack>
               <View style={{ width: 12 }} />
               <SSHStack gap="xxs" style={{ alignItems: 'baseline' }}>
