@@ -19,12 +19,6 @@ export const SWEEP_UNCOMPRESSED_P2PKH_INPUT_VBYTES = 180
 export const SWEEP_EMPTY_WITNESS_VBYTES = 0.25
 // Value[8] and script length[1], followed by the output script itself.
 export const SWEEP_OUTPUT_OVERHEAD_VBYTES = 9
-// Used when the destination cannot be parsed: the size of a P2TR output.
+// Used when the destination script is unknown: the largest standard output,
+// a P2TR or P2WSH one.
 export const SWEEP_DEFAULT_OUTPUT_VBYTES = 43
-
-// Fee previews price a P2WPKH output before a receive address is reserved,
-// so checking a key's balance does not use up an address of the account.
-export const SWEEP_PREVIEW_ADDRESS_MAINNET =
-  'bc1qs5g58y64vzls986hnrz3atj6p2tcdqqgvu5g5c'
-export const SWEEP_PREVIEW_ADDRESS_TESTNET =
-  'tb1q96p9wfdt5esw7vgdzyrvwh6u0ta6qzspsajes3'

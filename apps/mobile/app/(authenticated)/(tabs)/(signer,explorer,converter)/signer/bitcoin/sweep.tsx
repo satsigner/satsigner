@@ -14,9 +14,7 @@ import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
 import {
   MIN_SWEEP_FEE_RATE,
-  SWEEP_FALLBACK_FEE_RATE,
-  SWEEP_PREVIEW_ADDRESS_MAINNET,
-  SWEEP_PREVIEW_ADDRESS_TESTNET
+  SWEEP_FALLBACK_FEE_RATE
 } from '@/constants/wifSweep'
 import SSFormLayout from '@/layouts/SSFormLayout'
 import SSHStack from '@/layouts/SSHStack'
@@ -38,7 +36,10 @@ import { isBip38 } from '@/utils/bip38'
 import type { DetectedContent } from '@/utils/contentDetector'
 import { formatNumber } from '@/utils/format'
 import { decodeWif, wifInputError } from '@/utils/wif'
-import { computeSweepEstimate } from '@/utils/wifSweep'
+import {
+  computeSweepEstimate,
+  sweepOutputVbytesForScript
+} from '@/utils/wifSweep'
 
 type KeyScan = {
   privateKeyHex: string
@@ -105,18 +106,14 @@ export default function SweepPrivateKey() {
   const validFeeRate =
     Number.isFinite(parsedFeeRate) && parsedFeeRate >= MIN_SWEEP_FEE_RATE
 
-  const previewAddress =
-    network === 'bitcoin'
-      ? SWEEP_PREVIEW_ADDRESS_MAINNET
-      : SWEEP_PREVIEW_ADDRESS_TESTNET
-
   const estimate =
     scanned && validFeeRate && decoded.ok
       ? computeSweepEstimate({
           compressed: decoded.compressed,
-          destinationAddress: previewAddress,
           feeRateSatPerVb: parsedFeeRate,
-          network,
+          outputVbytes: sweepOutputVbytesForScript(
+            destinationAccount?.keys[0]?.scriptVersion
+          ),
           utxos
         })
       : undefined

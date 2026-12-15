@@ -14,6 +14,7 @@ import {
   SWEEP_TX_BASE_VBYTES,
   SWEEP_UNCOMPRESSED_P2PKH_INPUT_VBYTES
 } from '@/constants/wifSweep'
+import type { ScriptVersionType } from '@/types/models/Script'
 import type {
   SignedSweepTransaction,
   SweepCandidateAddress,
@@ -23,15 +24,15 @@ import type {
 } from '@/types/models/WifSweep'
 import type { Network } from '@/types/settings/blockchain'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
+import { getOutputVbytes } from '@/utils/transaction'
 
 bitcoinjs.initEccLib(ecc)
 
 type SweepEstimateParams = {
   utxos: readonly Pick<SweepUtxo, 'scriptType' | 'value'>[]
   compressed: boolean
-  destinationAddress: string
+  outputVbytes: number
   feeRateSatPerVb: number
-  network: Network
 }
 
 type BuildSweepTransactionParams = {
@@ -43,7 +44,7 @@ type BuildSweepTransactionParams = {
   network: Network
 }
 
-function estimateOutputVbytes(
+export function sweepOutputVbytes(
   destinationAddress: string,
   network: Network
 ): number {
@@ -56,6 +57,17 @@ function estimateOutputVbytes(
   } catch {
     return SWEEP_DEFAULT_OUTPUT_VBYTES
   }
+}
+
+// Previews run before a receive address is reserved, so they price the
+// destination account's script. An unknown script is priced as the largest
+// output, so the preview never promises more than the sweep pays.
+export function sweepOutputVbytesForScript(
+  scriptVersion: ScriptVersionType | undefined
+): number {
+  return scriptVersion
+    ? getOutputVbytes(scriptVersion)
+    : SWEEP_DEFAULT_OUTPUT_VBYTES
 }
 
 export function deriveSweepCandidateAddresses(
@@ -147,8 +159,7 @@ function estimateInputVbytes(
 export function estimateSweepVbytes(
   utxos: readonly Pick<SweepUtxo, 'scriptType'>[],
   compressed: boolean,
-  destinationAddress: string,
-  network: Network
+  outputVbytes: number
 ): number {
   const inputsVbytes = utxos.reduce(
     (sum, utxo) => sum + estimateInputVbytes(utxo.scriptType, compressed),
@@ -161,7 +172,6 @@ export function estimateSweepVbytes(
     legacyInputCount < utxos.length
       ? legacyInputCount * SWEEP_EMPTY_WITNESS_VBYTES
       : 0
-  const outputVbytes = estimateOutputVbytes(destinationAddress, network)
   return Math.ceil(
     SWEEP_TX_BASE_VBYTES + inputsVbytes + emptyWitnessesVbytes + outputVbytes
   )
@@ -170,20 +180,14 @@ export function estimateSweepVbytes(
 export function computeSweepEstimate({
   utxos,
   compressed,
-  destinationAddress,
-  feeRateSatPerVb,
-  network
+  outputVbytes,
+  feeRateSatPerVb
 }: SweepEstimateParams): SweepEstimate {
   if (utxos.length === 0) {
     return { ok: false, reason: 'empty', totalSats: 0 }
   }
   const totalSats = utxos.reduce((sum, utxo) => sum + utxo.value, 0)
-  const vbytes = estimateSweepVbytes(
-    utxos,
-    compressed,
-    destinationAddress,
-    network
-  )
+  const vbytes = estimateSweepVbytes(utxos, compressed, outputVbytes)
   const feeSats = Math.ceil(vbytes * feeRateSatPerVb)
   const receiveSats = totalSats - feeSats
   if (receiveSats < DUST_LIMIT) {
@@ -261,9 +265,8 @@ export function buildSignedSweepTransaction({
 }: BuildSweepTransactionParams): SignedSweepTransaction {
   const estimate = computeSweepEstimate({
     compressed,
-    destinationAddress,
     feeRateSatPerVb,
-    network,
+    outputVbytes: sweepOutputVbytes(destinationAddress, network),
     utxos
   })
   if (!estimate.ok) {

@@ -1,19 +1,19 @@
 import * as bitcoinjs from 'bitcoinjs-lib'
 
-import {
-  SWEEP_PREVIEW_ADDRESS_MAINNET,
-  SWEEP_PREVIEW_ADDRESS_TESTNET
-} from '@/constants/wifSweep'
 import type { SweepUtxo } from '@/types/models/WifSweep'
 import {
   buildSignedSweepTransaction,
   computeSweepEstimate,
-  deriveSweepCandidateAddresses
+  deriveSweepCandidateAddresses,
+  sweepOutputVbytes,
+  sweepOutputVbytesForScript
 } from '@/utils/wifSweep'
 
 const PRIVATE_KEY_HEX =
   '0c28fca386c7a227600b2fe50b7cae11ec86d3bf1fbe471be89827e19d72aa1d'
 const DESTINATION_MAINNET = 'bc1qs5g58y64vzls986hnrz3atj6p2tcdqqgvu5g5c'
+const DESTINATION_TESTNET = 'tb1q96p9wfdt5esw7vgdzyrvwh6u0ta6qzspsajes3'
+const P2WPKH_OUTPUT_VBYTES = 31
 
 function makeDummyPrevTx(outputScript: Uint8Array, value: number) {
   const tx = new bitcoinjs.Transaction()
@@ -56,37 +56,58 @@ describe('deriveSweepCandidateAddresses', () => {
   })
 })
 
+describe('sweepOutputVbytes', () => {
+  it.each([
+    ['bitcoin', DESTINATION_MAINNET, P2WPKH_OUTPUT_VBYTES],
+    ['testnet', DESTINATION_TESTNET, P2WPKH_OUTPUT_VBYTES],
+    ['bitcoin', '1GAehh7TsJAHuUAeKZcXf5CnwuGuGgyX2S', 34],
+    ['bitcoin', 'not-an-address', 43]
+  ] as const)(
+    'prices a %s output to %s at %d vbytes',
+    (network, address, vbytes) => {
+      expect(sweepOutputVbytes(address, network)).toBe(vbytes)
+    }
+  )
+})
+
+describe('sweepOutputVbytesForScript', () => {
+  it.each([
+    ['P2PKH', 34],
+    ['P2SH-P2WPKH', 32],
+    ['P2WPKH', P2WPKH_OUTPUT_VBYTES],
+    ['P2TR', 43],
+    ['P2WSH', 43]
+  ] as const)('prices a %s destination at %d vbytes', (script, vbytes) => {
+    expect(sweepOutputVbytesForScript(script)).toBe(vbytes)
+  })
+
+  it('prices an unknown destination script as the largest output', () => {
+    expect(sweepOutputVbytesForScript(undefined)).toBe(43)
+  })
+})
+
 describe('computeSweepEstimate', () => {
   it('returns empty when no UTXOs exist', () => {
     expect(
       computeSweepEstimate({
         compressed: true,
-        destinationAddress: DESTINATION_MAINNET,
         feeRateSatPerVb: 5,
-        network: 'bitcoin',
+        outputVbytes: P2WPKH_OUTPUT_VBYTES,
         utxos: []
       })
     ).toStrictEqual({ ok: false, reason: 'empty', totalSats: 0 })
   })
 
-  it.each([
-    ['bitcoin', SWEEP_PREVIEW_ADDRESS_MAINNET],
-    ['testnet', SWEEP_PREVIEW_ADDRESS_TESTNET],
-    ['signet', SWEEP_PREVIEW_ADDRESS_TESTNET]
-  ] as const)(
-    'prices the %s preview address as a P2WPKH output',
-    (network, address) => {
-      const result = computeSweepEstimate({
-        compressed: true,
-        destinationAddress: address,
-        feeRateSatPerVb: 1,
-        network,
-        utxos: [{ scriptType: 'P2WPKH', value: 10_000 }]
-      })
-      // 10.5 base + 68 for the P2WPKH input + 31 for the P2WPKH output
-      expect(result).toMatchObject({ ok: true, vbytes: 110 })
-    }
-  )
+  it('adds the output size to the inputs', () => {
+    const result = computeSweepEstimate({
+      compressed: true,
+      feeRateSatPerVb: 1,
+      outputVbytes: P2WPKH_OUTPUT_VBYTES,
+      utxos: [{ scriptType: 'P2WPKH', value: 10_000 }]
+    })
+    // 10.5 base + 68 for the P2WPKH input + 31 for the P2WPKH output
+    expect(result).toMatchObject({ ok: true, vbytes: 110 })
+  })
 
   it.each([
     [true, 190],
@@ -96,9 +117,8 @@ describe('computeSweepEstimate', () => {
     (compressed, vbytes) => {
       const result = computeSweepEstimate({
         compressed,
-        destinationAddress: DESTINATION_MAINNET,
         feeRateSatPerVb: 1,
-        network: 'bitcoin',
+        outputVbytes: P2WPKH_OUTPUT_VBYTES,
         utxos: [{ scriptType: 'P2PKH', value: 10_000 }]
       })
       expect(result).toMatchObject({ ok: true, vbytes })
@@ -108,9 +128,8 @@ describe('computeSweepEstimate', () => {
   it('prices the empty witness of each P2PKH input next to a witness input', () => {
     const result = computeSweepEstimate({
       compressed: true,
-      destinationAddress: DESTINATION_MAINNET,
       feeRateSatPerVb: 1,
-      network: 'bitcoin',
+      outputVbytes: P2WPKH_OUTPUT_VBYTES,
       utxos: [
         { scriptType: 'P2PKH', value: 10_000 },
         { scriptType: 'P2PKH', value: 10_000 },
@@ -126,9 +145,8 @@ describe('computeSweepEstimate', () => {
   it('returns belowDust when balance cannot cover fee + dust', () => {
     const result = computeSweepEstimate({
       compressed: true,
-      destinationAddress: DESTINATION_MAINNET,
       feeRateSatPerVb: 10,
-      network: 'bitcoin',
+      outputVbytes: P2WPKH_OUTPUT_VBYTES,
       utxos: [{ scriptType: 'P2PKH', value: 1000 }]
     })
     expect(result).toStrictEqual({
