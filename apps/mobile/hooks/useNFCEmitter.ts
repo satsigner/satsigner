@@ -28,6 +28,10 @@ import {
   encodeTransferEnvelope
 } from '@/utils/nfcProtocol'
 import { toNfcSessionError } from '@/utils/nfcSession'
+import {
+  cancelNfcTechnologyRequest,
+  requestNfcTechnology
+} from '@/utils/nfcTechnology'
 
 export type EmitNfcOptions = {
   compress?: boolean
@@ -127,7 +131,7 @@ export function useNFCEmitter() {
       appSub.remove()
       sessionRef.current += 1
       hceCancelRef.current?.()
-      NfcManager.cancelTechnologyRequest()
+      void cancelNfcTechnologyRequest()
     }
   }, [checkNFCAvailability])
 
@@ -295,7 +299,7 @@ export function useNFCEmitter() {
     setIsEmitting(true)
     setProgress(null)
     try {
-      await NfcManager.requestTechnology(NfcTech.Ndef)
+      await requestNfcTechnology(NfcTech.Ndef)
     } catch (requestError) {
       finishTagSession(sessionId)
       throw toNfcSessionError(requestError)
@@ -304,7 +308,7 @@ export function useNFCEmitter() {
     // A cancel that lands before nfc-manager registers the request cannot
     // reach it, so a tag can still arrive for a session the user closed.
     if (!isCurrentSession(sessionId)) {
-      NfcManager.cancelTechnologyRequest()
+      void cancelNfcTechnologyRequest()
       throw new NfcCancelledError()
     }
 
@@ -313,7 +317,7 @@ export function useNFCEmitter() {
     ])
     if (!bytes) {
       finishTagSession(sessionId)
-      NfcManager.cancelTechnologyRequest()
+      void cancelNfcTechnologyRequest()
       throw new Error('Failed to encode NDEF message')
     }
 
@@ -321,7 +325,7 @@ export function useNFCEmitter() {
       await NfcManager.ndefHandler.writeNdefMessage(bytes)
     } catch (writeError) {
       finishTagSession(sessionId)
-      NfcManager.cancelTechnologyRequest()
+      void cancelNfcTechnologyRequest()
       if (!isCurrentSession(sessionId)) {
         throw new NfcCancelledError()
       }
@@ -335,7 +339,7 @@ export function useNFCEmitter() {
     }
 
     finishTagSession(sessionId)
-    await NfcManager.cancelTechnologyRequest()
+    await cancelNfcTechnologyRequest()
   }
 
   async function emitNFCTag(
@@ -379,7 +383,7 @@ export function useNFCEmitter() {
       return
     }
     tagRequestActiveRef.current = false
-    await NfcManager.cancelTechnologyRequest()
+    await cancelNfcTechnologyRequest()
   }
 
   return {

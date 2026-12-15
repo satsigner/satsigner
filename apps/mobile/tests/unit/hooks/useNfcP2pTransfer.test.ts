@@ -327,7 +327,7 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
 
     expect(refs.emitter?.isHceSupported).toBe(true)
     expect(mockStartHceEmulation).not.toHaveBeenCalled()
-    expect(mockRequestTechnology).toHaveBeenCalledWith('Ndef')
+    expect(mockRequestTechnology).toHaveBeenCalledWith('Ndef', undefined)
     expect(mockWriteNdefMessage).toHaveBeenCalledTimes(1)
   })
 
@@ -365,7 +365,7 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
 
     await expect(phoneSend).resolves.toBeInstanceOf(NfcCancelledError)
     expect(mockStopHceEmulation).toHaveBeenCalledTimes(1)
-    expect(mockRequestTechnology).toHaveBeenCalledWith('Ndef')
+    expect(mockRequestTechnology).toHaveBeenCalledWith('Ndef', undefined)
     expect(refs.emitter?.isEmitting).toBe(true)
     expect(refs.emitter?.progress).toBeNull()
   })
