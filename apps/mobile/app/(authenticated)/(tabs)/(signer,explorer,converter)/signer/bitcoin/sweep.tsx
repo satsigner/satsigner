@@ -285,11 +285,15 @@ export default function SweepPrivateKey() {
               </SSText>
             ) : null}
 
-            {scanned && estimate && !estimate.ok ? (
+            {scanned && utxos.length === 0 ? (
               <SSText color="muted" center>
-                {estimate.reason === 'empty'
-                  ? t('account.sweep.error.empty')
-                  : t('account.sweep.error.belowDust')}
+                {t('account.sweep.error.empty')}
+              </SSText>
+            ) : null}
+
+            {estimate?.ok === false && estimate.reason === 'belowDust' ? (
+              <SSText color="muted" center>
+                {t('account.sweep.error.belowDust')}
               </SSText>
             ) : null}
 
