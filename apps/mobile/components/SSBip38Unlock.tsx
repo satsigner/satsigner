@@ -37,7 +37,7 @@ function SSBip38Unlock({
   }
 
   async function handleUnlock() {
-    if (!passphrase || decrypting) {
+    if (decrypting) {
       return
     }
     setDecrypting(true)
@@ -75,7 +75,7 @@ function SSBip38Unlock({
         }
         variant="secondary"
         loading={decrypting}
-        disabled={!passphrase || decrypting}
+        disabled={decrypting}
         onPress={handleUnlock}
       />
     </SSFormLayout.Item>

@@ -41,6 +41,19 @@ describe('isBip38', () => {
 })
 
 describe('decryptBip38', () => {
+  it('decrypts a key encrypted with an empty passphrase', async () => {
+    const encrypted =
+      '6PYW57v4FtocZUfNMLTn8fzg6X26AanfcN4jxWMVtArvbzYiHaFqBqpTe3'
+
+    await expect(decryptBip38(encrypted, '')).resolves.toMatchObject({
+      ok: true
+    })
+    await expect(decryptBip38(encrypted, 'x')).resolves.toStrictEqual({
+      ok: false,
+      reason: 'wrongPassphrase'
+    })
+  })
+
   it('decrypts non-EC-multiply uncompressed keys (BIP38 vector 1)', async () => {
     const result = await decryptBip38(
       '6PRVWUbkzzsbcVac2qwfssoUJAN1Xhrg6bNk8J7Nzm5H7kxEbn2Nh2ZoGg',
