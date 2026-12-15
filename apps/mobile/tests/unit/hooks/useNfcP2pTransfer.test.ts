@@ -158,6 +158,26 @@ function sentInstructions(): number[] {
   return mockTransceive.mock.calls.map(([apdu]: [number[]]) => apdu[1])
 }
 
+function gateChunkReads(text: string) {
+  const encoded = encodeTransferEnvelope(text, 'address', { compress: false })
+  mockSatsignerPeer(encoded.envelopeBytes)
+  const answerPeer = mockTransceive.getMockImplementation()
+  const chunkGate = Promise.withResolvers<undefined>()
+  mockTransceive.mockImplementation(async (apdu: number[]) => {
+    if (apdu[1] === INS_READ_CHUNK) {
+      await chunkGate.promise
+    }
+    return answerPeer?.(apdu)
+  })
+  return chunkGate
+}
+
+function flushPromises(): Promise<void> {
+  return new Promise((resolve) => {
+    setImmediate(resolve)
+  })
+}
+
 const mountedRenderers: ReactTestRenderer[] = []
 
 async function renderHooks() {
@@ -482,6 +502,52 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     expect(outcome.error).toBeInstanceOf(NfcCancelledError)
     expect(mockTransceive).not.toHaveBeenCalled()
     expect(mockGetTag).not.toHaveBeenCalled()
+  })
+
+  it('drops an IsoDep payload that finishes after the scan was cancelled', async () => {
+    const refs = await renderHooks()
+    const chunkGate = gateChunkReads('bitcoin:bc1qtest')
+    const outcome: { error?: unknown; result?: unknown } = {}
+
+    const pendingScan = refs.reader?.readNFCTag().then(
+      (result) => {
+        outcome.result = result
+      },
+      (error: unknown) => {
+        outcome.error = error
+      }
+    )
+    await act(flushPromises)
+    expect(sentInstructions()).toContain(INS_READ_CHUNK)
+
+    await act(async () => {
+      await refs.reader?.cancelNFCScan()
+      chunkGate.resolve(undefined)
+      await pendingScan
+    })
+
+    expect(outcome.error).toBeInstanceOf(NfcCancelledError)
+    expect(outcome.result).toBeUndefined()
+  })
+
+  it('reports a transfer broken by cancelling as cancelled', async () => {
+    const refs = await renderHooks()
+    const chunkGate = gateChunkReads('bitcoin:bc1qtest')
+    const outcome: { error?: unknown } = {}
+
+    const pendingScan = refs.reader?.readNFCTag().catch((error: unknown) => {
+      outcome.error = error
+    })
+    await act(flushPromises)
+
+    await act(async () => {
+      await refs.reader?.cancelNFCScan()
+      chunkGate.reject(new Error('java.io.IOException: Tag was lost'))
+      await pendingScan
+    })
+
+    expect(outcome.error).toBeInstanceOf(NfcCancelledError)
+    expect(refs.reader?.isReading).toBe(false)
   })
 
   it('reads a multi-chunk Satsigner IsoDep payload and verifies SHA-256', async () => {

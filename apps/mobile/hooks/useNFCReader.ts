@@ -241,6 +241,7 @@ export function useNFCReader() {
   const [progress, setProgress] = useState<NfcTransferProgress | null>(null)
 
   const sessionRef = useRef(0)
+  const readRequestActiveRef = useRef(false)
 
   const isHardwareSupported = isSupported
   const isAvailable = isSupported && isEnabled
@@ -273,8 +274,29 @@ export function useNFCReader() {
     }
   }, [checkNFCAvailability])
 
+  function isCurrentSession(sessionId: number) {
+    return sessionRef.current === sessionId
+  }
+
+  function endReading(sessionId: number) {
+    if (!isCurrentSession(sessionId)) {
+      return
+    }
+    readRequestActiveRef.current = false
+    setIsReading(false)
+  }
+
+  // Closing the scan breaks the link, so a failure after a cancel is the
+  // cancel, not a read error to show the user.
+  function toReadSessionError(error: unknown, sessionId: number) {
+    return isCurrentSession(sessionId)
+      ? toNfcSessionError(error)
+      : new NfcCancelledError()
+  }
+
   async function requestTechnologyOrEndReading(
-    useIsoDep: boolean
+    useIsoDep: boolean,
+    sessionId: number
   ): Promise<NfcTech | null> {
     const readerModeFlags = useIsoDep ? getIsoDepReaderModeFlags() : undefined
     try {
@@ -286,18 +308,31 @@ export function useNFCReader() {
       }
       return await requestNfcTechnology(NfcTech.Ndef)
     } catch (requestError) {
-      setIsReading(false)
-      throw toNfcSessionError(requestError)
+      endReading(sessionId)
+      throw toReadSessionError(requestError, sessionId)
     }
   }
 
-  async function getTagOrCloseSessionAndEndReading() {
+  async function readIsoDepOrEndReading(
+    options: ReadNfcOptions,
+    sessionId: number
+  ) {
+    try {
+      return await readSatsignerIsoDep(options, setProgress)
+    } catch (isoDepError) {
+      await Promise.allSettled([cancelNfcTechnologyRequest()])
+      endReading(sessionId)
+      throw toReadSessionError(isoDepError, sessionId)
+    }
+  }
+
+  async function getTagOrCloseSessionAndEndReading(sessionId: number) {
     try {
       return await NfcManager.getTag()
     } catch (tagError) {
       await Promise.allSettled([cancelNfcTechnologyRequest()])
-      setIsReading(false)
-      throw toNfcSessionError(tagError)
+      endReading(sessionId)
+      throw toReadSessionError(tagError, sessionId)
     }
   }
 
@@ -307,7 +342,7 @@ export function useNFCReader() {
     sessionRef.current += 1
     const sessionId = sessionRef.current
     const status = await getNfcAdapterStatus()
-    if (sessionRef.current !== sessionId) {
+    if (!isCurrentSession(sessionId)) {
       throw new NfcCancelledError()
     }
     if (!status.isSupported) {
@@ -317,6 +352,7 @@ export function useNFCReader() {
       throw new NfcDisabledError()
     }
 
+    readRequestActiveRef.current = true
     setIsReading(true)
     setProgress(null)
 
@@ -326,43 +362,43 @@ export function useNFCReader() {
       Boolean(NfcTech.IsoDep) &&
       Boolean(NfcManager.isoDepHandler?.transceive)
 
-    const matchedTech = await requestTechnologyOrEndReading(useIsoDep)
+    const matchedTech = await requestTechnologyOrEndReading(
+      useIsoDep,
+      sessionId
+    )
 
     // A cancel that lands before nfc-manager registers the request cannot
     // reach it, so a tag can still arrive for a scan the user closed.
-    if (sessionRef.current !== sessionId) {
+    if (!isCurrentSession(sessionId)) {
       void cancelNfcTechnologyRequest()
       throw new NfcCancelledError()
     }
 
     if (useIsoDep && matchedTech === NfcTech.IsoDep) {
-      try {
-        const isoDepResult = await readSatsignerIsoDep(options, setProgress)
-        if (isoDepResult) {
-          await Promise.allSettled([cancelNfcTechnologyRequest()])
-          setIsReading(false)
-          return isoDepResult
-        }
-      } catch (isoDepError) {
+      const isoDepResult = await readIsoDepOrEndReading(options, sessionId)
+      if (isoDepResult) {
         await Promise.allSettled([cancelNfcTechnologyRequest()])
-        setIsReading(false)
-        throw toNfcSessionError(isoDepError)
+        endReading(sessionId)
+        if (!isCurrentSession(sessionId)) {
+          throw new NfcCancelledError()
+        }
+        return isoDepResult
       }
     }
 
     const startedAt = Date.now()
-    const tag = await getTagOrCloseSessionAndEndReading()
+    const tag = await getTagOrCloseSessionAndEndReading(sessionId)
+    endReading(sessionId)
+    void cancelNfcTechnologyRequest()
 
+    if (!isCurrentSession(sessionId)) {
+      throw new NfcCancelledError()
+    }
     if (!tag?.ndefMessage?.length) {
-      setIsReading(false)
-      void cancelNfcTechnologyRequest()
       return null
     }
 
     const decoded = decodeNdefRecords(tag.ndefMessage)
-    setIsReading(false)
-    void cancelNfcTechnologyRequest()
-
     if (!decoded) {
       return null
     }
@@ -397,9 +433,11 @@ export function useNFCReader() {
   async function cancelNFCScan() {
     sessionRef.current += 1
     setIsReading(false)
-    if (isReading) {
-      await cancelNfcTechnologyRequest()
+    if (!readRequestActiveRef.current) {
+      return
     }
+    readRequestActiveRef.current = false
+    await cancelNfcTechnologyRequest()
   }
 
   return {
