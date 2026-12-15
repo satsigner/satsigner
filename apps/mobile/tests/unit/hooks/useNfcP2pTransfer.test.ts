@@ -239,6 +239,34 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     expect(mockStopHceEmulation).toHaveBeenCalledWith()
   })
 
+  it('reports a Type 4 NDEF send as uncompressed and unverified', async () => {
+    const refs = await renderHooks()
+    const compressiblePayload = 'A'.repeat(500)
+
+    const emitPromise = refs.emitter?.emitNFCTag(compressiblePayload)
+    await act(async () => {
+      await Promise.resolve()
+    })
+    await act(async () => {
+      hceState.listener?.({
+        protocol: 'ndef',
+        totalBytes: 507,
+        type: 'reader_selected'
+      })
+      hceState.listener?.({
+        bytesTransferred: 507,
+        protocol: 'ndef',
+        totalBytes: 507,
+        type: 'transfer_complete'
+      })
+    })
+
+    const stats = await emitPromise
+    expect(stats?.protocol).toBe('ndef-t4t')
+    expect(stats?.compressed).toBe(false)
+    expect(stats?.integrityVerified).toBe(false)
+  })
+
   it('keeps another emitter session running when an idle emitter unmounts', async () => {
     const sender = await renderHooks()
     await renderHooks()

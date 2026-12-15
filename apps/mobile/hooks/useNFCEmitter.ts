@@ -193,8 +193,8 @@ export function useNFCEmitter() {
           settled.done = true
           const elapsedMs = Math.max(1, Date.now() - startedAtRef.value)
           const wireBytes = event.totalBytes
-          const protocol =
-            event.protocol === 'satsigner' ? 'satsigner-hce' : 'ndef-t4t'
+          const isSatsignerTransfer = event.protocol === 'satsigner'
+          const protocol = isSatsignerTransfer ? 'satsigner-hce' : 'ndef-t4t'
           const finalProgress: NfcTransferProgress = {
             bytesTransferred: wireBytes,
             chunkIndex: lastChunkInfo.count,
@@ -209,9 +209,9 @@ export function useNFCEmitter() {
           resolve({
             chunkCount: lastChunkInfo.count,
             chunkSize: lastChunkInfo.size,
-            compressed: envelope.compressed,
+            compressed: isSatsignerTransfer && envelope.compressed,
             elapsedMs,
-            integrityVerified: true,
+            integrityVerified: isSatsignerTransfer,
             kind,
             maxTransceiveLength: null,
             protocol,
