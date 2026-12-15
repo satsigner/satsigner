@@ -1,4 +1,4 @@
-import { isSafeHttpUrl, isValidPort, isWssUrl } from '@/utils/url'
+import { isHttpsUrl, isSafeHttpUrl, isValidPort, isWssUrl } from '@/utils/url'
 
 describe('isValidPort', () => {
   it.each(['1', '80', '50002', '65535'])('accepts %s', (port) => {
@@ -21,6 +21,15 @@ describe('isSafeHttpUrl', () => {
     expect(isSafeHttpUrl('tel:+15551212')).toBe(false)
     expect(isSafeHttpUrl(['javascript', 'alert(1)'].join(':'))).toBe(false)
     expect(isSafeHttpUrl('not a url')).toBe(false)
+  })
+})
+
+describe('isHttpsUrl', () => {
+  it('allows https only', () => {
+    expect(isHttpsUrl(' https://example.com/blob ')).toBe(true)
+    expect(isHttpsUrl('http://example.com/blob')).toBe(false)
+    expect(isHttpsUrl(['javascript', 'alert(1)'].join(':'))).toBe(false)
+    expect(isHttpsUrl('not a url')).toBe(false)
   })
 })
 
