@@ -92,7 +92,9 @@ export function startHceEmulation(
       new Error('Android HCE module is not available on this device')
     )
   }
-  return native.startEmulation(payloadBase64, ndefBase64, transferIdHash)
+  // Kotlin takes a signed Int; send the same 32 bits so hashes above
+  // 0x7fffffff are not clamped on the way across the bridge.
+  return native.startEmulation(payloadBase64, ndefBase64, transferIdHash | 0)
 }
 
 export function stopHceEmulation(): Promise<boolean> {
