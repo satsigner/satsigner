@@ -40,11 +40,11 @@ import type {
 } from '@/types/models/Nostr'
 import { formatNpub } from '@/utils/format'
 import { fetchLNURLPayDetails } from '@/utils/lnurl'
-import { isSafeHttpUrl } from '@/utils/markdown'
 import { getSecretFromNsec } from '@/utils/nostr'
 import { getNostrErrorCode } from '@/utils/nostrErrorMessage'
 import { getNostrTagValue } from '@/utils/nostrEvent'
 import { isRecord } from '@/utils/object'
+import { isSafeHttpUrl } from '@/utils/url'
 
 type ZapFetchResult = NostrFetchResult<ZapReceiptInfo[]>
 

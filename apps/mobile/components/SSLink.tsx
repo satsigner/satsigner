@@ -3,7 +3,7 @@ import { Platform, StyleSheet } from 'react-native'
 
 import { Colors, Sizes } from '@/styles'
 import type { TextFontSize } from '@/styles/sizes'
-import { isSafeHttpUrl } from '@/utils/markdown'
+import { isSafeHttpUrl } from '@/utils/url'
 
 import SSPressable from './SSPressable'
 import SSText from './SSText'

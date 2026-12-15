@@ -1,11 +1,11 @@
 import type { NostrVideoEmbed } from '@/types/models/Nostr'
-import { isSafeHttpUrl } from '@/utils/markdown'
 import {
   isPlausibleImageHttpUrl,
   parseImetaByUrl,
   VIDEO_FILE_EXT_RE
 } from '@/utils/nostrNoteMedia'
 import type { NostrImetaInfo } from '@/utils/nostrNoteMedia'
+import { isSafeHttpUrl } from '@/utils/url'
 
 function pushUrl(raw: string, seen: Set<string>, out: string[]) {
   const u = raw.trim().replace(/\)+$/, '')

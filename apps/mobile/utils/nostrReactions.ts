@@ -12,7 +12,6 @@ import type {
   NostrReactionSummaryEntry
 } from '@/types/models/Nostr'
 import { formatNpub } from '@/utils/format'
-import { isSafeHttpUrl } from '@/utils/markdown'
 import {
   dropDeletedEngagement,
   getLatestReactionByPubkey,
@@ -20,6 +19,7 @@ import {
   toEngagementEvent
 } from '@/utils/nostrEngagement'
 import type { RawEngagementEvent } from '@/utils/nostrEngagement'
+import { isSafeHttpUrl } from '@/utils/url'
 
 const NOSTR_DISLIKE_CONTENT = '-'
 const NIP30_EMOJI_TAG = 'emoji'

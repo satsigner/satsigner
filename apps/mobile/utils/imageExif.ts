@@ -1,4 +1,4 @@
-import { isSafeHttpUrl } from '@/utils/markdown'
+import { isSafeHttpUrl } from '@/utils/url'
 
 export type ImageExifData = {
   artist?: string

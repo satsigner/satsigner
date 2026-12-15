@@ -32,7 +32,7 @@ import { Colors, Layout } from '@/styles'
 import { setClipboard } from '@/utils/clipboard'
 import { formatBytes } from '@/utils/format'
 import type { ImageExifData } from '@/utils/imageExif'
-import { isSafeHttpUrl } from '@/utils/markdown'
+import { isSafeHttpUrl } from '@/utils/url'
 
 import SSPressable from './SSPressable'
 

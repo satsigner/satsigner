@@ -12,10 +12,10 @@ import { t } from '@/locales'
 import type { NostrKind0Profile } from '@/types/models/Nostr'
 import { base85Decode, base85Encode } from '@/utils/base58'
 import { sha256 } from '@/utils/crypto'
-import { isSafeHttpUrl } from '@/utils/markdown'
 import { isRecord } from '@/utils/object'
 import { parseDescriptor } from '@/utils/parse'
 import type { TransactionData } from '@/utils/psbt'
+import { isSafeHttpUrl } from '@/utils/url'
 
 bitcoinjs.initEccLib(ecc)
 

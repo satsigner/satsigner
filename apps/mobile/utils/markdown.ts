@@ -3,6 +3,7 @@ import type {
   MarkdownInlineSegment,
   VisibleMarkdownBlock
 } from '@/types/models/NostrMarkdown'
+import { isSafeHttpUrl } from '@/utils/url'
 
 const HEADING_RE = /^(#{1,6})\s+(.+)$/
 const UL_RE = /^[-*+]\s+(.+)$/
@@ -19,15 +20,6 @@ function trimLineStart(line: string): string {
 
 const INLINE_RE =
   /(`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|_[^_\n]+_|\[[^\]]+\]\([^)]+\))/g
-
-export function isSafeHttpUrl(url: string): boolean {
-  try {
-    const parsed = new URL(url.trim())
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
-  } catch {
-    return false
-  }
-}
 
 /** The label after an opening fence, kept only when it looks like a language name. */
 function parseCodeLanguage(fenceLine: string): string | undefined {
