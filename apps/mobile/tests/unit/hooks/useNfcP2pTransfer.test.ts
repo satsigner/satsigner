@@ -5,6 +5,7 @@ import type { ReactTestRenderer } from 'react-test-renderer'
 
 import { useNFCEmitter } from '@/hooks/useNFCEmitter'
 import { useNFCReader } from '@/hooks/useNFCReader'
+import { NfcCancelledError } from '@/utils/nfcError'
 import type { NativeHceEvent } from '@/utils/nfcHce'
 import { encodeTransferEnvelope, NfcIntegrityError } from '@/utils/nfcProtocol'
 
@@ -297,6 +298,65 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     })
     await pendingSend
     expect(mockStopHceEmulation).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not start emulation when the send is cancelled while starting', async () => {
+    const refs = await renderHooks()
+    const outcome: { error?: unknown } = {}
+
+    await act(async () => {
+      const pendingSend = refs.emitter?.emitNFCTag('bc1qtest', { mode: 'hce' })
+      await refs.emitter?.cancelNFCScan()
+      await pendingSend?.catch((error: unknown) => {
+        outcome.error = error
+      })
+    })
+
+    expect(outcome.error).toBeInstanceOf(NfcCancelledError)
+    expect(mockStartHceEmulation).not.toHaveBeenCalled()
+    expect(refs.emitter?.isEmitting).toBe(false)
+  })
+
+  it('does not start reader mode when the scan is cancelled while starting', async () => {
+    const refs = await renderHooks()
+    const outcome: { error?: unknown } = {}
+
+    await act(async () => {
+      const pendingScan = refs.reader?.readNFCTag()
+      await refs.reader?.cancelNFCScan()
+      await pendingScan?.catch((error: unknown) => {
+        outcome.error = error
+      })
+    })
+
+    expect(outcome.error).toBeInstanceOf(NfcCancelledError)
+    expect(mockRequestTechnology).not.toHaveBeenCalled()
+    expect(refs.reader?.isReading).toBe(false)
+  })
+
+  it('drops a tag that arrives after the scan was cancelled', async () => {
+    const refs = await renderHooks()
+    const tagRequest = Promise.withResolvers<string>()
+    mockRequestTechnology.mockReturnValueOnce(tagRequest.promise)
+    const outcome: { error?: unknown } = {}
+
+    const pendingScan = refs.reader?.readNFCTag().catch((error: unknown) => {
+      outcome.error = error
+    })
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(mockRequestTechnology).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      await refs.reader?.cancelNFCScan()
+      tagRequest.resolve('IsoDep')
+      await pendingScan
+    })
+
+    expect(outcome.error).toBeInstanceOf(NfcCancelledError)
+    expect(mockTransceive).not.toHaveBeenCalled()
+    expect(mockGetTag).not.toHaveBeenCalled()
   })
 
   it('reads a multi-chunk Satsigner IsoDep payload and verifies SHA-256', async () => {

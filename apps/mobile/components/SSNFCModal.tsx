@@ -108,12 +108,7 @@ function SSNFCModal({
   }
 
   async function handleClose() {
-    if (isReading) {
-      await cancelNFCScan()
-    }
-    if (isEmitting) {
-      await cancelNFCEmitterScan()
-    }
+    await (mode === 'read' ? cancelNFCScan() : cancelNFCEmitterScan())
     onClose()
   }
 

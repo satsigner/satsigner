@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppState, Platform } from 'react-native'
 import type { AppStateStatus } from 'react-native'
 import NfcManager, { Ndef, NfcAdapter, NfcTech } from 'react-native-nfc-manager'
@@ -16,7 +16,7 @@ import type {
   NfcTransferProgress
 } from '@/types/models/Nfc'
 import { getNfcAdapterStatus } from '@/utils/nfcAdapterStatus'
-import { NfcDisabledError } from '@/utils/nfcError'
+import { NfcCancelledError, NfcDisabledError } from '@/utils/nfcError'
 import {
   buildAckCompleteApdu,
   buildReadChunkApdu,
@@ -236,6 +236,8 @@ export function useNFCReader() {
   const [isReading, setIsReading] = useState(false)
   const [progress, setProgress] = useState<NfcTransferProgress | null>(null)
 
+  const sessionRef = useRef(0)
+
   const isHardwareSupported = isSupported
   const isAvailable = isSupported && isEnabled
 
@@ -262,6 +264,7 @@ export function useNFCReader() {
     return () => {
       clearTimeout(retryTimer)
       appSub.remove()
+      sessionRef.current += 1
       NfcManager.cancelTechnologyRequest()
     }
   }, [checkNFCAvailability])
@@ -300,7 +303,12 @@ export function useNFCReader() {
   async function readNFCTag(
     options: ReadNfcOptions = {}
   ): Promise<NFCReadResult | null> {
+    sessionRef.current += 1
+    const sessionId = sessionRef.current
     const status = await getNfcAdapterStatus()
+    if (sessionRef.current !== sessionId) {
+      throw new NfcCancelledError()
+    }
     if (!status.isSupported) {
       throw new Error('NFC is not available on this device')
     }
@@ -318,6 +326,13 @@ export function useNFCReader() {
       Boolean(NfcManager.isoDepHandler?.transceive)
 
     const matchedTech = await requestTechnologyOrEndReading(useIsoDep)
+
+    // A cancel that lands before nfc-manager registers the request cannot
+    // reach it, so a tag can still arrive for a scan the user closed.
+    if (sessionRef.current !== sessionId) {
+      NfcManager.cancelTechnologyRequest()
+      throw new NfcCancelledError()
+    }
 
     if (useIsoDep && matchedTech === NfcTech.IsoDep) {
       try {
@@ -379,8 +394,9 @@ export function useNFCReader() {
   }
 
   async function cancelNFCScan() {
+    sessionRef.current += 1
+    setIsReading(false)
     if (isReading) {
-      setIsReading(false)
       await NfcManager.cancelTechnologyRequest()
     }
   }
