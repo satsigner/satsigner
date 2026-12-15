@@ -22,4 +22,9 @@ describe('sanitizeFilenamePart', () => {
   it('falls back for empty names', () => {
     expect(sanitizeFilenamePart('   ')).toBe('export')
   })
+
+  it('falls back for dot segments that would leave the directory', () => {
+    expect(sanitizeFilenamePart('.', 'image')).toBe('image')
+    expect(sanitizeFilenamePart('..', 'image')).toBe('image')
+  })
 })

@@ -293,7 +293,7 @@
             var author = info.name || shortKey(event.pubkey)
             var initial = (author.match(/[a-z0-9]/i) || ['?'])[0].toUpperCase()
             var avatar = info.picture
-              ? '<img class="review-avatar" src="' + esc(info.picture) + '" alt="" data-initial="' + esc(initial) + '" onerror="this.outerHTML=\'<span class=&quot;review-avatar is-fallback&quot;>\'+this.dataset.initial+\'</span>\'">'
+              ? '<img class="review-avatar" src="' + esc(info.picture) + '" alt="" data-initial="' + esc(initial) + '">'
               : '<span class="review-avatar is-fallback">' + esc(initial) + '</span>'
             var nip = info.nip05 ? '<span class="review-nip05" data-nip05="' + esc(info.nip05) + '" data-pubkey="' + esc(event.pubkey) + '"></span>' : ''
             notes[event.id] = event
@@ -311,6 +311,14 @@
             return html + '</article>'
           }
           list.innerHTML = roots.map(function (event) { return block(event, false) }).join('')
+          list.querySelectorAll('img.review-avatar').forEach(function (img) {
+            img.addEventListener('error', function () {
+              var span = document.createElement('span')
+              span.className = 'review-avatar is-fallback'
+              span.textContent = img.dataset.initial || '?'
+              img.replaceWith(span)
+            })
+          })
           verifyNip05()
         }
 

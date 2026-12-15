@@ -19,6 +19,7 @@ import {
   toEngagementEvent
 } from '@/utils/nostrEngagement'
 import type { RawEngagementEvent } from '@/utils/nostrEngagement'
+import { isSafeHttpUrl } from '@/utils/url'
 
 const NOSTR_DISLIKE_CONTENT = '-'
 const NIP30_EMOJI_TAG = 'emoji'
@@ -35,7 +36,9 @@ function findCustomEmojiUrl(
   const url = tags.find(
     (tag) => tag[0] === NIP30_EMOJI_TAG && tag[1] === shortcode
   )?.[2]
-  return url?.startsWith(CUSTOM_EMOJI_URL_PREFIX) ? url : undefined
+  return url && url.startsWith(CUSTOM_EMOJI_URL_PREFIX) && isSafeHttpUrl(url)
+    ? url
+    : undefined
 }
 
 // NIP-25: "+" or empty is a like, "-" a dislike, anything else an emoji.

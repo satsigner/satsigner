@@ -16,6 +16,7 @@ import type {
 import { isLentFromChat, isOpenBunkerOffer } from '@/utils/nip46Bunker'
 import { isNostrTags } from '@/utils/nostrEvent'
 import { isRecord } from '@/utils/object'
+import { isWssUrl } from '@/utils/url'
 
 const HEX_PUBKEY_REGEX = /^[0-9a-f]{64}$/
 
@@ -63,7 +64,10 @@ export function parseNostrConnectUri(uri: string): Nip46ParsedUri | null {
 
     const params = new URLSearchParams(queryString)
 
-    const relays = params.getAll('relay').filter(Boolean)
+    const relays = params
+      .getAll('relay')
+      .map((relay) => relay.trim())
+      .filter(isWssUrl)
     if (relays.length === 0) {
       return null
     }

@@ -34,6 +34,18 @@ describe('extractPollInfo', () => {
 
     expect(info?.pollType).toBe('singlechoice')
   })
+
+  it('drops non-wss relay tags', () => {
+    const jsUrl = ['javascript', 'alert(1)'].join(':')
+    const info = extractPollInfo([
+      ['option', 'abc123', 'Yes'],
+      ['relay', 'wss://relay.example.com'],
+      ['relay', 'ws://insecure.example.com'],
+      ['relay', jsUrl]
+    ])
+
+    expect(info?.relays).toStrictEqual(['wss://relay.example.com'])
+  })
 })
 
 describe('poll vote helpers', () => {

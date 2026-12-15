@@ -92,4 +92,34 @@ describe('extractVideoEmbedsFromNote', () => {
     expect(embed?.provider).toBe('direct')
     expect(embed?.watchUrl).toBe(hashUrl)
   })
+
+  it('rejects javascript: URLs smuggled with a twitch.tv or video suffix', () => {
+    const jsScheme = ['javascript', ''].join(':')
+    const smuggledVod = `${jsScheme}alert(1)//https://www.twitch.tv/videos/1234567890`
+    const smuggledPlayer = `${jsScheme}fetch('//evil.example/x').then(eval)//HTTPs://player.twitch.tv/abc`
+
+    expect(
+      extractVideoEmbedsFromNote(smuggledPlayer, [
+        ['imeta', `url ${smuggledVod}`, 'm video/mp4']
+      ])
+    ).toStrictEqual([])
+  })
+
+  it('canonicalizes twitch vod watchUrl and strips non-http imeta poster', () => {
+    const jsScheme = ['javascript', ''].join(':')
+    const vod = 'https://www.twitch.tv/videos/1234567890?t=10s'
+    const [vodEmbed] = extractVideoEmbedsFromNote(vod, [])
+    expect(vodEmbed?.watchUrl).toBe('https://www.twitch.tv/videos/1234567890')
+
+    const tags: string[][] = [
+      [
+        'imeta',
+        'url https://media.example/clip.mp4',
+        `image ${jsScheme}alert(1)`,
+        'm video/mp4'
+      ]
+    ]
+    const [directEmbed] = extractVideoEmbedsFromNote('', tags)
+    expect(directEmbed?.thumbnailUrl).toBeUndefined()
+  })
 })
