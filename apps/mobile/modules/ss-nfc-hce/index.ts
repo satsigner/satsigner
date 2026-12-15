@@ -62,6 +62,17 @@ const FALLBACK_CAPABILITIES: NativeHceCapabilities = {
   manufacturer: Platform.OS
 }
 
+const INT32_MAX = 0x7f_ff_ff_ff
+const UINT32_RANGE = 0x1_00_00_00_00
+
+// Kotlin takes a signed Int, so an unsigned hash above INT32_MAX would be
+// clamped on the way across the bridge. Send the same 32 bits as signed.
+function toSignedInt32(unsignedValue: number): number {
+  return unsignedValue > INT32_MAX
+    ? unsignedValue - UINT32_RANGE
+    : unsignedValue
+}
+
 function getNativeModule(): SsNfcHceNative | null {
   if (Platform.OS !== 'android') {
     return null
@@ -92,9 +103,11 @@ export function startHceEmulation(
       new Error('Android HCE module is not available on this device')
     )
   }
-  // Kotlin takes a signed Int; send the same 32 bits so hashes above
-  // 0x7fffffff are not clamped on the way across the bridge.
-  return native.startEmulation(payloadBase64, ndefBase64, transferIdHash | 0)
+  return native.startEmulation(
+    payloadBase64,
+    ndefBase64,
+    toSignedInt32(transferIdHash)
+  )
 }
 
 export function stopHceEmulation(): Promise<boolean> {
