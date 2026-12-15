@@ -91,7 +91,7 @@ function buildSentOutcome(
     matchedPresetId: useCustomPayload ? null : selectedPresetId,
     preview: activePayloadText.slice(0, 140),
     stats: stats ?? null,
-    verified: true
+    verified: stats?.integrityVerified ?? false
   }
 }
 
