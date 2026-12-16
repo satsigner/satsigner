@@ -1,3 +1,5 @@
+// BIP39 mnemonic code for generating deterministic keys:
+// https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki
 import chineseSimplified from 'bip39/src/wordlists/chinese_simplified.json'
 import chineseTraditional from 'bip39/src/wordlists/chinese_traditional.json'
 import czech from 'bip39/src/wordlists/czech.json'

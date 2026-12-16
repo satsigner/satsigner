@@ -1,3 +1,5 @@
+// BIP38 encrypted private keys:
+// https://github.com/bitcoin/bips/blob/master/bip-0038.mediawiki
 export type Bip38DecryptFailure = 'invalid' | 'wrongPassphrase'
 
 type Bip38Failure = { ok: false; reason: Bip38DecryptFailure }

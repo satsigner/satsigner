@@ -1,3 +1,5 @@
+// BIP322 generic signed message format:
+// https://github.com/bitcoin/bips/blob/master/bip-0322.mediawiki
 import ecc from '@bitcoinerlab/secp256k1'
 import {
   address as bjsAddress,

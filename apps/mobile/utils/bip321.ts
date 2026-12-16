@@ -1,3 +1,5 @@
+// BIP321 URI scheme:
+// https://github.com/bitcoin/bips/blob/master/bip-0321.mediawiki
 import {
   encodeBIP321,
   parseBIP321,

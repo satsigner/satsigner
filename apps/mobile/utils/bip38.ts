@@ -1,3 +1,5 @@
+// BIP38 encrypted private keys:
+// https://github.com/bitcoin/bips/blob/master/bip-0038.mediawiki
 import ecc from '@bitcoinerlab/secp256k1'
 import { ecb } from '@noble/ciphers/aes.js'
 import { scryptAsync } from '@noble/hashes/scrypt'
