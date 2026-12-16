@@ -474,6 +474,31 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     expect(mockStopHceEmulation).toHaveBeenCalledTimes(2)
   })
 
+  it('reports a tag write without waiting for the NFC teardown', async () => {
+    const refs = await renderHooks()
+    const teardown = Promise.withResolvers<undefined>()
+    mockRequestTechnology.mockResolvedValueOnce('Ndef')
+    mockWriteNdefMessage.mockResolvedValueOnce(undefined)
+    mockCancelTechnologyRequest.mockReturnValueOnce(teardown.promise)
+    const outcome = { written: false }
+
+    await act(async () => {
+      const tagSend = refs.emitter?.emitNFCTag('70736274ff01', {
+        kind: 'psbt'
+      })
+      await flushPromises()
+      outcome.written = (await Promise.race([tagSend, 'pending'])) !== 'pending'
+    })
+
+    expect(outcome.written).toBe(true)
+    expect(refs.emitter?.isEmitting).toBe(false)
+
+    await act(async () => {
+      teardown.resolve(undefined)
+      await flushPromises()
+    })
+  })
+
   it('does not start emulation when the send is cancelled while starting', async () => {
     const refs = await renderHooks()
     const outcome: { error?: unknown } = {}

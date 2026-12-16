@@ -339,7 +339,7 @@ export function useNFCEmitter() {
     }
 
     finishTagSession(sessionId)
-    await cancelNfcTechnologyRequest()
+    void cancelNfcTechnologyRequest()
   }
 
   function stopActiveTransfer() {
