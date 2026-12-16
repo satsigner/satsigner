@@ -46,7 +46,7 @@ function buildDraft({
   utxos
 }: {
   account?: Partial<SweepAccount>
-  feeRate?: number
+  feeRate?: number | null
   taprootExposed?: boolean
   utxos: Utxo[]
 }) {
@@ -182,6 +182,17 @@ describe('buildExposureSweepDraft', () => {
 
     const quantumDraft = buildDraft({ account, taprootExposed: true, utxos })
     expect(quantumDraft?.outputs[0]?.to).toBe(ADDR_FRESH)
+  })
+
+  it('leaves the amount open until a fee estimate is known', () => {
+    const draft = buildDraft({
+      feeRate: null,
+      utxos: [makeUtxo('aa', 100_000)]
+    })
+
+    expect(draft?.inputs).toHaveLength(1)
+    expect(draft?.outputs).toHaveLength(0)
+    expect(draft?.feeRate).toBe(0)
   })
 
   it('carries only the inputs when the fee would leave dust', () => {

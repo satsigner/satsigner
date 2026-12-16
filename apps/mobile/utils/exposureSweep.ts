@@ -14,8 +14,6 @@ import { estimateTransactionSize } from '@/utils/transaction'
 import { sumUtxoValues } from '@/utils/utxo'
 import { applyUtxoDenylist } from '@/utils/utxoList'
 
-const FALLBACK_SWEEP_FEE_RATE = 1
-
 type ExposureSweepParams = {
   account: Pick<
     Account,
@@ -71,9 +69,10 @@ function getUsedAddresses(
 
 /**
  * Spends the sweepable UTXOs to a fresh unused receive address, minus the
- * miner fee at `feeRate`. Without a fresh address, or when the fee leaves
- * only dust, the draft carries the inputs alone so the user picks the
- * destination.
+ * miner fee at `feeRate`. Without a fee estimate, a fresh address, or enough
+ * value above dust, the draft carries the inputs alone so the user picks the
+ * destination. Without an estimate ioPreview fills in the fee rate later,
+ * which would underfund an amount fixed now.
  */
 export function buildExposureSweepDraft({
   account,
@@ -82,7 +81,7 @@ export function buildExposureSweepDraft({
   taprootExposed,
   utxos
 }: ExposureSweepParams & {
-  feeRate: number
+  feeRate: number | null
   taprootExposed: boolean
 }): FeeReplacementDraft | undefined {
   const inputs = getSweepableUtxos(account, getHeldUtxos(account, utxos))
@@ -90,12 +89,16 @@ export function buildExposureSweepDraft({
     return undefined
   }
 
+  const inputsOnly = { fee: 0, feeRate: feeRate ?? 0, inputs, outputs: [] }
+  if (feeRate === null) {
+    return inputsOnly
+  }
+
   const destination = pickFreshReceiveAddress(
     account.addresses,
     getUsedAddresses(account, utxos),
     { taprootExposed }
   )
-  const inputsOnly = { fee: 0, feeRate, inputs, outputs: [] }
   if (!destination) {
     return inputsOnly
   }
@@ -118,12 +121,9 @@ export function startExposureSweep({
   label,
   utxos
 }: StartExposureSweepParams): boolean {
-  const feeRate =
-    getUsableFeeRate(useBlockchainStore.getState().nextBlockFee) ??
-    FALLBACK_SWEEP_FEE_RATE
   const draft = buildExposureSweepDraft({
     account,
-    feeRate,
+    feeRate: getUsableFeeRate(useBlockchainStore.getState().nextBlockFee),
     label,
     taprootExposed: useSettingsStore.getState().flagTaprootExposure,
     utxos
