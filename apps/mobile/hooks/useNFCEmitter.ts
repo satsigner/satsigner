@@ -30,6 +30,7 @@ import {
 import { toNfcSessionError } from '@/utils/nfcSession'
 import {
   cancelNfcTechnologyRequest,
+  releaseNfcTechnology,
   requestNfcTechnology
 } from '@/utils/nfcTechnology'
 
@@ -152,6 +153,16 @@ export function useNFCEmitter() {
     }
     tagRequestActiveRef.current = false
     setIsEmitting(false)
+  }
+
+  // The cancel that ended a stale send already closed its link, and a newer
+  // request may own NFC by now.
+  function releaseTagSession(sessionId: number) {
+    if (!isCurrentSession(sessionId)) {
+      return
+    }
+    finishTagSession(sessionId)
+    void releaseNfcTechnology()
   }
 
   function emitViaHce(
@@ -309,10 +320,8 @@ export function useNFCEmitter() {
         : new NfcCancelledError()
     }
 
-    // A cancel that lands before nfc-manager registers the request cannot
-    // reach it, so a tag can still arrive for a session the user closed.
+    // A tag can arrive just before the cancel, which then closes its link.
     if (!isCurrentSession(sessionId)) {
-      void cancelNfcTechnologyRequest()
       throw new NfcCancelledError()
     }
 
@@ -320,19 +329,17 @@ export function useNFCEmitter() {
       Ndef.textRecord(data, 'en', { id: 'PSBT' })
     ])
     if (!bytes) {
-      finishTagSession(sessionId)
-      void cancelNfcTechnologyRequest()
+      releaseTagSession(sessionId)
       throw new Error('Failed to encode NDEF message')
     }
 
     try {
       await NfcManager.ndefHandler.writeNdefMessage(bytes)
     } catch (writeError) {
-      finishTagSession(sessionId)
-      void cancelNfcTechnologyRequest()
       if (!isCurrentSession(sessionId)) {
         throw new NfcCancelledError()
       }
+      releaseTagSession(sessionId)
       const sessionError = toNfcSessionError(writeError)
       if (sessionError instanceof NfcCancelledError) {
         throw sessionError
@@ -342,8 +349,7 @@ export function useNFCEmitter() {
       })
     }
 
-    finishTagSession(sessionId)
-    void cancelNfcTechnologyRequest()
+    releaseTagSession(sessionId)
   }
 
   function stopActiveTransfer() {

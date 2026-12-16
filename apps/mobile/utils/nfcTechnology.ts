@@ -9,6 +9,7 @@ import { NfcCancelledError } from '@/utils/nfcError'
 import { sleep } from '@/utils/time'
 
 type TechnologyRequest = {
+  cancelled: boolean
   settled: boolean
   done: Promise<void>
   settle: () => void
@@ -16,6 +17,7 @@ type TechnologyRequest = {
 
 function createTechnologyRequest(): TechnologyRequest {
   const request: TechnologyRequest = {
+    cancelled: false,
     done: Promise.resolve(),
     settle: () => undefined,
     settled: false
@@ -30,27 +32,50 @@ function createTechnologyRequest(): TechnologyRequest {
 }
 
 const session: {
+  cancels: number
   request: TechnologyRequest | null
   teardown: Promise<void>
-} = { request: null, teardown: Promise.resolve() }
+} = { cancels: 0, request: null, teardown: Promise.resolve() }
+
+async function settleTeardowns(previous: Promise<void>, next: Promise<void>) {
+  await Promise.allSettled([previous, next])
+}
+
+function addTeardown(teardown: Promise<void>) {
+  session.teardown = settleTeardowns(session.teardown, teardown)
+}
+
+async function waitForTeardowns(): Promise<void> {
+  const { teardown } = session
+  await teardown
+  if (session.teardown !== teardown) {
+    await waitForTeardowns()
+  }
+}
 
 // nfc-manager on Android drops its tag listener about a second after a cancel
 // returns, so a request made inside that second never hears a tag. Every new
-// request waits for every earlier cancel to finish, and a cancel issued while
+// request waits for every earlier teardown to finish, and a cancel issued while
 // it waits ends it, as it would have ended a registered request.
 export async function requestNfcTechnology(
   tech: NfcTech | NfcTech[],
   options?: RegisterTagEventOpts
 ): Promise<NfcTech | null> {
-  const { teardown } = session
-  await teardown
-  if (session.teardown !== teardown) {
+  const { cancels } = session
+  await waitForTeardowns()
+  if (session.cancels !== cancels) {
     throw new NfcCancelledError()
   }
   const request = createTechnologyRequest()
   session.request = request
   try {
-    return await NfcManager.requestTechnology(tech, options)
+    const matchedTech = await NfcManager.requestTechnology(tech, options)
+    // A tag can reach a request before the cancel aimed at it lands.
+    if (request.cancelled) {
+      void releaseNfcTechnology()
+      throw new NfcCancelledError()
+    }
+    return matchedTech
   } finally {
     request.settle()
     if (session.request === request) {
@@ -84,12 +109,21 @@ async function cancelAndSweep(request: TechnologyRequest | null) {
   }
 }
 
-async function settleTeardowns(previous: Promise<void>, next: Promise<void>) {
-  await Promise.allSettled([previous, next])
+export function cancelNfcTechnologyRequest(): Promise<void> {
+  session.cancels += 1
+  const { request } = session
+  if (request) {
+    request.cancelled = true
+  }
+  const teardown = cancelAndSweep(request)
+  addTeardown(teardown)
+  return teardown
 }
 
-export function cancelNfcTechnologyRequest(): Promise<void> {
-  const teardown = cancelAndSweep(session.request)
-  session.teardown = settleTeardowns(session.teardown, teardown)
+// Closes the caller's own finished session. Unlike a cancel, it does not end
+// requests that are waiting; they wait for it to finish instead.
+export function releaseNfcTechnology(): Promise<void> {
+  const teardown = NfcManager.cancelTechnologyRequest()
+  addTeardown(teardown)
   return teardown
 }

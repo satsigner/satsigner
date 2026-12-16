@@ -4,6 +4,7 @@ import { NFC_CANCEL_SWEEP_ATTEMPTS } from '@/constants/nfc'
 import { NfcCancelledError } from '@/utils/nfcError'
 import {
   cancelNfcTechnologyRequest,
+  releaseNfcTechnology,
   requestNfcTechnology
 } from '@/utils/nfcTechnology'
 
@@ -90,6 +91,36 @@ describe('nfcTechnology', () => {
     await cancel
 
     await expect(request).resolves.toBeInstanceOf(Error)
+    expect(mockCancelTechnologyRequest).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps a waiting request when a finished session releases', async () => {
+    const releaseTeardown = Promise.withResolvers<undefined>()
+    mockCancelTechnologyRequest.mockReturnValueOnce(releaseTeardown.promise)
+
+    const request = requestNfcTechnology(NfcTech.Ndef)
+    const release = releaseNfcTechnology()
+    await flushPromises()
+    expect(mockRequestTechnology).not.toHaveBeenCalled()
+
+    releaseTeardown.resolve(undefined)
+    await expect(request).resolves.toBe(NfcTech.Ndef)
+    await release
+  })
+
+  it('closes a request that a tag reaches before its cancel lands', async () => {
+    const nativeRequest = Promise.withResolvers<NfcTech | null>()
+    mockRequestTechnology.mockReturnValueOnce(nativeRequest.promise)
+
+    const request = requestNfcTechnology(NfcTech.Ndef).catch(
+      (error: unknown) => error
+    )
+    await flushPromises()
+    const cancel = cancelNfcTechnologyRequest()
+    nativeRequest.resolve(NfcTech.Ndef)
+
+    await expect(request).resolves.toBeInstanceOf(NfcCancelledError)
+    await cancel
     expect(mockCancelTechnologyRequest).toHaveBeenCalledTimes(2)
   })
 
