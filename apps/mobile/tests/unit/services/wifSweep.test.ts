@@ -14,6 +14,8 @@ jest.mock<typeof import('@/api/esplora')>('@/api/esplora', () => ({
   default: jest.fn()
 }))
 
+// The example key of the Bitcoin Wiki WIF page
+// (https://en.bitcoin.it/wiki/Wallet_import_format).
 const PRIVATE_KEY_HEX =
   '0c28fca386c7a227600b2fe50b7cae11ec86d3bf1fbe471be89827e19d72aa1d'
 const P2PKH_TXID = 'aa'.repeat(32)

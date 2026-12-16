@@ -16,9 +16,14 @@ import {
   sweepOutputVbytesForScript
 } from '@/utils/wifSweep'
 
+// Not a BIP38 vector: the example key of the Bitcoin Wiki WIF page
+// (https://en.bitcoin.it/wiki/Wallet_import_format), whose uncompressed WIF is
+// 5HueCGU8rMjxEXxiPuD5BDku4MkFqeZyd4dZ1jvhTVqvbTLvyTJ. The compressed WIF and
+// the addresses expected below come from the same key.
 const PRIVATE_KEY_HEX =
   '0c28fca386c7a227600b2fe50b7cae11ec86d3bf1fbe471be89827e19d72aa1d'
 const COMPRESSED_WIF = 'KwdMAjGmerYanjeui5SHS7JkmpZvVipYvB2LJGU1ZxJwYvP98617'
+// Sweep destinations only need to be valid addresses of their network.
 const DESTINATION_MAINNET = 'bc1qs5g58y64vzls986hnrz3atj6p2tcdqqgvu5g5c'
 const DESTINATION_TESTNET = 'tb1q96p9wfdt5esw7vgdzyrvwh6u0ta6qzspsajes3'
 const P2WPKH_OUTPUT_VBYTES = 31
