@@ -627,21 +627,25 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     mockCancelTechnologyRequest.mockReturnValueOnce(teardown.promise)
     const outcome = { written: false }
 
-    await act(async () => {
-      const tagSend = refs.emitter?.emitNFCTag('70736274ff01', {
-        kind: 'psbt'
+    try {
+      await act(async () => {
+        const tagSend = refs.emitter?.emitNFCTag('70736274ff01', {
+          kind: 'psbt'
+        })
+        await flushPromises()
+        outcome.written =
+          (await Promise.race([tagSend, 'pending'])) !== 'pending'
       })
-      await flushPromises()
-      outcome.written = (await Promise.race([tagSend, 'pending'])) !== 'pending'
-    })
 
-    expect(outcome.written).toBe(true)
-    expect(refs.emitter?.isEmitting).toBe(false)
-
-    await act(async () => {
-      teardown.resolve(undefined)
-      await flushPromises()
-    })
+      expect(mockCancelTechnologyRequest).toHaveBeenCalledTimes(1)
+      expect(outcome.written).toBe(true)
+      expect(refs.emitter?.isEmitting).toBe(false)
+    } finally {
+      await act(async () => {
+        teardown.resolve(undefined)
+        await flushPromises()
+      })
+    }
   })
 
   it('does not start emulation when the send is cancelled while starting', async () => {
@@ -887,19 +891,22 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     mockCancelTechnologyRequest.mockReturnValueOnce(teardown.promise)
     const outcome = { read: false }
 
-    await act(async () => {
-      const scan = refs.reader?.readNFCTag()
-      await flushPromises()
-      outcome.read = (await Promise.race([scan, 'pending'])) !== 'pending'
-    })
+    try {
+      await act(async () => {
+        const scan = refs.reader?.readNFCTag()
+        await flushPromises()
+        outcome.read = (await Promise.race([scan, 'pending'])) !== 'pending'
+      })
 
-    expect(outcome.read).toBe(true)
-    expect(refs.reader?.isReading).toBe(false)
-
-    await act(async () => {
-      teardown.resolve(undefined)
-      await flushPromises()
-    })
+      expect(mockCancelTechnologyRequest).toHaveBeenCalledTimes(1)
+      expect(outcome.read).toBe(true)
+      expect(refs.reader?.isReading).toBe(false)
+    } finally {
+      await act(async () => {
+        teardown.resolve(undefined)
+        await flushPromises()
+      })
+    }
   })
 
   it('rejects a corrupted payload without acknowledging completion', async () => {

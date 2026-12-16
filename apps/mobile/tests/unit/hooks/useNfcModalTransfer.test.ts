@@ -175,7 +175,8 @@ describe('useNfcModalTransfer', () => {
     mockEmitter.emitNFCTag.mockReturnValue(
       Promise.withResolvers<undefined>().promise
     )
-    const { hook, params } = await renderTransfer()
+    const onClose = jest.fn()
+    const { hook } = await renderTransfer({ onClose })
 
     await act(async () => {
       hook.current?.handleClose()
@@ -183,7 +184,10 @@ describe('useNfcModalTransfer', () => {
 
     expect(mockEmitter.cancelNFCScan).toHaveBeenCalledTimes(1)
     expect(mockReader.cancelNFCScan).not.toHaveBeenCalled()
-    expect(params.onClose).toHaveBeenCalledTimes(1)
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(mockEmitter.cancelNFCScan.mock.invocationCallOrder[0]).toBeLessThan(
+      onClose.mock.invocationCallOrder[0]
+    )
   })
 
   it('closes without waiting for the NFC teardown', async () => {
@@ -215,7 +219,8 @@ describe('useNfcModalTransfer', () => {
     mockReader.readNFCTag.mockReturnValue(
       Promise.withResolvers<undefined>().promise
     )
-    const { hook, params } = await renderTransfer({ mode: 'read' })
+    const onClose = jest.fn()
+    const { hook } = await renderTransfer({ mode: 'read', onClose })
 
     await act(async () => {
       hook.current?.handleClose()
@@ -223,6 +228,9 @@ describe('useNfcModalTransfer', () => {
 
     expect(mockReader.cancelNFCScan).toHaveBeenCalledTimes(1)
     expect(mockEmitter.cancelNFCScan).not.toHaveBeenCalled()
-    expect(params.onClose).toHaveBeenCalledTimes(1)
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(mockReader.cancelNFCScan.mock.invocationCallOrder[0]).toBeLessThan(
+      onClose.mock.invocationCallOrder[0]
+    )
   })
 })
