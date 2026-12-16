@@ -13,11 +13,7 @@ import {
   decodeBBQRChunks,
   isBBQRFragment
 } from '@/utils/bbqr'
-import {
-  createURBytesEncoder,
-  createURStreamDecoder,
-  decodeURGeneric
-} from '@/utils/ur'
+import { createURBytesEncoder, createURStreamDecoder } from '@/utils/ur'
 import type { URFragmentEmitter, URStreamDecoder } from '@/utils/ur'
 
 export type QrTransferProtocol = 'ur' | 'ur-deflate' | 'bbqr' | 'raw'
@@ -470,21 +466,20 @@ export function createQrStreamReceiver(): QrStreamReceiver {
       totalParts = urDecoder.expectedPartCount()
 
       if (urDecoder.isComplete()) {
-        const decoded =
-          urDecoder.result() ?? decodeURGeneric(classified.content)
+        const decoded = urDecoder.resultText() ?? urDecoder.result()
         const transfer = decoded === null ? null : decodeUrTransferText(decoded)
-        if (transfer) {
-          finalize(
-            transfer.payload,
-            transfer.protocol,
-            nowMs,
-            transfer.compressedByteLength,
-            urDecoder.linearPartCount(),
-            urDecoder.fountainPartCount()
-          )
-        } else if (decoded !== null) {
+        if (!transfer) {
           status = 'error'
+          return buildSnapshot(nowMs)
         }
+        finalize(
+          transfer.payload,
+          transfer.protocol,
+          nowMs,
+          transfer.compressedByteLength,
+          urDecoder.linearPartCount(),
+          urDecoder.fountainPartCount()
+        )
       }
       return buildSnapshot(nowMs)
     }

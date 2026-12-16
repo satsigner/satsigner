@@ -156,6 +156,19 @@ describe('qrTransfer encoder & stream receiver', () => {
     ).toBe('complete')
   })
 
+  it('delivers a UR text payload exactly as sent', () => {
+    const payload = `{"memo":"café","token":"cashuB${'x'.repeat(300)}"}\n`
+    const encoder = createQrEncoderSession(payload, 'ur', 100)
+    const receiver = createQrStreamReceiver()
+
+    for (const _ of Array.from({ length: encoder.totalLinearParts })) {
+      receiver.feed(encoder.nextFrame(), 1000)
+    }
+
+    expect(encoder.totalLinearParts).toBeGreaterThan(1)
+    expect(receiver.result()?.payload).toBe(payload)
+  })
+
   it('keeps emoji whole across RAW chunk boundaries', () => {
     const payload = `a${'🔑'.repeat(200)}`
     const encoder = createQrEncoderSession(payload, 'raw', 60)

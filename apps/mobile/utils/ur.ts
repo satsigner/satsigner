@@ -280,6 +280,11 @@ export type URStreamDecoder = {
    * `crypto-psbt`) the result is a hex-encoded string.
    */
   result: () => string | null
+  /**
+   * For a completed `bytes` UR, the UTF-8 text exactly as sent, without the
+   * cashu token clean-up `result()` applies. Null otherwise.
+   */
+  resultText: () => string | null
   /** Detected UR type (e.g. "bytes", "crypto-psbt"), or null before any part. */
   type: () => string | null
   /** Expected sequence length from the first fragment, or 0 if unknown. */
@@ -402,6 +407,20 @@ export function createURStreamDecoder(): URStreamDecoder {
         return null
       }
     },
+    resultText() {
+      try {
+        if (!decoder.isComplete()) {
+          return null
+        }
+        const ur = decoder.resultUR()
+        if (ur.type?.toLowerCase() !== 'bytes') {
+          return null
+        }
+        return decodeURBytesText(new Uint8Array(ur.cbor))
+      } catch {
+        return null
+      }
+    },
     type() {
       return urType
     }
@@ -499,12 +518,14 @@ export async function decodeMultiPartURToPSBT(
   throw new Error('UR decoder failed')
 }
 
-function processURGenericBytes(cborData: Uint8Array) {
-  const decodedString = isCBORByteStringLike(cborData)
+function decodeURBytesText(cborData: Uint8Array) {
+  return isCBORByteStringLike(cborData)
     ? Buffer.from(parseCBORByteString(cborData)).toString('utf8')
     : Buffer.from(cborData).toString('utf8')
+}
 
-  return normalizeCashuTokenString(decodedString)
+function processURGenericBytes(cborData: Uint8Array) {
+  return normalizeCashuTokenString(decodeURBytesText(cborData))
 }
 
 function processURGenericResult(result: UR) {

@@ -53,6 +53,19 @@ describe('createURStreamDecoder', () => {
     expect(completeAt).toBeGreaterThanOrEqual(0)
   })
 
+  it('resultText() keeps the bytes text that result() cleans up', () => {
+    const payload = ` ${SAMPLE_CASHU_V3} café\n`
+    const decoder = createURStreamDecoder()
+
+    expect(decoder.resultText()).toBeNull()
+    for (const fragment of getURBytesFragments(payload, 100)) {
+      decoder.receivePart(fragment)
+    }
+
+    expect(decoder.resultText()).toBe(payload)
+    expect(decoder.result()).toBe(`${SAMPLE_CASHU_V3} caf`)
+  })
+
   it('is idempotent on duplicate fragments (dedupe-safe)', () => {
     const fragments = getURBytesFragments(SAMPLE_CASHU_V3, 100)
     const decoder = createURStreamDecoder()
