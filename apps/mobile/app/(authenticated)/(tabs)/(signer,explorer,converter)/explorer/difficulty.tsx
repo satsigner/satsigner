@@ -30,10 +30,7 @@ import type {
   DifficultyAdjustment
 } from '@/types/models/Blockchain'
 import { parseDifficultyEpochFile } from '@/utils/difficultyEpochFile'
-import {
-  formatExplorerBackendSource,
-  getExplorerCapability
-} from '@/utils/explorerCapabilities'
+import { formatExplorerBackendSource } from '@/utils/explorerCapabilities'
 import { formatDate, formatDifficulty, formatTimeFromNow } from '@/utils/format'
 import { time } from '@/utils/time'
 import { weightToVsize } from '@/utils/transaction'
@@ -69,10 +66,6 @@ function ExplorerDifficulty() {
   const { server } = configs[selectedNetwork]
   const mempoolOracle = useMempoolOracle(selectedNetwork)
   const { data: chainData, isError: isChainError } = useChainData()
-  const adjustmentCapability = getExplorerCapability(
-    server.backend,
-    'difficultyAdjustment'
-  )
 
   const { width } = useWindowDimensions()
   const CANVAS_WIDTH = width
@@ -219,8 +212,8 @@ function ExplorerDifficulty() {
 
       {!loadAdjustment ? (
         <SSExplorerCapabilityBanner
-          why={t(adjustmentCapability.whyKey!)}
-          fix={t(adjustmentCapability.fixKey!)}
+          why={t('explorer.capability.difficultyAdjustment.why')}
+          fix={t('explorer.capability.difficultyAdjustment.fix')}
           onLoad={enableAdjustment}
           loading={isLoadingAdjustment}
         />

@@ -254,15 +254,20 @@ export default function AccountList() {
     await Promise.allSettled(
       eligibleAccounts.map(async (account) => {
         const isImportAddress = account.keys[0].creationType === 'importAddress'
-        const updated = isImportAddress
-          ? await syncAccountWithAddress(account, failures.report)
-          : await syncAccountWithWallet(
-              account,
-              wallets[account.id]!,
-              false,
-              false,
-              failures.report
-            )
+        const wallet = wallets[account.id]
+        if (!isImportAddress && !wallet) {
+          throw new Error('Missing wallet for account sync')
+        }
+        const updated =
+          wallet && !isImportAddress
+            ? await syncAccountWithWallet(
+                account,
+                wallet,
+                false,
+                false,
+                failures.report
+              )
+            : await syncAccountWithAddress(account, failures.report)
         if (updated) {
           updateAccount(updated)
         }
@@ -549,12 +554,16 @@ export default function AccountList() {
         'watchonlyXpub',
         'multisig'
       ].includes(type)
-      const updatedAccount = isWalletType
-        ? await syncAccountWithWallet(
-            data.accountWithEncryptedSecret,
-            data.wallet!
-          )
-        : await syncAccountWithAddress(data.accountWithEncryptedSecret)
+      if (isWalletType && !data.wallet) {
+        throw new Error('Missing wallet for account sync')
+      }
+      const updatedAccount =
+        data.wallet && isWalletType
+          ? await syncAccountWithWallet(
+              data.accountWithEncryptedSecret,
+              data.wallet
+            )
+          : await syncAccountWithAddress(data.accountWithEncryptedSecret)
       if (updatedAccount) {
         updateAccount(updatedAccount)
         const sampleLabels = buildSampleWalletLabels(type, updatedAccount)

@@ -101,8 +101,12 @@ export default function NostrZapDetail() {
     enabled:
       !!receipt?.zappedEventId && !!identity && effectiveRelays.length > 0,
     queryFn: async () => {
+      const zappedEventId = receipt?.zappedEventId
+      if (!zappedEventId) {
+        return null
+      }
       const ev = await NostrAPI.fetchEventFromRelays(
-        receipt!.zappedEventId!,
+        zappedEventId,
         effectiveRelays
       )
       if (!ev) {

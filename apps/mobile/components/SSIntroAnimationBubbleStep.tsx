@@ -116,7 +116,10 @@ function computePackedBubbles(
 
   return leaves.map(
     (leaf: { data: BubblePackDatum; r: number; x: number; y: number }) => {
-      const bubble = bubbles.find((b) => b.id === leaf.data.id)!
+      const bubble = bubbles.find((b) => b.id === leaf.data.id)
+      if (!bubble) {
+        throw new Error(`packed bubble ${leaf.data.id} has no source bubble`)
+      }
       return {
         color:
           leaf.r / maxR >= BUBBLE_COLOR_THRESHOLD

@@ -64,9 +64,13 @@ export default function SelectUtxoList() {
   const { id } = useLocalSearchParams<AccountSearchParams>()
   const insets = useSafeAreaInsets()
 
-  const account = useAccountsStore(
-    (state) => state.accounts.find((entry) => entry.id === id)!
+  const storedAccount = useAccountsStore((state) =>
+    state.accounts.find((entry) => entry.id === id)
   )
+  if (!storedAccount) {
+    throw new Error('Account not found')
+  }
+  const account = storedAccount
   const flagTaprootExposure = useSettingsStore(
     (state) => state.flagTaprootExposure
   )

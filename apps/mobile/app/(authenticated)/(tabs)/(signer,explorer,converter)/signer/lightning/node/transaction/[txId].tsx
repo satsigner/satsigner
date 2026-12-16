@@ -615,7 +615,10 @@ export default function LndTransactionDetailPage() {
   const { data: historicalBtcPrice } = useQuery({
     enabled: showHistoricalFiat && !!tx?.timestamp,
     queryFn: async () => {
-      const { timestamp } = tx!
+      const timestamp = tx?.timestamp
+      if (!timestamp) {
+        return null
+      }
       const local = getLocalPriceAt(fiatCurrency, timestamp)
       if (local !== null) {
         return local

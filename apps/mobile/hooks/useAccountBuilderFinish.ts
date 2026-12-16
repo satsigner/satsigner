@@ -132,7 +132,7 @@ function useAccountBuilderFinish() {
         addAccountAddress(
           accountWithEncryptedSecret.id,
           parseAddressDescriptorToAddress(
-            account.keys[0].secret.externalDescriptor!
+            account.keys[0].secret.externalDescriptor
           )
         )
       }

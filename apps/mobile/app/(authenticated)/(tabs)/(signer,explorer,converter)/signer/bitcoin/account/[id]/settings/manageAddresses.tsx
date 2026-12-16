@@ -57,7 +57,7 @@ export default function ManageAccountAddressesPage() {
 
   function handleUpdateAccount(newAccount: Account) {
     const addressesNotChanged = newAccount.addresses.every(
-      (address, index) => account!.addresses[index].address === address.address
+      (address, index) => account?.addresses[index].address === address.address
     )
 
     if (addressesNotChanged) {
@@ -70,7 +70,7 @@ export default function ManageAccountAddressesPage() {
   }
 
   function handleOnViewAddressDetails(address: Address['address']) {
-    router.navigate(`/signer/bitcoin/account/${account!.id}/address/${address}`)
+    router.navigate(`/signer/bitcoin/account/${accountId}/address/${address}`)
   }
 
   if (!account || !isMultiAddressWatchOnly) {

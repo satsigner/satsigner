@@ -170,9 +170,13 @@ export default function IOPreview() {
   const isFocused = useIsFocused()
   const insets = useSafeAreaInsets()
 
-  const account = useAccountsStore(
-    (state) => state.accounts.find((account) => account.id === id)!
+  const storedAccount = useAccountsStore((state) =>
+    state.accounts.find((account) => account.id === id)
   )
+  if (!storedAccount) {
+    throw new Error('Account not found')
+  }
+  const account = storedAccount
   const defaultAutoSelectUtxos = useSettingsStore(
     (state) => state.defaultAutoSelectUtxos
   )

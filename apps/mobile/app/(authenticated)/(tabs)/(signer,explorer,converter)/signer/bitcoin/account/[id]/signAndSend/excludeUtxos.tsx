@@ -101,9 +101,13 @@ function listSeparator() {
 export default function ExcludeUtxos() {
   const { id } = useLocalSearchParams<AccountSearchParams>()
   const display = useDisplayPreferences()
-  const account = useAccountsStore(
-    (state) => state.accounts.find((entry) => entry.id === id)!
+  const storedAccount = useAccountsStore((state) =>
+    state.accounts.find((entry) => entry.id === id)
   )
+  if (!storedAccount) {
+    throw new Error('Account not found')
+  }
+  const account = storedAccount
 
   const excludedSet = account.excludedUtxoOutpoints
     ? new Set(account.excludedUtxoOutpoints)

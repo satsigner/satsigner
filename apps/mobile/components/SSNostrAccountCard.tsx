@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { LinearGradient } from 'expo-linear-gradient'
 import { Image, StyleSheet, View } from 'react-native'
 
@@ -84,8 +84,10 @@ function SSNostrAccountCard({
   const pubkeyHex = getPubKeyHexFromNpub(identity.npub)
 
   const { data: nip05Valid } = useQuery({
-    enabled: !!pubkeyHex && !!nip05Value,
-    queryFn: () => validateNip05(pubkeyHex!, nip05Value!),
+    queryFn:
+      pubkeyHex && nip05Value
+        ? () => validateNip05(pubkeyHex, nip05Value)
+        : skipToken,
     queryKey: ['nostr', 'nip05-valid', identity.npub, nip05Value],
     staleTime: 5 * 60_000
   })
