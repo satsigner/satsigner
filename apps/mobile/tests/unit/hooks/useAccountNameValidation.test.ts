@@ -2,8 +2,10 @@ import { createElement } from 'react'
 import { act, create } from 'react-test-renderer'
 
 import useAccountNameValidation from '@/hooks/useAccountNameValidation'
+import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import type { Account } from '@/types/models/Account'
+import { InvalidInputError } from '@/utils/errors'
 
 function makeAccount(overrides: Partial<Account> = {}): Account {
   return {
@@ -85,5 +87,17 @@ describe('useAccountNameValidation', () => {
     expect(result.current?.isValidName).toBe('valid')
     expect(result.current?.accountName).toBe('Spending')
     expect(result.current?.localAccountName).toBe('  Spending  ')
+    expect(result.current?.requireValidAccountName()).toBe('Spending')
+  })
+
+  it.each([
+    ['an empty name', '   ', 'error.require.name'],
+    ['a duplicate name', 'Savings', 'account.error.nameDuplicated']
+  ] as const)('refuses %s', (_description, text, messageKey) => {
+    const result = renderValidation()
+    typeName(result, text)
+    const requireName = () => result.current?.requireValidAccountName()
+    expect(requireName).toThrow(InvalidInputError)
+    expect(requireName).toThrow(t(messageKey))
   })
 })

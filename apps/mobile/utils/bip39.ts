@@ -1,3 +1,5 @@
+// BIP39 mnemonic code for generating deterministic keys:
+// https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki
 import { hmac } from '@noble/hashes/hmac'
 import { pbkdf2Async } from '@noble/hashes/pbkdf2'
 import { sha512 } from '@noble/hashes/sha512'

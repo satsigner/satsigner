@@ -33,6 +33,7 @@ import { useNostrIdentityDraftStore } from '@/store/nostrIdentityDraft'
 import { useNostrVideoStore } from '@/store/nostrVideo'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import { useWalletsStore } from '@/store/wallets'
+import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
 import { getStoredKeySlotCount } from '@/utils/accountVaultData'
 import { wipeDevConsoleLog } from '@/utils/devConsole'
 import { closeActiveChatPipeline } from '@/utils/nostrChat'
@@ -301,6 +302,7 @@ export async function secureWipeAllWalletData(): Promise<void> {
   useTransactionBuilderStore.getState().clearAllData()
   await useNostrIdentityStore.getState().clearAll()
   useNostrIdentityDraftStore.getState().clearDraft()
+  useWifSweepDraftStore.getState().clearDraft()
   useNostrStore.getState().clearAllNostrState()
   useNostrChatSettingsStore.getState().clearAll()
   if (!wipeNostrSqliteData()) {
