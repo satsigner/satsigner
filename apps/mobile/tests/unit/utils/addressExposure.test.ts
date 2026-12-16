@@ -6,8 +6,10 @@ import {
   analyzeExplorerAddressExposure,
   compareExposureRisk,
   findPartialSpendReuseWarnings,
+  getActiveAddressExposureFilter,
   getDistinctSweepLabels,
   getExposedUtxos,
+  hasAddressExposureIssues,
   matchesAddressExposureFilter,
   pickFreshReceiveAddress
 } from '@/utils/addressExposure'
@@ -367,5 +369,23 @@ describe('sweep and filter helpers', () => {
     expect(matchesAddressExposureFilter(analysis, 'reused')).toBe(true)
     expect(getExposedUtxos(account, summary, false)).toHaveLength(0)
     expect(getExposedUtxos(account, summary, true)).toHaveLength(2)
+  })
+
+  it('falls back to the all filter once no exposure issues remain', () => {
+    const tx1 = makeTx(
+      'tx1',
+      [],
+      [{ address: ADDR_P2WPKH_1, script: '', value: 10_000 }]
+    )
+    const account = {
+      addresses: [makeAddress(ADDR_P2WPKH_1)],
+      transactions: [tx1],
+      utxos: [makeUtxo('tx1', 0, ADDR_P2WPKH_1, 10_000)]
+    }
+    const summary = analyzeAccountExposure(account)
+
+    expect(hasAddressExposureIssues(summary)).toBe(false)
+    expect(getActiveAddressExposureFilter(summary, 'exposed')).toBe('all')
+    expect(getActiveAddressExposureFilter(summary, 'reused')).toBe('all')
   })
 })

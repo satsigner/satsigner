@@ -435,6 +435,23 @@ export function compareExposureRisk(
 
 export type AddressExposureFilter = 'all' | 'exposed' | 'reused'
 
+export function hasAddressExposureIssues(
+  summary: AccountExposureSummary
+): boolean {
+  return (
+    summary.dangerAddresses.length > 0 ||
+    summary.latentAddresses.length > 0 ||
+    summary.reusedAddresses.length > 0
+  )
+}
+
+export function getActiveAddressExposureFilter(
+  summary: AccountExposureSummary,
+  filter: AddressExposureFilter
+): AddressExposureFilter {
+  return hasAddressExposureIssues(summary) ? filter : 'all'
+}
+
 export function matchesAddressExposureFilter(
   analysis: AddressExposureAnalysis | undefined,
   filter: AddressExposureFilter

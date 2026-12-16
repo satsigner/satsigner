@@ -16,7 +16,8 @@ import type {
 } from '@/utils/addressExposure'
 import {
   getDistinctSweepLabels,
-  getExposedUtxos
+  getExposedUtxos,
+  hasAddressExposureIssues
 } from '@/utils/addressExposure'
 import { startExposureSweep } from '@/utils/exposureSweep'
 import { formatNumber } from '@/utils/format'
@@ -50,12 +51,7 @@ function SSAddressExposureBanner({
 }: SSAddressExposureBannerProps) {
   const [confirmSweepVisible, setConfirmSweepVisible] = useState(false)
 
-  const hasIssues =
-    summary.dangerAddresses.length > 0 ||
-    summary.latentAddresses.length > 0 ||
-    summary.reusedAddresses.length > 0
-
-  if (!hasIssues) {
+  if (!hasAddressExposureIssues(summary)) {
     return null
   }
 

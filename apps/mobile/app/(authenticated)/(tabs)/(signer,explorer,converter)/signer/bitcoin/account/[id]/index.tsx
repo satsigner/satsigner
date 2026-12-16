@@ -124,6 +124,7 @@ import { lockAccountVaultFlow } from '@/utils/accountPasswordFlow'
 import { isTransactionHistoryLoading } from '@/utils/accountSync'
 import {
   analyzeAccountExposure,
+  getActiveAddressExposureFilter,
   matchesAddressExposureFilter
 } from '@/utils/addressExposure'
 import type {
@@ -1351,6 +1352,10 @@ function DerivedAddresses({
   const exposureSummary = analyzeAccountExposure(account, {
     taprootExposed: flagTaprootExposure
   })
+  const activeExposureFilter = getActiveAddressExposureFilter(
+    exposureSummary,
+    exposureFilter
+  )
 
   const isUpdatingAddresses = useRef(false)
   const isMultiAddressWatchOnly = useMemo(
@@ -1368,7 +1373,7 @@ function DerivedAddresses({
             : address.keychain === 'external')) &&
         matchesAddressExposureFilter(
           exposureSummary.byAddress.get(address.address),
-          exposureFilter
+          activeExposureFilter
         )
     ),
     sortDirection
@@ -1592,7 +1597,7 @@ function DerivedAddresses({
       <SSAddressExposureBanner
         account={account}
         summary={exposureSummary}
-        filter={exposureFilter}
+        filter={activeExposureFilter}
         onFilterChange={setExposureFilter}
         privacyMode={privacyMode}
       />
