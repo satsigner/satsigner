@@ -64,7 +64,7 @@ function assertInvoiceMatchesRequest(
   }
 }
 
-function assertHttpsUrl(url: string): void {
+export function assertHttpsUrl(url: string): void {
   let parsed: URL
   try {
     parsed = new URL(url)

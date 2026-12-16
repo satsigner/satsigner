@@ -101,6 +101,22 @@ describe('findArkDbFile', () => {
     expect(result).toBe('file:///doc/ark/acc-1/bark.sqlite')
   })
 
+  it('matches *-wallet.db and .sqlite3 files without falsely flagging -wal', async () => {
+    mockGetInfo.mockResolvedValueOnce({ exists: true })
+    mockReadDir.mockResolvedValueOnce(['bark-wallet.db-wal', 'bark-wallet.db'])
+
+    await expect(findArkDbFile('acc-1')).resolves.toBe(
+      'file:///doc/ark/acc-1/bark-wallet.db'
+    )
+
+    mockGetInfo.mockResolvedValueOnce({ exists: true })
+    mockReadDir.mockResolvedValueOnce(['bark.sqlite3'])
+
+    await expect(findArkDbFile('acc-1')).resolves.toBe(
+      'file:///doc/ark/acc-1/bark.sqlite3'
+    )
+  })
+
   it('queries the correct per-account datadir', async () => {
     mockGetInfo.mockResolvedValueOnce({ exists: true })
     mockReadDir.mockResolvedValueOnce(['bark.db'])
