@@ -102,60 +102,11 @@ function classifyExposure({
 }): AddressExposureAnalysis {
   const effectiveFunded = Math.max(fundedCount, utxoCount)
   const reused = effectiveFunded > 1
-  const outputExposed = isOutputKeyExposed(scriptVersion, taprootExposed)
-  const spendExposed = spentCount > 0
-  const keyRevealed = outputExposed || spendExposed
-  const revealedBy: KeyExposureCause = outputExposed
-    ? 'output'
-    : spendExposed
-      ? 'spend'
-      : null
-  const funded = balance > 0
-
-  if (keyRevealed && funded) {
-    return {
-      address,
-      balance,
-      fundedCount: effectiveFunded,
-      keyRevealed,
-      reused,
-      revealedBy,
-      risk: 'danger',
-      scriptVersion,
-      spentCount,
-      utxoCount
-    }
-  }
-
-  if (reused && funded) {
-    return {
-      address,
-      balance,
-      fundedCount: effectiveFunded,
-      keyRevealed,
-      reused,
-      revealedBy,
-      risk: 'latent',
-      scriptVersion,
-      spentCount,
-      utxoCount
-    }
-  }
-
-  if (reused) {
-    return {
-      address,
-      balance,
-      fundedCount: effectiveFunded,
-      keyRevealed,
-      reused,
-      revealedBy,
-      risk: 'reused',
-      scriptVersion,
-      spentCount,
-      utxoCount
-    }
-  }
+  const revealedBy = getKeyExposureCause(
+    isOutputKeyExposed(scriptVersion, taprootExposed),
+    spentCount > 0
+  )
+  const keyRevealed = revealedBy !== null
 
   return {
     address,
@@ -164,11 +115,45 @@ function classifyExposure({
     keyRevealed,
     reused,
     revealedBy,
-    risk: 'clean',
+    risk: getExposureRisk({ funded: balance > 0, keyRevealed, reused }),
     scriptVersion,
     spentCount,
     utxoCount
   }
+}
+
+function getKeyExposureCause(
+  outputExposed: boolean,
+  spendExposed: boolean
+): KeyExposureCause {
+  if (outputExposed) {
+    return 'output'
+  }
+  if (spendExposed) {
+    return 'spend'
+  }
+  return null
+}
+
+function getExposureRisk({
+  funded,
+  keyRevealed,
+  reused
+}: {
+  funded: boolean
+  keyRevealed: boolean
+  reused: boolean
+}): AddressExposureRisk {
+  if (keyRevealed && funded) {
+    return 'danger'
+  }
+  if (reused && funded) {
+    return 'latent'
+  }
+  if (reused) {
+    return 'reused'
+  }
+  return 'clean'
 }
 
 function resolveAddressScriptVersion(
@@ -260,12 +245,6 @@ export function analyzeAccountExposure(
   }
 
   const byAddress = new Map<string, AddressExposureAnalysis>()
-  const dangerAddresses: AddressExposureAnalysis[] = []
-  const latentAddresses: AddressExposureAnalysis[] = []
-  const reusedAddresses: AddressExposureAnalysis[] = []
-  let dangerSats = 0
-  let latentSats = 0
-
   for (const addr of allAddresses) {
     const scriptVersion = resolveAddressScriptVersion(
       addr,
@@ -282,28 +261,35 @@ export function analyzeAccountExposure(
       utxoCount: utxoCountByAddress.get(addr) ?? 0
     })
     byAddress.set(addr, analysis)
-    if (analysis.risk === 'danger') {
-      dangerAddresses.push(analysis)
-      dangerSats += analysis.balance
-    } else if (analysis.risk === 'latent') {
-      latentAddresses.push(analysis)
-      latentSats += analysis.balance
-    } else if (analysis.risk === 'reused') {
-      reusedAddresses.push(analysis)
-    }
   }
 
-  dangerAddresses.sort((a, b) => b.balance - a.balance)
-  latentAddresses.sort((a, b) => b.balance - a.balance)
+  const analyses = [...byAddress.values()]
+  const dangerAddresses = analyses
+    .filter((analysis) => analysis.risk === 'danger')
+    .toSorted(compareBalanceDescending)
+  const latentAddresses = analyses
+    .filter((analysis) => analysis.risk === 'latent')
+    .toSorted(compareBalanceDescending)
 
   return {
     byAddress,
     dangerAddresses,
-    dangerSats,
+    dangerSats: sumBalances(dangerAddresses),
     latentAddresses,
-    latentSats,
-    reusedAddresses
+    latentSats: sumBalances(latentAddresses),
+    reusedAddresses: analyses.filter((analysis) => analysis.risk === 'reused')
   }
+}
+
+function compareBalanceDescending(
+  a: AddressExposureAnalysis,
+  b: AddressExposureAnalysis
+): number {
+  return b.balance - a.balance
+}
+
+function sumBalances(analyses: AddressExposureAnalysis[]): number {
+  return analyses.reduce((sum, analysis) => sum + analysis.balance, 0)
 }
 
 export function analyzeExplorerAddressExposure(
