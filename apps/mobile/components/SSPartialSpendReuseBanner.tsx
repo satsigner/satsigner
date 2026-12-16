@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet } from 'react-native'
 
 import SSButton from '@/components/SSButton'
 import SSText from '@/components/SSText'
@@ -27,34 +27,32 @@ function SSPartialSpendReuseBanner({
   )
 
   return (
-    <View style={styles.banner}>
-      <SSVStack gap="xs">
-        <SSHStack justifyBetween style={styles.row}>
-          <SSText size="xs" weight="medium" style={styles.title}>
-            {t('transaction.build.select.partialReuseTitle')}
-          </SSText>
-          {onSelectAllOnAddresses ? (
-            <SSButton
-              variant="ghost"
-              label={t('transaction.build.select.selectAllOnAddress')}
-              style={styles.actionButton}
-              textStyle={styles.actionButtonText}
-              onPress={onSelectAllOnAddresses}
-            />
-          ) : null}
-        </SSHStack>
-        <SSText size="xs" color="muted">
-          {warnings.length === 1
-            ? t('transaction.build.select.partialReuseSingle', {
-                count: totalUnselected
-              })
-            : t('transaction.build.select.partialReuseMultiple', {
-                addresses: warnings.length,
-                count: totalUnselected
-              })}
+    <SSVStack gap="xs" style={styles.banner}>
+      <SSHStack justifyBetween style={styles.row}>
+        <SSText size="xs" weight="medium" style={styles.title}>
+          {t('transaction.build.select.partialReuseTitle')}
         </SSText>
-      </SSVStack>
-    </View>
+        {onSelectAllOnAddresses ? (
+          <SSButton
+            variant="ghost"
+            label={t('transaction.build.select.selectAllOnAddress')}
+            style={styles.actionButton}
+            textStyle={styles.actionButtonText}
+            onPress={onSelectAllOnAddresses}
+          />
+        ) : null}
+      </SSHStack>
+      <SSText size="xs" color="muted">
+        {warnings.length === 1
+          ? t('transaction.build.select.partialReuseSingle', {
+              count: totalUnselected
+            })
+          : t('transaction.build.select.partialReuseMultiple', {
+              addresses: warnings.length,
+              count: totalUnselected
+            })}
+      </SSText>
+    </SSVStack>
   )
 }
 
