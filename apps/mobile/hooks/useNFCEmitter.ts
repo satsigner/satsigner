@@ -374,12 +374,17 @@ export function useNFCEmitter() {
     const shouldUseHce =
       mode === 'hce' || (mode === 'auto' && canUseAndroidHce())
 
-    if (shouldUseHce) {
-      return emitViaHce(data, options)
+    if (!shouldUseHce) {
+      await emitToPhysicalTag(data, sessionId)
+      return undefined
     }
 
-    await emitToPhysicalTag(data, sessionId)
-    return undefined
+    // The background handler only stops emulation that is already running.
+    if (AppState.currentState === 'background') {
+      throw new NfcCancelledError()
+    }
+
+    return emitViaHce(data, options)
   }
 
   async function cancelNFCScan() {
