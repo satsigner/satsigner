@@ -369,7 +369,7 @@ function SSCameraModal({
 
       // Update UI progress; coerce into discrete integer counts to avoid
       // spurious re-renders on identical values.
-      const received = decoder.receivedPartCount()
+      const received = decoder.linearPartCount()
       const expected = decoder.expectedPartCount()
       const urProgress = Math.min(1, Math.max(0, decoder.progress()))
       const urFountainParts = decoder.fountainPartCount()

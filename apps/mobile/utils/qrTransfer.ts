@@ -322,7 +322,7 @@ export function createQrStreamReceiver(): QrStreamReceiver {
     } else if (urDecoder) {
       progress = urDecoder.progress()
       receivedParts = urDecoder.receivedPartCount()
-      uniqueParts = urDecoder.receivedPartCount()
+      uniqueParts = urDecoder.linearPartCount()
       fountainPartsReceived = urDecoder.fountainPartCount()
       totalParts = urDecoder.expectedPartCount()
     } else if (indexedKind) {
@@ -418,7 +418,7 @@ export function createQrStreamReceiver(): QrStreamReceiver {
               'ur-deflate',
               nowMs,
               inflated.compressedByteLength,
-              urDecoder.receivedPartCount(),
+              urDecoder.linearPartCount(),
               urDecoder.fountainPartCount()
             )
           } else {
@@ -427,7 +427,7 @@ export function createQrStreamReceiver(): QrStreamReceiver {
               'ur',
               nowMs,
               null,
-              urDecoder.receivedPartCount(),
+              urDecoder.linearPartCount(),
               urDecoder.fountainPartCount()
             )
           }

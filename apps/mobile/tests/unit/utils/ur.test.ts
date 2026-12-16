@@ -87,6 +87,26 @@ describe('createURStreamDecoder', () => {
     expect(decoder.result()).toBe(SAMPLE_CASHU_V3)
   })
 
+  it('counts linear and fountain parts apart', () => {
+    const fountainParts = 2
+    const encoder = createURBytesEncoder(SAMPLE_CASHU_V3, 100)
+    const parts = Array.from(
+      { length: encoder.totalPartCount + fountainParts },
+      () => encoder.nextPart()
+    )
+    const decoder = createURStreamDecoder()
+
+    for (const part of parts.slice(1)) {
+      decoder.receivePart(part)
+    }
+
+    expect(decoder.linearPartCount()).toBe(encoder.totalPartCount - 1)
+    expect(decoder.fountainPartCount()).toBe(fountainParts)
+    expect(decoder.receivedPartCount()).toBe(
+      encoder.totalPartCount - 1 + fountainParts
+    )
+  })
+
   it('progress() approaches 1 as fragments arrive', () => {
     const fragments = getURBytesFragments(SAMPLE_CASHU_V3, 100)
     const decoder = createURStreamDecoder()

@@ -288,6 +288,8 @@ export type URStreamDecoder = {
   receivedPartCount: () => number
   /** Number of fountain parity parts (seq > expectedPartCount) received. */
   fountainPartCount: () => number
+  /** Number of linear parts (seq <= expectedPartCount) received. */
+  linearPartCount: () => number
   /** Drop all accumulated state. */
   reset: () => void
 }
@@ -339,6 +341,9 @@ export function createURStreamDecoder(): URStreamDecoder {
       } catch {
         return false
       }
+    },
+    linearPartCount() {
+      return receivedIndices.size - fountainIndices.size
     },
     progress() {
       try {
