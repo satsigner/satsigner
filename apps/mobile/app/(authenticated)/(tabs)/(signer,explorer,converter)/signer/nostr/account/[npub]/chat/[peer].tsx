@@ -187,8 +187,9 @@ export default function NostrChatThread() {
     text: string,
     agentDelivery?: NostrChatAgentDeliveryMode
   ) {
+    const options = agentDelivery ? { agentDelivery } : undefined
     try {
-      await send(text, agentDelivery ? { agentDelivery } : undefined)
+      await send(text, options)
     } catch (error) {
       // The draft is restored and the message stays marked failed.
       toast.error(getNostrErrorMessage(error))
