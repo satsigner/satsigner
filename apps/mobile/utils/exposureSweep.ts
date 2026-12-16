@@ -1,15 +1,27 @@
 import { router } from 'expo-router'
 
+import { DUST_LIMIT } from '@/constants/btc'
+import { useBlockchainStore } from '@/store/blockchain'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import type { Account } from '@/types/models/Account'
+import type { FeeReplacementDraft } from '@/types/models/FeeReplacement'
 import type { Utxo } from '@/types/models/Utxo'
 import { pickFreshReceiveAddress } from '@/utils/addressExposure'
+import { getUsableFeeRate } from '@/utils/feeWarnings'
+import { estimateTransactionSize } from '@/utils/transaction'
+import { sumUtxoValues } from '@/utils/utxo'
 import { applyUtxoDenylist } from '@/utils/utxoList'
 
-type StartExposureSweepParams = {
-  account: Account
+const FALLBACK_SWEEP_FEE_RATE = 1
+
+type ExposureSweepParams = {
+  account: Pick<Account, 'addresses' | 'excludedUtxoOutpoints'>
   utxos: Utxo[]
   label: string
+}
+
+type StartExposureSweepParams = ExposureSweepParams & {
+  account: Account
 }
 
 export function getSweepableUtxos(
@@ -19,50 +31,65 @@ export function getSweepableUtxos(
   return applyUtxoDenylist(utxos, account.excludedUtxoOutpoints ?? [])
 }
 
+function getSourceAddresses(utxos: Utxo[]): Set<string> {
+  return new Set(
+    utxos.flatMap((utxo) => (utxo.addressTo ? [utxo.addressTo] : []))
+  )
+}
+
 /**
- * Prefills the transaction builder with the exposed UTXOs as inputs and a
- * fresh unused receive address (when available) as the destination, then
- * navigates to the IO preview screen so the user can review fees and sign.
+ * Spends the sweepable UTXOs to a fresh unused receive address, minus the
+ * miner fee at `feeRate`. Without a fresh address, or when the fee leaves
+ * only dust, the draft carries the inputs alone so the user picks the
+ * destination.
  */
-export function startExposureSweep({
+export function buildExposureSweepDraft({
   account,
-  utxos,
-  label
-}: StartExposureSweepParams): boolean {
+  feeRate,
+  label,
+  utxos
+}: ExposureSweepParams & { feeRate: number }): FeeReplacementDraft | undefined {
   const inputs = getSweepableUtxos(account, utxos)
   if (inputs.length === 0) {
+    return undefined
+  }
+
+  const destination = pickFreshReceiveAddress(
+    account.addresses,
+    getSourceAddresses(inputs)
+  )
+  const inputsOnly = { fee: 0, feeRate, inputs, outputs: [] }
+  if (!destination) {
+    return inputsOnly
+  }
+
+  const output = { amount: 0, label, to: destination.address }
+  const { vsize } = estimateTransactionSize(inputs, [
+    { ...output, localId: '0' }
+  ])
+  const fee = Math.round(feeRate * vsize)
+  const amount = sumUtxoValues(inputs) - fee
+  if (amount < DUST_LIMIT) {
+    return inputsOnly
+  }
+
+  return { fee, feeRate, inputs, outputs: [{ ...output, amount }] }
+}
+
+export function startExposureSweep({
+  account,
+  label,
+  utxos
+}: StartExposureSweepParams): boolean {
+  const feeRate =
+    getUsableFeeRate(useBlockchainStore.getState().nextBlockFee) ??
+    FALLBACK_SWEEP_FEE_RATE
+  const draft = buildExposureSweepDraft({ account, feeRate, label, utxos })
+  if (!draft) {
     return false
   }
 
-  const excludedSourceAddresses = new Set<string>()
-  for (const utxo of inputs) {
-    if (utxo.addressTo) {
-      excludedSourceAddresses.add(utxo.addressTo)
-    }
-  }
-  const freshAddress = pickFreshReceiveAddress(
-    account.addresses,
-    excludedSourceAddresses
-  )?.address
-
-  const totalSats = inputs.reduce((sum, utxo) => sum + utxo.value, 0)
-  const builder = useTransactionBuilderStore.getState()
-
-  builder.replaceDraft(account.id, {
-    fee: 0,
-    feeRate: 0,
-    inputs,
-    outputs: freshAddress
-      ? [
-          {
-            amount: totalSats,
-            label,
-            to: freshAddress
-          }
-        ]
-      : []
-  })
-
+  useTransactionBuilderStore.getState().replaceDraft(account.id, draft)
   router.navigate(`/signer/bitcoin/account/${account.id}/signAndSend/ioPreview`)
   return true
 }
