@@ -130,7 +130,7 @@ export default function ExplorerAddressDetail() {
       ? formatExplorerBackendSource(server.name, server.backend)
       : sourceLabel
 
-  const totalBalance = data ? data.confirmed + data.unconfirmed : 0
+  const totalBalance = data ? Math.max(0, data.confirmed + data.unconfirmed) : 0
   const exposureAnalysis = data
     ? analyzeExplorerAddressExposure(
         {

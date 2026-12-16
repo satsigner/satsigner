@@ -34,6 +34,15 @@ function balanceFromStats(stats: AddressStats | undefined): number {
   return Math.max(0, stats.funded_txo_sum - stats.spent_txo_sum)
 }
 
+// Signed like Electrum's unconfirmed balance: a mempool spend of confirmed
+// coins makes it negative.
+function mempoolDeltaFromStats(stats: AddressStats | undefined): number {
+  if (!stats) {
+    return 0
+  }
+  return stats.funded_txo_sum - stats.spent_txo_sum
+}
+
 function parseAddressStats(raw: unknown): AddressStats | undefined {
   const stats = AddressStatsSchema.safeParse(raw)
   return stats.success ? stats.data : undefined
@@ -69,7 +78,7 @@ function parseAddressSummary(raw: unknown): {
       chainStats?.spent_txo_count,
       mempoolStats?.spent_txo_count
     ),
-    unconfirmed: balanceFromStats(mempoolStats)
+    unconfirmed: mempoolDeltaFromStats(mempoolStats)
   }
 }
 

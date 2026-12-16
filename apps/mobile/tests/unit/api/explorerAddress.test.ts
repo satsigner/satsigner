@@ -170,6 +170,19 @@ describe('fetchExplorerAddressFromMempool', () => {
     expect(result.utxos[0]?.value).toBe(3000)
   })
 
+  it('subtracts a mempool spend of confirmed coins from the balance', async () => {
+    mockGetAddress.mockResolvedValueOnce({
+      chain_stats: { funded_txo_sum: 50_000, spent_txo_sum: 0 },
+      mempool_stats: { funded_txo_sum: 0, spent_txo_sum: 50_000 }
+    })
+
+    const result = await fetchExplorerAddressFromMempool('bc1qtest', {
+      baseUrl: 'https://mempool.space/api'
+    })
+    expect(result.confirmed).toBe(50_000)
+    expect(result.unconfirmed).toBe(-50_000)
+  })
+
   it('treats malformed address stats as a zero balance', async () => {
     mockGetAddress.mockResolvedValueOnce({
       chain_stats: { funded_txo_sum: 'lots' },
