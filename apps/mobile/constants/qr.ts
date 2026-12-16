@@ -51,3 +51,5 @@ export const QR_BENCHMARK_FPS_DEFAULT = 8
 export const QR_BENCHMARK_FRAGMENT_MIN = 60
 export const QR_BENCHMARK_FRAGMENT_MAX = 1200
 export const QR_BENCHMARK_FRAGMENT_DEFAULT = 250
+// Largest payload a UR + zlib test transfer may inflate to.
+export const QR_TRANSFER_MAX_INFLATED_BYTES = 2 * 1024 * 1024

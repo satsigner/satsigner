@@ -1,11 +1,6 @@
-import { buildPriceChartData } from '@/hooks/useConverterDashboardData'
-import {
-  computeLightningDashboardBalance,
-  countArkTransactionLabels,
-  doesLndMatchNetwork
-} from '@/hooks/useSignerDashboardData'
 import type { ArkMovement } from '@/types/models/Ark'
 import type { LNDChannel } from '@/types/models/Lightning'
+import { buildPriceChartData } from '@/utils/converterPriceChart'
 import {
   AMOUNT_SLOT,
   buildConverterDashboardWidgets,
@@ -14,6 +9,7 @@ import {
   buildSignerOnboardingWidgets,
   computeDifficultySnapshot,
   computeHalvingSnapshot,
+  countSignerActionableAlerts,
   countSignerBalanceAccounts,
   didLastFetchFail,
   formatBtcPrice,
@@ -21,6 +17,7 @@ import {
   formatSatsCompact,
   PRIVACY_MASK,
   resolveExplorerNetwork,
+  resolveSignerNostrRoute,
   resolveSignerQuickActionRoute,
   splitAroundAmountSlot,
   splitBtcPrice,
@@ -35,6 +32,12 @@ import {
   SIGNER_DESIGN_SCENARIOS
 } from '@/utils/dashboardFixtures'
 import { planDashboardLayout } from '@/utils/dashboardLayout'
+import { nostrAccountHref } from '@/utils/nostrNavigation'
+import {
+  computeLightningDashboardBalance,
+  countArkTransactionLabels,
+  doesLndMatchNetwork
+} from '@/utils/signerDashboardTotals'
 
 describe('dashboardData', () => {
   it('masks sats and fiat values when privacyMode is active', () => {
@@ -274,6 +277,47 @@ describe('dashboardData', () => {
     expect(getNextScenarioIndex(0, 1)).toBe(0)
   })
 
+  it('routes nostr quick actions to the active identity or the nostr layer', () => {
+    const [, singleBtc] = SIGNER_DESIGN_SCENARIOS
+    const withoutIdentity = {
+      ...singleBtc.data,
+      nostr: { ...singleBtc.data.nostr, activeNpub: undefined }
+    }
+    expect(resolveSignerNostrRoute(withoutIdentity, 'chat')).toBe(
+      '/signer/nostr'
+    )
+
+    const npub = 'npub1test'
+    const withIdentity = {
+      ...singleBtc.data,
+      nostr: { ...singleBtc.data.nostr, activeNpub: npub }
+    }
+    expect(resolveSignerNostrRoute(withIdentity, 'chat')).toStrictEqual(
+      nostrAccountHref(npub, 'chat')
+    )
+    expect(resolveSignerNostrRoute(withIdentity, 'calendar')).toStrictEqual(
+      nostrAccountHref(npub, 'calendar')
+    )
+  })
+
+  it('routes a single bitcoin account without a direct target through the account list', () => {
+    const [, singleBtc] = SIGNER_DESIGN_SCENARIOS
+    const lockedOrImported = {
+      ...singleBtc.data,
+      bitcoin: {
+        ...singleBtc.data.bitcoin,
+        accountCount: 1,
+        singleAccountId: undefined
+      }
+    }
+    expect(
+      resolveSignerQuickActionRoute(lockedOrImported, 'receive')
+    ).toStrictEqual({
+      params: { action: 'receive' },
+      pathname: '/signer/bitcoin/accountList'
+    })
+  })
+
   it('preserves send and receive actions through quick action routing', () => {
     const [, singleBtc, multiBtc] = SIGNER_DESIGN_SCENARIOS
     const singleBtcWithId = {
@@ -454,5 +498,19 @@ describe('dashboardData', () => {
       remoteProviderLabel: 'Mempool'
     })
     expect(withoutTimestamp.points).toHaveLength(2)
+  })
+
+  it('counts exposed Bitcoin addresses as an actionable signer alert', () => {
+    const base = SIGNER_DESIGN_SCENARIOS[0].data
+    const baseline = countSignerActionableAlerts(base)
+    const withExposure = countSignerActionableAlerts({
+      ...base,
+      bitcoin: {
+        ...base.bitcoin,
+        exposedAddressCount: 2,
+        exposedSats: 120_000
+      }
+    })
+    expect(withExposure).toBe(baseline + 1)
   })
 })

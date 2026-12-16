@@ -141,6 +141,7 @@ function SSPsbtTransport({
           mode="write"
           dataToWrite={psbtBase64}
           payloadKind="psbt"
+          defaultWriteTarget="tag"
           onClose={() => setNfcVisible(false)}
           onContentRead={() => undefined}
         />

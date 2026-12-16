@@ -4,6 +4,7 @@ import { ScrollView } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
+import SSBip38Unlock from '@/components/SSBip38Unlock'
 import SSButton from '@/components/SSButton'
 import SSCameraModal from '@/components/SSCameraModal'
 import SSScreenCaptureGuard from '@/components/SSScreenCaptureGuard'
@@ -20,33 +21,22 @@ import { useAccountBuilderStore } from '@/store/accountBuilder'
 import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
+import type { Bip38UnlockedWif } from '@/types/bips/38'
 import type { ScriptVersionType } from '@/types/models/Script'
+import type { WifScriptLimitReason } from '@/types/models/Wif'
 import type { ImportWifSearchParams } from '@/types/navigation/searchParams'
 import { getNextDisplayIndex } from '@/utils/account'
-import { decryptBip38, isBip38 } from '@/utils/bip38'
+import { isBip38 } from '@/utils/bip38'
 import type { DetectedContent } from '@/utils/contentDetector'
+import { InvalidInputError } from '@/utils/errors'
 import {
   decodeWif,
-  encodeWif,
+  privateKeyFromScan,
+  requireWifImportSecret,
   scriptVersionForWifImport,
-  wifImportSecret,
+  wifInputError,
   wifScriptLimits
 } from '@/utils/wif'
-import type { WifDecodeResult, WifScriptLimitReason } from '@/utils/wif'
-
-function wifFieldError(
-  text: string,
-  result: WifDecodeResult,
-  isEncrypted: boolean
-) {
-  if (!text.trim() || result.ok || isEncrypted) {
-    return
-  }
-  if (result.reason === 'network') {
-    return t('account.import.wif.networkMismatch')
-  }
-  return t('account.import.wif.invalid')
-}
 
 function wifScriptReason(reason: WifScriptLimitReason) {
   if (reason === 'uncompressed') {
@@ -105,20 +95,17 @@ export default function ImportWif() {
   )
 
   const [wif, setWif] = useState(() => draftRawKey ?? '')
-  const [bip38Passphrase, setBip38Passphrase] = useState('')
-  const [bip38Error, setBip38Error] = useState('')
-  const [decrypting, setDecrypting] = useState(false)
   const [cameraVisible, setCameraVisible] = useState(false)
   const [scriptVersionModalVisible, setScriptVersionModalVisible] =
     useState(false)
 
   const needsAccountName = !name
   const {
-    accountName,
     localAccountName,
     isValidName,
     isPseudoDuplicatedName,
-    handleSetAccountName
+    handleSetAccountName,
+    requireValidAccountName
   } = useAccountNameValidation({ name, network })
 
   const isEncrypted = isBip38(wif)
@@ -127,10 +114,12 @@ export default function ImportWif() {
   const importScript = decoded.ok
     ? scriptVersionForWifImport(scriptVersion, decoded.compressed)
     : scriptVersion
+  const canImport =
+    decoded.ok &&
+    (!needsAccountName || (localAccountName !== '' && isValidName === 'valid'))
 
   function applyWifValue(text: string) {
     setWif(text)
-    setBip38Error('')
     const next = decodeWif(text, network)
     if (!next.ok) {
       return
@@ -141,42 +130,19 @@ export default function ImportWif() {
     }
   }
 
-  async function handleUnlockBip38() {
-    if (!isEncrypted || !bip38Passphrase) {
-      return
-    }
-    setDecrypting(true)
-    setBip38Error('')
-    const result = await decryptBip38(wif, bip38Passphrase)
-    setDecrypting(false)
-    if (!result.ok) {
-      setBip38Error(
-        result.reason === 'wrongPassphrase'
-          ? t('account.import.wif.bip38WrongPassphrase')
-          : t('account.import.wif.invalid')
-      )
-      return
-    }
-    const decryptedWif = encodeWif(
-      result.privateKeyHex,
-      network,
-      result.compressed
-    )
-    if (!decryptedWif) {
-      setBip38Error(t('account.import.wif.invalid'))
-      return
-    }
-    setBip38Passphrase('')
-    applyWifValue(decryptedWif)
+  function handleBip38Unlocked(unlocked: Bip38UnlockedWif) {
+    applyWifValue(unlocked.wif)
   }
 
   function handleQrScanned(content: DetectedContent) {
     setCameraVisible(false)
-    if (content.type === 'bitcoin_wif' || content.type === 'bitcoin_bip38') {
-      applyWifValue(content.cleaned)
-      return
+    try {
+      applyWifValue(privateKeyFromScan(content))
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : t('account.import.wif.invalid')
+      )
     }
-    toast.error(t('account.import.wif.invalid'))
   }
 
   function handleSelectScript(next: ScriptVersionType) {
@@ -184,18 +150,23 @@ export default function ImportWif() {
     setScriptVersionModalVisible(false)
   }
 
-  function discardFailedImport() {
+  // Wallet errors can quote the descriptor, which holds the private key, so
+  // only input errors show their own message.
+  function discardFailedImport(error: unknown) {
     clearKeyState()
     resetKey(Number(keyIndex))
-    toast.error(t('account.import.error.generic'))
+    toast.error(
+      error instanceof InvalidInputError
+        ? error.message
+        : t('account.import.error.generic')
+    )
   }
 
   function openCreatedAccount(
     data: Awaited<ReturnType<typeof accountBuilderFinish>>
   ) {
     if (!data || !data.wallet) {
-      discardFailedImport()
-      return
+      throw new Error(t('account.import.error.generic'))
     }
     clearSweepDraft()
     router.navigate(
@@ -204,42 +175,30 @@ export default function ImportWif() {
     setTimeout(clearAccount, 1500)
   }
 
+  function startSingleKeyAccount() {
+    setAccountName(requireValidAccountName())
+    setPolicyType('singlesig')
+    setKeyCount(1)
+    setKeysRequired(1)
+    setDisplayIndex(getNextDisplayIndex(accounts))
+    setNetwork(network)
+  }
+
   async function handleImport() {
-    if (!decoded.ok) {
-      return
-    }
-    if (
-      needsAccountName &&
-      (localAccountName === '' || isValidName !== 'valid')
-    ) {
-      return
-    }
-    const secret = wifImportSecret(decoded, importScript)
-    if (!secret) {
-      toast.error(t('account.import.wif.invalid'))
-      return
-    }
-
-    if (needsAccountName) {
-      setAccountName(accountName)
-      setPolicyType('singlesig')
-      setKeyCount(1)
-      setKeysRequired(1)
-      setDisplayIndex(getNextDisplayIndex(accounts))
-      setNetwork(network)
-    }
-    setCreationType('importWif')
-    setScriptVersion(importScript)
-    setExternalDescriptor(secret.externalDescriptor)
-    setPrivateKey(secret.privateKey, secret.privateKeyCompressed)
-    setKey(Number(keyIndex))
-
     try {
-      const account = getAccountData()
-      const data = await accountBuilderFinish(account)
+      const secret = requireWifImportSecret(decoded, importScript)
+      if (needsAccountName) {
+        startSingleKeyAccount()
+      }
+      setCreationType('importWif')
+      setScriptVersion(importScript)
+      setExternalDescriptor(secret.externalDescriptor)
+      setPrivateKey(secret.privateKey, secret.privateKeyCompressed)
+      setKey(Number(keyIndex))
+      const data = await accountBuilderFinish(getAccountData())
       openCreatedAccount(data)
-    } catch {
-      discardFailedImport()
+    } catch (error) {
+      discardFailedImport(error)
     }
   }
 
@@ -249,10 +208,7 @@ export default function ImportWif() {
     router.back()
   }
 
-  const wifError = wifFieldError(wif, decoded, isEncrypted)
-  const canImport =
-    decoded.ok &&
-    (!needsAccountName || (localAccountName !== '' && isValidName === 'valid'))
+  const wifError = wifInputError(wif, decoded, isEncrypted)
 
   return (
     <SSMainLayout>
@@ -305,37 +261,12 @@ export default function ImportWif() {
               />
             </SSFormLayout.Item>
             {isEncrypted ? (
-              <SSFormLayout.Item>
-                <SSFormLayout.Label
-                  label={t('account.import.wif.bip38Passphrase')}
-                />
-                <SSText color="muted" size="sm">
-                  {t('account.import.wif.bip38Detected')}
-                </SSText>
-                <SSTextInput
-                  value={bip38Passphrase}
-                  onChangeText={(text) => {
-                    setBip38Passphrase(text)
-                    setBip38Error('')
-                  }}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  secureTextEntry
-                  status={bip38Error ? 'invalid' : undefined}
-                  error={bip38Error}
-                />
-                <SSButton
-                  label={
-                    decrypting
-                      ? t('account.import.wif.bip38Unlocking')
-                      : t('account.import.wif.bip38Unlock')
-                  }
-                  variant="secondary"
-                  loading={decrypting}
-                  disabled={!bip38Passphrase || decrypting}
-                  onPress={handleUnlockBip38}
-                />
-              </SSFormLayout.Item>
+              <SSBip38Unlock
+                key={wif}
+                encryptedKey={wif}
+                network={network}
+                onUnlock={handleBip38Unlocked}
+              />
             ) : null}
             <SSFormLayout.Item>
               <SSFormLayout.Label label={t('account.script')} />

@@ -6,7 +6,7 @@ import SSFullscreenImageViewer from '@/components/SSFullscreenImageViewer'
 import { useImageActionsStore } from '@/store/imageActions'
 import { Colors } from '@/styles'
 import { parseImageExif } from '@/utils/imageExif'
-import { isSafeHttpUrl } from '@/utils/markdown'
+import { isSafeHttpUrl } from '@/utils/url'
 
 import SSPressable from './SSPressable'
 

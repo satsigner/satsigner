@@ -1,6 +1,5 @@
 import {
   collapseMarkdownSpacers,
-  isSafeHttpUrl,
   parseInlineSegments,
   parseMarkdownBlocks
 } from '@/utils/markdown'
@@ -163,16 +162,5 @@ describe('parseInlineSegments', () => {
         type: 'bold'
       }
     ])
-  })
-})
-
-describe('isSafeHttpUrl', () => {
-  it('allows http and https only', () => {
-    expect(isSafeHttpUrl('https://example.com')).toBe(true)
-    expect(isSafeHttpUrl('http://example.com/path')).toBe(true)
-    expect(isSafeHttpUrl('bitcoin:bc1qxy')).toBe(false)
-    expect(isSafeHttpUrl('tel:+15551212')).toBe(false)
-    expect(isSafeHttpUrl(['javascript', 'alert(1)'].join(':'))).toBe(false)
-    expect(isSafeHttpUrl('not a url')).toBe(false)
   })
 })

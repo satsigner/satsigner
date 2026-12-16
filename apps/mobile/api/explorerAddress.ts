@@ -19,7 +19,9 @@ import { mapEsploraTxToAddressTransaction } from '@/utils/explorerAddressTx'
 import { isRecord } from '@/utils/object'
 
 const AddressStatsSchema = z.object({
+  funded_txo_count: z.number().optional(),
   funded_txo_sum: z.number(),
+  spent_txo_count: z.number().optional(),
   spent_txo_sum: z.number()
 })
 
@@ -32,22 +34,51 @@ function balanceFromStats(stats: AddressStats | undefined): number {
   return Math.max(0, stats.funded_txo_sum - stats.spent_txo_sum)
 }
 
+// Signed like Electrum's unconfirmed balance: a mempool spend of confirmed
+// coins makes it negative.
+function mempoolDeltaFromStats(stats: AddressStats | undefined): number {
+  if (!stats) {
+    return 0
+  }
+  return stats.funded_txo_sum - stats.spent_txo_sum
+}
+
 function parseAddressStats(raw: unknown): AddressStats | undefined {
   const stats = AddressStatsSchema.safeParse(raw)
   return stats.success ? stats.data : undefined
 }
 
-function parseAddressBalances(raw: unknown): {
+function sumOptionalCounts(a?: number, b?: number): number | undefined {
+  if (a === undefined && b === undefined) {
+    return undefined
+  }
+  return (a ?? 0) + (b ?? 0)
+}
+
+function parseAddressSummary(raw: unknown): {
   confirmed: number
   unconfirmed: number
+  fundedTxoCount?: number
+  spentTxoCount?: number
 } {
   if (!isRecord(raw)) {
     return { confirmed: 0, unconfirmed: 0 }
   }
 
+  const chainStats = parseAddressStats(raw.chain_stats)
+  const mempoolStats = parseAddressStats(raw.mempool_stats)
+
   return {
-    confirmed: balanceFromStats(parseAddressStats(raw.chain_stats)),
-    unconfirmed: balanceFromStats(parseAddressStats(raw.mempool_stats))
+    confirmed: balanceFromStats(chainStats),
+    fundedTxoCount: sumOptionalCounts(
+      chainStats?.funded_txo_count,
+      mempoolStats?.funded_txo_count
+    ),
+    spentTxoCount: sumOptionalCounts(
+      chainStats?.spent_txo_count,
+      mempoolStats?.spent_txo_count
+    ),
+    unconfirmed: mempoolDeltaFromStats(mempoolStats)
   }
 }
 
@@ -70,10 +101,15 @@ function extractTxids(raw: unknown): string[] {
 async function fetchAddressSummary(
   url: string,
   address: string
-): Promise<{ confirmed: number; unconfirmed: number }> {
+): Promise<{
+  confirmed: number
+  unconfirmed: number
+  fundedTxoCount?: number
+  spentTxoCount?: number
+}> {
   const esplora = new Esplora(url)
   const raw = await esplora.getAddress(address)
-  return parseAddressBalances(raw)
+  return parseAddressSummary(raw)
 }
 
 async function fetchRecentTxids(
@@ -145,7 +181,7 @@ async function fromEsplora(
   address: string,
   url: string
 ): Promise<ExplorerAddressData> {
-  const [balances, txids, utxos] = await Promise.all([
+  const [summary, txids, utxos] = await Promise.all([
     fetchAddressSummary(url, address),
     fetchRecentTxids(url, address).catch((): string[] => []),
     fetchUtxosBestEffort(url, address)
@@ -153,10 +189,12 @@ async function fromEsplora(
 
   return {
     address,
-    confirmed: balances.confirmed,
+    confirmed: summary.confirmed,
+    fundedTxoCount: summary.fundedTxoCount,
     source: 'backend',
+    spentTxoCount: summary.spentTxoCount,
     txids,
-    unconfirmed: balances.unconfirmed,
+    unconfirmed: summary.unconfirmed,
     utxos
   }
 }
@@ -182,7 +220,7 @@ export async function fetchExplorerAddressFromMempool(
   oracle: Pick<MempoolOracle, 'baseUrl'>
 ): Promise<ExplorerAddressData> {
   const url = oracle.baseUrl
-  const [balances, txids, utxos] = await Promise.all([
+  const [summary, txids, utxos] = await Promise.all([
     fetchAddressSummary(url, address),
     fetchRecentTxids(url, address).catch((): string[] => []),
     fetchUtxosBestEffort(url, address)
@@ -190,10 +228,12 @@ export async function fetchExplorerAddressFromMempool(
 
   return {
     address,
-    confirmed: balances.confirmed,
+    confirmed: summary.confirmed,
+    fundedTxoCount: summary.fundedTxoCount,
     source: 'mempool',
+    spentTxoCount: summary.spentTxoCount,
     txids,
-    unconfirmed: balances.unconfirmed,
+    unconfirmed: summary.unconfirmed,
     utxos
   }
 }

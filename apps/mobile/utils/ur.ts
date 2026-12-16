@@ -280,6 +280,11 @@ export type URStreamDecoder = {
    * `crypto-psbt`) the result is a hex-encoded string.
    */
   result: () => string | null
+  /**
+   * For a completed `bytes` UR, the UTF-8 text exactly as sent, without the
+   * cashu token clean-up `result()` applies. Null otherwise.
+   */
+  resultText: () => string | null
   /** Detected UR type (e.g. "bytes", "crypto-psbt"), or null before any part. */
   type: () => string | null
   /** Expected sequence length from the first fragment, or 0 if unknown. */
@@ -288,6 +293,8 @@ export type URStreamDecoder = {
   receivedPartCount: () => number
   /** Number of fountain parity parts (seq > expectedPartCount) received. */
   fountainPartCount: () => number
+  /** Number of linear parts (seq <= expectedPartCount) received. */
+  linearPartCount: () => number
   /** Drop all accumulated state. */
   reset: () => void
 }
@@ -298,6 +305,16 @@ export function createURStreamDecoder(): URStreamDecoder {
   let expectedParts = 0
   const receivedIndices = new Set<number>()
   const fountainIndices = new Set<number>()
+
+  // Only parts the decoder took count: a malformed part or one from another
+  // stream must not change the shown progress.
+  function acceptPart(fragment: string) {
+    try {
+      return decoder.receivePart(fragment) ?? false
+    } catch {
+      return false
+    }
+  }
 
   function parseHeader(fragment: string) {
     const match = fragment.match(/^ur:([^/]+)\/(?:(\d+)-(\d+)\/)?/i)
@@ -340,9 +357,14 @@ export function createURStreamDecoder(): URStreamDecoder {
         return false
       }
     },
+    linearPartCount() {
+      return receivedIndices.size - fountainIndices.size
+    },
     progress() {
       try {
-        const p = decoder.estimatedPercentComplete()
+        // estimatedPercentComplete() also counts repeated parts, so a stream
+        // missing one part would creep up to 99%.
+        const p = decoder.getProgress()
         if (typeof p === 'number' && !Number.isNaN(p)) {
           return p
         }
@@ -355,12 +377,11 @@ export function createURStreamDecoder(): URStreamDecoder {
       return 0
     },
     receivePart(fragment: string) {
-      parseHeader(fragment)
-      try {
-        return decoder.receivePart(fragment) ?? false
-      } catch {
-        return false
+      const accepted = acceptPart(fragment)
+      if (accepted) {
+        parseHeader(fragment)
       }
+      return accepted
     },
     receivedPartCount() {
       return receivedIndices.size
@@ -382,6 +403,20 @@ export function createURStreamDecoder(): URStreamDecoder {
           return null
         }
         return processURGenericResult(ur)
+      } catch {
+        return null
+      }
+    },
+    resultText() {
+      try {
+        if (!decoder.isComplete()) {
+          return null
+        }
+        const ur = decoder.resultUR()
+        if (ur.type?.toLowerCase() !== 'bytes') {
+          return null
+        }
+        return decodeURBytesText(new Uint8Array(ur.cbor))
       } catch {
         return null
       }
@@ -483,12 +518,14 @@ export async function decodeMultiPartURToPSBT(
   throw new Error('UR decoder failed')
 }
 
-function processURGenericBytes(cborData: Uint8Array) {
-  const decodedString = isCBORByteStringLike(cborData)
+function decodeURBytesText(cborData: Uint8Array) {
+  return isCBORByteStringLike(cborData)
     ? Buffer.from(parseCBORByteString(cborData)).toString('utf8')
     : Buffer.from(cborData).toString('utf8')
+}
 
-  return normalizeCashuTokenString(decodedString)
+function processURGenericBytes(cborData: Uint8Array) {
+  return normalizeCashuTokenString(decodeURBytesText(cborData))
 }
 
 function processURGenericResult(result: UR) {

@@ -17,10 +17,10 @@ import {
 } from '@/constants/nostr'
 import { MS_PER_SECOND } from '@/constants/time'
 import { isSuccessfulHttpStatus } from '@/utils/http'
-import { isSafeHttpUrl } from '@/utils/markdown'
 import { getSecretFromNsec } from '@/utils/nostr'
 import { isRecord } from '@/utils/object'
 import { optionalLenient, withFallback } from '@/utils/schema'
+import { isSafeHttpUrl } from '@/utils/url'
 
 /**
  * BUD-02 blob descriptor as the file list reads it. Only url and sha256 are

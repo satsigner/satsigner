@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
   android:description="@string/ss_nfc_hce_service_description"
-  android:requireDeviceUnlock="false">
+  android:requireDeviceUnlock="true">
   <aid-group
     android:category="other"
     android:description="@string/ss_nfc_hce_aid_group_description">

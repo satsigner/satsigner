@@ -323,6 +323,44 @@ describe('useTransactionPsbt', () => {
     }
   })
 
+  it('stores a pre-build sync that finishes after the wait timed out', async () => {
+    jest.useFakeTimers()
+    const { updateAccount } = useAccountsStore.getState()
+    const mockUpdateAccount = jest.fn()
+    useAccountsStore.setState({ updateAccount: mockUpdateAccount })
+    try {
+      fillBuilder()
+      jest.mocked(hasInputsMissingFromWallet).mockReturnValue(true)
+      const lateSync = Promise.withResolvers<Account | null>()
+      mockSyncAccountWithWallet.mockReturnValueOnce(lateSync.promise)
+      mockBuildPsbt.mockRejectedValue(new Error('Unknown UTXO'))
+
+      await renderTransactionPsbt({
+        account: makeAccount(),
+        importedPsbtBase64: undefined
+      })
+      await act(async () => {
+        jest.advanceTimersByTime(PRE_BUILD_SYNC_TIMEOUT_MS)
+        await Promise.resolve()
+      })
+      expect(mockBuildPsbt).toHaveBeenCalledTimes(1)
+      expect(mockUpdateAccount).not.toHaveBeenCalled()
+
+      const synced = makeAccount({ lastSyncedAt: new Date('2026-12-15') })
+      await act(async () => {
+        lateSync.resolve(synced)
+        await lateSync.promise
+      })
+
+      expect(mockUpdateAccount).toHaveBeenCalledWith(synced)
+    } finally {
+      act(() => {
+        useAccountsStore.setState({ updateAccount })
+      })
+      jest.useRealTimers()
+    }
+  })
+
   it('reports an invalid output address once, not on every account update', async () => {
     fillBuilder()
     const testnetAddress = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'

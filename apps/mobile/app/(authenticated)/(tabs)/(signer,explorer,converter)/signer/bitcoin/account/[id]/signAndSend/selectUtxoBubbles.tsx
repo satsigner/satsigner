@@ -11,6 +11,7 @@ import SSBubbleChart from '@/components/SSBubbleChart'
 import SSButton from '@/components/SSButton'
 import SSIconButton from '@/components/SSIconButton'
 import SSModal from '@/components/SSModal'
+import SSPartialSpendReuseBanner from '@/components/SSPartialSpendReuseBanner'
 import SSText from '@/components/SSText'
 import SSUtxoListControlsModal from '@/components/SSUtxoListControlsModal'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
@@ -23,6 +24,10 @@ import { useUtxoListControlsStore } from '@/store/utxoListControls'
 import { Colors, Layout } from '@/styles'
 import type { Utxo } from '@/types/models/Utxo'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
+import {
+  findPartialSpendReuseWarnings,
+  getSelectableReuseUtxos
+} from '@/utils/addressExposure'
 import { satsToFiat } from '@/utils/fiat'
 import { formatNumber } from '@/utils/format'
 import { getUtxoOutpoint, sumUtxoValues } from '@/utils/utxo'
@@ -75,6 +80,14 @@ function SelectUtxoBubbles() {
 
   const excludedOutpoints = account.excludedUtxoOutpoints
   const excludedCount = excludedOutpoints?.length ?? 0
+  const partialSpendWarnings = findPartialSpendReuseWarnings(
+    account.utxos,
+    inputs.keys()
+  )
+  const selectableReuseUtxos = getSelectableReuseUtxos(
+    partialSpendWarnings,
+    excludedOutpoints ?? []
+  )
   const selectableUtxos = filterUtxos(
     applyUtxoDenylist(account.utxos, excludedOutpoints ?? []),
     filter
@@ -100,6 +113,12 @@ function SelectUtxoBubbles() {
     if (includesInput) {
       removeInput(utxo)
     } else {
+      addInput(utxo)
+    }
+  }
+
+  function handleSelectAllOnReusedAddresses() {
+    for (const utxo of selectableReuseUtxos) {
       addInput(utxo)
     }
   }
@@ -257,6 +276,14 @@ function SelectUtxoBubbles() {
         ]}
         colors={['#0A0A0A00', '#0A0A0A0F', '#0A0A0A2A', '#0A0A0A']}
       >
+        <SSPartialSpendReuseBanner
+          warnings={partialSpendWarnings}
+          onSelectAllOnAddresses={
+            selectableReuseUtxos.length > 0
+              ? handleSelectAllOnReusedAddresses
+              : undefined
+          }
+        />
         <SSVStack style={{ width: '92%' }}>
           <SSHStack justifyBetween>
             <SSButton
@@ -330,10 +357,9 @@ function SelectUtxoBubbles() {
 
 const styles = StyleSheet.create({
   absoluteSubmitContainer: {
+    alignItems: 'center',
     backgroundColor: Colors.transparent,
     bottom: 0,
-    flexDirection: 'row',
-    justifyContent: 'center',
     paddingHorizontal: 0,
     paddingTop: 0,
     position: 'absolute',

@@ -1,3 +1,5 @@
+// BIP329 wallet labels export format:
+// https://github.com/bitcoin/bips/blob/master/bip-0329.mediawiki
 import { z } from 'zod'
 
 /** Currency code → value (`fmv`, `rate`); BIP-329 allows any ISO 4217 code. */

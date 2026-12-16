@@ -51,9 +51,7 @@ export function usePsbtNfcExport({
   function closeNfcExportModal() {
     setNfcExportModalVisible(false)
     setNfcErrorKey(null)
-    if (isEmitting) {
-      cancelNFCScan()
-    }
+    void cancelNFCScan()
   }
 
   return {

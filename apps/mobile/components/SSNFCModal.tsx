@@ -1,52 +1,41 @@
-import { useEffect, useEffectEvent, useRef } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
-import { toast } from 'sonner-native'
 
 import { SSIconScanNFC } from '@/components/icons'
 import SSButton from '@/components/SSButton'
 import SSModal from '@/components/SSModal'
+import SSPairedTabs from '@/components/SSPairedTabs'
 import SSText from '@/components/SSText'
-import { useNFCEmitter } from '@/hooks/useNFCEmitter'
+import { useNfcModalTransfer } from '@/hooks/useNfcModalTransfer'
 import { useNfcPulseStyle } from '@/hooks/useNfcPulseStyle'
-import { useNFCReader } from '@/hooks/useNFCReader'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
 import type {
+  NfcModalMode,
   NfcPayloadKind,
-  NFCReadResult,
-  NfcTransferProgress
+  NfcWriteTarget
 } from '@/types/models/Nfc'
-import { NfcCancelledError } from '@/utils/nfcError'
 import { openDeviceNfcSettings } from '@/utils/nfcHce'
-import { formatByteSize } from '@/utils/nfcProtocol'
-import { sanitizeScannedText } from '@/utils/parse'
+import { formatByteSize, getTransferProgressPercent } from '@/utils/nfcProtocol'
 
 type SSNFCModalProps = {
   visible: boolean
   onClose: () => void
   onContentRead: (content: string) => void
-  mode: 'read' | 'write'
+  mode: NfcModalMode
   dataToWrite?: string
   payloadKind?: NfcPayloadKind
+  defaultWriteTarget?: NfcWriteTarget
 }
 
-function getSanitizedNfcText(nfcData: NFCReadResult | null) {
-  if (!nfcData?.text) {
-    return null
+function getDescription(mode: NfcModalMode, target: NfcWriteTarget) {
+  if (mode === 'read') {
+    return t('nfc.description.read')
   }
-  return sanitizeScannedText(nfcData.text)
-}
-
-function getProgressPercent(progress: NfcTransferProgress | null): number {
-  if (!progress || progress.totalBytes <= 0) {
-    return 0
-  }
-  return Math.min(
-    100,
-    Math.round((progress.bytesTransferred / progress.totalBytes) * 100)
-  )
+  return target === 'hce'
+    ? t('nfc.description.writePhone')
+    : t('nfc.description.writeTag')
 }
 
 function SSNFCModal({
@@ -55,131 +44,42 @@ function SSNFCModal({
   onContentRead,
   mode,
   dataToWrite,
-  payloadKind = 'text'
+  payloadKind = 'text',
+  defaultWriteTarget = 'hce'
 }: SSNFCModalProps) {
   const {
-    isEnabled: readerNfcEnabled,
-    isHardwareSupported: readerHardware,
-    isReading,
-    progress: readProgress,
-    readNFCTag,
-    cancelNFCScan
-  } = useNFCReader()
-  const {
-    isEmitting,
-    emitNFCTag,
-    cancelNFCScan: cancelNFCEmitterScan,
-    isEnabled: emitterNfcEnabled,
-    isHardwareSupported: emitterHardware,
-    progress: emitProgress
-  } = useNFCEmitter()
-
-  const autoStartedRef = useRef(false)
-
-  const hardwareSupported = mode === 'read' ? readerHardware : emitterHardware
-  const nfcEnabled = mode === 'read' ? readerNfcEnabled : emitterNfcEnabled
-  const isActive = mode === 'read' ? isReading : isEmitting
-  const activeProgress = mode === 'read' ? readProgress : emitProgress
-
-  async function startRead() {
-    try {
-      const text = getSanitizedNfcText(await readNFCTag())
-
-      if (text === null) {
-        toast.error(t('watchonly.read.nfcErrorNoData'))
-        return
-      }
-
-      onContentRead(text)
-      onClose()
-      toast.success(t('watchonly.success.nfcRead'))
-    } catch (error) {
-      if (error instanceof NfcCancelledError) {
-        return
-      }
-      const errorMessage = error instanceof Error ? error.message : undefined
-      toast.error(errorMessage ?? t('nfc.error.readFailed'))
-    }
-  }
-
-  async function startWrite() {
-    if (!dataToWrite) {
-      toast.error(t('nfc.error.noDataToWrite'))
-      return
-    }
-
-    try {
-      await emitNFCTag(dataToWrite, { kind: payloadKind })
-      toast.success(t('nfc.success.write'))
-      onClose()
-    } catch (error) {
-      if (error instanceof NfcCancelledError) {
-        return
-      }
-      const reason = error instanceof Error ? error.message : 'unknown'
-      toast.error(`${t('nfc.error.writeFailed')}: ${reason}`)
-    }
-  }
-
-  async function handleClose() {
-    if (isReading) {
-      await cancelNFCScan()
-    }
-    if (isEmitting) {
-      await cancelNFCEmitterScan()
-    }
-    onClose()
-  }
-
-  const triggerAutoStart = useEffectEvent(() => {
-    if (mode === 'read') {
-      void startRead()
-    } else {
-      void startWrite()
-    }
+    activeProgress,
+    activeWriteTarget,
+    canChooseWriteTarget,
+    handleClose,
+    handlePrimaryPress,
+    handleWriteTargetChange,
+    hardwareSupported,
+    isActive,
+    nfcEnabled
+  } = useNfcModalTransfer({
+    dataToWrite,
+    defaultWriteTarget,
+    mode,
+    onClose,
+    onContentRead,
+    payloadKind,
+    visible
   })
-
-  useEffect(() => {
-    if (!visible) {
-      autoStartedRef.current = false
-      return
-    }
-    if (autoStartedRef.current || !hardwareSupported || !nfcEnabled) {
-      return
-    }
-    if (mode === 'write' && !dataToWrite) {
-      return
-    }
-    autoStartedRef.current = true
-    triggerAutoStart()
-  }, [visible, hardwareSupported, nfcEnabled, mode, dataToWrite])
 
   const pulseCircleStyle = useNfcPulseStyle(visible && isActive)
 
   const title = mode === 'read' ? t('nfc.mode.read') : t('nfc.mode.write')
-  const description =
-    mode === 'read' ? t('nfc.description.read') : t('nfc.description.write')
+  const description = getDescription(mode, activeWriteTarget)
   const statusLabel = isActive
     ? mode === 'read'
       ? t('watchonly.read.scanning')
       : t('nfc.button.writing')
     : title
 
-  const percent = getProgressPercent(activeProgress)
+  const percent = getTransferProgressPercent(activeProgress)
   const showProgress =
     isActive && activeProgress !== null && activeProgress.bytesTransferred > 0
-
-  function handlePrimaryPress() {
-    if (isActive) {
-      void handleClose()
-      return
-    }
-    if (mode === 'read') {
-      void startRead()
-    } else {
-      void startWrite()
-    }
-  }
 
   return (
     <SSModal visible={visible} fullOpacity onClose={handleClose}>
@@ -192,6 +92,17 @@ function SSNFCModal({
             {description}
           </SSText>
         </SSVStack>
+
+        {canChooseWriteTarget ? (
+          <SSVStack widthFull>
+            <SSPairedTabs<NfcWriteTarget>
+              activeTab={activeWriteTarget}
+              primary={{ key: 'hce', label: t('nfc.target.phone') }}
+              secondary={{ key: 'tag', label: t('nfc.target.tag') }}
+              onChange={handleWriteTargetChange}
+            />
+          </SSVStack>
+        ) : null}
 
         <Animated.View style={pulseCircleStyle}>
           <SSVStack itemsCenter gap="sm">

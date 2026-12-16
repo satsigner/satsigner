@@ -132,11 +132,14 @@ describe('requestZapInvoice', () => {
   it('rejects non-https callback URLs', async () => {
     const jsUrl = ['javascript', 'alert(1)'].join(':')
     await expect(requestZapInvoice(jsUrl, 21, '{}')).rejects.toThrow(
-      'Invalid LNURL callback URL'
+      'LNURL must use HTTPS'
     )
     await expect(
       requestZapInvoice('http://ln.example/callback', 21, '{}')
-    ).rejects.toThrow('LNURL callback URL must use https')
+    ).rejects.toThrow('LNURL must use HTTPS')
+    await expect(requestZapInvoice('not a url', 21, '{}')).rejects.toThrow(
+      'Invalid LNURL URL'
+    )
   })
 
   it('rejects responses without a string invoice', async () => {

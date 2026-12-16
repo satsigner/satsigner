@@ -10,7 +10,12 @@ import {
 } from '@/storage/encrypted'
 import type { LNDConfig } from '@/types/models/Lightning'
 import { RpcCredentialsSchema } from '@/types/settings/blockchain'
-import type { Network, RpcCredentials } from '@/types/settings/blockchain'
+import type {
+  Network,
+  RpcCredentials,
+  Server
+} from '@/types/settings/blockchain'
+import { isAppLocked } from '@/utils/appLifecycle'
 import { aesDecrypt, aesEncrypt, randomIv } from '@/utils/crypto'
 import { getPin } from '@/utils/pin'
 import { withFallback } from '@/utils/schema'
@@ -133,17 +138,13 @@ async function deleteLndSecretsSafe(): Promise<void> {
   await deleteLndSecretsForWipe()
 }
 
-async function deleteAllRpcCredentialsSafe(): Promise<void> {
-  await deleteAllRpcCredentialsForWipe()
-}
-
 function isSameLndEndpoint(a: LNDConfig, b: LNDConfig): boolean {
   return a.url === b.url
 }
 
 function isSameServerEndpoint(
-  a: { backend: string; url: string },
-  b: { backend: string; url: string }
+  a: Pick<Server, 'backend' | 'url'>,
+  b: Pick<Server, 'backend' | 'url'>
 ): boolean {
   return a.backend === b.backend && a.url === b.url
 }
@@ -164,10 +165,7 @@ async function migrateAndHydrateServiceSecrets(): Promise<void> {
   const { useLightningStore } = await import('@/store/lightning')
   const { useBlockchainStore } = await import('@/store/blockchain')
 
-  const isSessionLocked = () => {
-    const { lockTriggered, requiresAuth, skipPin } = useAuthStore.getState()
-    return requiresAuth && lockTriggered && !skipPin
-  }
+  const isSessionLocked = () => isAppLocked(useAuthStore.getState())
 
   const lightning = useLightningStore.getState()
   if (lightning.config) {
@@ -255,7 +253,6 @@ async function migrateAndHydrateServiceSecrets(): Promise<void> {
 
 export {
   deleteAllRpcCredentialsForWipe,
-  deleteAllRpcCredentialsSafe,
   deleteLndSecretsForWipe,
   deleteLndSecretsSafe,
   loadLndSecrets,

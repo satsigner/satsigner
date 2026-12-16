@@ -1,8 +1,17 @@
+import { sha256 } from '@noble/hashes/sha2'
+import { deflate } from 'pako'
+
 import {
+  NFC_ENVELOPE_HEADER_BYTES,
   NFC_EXTENDED_1K_CHUNK_BYTES,
   NFC_EXTENDED_4K_CHUNK_BYTES,
+  NFC_FLAG_COMPRESSED_DEFLATE,
+  NFC_MAX_PAYLOAD_BYTES,
+  NFC_PROTOCOL_MAGIC,
+  NFC_PROTOCOL_VERSION,
   NFC_SHORT_APDU_CHUNK_BYTES
 } from '@/constants/nfc'
+import type { NfcTransferProgress } from '@/types/models/Nfc'
 import {
   buildAckCompleteApdu,
   buildReadChunkApdu,
@@ -10,8 +19,10 @@ import {
   computeThroughputBytesPerSec,
   decodeTransferEnvelope,
   encodeTransferEnvelope,
+  exceedsNfcPayloadLimit,
   formatApduStatusWord,
   formatByteSize,
+  getTransferProgressPercent,
   isApduSuccess,
   NfcIntegrityError,
   NfcProtocolError,
@@ -19,6 +30,21 @@ import {
   resolveChunkSize,
   stripApduStatus
 } from '@/utils/nfcProtocol'
+
+function buildCompressedEnvelope(
+  declaredLength: number,
+  body: Uint8Array,
+  digest: Uint8Array = new Uint8Array(32)
+): Uint8Array {
+  const envelope = new Uint8Array(NFC_ENVELOPE_HEADER_BYTES + body.length)
+  envelope.set(NFC_PROTOCOL_MAGIC, 0)
+  envelope[4] = NFC_PROTOCOL_VERSION
+  envelope[5] = NFC_FLAG_COMPRESSED_DEFLATE
+  new DataView(envelope.buffer).setUint32(8, declaredLength)
+  envelope.set(digest, 12)
+  envelope.set(body, NFC_ENVELOPE_HEADER_BYTES)
+  return envelope
+}
 
 describe('nfcProtocol envelope encode/decode', () => {
   it('roundtrips a small Bitcoin address without compression', () => {
@@ -87,6 +113,66 @@ describe('nfcProtocol envelope encode/decode', () => {
     const badMagic = new Uint8Array(50)
     expect(() => decodeTransferEnvelope(badMagic)).toThrow(NfcProtocolError)
   })
+
+  it('stops inflating once output passes the declared length', () => {
+    const bomb = deflate(new Uint8Array(4 * 1024 * 1024))
+    const envelope = buildCompressedEnvelope(16, bomb)
+
+    expect(() => decodeTransferEnvelope(envelope)).toThrow(
+      'exceeds declared length'
+    )
+  })
+
+  it('rejects a compressed stream that ends before its trailer', () => {
+    const raw = new Uint8Array(65_536)
+    const truncated = deflate(raw).slice(0, -1)
+    const envelope = buildCompressedEnvelope(raw.length, truncated, sha256(raw))
+
+    expect(() => decodeTransferEnvelope(envelope)).toThrow(
+      'compressed stream ended early'
+    )
+  })
+
+  it('rejects a compressed body that is not a zlib stream', () => {
+    const envelope = buildCompressedEnvelope(16, Uint8Array.of(0, 0, 0, 0))
+
+    expect(() => decodeTransferEnvelope(envelope)).toThrow(
+      'Failed to inflate NFC payload'
+    )
+  })
+
+  it('rejects a declared length above the payload limit', () => {
+    const body = deflate(new Uint8Array(8))
+    const envelope = buildCompressedEnvelope(NFC_MAX_PAYLOAD_BYTES + 1, body)
+
+    expect(() => decodeTransferEnvelope(envelope)).toThrow(NfcProtocolError)
+  })
+
+  it('encodes a payload at the limit even without compression', () => {
+    const atLimit = new Uint8Array(NFC_MAX_PAYLOAD_BYTES)
+
+    expect(() =>
+      encodeTransferEnvelope(atLimit, 'binary', { compress: false })
+    ).not.toThrow()
+  })
+
+  it('measures the payload limit in UTF-8 bytes', () => {
+    const twoByteChar = 'é'
+    const charsAtLimit = NFC_MAX_PAYLOAD_BYTES / 2
+
+    expect(exceedsNfcPayloadLimit(twoByteChar.repeat(charsAtLimit))).toBe(false)
+    expect(exceedsNfcPayloadLimit(twoByteChar.repeat(charsAtLimit + 1))).toBe(
+      true
+    )
+  })
+
+  it('refuses to encode a payload above the payload limit', () => {
+    const oversized = new Uint8Array(NFC_MAX_PAYLOAD_BYTES + 1)
+
+    expect(() => encodeTransferEnvelope(oversized, 'binary')).toThrow(
+      NfcProtocolError
+    )
+  })
 })
 
 describe('nfcProtocol APDU helpers', () => {
@@ -154,5 +240,23 @@ describe('nfcProtocol APDU helpers', () => {
     expect(formatByteSize(1_048_576)).toBe('1.00 MB')
     expect(computeThroughputBytesPerSec(10_000, 500)).toBe(20_000)
     expect(computeThroughputBytesPerSec(10_000, 0)).toBe(0)
+  })
+
+  it('computes transfer progress as a clamped percentage', () => {
+    const progress: NfcTransferProgress = {
+      bytesTransferred: 512,
+      chunkIndex: 2,
+      chunkSize: 256,
+      elapsedMs: 40,
+      protocol: 'satsigner-hce',
+      totalBytes: 2048
+    }
+
+    expect(getTransferProgressPercent(null)).toBe(0)
+    expect(getTransferProgressPercent({ ...progress, totalBytes: 0 })).toBe(0)
+    expect(getTransferProgressPercent(progress)).toBe(25)
+    expect(
+      getTransferProgressPercent({ ...progress, bytesTransferred: 4096 })
+    ).toBe(100)
   })
 })

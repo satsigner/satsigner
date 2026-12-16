@@ -634,12 +634,6 @@ const noState = {
   file: noFiles[0].sha256,
   fileFilter: 'all',
   chatTab: 1,
-  chatFilter: 'following',
-  chatProtocol: 'nip17',
-  chatSessionId: 'sess-release',
-  chatCollapsed: {},
-  chatReplyTo: null,
-  chatMessageId: null,
   chatThreads: noBuildAgentThreads(noMe, noContacts),
   chatMeta: {},
   feedTab: 'notes',
@@ -938,8 +932,8 @@ registerScreen('nostr-chat', {
 
 // --- chat/[peer].tsx (SSChatThread, SSChatSessionState, SSChatAgentReply) ----------
 
-const noPrivacyOn = () => typeof privacyMode !== 'undefined' && Boolean(privacyMode)
-const noMask = (v) => (noPrivacyOn() ? ss.PRIVACY_MASK : v)
+const noPrivacyOn = ss.isPrivacyOn
+const noMask = ss.maskIfPrivate
 
 function noTrimDecimal(value) {
   const rounded = value < 10 ? Math.round(value * 10) / 10 : Math.round(value)

@@ -14,6 +14,7 @@ import SSAccountCard from '@/components/SSAccountCard'
 import type { SSAccountCardStat } from '@/components/SSAccountCard'
 import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
 import SSActionButton from '@/components/SSActionButton'
+import SSAmountDisplay from '@/components/SSAmountDisplay'
 import SSBlockFeePriceRow from '@/components/SSBlockFeePriceRow'
 import SSButton from '@/components/SSButton'
 import SSConnectionStatusIndicator from '@/components/SSConnectionStatusIndicator'
@@ -55,8 +56,12 @@ import { usePriceStore } from '@/store/price'
 import { useWalletsStore } from '@/store/wallets'
 import { Colors } from '@/styles'
 import type { Account } from '@/types/models/Account'
-import type { Network } from '@/types/settings/blockchain'
-import { getAccountTotalBalance, isAutoSyncDue } from '@/utils/account'
+import { NetworkSchema } from '@/types/settings/blockchain'
+import {
+  getAccountTotalBalance,
+  isAutoSyncDue,
+  isImportedAddressAccount
+} from '@/utils/account'
 import { isAccountSyncing } from '@/utils/accountSyncRuns'
 import {
   getExtendedPublicKeyFromMnemonic,
@@ -73,6 +78,8 @@ import type { SampleWallet } from '@/utils/sampleWallet'
 import { buildSampleWalletLabels } from '@/utils/sampleWalletLabels'
 import { createSyncFailureBatch } from '@/utils/syncFailureToasts'
 import { time } from '@/utils/time'
+
+const NETWORK_TABS = NetworkSchema.options
 
 function accountShowsFingerprint(account: Account) {
   return account.keys[0]?.creationType !== 'importAddress'
@@ -173,12 +180,6 @@ export default function AccountList() {
   const { accountBuilderFinish } = useAccountBuilderFinish()
 
   const [loadingWallet, setLoadingWallet] = useState<SampleWallet>()
-
-  const tabs: { key: Network }[] = [
-    { key: 'bitcoin' },
-    { key: 'testnet' },
-    { key: 'signet' }
-  ]
 
   const filteredAccounts = accounts.filter((acc) => acc.network === network)
   const fingerprints = useAccountsFingerprints(filteredAccounts)
@@ -296,13 +297,13 @@ export default function AccountList() {
         return
       }
     }
-    if (action === 'send') {
+    if (action === 'send' && !isImportedAddressAccount(account)) {
       router.navigate(
         `/signer/bitcoin/account/${account.id}/signAndSend/selectUtxoList`
       )
       return
     }
-    if (action === 'receive') {
+    if (action === 'receive' && !isImportedAddressAccount(account)) {
       router.navigate(`/signer/bitcoin/account/${account.id}/receive`)
       return
     }
@@ -581,11 +582,11 @@ export default function AccountList() {
         paddingVertical: 0
       }}
     >
-      {tabs.map((tab) => (
+      {NETWORK_TABS.map((tabNetwork) => (
         <SSActionButton
-          key={tab.key}
+          key={tabNetwork}
           style={{ height: 48, width: '30%' }}
-          onPress={() => setSelectedNetwork(tab.key)}
+          onPress={() => setSelectedNetwork(tabNetwork)}
         >
           <SSVStack gap="none">
             <SSText
@@ -593,9 +594,9 @@ export default function AccountList() {
               uppercase
               style={{ letterSpacing: 3, lineHeight: 20 }}
             >
-              {tab.key}
+              {t(`bitcoin.network.${tabNetwork}`)}
             </SSText>
-            {tab.key === network && (
+            {tabNetwork === network && (
               <View
                 style={{
                   alignSelf: 'center',
@@ -795,13 +796,15 @@ export default function AccountList() {
                 <SSText size="xxs" style={{ color: Colors.gray['500'] }}>
                   {t('accounts.totalBalance')}
                 </SSText>
-                <SSText size="xxs" style={{ color: Colors.gray['200'] }}>
-                  {privacyMode
-                    ? '••••'
-                    : totalBalance.toLocaleString(undefined, {
-                        maximumFractionDigits: 0
-                      })}
-                </SSText>
+                <SSAmountDisplay
+                  privacyMode={privacyMode}
+                  amount={totalBalance}
+                  decimals={0}
+                  useZeroPadding={display.useZeroPadding}
+                  currency={display.currencyUnit}
+                  textSize="xxs"
+                  unitSize="xxs"
+                />
               </SSHStack>
               <View style={{ width: 12 }} />
               <SSHStack gap="xxs" style={{ alignItems: 'baseline' }}>

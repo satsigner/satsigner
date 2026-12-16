@@ -167,7 +167,7 @@ let explorerDashNetwork = 'bitcoin'
 let privacyMode = false
 let hasLandedMenu = false
 let pendingMenuSlide = null
-const PRIVACY_MASK = '••••'
+const PRIVACY_MASK = ss.PRIVACY_MASK
 
 function paintPrivacyToggles() {
   if (typeof ss === 'undefined') return
@@ -280,10 +280,7 @@ function buildSignerDashData() {
   const d = getPersonaDashboard()
   const btcTotal = accounts.reduce((sum, a) => sum + (a.balance || 0), 0)
   const watchOnlySats = accounts.filter((a) => a.watchOnly).reduce((sum, a) => sum + (a.balance || 0), 0)
-  const mempoolSats = accounts.reduce((sum, a) => {
-    const stat = (a.stats || []).find((s) => s[1] === 'Mempool')
-    return sum + (stat ? Number(String(stat[0]).replace(/,/g, '')) || 0 : 0)
-  }, 0)
+  const mempoolPendingSats = accounts.reduce((sum, a) => sum + mempoolSats(a), 0)
   const btcTxs = Object.values(activity || {}).flat()
   const btcLabeled = btcTxs.filter((tx) => tx && (tx.label || (tx.tags && tx.tags.length))).length
   const ark = d.ark && d.ark.active ? d.ark : { active: false, accountCount: 0, vtxoCount: 0, spendableSats: 0, pendingSats: 0, needsRefreshSats: 0, totalSats: 0 }
@@ -310,7 +307,7 @@ function buildSignerDashData() {
   if (ecash.active && ecash.txLabels && ecash.txLabels.total > 0) txLabels.push({ layer: 'eCash', ...ecash.txLabels })
 
   return {
-    bitcoin: { active: bitcoinActive, accountCount: accounts.length, balanceSats: btcTotal, mempoolPendingSats: mempoolSats },
+    bitcoin: { active: bitcoinActive, accountCount: accounts.length, balanceSats: btcTotal, mempoolPendingSats },
     ark,
     lightning: ln,
     ecash,
@@ -388,7 +385,7 @@ function renderDashboardHome(tab) {
   const fiatSpot = fiatSpotPrice()
   const fiatCode = fiatSpot ? fiatSpot.code : 'USD'
   const btcPrice = fiatSpot ? fiatSpot.price : USD_PER_BTC
-  const mask = (v) => (privacyMode ? PRIVACY_MASK : v)
+  const mask = ss.maskIfPrivate
   const fmtSats = (n) => mask(Math.round(n || 0).toLocaleString('en-US'))
   const fmtFiat = (sats) => mask(formatFiat(sats || 0, btcPrice, fiatCode))
 
@@ -1300,8 +1297,8 @@ const networkNames = { bitcoin: 'Bitcoin', testnet: 'Testnet', signet: 'Signet' 
 let activeNetwork = 'signet'
 
 function mempoolSats(account) {
-  const mempool = account.stats.find((stat) => stat[1] === 'Mempool')
-  return mempool ? Number(String(mempool[0]).replace(/,/g, '')) : 0
+  const mempool = (account.stats || []).find((stat) => stat[1] === 'Mempool')
+  return mempool ? Number(String(mempool[0]).replace(/,/g, '')) || 0 : 0
 }
 
 function renderAccounts() {
@@ -5604,8 +5601,9 @@ async function playDemo(flow, runId) {
 // Confirms every seed word by picking the right candidate, then acknowledges the warning.
 // Multisig keys skip the warning and return to the key manager instead.
 async function confirmSeedDemo(token) {
-  for (let i = 0; i < BD_MNEMONIC.length; i += 1) {
-    const pick = bdCandidates(i).indexOf(BD_MNEMONIC[i]) + 1
+  const words = bdMnemonic()
+  for (let i = 0; i < words.length; i += 1) {
+    const pick = bdCandidates(i).indexOf(words[i]) + 1
     if (!(await tapDemo(token, '#kit-body [data-choice="' + pick + '"]', 420, true))) return false
     if (!(await tapDemo(token, '#bd-next', 200, true))) return false
   }
@@ -5620,8 +5618,14 @@ const twelveWordsDemo = (token, id) => [
   () => tapDemo(token, '#' + id + ' [data-lx-select="' + id + '"]')
 ]
 
+// The signer home is a dashboard by default and a menu list after the view toggle.
+function signerHomeEntry(screen) {
+  const row = groups.signer.items.findIndex((item) => item.screen === screen) + 1
+  return '#menu-list [data-go="' + screen + '"], #menu-list .menu-item:nth-child(' + row + ') .menu-button'
+}
+
 const openBitcoinDemo = (token) => [
-  () => tapDemo(token, '#menu-list .menu-button'),
+  () => tapDemo(token, signerHomeEntry('accounts')),
   () => untilDemo(token, demoOnScreen('accounts'))
 ]
 
@@ -5732,7 +5736,7 @@ const DEMO_FLOWS = {
     ]),
   ecash: (token) =>
     demoSteps([
-      () => tapDemo(token, '#menu-list .menu-item:nth-child(4) .menu-button'),
+      () => tapDemo(token, signerHomeEntry('ecash')),
       () => tapDemo(token, '#kit-body [data-go="ecash-account"]'),
       () => tapDemo(token, '#kit-body [data-lh-act="receive"]'),
       () => tapDemo(token, '#kit-body #es-paste-token', 1600),
@@ -5748,7 +5752,7 @@ const DEMO_FLOWS = {
     ]),
   ark: (token) =>
     demoSteps([
-      () => tapDemo(token, '#menu-list .menu-item:nth-child(3) .menu-button'),
+      () => tapDemo(token, signerHomeEntry('ark')),
       () => tapDemo(token, '#kit-body [data-go="ark-account"]'),
       () => tapDemo(token, '#view-kit [data-go="ark-settings"]'),
       () => tapDemo(token, '#kit-body [data-go="ark-board"]'),

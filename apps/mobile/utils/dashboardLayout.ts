@@ -3,19 +3,24 @@ import type {
   LayoutableWidget
 } from '@/types/ui/dashboard'
 
-function flushHalfBuffer<T extends LayoutableWidget>(
-  buffer: T[],
-  bands: DashboardLayoutBand<T>[]
-) {
-  let index = 0
-  while (index + 1 < buffer.length) {
-    bands.push({ kind: 'pair', left: buffer[index], right: buffer[index + 1] })
-    index += 2
+const WIDGETS_PER_PAIR = 2
+
+function packHalfWidgets<T extends LayoutableWidget>(
+  halves: T[]
+): DashboardLayoutBand<T>[] {
+  const pairs = Array.from(
+    { length: Math.floor(halves.length / WIDGETS_PER_PAIR) },
+    (_, pairIndex): DashboardLayoutBand<T> => ({
+      kind: 'pair',
+      left: halves[pairIndex * WIDGETS_PER_PAIR],
+      right: halves[pairIndex * WIDGETS_PER_PAIR + 1]
+    })
+  )
+  const lastHalf = halves.at(-1)
+  if (!lastHalf || halves.length % WIDGETS_PER_PAIR === 0) {
+    return pairs
   }
-  if (index < buffer.length) {
-    bands.push({ kind: 'full', widget: buffer[index] })
-  }
-  buffer.length = 0
+  return [...pairs, { kind: 'full', widget: lastHalf }]
 }
 
 /**
@@ -35,13 +40,13 @@ export function planDashboardLayout<T extends LayoutableWidget>(
 
   for (const widget of widgets) {
     if (widget.size === 'full') {
-      flushHalfBuffer(buffer, bands)
-      bands.push({ kind: 'full', widget })
+      bands.push(...packHalfWidgets(buffer), { kind: 'full', widget })
+      buffer.length = 0
       continue
     }
     buffer.push(widget)
   }
 
-  flushHalfBuffer(buffer, bands)
+  bands.push(...packHalfWidgets(buffer))
   return bands
 }

@@ -1,64 +1,65 @@
 import ecc from '@bitcoinerlab/secp256k1'
 import * as bitcoinjs from 'bitcoinjs-lib'
 
-import { DUST_LIMIT } from '@/constants/btc'
+import {
+  COMPRESSED_PUBKEY_EVEN_Y_PREFIX,
+  COMPRESSED_PUBKEY_PREFIX_BYTES,
+  DUST_LIMIT
+} from '@/constants/btc'
+import {
+  MIN_SWEEP_FEE_RATE,
+  SWEEP_DEFAULT_OUTPUT_VBYTES,
+  SWEEP_EMPTY_WITNESS_VBYTES,
+  SWEEP_INPUT_VBYTES,
+  SWEEP_OUTPUT_OVERHEAD_VBYTES,
+  SWEEP_TX_BASE_VBYTES,
+  SWEEP_UNCOMPRESSED_P2PKH_INPUT_VBYTES
+} from '@/constants/wifSweep'
+import { t } from '@/locales'
+import type { Account } from '@/types/models/Account'
 import type { ScriptVersionType } from '@/types/models/Script'
+import type { WifDecodeResult } from '@/types/models/Wif'
+import type {
+  SignedSweepTransaction,
+  SweepCandidateAddress,
+  SweepEstimate,
+  SweepScriptType,
+  SweepUtxo,
+  WifSweepRequest
+} from '@/types/models/WifSweep'
 import type { Network } from '@/types/settings/blockchain'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
+import { InvalidInputError } from '@/utils/errors'
+import { getOutputVbytes } from '@/utils/transaction'
+import { requireDecodedWif } from '@/utils/wif'
 
 bitcoinjs.initEccLib(ecc)
 
-export type SweepScriptType = Extract<
-  ScriptVersionType,
-  'P2PKH' | 'P2SH-P2WPKH' | 'P2WPKH' | 'P2TR'
->
-
-export type SweepCandidateAddress = {
-  scriptType: SweepScriptType
-  address: string
-  outputScript: Uint8Array
-  redeemScript?: Uint8Array
+type WifSweepRequestDraft = Omit<
+  WifSweepRequest,
+  'compressed' | 'destinationAccount' | 'privateKeyHex'
+> & {
+  decoded: WifDecodeResult
+  destinationAccount: Account | undefined
 }
 
-export type SweepUtxo = {
-  txid: string
-  vout: number
-  value: number
-  scriptType: SweepScriptType
-  address: string
-  outputScript: Uint8Array
-  redeemScript?: Uint8Array
-  rawTxHex?: string
+type SweepEstimateParams = {
+  utxos: readonly Pick<SweepUtxo, 'scriptType' | 'value'>[]
+  compressed: boolean
+  outputVbytes: number
+  feeRateSatPerVb: number
 }
 
-export type SweepEstimate =
-  | {
-      ok: true
-      totalSats: number
-      feeSats: number
-      receiveSats: number
-      vbytes: number
-    }
-  | { ok: false; reason: 'empty' | 'belowDust'; totalSats: number }
-
-const TX_BASE_VBYTES = 10.5
-const INPUT_VBYTES: Record<SweepScriptType, number> = {
-  P2PKH: 148,
-  'P2SH-P2WPKH': 91,
-  P2TR: 58,
-  P2WPKH: 68
+type BuildSweepTransactionParams = {
+  utxos: readonly SweepUtxo[]
+  privateKeyHex: string
+  compressed: boolean
+  destinationAddress: string
+  feeRateSatPerVb: number
+  network: Network
 }
-const OUTPUT_VBYTES_P2TR = 43
-const OUTPUT_VBYTES_P2WPKH = 31
-const OUTPUT_VBYTES_P2SH = 32
-const OUTPUT_VBYTES_P2PKH = 34
-const OUTPUT_VBYTES_DEFAULT = 43
-const COMPRESSED_PUBKEY_PREFIX_LENGTH = 1
-const SECP256K1_PUBKEY_Y_EVEN = 0x02
 
-export const MIN_SWEEP_FEE_RATE = 1
-
-function estimateOutputVbytes(
+export function sweepOutputVbytes(
   destinationAddress: string,
   network: Network
 ): number {
@@ -67,22 +68,21 @@ function estimateOutputVbytes(
       destinationAddress,
       bitcoinjsNetwork(network)
     )
-    if (script.length === 22) {
-      return OUTPUT_VBYTES_P2WPKH
-    }
-    if (script.length === 34) {
-      return OUTPUT_VBYTES_P2TR
-    }
-    if (script.length === 23) {
-      return OUTPUT_VBYTES_P2SH
-    }
-    if (script.length === 25) {
-      return OUTPUT_VBYTES_P2PKH
-    }
-    return OUTPUT_VBYTES_DEFAULT
+    return SWEEP_OUTPUT_OVERHEAD_VBYTES + script.length
   } catch {
-    return OUTPUT_VBYTES_DEFAULT
+    return SWEEP_DEFAULT_OUTPUT_VBYTES
   }
+}
+
+// Previews run before a receive address is reserved, so they price the
+// destination account's script. An unknown script is priced as the largest
+// output, so the preview never promises more than the sweep pays.
+export function sweepOutputVbytesForScript(
+  scriptVersion: ScriptVersionType | undefined
+): number {
+  return scriptVersion
+    ? getOutputVbytes(scriptVersion)
+    : SWEEP_DEFAULT_OUTPUT_VBYTES
 }
 
 export function deriveSweepCandidateAddresses(
@@ -145,7 +145,7 @@ export function deriveSweepCandidateAddresses(
     })
   }
 
-  const xOnlyPubkey = compressedPubkey.subarray(COMPRESSED_PUBKEY_PREFIX_LENGTH)
+  const xOnlyPubkey = compressedPubkey.subarray(COMPRESSED_PUBKEY_PREFIX_BYTES)
   const p2tr = bitcoinjs.payments.p2tr({
     internalPubkey: xOnlyPubkey,
     network: bjsNetwork
@@ -161,41 +161,89 @@ export function deriveSweepCandidateAddresses(
   return candidates
 }
 
+function estimateInputVbytes(
+  scriptType: SweepScriptType,
+  compressed: boolean
+): number {
+  if (scriptType === 'P2PKH' && !compressed) {
+    return SWEEP_UNCOMPRESSED_P2PKH_INPUT_VBYTES
+  }
+  return SWEEP_INPUT_VBYTES[scriptType]
+}
+
 export function estimateSweepVbytes(
   utxos: readonly Pick<SweepUtxo, 'scriptType'>[],
-  destinationAddress: string,
-  network: Network
+  compressed: boolean,
+  outputVbytes: number
 ): number {
   const inputsVbytes = utxos.reduce(
-    (sum, utxo) => sum + INPUT_VBYTES[utxo.scriptType],
+    (sum, utxo) => sum + estimateInputVbytes(utxo.scriptType, compressed),
     0
   )
-  const outputVbytes = estimateOutputVbytes(destinationAddress, network)
-  return Math.ceil(TX_BASE_VBYTES + inputsVbytes + outputVbytes)
+  const legacyInputCount = utxos.filter(
+    (utxo) => utxo.scriptType === 'P2PKH'
+  ).length
+  const emptyWitnessesVbytes =
+    legacyInputCount < utxos.length
+      ? legacyInputCount * SWEEP_EMPTY_WITNESS_VBYTES
+      : 0
+  return Math.ceil(
+    SWEEP_TX_BASE_VBYTES + inputsVbytes + emptyWitnessesVbytes + outputVbytes
+  )
 }
 
 export function computeSweepEstimate({
   utxos,
-  destinationAddress,
-  feeRateSatPerVb,
-  network
-}: {
-  utxos: readonly Pick<SweepUtxo, 'scriptType' | 'value'>[]
-  destinationAddress: string
-  feeRateSatPerVb: number
-  network: Network
-}): SweepEstimate {
+  compressed,
+  outputVbytes,
+  feeRateSatPerVb
+}: SweepEstimateParams): SweepEstimate {
   if (utxos.length === 0) {
     return { ok: false, reason: 'empty', totalSats: 0 }
   }
   const totalSats = utxos.reduce((sum, utxo) => sum + utxo.value, 0)
-  const vbytes = estimateSweepVbytes(utxos, destinationAddress, network)
+  const vbytes = estimateSweepVbytes(utxos, compressed, outputVbytes)
   const feeSats = Math.ceil(vbytes * feeRateSatPerVb)
   const receiveSats = totalSats - feeSats
   if (receiveSats < DUST_LIMIT) {
     return { ok: false, reason: 'belowDust', totalSats }
   }
   return { feeSats, ok: true, receiveSats, totalSats, vbytes }
+}
+
+export function isValidSweepFeeRate(feeRateSatPerVb: number) {
+  return (
+    Number.isFinite(feeRateSatPerVb) && feeRateSatPerVb >= MIN_SWEEP_FEE_RATE
+  )
+}
+
+export function buildWifSweepRequest({
+  decoded,
+  destinationAccount,
+  feeRateSatPerVb,
+  network,
+  server,
+  utxos
+}: WifSweepRequestDraft): WifSweepRequest {
+  const { compressed, privateKeyHex } = requireDecodedWif(decoded)
+  if (!destinationAccount) {
+    throw new InvalidInputError(t('account.sweep.error.noDestination'))
+  }
+  if (!isValidSweepFeeRate(feeRateSatPerVb)) {
+    throw new InvalidInputError(t('account.sweep.error.invalidFeeRate'))
+  }
+  if (utxos.length === 0) {
+    throw new InvalidInputError(t('account.sweep.error.empty'))
+  }
+  return {
+    compressed,
+    destinationAccount,
+    feeRateSatPerVb,
+    network,
+    privateKeyHex,
+    server,
+    utxos
+  }
 }
 
 function createEcdsaSigner(
@@ -220,10 +268,10 @@ function createTaprootTweakedSigner(privateKey: Uint8Array): bitcoinjs.Signer {
     throw new Error('Invalid private key')
   }
   const normalizedPrivateKey =
-    compressedPubkey[0] === SECP256K1_PUBKEY_Y_EVEN
+    compressedPubkey[0] === COMPRESSED_PUBKEY_EVEN_Y_PREFIX
       ? privateKey
       : ecc.privateNegate(privateKey)
-  const xOnlyPubkey = compressedPubkey.subarray(COMPRESSED_PUBKEY_PREFIX_LENGTH)
+  const xOnlyPubkey = compressedPubkey.subarray(COMPRESSED_PUBKEY_PREFIX_BYTES)
   const tweak = bitcoinjs.crypto.taggedHash('TapTweak', xOnlyPubkey)
   const tweakedPrivateKey = ecc.privateAdd(normalizedPrivateKey, tweak)
   if (!tweakedPrivateKey) {
@@ -244,6 +292,19 @@ function createTaprootTweakedSigner(privateKey: Uint8Array): bitcoinjs.Signer {
   }
 }
 
+// A legacy signature does not commit to the amount it spends, and Esplora
+// UTXO values are not verified: an understated value would go to the fee.
+function verifiedNonWitnessUtxo({ rawTxHex, value, vout }: SweepUtxo): Buffer {
+  if (!rawTxHex) {
+    throw new Error('Missing previous transaction hex for P2PKH input')
+  }
+  const prevout = bitcoinjs.Transaction.fromHex(rawTxHex).outs[vout]
+  if (!prevout || prevout.value !== BigInt(value)) {
+    throw new Error('P2PKH input value does not match its previous transaction')
+  }
+  return Buffer.from(rawTxHex, 'hex')
+}
+
 export function buildSignedSweepTransaction({
   utxos,
   privateKeyHex,
@@ -251,18 +312,11 @@ export function buildSignedSweepTransaction({
   destinationAddress,
   feeRateSatPerVb,
   network
-}: {
-  utxos: readonly SweepUtxo[]
-  privateKeyHex: string
-  compressed: boolean
-  destinationAddress: string
-  feeRateSatPerVb: number
-  network: Network
-}): { txHex: string; txid: string; feeSats: number; receiveSats: number } {
+}: BuildSweepTransactionParams): SignedSweepTransaction {
   const estimate = computeSweepEstimate({
-    destinationAddress,
+    compressed,
     feeRateSatPerVb,
-    network,
+    outputVbytes: sweepOutputVbytes(destinationAddress, network),
     utxos
   })
   if (!estimate.ok) {
@@ -281,18 +335,15 @@ export function buildSignedSweepTransaction({
     ? ecc.pointFromScalar(privateKey, true)
     : null
   const xOnlyPubkey = compressedPubkey
-    ? Buffer.from(compressedPubkey.subarray(COMPRESSED_PUBKEY_PREFIX_LENGTH))
+    ? Buffer.from(compressedPubkey.subarray(COMPRESSED_PUBKEY_PREFIX_BYTES))
     : undefined
 
   for (const utxo of utxos) {
     if (utxo.scriptType === 'P2PKH') {
-      if (!utxo.rawTxHex) {
-        throw new Error('Missing previous transaction hex for P2PKH input')
-      }
       psbt.addInput({
         hash: utxo.txid,
         index: utxo.vout,
-        nonWitnessUtxo: Buffer.from(utxo.rawTxHex, 'hex')
+        nonWitnessUtxo: verifiedNonWitnessUtxo(utxo)
       })
     } else if (utxo.scriptType === 'P2SH-P2WPKH') {
       if (!utxo.redeemScript) {

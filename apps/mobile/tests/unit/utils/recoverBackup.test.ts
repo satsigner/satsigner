@@ -351,6 +351,7 @@ describe('performRecoverOverwrite restore', () => {
   const clearAllNostrState = jest.fn()
   const clearAllDataEcash = jest.fn()
   const clearAllDataArk = jest.fn()
+  const clearAllDataTransactionBuilder = jest.fn()
   const deleteAccounts = jest.fn()
   const deleteWallets = jest.fn()
   const clearAllIdentities = jest.fn()
@@ -403,6 +404,11 @@ describe('performRecoverOverwrite restore', () => {
     }
     const { useWalletsStore } = jest.requireMock('@/store/wallets') as {
       useWalletsStore: { getState: jest.Mock }
+    }
+    const { useTransactionBuilderStore } = jest.requireMock(
+      '@/store/transactionBuilder'
+    ) as {
+      useTransactionBuilderStore: { getState: jest.Mock }
     }
 
     useAccountsStore.getState.mockReturnValue({
@@ -482,6 +488,16 @@ describe('performRecoverOverwrite restore', () => {
     useWalletsStore.getState.mockReturnValue({
       deleteWallets
     })
+    useTransactionBuilderStore.getState.mockReturnValue({
+      clearAllData: clearAllDataTransactionBuilder
+    })
+  })
+
+  it('drops the transaction draft of the replaced accounts', async () => {
+    const result = await performRecoverOverwrite(minimalBackup())
+
+    expect(result).toStrictEqual({ success: true })
+    expect(clearAllDataTransactionBuilder).toHaveBeenCalledTimes(1)
   })
 
   it('restores labels, nostr sync credentials, and custom backends', async () => {
@@ -1148,7 +1164,7 @@ describe('performRecoverOverwrite restore', () => {
     }
     const swaps = { jobs: [{ id: 'swap-1' }] }
     const exitClaims = { claims: [{ id: 'claim-1' }] }
-    const draft = { inputs: [{ txid: 'draft-input' }] }
+    const draft = { clearAllData: jest.fn(), inputs: [{ txid: 'draft-input' }] }
     useArkSwapsStore.getState.mockReturnValue(swaps)
     useArkExitClaimsStore.getState.mockReturnValue(exitClaims)
     useTransactionBuilderStore.getState.mockReturnValue(draft)

@@ -1,4 +1,4 @@
-import { isSafeHttpUrl } from '@/utils/markdown'
+import { isSafeHttpUrl } from '@/utils/url'
 
 const IMAGE_FILE_EXT_RE = /\.(?:jpg|jpeg|png|gif|webp|avif|bmp)(?:\?[^\s]*)?$/i
 export const VIDEO_FILE_EXT_RE = /\.(?:mp4|webm|mov|m3u8)(?:\?[^\s]*)?$/i

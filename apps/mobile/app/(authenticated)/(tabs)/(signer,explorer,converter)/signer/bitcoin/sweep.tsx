@@ -1,9 +1,10 @@
 import { Stack, useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ScrollView } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
+import SSBip38Unlock from '@/components/SSBip38Unlock'
 import SSButton from '@/components/SSButton'
 import SSCameraModal from '@/components/SSCameraModal'
 import SSRadioButton from '@/components/SSRadioButton'
@@ -11,47 +12,47 @@ import SSScreenCaptureGuard from '@/components/SSScreenCaptureGuard'
 import SSSelectModal from '@/components/SSSelectModal'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
+import {
+  MIN_SWEEP_FEE_RATE,
+  SWEEP_FALLBACK_FEE_RATE
+} from '@/constants/wifSweep'
+import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
+import { useSelectModalDraft } from '@/hooks/useSelectModalDraft'
 import SSFormLayout from '@/layouts/SSFormLayout'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { discoverSweepUtxos, executeWifSweep } from '@/services/wifSweep'
+import { executeWifSweep, scanSweepKey } from '@/services/wifSweep'
 import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
+import type { Bip38UnlockedWif } from '@/types/bips/38'
+import type {
+  SweepKeyScan,
+  WifSweepRequest,
+  WifSweepResult
+} from '@/types/models/WifSweep'
 import { getArkSweepDestinations } from '@/utils/arkOnchainSweep'
-import { decryptBip38, isBip38 } from '@/utils/bip38'
+import { isBip38 } from '@/utils/bip38'
 import type { DetectedContent } from '@/utils/contentDetector'
-import { formatNumber } from '@/utils/format'
-import { decodeWif, encodeWif } from '@/utils/wif'
-import type { WifDecodeResult } from '@/utils/wif'
-import { computeSweepEstimate, MIN_SWEEP_FEE_RATE } from '@/utils/wifSweep'
-import type { SweepUtxo } from '@/utils/wifSweep'
-
-// Placeholder P2WPKH output estimate used before a specific destination address
-// is reserved so fee previews stay accurate without burning a receive address.
-const PREVIEW_PLACEHOLDER_ADDRESS_MAINNET =
-  'bc1qs5g58y64vzls986hnrz3atj6p2tcdqqgvu5g5c'
-const PREVIEW_PLACEHOLDER_ADDRESS_TESTNET =
-  'tb1q96p9wfdt5esw7vgdzyrvwh6u0ta6qzspsajes3'
-
-function wifInputError(
-  text: string,
-  decoded: WifDecodeResult,
-  encrypted: boolean
-) {
-  if (!text.trim() || decoded.ok || encrypted) {
-    return
-  }
-  if (decoded.reason === 'network') {
-    return t('account.import.wif.networkMismatch')
-  }
-  return t('account.import.wif.invalid')
-}
+import { formatMaskedNumber, formatMaskedSats } from '@/utils/format'
+import {
+  decodeWif,
+  privateKeyFromScan,
+  requireDecodedWif,
+  wifInputError
+} from '@/utils/wif'
+import {
+  buildWifSweepRequest,
+  computeSweepEstimate,
+  isValidSweepFeeRate,
+  sweepOutputVbytesForScript
+} from '@/utils/wifSweep'
 
 export default function SweepPrivateKey() {
   const router = useRouter()
+  const { privacyMode } = useDisplayPreferences()
   const accounts = useAccountsStore((state) => state.accounts)
   const [network, nextBlockFee, server] = useBlockchainStore(
     useShallow((state) => [
@@ -76,162 +77,149 @@ export default function SweepPrivateKey() {
     ''
 
   const [rawKey, setRawKey] = useState(() => draftRawKey ?? '')
-  const [bip38Passphrase, setBip38Passphrase] = useState('')
-  const [bip38Error, setBip38Error] = useState('')
-  const [decrypting, setDecrypting] = useState(false)
   const [cameraVisible, setCameraVisible] = useState(false)
 
-  const [destinationId, setDestinationId] = useState(defaultDestinationId)
-  const [destinationModalVisible, setDestinationModalVisible] = useState(false)
+  const destinationPicker = useSelectModalDraft(defaultDestinationId)
   const [feeRateInput, setFeeRateInput] = useState(() =>
-    String(Math.max(MIN_SWEEP_FEE_RATE, Math.ceil(nextBlockFee ?? 2)))
+    String(
+      Math.max(
+        MIN_SWEEP_FEE_RATE,
+        Math.ceil(nextBlockFee ?? SWEEP_FALLBACK_FEE_RATE)
+      )
+    )
   )
 
   const [scanning, setScanning] = useState(false)
-  const [scanned, setScanned] = useState(false)
-  const [scanError, setScanError] = useState('')
-  const [utxos, setUtxos] = useState<SweepUtxo[]>([])
+  const [keyScan, setKeyScan] = useState<SweepKeyScan>()
+  const latestScanId = useRef(0)
   const [broadcasting, setBroadcasting] = useState(false)
 
   const encrypted = isBip38(rawKey)
   const decoded = decodeWif(rawKey, network)
+  const currentScan =
+    decoded.ok &&
+    keyScan?.privateKeyHex === decoded.privateKeyHex &&
+    keyScan.compressed === decoded.compressed
+      ? keyScan
+      : undefined
+  const scanError = currentScan?.error ?? ''
+  const scanned = currentScan !== undefined && !scanError
+  const utxos = currentScan?.utxos ?? []
   const destinationAccount = eligibleDestinations.find(
-    (acc) => acc.id === destinationId
+    (acc) => acc.id === destinationPicker.value
   )
+  const draftDestinationName =
+    eligibleDestinations.find((acc) => acc.id === destinationPicker.draft)
+      ?.name ?? ''
   const parsedFeeRate = Number(feeRateInput)
-  const validFeeRate =
-    Number.isFinite(parsedFeeRate) && parsedFeeRate >= MIN_SWEEP_FEE_RATE
-
-  const previewAddress =
-    network === 'bitcoin'
-      ? PREVIEW_PLACEHOLDER_ADDRESS_MAINNET
-      : PREVIEW_PLACEHOLDER_ADDRESS_TESTNET
+  const validFeeRate = isValidSweepFeeRate(parsedFeeRate)
 
   const estimate =
-    scanned && validFeeRate
+    scanned && validFeeRate && decoded.ok
       ? computeSweepEstimate({
-          destinationAddress: previewAddress,
+          compressed: decoded.compressed,
           feeRateSatPerVb: parsedFeeRate,
-          network,
+          outputVbytes: sweepOutputVbytesForScript(
+            destinationAccount?.keys[0]?.scriptVersion
+          ),
           utxos
         })
       : undefined
+  const canSweep =
+    decoded.ok &&
+    Boolean(destinationAccount) &&
+    validFeeRate &&
+    Boolean(estimate?.ok) &&
+    !scanning &&
+    !broadcasting
 
-  function handleKeyChange(text: string) {
-    setRawKey(text)
-    setBip38Error('')
-    setScanned(false)
-    setScanError('')
-    setUtxos([])
-  }
-
+  // A BIP38 unlock can start a scan while another runs: only the latest lands.
   async function scanKeyBalance(privateKeyHex: string, compressed: boolean) {
+    latestScanId.current += 1
+    const scanId = latestScanId.current
     setScanning(true)
-    setScanError('')
-    setScanned(false)
-    try {
-      const found = await discoverSweepUtxos({
-        compressed,
-        network,
-        privateKeyHex,
-        server
-      })
-      setUtxos(found)
-      setScanned(true)
-    } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : t('account.sweep.error.scanFailed')
-      setScanError(message)
-      setUtxos([])
+    setKeyScan(undefined)
+    const scan = await scanSweepKey({
+      compressed,
+      network,
+      privateKeyHex,
+      server
+    })
+    if (scanId !== latestScanId.current) {
+      return
     }
+    setKeyScan(scan)
     setScanning(false)
   }
 
-  async function handleUnlockBip38() {
-    if (!encrypted || !bip38Passphrase) {
-      return
-    }
-    setDecrypting(true)
-    setBip38Error('')
-    const result = await decryptBip38(rawKey, bip38Passphrase)
-    setDecrypting(false)
-    if (!result.ok) {
-      setBip38Error(
-        result.reason === 'wrongPassphrase'
-          ? t('account.import.wif.bip38WrongPassphrase')
-          : t('account.import.wif.invalid')
-      )
-      return
-    }
-    const decryptedWif = encodeWif(
-      result.privateKeyHex,
-      network,
-      result.compressed
-    )
-    if (!decryptedWif) {
-      setBip38Error(t('account.import.wif.invalid'))
-      return
-    }
-    setBip38Passphrase('')
-    setRawKey(decryptedWif)
-    await scanKeyBalance(result.privateKeyHex, result.compressed)
+  async function handleBip38Unlocked({
+    wif,
+    privateKeyHex,
+    compressed
+  }: Bip38UnlockedWif) {
+    setRawKey(wif)
+    await scanKeyBalance(privateKeyHex, compressed)
   }
 
   function handleQrScanned(content: DetectedContent) {
     setCameraVisible(false)
-    if (content.type === 'bitcoin_wif' || content.type === 'bitcoin_bip38') {
-      handleKeyChange(content.cleaned)
-      return
+    try {
+      setRawKey(privateKeyFromScan(content))
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : t('account.import.wif.invalid')
+      )
     }
-    toast.error(t('account.import.wif.invalid'))
   }
 
   async function handleScanPress() {
-    if (!decoded.ok) {
-      return
+    try {
+      const { privateKeyHex, compressed } = requireDecodedWif(decoded)
+      await scanKeyBalance(privateKeyHex, compressed)
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : t('account.sweep.error.scanFailed')
+      )
     }
-    await scanKeyBalance(decoded.privateKeyHex, decoded.compressed)
+  }
+
+  function handleSweepSucceeded(
+    { destinationAccount: sweptTo }: WifSweepRequest,
+    { receiveSats }: WifSweepResult
+  ) {
+    clearSweepDraft()
+    toast.success(
+      t('account.sweep.success', {
+        account: sweptTo.name,
+        amount: formatMaskedNumber(receiveSats, privacyMode)
+      })
+    )
+    setBroadcasting(false)
+    router.replace(`/signer/bitcoin/account/${sweptTo.id}`)
   }
 
   async function handleBroadcastSweep() {
-    if (
-      !decoded.ok ||
-      !destinationAccount ||
-      !validFeeRate ||
-      !estimate?.ok ||
-      broadcasting
-    ) {
-      return
-    }
-    setBroadcasting(true)
     try {
-      const result = await executeWifSweep({
-        compressed: decoded.compressed,
+      const request = buildWifSweepRequest({
+        decoded,
         destinationAccount,
         feeRateSatPerVb: parsedFeeRate,
         network,
-        privateKeyHex: decoded.privateKeyHex,
         server,
         utxos
       })
-      clearSweepDraft()
-      toast.success(
-        t('account.sweep.success', {
-          account: destinationAccount.name,
-          amount: formatNumber(result.receiveSats)
-        })
-      )
-      setBroadcasting(false)
-      router.replace(`/signer/bitcoin/account/${destinationAccount.id}`)
+      setBroadcasting(true)
+      const result = await executeWifSweep(request)
+      handleSweepSucceeded(request, result)
     } catch (error) {
-      const message =
+      setBroadcasting(false)
+      toast.error(
         error instanceof Error
           ? error.message
           : t('account.sweep.error.broadcastFailed')
-      toast.error(message)
-      setBroadcasting(false)
+      )
     }
   }
 
@@ -242,13 +230,6 @@ export default function SweepPrivateKey() {
 
   const keyError = wifInputError(rawKey, decoded, encrypted)
   const scriptTypesFound = [...new Set(utxos.map((u) => u.scriptType))]
-  const canSweep =
-    decoded.ok &&
-    Boolean(destinationAccount) &&
-    validFeeRate &&
-    Boolean(estimate?.ok) &&
-    !scanning &&
-    !broadcasting
 
   return (
     <SSMainLayout>
@@ -267,7 +248,7 @@ export default function SweepPrivateKey() {
               <SSFormLayout.Label label={t('account.sweep.inputLabel')} />
               <SSTextInput
                 value={rawKey}
-                onChangeText={handleKeyChange}
+                onChangeText={setRawKey}
                 autoCapitalize="none"
                 autoCorrect={false}
                 secureTextEntry
@@ -282,37 +263,12 @@ export default function SweepPrivateKey() {
             </SSFormLayout.Item>
 
             {encrypted ? (
-              <SSFormLayout.Item>
-                <SSFormLayout.Label
-                  label={t('account.import.wif.bip38Passphrase')}
-                />
-                <SSText color="muted" size="sm">
-                  {t('account.import.wif.bip38Detected')}
-                </SSText>
-                <SSTextInput
-                  value={bip38Passphrase}
-                  onChangeText={(text) => {
-                    setBip38Passphrase(text)
-                    setBip38Error('')
-                  }}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  secureTextEntry
-                  status={bip38Error ? 'invalid' : undefined}
-                  error={bip38Error}
-                />
-                <SSButton
-                  label={
-                    decrypting
-                      ? t('account.import.wif.bip38Unlocking')
-                      : t('account.import.wif.bip38Unlock')
-                  }
-                  variant="secondary"
-                  loading={decrypting}
-                  disabled={!bip38Passphrase || decrypting}
-                  onPress={handleUnlockBip38}
-                />
-              </SSFormLayout.Item>
+              <SSBip38Unlock
+                key={rawKey}
+                encryptedKey={rawKey}
+                network={network}
+                onUnlock={handleBip38Unlocked}
+              />
             ) : null}
 
             {decoded.ok ? (
@@ -337,11 +293,15 @@ export default function SweepPrivateKey() {
               </SSText>
             ) : null}
 
-            {scanned && estimate && !estimate.ok ? (
+            {scanned && utxos.length === 0 ? (
               <SSText color="muted" center>
-                {estimate.reason === 'empty'
-                  ? t('account.sweep.error.empty')
-                  : t('account.sweep.error.belowDust')}
+                {t('account.sweep.error.empty')}
+              </SSText>
+            ) : null}
+
+            {estimate?.ok === false && estimate.reason === 'belowDust' ? (
+              <SSText color="muted" center>
+                {t('account.sweep.error.belowDust')}
               </SSText>
             ) : null}
 
@@ -356,7 +316,7 @@ export default function SweepPrivateKey() {
                         t('account.sweep.destinationPlaceholder')
                       }
                       withSelect
-                      onPress={() => setDestinationModalVisible(true)}
+                      onPress={destinationPicker.open}
                     />
                   ) : (
                     <SSText color="muted">
@@ -387,7 +347,7 @@ export default function SweepPrivateKey() {
                         {t('account.sweep.balanceFound')}
                       </SSText>
                       <SSText weight="medium">
-                        {`${formatNumber(estimate.totalSats)} sats (${t(
+                        {`${formatMaskedSats(estimate.totalSats, privacyMode)} (${t(
                           'account.sweep.utxoCount',
                           { count: utxos.length }
                         )})`}
@@ -395,14 +355,16 @@ export default function SweepPrivateKey() {
                     </SSHStack>
                     <SSHStack justifyBetween>
                       <SSText color="muted">{t('account.sweep.fee')}</SSText>
-                      <SSText>{`${formatNumber(estimate.feeSats)} sats`}</SSText>
+                      <SSText>
+                        {formatMaskedSats(estimate.feeSats, privacyMode)}
+                      </SSText>
                     </SSHStack>
                     <SSHStack justifyBetween>
                       <SSText color="muted">
                         {t('account.sweep.receive')}
                       </SSText>
                       <SSText weight="bold">
-                        {`${formatNumber(estimate.receiveSats)} sats`}
+                        {formatMaskedSats(estimate.receiveSats, privacyMode)}
                       </SSText>
                     </SSHStack>
                     <SSText color="muted" size="xs">
@@ -435,6 +397,7 @@ export default function SweepPrivateKey() {
             <SSButton
               label={t('common.cancel')}
               variant="ghost"
+              disabled={broadcasting}
               onPress={handleCancel}
             />
           </SSVStack>
@@ -449,18 +412,18 @@ export default function SweepPrivateKey() {
       />
 
       <SSSelectModal
-        visible={destinationModalVisible}
+        visible={destinationPicker.visible}
         title={t('account.sweep.destination')}
-        selectedText={destinationAccount?.name ?? ''}
-        onSelect={() => setDestinationModalVisible(false)}
-        onCancel={() => setDestinationModalVisible(false)}
+        selectedText={draftDestinationName}
+        onSelect={destinationPicker.select}
+        onCancel={destinationPicker.cancel}
       >
         {eligibleDestinations.map((acc) => (
           <SSRadioButton
             key={acc.id}
             label={acc.name}
-            selected={acc.id === destinationId}
-            onPress={() => setDestinationId(acc.id)}
+            selected={acc.id === destinationPicker.draft}
+            onPress={() => destinationPicker.setDraft(acc.id)}
           />
         ))}
       </SSSelectModal>

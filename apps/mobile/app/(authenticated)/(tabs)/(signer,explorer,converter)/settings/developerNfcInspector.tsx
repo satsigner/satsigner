@@ -1,14 +1,7 @@
 import * as Clipboard from 'expo-clipboard'
 import { Stack, useRouter } from 'expo-router'
 import { useState } from 'react'
-import {
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View
-} from 'react-native'
+import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { toast } from 'sonner-native'
 
@@ -20,13 +13,14 @@ import { useNfcPulseStyle } from '@/hooks/useNfcPulseStyle'
 import { useNFCReader } from '@/hooks/useNFCReader'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
+import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors, Typography } from '@/styles'
-import type { NFCReadResult, NfcTransferProgress } from '@/types/models/Nfc'
+import type { NFCReadResult } from '@/types/models/Nfc'
 import { NfcCancelledError } from '@/utils/nfcError'
 import { openDeviceNfcSettings } from '@/utils/nfcHce'
-import { formatByteSize } from '@/utils/nfcProtocol'
+import { formatByteSize, getTransferProgressPercent } from '@/utils/nfcProtocol'
 
 type InspectorViewMode = 'text' | 'hex'
 
@@ -56,16 +50,6 @@ function extractInspectedPayload(result: NFCReadResult): InspectedPayload {
   }
 }
 
-function getProgressPercent(progress: NfcTransferProgress | null): number {
-  if (!progress || progress.totalBytes <= 0) {
-    return 0
-  }
-  return Math.min(
-    100,
-    Math.round((progress.bytesTransferred / progress.totalBytes) * 100)
-  )
-}
-
 export default function DeveloperNfcInspector() {
   const router = useRouter()
   const reader = useNFCReader()
@@ -75,7 +59,7 @@ export default function DeveloperNfcInspector() {
   const [scanCount, setScanCount] = useState(0)
 
   const pulseStyle = useNfcPulseStyle(reader.isReading)
-  const percent = getProgressPercent(reader.progress)
+  const percent = getTransferProgressPercent(reader.progress)
 
   async function handleToggleScan() {
     if (reader.isReading) {
@@ -133,10 +117,7 @@ export default function DeveloperNfcInspector() {
         }}
       />
       <SSMainLayout>
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
+        <SSScrollView showsVerticalScrollIndicator={false}>
           <SSVStack gap="lg" style={styles.container}>
             <SSText color="muted" size="sm">
               {t('settings.developer.nfcInspector.description')}
@@ -300,7 +281,7 @@ export default function DeveloperNfcInspector() {
               onPress={() => router.back()}
             />
           </SSVStack>
-        </ScrollView>
+        </SSScrollView>
       </SSMainLayout>
     </>
   )

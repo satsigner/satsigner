@@ -8,6 +8,7 @@ import {
   extractImageUrlsFromNote,
   stripImageUrlsFromContent
 } from '@/utils/nostrNoteMedia'
+import { isHttpsUrl } from '@/utils/url'
 
 export const CHAT_IMAGES_MAX = 4
 export const CHAT_ENCRYPTED_IMAGE_MAX_BYTES = 10 * 1024 * 1024
@@ -65,14 +66,6 @@ function getTagValues(tags: unknown, name: string): string[] {
         typeof candidate[1] === 'string'
     )
     .map((tag) => tag[1])
-}
-
-function isHttpsUrl(url: string): boolean {
-  try {
-    return new URL(url.trim()).protocol === 'https:'
-  } catch {
-    return false
-  }
 }
 
 /** Accepts hex or base64(url) because NIP-17 clients disagree on encoding. */

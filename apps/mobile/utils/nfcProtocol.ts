@@ -1,6 +1,6 @@
 import { sha256 } from '@noble/hashes/sha2'
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils'
-import { deflate, inflate } from 'pako'
+import { constants, deflate, Inflate } from 'pako'
 
 import {
   NFC_APDU_OVERHEAD_BYTES,
@@ -14,6 +14,7 @@ import {
   NFC_INS_READ_CHUNK,
   NFC_INS_SELECT,
   NFC_MAX_ENVELOPE_BYTES,
+  NFC_MAX_PAYLOAD_BYTES,
   NFC_MIN_COMPRESS_BYTES,
   NFC_PAYLOAD_KIND_CODE,
   NFC_PROTOCOL_MAGIC,
@@ -23,7 +24,11 @@ import {
   NFC_SW_OK_1,
   NFC_SW_OK_2
 } from '@/constants/nfc'
-import type { NfcChunkMode, NfcPayloadKind } from '@/types/models/Nfc'
+import type {
+  NfcChunkMode,
+  NfcPayloadKind,
+  NfcTransferProgress
+} from '@/types/models/Nfc'
 
 export class NfcProtocolError extends Error {
   name = 'NfcProtocolError'
@@ -94,6 +99,47 @@ function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
   return a.every((byte, index) => byte === b[index])
 }
 
+function inflateToDeclaredLength(
+  body: Uint8Array,
+  declaredLength: number
+): Uint8Array {
+  const output = new Uint8Array(declaredLength)
+  const stream: { endStatus: number | null; offset: number } = {
+    endStatus: null,
+    offset: 0
+  }
+  const inflator = new Inflate()
+  inflator.onData = (chunk) => {
+    const bytes = new Uint8Array(chunk)
+    if (stream.offset + bytes.length > declaredLength) {
+      throw new NfcIntegrityError(
+        `Decoded payload exceeds declared length of ${declaredLength} bytes`
+      )
+    }
+    output.set(bytes, stream.offset)
+    stream.offset += bytes.length
+  }
+  // pako only calls onEnd once the stream finishes or fails; a body cut
+  // short before its trailer returns from push() without either.
+  inflator.onEnd = (status) => {
+    stream.endStatus = status
+  }
+  inflator.push(body, true)
+  if (stream.endStatus === null) {
+    throw new NfcProtocolError('NFC payload compressed stream ended early')
+  }
+  if (stream.endStatus !== constants.Z_OK) {
+    throw new NfcProtocolError(
+      `Failed to inflate NFC payload (zlib status ${stream.endStatus})`
+    )
+  }
+  return output.subarray(0, stream.offset)
+}
+
+export function exceedsNfcPayloadLimit(text: string): boolean {
+  return Buffer.byteLength(text, 'utf8') > NFC_MAX_PAYLOAD_BYTES
+}
+
 export function bytesToUtf8(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString('utf8')
 }
@@ -108,6 +154,11 @@ export function encodeTransferEnvelope(
   options: { compress?: boolean } = {}
 ): EncodedNfcEnvelope {
   const rawBytes = typeof data === 'string' ? utf8ToBytes(data) : data
+  if (rawBytes.length > NFC_MAX_PAYLOAD_BYTES) {
+    throw new NfcProtocolError(
+      `Payload exceeds maximum NFC payload size (${NFC_MAX_PAYLOAD_BYTES} bytes)`
+    )
+  }
   const digest = sha256(rawBytes)
   const sha256Hex = bytesToHex(digest)
 
@@ -170,10 +221,17 @@ export function decodeTransferEnvelope(
   const compressed = (flags & NFC_FLAG_COMPRESSED_DEFLATE) !== 0
   const kind = CODE_TO_KIND[kindCode] ?? 'text'
   const expectedRawLength = readUint32BE(envelopeBytes, 8)
+  if (expectedRawLength > NFC_MAX_PAYLOAD_BYTES) {
+    throw new NfcProtocolError(
+      `NFC payload declares ${expectedRawLength} bytes, above the ${NFC_MAX_PAYLOAD_BYTES} byte limit`
+    )
+  }
   const expectedDigest = envelopeBytes.subarray(12, 44)
   const body = envelopeBytes.subarray(NFC_ENVELOPE_HEADER_BYTES)
 
-  const dataBytes = compressed ? inflate(body) : body
+  const dataBytes = compressed
+    ? inflateToDeclaredLength(body, expectedRawLength)
+    : body
   if (dataBytes.length !== expectedRawLength) {
     throw new NfcIntegrityError(
       `Decoded length mismatch: expected ${expectedRawLength}, got ${dataBytes.length}`
@@ -311,6 +369,18 @@ export function computeThroughputBytesPerSec(
     return 0
   }
   return Math.round((bytes * 1000) / elapsedMs)
+}
+
+export function getTransferProgressPercent(
+  progress: NfcTransferProgress | null
+): number {
+  if (!progress || progress.totalBytes <= 0) {
+    return 0
+  }
+  return Math.min(
+    100,
+    Math.round((progress.bytesTransferred / progress.totalBytes) * 100)
+  )
 }
 
 export function formatByteSize(bytes: number): string {

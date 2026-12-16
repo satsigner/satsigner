@@ -32,7 +32,6 @@ import { getURBytesFragments } from '@/utils/ur'
 
 const ANIMATED_QR_FRAGMENT_SIZE = 200
 const ANIMATED_QR_INTERVAL_MS = 500
-const NFC_MAX_SIZE = 8192
 const LNURL_PAY_DELAY_MS = 1000
 const LIGHTNING_URI_PREFIX = /^lightning:/i
 
@@ -82,11 +81,7 @@ export function useEcashSend() {
     setSelectedMintUrl(mint?.url ?? null)
   }
   const { makeRequest, isConnected } = useLND()
-  const {
-    isHardwareSupported: nfcHardwareSupported,
-    isEmitting,
-    emitNFCTag
-  } = useNFCEmitter()
+  const { isHardwareSupported: nfcHardwareSupported } = useNFCEmitter()
 
   async function generateToken() {
     if (!amount || amount.trim() === '') {
@@ -412,32 +407,6 @@ export function useEcashSend() {
     }
   }
 
-  async function emitNFC() {
-    if (!generatedToken) {
-      toast.error(t('ecash.error.noTokenToEmit'))
-      return
-    }
-
-    if (!nfcHardwareSupported) {
-      toast.error(t('ecash.error.nfcNotAvailable'))
-      return
-    }
-
-    const statsRef: { value: unknown } = { value: undefined }
-    try {
-      statsRef.value = await emitNFCTag(generatedToken, { kind: 'cashu' })
-    } catch {
-      toast.error(t('ecash.error.nfcEmissionFailed'))
-      return
-    }
-
-    if (!statsRef.value && generatedToken.length > NFC_MAX_SIZE) {
-      toast.warning(t('ecash.warning.tokenTruncated'))
-    } else {
-      toast.success(t('ecash.success.tokenEmitted'))
-    }
-  }
-
   function getTokenURFragments(
     fragmentSize = ANIMATED_QR_FRAGMENT_SIZE
   ): string[] {
@@ -487,14 +456,12 @@ export function useEcashSend() {
     comment,
     currentChunkIndex,
     decodedInvoice,
-    emitNFC,
     generateToken,
     generatedToken,
     getQRValue,
     getTokenURFragments,
     handleInvoiceChange,
     invoice,
-    isEmitting,
     isFetchingLNURL,
     isGenerating,
     isLNURLMode,

@@ -1,3 +1,6 @@
+import { deflate } from 'pako'
+
+import { QR_TRANSFER_MAX_INFLATED_BYTES } from '@/constants/qr'
 import {
   buildQrTestPreset,
   matchQrPresetBySha256,
@@ -6,10 +9,10 @@ import {
 import {
   computePayloadSha256,
   createQrEncoderSession,
-  createQrStreamReceiver,
-  formatQrByteSize
+  createQrStreamReceiver
 } from '@/utils/qrTransfer'
 import type { QrTransferProtocol } from '@/utils/qrTransfer'
+import { getURBytesFragments } from '@/utils/ur'
 
 describe('qrTransfer encoder & stream receiver', () => {
   const protocols: QrTransferProtocol[] = ['ur', 'ur-deflate', 'bbqr', 'raw']
@@ -66,6 +69,10 @@ describe('qrTransfer encoder & stream receiver', () => {
     expect(result?.payload).toBe(preset.payload)
     expect(result?.sha256Hex).toBe(preset.sha256Hex)
     expect(result?.fountainPartsReceived).toBeGreaterThan(0)
+    expect(result?.uniqueParts).toBeLessThan(encoder.totalLinearParts)
+    expect(receiver.snapshot(timeMs).receivedParts).toBe(
+      (result?.uniqueParts ?? 0) + (result?.fountainPartsReceived ?? 0)
+    )
   })
 
   it('compresses BIP-329 labels significantly with ur-deflate', () => {
@@ -116,6 +123,109 @@ describe('qrTransfer encoder & stream receiver', () => {
     expect(result?.rawByteLength).toBe(preset.rawByteLength)
   })
 
+  it('reports an error for a UR + zlib payload that does not inflate', () => {
+    const receiver = createQrStreamReceiver()
+    const [frame] = getURBytesFragments('SSZ1:bm90IHpsaWI=', 300)
+
+    expect(() => receiver.feed(frame, 1000)).not.toThrow()
+    expect(receiver.snapshot(1000).status).toBe('error')
+    expect(receiver.result()).toBeNull()
+  })
+
+  it('stops inflating a UR + zlib payload past the size cap', () => {
+    const bomb = deflate(new Uint8Array(QR_TRANSFER_MAX_INFLATED_BYTES + 1))
+    const envelope = `SSZ1:${Buffer.from(bomb).toString('base64')}`
+    const receiver = createQrStreamReceiver()
+
+    for (const frame of getURBytesFragments(envelope, 300)) {
+      receiver.feed(frame, 1000)
+    }
+
+    expect(receiver.snapshot(1000).status).toBe('error')
+    expect(receiver.result()).toBeNull()
+  })
+
+  it('stays in error until reset', () => {
+    const receiver = createQrStreamReceiver()
+    const [badFrame] = getURBytesFragments('SSZ1:bm90IHpsaWI=', 300)
+
+    receiver.feed(badFrame, 1000)
+    receiver.feed('bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh', 1100)
+
+    expect(receiver.snapshot(1100).status).toBe('error')
+    receiver.reset()
+    expect(
+      receiver.feed('bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh', 1200).status
+    ).toBe('complete')
+  })
+
+  it('delivers a UR text payload exactly as sent', () => {
+    const payload = `{"memo":"café","token":"cashuB${'x'.repeat(300)}"}\n`
+    const encoder = createQrEncoderSession(payload, 'ur', 100)
+    const receiver = createQrStreamReceiver()
+
+    for (const _ of Array.from({ length: encoder.totalLinearParts })) {
+      receiver.feed(encoder.nextFrame(), 1000)
+    }
+
+    expect(encoder.totalLinearParts).toBeGreaterThan(1)
+    expect(receiver.result()?.payload).toBe(payload)
+  })
+
+  it('keeps emoji whole across RAW chunk boundaries', () => {
+    const payload = `a${'🔑'.repeat(200)}`
+    const encoder = createQrEncoderSession(payload, 'raw', 60)
+    const receiver = createQrStreamReceiver()
+
+    for (const _ of Array.from({ length: encoder.totalLinearParts })) {
+      receiver.feed(encoder.nextFrame(), 1000)
+    }
+
+    expect(encoder.totalLinearParts).toBeGreaterThan(1)
+    expect(receiver.result()?.payload).toBe(payload)
+  })
+
+  it('keeps each RAW chunk within the fragment size in UTF-8 bytes', () => {
+    const fragmentSize = 100
+    const payload = '🔑'.repeat(100)
+    const encoder = createQrEncoderSession(payload, 'raw', fragmentSize)
+    const receiver = createQrStreamReceiver()
+
+    for (const _ of Array.from({ length: encoder.totalLinearParts })) {
+      const frame = encoder.nextFrame()
+      const chunk = frame.slice(frame.indexOf(' ') + 1)
+      expect(Buffer.byteLength(chunk, 'utf8')).toBeLessThanOrEqual(fragmentSize)
+      receiver.feed(frame, 1000)
+    }
+
+    expect(encoder.totalLinearParts).toBe(4)
+    expect(receiver.result()?.payload).toBe(payload)
+  })
+
+  it('sends a single-part RAW payload that looks like a RAW header', () => {
+    const payload = 'p1of2 hello'
+    const encoder = createQrEncoderSession(payload, 'raw', 300)
+    const receiver = createQrStreamReceiver()
+
+    receiver.feed(encoder.nextFrame(), 1000)
+
+    expect(encoder.isMultiPart).toBe(false)
+    expect(receiver.result()?.payload).toBe(payload)
+    expect(receiver.result()?.protocol).toBe('raw')
+  })
+
+  it('ignores RAW parts outside their part count', () => {
+    const receiver = createQrStreamReceiver()
+
+    receiver.feed('p1of2 hello', 1000)
+    receiver.feed('p5of2 world', 1100)
+    receiver.feed('p0of2 world', 1200)
+    expect(receiver.result()).toBeNull()
+
+    receiver.feed('p2of2 world', 1300)
+    expect(receiver.result()?.payload).toBe('helloworld')
+  })
+
   it('handles single static QR payloads immediately', () => {
     const preset = buildQrTestPreset('address')
     const receiver = createQrStreamReceiver()
@@ -125,12 +235,6 @@ describe('qrTransfer encoder & stream receiver', () => {
     expect(receiver.result()?.sha256Hex).toBe(
       computePayloadSha256(preset.payload)
     )
-  })
-
-  it('formats byte sizes cleanly', () => {
-    expect(formatQrByteSize(512)).toBe('512 B')
-    expect(formatQrByteSize(2048)).toBe('2.0 KB')
-    expect(formatQrByteSize(1_572_864)).toBe('1.50 MB')
   })
 
   it('all presets are deterministic with unique SHA-256 hashes', () => {

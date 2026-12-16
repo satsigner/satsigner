@@ -217,6 +217,23 @@ export function useTransactionPsbt({
     importPsbtWithLatestAccount(importedPsbtBase64)
   }, [importedPsbtBase64, loadedAccountIdToReimportOn])
 
+  // Stores the result even when the preview stopped waiting for it: only the
+  // caller of a sync writes it, so the account would otherwise stay "syncing".
+  async function syncAndStoreAccount(
+    accountToSync: Account,
+    loadedWallet: NonNullable<typeof wallet>
+  ) {
+    const synced = await syncAccountWithWallet(
+      accountToSync,
+      loadedWallet,
+      false,
+      true
+    )
+    if (synced) {
+      updateAccount(synced)
+    }
+  }
+
   // The change of a send broadcast moments ago can be picked before the BDK
   // wallet has synced its transaction. Skip for manual mode, accounts that
   // have not finished syncing, or an already-running sync so preview does not
@@ -235,13 +252,10 @@ export function useTransactionPsbt({
       return
     }
     try {
-      const synced = await withTimeout(
-        syncAccountWithWallet(account, loadedWallet, false, true),
+      await withTimeout(
+        syncAndStoreAccount(account, loadedWallet),
         PRE_BUILD_SYNC_TIMEOUT_MS
       )
-      if (synced) {
-        updateAccount(synced)
-      }
     } catch {
       // Timed out waiting for the catch-up sync; proceed so BDK can build or
       // report the missing UTXO instead of hanging on "Building transaction…".

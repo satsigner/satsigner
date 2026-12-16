@@ -1,7 +1,7 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { queryOptions, useQueries } from '@tanstack/react-query'
 import { useShallow } from 'zustand/react/shallow'
 
-import type { fetchLndNodeDashboard } from '@/api/lightning'
+import { arkLabelKeys } from '@/db/keys'
 import { getArkLabelsByAccount } from '@/db/queries/arkLabels'
 import { useAccountsStore } from '@/store/accounts'
 import { useAccountVaultSessionStore } from '@/store/accountVaultSession'
@@ -13,21 +13,24 @@ import { useNip46Store } from '@/store/nip46'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
 import { usePriceStore } from '@/store/price'
 import { useSettingsStore } from '@/store/settings'
-import type { Label } from '@/types/bips/329'
 import type { ArkMovement } from '@/types/models/Ark'
-import type { LNDChannel, LNDGetInfoChain } from '@/types/models/Lightning'
-import type { Network } from '@/types/settings/blockchain'
 import type {
   ProtocolLabelStats,
   SignerDashboardData,
   SignerLayerKey
 } from '@/types/ui/dashboard'
-import { getAccountTotalBalance } from '@/utils/account'
-import { getArkBalanceBreakdown } from '@/utils/ark'
 import {
-  getArkMovementLabelRef,
-  selectArkTransactions
-} from '@/utils/arkMovement'
+  getAccountTotalBalance,
+  isImportedAddressAccount
+} from '@/utils/account'
+import { summarizeSigningAccountsExposure } from '@/utils/addressExposure'
+import { getArkBalanceBreakdown } from '@/utils/ark'
+import type { CachedLndDashboard } from '@/utils/signerDashboardTotals'
+import {
+  computeLightningDashboardBalance,
+  countArkTransactionLabels,
+  doesLndMatchNetwork
+} from '@/utils/signerDashboardTotals'
 
 const ALL_SIGNER_LAYERS: SignerLayerKey[] = [
   'bitcoin',
@@ -37,82 +40,51 @@ const ALL_SIGNER_LAYERS: SignerLayerKey[] = [
   'nostr'
 ]
 
-type CachedLndDashboard = Awaited<ReturnType<typeof fetchLndNodeDashboard>>
-
-export function countArkTransactionLabels(
-  movements: ArkMovement[],
-  labels: Record<string, Label>
-): { labeled: number; total: number } {
-  const txMovements = selectArkTransactions(movements)
-  const labeled = txMovements.filter((movement) => {
-    const entry = labels[getArkMovementLabelRef(movement)]
-    return entry?.type === 'tx' && entry.label.trim().length > 0
-  }).length
-  return { labeled, total: txMovements.length }
+// Cache-only observers: without a queryFn they never fetch, and a refetch
+// still runs the owning screen's queryFn (query-core falls back to an observer
+// that has one).
+function cachedArkMovementsQuery(accountId: string) {
+  return queryOptions<ArkMovement[]>({
+    enabled: false,
+    queryKey: ['ark', 'movements', accountId]
+  })
 }
 
-export function computeLightningDashboardBalance(
-  channels: LNDChannel[] | undefined,
-  cachedBalance: CachedLndDashboard['balance'] | undefined
-): {
-  balanceSats: number
-  channelSats: number
-  localSats: number
-  onchainSats: number
-  remoteSats: number
-} {
-  const list = channels ?? []
-  const localSats = list.reduce(
-    (sum, channel) => sum + Number(channel.local_balance ?? 0),
-    0
-  )
-  const remoteSats = list.reduce(
-    (sum, channel) => sum + Number(channel.remote_balance ?? 0),
-    0
-  )
-  const onchainSats = Number(cachedBalance?.onchain_balance ?? 0)
-  const channelSats =
-    channels !== undefined
-      ? localSats
-      : Number(cachedBalance?.channel_balance ?? 0)
-  return {
-    balanceSats: onchainSats + channelSats,
-    channelSats,
-    localSats,
-    onchainSats,
-    remoteSats
-  }
+function cachedLndDashboardQuery(includeOpenInvoices: boolean) {
+  return queryOptions<CachedLndDashboard>({
+    enabled: false,
+    queryKey: ['lnd', 'node-dashboard', includeOpenInvoices]
+  })
 }
 
-export function doesLndMatchNetwork(
-  chains: LNDGetInfoChain[] | undefined,
-  selectedNetwork: Network
-): boolean {
-  if (!chains || chains.length === 0) {
-    return selectedNetwork === 'bitcoin'
-  }
-  const expectedLndNetwork =
-    selectedNetwork === 'bitcoin' ? 'mainnet' : selectedNetwork
-  return chains.some(
-    (entry) => entry.network.toLowerCase() === expectedLndNetwork
-  )
+function arkLabelsQuery(accountId: string) {
+  return queryOptions({
+    queryFn: () => getArkLabelsByAccount(accountId),
+    queryKey: arkLabelKeys.all(accountId),
+    staleTime: Infinity
+  })
 }
 
 export function useSignerDashboardData(): SignerDashboardData {
-  const queryClient = useQueryClient()
   const selectedNetwork = useBlockchainStore((state) => state.selectedNetwork)
   const [rawBtcPrice, fiatCurrency] = usePriceStore(
     useShallow((state) => [state.btcPrice, state.fiatCurrency])
   )
-  const [privacyMode, fetchCurrentPrices, currencyUnit, brantaLookupMode] =
-    useSettingsStore(
-      useShallow((state) => [
-        state.privacyMode,
-        state.fetchCurrentPrices,
-        state.currencyUnit,
-        state.brantaLookupMode
-      ])
-    )
+  const [
+    privacyMode,
+    fetchCurrentPrices,
+    currencyUnit,
+    brantaLookupMode,
+    flagTaprootExposure
+  ] = useSettingsStore(
+    useShallow((state) => [
+      state.privacyMode,
+      state.fetchCurrentPrices,
+      state.currencyUnit,
+      state.brantaLookupMode,
+      state.flagTaprootExposure
+    ])
+  )
   const btcPrice = fetchCurrentPrices ? rawBtcPrice : 0
 
   const accounts = useAccountsStore((state) => state.accounts)
@@ -146,6 +118,21 @@ export function useSignerDashboardData(): SignerDashboardData {
     useShallow((state) => [state.pendingRequests, state.sessions])
   )
 
+  const networkArkAccounts = arkAccounts.filter(
+    (account) => account.network === selectedNetwork
+  )
+  const arkMovementQueries = useQueries({
+    queries: networkArkAccounts.map((account) =>
+      cachedArkMovementsQuery(account.id)
+    )
+  })
+  const arkLabelQueries = useQueries({
+    queries: networkArkAccounts.map((account) => arkLabelsQuery(account.id))
+  })
+  const [closedLndQuery, openLndQuery] = useQueries({
+    queries: [cachedLndDashboardQuery(false), cachedLndDashboardQuery(true)]
+  })
+
   const networkBtcAccounts = accounts.filter(
     (account) => account.network === selectedNetwork
   )
@@ -154,6 +141,12 @@ export function useSignerDashboardData(): SignerDashboardData {
   )
   const accessibleBtcAccounts = networkBtcAccounts.filter(
     (account) => !(account.passwordProtected && !unlockedVaults[account.id])
+  )
+  // Quick actions skip the account list only for an account they can open
+  // as is: the list asks for the vault password and sends an imported
+  // address to the account page, which shows it.
+  const directActionBtcAccounts = accessibleBtcAccounts.filter(
+    (account) => !isImportedAddressAccount(account)
   )
   const btcBalanceSats = accessibleBtcAccounts.reduce(
     (sum, account) => sum + getAccountTotalBalance(account.summary),
@@ -177,18 +170,14 @@ export function useSignerDashboardData(): SignerDashboardData {
   const btcSyncingCount = accessibleBtcAccounts.filter(
     (account) => account.isSyncing === true || account.syncStatus === 'syncing'
   ).length
-  const topBtcAccount = { balance: -1, name: undefined as string | undefined }
-  for (const account of accessibleBtcAccounts) {
-    const bal = getAccountTotalBalance(account.summary)
-    if (bal > topBtcAccount.balance) {
-      topBtcAccount.balance = bal
-      topBtcAccount.name = account.name
-    }
-  }
-
-  const networkArkAccounts = arkAccounts.filter(
-    (account) => account.network === selectedNetwork
+  const btcExposure = summarizeSigningAccountsExposure(accessibleBtcAccounts, {
+    taprootExposed: flagTaprootExposure
+  })
+  const [topBtcAccount] = accessibleBtcAccounts.toSorted(
+    (a, b) =>
+      getAccountTotalBalance(b.summary) - getAccountTotalBalance(a.summary)
   )
+
   const arkTotals = {
     needsRefreshSats: 0,
     onchainSats: 0,
@@ -197,8 +186,8 @@ export function useSignerDashboardData(): SignerDashboardData {
     totalSats: 0,
     vtxoCount: 0
   }
-  const arkLabelTotals = { labeled: 0, total: 0 }
-  for (const account of networkArkAccounts) {
+  const arkLabelTotals = { known: true, labeled: 0, total: 0 }
+  for (const [index, account] of networkArkAccounts.entries()) {
     const balance = arkBalances[account.id]
     const onchainBalance = arkOnchainBalances[account.id]
     const stats = arkStats[account.id]
@@ -224,43 +213,33 @@ export function useSignerDashboardData(): SignerDashboardData {
     arkTotals.pendingSats += pending
     arkTotals.vtxoCount += stats?.numberOfVtxos ?? 0
 
-    const cachedMovements = queryClient.getQueryData<ArkMovement[]>([
-      'ark',
-      'movements',
-      account.id
-    ])
-    if (cachedMovements && cachedMovements.length > 0) {
-      const { labeled, total } = countArkTransactionLabels(
-        cachedMovements,
-        getArkLabelsByAccount(account.id)
-      )
-      arkLabelTotals.labeled += labeled
-      arkLabelTotals.total += total
+    const movements = arkMovementQueries[index]?.data
+    const labels = arkLabelQueries[index]?.data
+    if (!movements || !labels) {
+      arkLabelTotals.known = false
+      continue
     }
+    const { labeled, total } = countArkTransactionLabels(movements, labels)
+    arkLabelTotals.labeled += labeled
+    arkLabelTotals.total += total
   }
 
+  const ecashMintStatuses = ecashAccounts.flatMap((account) =>
+    (ecashMints[account.id] ?? []).map((mint) => Boolean(mint.isConnected))
+  )
   const ecashTotals = {
     balanceSats: 0,
-    connectedMints: 0,
-    mintCount: 0,
-    mintStatuses: [] as boolean[]
+    connectedMints: ecashMintStatuses.filter(Boolean).length,
+    mintCount: ecashMintStatuses.length,
+    mintStatuses: ecashMintStatuses
   }
   const ecashLabelTotals = { labeled: 0, total: 0 }
   for (const account of ecashAccounts) {
     const proofs = ecashProofs[account.id] ?? []
-    const mints = ecashMints[account.id] ?? []
     const txs = ecashTransactions[account.id] ?? []
     for (const proof of proofs) {
       ecashTotals.balanceSats += proof.amount
     }
-    for (const mint of mints) {
-      const isConnected = Boolean(mint.isConnected)
-      ecashTotals.mintStatuses.push(isConnected)
-      if (isConnected) {
-        ecashTotals.connectedMints += 1
-      }
-    }
-    ecashTotals.mintCount += mints.length
     ecashLabelTotals.total += txs.length
     for (const tx of txs) {
       if ((tx.label ?? tx.memo ?? '').trim().length > 0) {
@@ -272,24 +251,14 @@ export function useSignerDashboardData(): SignerDashboardData {
 
   const lightningActive = lightningConfig !== null
   const lightningChannels = lightningStatus.channels ?? []
-  const closedLndState = queryClient.getQueryState<CachedLndDashboard>([
-    'lnd',
-    'node-dashboard',
-    false
-  ])
-  const openLndState = queryClient.getQueryState<CachedLndDashboard>([
-    'lnd',
-    'node-dashboard',
-    true
-  ])
-  const closedUpdatedAt = closedLndState?.data
-    ? closedLndState.dataUpdatedAt
+  const closedUpdatedAt = closedLndQuery.data
+    ? closedLndQuery.dataUpdatedAt
     : -1
-  const openUpdatedAt = openLndState?.data ? openLndState.dataUpdatedAt : -1
+  const openUpdatedAt = openLndQuery.data ? openLndQuery.dataUpdatedAt : -1
   const cachedLnd =
     openUpdatedAt > closedUpdatedAt
-      ? openLndState?.data
-      : (closedLndState?.data ?? openLndState?.data)
+      ? openLndQuery.data
+      : (closedLndQuery.data ?? openLndQuery.data)
   const {
     balanceSats: lightningBalanceSats,
     localSats: channelLocalSats,
@@ -340,7 +309,7 @@ export function useSignerDashboardData(): SignerDashboardData {
       unlabeled: btcLabelTotals.total - btcLabelTotals.labeled
     })
   }
-  if (activeLayerFlags.ark) {
+  if (activeLayerFlags.ark && arkLabelTotals.known) {
     txLabels.push({
       labeled: arkLabelTotals.labeled,
       protocol: 'ark',
@@ -356,9 +325,8 @@ export function useSignerDashboardData(): SignerDashboardData {
       unlabeled: ecashLabelTotals.total - ecashLabelTotals.labeled
     })
   }
-  if (activeLayerFlags.lightning) {
-    const lndTxs = cachedLnd?.transactions ?? []
-    const rawInvoices = cachedLnd?.rawInvoices ?? {}
+  if (activeLayerFlags.lightning && cachedLnd) {
+    const { rawInvoices, transactions: lndTxs } = cachedLnd
     const lndLabeled = lndTxs.filter((tx) => {
       if (tx.type === 'lightning_receive') {
         const raw = rawInvoices[tx.id]
@@ -416,11 +384,15 @@ export function useSignerDashboardData(): SignerDashboardData {
       accountCount: networkBtcAccounts.length,
       active: activeLayerFlags.bitcoin,
       balanceSats: btcBalanceSats,
+      exposedAddressCount: btcExposure.dangerAddressCount,
+      exposedSats: btcExposure.dangerSats,
       mempoolPendingSats: btcMempoolPendingSats,
       singleAccountId:
-        networkBtcAccounts.length === 1 ? networkBtcAccounts[0].id : undefined,
+        networkBtcAccounts.length === 1 && directActionBtcAccounts.length === 1
+          ? directActionBtcAccounts[0].id
+          : undefined,
       syncingCount: btcSyncingCount,
-      topAccountName: topBtcAccount.name,
+      topAccountName: topBtcAccount?.name,
       utxoCount: btcUtxoCount,
       watchOnlyCount: btcWatchOnlyAccounts.length
     },

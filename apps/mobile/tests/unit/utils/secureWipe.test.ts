@@ -30,6 +30,7 @@ import { useEcashStore } from '@/store/ecash'
 import { useNip46Store } from '@/store/nip46'
 import { useNostrChatSettingsStore } from '@/store/nostrChatSettings'
 import { useNostrIdentityDraftStore } from '@/store/nostrIdentityDraft'
+import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
 import type { ArkAccount } from '@/types/models/Ark'
 import type { DevConsoleEntry } from '@/types/models/DevConsole'
 import * as devConsole from '@/utils/devConsole'
@@ -170,6 +171,20 @@ describe('secureWipeAfterMaxPinTries', () => {
     expect(useNostrIdentityDraftStore.getState().mnemonic).toBeNull()
   })
 
+  it('drops a private key handed to the sweep or WIF import screen', async () => {
+    useWifSweepDraftStore.getState().setDraft({
+      destinationAccountId: 'account-1',
+      rawKey: '5HueCGU8rMjxEXxiPuD5BDku4MkFqeZyd4dZ1jvhTVqvbTLvyTJ'
+    })
+
+    await secureWipeAllWalletData()
+
+    expect(useWifSweepDraftStore.getState()).toMatchObject({
+      destinationAccountId: null,
+      rawKey: null
+    })
+  })
+
   it('clears the nostr event cache, dedupe and message state tables', async () => {
     const clearCache = jest.spyOn(nostrCache, 'clearAllCache')
     const clearProcessed = jest.spyOn(
@@ -270,6 +285,41 @@ describe('secureWipeAfterMaxPinTries', () => {
         requiresAuth: true
       })
     )
+  })
+
+  it('stays locked and retries a secret it could not delete on the next wipe', async () => {
+    const mnemonicKey = sk(`ark_mnemonic.${ARK_ACCOUNT.id}`)
+    secureStore[mnemonicKey] = 'ark mnemonic'
+    useArkStore.setState({ accounts: [ARK_ACCOUNT] })
+    jest
+      .spyOn(arkWallet, 'releaseAllArkWalletsAndSubscriptions')
+      .mockResolvedValue()
+    const deleteDatadir = jest
+      .spyOn(arkDatadir, 'deleteArkDatadir')
+      .mockResolvedValue()
+    const failure = { pending: true }
+    jest
+      .mocked(SecureStore.deleteItemAsync)
+      .mockImplementation((key: string) => {
+        if (key === mnemonicKey && failure.pending) {
+          failure.pending = false
+          return Promise.reject(new Error('keystore unavailable'))
+        }
+        delete secureStore[key]
+        return Promise.resolve()
+      })
+
+    await expect(secureWipeAfterMaxPinTries()).resolves.toBe(false)
+
+    expect(secureStore[mnemonicKey]).toBe('ark mnemonic')
+    expect(secureStore[sk(PIN_KEY)]).toBe(`stored-${PIN_KEY}`)
+    expect(deleteDatadir).toHaveBeenCalledWith(ARK_ACCOUNT.id)
+    expect(useArkStore.getState().accounts).toStrictEqual([])
+
+    await expect(secureWipeAfterMaxPinTries()).resolves.toBe(true)
+
+    expect(secureStore[mnemonicKey]).toBeUndefined()
+    expect(secureStore[sk(PIN_KEY)]).toBeUndefined()
   })
 
   it('resets the app to a fresh install', async () => {

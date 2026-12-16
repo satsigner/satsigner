@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard'
 import { Stack, useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native'
+import { StyleSheet, TextInput, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { toast } from 'sonner-native'
 
@@ -10,12 +10,17 @@ import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
-import { NFC_NDEF_T4T_AID_HEX, NFC_SATSIGNER_AID_HEX } from '@/constants/nfc'
+import {
+  NFC_MAX_PAYLOAD_BYTES,
+  NFC_NDEF_T4T_AID_HEX,
+  NFC_SATSIGNER_AID_HEX
+} from '@/constants/nfc'
 import { useNFCEmitter } from '@/hooks/useNFCEmitter'
 import { useNfcPulseStyle } from '@/hooks/useNfcPulseStyle'
 import { useNFCReader } from '@/hooks/useNFCReader'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
+import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
@@ -23,12 +28,16 @@ import type {
   NfcChunkMode,
   NfcDeviceCapabilities,
   NfcTestPresetId,
-  NfcTransferProgress,
   NfcTransferStats
 } from '@/types/models/Nfc'
 import { NfcCancelledError } from '@/utils/nfcError'
 import { getNfcDeviceCapabilities, openDeviceNfcSettings } from '@/utils/nfcHce'
-import { encodeTransferEnvelope, formatByteSize } from '@/utils/nfcProtocol'
+import {
+  encodeTransferEnvelope,
+  exceedsNfcPayloadLimit,
+  formatByteSize,
+  getTransferProgressPercent
+} from '@/utils/nfcProtocol'
 import {
   buildNfcTestPreset,
   matchPresetBySha256,
@@ -61,16 +70,6 @@ function timestampPrefix(): string {
   return `[${hh}:${mm}:${ss}.${ms}]`
 }
 
-function progressPercent(progress: NfcTransferProgress | null): number {
-  if (!progress || progress.totalBytes <= 0) {
-    return 0
-  }
-  return Math.min(
-    100,
-    Math.round((progress.bytesTransferred / progress.totalBytes) * 100)
-  )
-}
-
 function formatThroughput(bytesPerSec: number): string {
   if (bytesPerSec <= 0) {
     return '0 B/s'
@@ -89,7 +88,7 @@ function buildSentOutcome(
     matchedPresetId: useCustomPayload ? null : selectedPresetId,
     preview: activePayloadText.slice(0, 140),
     stats: stats ?? null,
-    verified: true
+    verified: stats?.integrityVerified ?? false
   }
 }
 
@@ -138,8 +137,9 @@ export default function DeveloperNfc() {
     : activePreset.payload
   const activePayloadKind = useCustomPayload ? 'text' : activePreset.kind
 
+  const payloadTooLarge = exceedsNfcPayloadLimit(activePayloadText)
   const previewEnvelope =
-    activePayloadText.length > 0
+    activePayloadText.length > 0 && !payloadTooLarge
       ? encodeTransferEnvelope(activePayloadText, activePayloadKind, {
           compress
         })
@@ -276,7 +276,7 @@ export default function DeveloperNfc() {
     toast.success(t('common.copiedToClipboard'))
   }
 
-  const pct = progressPercent(activeProgress)
+  const pct = getTransferProgressPercent(activeProgress)
 
   return (
     <>
@@ -289,10 +289,7 @@ export default function DeveloperNfc() {
         }}
       />
       <SSMainLayout>
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
+        <SSScrollView showsVerticalScrollIndicator={false}>
           <SSVStack gap="lg" style={styles.container}>
             <SSText color="muted" size="sm">
               {t('settings.developer.nfc.description')}
@@ -420,6 +417,13 @@ export default function DeveloperNfc() {
                     </SSText>
                   </SSVStack>
                 ) : null}
+                {payloadTooLarge ? (
+                  <SSText size="xs" color="muted">
+                    {t('settings.developer.nfc.payloadTooLarge', {
+                      limit: formatByteSize(NFC_MAX_PAYLOAD_BYTES)
+                    })}
+                  </SSText>
+                ) : null}
 
                 <SSButton
                   label={
@@ -428,6 +432,7 @@ export default function DeveloperNfc() {
                       : t('settings.developer.nfc.startSending')
                   }
                   variant={emitter.isEmitting ? 'danger' : 'default'}
+                  disabled={payloadTooLarge && !emitter.isEmitting}
                   onPress={handleStartSend}
                 />
               </SSVStack>
@@ -586,7 +591,7 @@ export default function DeveloperNfc() {
               onPress={() => router.back()}
             />
           </SSVStack>
-        </ScrollView>
+        </SSScrollView>
       </SSMainLayout>
     </>
   )

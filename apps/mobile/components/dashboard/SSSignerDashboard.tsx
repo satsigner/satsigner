@@ -47,6 +47,7 @@ import {
   countSignerActionableAlerts,
   formatFiatValue,
   plainAmount,
+  resolveSignerNostrRoute,
   resolveSignerQuickActionRoute,
   SIGNER_LAYER_ROUTES,
   splitFiatAmount,
@@ -54,7 +55,6 @@ import {
 } from '@/utils/dashboardData'
 import type { SignerWidgetDescriptor } from '@/utils/dashboardData'
 import { planDashboardLayout } from '@/utils/dashboardLayout'
-import { nostrAccountHref } from '@/utils/nostrNavigation'
 
 const WIDGET_ICON_SIZE = 14
 const CHIP_ICON_SIZE = 12
@@ -380,6 +380,8 @@ function SSSignerDashboard({
         0,
         data.bitcoin.balanceSats - data.bitcoin.mempoolPendingSats
       )
+      const exposedAddressCount = data.bitcoin.exposedAddressCount ?? 0
+      const exposedSats = data.bitcoin.exposedSats ?? 0
       return (
         <SSDashboardCard onPress={onPress} tone={widget.tone}>
           <View style={styles.spaceBetweenTight}>
@@ -387,9 +389,26 @@ function SSSignerDashboard({
               <SSDashboardWidgetHeader
                 icon={renderLayerIcon('bitcoin')}
                 label={t('navigation.item.bitcoin')}
-                trailing={t('dashboard.signer.accountsCount', {
-                  count: data.bitcoin.accountCount
-                })}
+                trailing={
+                  exposedAddressCount > 0 ? (
+                    <View style={styles.attentionPill}>
+                      <SSText
+                        uppercase
+                        size="xxs"
+                        weight="medium"
+                        style={styles.attentionText}
+                      >
+                        {t('dashboard.signer.exposedKeysCount', {
+                          count: exposedAddressCount
+                        })}
+                      </SSText>
+                    </View>
+                  ) : (
+                    t('dashboard.signer.accountsCount', {
+                      count: data.bitcoin.accountCount
+                    })
+                  )
+                }
               />
               <SSDashboardAmount amount={sats(data.bitcoin.balanceSats)} />
               {data.bitcoin.mempoolPendingSats > 0 && !data.privacyMode && (
@@ -414,6 +433,15 @@ function SSSignerDashboard({
                 <SSDashboardMeta tone="secondary" numberOfLines={1}>
                   {data.bitcoin.topAccountName}
                 </SSDashboardMeta>
+              )}
+              {exposedSats > 0 && (
+                <SSDashboardAmountSentence
+                  attention
+                  amount={sats(exposedSats)}
+                  template={t('dashboard.signer.exposedKeysAmount', {
+                    amount: AMOUNT_SLOT
+                  })}
+                />
               )}
               {data.bitcoin.mempoolPendingSats > 0 && (
                 <SSDashboardAmountSentence
@@ -855,12 +883,8 @@ function SSSignerDashboard({
 
     if (widget.kind === 'quickActions') {
       const receiveRoute = resolveSignerQuickActionRoute(data, 'receive')
-      const chatRoute: Href = data.nostr.activeNpub
-        ? nostrAccountHref(data.nostr.activeNpub, 'chat')
-        : SIGNER_LAYER_ROUTES.nostr
-      const calendarRoute: Href = data.nostr.activeNpub
-        ? nostrAccountHref(data.nostr.activeNpub, 'calendar')
-        : SIGNER_LAYER_ROUTES.nostr
+      const chatRoute = resolveSignerNostrRoute(data, 'chat')
+      const calendarRoute = resolveSignerNostrRoute(data, 'calendar')
       const actions: DashboardQuickActionItem[] = [
         {
           icon: (color, size) => (

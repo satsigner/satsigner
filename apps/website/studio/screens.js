@@ -192,8 +192,8 @@ coins.forEach((coin, i) => {
   if (coin.addressIndex === undefined) coin.addressIndex = i * 2
 })
 const coinSort = { field: 'amount', dir: 'desc' }
-const kitMask = (v) => (typeof privacyMode !== 'undefined' && privacyMode) ? ss.PRIVACY_MASK : v
-const usd = (sats) => (typeof privacyMode !== 'undefined' && privacyMode) ? ss.PRIVACY_MASK : ((sats / SATS_PER_BTC) * USD_PER_BTC).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const kitMask = ss.maskIfPrivate
+const usd = (sats) => kitMask(((sats / SATS_PER_BTC) * USD_PER_BTC).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
 const shortDate = (ms) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 
 // SSUtxoSizeMeter: square-root scale, 1–82% width.
@@ -216,7 +216,7 @@ function utxoItem(coin, largest) {
           ss.vstack({ gap: 'xs', style: 'align-items:flex-end' },
             ss.hstack({ gap: 'xs', style: 'align-items:baseline' }, ss.text({}, kitMask(coin.address)), ss.text({ color: 'muted' }, '(' + coin.addressIndex + ')')),
             ss.text({ style: 'color:var(--gray-100)' }, shortDate(coin.timestamp)))),
-        ss.text({ color: coin.label && !(typeof privacyMode !== 'undefined' && privacyMode) ? 'white' : 'muted' }, kitMask(coin.label || t('utxo.noLabel'))))}</button>
+        ss.text({ color: coin.label && !ss.isPrivacyOn() ? 'white' : 'muted' }, kitMask(coin.label || t('utxo.noLabel'))))}</button>
       <button type="button" class="utxo-exclude${coin.excluded ? ' is-on' : ''}" data-exclude="${coin.id}" aria-label="Exclude">${ss.icon('exclude', { size: 16 })}</button>
     </div>
     ${sizeMeter(coin.value, largest, coin.selected)}

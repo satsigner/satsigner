@@ -213,6 +213,7 @@ const ss = (() => {
 
   const PRIVACY_MASK = '••••'
   const isPrivacyOn = () => typeof privacyMode !== 'undefined' && !!privacyMode
+  const maskIfPrivate = (value) => (isPrivacyOn() ? PRIVACY_MASK : value)
   const fmt = (n, decimals = 0, pad = false) => {
     const v = Number(n).toLocaleString('en-US', { minimumFractionDigits: pad ? decimals : 0, maximumFractionDigits: decimals })
     return v
@@ -886,6 +887,6 @@ const ss = (() => {
     dashboardCard, syncDashboardLight, dashboardHeader, dashboardAmount, dashboardMeta, dashboardChip, dashboardStat,
     dashboardBar, dashboardQuickActions, dashboardPriceChart,
     brantaPayee, txTypeIcon, receiveShareCard, timeZoneMap,
-    settingsCard, bottomSheet, feeInput, orbitLoader, successCheck, txid, shortId, price, PRIVACY_MASK, moneyText, moneyUnit, moneySize, styledSat, amountDisplay, addressDisplay, detailsList, actionButton, qr, shareableQR, amountInput, esc, icon, text, button, iconButton, vstack, hstack, mainLayout, textInput, checkbox, radio, separator, form, loader, modal, clipboardCopy, toast, open, close
+    settingsCard, bottomSheet, feeInput, orbitLoader, successCheck, txid, shortId, price, PRIVACY_MASK, isPrivacyOn, maskIfPrivate, moneyText, moneyUnit, moneySize, styledSat, amountDisplay, addressDisplay, detailsList, actionButton, qr, shareableQR, amountInput, esc, icon, text, button, iconButton, vstack, hstack, mainLayout, textInput, checkbox, radio, separator, form, loader, modal, clipboardCopy, toast, open, close
   }
 })()

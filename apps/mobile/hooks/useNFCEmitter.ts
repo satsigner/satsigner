@@ -8,6 +8,7 @@ import {
   NFC_MAX_NDEF_T4T_BYTES
 } from '@/constants/nfc'
 import type {
+  NfcEmitMode,
   NfcPayloadKind,
   NfcTransferProgress,
   NfcTransferStats
@@ -27,11 +28,16 @@ import {
   encodeTransferEnvelope
 } from '@/utils/nfcProtocol'
 import { toNfcSessionError } from '@/utils/nfcSession'
+import {
+  cancelNfcTechnologyRequest,
+  releaseNfcTechnology,
+  requestNfcTechnology
+} from '@/utils/nfcTechnology'
 
 export type EmitNfcOptions = {
   compress?: boolean
   kind?: NfcPayloadKind
-  mode?: 'auto' | 'hce' | 'tag'
+  mode?: NfcEmitMode
   onEvent?: (event: NativeHceEvent) => void
   onProgress?: (progress: NfcTransferProgress) => void
 }
@@ -88,6 +94,8 @@ export function useNFCEmitter() {
   const [progress, setProgress] = useState<NfcTransferProgress | null>(null)
 
   const hceCancelRef = useRef<(() => void) | null>(null)
+  const sessionRef = useRef(0)
+  const tagRequestActiveRef = useRef(false)
 
   const isHardwareSupported = isSupported
   const isAvailable = isSupported && isEnabled
@@ -107,6 +115,12 @@ export function useNFCEmitter() {
     }, NFC_AVAILABILITY_RETRY_MS)
 
     const onAppState = (next: AppStateStatus) => {
+      // Emulation keeps answering readers after the app leaves the screen, so
+      // stop it rather than serve the payload while the user cannot see it.
+      if (next === 'background') {
+        hceCancelRef.current?.()
+        return
+      }
       if (next === 'active') {
         checkNFCAvailability()
       }
@@ -116,11 +130,40 @@ export function useNFCEmitter() {
     return () => {
       clearTimeout(retryTimer)
       appSub.remove()
+      sessionRef.current += 1
       hceCancelRef.current?.()
-      stopHceEmulation()
-      NfcManager.cancelTechnologyRequest()
+      if (tagRequestActiveRef.current) {
+        void cancelNfcTechnologyRequest()
+      }
     }
   }, [checkNFCAvailability])
+
+  function beginSession() {
+    sessionRef.current += 1
+    return sessionRef.current
+  }
+
+  function isCurrentSession(sessionId: number) {
+    return sessionRef.current === sessionId
+  }
+
+  function finishTagSession(sessionId: number) {
+    if (!isCurrentSession(sessionId)) {
+      return
+    }
+    tagRequestActiveRef.current = false
+    setIsEmitting(false)
+  }
+
+  // The cancel that ended a stale send already closed its link, and a newer
+  // request may own NFC by now.
+  function releaseTagSession(sessionId: number) {
+    if (!isCurrentSession(sessionId)) {
+      return
+    }
+    finishTagSession(sessionId)
+    void releaseNfcTechnology()
+  }
 
   function emitViaHce(
     data: string,
@@ -194,8 +237,8 @@ export function useNFCEmitter() {
           settled.done = true
           const elapsedMs = Math.max(1, Date.now() - startedAtRef.value)
           const wireBytes = event.totalBytes
-          const protocol =
-            event.protocol === 'satsigner' ? 'satsigner-hce' : 'ndef-t4t'
+          const isSatsignerTransfer = event.protocol === 'satsigner'
+          const protocol = isSatsignerTransfer ? 'satsigner-hce' : 'ndef-t4t'
           const finalProgress: NfcTransferProgress = {
             bytesTransferred: wireBytes,
             chunkIndex: lastChunkInfo.count,
@@ -210,9 +253,9 @@ export function useNFCEmitter() {
           resolve({
             chunkCount: lastChunkInfo.count,
             chunkSize: lastChunkInfo.size,
-            compressed: envelope.compressed,
+            compressed: isSatsignerTransfer && envelope.compressed,
             elapsedMs,
-            integrityVerified: true,
+            integrityVerified: isSatsignerTransfer,
             kind,
             maxTransceiveLength: null,
             protocol,
@@ -261,29 +304,42 @@ export function useNFCEmitter() {
     })
   }
 
-  async function emitToPhysicalTag(data: string): Promise<void> {
+  async function emitToPhysicalTag(
+    data: string,
+    sessionId: number
+  ): Promise<void> {
+    tagRequestActiveRef.current = true
     setIsEmitting(true)
+    setProgress(null)
     try {
-      await NfcManager.requestTechnology(NfcTech.Ndef)
+      await requestNfcTechnology(NfcTech.Ndef)
     } catch (requestError) {
-      setIsEmitting(false)
-      throw toNfcSessionError(requestError)
+      finishTagSession(sessionId)
+      throw isCurrentSession(sessionId)
+        ? toNfcSessionError(requestError)
+        : new NfcCancelledError()
+    }
+
+    // A tag can arrive just before the cancel, which then closes its link.
+    if (!isCurrentSession(sessionId)) {
+      throw new NfcCancelledError()
     }
 
     const bytes = Ndef.encodeMessage([
       Ndef.textRecord(data, 'en', { id: 'PSBT' })
     ])
     if (!bytes) {
-      setIsEmitting(false)
-      NfcManager.cancelTechnologyRequest()
+      releaseTagSession(sessionId)
       throw new Error('Failed to encode NDEF message')
     }
 
     try {
       await NfcManager.ndefHandler.writeNdefMessage(bytes)
     } catch (writeError) {
-      setIsEmitting(false)
-      NfcManager.cancelTechnologyRequest()
+      if (!isCurrentSession(sessionId)) {
+        throw new NfcCancelledError()
+      }
+      releaseTagSession(sessionId)
       const sessionError = toNfcSessionError(writeError)
       if (sessionError instanceof NfcCancelledError) {
         throw sessionError
@@ -293,15 +349,29 @@ export function useNFCEmitter() {
       })
     }
 
+    releaseTagSession(sessionId)
+  }
+
+  function stopActiveTransfer() {
     setIsEmitting(false)
-    await NfcManager.cancelTechnologyRequest()
+    hceCancelRef.current?.()
+    if (!tagRequestActiveRef.current) {
+      return Promise.resolve()
+    }
+    tagRequestActiveRef.current = false
+    return cancelNfcTechnologyRequest()
   }
 
   async function emitNFCTag(
     data: string,
     options: EmitNfcOptions = {}
   ): Promise<NfcTransferStats | undefined> {
+    const sessionId = beginSession()
+    void stopActiveTransfer()
     const status = await getNfcAdapterStatus()
+    if (!isCurrentSession(sessionId)) {
+      throw new NfcCancelledError()
+    }
     if (!status.isSupported) {
       throw new Error('NFC is not available on this device')
     }
@@ -309,28 +379,28 @@ export function useNFCEmitter() {
       throw new NfcDisabledError()
     }
 
-    const mode = options.mode ?? 'auto'
+    // A tag or hardware signer cannot read a phone acting as a card, so
+    // emulation only runs when the caller asks for it.
+    const mode = options.mode ?? 'tag'
     const shouldUseHce =
       mode === 'hce' || (mode === 'auto' && canUseAndroidHce())
 
-    if (shouldUseHce) {
-      return emitViaHce(data, options)
+    if (!shouldUseHce) {
+      await emitToPhysicalTag(data, sessionId)
+      return undefined
     }
 
-    await emitToPhysicalTag(data)
-    return undefined
+    // The background handler only stops emulation that is already running.
+    if (AppState.currentState === 'background') {
+      throw new NfcCancelledError()
+    }
+
+    return emitViaHce(data, options)
   }
 
   async function cancelNFCScan() {
-    if (hceCancelRef.current) {
-      hceCancelRef.current()
-      return
-    }
-    if (isEmitting) {
-      setIsEmitting(false)
-      await stopHceEmulation()
-      await NfcManager.cancelTechnologyRequest()
-    }
+    sessionRef.current += 1
+    await stopActiveTransfer()
   }
 
   return {

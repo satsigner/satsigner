@@ -115,7 +115,6 @@ const usePriceStore = create<PriceState & PriceAction>()(
           set({
             btcPrice: 0,
             fiatCurrency: currency,
-            priceFetchedAtSec: null,
             priceSource: 'none'
           })
           return

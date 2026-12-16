@@ -30,7 +30,7 @@ import {
 import type { URStreamDecoder } from '@/utils/ur'
 import {
   decodeBBQRWalletPayload,
-  interpretAssembledBitcoinPayload
+  interpretAssembledTextPayload
 } from '@/utils/walletQrPayload'
 
 import SSPressable from './SSPressable'
@@ -91,6 +91,31 @@ function getLensLabel(lens: string): string {
   return parts.join(' ')
 }
 
+const PERCENT = 100
+
+function getUrProgressLabel({
+  received,
+  urExpected,
+  urFountainParts,
+  urProgress
+}: ProgressUI) {
+  if (urExpected === 0) {
+    return t('camera.urFountainFragments', { received })
+  }
+  const counts = {
+    expected: urExpected,
+    percent: Math.round(urProgress * PERCENT),
+    received
+  }
+  if (urFountainParts === 0) {
+    return t('camera.urFountainProgress', counts)
+  }
+  return t('camera.urFountainProgressWithParity', {
+    ...counts,
+    parity: urFountainParts
+  })
+}
+
 const INITIAL_PROGRESS: ProgressUI = {
   received: 0,
   scannedIndices: [],
@@ -140,13 +165,7 @@ function assembleRawMultiPart(
     .map(([, content]) => content)
 
   if (type === 'raw') {
-    const assembled = sortedChunks.join('')
-    // p1ofN-style payloads for ecash/lightning/nostr are plain text joins
-    // (e.g. Cashu token, BOLT11). Bitcoin (and universal) may be a descriptor/xpub or a PSBT.
-    if (context !== 'bitcoin' && context !== 'all') {
-      return assembled
-    }
-    return interpretAssembledBitcoinPayload(assembled)
+    return interpretAssembledTextPayload(sortedChunks.join(''), context)
   }
 
   try {
@@ -375,7 +394,7 @@ function SSCameraModal({
 
       // Update UI progress; coerce into discrete integer counts to avoid
       // spurious re-renders on identical values.
-      const received = decoder.receivedPartCount()
+      const received = decoder.linearPartCount()
       const expected = decoder.expectedPartCount()
       const urProgress = Math.min(1, Math.max(0, decoder.progress()))
       const urFountainParts = decoder.fountainPartCount()
@@ -757,9 +776,7 @@ function SSCameraModal({
             {progressType === 'ur' ? (
               <>
                 <SSText color="white" center>
-                  {progress.urExpected > 0
-                    ? `UR fountain: ${Math.round(progress.urProgress * 100)}% (${progressReceived}/${progress.urExpected}${progress.urFountainParts > 0 ? ` + ${progress.urFountainParts} parity` : ''})`
-                    : `UR fountain: ${progressReceived} fragments`}
+                  {getUrProgressLabel(progress)}
                 </SSText>
                 <View
                   style={{

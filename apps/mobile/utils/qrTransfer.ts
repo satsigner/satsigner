@@ -1,14 +1,19 @@
 import { sha256 } from '@noble/hashes/sha2'
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils'
-import { deflate, inflate } from 'pako'
+import { constants, deflate, Inflate } from 'pako'
 
-import { QR_MAX_DATA_SIZE } from '@/constants/qr'
-import { BBQRFileTypes, createBBQRChunks, decodeBBQRChunks } from '@/utils/bbqr'
 import {
-  createURBytesEncoder,
-  createURStreamDecoder,
-  decodeURGeneric
-} from '@/utils/ur'
+  QR_BENCHMARK_FRAGMENT_MAX,
+  QR_MAX_DATA_SIZE,
+  QR_TRANSFER_MAX_INFLATED_BYTES
+} from '@/constants/qr'
+import {
+  BBQRFileTypes,
+  createBBQRChunks,
+  decodeBBQRChunks,
+  isBBQRFragment
+} from '@/utils/bbqr'
+import { createURBytesEncoder, createURStreamDecoder } from '@/utils/ur'
 import type { URFragmentEmitter, URStreamDecoder } from '@/utils/ur'
 
 export type QrTransferProtocol = 'ur' | 'ur-deflate' | 'bbqr' | 'raw'
@@ -67,6 +72,10 @@ export type QrStreamReceiver = {
 // before UR fountain encoding (allows ~3-6x faster transfer of JSON, labels,
 // PSBTs, and Cashu tokens while staying 100% standard UR:bytes on the wire).
 const UR_DEFLATE_PREFIX = 'SSZ1:'
+const UR_DEFLATE_LEVEL = 6
+const FRAGMENT_SIZE_FLOOR = 40
+// Room for the RAW `p{i}of{N} ` header in front of each chunk.
+const RAW_FRAME_HEADER_RESERVE = 16
 
 function isCompressedUrEnvelope(text: string): boolean {
   return text.startsWith(UR_DEFLATE_PREFIX)
@@ -77,12 +86,38 @@ function encodeUrDeflateEnvelope(payload: string): {
   encodedText: string
 } {
   const rawBytes = utf8ToBytes(payload)
-  const compressed = deflate(rawBytes, { level: 6 })
+  const compressed = deflate(rawBytes, { level: UR_DEFLATE_LEVEL })
   const base64 = Buffer.from(compressed).toString('base64')
   return {
     compressedByteLength: compressed.length,
     encodedText: `${UR_DEFLATE_PREFIX}${base64}`
   }
+}
+
+// Stops inflating past maxBytes so a crafted QR can't exhaust memory.
+function inflateWithinLimit(compressed: Uint8Array, maxBytes: number) {
+  const chunks: Uint8Array[] = []
+  const stream: { endStatus: number | null; size: number } = {
+    endStatus: null,
+    size: 0
+  }
+  const inflator = new Inflate()
+  inflator.onData = (chunk) => {
+    const bytes = new Uint8Array(chunk)
+    stream.size += bytes.length
+    if (stream.size > maxBytes) {
+      throw new Error(`Inflated QR payload exceeds ${maxBytes} bytes`)
+    }
+    chunks.push(bytes)
+  }
+  inflator.onEnd = (status) => {
+    stream.endStatus = status
+  }
+  inflator.push(compressed, true)
+  if (stream.endStatus !== constants.Z_OK) {
+    throw new Error('Invalid zlib stream in QR payload')
+  }
+  return Buffer.concat(chunks)
 }
 
 function decodeUrDeflateEnvelope(text: string): {
@@ -91,25 +126,55 @@ function decodeUrDeflateEnvelope(text: string): {
 } {
   const base64 = text.slice(UR_DEFLATE_PREFIX.length)
   const compressed = new Uint8Array(Buffer.from(base64, 'base64'))
-  const inflated = inflate(compressed)
+  const inflated = inflateWithinLimit(
+    compressed,
+    QR_TRANSFER_MAX_INFLATED_BYTES
+  )
   return {
     compressedByteLength: compressed.length,
-    payload: Buffer.from(inflated).toString('utf8')
+    payload: inflated.toString('utf8')
   }
 }
 
-export function formatQrByteSize(bytes: number): string {
-  if (bytes < 1024) {
-    return `${Math.round(bytes)} B`
+type DecodedUrTransfer = {
+  compressedByteLength: number | null
+  payload: string
+  protocol: 'ur' | 'ur-deflate'
+}
+
+function decodeUrTransferText(text: string): DecodedUrTransfer | null {
+  if (!isCompressedUrEnvelope(text)) {
+    return { compressedByteLength: null, payload: text, protocol: 'ur' }
   }
-  if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toFixed(1)} KB`
+  try {
+    return { ...decodeUrDeflateEnvelope(text), protocol: 'ur-deflate' }
+  } catch {
+    return null
   }
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
 }
 
 export function computePayloadSha256(payload: string): string {
   return bytesToHex(sha256(utf8ToBytes(payload)))
+}
+
+// QR capacity is counted in UTF-8 bytes, and a chunk boundary inside a code
+// point would turn both halves into U+FFFD, so chunks end on whole code points.
+function chunkTextByUtf8Bytes(text: string, maxBytes: number): string[] {
+  const chunks: string[] = []
+  let chunk = ''
+  let chunkBytes = 0
+  for (const codePoint of text) {
+    const codePointBytes = Buffer.byteLength(codePoint, 'utf8')
+    if (chunk && chunkBytes + codePointBytes > maxBytes) {
+      chunks.push(chunk)
+      chunk = ''
+      chunkBytes = 0
+    }
+    chunk += codePoint
+    chunkBytes += codePointBytes
+  }
+  chunks.push(chunk)
+  return chunks
 }
 
 /**
@@ -133,7 +198,10 @@ export function createQrEncoderSession(
   const rawBytes = utf8ToBytes(payload)
   const rawByteLength = rawBytes.length
   const sha256Hex = bytesToHex(sha256(rawBytes))
-  const safeFragmentSize = Math.max(40, Math.min(fragmentSize, 1200))
+  const safeFragmentSize = Math.max(
+    FRAGMENT_SIZE_FLOOR,
+    Math.min(fragmentSize, QR_BENCHMARK_FRAGMENT_MAX)
+  )
 
   if (protocol === 'ur' || protocol === 'ur-deflate') {
     let wireText = payload
@@ -198,16 +266,16 @@ export function createQrEncoderSession(
     }
   }
 
-  // RAW `p{i}of{N} <chunk>`
-  const maxRawChunk = Math.min(safeFragmentSize, QR_MAX_DATA_SIZE - 16)
-  const totalParts = Math.max(1, Math.ceil(payload.length / maxRawChunk))
-  const chunks =
-    totalParts === 1
-      ? [payload]
-      : Array.from({ length: totalParts }, (_, i) => {
-          const slice = payload.slice(i * maxRawChunk, (i + 1) * maxRawChunk)
-          return `p${i + 1}of${totalParts} ${slice}`
-        })
+  // RAW `p{i}of{N} <chunk>`, with the header on every part so a payload that
+  // itself starts with `p1of2 ` is not read as a part of another transfer.
+  const maxRawChunkBytes = Math.min(
+    safeFragmentSize,
+    QR_MAX_DATA_SIZE - RAW_FRAME_HEADER_RESERVE
+  )
+  const rawChunks = chunkTextByUtf8Bytes(payload, maxRawChunkBytes)
+  const chunks = rawChunks.map(
+    (chunk, i) => `p${i + 1}of${rawChunks.length} ${chunk}`
+  )
   let index = 0
   return {
     compressedByteLength: null,
@@ -230,32 +298,30 @@ type DetectedFrame =
   | { kind: 'bbqr'; content: string; index: number; total: number }
   | { kind: 'raw'; content: string; index: number; total: number }
   | { kind: 'single'; content: string }
+  | { kind: 'invalid' }
 
 function classifyFrame(frame: string): DetectedFrame {
   const rawMatch = frame.match(/^p(\d+)of(\d+)\s/i)
   if (rawMatch) {
+    const index = Number.parseInt(rawMatch[1], 10) - 1
+    const total = Number.parseInt(rawMatch[2], 10)
+    if (index < 0 || index >= total) {
+      return { kind: 'invalid' }
+    }
     return {
       content: frame.slice(rawMatch[0].length),
-      index: Number.parseInt(rawMatch[1], 10) - 1,
+      index,
       kind: 'raw',
-      total: Number.parseInt(rawMatch[2], 10)
+      total
     }
   }
 
-  if (frame.length >= 8 && frame.startsWith('B$')) {
-    const encoding = frame.slice(2, 3)
-    const fileType = frame.slice(3, 4)
-    const total = Number.parseInt(frame.slice(4, 6), 36)
-    const index = Number.parseInt(frame.slice(6, 8), 36)
-    if (
-      ['H', 'Z', '2'].includes(encoding) &&
-      /^[A-Z]$/.test(fileType) &&
-      !Number.isNaN(total) &&
-      !Number.isNaN(index) &&
-      total >= 1 &&
-      index < total
-    ) {
-      return { content: frame, index, kind: 'bbqr', total }
+  if (isBBQRFragment(frame)) {
+    return {
+      content: frame,
+      index: Number.parseInt(frame.slice(6, 8), 36),
+      kind: 'bbqr',
+      total: Number.parseInt(frame.slice(4, 6), 36)
     }
   }
 
@@ -315,14 +381,14 @@ export function createQrStreamReceiver(): QrStreamReceiver {
 
     if (status === 'complete') {
       progress = 1
-      receivedParts = completedResult?.uniqueParts ?? totalParts
       uniqueParts = completedResult?.uniqueParts ?? totalParts
       fountainPartsReceived = completedResult?.fountainPartsReceived ?? 0
+      receivedParts = uniqueParts + fountainPartsReceived
       scannedIndices = [...indexedParts.keys()].toSorted((a, b) => a - b)
     } else if (urDecoder) {
       progress = urDecoder.progress()
       receivedParts = urDecoder.receivedPartCount()
-      uniqueParts = urDecoder.receivedPartCount()
+      uniqueParts = urDecoder.linearPartCount()
       fountainPartsReceived = urDecoder.fountainPartCount()
       totalParts = urDecoder.expectedPartCount()
     } else if (indexedKind) {
@@ -385,7 +451,7 @@ export function createQrStreamReceiver(): QrStreamReceiver {
   }
 
   function feed(frame: string, nowMs = Date.now()): QrStreamSnapshot {
-    if (!frame || status === 'complete') {
+    if (!frame || status === 'complete' || status === 'error') {
       return buildSnapshot(nowMs)
     }
 
@@ -396,6 +462,10 @@ export function createQrStreamReceiver(): QrStreamReceiver {
     framesScanned += 1
 
     const classified = classifyFrame(frame)
+
+    if (classified.kind === 'invalid') {
+      return buildSnapshot(nowMs)
+    }
 
     if (classified.kind === 'ur') {
       if (!urDecoder) {
@@ -408,30 +478,20 @@ export function createQrStreamReceiver(): QrStreamReceiver {
       totalParts = urDecoder.expectedPartCount()
 
       if (urDecoder.isComplete()) {
-        const decoded =
-          urDecoder.result() ?? decodeURGeneric(classified.content)
-        if (decoded !== null) {
-          if (isCompressedUrEnvelope(decoded)) {
-            const inflated = decodeUrDeflateEnvelope(decoded)
-            finalize(
-              inflated.payload,
-              'ur-deflate',
-              nowMs,
-              inflated.compressedByteLength,
-              urDecoder.receivedPartCount(),
-              urDecoder.fountainPartCount()
-            )
-          } else {
-            finalize(
-              decoded,
-              'ur',
-              nowMs,
-              null,
-              urDecoder.receivedPartCount(),
-              urDecoder.fountainPartCount()
-            )
-          }
+        const decoded = urDecoder.resultText() ?? urDecoder.result()
+        const transfer = decoded === null ? null : decodeUrTransferText(decoded)
+        if (!transfer) {
+          status = 'error'
+          return buildSnapshot(nowMs)
         }
+        finalize(
+          transfer.payload,
+          transfer.protocol,
+          nowMs,
+          transfer.compressedByteLength,
+          urDecoder.linearPartCount(),
+          urDecoder.fountainPartCount()
+        )
       }
       return buildSnapshot(nowMs)
     }

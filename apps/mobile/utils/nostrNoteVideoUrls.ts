@@ -1,11 +1,11 @@
 import type { NostrVideoEmbed } from '@/types/models/Nostr'
-import { isSafeHttpUrl } from '@/utils/markdown'
 import {
   isPlausibleImageHttpUrl,
   parseImetaByUrl,
   VIDEO_FILE_EXT_RE
 } from '@/utils/nostrNoteMedia'
 import type { NostrImetaInfo } from '@/utils/nostrNoteMedia'
+import { isSafeHttpUrl } from '@/utils/url'
 
 function pushUrl(raw: string, seen: Set<string>, out: string[]) {
   const u = raw.trim().replace(/\)+$/, '')
@@ -119,12 +119,10 @@ function parseDirectVideoEmbed(
   if (!declaredVideo && !VIDEO_FILE_EXT_RE.test(u)) {
     return null
   }
-  const thumbnailUrl =
-    imeta?.image && isSafeHttpUrl(imeta.image) ? imeta.image : undefined
   return {
     ...(imeta?.aspectRatio ? { aspectRatio: imeta.aspectRatio } : {}),
     provider: 'direct',
-    ...(thumbnailUrl ? { thumbnailUrl } : {}),
+    ...(imeta?.image ? { thumbnailUrl: imeta.image } : {}),
     watchUrl: u
   }
 }

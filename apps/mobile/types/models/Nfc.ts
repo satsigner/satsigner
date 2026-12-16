@@ -1,3 +1,5 @@
+import type { TestPayloadPreset } from '@/types/models/TestPayload'
+
 export type NfcPayloadKind =
   | 'text'
   | 'address'
@@ -9,6 +11,12 @@ export type NfcPayloadKind =
   | 'binary'
 
 export type NfcChunkMode = 'auto' | 'short' | 'extended1k' | 'extended4k'
+
+export type NfcEmitMode = 'auto' | 'hce' | 'tag'
+
+export type NfcWriteTarget = Exclude<NfcEmitMode, 'auto'>
+
+export type NfcModalMode = 'read' | 'write'
 
 export type NfcTransferProtocol = 'satsigner-hce' | 'ndef-t4t' | 'ndef-tag'
 
@@ -70,12 +78,4 @@ export type NfcTestPresetId =
   | 'backupLarge'
   | 'stress1mb'
 
-export type NfcTestPreset = {
-  description: string
-  id: NfcTestPresetId
-  kind: NfcPayloadKind
-  label: string
-  payload: string
-  rawByteLength: number
-  sha256Hex: string
-}
+export type NfcTestPreset = TestPayloadPreset<NfcTestPresetId, NfcPayloadKind>

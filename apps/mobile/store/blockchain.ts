@@ -24,7 +24,7 @@ import type {
   Network,
   Server
 } from '@/types/settings/blockchain'
-import { isSameServer } from '@/utils/server'
+import { isSameCustomServer, isSameServer } from '@/utils/server'
 import { persistRpcCredentialsSafe } from '@/utils/serviceSecrets'
 
 const NETWORKS: Network[] = NetworkSchema.options
@@ -123,13 +123,12 @@ const useBlockchainStore = create<BlockchainState & BlockchainAction>()(
       nextBlockFee: null,
       removeCustomServer: (server) => {
         const { configs, customServers } = get()
-        const activeServer = configs[server.network]?.server
-        if (activeServer && isSameServer(activeServer, server)) {
+        if (isSameServer(configs[server.network].server, server)) {
           return false
         }
         set({
           customServers: customServers.filter(
-            (sv) => !(sv.network === server.network && isSameServer(sv, server))
+            (sv) => !isSameCustomServer(sv, server)
           )
         })
         return true
@@ -177,11 +176,7 @@ const useBlockchainStore = create<BlockchainState & BlockchainAction>()(
         const { customServers } = get()
         set({
           customServers: customServers.map((s) =>
-            s.url === oldServer.url &&
-            s.name === oldServer.name &&
-            s.network === oldServer.network
-              ? newServer
-              : s
+            isSameCustomServer(s, oldServer) ? newServer : s
           )
         })
       },

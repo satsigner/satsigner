@@ -416,94 +416,98 @@ export default function Developer() {
         }}
       />
       <SSMainLayout>
-        <SSVStack gap="lg">
-          <SSVStack>
-            <SSButton
-              label={t('settings.developer.backupData')}
-              onPress={handleBackupData}
-              variant="secondary"
-            />
-            <SSButton
-              label={t('settings.developer.recoverData')}
-              onPress={() => router.navigate('/settings/developerRecover')}
-              variant="secondary"
-            />
-          </SSVStack>
-          <SSSeparator color="gradient" />
-          <SSVStack>
-            <SSButton
-              label={t('settings.developer.deleteAccounts')}
-              onPress={() => setSheet({ kind: 'confirmDelete' })}
-            />
-            <SSButton
-              label={t('settings.developer.clearStorage')}
-              onPress={() => setSheet({ kind: 'confirmClear' })}
-            />
-          </SSVStack>
-          {DEV_CONSOLE_AVAILABLE ? (
-            <>
-              <SSSeparator color="gradient" />
-              <SSVStack gap="xs">
-                <SSCheckbox
-                  label={t('settings.developer.devConsole')}
-                  selected={devConsoleEnabled}
-                  onPress={toggleDevConsoleEnabled}
-                />
-                <SSText color="muted" size="sm">
-                  {t('settings.developer.devConsoleDescription')}
-                </SSText>
-              </SSVStack>
-            </>
-          ) : null}
-          {__DEV__ ? (
-            <>
-              <SSSeparator color="gradient" />
-              <SSVStack>
-                <SSCheckbox
-                  label={t('settings.developer.skipPin')}
-                  selected={skipPin}
-                  onPress={() => {
-                    if (skipPin) {
-                      setSkipPin(false)
-                      return
-                    }
-                    void enableDevSkipPin()
-                  }}
-                />
-              </SSVStack>
-            </>
-          ) : null}
-          <SSSeparator color="gradient" />
-          <SSVStack>
-            <SSButton
-              label={t('settings.developer.diagnosis.title')}
-              onPress={() => router.navigate('/settings/developerDiagnosis')}
-              variant="outline"
-            />
-            <SSButton
-              label={t('settings.developer.nfc.title')}
-              onPress={() => router.navigate('/settings/developerNfc')}
-              variant="outline"
-            />
-            <SSButton
-              label={t('settings.developer.nfcInspector.title')}
-              onPress={() => router.navigate('/settings/developerNfcInspector')}
-              variant="outline"
-            />
-            <SSButton
-              label={t('settings.developer.qr.title')}
-              onPress={() => router.navigate('/settings/developerQr')}
-              variant="outline"
-            />
-            {DEV_CONSOLE_AVAILABLE ? (
+        <SSScrollView>
+          <SSVStack gap="lg">
+            <SSVStack>
               <SSButton
-                label={t('settings.developer.design')}
-                onPress={() => router.navigate('/settings/design')}
+                label={t('settings.developer.backupData')}
+                onPress={handleBackupData}
+                variant="secondary"
+              />
+              <SSButton
+                label={t('settings.developer.recoverData')}
+                onPress={() => router.navigate('/settings/developerRecover')}
+                variant="secondary"
+              />
+            </SSVStack>
+            <SSSeparator color="gradient" />
+            <SSVStack>
+              <SSButton
+                label={t('settings.developer.deleteAccounts')}
+                onPress={() => setSheet({ kind: 'confirmDelete' })}
+              />
+              <SSButton
+                label={t('settings.developer.clearStorage')}
+                onPress={() => setSheet({ kind: 'confirmClear' })}
+              />
+            </SSVStack>
+            {DEV_CONSOLE_AVAILABLE ? (
+              <>
+                <SSSeparator color="gradient" />
+                <SSVStack gap="xs">
+                  <SSCheckbox
+                    label={t('settings.developer.devConsole')}
+                    selected={devConsoleEnabled}
+                    onPress={toggleDevConsoleEnabled}
+                  />
+                  <SSText color="muted" size="sm">
+                    {t('settings.developer.devConsoleDescription')}
+                  </SSText>
+                </SSVStack>
+              </>
+            ) : null}
+            {__DEV__ ? (
+              <>
+                <SSSeparator color="gradient" />
+                <SSVStack>
+                  <SSCheckbox
+                    label={t('settings.developer.skipPin')}
+                    selected={skipPin}
+                    onPress={() => {
+                      if (skipPin) {
+                        setSkipPin(false)
+                        return
+                      }
+                      void enableDevSkipPin()
+                    }}
+                  />
+                </SSVStack>
+              </>
+            ) : null}
+            <SSSeparator color="gradient" />
+            <SSVStack>
+              <SSButton
+                label={t('settings.developer.diagnosis.title')}
+                onPress={() => router.navigate('/settings/developerDiagnosis')}
                 variant="outline"
               />
-            ) : null}
+              <SSButton
+                label={t('settings.developer.nfc.title')}
+                onPress={() => router.navigate('/settings/developerNfc')}
+                variant="outline"
+              />
+              <SSButton
+                label={t('settings.developer.nfcInspector.title')}
+                onPress={() =>
+                  router.navigate('/settings/developerNfcInspector')
+                }
+                variant="outline"
+              />
+              <SSButton
+                label={t('settings.developer.qr.title')}
+                onPress={() => router.navigate('/settings/developerQr')}
+                variant="outline"
+              />
+              {DEV_CONSOLE_AVAILABLE ? (
+                <SSButton
+                  label={t('settings.developer.design')}
+                  onPress={() => router.navigate('/settings/design')}
+                  variant="outline"
+                />
+              ) : null}
+            </SSVStack>
           </SSVStack>
-        </SSVStack>
+        </SSScrollView>
       </SSMainLayout>
       <SSModal
         visible={sheet.kind === 'confirmDelete'}

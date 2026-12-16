@@ -53,6 +53,7 @@ import {
   restoreArkStoreFromBackup
 } from '@/utils/arkBackup'
 import type { ArkBackupSection } from '@/utils/arkBackup'
+import { isStringArray } from '@/utils/array'
 import { parseLabelRecord } from '@/utils/bip329'
 import {
   BLOCKCHAIN_BACKUP_NETWORKS,
@@ -310,13 +311,7 @@ function isNostrIdentitiesBackup(value: unknown): boolean {
   ) {
     return false
   }
-  if (
-    !Array.isArray(value.relays) ||
-    !value.relays.every((relay) => typeof relay === 'string')
-  ) {
-    return false
-  }
-  return true
+  return isStringArray(value.relays)
 }
 
 function isEcashBackup(value: unknown): boolean {
@@ -584,29 +579,11 @@ function rollbackStores(snap: StoreSnapshot): void {
 }
 
 function arkAccountIdsFromBackup(data: BackupData): string[] {
-  if (!Array.isArray(data.ark?.accounts)) {
-    return []
-  }
-  const ids: string[] = []
-  for (const account of data.ark.accounts) {
-    if (isRecord(account) && typeof account.id === 'string') {
-      ids.push(account.id)
-    }
-  }
-  return ids
+  return data.ark?.accounts?.map((account) => account.id) ?? []
 }
 
 function nostrIdentityNpubsFromBackup(data: BackupData): string[] {
-  if (!Array.isArray(data.nostrIdentities?.identities)) {
-    return []
-  }
-  const npubs: string[] = []
-  for (const identity of data.nostrIdentities.identities) {
-    if (isRecord(identity) && typeof identity.npub === 'string') {
-      npubs.push(identity.npub)
-    }
-  }
-  return npubs
+  return data.nostrIdentities?.identities.map((identity) => identity.npub) ?? []
 }
 
 async function replaceAccounts(
@@ -630,7 +607,7 @@ async function replaceAccounts(
 }
 
 async function applyStoreRestore(data: BackupData): Promise<void> {
-  useTransactionBuilderStore.getState()?.clearAllData?.()
+  useTransactionBuilderStore.getState().clearAllData()
   useNostrStore.getState().clearAllNostrState()
   useEcashStore.getState().clearAllData()
   if (data.nostr) {
@@ -758,6 +735,10 @@ async function snapshotBeforeRestore(
   }
 }
 
+/**
+ * Wallets must not sync with a public server the backup switched to before
+ * the user has seen what it can learn about them.
+ */
 function holdSyncOnRestoredPublicServer(
   before: StoreSnapshot['blockchain'],
   restoredAccounts: Account[]
@@ -800,6 +781,18 @@ function holdSyncOnRestoredPublicServer(
   }
 }
 
+/**
+ * Overwrites app data with the decrypted backup. Call after PIN unlock when
+ * pendingRecoverData is set. Uses stored PIN from secure storage.
+ *
+ * Order: validate → encrypt secrets in memory → snapshot the stores and the
+ * persisted accounts and secrets → replace accounts → apply stores → hold
+ * sync on a restored public server → write keychain → release Ark wallets →
+ * restore Ark labels. A failure there rolls back both the stores and what is
+ * on disk (SQLite accounts, key and nostr secrets, mnemonics). Deleting
+ * leftover secrets and Ark datadirs, which cannot be undone, runs only once
+ * everything else succeeded.
+ */
 export async function performRecoverOverwrite(
   decrypted: string
 ): Promise<RecoverResult> {

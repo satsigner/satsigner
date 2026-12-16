@@ -11,6 +11,7 @@ import type {
   SignerLayerKey
 } from '@/types/ui/dashboard'
 import type { CurrencyUnit } from '@/types/ui/displayPreferences'
+import { nostrAccountHref } from '@/utils/nostrNavigation'
 
 export const BLOCKS_PER_HALVING = 210_000
 export const BLOCKS_PER_DIFFICULTY_EPOCH = 2016
@@ -136,6 +137,16 @@ export function resolveSignerQuickActionRoute(
     }
   }
   return SIGNER_LAYER_ROUTES.bitcoin
+}
+
+export function resolveSignerNostrRoute(
+  data: SignerDashboardData,
+  segment: 'chat' | 'calendar'
+): Href {
+  if (!data.nostr.activeNpub) {
+    return SIGNER_LAYER_ROUTES.nostr
+  }
+  return nostrAccountHref(data.nostr.activeNpub, segment)
 }
 
 export type SplitAmount = {
@@ -324,13 +335,20 @@ export function countSignerBalanceAccounts(data: SignerDashboardData): number {
 }
 
 export function countSignerActionableAlerts(data: SignerDashboardData): number {
+  const btcExposedAlert = (data.bitcoin.exposedAddressCount ?? 0) > 0 ? 1 : 0
   const arkExpiryAlert = data.ark.needsRefreshSats > 0 ? 1 : 0
   const nip46Alerts = data.nostr.nip46PendingCount
   const agentSignAlerts = data.agentSessions.active
     ? data.agentSessions.summary.pendingSignatures
     : 0
   const calendarAlerts = data.calendar.active ? data.calendar.upcomingCount : 0
-  return arkExpiryAlert + nip46Alerts + agentSignAlerts + calendarAlerts
+  return (
+    btcExposedAlert +
+    arkExpiryAlert +
+    nip46Alerts +
+    agentSignAlerts +
+    calendarAlerts
+  )
 }
 
 // The onboarding card leads with Bitcoin, so the setup tiles cover the rest.
