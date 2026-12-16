@@ -108,6 +108,7 @@ function useContentSize() {
 }
 
 function SankeyPreview({ setIndex }: SetPreviewProps) {
+  const { btcPrice, fiatCurrency, fiatEnabled } = useDisplayPreferences()
   const { chartHeight } = useContentSize()
   const sample = DESIGN_SANKEY_SETS[setIndex].data
 
@@ -127,6 +128,9 @@ function SankeyPreview({ setIndex }: SetPreviewProps) {
   return (
     <View style={{ height: chartHeight }}>
       <SSCurrentTransactionChart
+        btcPrice={btcPrice}
+        fiatCurrency={fiatCurrency}
+        fiatEnabled={fiatEnabled}
         inputs={sample.inputs}
         outputs={sample.outputs}
         feeRate={sample.feeRate}

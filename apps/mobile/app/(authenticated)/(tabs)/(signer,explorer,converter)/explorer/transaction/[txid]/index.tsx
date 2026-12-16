@@ -263,6 +263,9 @@ export default function ExplorerTransactionDetail() {
       <View style={styles.flex}>
         {stackScreen}
         <SSMultipleSankeyDiagram
+          btcPrice={btcPrice}
+          fiatCurrency={fiatCurrency}
+          fiatEnabled={showCurrentFiat}
           inputs={inputsMap}
           outputs={outputsList}
           feeRate={historyFee.feeRate}
