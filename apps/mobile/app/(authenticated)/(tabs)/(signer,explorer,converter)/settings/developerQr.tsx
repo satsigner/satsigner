@@ -269,7 +269,13 @@ export default function DeveloperQr() {
         appendLog(
           `RECEIVE COMPLETE: proto=${result.protocol} raw=${formatBytes(result.rawByteLength, BYTES_PER_KIB)} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s rate=${formatThroughput(result.bytesPerSecond)} fps=${result.framesPerSecond.toFixed(1)} parts=${result.uniqueParts}/${result.totalParts} parity=${result.fountainPartsReceived} preset=${matched ?? 'custom'} sha256=${result.sha256Hex.slice(0, 12)}`
         )
-        toast.success(t('settings.developer.qr.receiveSuccess'))
+        toast.success(
+          t(
+            matched
+              ? 'settings.developer.qr.receiveSuccess'
+              : 'settings.developer.qr.receiveComplete'
+          )
+        )
       }
     } else if (nextSnapshot.status === 'error') {
       setIsScanning(false)
