@@ -35,9 +35,12 @@ private const val REPEAT_INTERVAL_MS = 1_000L
 // of the sensor's maximum resolution.
 private val ANALYSIS_TARGET_SIZE = Size(1920, 1080)
 
-// Periodic center autofocus pulse keeps close-up screen-to-screen QR scans
-// locked even when the animated QR changes brightness/pattern every frame.
-private const val AUTO_FOCUS_INTERVAL_SECONDS = 3L
+// The center focus and metering pass set when the camera binds auto-cancels
+// after this long, and autofocus goes back to continuous.
+private const val FOCUS_METERING_AUTO_CANCEL_SECONDS = 3L
+
+// Decode metrics go to JS at most this often.
+private const val METRICS_REPORT_INTERVAL_MS = 500L
 
 class SsQrScannerView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
   override val shouldUseAndroidLayout = true
@@ -174,15 +177,15 @@ class SsQrScannerView(context: Context, appContext: AppContext) : ExpoView(conte
     )
     camera?.cameraControl?.setLinearZoom(zoom)
     camera?.cameraControl?.enableTorch(torch)
-    // Lock continuous autofocus + auto-exposure onto the center of the preview
-    // so screen-to-screen animated QR scans stay sharp and don't hunt exposure.
+    // One AF/AE pass on the center of the preview, where the QR code is aimed.
+    // Focus stays locked until the action auto-cancels.
     val factory = SurfaceOrientedMeteringPointFactory(1f, 1f)
     val centerPoint = factory.createPoint(0.5f, 0.5f)
     val focusAction = FocusMeteringAction.Builder(
       centerPoint,
       FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE
     )
-      .setAutoCancelDuration(AUTO_FOCUS_INTERVAL_SECONDS, TimeUnit.SECONDS)
+      .setAutoCancelDuration(FOCUS_METERING_AUTO_CANCEL_SECONDS, TimeUnit.SECONDS)
       .build()
     runCatching { camera?.cameraControl?.startFocusAndMetering(focusAction) }
   }
@@ -215,7 +218,7 @@ class SsQrScannerView(context: Context, appContext: AppContext) : ExpoView(conte
       }
 
       val now = SystemClock.elapsedRealtime()
-      if (reportMetrics && now - lastMetricsAt >= 500L) {
+      if (reportMetrics && now - lastMetricsAt >= METRICS_REPORT_INTERVAL_MS) {
         val avgMs = if (framesAnalyzed > 0) totalDecodeMs.toDouble() / framesAnalyzed else 0.0
         val analyzed = framesAnalyzed
         val decoded = framesDecoded
