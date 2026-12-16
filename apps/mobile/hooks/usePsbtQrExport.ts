@@ -27,6 +27,11 @@ const EMPTY_CHUNKS: PsbtQrChunks = {
   [QRDisplayMode.UR]: []
 }
 
+type UrFountainFrame = {
+  emitterKey: string
+  value: string
+}
+
 function encodePsbtInEveryQrFormat(
   psbtBase64: string | undefined,
   complexity: number
@@ -51,9 +56,9 @@ export function usePsbtQrExport(
 ) {
   const [displayMode, setDisplayModeState] = useState(initialDisplayMode)
   const [frameIndex, setFrameIndex] = useState(0)
-  const [urFountainFrame, setUrFountainFrame] = useState<string | undefined>(
-    undefined
-  )
+  const [urFountainFrame, setUrFountainFrame] = useState<
+    UrFountainFrame | undefined
+  >(undefined)
   const [qrComplexity, setQrComplexityState] = useState(QR_COMPLEXITY_DEFAULT)
   const [animationSpeed, setAnimationSpeed] = useState(ANIMATION_SPEED_DEFAULT)
   const [hasExportBeenVisible, setHasExportBeenVisible] =
@@ -76,18 +81,15 @@ export function usePsbtQrExport(
   const isMultiPartQR = modeChunks.length > 1
   const currentChunk =
     modeChunks.length > 0 ? frameIndex % modeChunks.length : 0
+  const isUrFountainActive = displayMode === QRDisplayMode.UR && isMultiPartQR
+  const urEmitterKey = `${psbtToEncodeOnceVisible}:${qrComplexity}`
 
   function advanceFrame() {
     const nextIndex = frameIndex + 1
     setFrameIndex(nextIndex)
 
-    if (
-      displayMode === QRDisplayMode.UR &&
-      isMultiPartQR &&
-      psbtToEncodeOnceVisible
-    ) {
-      const emitterKey = `${psbtToEncodeOnceVisible}:${qrComplexity}`
-      if (urEmitterKeyRef.current !== emitterKey || !urEmitterRef.current) {
+    if (isUrFountainActive && psbtToEncodeOnceVisible) {
+      if (urEmitterKeyRef.current !== urEmitterKey || !urEmitterRef.current) {
         try {
           const emitter = createUrPsbtFountainEmitter(
             psbtToEncodeOnceVisible,
@@ -97,13 +99,16 @@ export function usePsbtQrExport(
           // produces frame 2..N and then continuous fountain parity parts.
           emitter.nextPart()
           urEmitterRef.current = emitter
-          urEmitterKeyRef.current = emitterKey
+          urEmitterKeyRef.current = urEmitterKey
         } catch {
           urEmitterRef.current = null
         }
       }
       if (urEmitterRef.current) {
-        setUrFountainFrame(urEmitterRef.current.nextPart())
+        setUrFountainFrame({
+          emitterKey: urEmitterKey,
+          value: urEmitterRef.current.nextPart()
+        })
       }
     }
   }
@@ -130,9 +135,11 @@ export function usePsbtQrExport(
     urEmitterKeyRef.current = null
   }
 
+  // A fountain frame of a replaced PSBT would lock the receiver's UR decoder
+  // onto that PSBT's checksum.
   const activeChunk =
-    displayMode === QRDisplayMode.UR && isMultiPartQR && urFountainFrame
-      ? urFountainFrame
+    isUrFountainActive && urFountainFrame?.emitterKey === urEmitterKey
+      ? urFountainFrame.value
       : modeChunks[currentChunk]
   const qrValue = getQrValue(activeChunk)
   const displayModeDescription = getQrDisplayModeDescription({

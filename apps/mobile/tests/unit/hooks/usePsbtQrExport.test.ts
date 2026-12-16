@@ -19,6 +19,8 @@ jest.mock<typeof import('@/utils/qrExport')>('@/utils/qrExport', () => ({
 
 const mockCreateChunks = jest.mocked(createPsbtQrChunks)
 const mockFrameCycle = jest.mocked(useAnimatedQrFrameCycle)
+const { createPsbtQrChunks: actualCreatePsbtQrChunks } =
+  jest.requireActual<typeof import('@/utils/qrExport')>('@/utils/qrExport')
 
 type QrExport = ReturnType<typeof usePsbtQrExport>
 
@@ -28,27 +30,53 @@ const SINGLE_FRAME_CHUNKS = {
   [QRDisplayMode.UR]: ['ur']
 }
 
+const PSBT_MAGIC_HEX = '70736274ff'
+const MULTI_PART_PSBT_BODY_BYTES = 1200
+
+function multiPartPsbtBase64(fillByte: number) {
+  return Buffer.concat([
+    Buffer.from(PSBT_MAGIC_HEX, 'hex'),
+    Buffer.alloc(MULTI_PART_PSBT_BODY_BYTES, fillByte)
+  ]).toString('base64')
+}
+
+type HarnessProps = { active: boolean; psbtBase64: string }
+
 async function renderQrExport(
   initialDisplayMode: QRDisplayMode,
-  initiallyActive = true
+  initiallyActive = true,
+  initialPsbtBase64 = 'cHNidP8B'
 ) {
   const hook: { current: QrExport | null } = { current: null }
-  function Harness({ active }: { active: boolean }) {
-    hook.current = usePsbtQrExport('cHNidP8B', initialDisplayMode, active)
+  function Harness({ active, psbtBase64 }: HarnessProps) {
+    hook.current = usePsbtQrExport(psbtBase64, initialDisplayMode, active)
     return null
+  }
+  const props: { current: HarnessProps } = {
+    current: { active: initiallyActive, psbtBase64: initialPsbtBase64 }
   }
   const renderer: { current: ReactTestRenderer | null } = { current: null }
   await act(async () => {
-    renderer.current = create(
-      createElement(Harness, { active: initiallyActive })
-    )
+    renderer.current = create(createElement(Harness, props.current))
   })
-  async function setActive(active: boolean) {
+  async function update(next: Partial<HarnessProps>) {
+    props.current = { ...props.current, ...next }
     await act(async () => {
-      renderer.current?.update(createElement(Harness, { active }))
+      renderer.current?.update(createElement(Harness, props.current))
     })
   }
-  return { hook, setActive }
+  return {
+    hook,
+    setActive: (active: boolean) => update({ active }),
+    setPsbt: (psbtBase64: string) => update({ psbtBase64 })
+  }
+}
+
+function advanceLatestFrame() {
+  const [advanceFrame] = mockFrameCycle.mock.lastCall ?? []
+  act(() => {
+    advanceFrame?.()
+  })
 }
 
 describe('usePsbtQrExport', () => {
@@ -119,6 +147,56 @@ describe('usePsbtQrExport', () => {
 
     expect(hook.current?.qrValue).toBe('p2of2 b')
     expect(mockCreateChunks).toHaveBeenCalledTimes(1)
+  })
+
+  it('plays the linear UR parts once and then fountain parts', async () => {
+    mockCreateChunks.mockImplementation(actualCreatePsbtQrChunks)
+    const psbtBase64 = multiPartPsbtBase64(1)
+    const { hook } = await renderQrExport(QRDisplayMode.UR, true, psbtBase64)
+    const linearParts = actualCreatePsbtQrChunks(
+      psbtBase64,
+      hook.current?.qrComplexity ?? 0
+    )[QRDisplayMode.UR]
+
+    expect(linearParts.length).toBeGreaterThan(1)
+    expect(hook.current?.qrValue).toBe(linearParts[0])
+    for (const linearPart of linearParts.slice(1)) {
+      advanceLatestFrame()
+      expect(hook.current?.qrValue).toBe(linearPart)
+    }
+    advanceLatestFrame()
+    expect(hook.current?.qrValue).toMatch(
+      new RegExp(
+        `^UR:CRYPTO-PSBT/${linearParts.length + 1}-${linearParts.length}/`
+      )
+    )
+  })
+
+  it('drops the fountain frame of a replaced PSBT', async () => {
+    mockCreateChunks.mockImplementation(actualCreatePsbtQrChunks)
+    const firstPsbt = multiPartPsbtBase64(1)
+    const secondPsbt = multiPartPsbtBase64(2)
+    const { hook, setPsbt } = await renderQrExport(
+      QRDisplayMode.UR,
+      true,
+      firstPsbt
+    )
+    const complexity = hook.current?.qrComplexity ?? 0
+    const firstParts = actualCreatePsbtQrChunks(firstPsbt, complexity)[
+      QRDisplayMode.UR
+    ]
+    const secondParts = actualCreatePsbtQrChunks(secondPsbt, complexity)[
+      QRDisplayMode.UR
+    ]
+
+    advanceLatestFrame()
+    expect(hook.current?.qrValue).toBe(firstParts[1])
+
+    await setPsbt(secondPsbt)
+    expect(hook.current?.qrValue).toBe(secondParts[1])
+
+    advanceLatestFrame()
+    expect(secondParts).toContain(hook.current?.qrValue)
   })
 
   it('keeps showing the frames while the modal closes', async () => {
