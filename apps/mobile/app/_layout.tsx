@@ -29,6 +29,7 @@ import {
 } from '@/storage/mmkv'
 import { useAuthStore } from '@/store/auth'
 import { useDevConsoleStore } from '@/store/devConsole'
+import { useImageActionsStore } from '@/store/imageActions'
 import { useIntroStore } from '@/store/intro'
 import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
 import { Colors } from '@/styles'
@@ -55,6 +56,20 @@ async function setAndroidBackgroundColor() {
 
 if (Platform.OS === 'android') {
   void setAndroidBackgroundColor()
+}
+
+/** Own component so image selection re-renders only the sheet. */
+function ImageActionsSheetMount() {
+  const [selectedImage, clearSelectedImage] = useImageActionsStore(
+    useShallow((state) => [state.selectedImage, state.clearSelectedImage])
+  )
+
+  return (
+    <SSImageActionsSheet
+      selectedImage={selectedImage}
+      onDismiss={clearSelectedImage}
+    />
+  )
 }
 
 const appTheme = {
@@ -221,7 +236,7 @@ export default function RootLayout() {
                 onComplete={hideIntro}
               />
             ) : null}
-            <SSImageActionsSheet />
+            <ImageActionsSheetMount />
             <Toaster
               theme="dark"
               position="top-center"

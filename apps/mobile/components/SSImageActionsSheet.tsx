@@ -26,7 +26,6 @@ import SSText from '@/components/SSText'
 import { BYTES_PER_KIB } from '@/constants/format'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useImageActionsStore } from '@/store/imageActions'
 import type { SelectedImageMeta } from '@/store/imageActions'
 import { Colors, Layout } from '@/styles'
 import { setClipboard } from '@/utils/clipboard'
@@ -66,6 +65,12 @@ function formatGps(lat: number, lon: number): string {
 }
 
 type MetaRowProps = { label: string; value: string }
+
+type SSImageActionsSheetProps = {
+  /** Image the sheet acts on; the sheet is hidden without one. */
+  selectedImage: SelectedImageMeta | null
+  onDismiss: () => void
+}
 
 function MetaRow({ label, value }: MetaRowProps) {
   return (
@@ -228,18 +233,18 @@ function ExifMetaSection({ exif }: { exif: ImageExifData }) {
   )
 }
 
-export default function SSImageActionsSheet() {
+export default function SSImageActionsSheet({
+  selectedImage,
+  onDismiss
+}: SSImageActionsSheetProps) {
   const [showMeta, setShowMeta] = useState(false)
   const { height: windowHeight } = useWindowDimensions()
   const insets = useSafeAreaInsets()
   const translateY = useSharedValue(windowHeight)
 
-  const selectedImage = useImageActionsStore((s) => s.selectedImage)
-  const clearSelectedImage = useImageActionsStore((s) => s.clearSelectedImage)
-
   function handleDismiss() {
     setShowMeta(false)
-    clearSelectedImage()
+    onDismiss()
   }
 
   function dismissWithAnimation() {
