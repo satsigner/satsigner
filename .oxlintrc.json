@@ -20,6 +20,7 @@
     "no-use-before-define": "allow",
     "oxc/approx-constant": "error",
     "unicorn/prefer-node-protocol": "error",
+    "typescript/no-non-null-assertion": "error",
     "no-void": ["error", { "allowAsStatement": true }],
     "func-style": ["error", "declaration", { "allowArrowFunctions": true }],
     "prefer-destructuring": [
@@ -70,7 +71,6 @@
     "max-classes-per-file": "allow",
 
     // Rules with remaining errors - fix over time
-    "typescript/no-non-null-assertion": "allow",
     "unicorn/no-nested-ternary": "allow",
     "no-nested-ternary": "allow",
     "complexity": "allow",
