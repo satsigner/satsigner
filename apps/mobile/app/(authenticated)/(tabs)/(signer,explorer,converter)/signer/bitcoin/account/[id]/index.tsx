@@ -29,6 +29,7 @@ import { useShallow } from 'zustand/react/shallow'
 
 import { getLastUnusedAddressFromWallet } from '@/api/bdk'
 import { getWalletAddresses } from '@/api/bdkWalletMappers'
+import { getLocalPriceCloses } from '@/api/localPrices'
 import {
   SSIconBubbles,
   SSIconChartSettings,
@@ -94,6 +95,7 @@ import useGetAccountAddress from '@/hooks/useGetAccountAddress'
 import useGetAccountWallet, {
   useAccountWalletReload
 } from '@/hooks/useGetAccountWallet'
+import { useHistoryChartSettings } from '@/hooks/useHistoryChartSettings'
 import { useNetworkInfo } from '@/hooks/useNetworkInfo'
 import { useNow } from '@/hooks/useNow'
 import useSyncAccountWithAddress from '@/hooks/useSyncAccountWithAddress'
@@ -756,6 +758,7 @@ function TotalTransactions({
   scanFromTimeSec
 }: TotalTransactionsProps) {
   const display = useDisplayPreferences()
+  const historyChartSettings = useHistoryChartSettings()
   const automaticTagsByTxid = getAutomaticTagsByTxid(account)
   const { width } = useWindowDimensions()
   const horizontalPaddingPx = width * 0.06
@@ -954,6 +957,9 @@ function TotalTransactions({
           }}
         >
           <SSHistoryChart
+            {...display}
+            {...historyChartSettings}
+            priceCloses={getLocalPriceCloses(display.fiatCurrency)}
             transactions={chartTransactions}
             utxos={account.utxos}
             blockchainHeight={blockchainHeight}

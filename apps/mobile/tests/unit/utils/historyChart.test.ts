@@ -1,11 +1,15 @@
+import { scaleLinear, scaleTime } from 'd3-scale'
+
 import { Colors } from '@/styles'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
+import type { TxInfoLabelsParams } from '@/types/ui/historyChart'
 import {
   buildBalanceHistory,
   buildChartData,
   buildFiatChartPoints,
   buildFiatLinePath,
+  buildTxInfoLabels,
   buildWalletAddresses,
   computeValidChartData,
   fiatDomainMax,
@@ -494,5 +498,50 @@ describe('formatTimeAxisTick', () => {
     expect(
       formatTimeAxisTick(new Date(2025, 2, 15, 12), new Date(2025, 2, 15, 6))
     ).toBe('Mar 15 12:00')
+  })
+})
+
+describe('buildTxInfoLabels', () => {
+  const date = new Date('2024-01-02T00:00:00Z')
+  const baseParams: Omit<TxInfoLabelsParams, 'effectiveBtcPrice'> = {
+    chartHeight: 200,
+    chartWidth: 200,
+    fiatCurrency: 'USD',
+    showAmount: true,
+    showFiatAtTxTime: false,
+    showFiatOnChart: true,
+    showHistoricalFiat: false,
+    showLabel: false,
+    transactionsMap: new Map<string, Transaction>(),
+    validChartData: [
+      {
+        amount: 50_000_000,
+        balance: 50_000_000,
+        date,
+        id: 'tx1',
+        memo: '',
+        type: 'receive'
+      }
+    ],
+    xScale: scaleTime()
+      .domain([
+        new Date('2024-01-01T00:00:00Z'),
+        new Date('2024-01-03T00:00:00Z')
+      ])
+      .range([0, 200]),
+    yScale: scaleLinear().domain([0, 100_000_000]).range([200, 0])
+  }
+
+  it('converts amount at current price', () => {
+    const [label] = buildTxInfoLabels({
+      ...baseParams,
+      effectiveBtcPrice: 40_000
+    })
+    expect(label.fiatValue).toBe(20_000)
+  })
+
+  it('omits fiat without price', () => {
+    const [label] = buildTxInfoLabels({ ...baseParams, effectiveBtcPrice: 0 })
+    expect(label.fiatValue).toBeUndefined()
   })
 })

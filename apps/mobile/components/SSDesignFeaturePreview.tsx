@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { StyleSheet, useWindowDimensions, View } from 'react-native'
 import { Network } from 'react-native-bdk-sdk'
 
+import { getLocalPriceCloses } from '@/api/localPrices'
 import SSBubbleChart from '@/components/SSBubbleChart'
 import SSCurrentTransactionChart from '@/components/SSCurrentTransactionChart'
 import SSDesignBrantaPreview from '@/components/SSDesignBrantaPreview'
@@ -59,6 +60,7 @@ import {
 } from '@/constants/designSystem'
 import type { DesignFeatureId } from '@/constants/designSystem'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
+import { useHistoryChartSettings } from '@/hooks/useHistoryChartSettings'
 import SSHStack from '@/layouts/SSHStack'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
@@ -443,10 +445,15 @@ function TransactionCardPreview() {
 function HistoryChartPreview({ setIndex }: SetPreviewProps) {
   const { chartHeight } = useContentSize()
   const { transactions, utxos } = DESIGN_HISTORY_SETS[setIndex].data
+  const display = useDisplayPreferences()
+  const historyChartSettings = useHistoryChartSettings()
 
   return (
     <View style={{ height: chartHeight }}>
       <SSHistoryChart
+        {...display}
+        {...historyChartSettings}
+        priceCloses={getLocalPriceCloses(display.fiatCurrency)}
         transactions={transactions}
         utxos={utxos}
         blockchainHeight={DESIGN_SAMPLE_BLOCK_HEIGHT}

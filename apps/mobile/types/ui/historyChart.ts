@@ -98,7 +98,6 @@ export type TxInfoLabelsParams = {
   showFiatAtTxTime: boolean
   showHistoricalFiat: boolean
   effectiveBtcPrice: number
-  satsToFiat: (sats: number) => number
   fiatCurrency: Currency
 }
 

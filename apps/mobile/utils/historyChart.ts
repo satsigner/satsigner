@@ -22,6 +22,7 @@ import type {
   UtxoRectangle,
   YDomainParams
 } from '@/types/ui/historyChart'
+import { satsToFiat } from '@/utils/fiat'
 import { formatFiatPrice, formatNumber } from '@/utils/format'
 import { isOverlapping } from '@/utils/geometry'
 
@@ -440,7 +441,6 @@ export function buildTxInfoLabels({
   showFiatAtTxTime,
   showHistoricalFiat,
   effectiveBtcPrice,
-  satsToFiat,
   fiatCurrency
 }: TxInfoLabelsParams): TxInfoLabel[] {
   if (!showAmount && !showLabel) {
@@ -519,7 +519,7 @@ export function buildTxInfoLabels({
         },
         fiatValue:
           showFiatOnChart && effectiveBtcPrice > 0 && d.amount !== undefined
-            ? satsToFiat(d.amount)
+            ? satsToFiat(d.amount, effectiveBtcPrice, true)
             : undefined,
         historicalFiatValue,
         id: d.id,

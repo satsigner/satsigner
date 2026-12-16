@@ -6,9 +6,7 @@ import { memo, useMemo, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { GestureDetector } from 'react-native-gesture-handler'
 import { useDerivedValue } from 'react-native-reanimated'
-import { useShallow } from 'zustand/react/shallow'
 
-import { getLocalPriceCloses } from '@/api/localPrices'
 import {
   MemoizedCursorRenderer,
   MemoizedHistoryChartAreaSeries,
@@ -18,21 +16,19 @@ import {
   MemoizedXScaleRenderer,
   MemoizedYScaleRenderer
 } from '@/components/SSHistoryChartRenderers'
-import { useFiatData } from '@/hooks/useFiatData'
 import { useGeistFonts } from '@/hooks/useGeistFonts'
 import {
   useHistoryChartGestures,
   useHistoryChartLabels,
   useHistoryChartViewport
 } from '@/hooks/useHistoryChart'
-import { useChartSettingStore } from '@/store/chartSettings'
-import { usePriceStore } from '@/store/price'
-import { useSettingsStore } from '@/store/settings'
+import type { HistoryChartSettings } from '@/hooks/useHistoryChartSettings'
 import { Colors, Typography } from '@/styles'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
+import type { DisplayPreferences } from '@/types/ui/displayPreferences'
 import type { Rectangle } from '@/types/ui/geometry'
-import type { HistoryChartData } from '@/types/ui/historyChart'
+import type { BundledClose, HistoryChartData } from '@/types/ui/historyChart'
 import { isHistoricalFiatAvailable } from '@/utils/fiat'
 import {
   buildBalanceHistory,
@@ -69,60 +65,51 @@ const FONT_STYLE = {
   fontSize: 10
 } as const
 
-type SSHistoryChartProps = {
-  transactions: Transaction[]
-  utxos: Utxo[]
-  blockchainHeight?: number
-  /** Called with the tapped UTXO's txid and vout to open its details. */
-  onOpenUtxo: (txid: string, vout: number) => void
-  /** Called with a transaction id to open its details. */
-  onOpenTransaction: (txid: string) => void
-}
+type SSHistoryChartProps = Pick<
+  DisplayPreferences,
+  | 'btcPrice'
+  | 'currencyUnit'
+  | 'fiatCurrency'
+  | 'fiatEnabled'
+  | 'historicalFiatEnabled'
+  | 'useZeroPadding'
+> &
+  HistoryChartSettings & {
+    /** Bundled daily closes in `fiatCurrency`, for the historical fiat line. */
+    priceCloses: BundledClose[]
+    transactions: Transaction[]
+    utxos: Utxo[]
+    blockchainHeight?: number
+    /** Called with the tapped UTXO's txid and vout to open its details. */
+    onOpenUtxo: (txid: string, vout: number) => void
+    /** Called with a transaction id to open its details. */
+    onOpenTransaction: (txid: string) => void
+  }
 
 function SSHistoryChart({
   transactions,
   utxos,
   blockchainHeight,
   onOpenUtxo,
-  onOpenTransaction
+  onOpenTransaction,
+  btcPrice,
+  currencyUnit,
+  fiatCurrency,
+  fiatEnabled,
+  historicalFiatEnabled,
+  useZeroPadding,
+  lockZoomToXAxis,
+  showAmount,
+  showFiatAtTxTime,
+  showFiatOnChart,
+  showFiatPercentageChange,
+  showHistoricalFiatLine,
+  showLabel,
+  showOutputField,
+  showTransactionInfo,
+  priceCloses
 }: SSHistoryChartProps) {
-  const [
-    showLabel,
-    showAmount,
-    showTransactionInfo,
-    showOutputField,
-    lockZoomToXAxis,
-    showFiatOnChart,
-    showFiatAtTxTime,
-    showFiatPercentageChange,
-    showHistoricalFiatLine
-  ] = useChartSettingStore(
-    useShallow((state) => [
-      state.showLabel,
-      state.showAmount,
-      state.showTransactionInfo,
-      state.showOutputField,
-      state.lockZoomToXAxis,
-      state.showFiatOnChart,
-      state.showFiatAtTxTime,
-      state.showFiatPercentageChange,
-      state.showHistoricalFiatLine
-    ])
-  )
-
-  const [fiatCurrency, btcPrice, satsToFiat] = usePriceStore(
-    useShallow((state) => [
-      state.fiatCurrency,
-      state.btcPrice,
-      state.satsToFiat
-    ])
-  )
-  const { showCurrentFiat, showHistoricalFiat } = useFiatData()
-  const effectiveBtcPrice = showCurrentFiat ? btcPrice : 0
-
-  const [currencyUnit, useZeroPadding] = useSettingsStore(
-    useShallow((state) => [state.currencyUnit, state.useZeroPadding])
-  )
+  const effectiveBtcPrice = fiatEnabled ? btcPrice : 0
   const zeroPadding = useZeroPadding || currencyUnit === 'btc'
 
   const [mountDate] = useState(() => new Date())
@@ -196,8 +183,8 @@ function SSHistoryChart({
   const showFiatLine =
     showHistoricalFiatLine &&
     isHistoricalFiatAvailable({
-      fetchCurrentPrices: showCurrentFiat,
-      fetchHistoricalPrices: showHistoricalFiat
+      fetchCurrentPrices: fiatEnabled,
+      fetchHistoricalPrices: historicalFiatEnabled
     })
   const transactionsMap = useMemo(
     () => buildTransactionsMap(transactions),
@@ -210,11 +197,11 @@ function SSHistoryChart({
     }
     return buildFiatChartPoints({
       chartData,
-      closes: getLocalPriceCloses(fiatCurrency),
+      closes: priceCloses,
       endDate: mountDate,
       startDate: earliestChartDate(chartData)
     })
-  }, [chartData, fiatCurrency, mountDate, showFiatLine])
+  }, [chartData, mountDate, priceCloses, showFiatLine])
   const fiatChartPoints = useMemo(
     () => fiatPointsInWindow(fiatSeries, startDate, endDate),
     [endDate, fiatSeries, startDate]
@@ -369,11 +356,10 @@ function SSHistoryChart({
         chartWidth,
         effectiveBtcPrice,
         fiatCurrency,
-        satsToFiat,
         showAmount,
         showFiatAtTxTime,
         showFiatOnChart,
-        showHistoricalFiat,
+        showHistoricalFiat: historicalFiatEnabled,
         showLabel,
         transactionsMap,
         validChartData,
@@ -390,9 +376,8 @@ function SSHistoryChart({
       chartHeight,
       showFiatOnChart,
       showFiatAtTxTime,
-      showHistoricalFiat,
+      historicalFiatEnabled,
       effectiveBtcPrice,
-      satsToFiat,
       fiatCurrency,
       transactionsMap
     ]
@@ -433,7 +418,7 @@ function SSHistoryChart({
     showFiatAtTxTime,
     showFiatOnChart,
     showFiatPercentageChange,
-    showHistoricalFiat,
+    showHistoricalFiat: historicalFiatEnabled,
     showLabel,
     transactionsMap,
     txInfoLabels,
@@ -569,9 +554,4 @@ const styles = StyleSheet.create({
   }
 })
 
-export default memo(
-  SSHistoryChart,
-  (prevProps, nextProps) =>
-    prevProps.transactions === nextProps.transactions &&
-    prevProps.utxos === nextProps.utxos
-)
+export default memo(SSHistoryChart)

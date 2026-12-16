@@ -3,7 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 
 import { mmkvStorage } from '@/storage/mmkv'
 
-type ChartSettingState = {
+export type ChartSettingState = {
   lockZoomToXAxis: boolean
   showAmount: boolean
   showFiatAtTxTime: boolean
