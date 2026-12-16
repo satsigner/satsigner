@@ -354,6 +354,7 @@ export function useNFCReader() {
   ): Promise<NFCReadResult | null> {
     sessionRef.current += 1
     const sessionId = sessionRef.current
+    void stopActiveRead()
     const status = await getNfcAdapterStatus()
     if (!isCurrentSession(sessionId)) {
       throw new NfcCancelledError()
@@ -443,14 +444,18 @@ export function useNFCReader() {
     }
   }
 
-  async function cancelNFCScan() {
-    sessionRef.current += 1
+  function stopActiveRead() {
     setIsReading(false)
     if (!readRequestActiveRef.current) {
-      return
+      return Promise.resolve()
     }
     readRequestActiveRef.current = false
-    await cancelNfcTechnologyRequest()
+    return cancelNfcTechnologyRequest()
+  }
+
+  async function cancelNFCScan() {
+    sessionRef.current += 1
+    await stopActiveRead()
   }
 
   return {

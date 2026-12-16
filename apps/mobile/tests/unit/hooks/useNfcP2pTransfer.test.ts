@@ -641,6 +641,32 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     expect(refs.reader?.isReading).toBe(false)
   })
 
+  it('stops the running scan when another scan starts', async () => {
+    const refs = await renderHooks()
+    mockNativeRequestEndedByCancel()
+    const firstScan = refs.reader?.readNFCTag().catch((error: unknown) => error)
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(mockRequestTechnology).toHaveBeenCalledTimes(1)
+
+    const nextRequest = Promise.withResolvers<string>()
+    mockRequestTechnology.mockReturnValueOnce(nextRequest.promise)
+    const nextScan = refs.reader?.readNFCTag().catch((error: unknown) => error)
+    await act(flushPromises)
+
+    await expect(firstScan).resolves.toBeInstanceOf(NfcCancelledError)
+    expect(mockCancelTechnologyRequest).toHaveBeenCalledTimes(1)
+    expect(mockRequestTechnology).toHaveBeenCalledTimes(2)
+    expect(refs.reader?.isReading).toBe(true)
+
+    await act(async () => {
+      const cancel = refs.reader?.cancelNFCScan()
+      nextRequest.reject(new NfcError.UserCancel())
+      await Promise.all([nextScan, cancel])
+    })
+  })
+
   it('drops a tag that arrives after the scan was cancelled', async () => {
     const refs = await renderHooks()
     const tagRequest = Promise.withResolvers<string>()
