@@ -23,6 +23,7 @@ import {
   getAccountTotalBalance,
   isImportedAddressAccount
 } from '@/utils/account'
+import { summarizeSigningAccountsExposure } from '@/utils/addressExposure'
 import { getArkBalanceBreakdown } from '@/utils/ark'
 import type { CachedLndDashboard } from '@/utils/signerDashboardTotals'
 import {
@@ -69,15 +70,21 @@ export function useSignerDashboardData(): SignerDashboardData {
   const [rawBtcPrice, fiatCurrency] = usePriceStore(
     useShallow((state) => [state.btcPrice, state.fiatCurrency])
   )
-  const [privacyMode, fetchCurrentPrices, currencyUnit, brantaLookupMode] =
-    useSettingsStore(
-      useShallow((state) => [
-        state.privacyMode,
-        state.fetchCurrentPrices,
-        state.currencyUnit,
-        state.brantaLookupMode
-      ])
-    )
+  const [
+    privacyMode,
+    fetchCurrentPrices,
+    currencyUnit,
+    brantaLookupMode,
+    flagTaprootExposure
+  ] = useSettingsStore(
+    useShallow((state) => [
+      state.privacyMode,
+      state.fetchCurrentPrices,
+      state.currencyUnit,
+      state.brantaLookupMode,
+      state.flagTaprootExposure
+    ])
+  )
   const btcPrice = fetchCurrentPrices ? rawBtcPrice : 0
 
   const accounts = useAccountsStore((state) => state.accounts)
@@ -163,6 +170,9 @@ export function useSignerDashboardData(): SignerDashboardData {
   const btcSyncingCount = accessibleBtcAccounts.filter(
     (account) => account.isSyncing === true || account.syncStatus === 'syncing'
   ).length
+  const btcExposure = summarizeSigningAccountsExposure(accessibleBtcAccounts, {
+    taprootExposed: flagTaprootExposure
+  })
   const [topBtcAccount] = accessibleBtcAccounts.toSorted(
     (a, b) =>
       getAccountTotalBalance(b.summary) - getAccountTotalBalance(a.summary)
@@ -374,6 +384,8 @@ export function useSignerDashboardData(): SignerDashboardData {
       accountCount: networkBtcAccounts.length,
       active: activeLayerFlags.bitcoin,
       balanceSats: btcBalanceSats,
+      exposedAddressCount: btcExposure.dangerAddressCount,
+      exposedSats: btcExposure.dangerSats,
       mempoolPendingSats: btcMempoolPendingSats,
       singleAccountId:
         networkBtcAccounts.length === 1 && directActionBtcAccounts.length === 1
