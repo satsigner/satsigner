@@ -1,17 +1,20 @@
 import SSModal from '@/components/SSModal'
 import SSText from '@/components/SSText'
+import { PRIVACY_MASK } from '@/constants/privacy'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import type { ExposureSweepConfirmation } from '@/utils/exposureSweep'
 
 type SSExposureSweepConfirmModalProps = {
   confirmation?: ExposureSweepConfirmation
+  privacyMode: boolean
   onConfirm: () => void
   onCancel: () => void
 }
 
 function SSExposureSweepConfirmModal({
   confirmation,
+  privacyMode,
   onConfirm,
   onCancel
 }: SSExposureSweepConfirmModalProps) {
@@ -39,7 +42,7 @@ function SSExposureSweepConfirmModal({
           <SSText size="sm" color="muted">
             {t('address.exposure.privacyWarningBody', {
               count: labels.length,
-              labels: labels.join(', ')
+              labels: privacyMode ? PRIVACY_MASK : labels.join(', ')
             })}
           </SSText>
         ) : null}

@@ -137,6 +137,7 @@ function SSAddressExposureBanner({
       </SSHStack>
       <SSExposureSweepConfirmModal
         confirmation={pendingSweep}
+        privacyMode={privacyMode}
         onConfirm={confirmSweep}
         onCancel={cancelSweep}
       />

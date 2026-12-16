@@ -201,6 +201,7 @@ function AddressDetails() {
       />
       <SSExposureSweepConfirmModal
         confirmation={pendingSweep}
+        privacyMode={display.privacyMode}
         onConfirm={confirmSweep}
         onCancel={cancelSweep}
       />
