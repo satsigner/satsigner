@@ -128,6 +128,37 @@ describe('analyzeAccountExposure', () => {
     expect(summary.dangerSats).toBe(30_000)
   })
 
+  it('analyzes history of a funded address missing from the address list', () => {
+    const tx1 = makeTx(
+      'tx1',
+      [],
+      [{ address: ADDR_P2WPKH_1, script: '', value: 50_000 }]
+    )
+    const tx2 = makeTx(
+      'tx2',
+      [
+        {
+          previousOutput: { txid: 'tx1', vout: 0 },
+          scriptSig: '',
+          sequence: 0,
+          witness: []
+        }
+      ],
+      [{ address: ADDR_P2WPKH_1, script: '', value: 30_000 }]
+    )
+
+    const summary = analyzeAccountExposure({
+      addresses: [],
+      transactions: [tx1, tx2],
+      utxos: [makeUtxo('tx2', 0, ADDR_P2WPKH_1, 30_000)]
+    })
+
+    const analysis = summary.byAddress.get(ADDR_P2WPKH_1)
+    expect(analysis?.risk).toBe('danger')
+    expect(analysis?.spentCount).toBe(1)
+    expect(analysis?.fundedCount).toBe(2)
+  })
+
   it('marks a reused funded address without prior spends as latent', () => {
     const tx1 = makeTx(
       'tx1',

@@ -207,6 +207,21 @@ export function analyzeAccountExposure(
     }
   }
 
+  for (const utxo of account.utxos) {
+    if (!utxo.addressTo) {
+      continue
+    }
+    allAddresses.add(utxo.addressTo)
+    balanceByAddress.set(
+      utxo.addressTo,
+      (balanceByAddress.get(utxo.addressTo) ?? 0) + utxo.value
+    )
+    utxoCountByAddress.set(
+      utxo.addressTo,
+      (utxoCountByAddress.get(utxo.addressTo) ?? 0) + 1
+    )
+  }
+
   const txById = buildTxOutputIndex(account.transactions)
 
   for (const tx of account.transactions) {
@@ -234,21 +249,6 @@ export function analyzeAccountExposure(
         (spentCountByAddress.get(prevOutput.address) ?? 0) + 1
       )
     }
-  }
-
-  for (const utxo of account.utxos) {
-    if (!utxo.addressTo) {
-      continue
-    }
-    allAddresses.add(utxo.addressTo)
-    balanceByAddress.set(
-      utxo.addressTo,
-      (balanceByAddress.get(utxo.addressTo) ?? 0) + utxo.value
-    )
-    utxoCountByAddress.set(
-      utxo.addressTo,
-      (utxoCountByAddress.get(utxo.addressTo) ?? 0) + 1
-    )
   }
 
   const byAddress = new Map<string, AddressExposureAnalysis>()
