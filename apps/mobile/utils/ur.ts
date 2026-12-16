@@ -301,6 +301,16 @@ export function createURStreamDecoder(): URStreamDecoder {
   const receivedIndices = new Set<number>()
   const fountainIndices = new Set<number>()
 
+  // Only parts the decoder took count: a malformed part or one from another
+  // stream must not change the shown progress.
+  function acceptPart(fragment: string) {
+    try {
+      return decoder.receivePart(fragment) ?? false
+    } catch {
+      return false
+    }
+  }
+
   function parseHeader(fragment: string) {
     const match = fragment.match(/^ur:([^/]+)\/(?:(\d+)-(\d+)\/)?/i)
     if (!match) {
@@ -362,12 +372,11 @@ export function createURStreamDecoder(): URStreamDecoder {
       return 0
     },
     receivePart(fragment: string) {
-      parseHeader(fragment)
-      try {
-        return decoder.receivePart(fragment) ?? false
-      } catch {
-        return false
+      const accepted = acceptPart(fragment)
+      if (accepted) {
+        parseHeader(fragment)
       }
+      return accepted
     },
     receivedPartCount() {
       return receivedIndices.size

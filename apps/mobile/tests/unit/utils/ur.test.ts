@@ -121,6 +121,17 @@ describe('createURStreamDecoder', () => {
     expect(decoder.progress()).toBeGreaterThanOrEqual(1 - 1e-6)
   })
 
+  it('does not count a part the decoder rejects', () => {
+    const fragments = getURBytesFragments(SAMPLE_CASHU_V3, 100)
+    const decoder = createURStreamDecoder()
+    decoder.receivePart(fragments[0])
+
+    expect(decoder.receivePart('ur:bytes/999-2/notvalid')).toBe(false)
+    expect(decoder.receivedPartCount()).toBe(1)
+    expect(decoder.fountainPartCount()).toBe(0)
+    expect(decoder.expectedPartCount()).toBe(fragments.length)
+  })
+
   it('progress() does not grow on repeated parts', () => {
     const repeats = 20
     const fragments = getURBytesFragments(SAMPLE_CASHU_V3, 100)
