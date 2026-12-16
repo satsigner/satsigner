@@ -1,9 +1,17 @@
 import { sha256 } from '@noble/hashes/sha2'
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils'
-import { deflate, inflate } from 'pako'
+import { constants, deflate, Inflate } from 'pako'
 
-import { QR_MAX_DATA_SIZE } from '@/constants/qr'
-import { BBQRFileTypes, createBBQRChunks, decodeBBQRChunks } from '@/utils/bbqr'
+import {
+  QR_MAX_DATA_SIZE,
+  QR_TRANSFER_MAX_INFLATED_BYTES
+} from '@/constants/qr'
+import {
+  BBQRFileTypes,
+  createBBQRChunks,
+  decodeBBQRChunks,
+  isBBQRFragment
+} from '@/utils/bbqr'
 import {
   createURBytesEncoder,
   createURStreamDecoder,
@@ -85,16 +93,62 @@ function encodeUrDeflateEnvelope(payload: string): {
   }
 }
 
+// Stops inflating past maxBytes so a crafted QR can't exhaust memory.
+function inflateWithinLimit(compressed: Uint8Array, maxBytes: number) {
+  const chunks: Uint8Array[] = []
+  const stream: { endStatus: number | null; size: number } = {
+    endStatus: null,
+    size: 0
+  }
+  const inflator = new Inflate()
+  inflator.onData = (chunk) => {
+    const bytes = new Uint8Array(chunk)
+    stream.size += bytes.length
+    if (stream.size > maxBytes) {
+      throw new Error(`Inflated QR payload exceeds ${maxBytes} bytes`)
+    }
+    chunks.push(bytes)
+  }
+  inflator.onEnd = (status) => {
+    stream.endStatus = status
+  }
+  inflator.push(compressed, true)
+  if (stream.endStatus !== constants.Z_OK) {
+    throw new Error('Invalid zlib stream in QR payload')
+  }
+  return Buffer.concat(chunks)
+}
+
 function decodeUrDeflateEnvelope(text: string): {
   compressedByteLength: number
   payload: string
 } {
   const base64 = text.slice(UR_DEFLATE_PREFIX.length)
   const compressed = new Uint8Array(Buffer.from(base64, 'base64'))
-  const inflated = inflate(compressed)
+  const inflated = inflateWithinLimit(
+    compressed,
+    QR_TRANSFER_MAX_INFLATED_BYTES
+  )
   return {
     compressedByteLength: compressed.length,
-    payload: Buffer.from(inflated).toString('utf8')
+    payload: inflated.toString('utf8')
+  }
+}
+
+type DecodedUrTransfer = {
+  compressedByteLength: number | null
+  payload: string
+  protocol: 'ur' | 'ur-deflate'
+}
+
+function decodeUrTransferText(text: string): DecodedUrTransfer | null {
+  if (!isCompressedUrEnvelope(text)) {
+    return { compressedByteLength: null, payload: text, protocol: 'ur' }
+  }
+  try {
+    return { ...decodeUrDeflateEnvelope(text), protocol: 'ur-deflate' }
+  } catch {
+    return null
   }
 }
 
@@ -220,32 +274,30 @@ type DetectedFrame =
   | { kind: 'bbqr'; content: string; index: number; total: number }
   | { kind: 'raw'; content: string; index: number; total: number }
   | { kind: 'single'; content: string }
+  | { kind: 'invalid' }
 
 function classifyFrame(frame: string): DetectedFrame {
   const rawMatch = frame.match(/^p(\d+)of(\d+)\s/i)
   if (rawMatch) {
+    const index = Number.parseInt(rawMatch[1], 10) - 1
+    const total = Number.parseInt(rawMatch[2], 10)
+    if (index < 0 || index >= total) {
+      return { kind: 'invalid' }
+    }
     return {
       content: frame.slice(rawMatch[0].length),
-      index: Number.parseInt(rawMatch[1], 10) - 1,
+      index,
       kind: 'raw',
-      total: Number.parseInt(rawMatch[2], 10)
+      total
     }
   }
 
-  if (frame.length >= 8 && frame.startsWith('B$')) {
-    const encoding = frame.slice(2, 3)
-    const fileType = frame.slice(3, 4)
-    const total = Number.parseInt(frame.slice(4, 6), 36)
-    const index = Number.parseInt(frame.slice(6, 8), 36)
-    if (
-      ['H', 'Z', '2'].includes(encoding) &&
-      /^[A-Z]$/.test(fileType) &&
-      !Number.isNaN(total) &&
-      !Number.isNaN(index) &&
-      total >= 1 &&
-      index < total
-    ) {
-      return { content: frame, index, kind: 'bbqr', total }
+  if (isBBQRFragment(frame)) {
+    return {
+      content: frame,
+      index: Number.parseInt(frame.slice(6, 8), 36),
+      kind: 'bbqr',
+      total: Number.parseInt(frame.slice(4, 6), 36)
     }
   }
 
@@ -375,7 +427,7 @@ export function createQrStreamReceiver(): QrStreamReceiver {
   }
 
   function feed(frame: string, nowMs = Date.now()): QrStreamSnapshot {
-    if (!frame || status === 'complete') {
+    if (!frame || status === 'complete' || status === 'error') {
       return buildSnapshot(nowMs)
     }
 
@@ -386,6 +438,10 @@ export function createQrStreamReceiver(): QrStreamReceiver {
     framesScanned += 1
 
     const classified = classifyFrame(frame)
+
+    if (classified.kind === 'invalid') {
+      return buildSnapshot(nowMs)
+    }
 
     if (classified.kind === 'ur') {
       if (!urDecoder) {
@@ -400,27 +456,18 @@ export function createQrStreamReceiver(): QrStreamReceiver {
       if (urDecoder.isComplete()) {
         const decoded =
           urDecoder.result() ?? decodeURGeneric(classified.content)
-        if (decoded !== null) {
-          if (isCompressedUrEnvelope(decoded)) {
-            const inflated = decodeUrDeflateEnvelope(decoded)
-            finalize(
-              inflated.payload,
-              'ur-deflate',
-              nowMs,
-              inflated.compressedByteLength,
-              urDecoder.linearPartCount(),
-              urDecoder.fountainPartCount()
-            )
-          } else {
-            finalize(
-              decoded,
-              'ur',
-              nowMs,
-              null,
-              urDecoder.linearPartCount(),
-              urDecoder.fountainPartCount()
-            )
-          }
+        const transfer = decoded === null ? null : decodeUrTransferText(decoded)
+        if (transfer) {
+          finalize(
+            transfer.payload,
+            transfer.protocol,
+            nowMs,
+            transfer.compressedByteLength,
+            urDecoder.linearPartCount(),
+            urDecoder.fountainPartCount()
+          )
+        } else if (decoded !== null) {
+          status = 'error'
         }
       }
       return buildSnapshot(nowMs)

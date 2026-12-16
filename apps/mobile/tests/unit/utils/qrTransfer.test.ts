@@ -1,3 +1,6 @@
+import { deflate } from 'pako'
+
+import { QR_TRANSFER_MAX_INFLATED_BYTES } from '@/constants/qr'
 import {
   buildQrTestPreset,
   matchQrPresetBySha256,
@@ -9,6 +12,7 @@ import {
   createQrStreamReceiver
 } from '@/utils/qrTransfer'
 import type { QrTransferProtocol } from '@/utils/qrTransfer'
+import { getURBytesFragments } from '@/utils/ur'
 
 describe('qrTransfer encoder & stream receiver', () => {
   const protocols: QrTransferProtocol[] = ['ur', 'ur-deflate', 'bbqr', 'raw']
@@ -114,6 +118,54 @@ describe('qrTransfer encoder & stream receiver', () => {
     expect(result).not.toBeNull()
     expect(result?.sha256Hex).toBe(preset.sha256Hex)
     expect(result?.rawByteLength).toBe(preset.rawByteLength)
+  })
+
+  it('reports an error for a UR + zlib payload that does not inflate', () => {
+    const receiver = createQrStreamReceiver()
+    const [frame] = getURBytesFragments('SSZ1:bm90IHpsaWI=', 300)
+
+    expect(() => receiver.feed(frame, 1000)).not.toThrow()
+    expect(receiver.snapshot(1000).status).toBe('error')
+    expect(receiver.result()).toBeNull()
+  })
+
+  it('stops inflating a UR + zlib payload past the size cap', () => {
+    const bomb = deflate(new Uint8Array(QR_TRANSFER_MAX_INFLATED_BYTES + 1))
+    const envelope = `SSZ1:${Buffer.from(bomb).toString('base64')}`
+    const receiver = createQrStreamReceiver()
+
+    for (const frame of getURBytesFragments(envelope, 300)) {
+      receiver.feed(frame, 1000)
+    }
+
+    expect(receiver.snapshot(1000).status).toBe('error')
+    expect(receiver.result()).toBeNull()
+  })
+
+  it('stays in error until reset', () => {
+    const receiver = createQrStreamReceiver()
+    const [badFrame] = getURBytesFragments('SSZ1:bm90IHpsaWI=', 300)
+
+    receiver.feed(badFrame, 1000)
+    receiver.feed('bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh', 1100)
+
+    expect(receiver.snapshot(1100).status).toBe('error')
+    receiver.reset()
+    expect(
+      receiver.feed('bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh', 1200).status
+    ).toBe('complete')
+  })
+
+  it('ignores RAW parts outside their part count', () => {
+    const receiver = createQrStreamReceiver()
+
+    receiver.feed('p1of2 hello', 1000)
+    receiver.feed('p5of2 world', 1100)
+    receiver.feed('p0of2 world', 1200)
+    expect(receiver.result()).toBeNull()
+
+    receiver.feed('p2of2 world', 1300)
+    expect(receiver.result()?.payload).toBe('helloworld')
   })
 
   it('handles single static QR payloads immediately', () => {

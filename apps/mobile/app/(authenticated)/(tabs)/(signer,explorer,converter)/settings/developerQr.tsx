@@ -272,6 +272,7 @@ export default function DeveloperQr() {
         toast.success(t('settings.developer.qr.receiveSuccess'))
       }
     } else if (nextSnapshot.status === 'error') {
+      setIsScanning(false)
       appendLog('RECEIVE ERROR: failed to reassemble frames')
       toast.error(t('camera.error.assembleFailed'))
     }
