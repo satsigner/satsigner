@@ -122,6 +122,7 @@ describe('buildExposureSweepDraft', () => {
   })
 
   it('never sends the sweep to the address of an excluded coin', () => {
+    const kept = makeUtxo('aa', 100_000)
     const excluded = {
       ...makeUtxo('bb', 50_000),
       addressTo: ADDR_FRESH
@@ -129,10 +130,16 @@ describe('buildExposureSweepDraft', () => {
 
     const draft = buildDraft({
       account: { excludedUtxoOutpoints: ['bb:0'] },
-      utxos: [makeUtxo('aa', 100_000), excluded]
+      utxos: [kept, excluded]
     })
-
     expect(draft?.outputs).toHaveLength(0)
+
+    const draftFromEligibleOnly = buildDraft({
+      account: { excludedUtxoOutpoints: ['bb:0'], utxos: [kept, excluded] },
+      utxos: [kept]
+    })
+    expect(draftFromEligibleOnly?.inputs).toStrictEqual([kept])
+    expect(draftFromEligibleOnly?.outputs).toHaveLength(0)
   })
 
   it('skips a destination the account already paid, despite a stale summary', () => {
