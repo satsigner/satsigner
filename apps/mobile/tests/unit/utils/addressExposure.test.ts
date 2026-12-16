@@ -12,7 +12,8 @@ import {
   getSelectableReuseUtxos,
   hasAddressExposureIssues,
   matchesAddressExposureFilter,
-  pickFreshReceiveAddress
+  pickFreshReceiveAddress,
+  summarizeSigningAccountsExposure
 } from '@/utils/addressExposure'
 
 const ADDR_P2WPKH_1 = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4'
@@ -254,6 +255,40 @@ describe('analyzeAccountExposure', () => {
     expect(analysis?.risk).toBe('danger')
     expect(analysis?.revealedBy).toBe('output')
     expect(quantumSummary.dangerSats).toBe(100_000)
+  })
+})
+
+describe('summarizeSigningAccountsExposure', () => {
+  it('totals exposed keys across signing accounts and skips watch-only', () => {
+    const tx1 = makeTx(
+      'tx1',
+      [],
+      [{ address: ADDR_P2WPKH_1, script: '', value: 50_000 }]
+    )
+    const tx2 = makeTx(
+      'tx2',
+      [
+        {
+          previousOutput: { txid: 'tx1', vout: 0 },
+          scriptSig: '',
+          sequence: 0,
+          witness: []
+        }
+      ],
+      [{ address: ADDR_P2WPKH_1, script: '', value: 30_000 }]
+    )
+    const exposedAccount = {
+      addresses: [makeAddress(ADDR_P2WPKH_1)],
+      transactions: [tx1, tx2],
+      utxos: [makeUtxo('tx2', 0, ADDR_P2WPKH_1, 30_000)]
+    }
+
+    const totals = summarizeSigningAccountsExposure([
+      { ...exposedAccount, policyType: 'singlesig' },
+      { ...exposedAccount, policyType: 'watchonly' }
+    ])
+
+    expect(totals).toStrictEqual({ dangerAddressCount: 1, dangerSats: 30_000 })
   })
 })
 

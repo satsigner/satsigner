@@ -292,6 +292,24 @@ function sumBalances(analyses: AddressExposureAnalysis[]): number {
   return analyses.reduce((sum, analysis) => sum + analysis.balance, 0)
 }
 
+export function summarizeSigningAccountsExposure(
+  accounts: (AccountExposureSource & Pick<Account, 'policyType'>)[],
+  options: AddressExposureOptions = {}
+): { dangerAddressCount: number; dangerSats: number } {
+  // Watch-only accounts are skipped: watched external or donation addresses
+  // would raise permanent alerts the user cannot act on.
+  const summaries = accounts
+    .filter((account) => account.policyType !== 'watchonly')
+    .map((account) => analyzeAccountExposure(account, options))
+  return {
+    dangerAddressCount: summaries.reduce(
+      (sum, summary) => sum + summary.dangerAddresses.length,
+      0
+    ),
+    dangerSats: summaries.reduce((sum, summary) => sum + summary.dangerSats, 0)
+  }
+}
+
 export function analyzeExplorerAddressExposure(
   input: ExplorerAddressExposureInput,
   options: AddressExposureOptions = {}
