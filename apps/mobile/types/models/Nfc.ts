@@ -1,3 +1,5 @@
+import type { TestPayloadPreset } from '@/types/models/TestPayload'
+
 export type NfcPayloadKind =
   | 'text'
   | 'address'
@@ -76,12 +78,4 @@ export type NfcTestPresetId =
   | 'backupLarge'
   | 'stress1mb'
 
-export type NfcTestPreset = {
-  description: string
-  id: NfcTestPresetId
-  kind: NfcPayloadKind
-  label: string
-  payload: string
-  rawByteLength: number
-  sha256Hex: string
-}
+export type NfcTestPreset = TestPayloadPreset<NfcTestPresetId, NfcPayloadKind>

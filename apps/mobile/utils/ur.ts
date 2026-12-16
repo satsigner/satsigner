@@ -50,11 +50,23 @@ function createCryptoPsbtCBOR(psbtBytes: Buffer): Uint8Array {
   return cborData
 }
 
-export function getURFragmentsFromPSBT(
+export type URFragmentEmitter = {
+  nextPart: () => string
+  totalPartCount: number
+  isSinglePart: boolean
+}
+
+/**
+ * Create a continuous UR fountain emitter for a PSBT. Calling `nextPart()`
+ * emits the linear fragments 1..N and then seamlessly transitions to XOR
+ * fountain parity fragments (N+1, N+2, ...), so the receiver recovers dropped
+ * frames without waiting for a full loop.
+ */
+export function createURPsbtEncoder(
   psbt: string,
   format: 'base64' | 'hex' = 'hex',
-  fragmentSize = 400 // Smaller fragments for better camera compatibility
-): string[] {
+  fragmentSize = 400
+): URFragmentEmitter {
   if (!psbt || psbt.trim() === '') {
     throw new Error('PSBT input is empty or null')
   }
@@ -64,26 +76,33 @@ export function getURFragmentsFromPSBT(
     throw new Error('Empty PSBT data after parsing')
   }
 
-  // Create manual CBOR structure to avoid @ngraveio/bc-ur library encoding issues
   const cborData = createCryptoPsbtCBOR(psbtBytes)
-
   const ur = new UR(Buffer.from([...cborData]), 'crypto-psbt')
+  const encoder = new UREncoder(ur, Math.max(20, fragmentSize))
 
-  const encoder = new UREncoder(ur, fragmentSize)
+  return {
+    isSinglePart: encoder.fragments.length <= 1,
+    nextPart(): string {
+      const fragment = encoder.nextPart()
+      if (!fragment.toLowerCase().startsWith('ur:crypto-psbt/')) {
+        throw new Error(`Invalid UR fragment: ${fragment.slice(0, 100)}`)
+      }
+      return fragment.toUpperCase()
+    },
+    totalPartCount: encoder.fragments.length
+  }
+}
+
+export function getURFragmentsFromPSBT(
+  psbt: string,
+  format: 'base64' | 'hex' = 'hex',
+  fragmentSize = 400 // Smaller fragments for better camera compatibility
+): string[] {
+  const emitter = createURPsbtEncoder(psbt, format, fragmentSize)
 
   const fragments: string[] = []
-  for (let i = 0; i < encoder.fragments.length; i += 1) {
-    const fragment = encoder.nextPart()
-
-    if (!fragment.toLowerCase().startsWith('ur:crypto-psbt/')) {
-      throw new Error(
-        `Invalid UR fragment at index ${i}: ${fragment.slice(0, 100)}`
-      )
-    }
-
-    // Convert to uppercase to match SeedSigner expected format (like Sparrow example)
-    const uppercaseFragment = fragment.toUpperCase()
-    fragments.push(uppercaseFragment)
+  for (let i = 0; i < emitter.totalPartCount; i += 1) {
+    fragments.push(emitter.nextPart())
   }
 
   if (fragments.length === 0) {
@@ -103,7 +122,10 @@ export function getURFragmentsFromPSBT(
  * encoding automatically wraps past the last linear index and starts emitting
  * XOR'd parity parts, so the receiver can finalize without seeing every index.
  */
-export function createURBytesEncoder(payload: string, fragmentSize = 200) {
+export function createURBytesEncoder(
+  payload: string,
+  fragmentSize = 200
+): URFragmentEmitter {
   if (!payload) {
     throw new Error('Empty payload for UR bytes encoder')
   }
@@ -116,6 +138,7 @@ export function createURBytesEncoder(payload: string, fragmentSize = 200) {
   const encoder = new UREncoder(ur, Math.max(20, fragmentSize))
 
   return {
+    isSinglePart: encoder.fragments.length <= 1,
     nextPart(): string {
       return encoder.nextPart().toUpperCase()
     },
@@ -257,12 +280,21 @@ export type URStreamDecoder = {
    * `crypto-psbt`) the result is a hex-encoded string.
    */
   result: () => string | null
+  /**
+   * For a completed `bytes` UR, the UTF-8 text exactly as sent, without the
+   * cashu token clean-up `result()` applies. Null otherwise.
+   */
+  resultText: () => string | null
   /** Detected UR type (e.g. "bytes", "crypto-psbt"), or null before any part. */
   type: () => string | null
   /** Expected sequence length from the first fragment, or 0 if unknown. */
   expectedPartCount: () => number
   /** Number of unique indices successfully received. */
   receivedPartCount: () => number
+  /** Number of fountain parity parts (seq > expectedPartCount) received. */
+  fountainPartCount: () => number
+  /** Number of linear parts (seq <= expectedPartCount) received. */
+  linearPartCount: () => number
   /** Drop all accumulated state. */
   reset: () => void
 }
@@ -272,6 +304,17 @@ export function createURStreamDecoder(): URStreamDecoder {
   let urType: string | null = null
   let expectedParts = 0
   const receivedIndices = new Set<number>()
+  const fountainIndices = new Set<number>()
+
+  // Only parts the decoder took count: a malformed part or one from another
+  // stream must not change the shown progress.
+  function acceptPart(fragment: string) {
+    try {
+      return decoder.receivePart(fragment) ?? false
+    } catch {
+      return false
+    }
+  }
 
   function parseHeader(fragment: string) {
     const match = fragment.match(/^ur:([^/]+)\/(?:(\d+)-(\d+)\/)?/i)
@@ -285,11 +328,14 @@ export function createURStreamDecoder(): URStreamDecoder {
     if (seqStr && totalStr) {
       const seq = Number.parseInt(seqStr, 10)
       const total = Number.parseInt(totalStr, 10)
-      if (!Number.isNaN(seq)) {
-        receivedIndices.add(seq)
-      }
       if (!Number.isNaN(total) && total > expectedParts) {
         expectedParts = total
+      }
+      if (!Number.isNaN(seq)) {
+        receivedIndices.add(seq)
+        if (!Number.isNaN(total) && seq > total) {
+          fountainIndices.add(seq)
+        }
       }
     } else {
       expectedParts = Math.max(expectedParts, 1)
@@ -301,6 +347,9 @@ export function createURStreamDecoder(): URStreamDecoder {
     expectedPartCount() {
       return expectedParts
     },
+    fountainPartCount() {
+      return fountainIndices.size
+    },
     isComplete() {
       try {
         return decoder.isComplete() === true
@@ -308,9 +357,14 @@ export function createURStreamDecoder(): URStreamDecoder {
         return false
       }
     },
+    linearPartCount() {
+      return receivedIndices.size - fountainIndices.size
+    },
     progress() {
       try {
-        const p = decoder.estimatedPercentComplete()
+        // estimatedPercentComplete() also counts repeated parts, so a stream
+        // missing one part would creep up to 99%.
+        const p = decoder.getProgress()
         if (typeof p === 'number' && !Number.isNaN(p)) {
           return p
         }
@@ -323,12 +377,11 @@ export function createURStreamDecoder(): URStreamDecoder {
       return 0
     },
     receivePart(fragment: string) {
-      parseHeader(fragment)
-      try {
-        return decoder.receivePart(fragment) ?? false
-      } catch {
-        return false
+      const accepted = acceptPart(fragment)
+      if (accepted) {
+        parseHeader(fragment)
       }
+      return accepted
     },
     receivedPartCount() {
       return receivedIndices.size
@@ -338,6 +391,7 @@ export function createURStreamDecoder(): URStreamDecoder {
       urType = null
       expectedParts = 0
       receivedIndices.clear()
+      fountainIndices.clear()
     },
     result() {
       try {
@@ -349,6 +403,20 @@ export function createURStreamDecoder(): URStreamDecoder {
           return null
         }
         return processURGenericResult(ur)
+      } catch {
+        return null
+      }
+    },
+    resultText() {
+      try {
+        if (!decoder.isComplete()) {
+          return null
+        }
+        const ur = decoder.resultUR()
+        if (ur.type?.toLowerCase() !== 'bytes') {
+          return null
+        }
+        return decodeURBytesText(new Uint8Array(ur.cbor))
       } catch {
         return null
       }
@@ -450,12 +518,14 @@ export async function decodeMultiPartURToPSBT(
   throw new Error('UR decoder failed')
 }
 
-function processURGenericBytes(cborData: Uint8Array) {
-  const decodedString = isCBORByteStringLike(cborData)
+function decodeURBytesText(cborData: Uint8Array) {
+  return isCBORByteStringLike(cborData)
     ? Buffer.from(parseCBORByteString(cborData)).toString('utf8')
     : Buffer.from(cborData).toString('utf8')
+}
 
-  return normalizeCashuTokenString(decodedString)
+function processURGenericBytes(cborData: Uint8Array) {
+  return normalizeCashuTokenString(decodeURBytesText(cborData))
 }
 
 function processURGenericResult(result: UR) {

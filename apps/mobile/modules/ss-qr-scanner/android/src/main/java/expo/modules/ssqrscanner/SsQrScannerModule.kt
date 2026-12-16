@@ -8,7 +8,7 @@ class SsQrScannerModule : Module() {
     Name("SsQrScanner")
 
     View(SsQrScannerView::class) {
-      Events("onCodeScanned", "onCameraError")
+      Events("onCodeScanned", "onCameraError", "onMetrics")
 
       Prop("scanning") { view: SsQrScannerView, scanning: Boolean ->
         view.scanning = scanning
@@ -16,6 +16,14 @@ class SsQrScannerModule : Module() {
 
       Prop("zoom") { view: SsQrScannerView, zoom: Float ->
         view.setZoom(zoom)
+      }
+
+      Prop("torch") { view: SsQrScannerView, torch: Boolean ->
+        view.setTorch(torch)
+      }
+
+      Prop("reportMetrics") { view: SsQrScannerView, reportMetrics: Boolean ->
+        view.reportMetrics = reportMetrics
       }
 
       OnViewDestroys { view: SsQrScannerView ->
