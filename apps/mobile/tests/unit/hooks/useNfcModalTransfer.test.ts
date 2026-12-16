@@ -152,6 +152,17 @@ describe('useNfcModalTransfer', () => {
     expect(hook.current?.activeWriteTarget).toBe('tag')
   })
 
+  it('stops a running send when the modal is hidden', async () => {
+    mockEmitter.emitNFCTag.mockReturnValue(
+      Promise.withResolvers<undefined>().promise
+    )
+    const { rerender } = await renderTransfer()
+
+    await rerender({ visible: false })
+
+    expect(mockEmitter.cancelNFCScan).toHaveBeenCalledTimes(1)
+  })
+
   it('stays quiet when a send is cancelled', async () => {
     mockEmitter.emitNFCTag.mockRejectedValue(new NfcCancelledError())
     const { params } = await renderTransfer()

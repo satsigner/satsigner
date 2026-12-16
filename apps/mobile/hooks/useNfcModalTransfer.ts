@@ -144,9 +144,15 @@ export function useNfcModalTransfer({
     }
   })
 
+  const stopHiddenTransfer = useEffectEvent(() => {
+    void cancelNFCScan()
+    void cancelNFCEmitterScan()
+  })
+
   useEffect(() => {
     if (!visible) {
       autoStartedRef.current = false
+      stopHiddenTransfer()
       return
     }
     if (autoStartedRef.current || !hardwareSupported || !nfcEnabled) {
