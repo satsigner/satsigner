@@ -809,6 +809,13 @@ export type NostrChatConversation = Pick<
   unreadCount: number
 }
 
+/** Cached kind 0 name and picture of a peer, keyed by npub in the store. */
+export type NostrProfile = {
+  displayName?: string
+  fetchedAt?: number
+  picture?: string
+}
+
 export type NostrChatConversationItem = NostrChatConversation & {
   peerNpub: string
 }
