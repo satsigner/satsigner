@@ -91,6 +91,24 @@ export function createBbqrPsbtChunks(
   return everyFrameFitsInQr(singleChunk) ? singleChunk : multiPartChunks()
 }
 
+// UR fragment size for a base64 PSBT: the whole PSBT when max complexity fits
+// it in one static QR, otherwise a size that grows with complexity.
+function getUrPsbtFragmentSize(psbtBase64: string, complexity: number) {
+  const multiPartSize = Math.max(
+    UR_FRAGMENT_MIN_SIZE,
+    UR_FRAGMENT_BASE_SIZE * complexity
+  )
+  if (!isSingleStaticQr(complexity, psbtBase64.length * QR_ENCODING_OVERHEAD)) {
+    return multiPartSize
+  }
+  const singleFragment = getURFragmentsFromPSBT(
+    psbtBase64,
+    'base64',
+    psbtBase64.length
+  )
+  return everyFrameFitsInQr(singleFragment) ? psbtBase64.length : multiPartSize
+}
+
 // Creates a live UR fountain emitter for a base64 PSBT sized by complexity.
 // Calling `nextPart()` continuously emits linear fragments 1..N and then XOR
 // fountain parity fragments N+1, N+2, ... for rapid loss-tolerant scanning.
@@ -98,43 +116,20 @@ export function createUrPsbtFountainEmitter(
   psbtBase64: string,
   complexity: number
 ): URFragmentEmitter {
-  const fragmentSize = Math.max(
-    UR_FRAGMENT_MIN_SIZE,
-    UR_FRAGMENT_BASE_SIZE * complexity
-  )
-  if (!isSingleStaticQr(complexity, psbtBase64.length * QR_ENCODING_OVERHEAD)) {
-    return createURPsbtEncoder(psbtBase64, 'base64', fragmentSize)
-  }
-  const singleProbe = getURFragmentsFromPSBT(
+  return createURPsbtEncoder(
     psbtBase64,
     'base64',
-    psbtBase64.length
+    getUrPsbtFragmentSize(psbtBase64, complexity)
   )
-  if (everyFrameFitsInQr(singleProbe)) {
-    return createURPsbtEncoder(psbtBase64, 'base64', psbtBase64.length)
-  }
-  return createURPsbtEncoder(psbtBase64, 'base64', fragmentSize)
 }
 
 // Encodes a base64 PSBT as UR (crypto-psbt) fragments sized by complexity.
 export function createUrPsbtFragments(psbtBase64: string, complexity: number) {
-  const multiPartFragments = () =>
-    getURFragmentsFromPSBT(
-      psbtBase64,
-      'base64',
-      Math.max(UR_FRAGMENT_MIN_SIZE, UR_FRAGMENT_BASE_SIZE * complexity)
-    )
-  if (!isSingleStaticQr(complexity, psbtBase64.length * QR_ENCODING_OVERHEAD)) {
-    return multiPartFragments()
-  }
-  const singleFragment = getURFragmentsFromPSBT(
+  return getURFragmentsFromPSBT(
     psbtBase64,
     'base64',
-    psbtBase64.length
+    getUrPsbtFragmentSize(psbtBase64, complexity)
   )
-  return everyFrameFitsInQr(singleFragment)
-    ? singleFragment
-    : multiPartFragments()
 }
 
 // Frame interval for an animated QR: speed min → slowest, speed max → fastest.
