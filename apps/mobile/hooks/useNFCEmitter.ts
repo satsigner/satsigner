@@ -343,6 +343,7 @@ export function useNFCEmitter() {
   }
 
   function stopActiveTransfer() {
+    setIsEmitting(false)
     hceCancelRef.current?.()
     if (!tagRequestActiveRef.current) {
       return Promise.resolve()
@@ -389,7 +390,6 @@ export function useNFCEmitter() {
 
   async function cancelNFCScan() {
     sessionRef.current += 1
-    setIsEmitting(false)
     await stopActiveTransfer()
   }
 

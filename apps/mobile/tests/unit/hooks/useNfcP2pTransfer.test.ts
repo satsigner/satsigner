@@ -6,7 +6,7 @@ import type { ReactTestRenderer } from 'react-test-renderer'
 
 import { useNFCEmitter } from '@/hooks/useNFCEmitter'
 import { useNFCReader } from '@/hooks/useNFCReader'
-import { NfcCancelledError } from '@/utils/nfcError'
+import { NfcCancelledError, NfcDisabledError } from '@/utils/nfcError'
 import type { NativeHceEvent } from '@/utils/nfcHce'
 import { encodeTransferEnvelope, NfcIntegrityError } from '@/utils/nfcProtocol'
 
@@ -449,6 +449,34 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
 
     await expect(phoneSend).resolves.toBeInstanceOf(NfcCancelledError)
     expect(mockStopHceEmulation).toHaveBeenCalledTimes(1)
+    expect(refs.emitter?.isEmitting).toBe(false)
+  })
+
+  it('clears the sending state when a new send fails to start', async () => {
+    const refs = await renderHooks()
+    mockNativeRequestEndedByCancel()
+    const tagSend = refs.emitter
+      ?.emitNFCTag('bc1qtest', { mode: 'tag' })
+      .catch((error: unknown) => error)
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(refs.emitter?.isEmitting).toBe(true)
+
+    mockAdapterStatus.isEnabled = false
+    try {
+      const nextSend = refs.emitter
+        ?.emitNFCTag('bc1qtest', { mode: 'tag' })
+        .catch((error: unknown) => error)
+      await act(async () => {
+        await Promise.all([tagSend, nextSend])
+      })
+      await expect(nextSend).resolves.toBeInstanceOf(NfcDisabledError)
+    } finally {
+      mockAdapterStatus.isEnabled = true
+    }
+
+    await expect(tagSend).resolves.toBeInstanceOf(NfcCancelledError)
     expect(refs.emitter?.isEmitting).toBe(false)
   })
 
