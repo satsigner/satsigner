@@ -214,14 +214,18 @@ function formatTransactionLabels(transactions: Transaction[]): Label[] {
 }
 
 function formatUtxoLabels(utxos: Utxo[]): Label[] {
-  return utxos
-    .filter((utxo) => utxo.label)
-    .map((utxo) => ({
-      label: utxo.label!,
-      ref: getUtxoOutpoint(utxo),
-      spendable: true,
-      type: 'output' // TODO: allow the user to mark utxo as not spendable
-    }))
+  return utxos.flatMap((utxo) =>
+    utxo.label
+      ? [
+          {
+            label: utxo.label,
+            ref: getUtxoOutpoint(utxo),
+            spendable: true,
+            type: 'output' // TODO: allow the user to mark utxo as not spendable
+          }
+        ]
+      : []
+  )
 }
 
 export function formatAccountLabels(account: Account): Label[] {

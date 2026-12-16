@@ -57,17 +57,11 @@ export function getReplyParentEventIdHex(tags: string[][]): string | null {
     return null
   }
   const eTags = listValidETags(tags)
-  if (eTags.length === 0) {
-    return null
-  }
   const replyMarked = eTags.find((t) => eMarkerNorm(t) === 'reply')
   if (replyMarked) {
     return replyMarked[1]
   }
-  if (eTags.length >= 2) {
-    return eTags.at(-1)![1]
-  }
-  return eTags[0][1]
+  return eTags.at(-1)?.[1] ?? null
 }
 
 export function getRelayHintForEventId(
