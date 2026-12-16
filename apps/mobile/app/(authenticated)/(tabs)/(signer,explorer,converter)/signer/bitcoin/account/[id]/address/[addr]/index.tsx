@@ -12,6 +12,7 @@ import SSAddressExposureCard from '@/components/SSAddressExposureCard'
 import SSBubbleChart from '@/components/SSBubbleChart'
 import SSButton from '@/components/SSButton'
 import SSDetailsList from '@/components/SSDetailsList'
+import SSExposureSweepConfirmModal from '@/components/SSExposureSweepConfirmModal'
 import SSLabelDetails from '@/components/SSLabelDetails'
 import SSModal from '@/components/SSModal'
 import SSPinAuth from '@/components/SSPinAuth'
@@ -19,6 +20,7 @@ import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
 import SSTransactionCard from '@/components/SSTransactionCard'
 import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
+import { useAddressExposureSweep } from '@/hooks/useAddressExposureSweep'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
@@ -39,7 +41,7 @@ import {
   getAddressDerivationPath,
   privateKeyHexToWif
 } from '@/utils/bitcoin'
-import { getSweepableUtxos, startExposureSweep } from '@/utils/exposureSweep'
+import { getSweepableUtxos } from '@/utils/exposureSweep'
 import { formatNumber } from '@/utils/format'
 import { getAddressKeyPair } from '@/utils/key'
 import { getUtxoOutpoint } from '@/utils/utxo'
@@ -90,6 +92,8 @@ function AddressDetails() {
   const flagTaprootExposure = useSettingsStore(
     (state) => state.flagTaprootExposure
   )
+  const { cancelSweep, confirmSweep, pendingSweep, requestSweep } =
+    useAddressExposureSweep(accountId)
 
   // TODO: move graph logic elsewhere
   const { width, height } = useWindowDimensions()
@@ -185,14 +189,7 @@ function AddressDetails() {
       : t('address.exposure.moveToFreshAddress')
 
   function handleSweepAddress() {
-    if (!account) {
-      return
-    }
-    startExposureSweep({
-      account,
-      label: t('address.exposure.sweepLabel'),
-      utxos: sweepableAddressUtxos
-    })
+    requestSweep(sweepableAddressUtxos)
   }
 
   return (
@@ -201,6 +198,11 @@ function AddressDetails() {
         options={{
           headerTitle: () => <SSText>{t('address.details.title')}</SSText>
         }}
+      />
+      <SSExposureSweepConfirmModal
+        confirmation={pendingSweep}
+        onConfirm={confirmSweep}
+        onCancel={cancelSweep}
       />
       <ScrollView>
         <SSMainLayout style={{ paddingBottom: 24, paddingTop: 12 }}>

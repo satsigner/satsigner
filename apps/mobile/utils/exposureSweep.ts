@@ -32,6 +32,18 @@ export function getSweepableUtxos(
   return applyUtxoDenylist(utxos, account.excludedUtxoOutpoints ?? [])
 }
 
+export type ExposureSweepConfirmation = {
+  discardsDraft: boolean
+  labels: string[]
+}
+
+export function needsExposureSweepConfirmation({
+  discardsDraft,
+  labels
+}: ExposureSweepConfirmation): boolean {
+  return discardsDraft || labels.length > 1
+}
+
 function getSourceAddresses(utxos: Utxo[]): Set<string> {
   return new Set(
     utxos.flatMap((utxo) => (utxo.addressTo ? [utxo.addressTo] : []))

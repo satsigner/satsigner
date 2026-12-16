@@ -1,6 +1,9 @@
 import type { Address } from '@/types/models/Address'
 import type { Utxo } from '@/types/models/Utxo'
-import { buildExposureSweepDraft } from '@/utils/exposureSweep'
+import {
+  buildExposureSweepDraft,
+  needsExposureSweepConfirmation
+} from '@/utils/exposureSweep'
 import { getProjectedMinerFeeSats } from '@/utils/transactionFunding'
 
 jest.mock<typeof import('expo-router')>('expo-router', () => ({
@@ -145,5 +148,25 @@ describe('buildExposureSweepDraft', () => {
 
     expect(draft?.inputs).toHaveLength(1)
     expect(draft?.outputs).toHaveLength(0)
+  })
+})
+
+describe('needsExposureSweepConfirmation', () => {
+  it('asks before discarding a draft or linking differently labelled coins', () => {
+    expect(
+      needsExposureSweepConfirmation({ discardsDraft: false, labels: [] })
+    ).toBe(false)
+    expect(
+      needsExposureSweepConfirmation({ discardsDraft: false, labels: ['a'] })
+    ).toBe(false)
+    expect(
+      needsExposureSweepConfirmation({ discardsDraft: true, labels: [] })
+    ).toBe(true)
+    expect(
+      needsExposureSweepConfirmation({
+        discardsDraft: false,
+        labels: ['a', 'b']
+      })
+    ).toBe(true)
   })
 })

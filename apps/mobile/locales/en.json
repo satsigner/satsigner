@@ -646,6 +646,8 @@
     "exposure.detail.dangerSpend": "This address was already spent from, publishing its public key on-chain, and still holds coins. Move the remaining balance to a fresh address.",
     "exposure.detail.latent": "This address holds %{count} outputs. Its public key is not on-chain yet, but spending only part of it will reveal the key for the rest.",
     "exposure.detail.reused": "This address received multiple payments. The balance is empty, so no funds are exposed, though the payments are linked on-chain.",
+    "exposure.draftWarning": "Continuing discards the unfinished transaction of this account.",
+    "exposure.draftWarningTitle": "Unfinished transaction",
     "exposure.filter.all": "All",
     "exposure.filter.exposed": "Exposed",
     "exposure.filter.reused": "Reused",

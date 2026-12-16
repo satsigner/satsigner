@@ -1,10 +1,10 @@
-import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import SSButton from '@/components/SSButton'
-import SSModal from '@/components/SSModal'
+import SSExposureSweepConfirmModal from '@/components/SSExposureSweepConfirmModal'
 import SSText from '@/components/SSText'
 import { PRIVACY_MASK } from '@/constants/privacy'
+import { useAddressExposureSweep } from '@/hooks/useAddressExposureSweep'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
@@ -19,7 +19,7 @@ import {
   getExposedUtxos,
   hasAddressExposureIssues
 } from '@/utils/addressExposure'
-import { getSweepableUtxos, startExposureSweep } from '@/utils/exposureSweep'
+import { getSweepableUtxos } from '@/utils/exposureSweep'
 import { formatNumber } from '@/utils/format'
 
 type SSAddressExposureBannerProps = {
@@ -49,7 +49,8 @@ function SSAddressExposureBanner({
   onFilterChange,
   privacyMode
 }: SSAddressExposureBannerProps) {
-  const [confirmSweepVisible, setConfirmSweepVisible] = useState(false)
+  const { cancelSweep, confirmSweep, pendingSweep, requestSweep } =
+    useAddressExposureSweep(account.id)
 
   if (!hasAddressExposureIssues(summary)) {
     return null
@@ -62,27 +63,9 @@ function SSAddressExposureBanner({
     getExposedUtxos(account, summary, false)
   )
   const canSweep = account.policyType !== 'watchonly' && dangerUtxos.length > 0
-  const distinctLabels = getDistinctSweepLabels(dangerUtxos)
 
   function handleSweepPress() {
-    if (distinctLabels.length > 1) {
-      setConfirmSweepVisible(true)
-      return
-    }
-    startExposureSweep({
-      account,
-      label: t('address.exposure.sweepLabel'),
-      utxos: dangerUtxos
-    })
-  }
-
-  function handleConfirmConsolidateSweep() {
-    setConfirmSweepVisible(false)
-    startExposureSweep({
-      account,
-      label: t('address.exposure.sweepLabel'),
-      utxos: dangerUtxos
-    })
+    requestSweep(dangerUtxos, getDistinctSweepLabels(dangerUtxos))
   }
 
   return (
@@ -152,34 +135,11 @@ function SSAddressExposureBanner({
           />
         ))}
       </SSHStack>
-      <SSModal
-        visible={confirmSweepVisible}
-        onClose={() => setConfirmSweepVisible(false)}
-      >
-        <SSVStack gap="md">
-          <SSText size="lg" weight="bold" uppercase>
-            {t('address.exposure.privacyWarningTitle')}
-          </SSText>
-          <SSText size="sm" color="muted">
-            {t('address.exposure.privacyWarningBody', {
-              count: distinctLabels.length,
-              labels: distinctLabels.join(', ')
-            })}
-          </SSText>
-          <SSVStack gap="xs">
-            <SSButton
-              label={t('address.exposure.privacyWarningConfirm')}
-              variant="secondary"
-              onPress={handleConfirmConsolidateSweep}
-            />
-            <SSButton
-              label={t('common.cancel')}
-              variant="ghost"
-              onPress={() => setConfirmSweepVisible(false)}
-            />
-          </SSVStack>
-        </SSVStack>
-      </SSModal>
+      <SSExposureSweepConfirmModal
+        confirmation={pendingSweep}
+        onConfirm={confirmSweep}
+        onCancel={cancelSweep}
+      />
     </SSVStack>
   )
 }
