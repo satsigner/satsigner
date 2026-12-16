@@ -27,11 +27,6 @@ const EMPTY_CHUNKS: PsbtQrChunks = {
   [QRDisplayMode.UR]: []
 }
 
-type UrFountainFrame = {
-  emitterKey: string
-  value: string
-}
-
 function encodePsbtInEveryQrFormat(
   psbtBase64: string | undefined,
   complexity: number
@@ -56,9 +51,9 @@ export function usePsbtQrExport(
 ) {
   const [displayMode, setDisplayModeState] = useState(initialDisplayMode)
   const [frameIndex, setFrameIndex] = useState(0)
-  const [urFountainFrame, setUrFountainFrame] = useState<
-    UrFountainFrame | undefined
-  >(undefined)
+  const [urFountainFrame, setUrFountainFrame] = useState<string | undefined>(
+    undefined
+  )
   const [qrComplexity, setQrComplexityState] = useState(QR_COMPLEXITY_DEFAULT)
   const [animationSpeed, setAnimationSpeed] = useState(ANIMATION_SPEED_DEFAULT)
   const [hasExportBeenVisible, setHasExportBeenVisible] =
@@ -73,6 +68,16 @@ export function usePsbtQrExport(
   const urEmitterKeyRef = useRef<string | null>(null)
 
   const psbtToEncodeOnceVisible = hasExportBeenVisible ? psbtBase64 : undefined
+  const [framedPsbt, setFramedPsbt] = useState(psbtToEncodeOnceVisible)
+
+  // A new PSBT restarts at its first part. A fountain frame of the replaced
+  // PSBT would lock the receiver's UR decoder onto that PSBT's checksum.
+  if (framedPsbt !== psbtToEncodeOnceVisible) {
+    setFramedPsbt(psbtToEncodeOnceVisible)
+    setFrameIndex(0)
+    setUrFountainFrame(undefined)
+  }
+
   const { chunks, errorKey } = useMemo(
     () => encodePsbtInEveryQrFormat(psbtToEncodeOnceVisible, qrComplexity),
     [psbtToEncodeOnceVisible, qrComplexity]
@@ -105,10 +110,7 @@ export function usePsbtQrExport(
         }
       }
       if (urEmitterRef.current) {
-        setUrFountainFrame({
-          emitterKey: urEmitterKey,
-          value: urEmitterRef.current.nextPart()
-        })
+        setUrFountainFrame(urEmitterRef.current.nextPart())
       }
     }
   }
@@ -135,11 +137,9 @@ export function usePsbtQrExport(
     urEmitterKeyRef.current = null
   }
 
-  // A fountain frame of a replaced PSBT would lock the receiver's UR decoder
-  // onto that PSBT's checksum.
   const activeChunk =
-    isUrFountainActive && urFountainFrame?.emitterKey === urEmitterKey
-      ? urFountainFrame.value
+    isUrFountainActive && urFountainFrame
+      ? urFountainFrame
       : modeChunks[currentChunk]
   const qrValue = getQrValue(activeChunk)
   const displayModeDescription = getQrDisplayModeDescription({

@@ -172,7 +172,7 @@ describe('usePsbtQrExport', () => {
     )
   })
 
-  it('drops the fountain frame of a replaced PSBT', async () => {
+  it('restarts at the first part of a replaced PSBT', async () => {
     mockCreateChunks.mockImplementation(actualCreatePsbtQrChunks)
     const firstPsbt = multiPartPsbtBase64(1)
     const secondPsbt = multiPartPsbtBase64(2)
@@ -190,13 +190,16 @@ describe('usePsbtQrExport', () => {
     ]
 
     advanceLatestFrame()
-    expect(hook.current?.qrValue).toBe(firstParts[1])
+    advanceLatestFrame()
+    expect(hook.current?.qrValue).toBe(firstParts[2])
 
     await setPsbt(secondPsbt)
-    expect(hook.current?.qrValue).toBe(secondParts[1])
+    expect(hook.current?.qrValue).toBe(secondParts[0])
 
-    advanceLatestFrame()
-    expect(secondParts).toContain(hook.current?.qrValue)
+    for (const secondPart of secondParts.slice(1)) {
+      advanceLatestFrame()
+      expect(hook.current?.qrValue).toBe(secondPart)
+    }
   })
 
   it('keeps showing the frames while the modal closes', async () => {
