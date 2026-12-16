@@ -244,12 +244,17 @@ export function createQrEncoderSession(
 
   // RAW `p{i}of{N} <chunk>`
   const maxRawChunk = Math.min(safeFragmentSize, QR_MAX_DATA_SIZE - 16)
-  const totalParts = Math.max(1, Math.ceil(payload.length / maxRawChunk))
+  // Split by code point: a chunk boundary inside a surrogate pair would turn
+  // both halves into U+FFFD once each chunk is encoded as UTF-8.
+  const codePoints = [...payload]
+  const totalParts = Math.max(1, Math.ceil(codePoints.length / maxRawChunk))
   const chunks =
     totalParts === 1
       ? [payload]
       : Array.from({ length: totalParts }, (_, i) => {
-          const slice = payload.slice(i * maxRawChunk, (i + 1) * maxRawChunk)
+          const slice = codePoints
+            .slice(i * maxRawChunk, (i + 1) * maxRawChunk)
+            .join('')
           return `p${i + 1}of${totalParts} ${slice}`
         })
   let index = 0

@@ -156,6 +156,19 @@ describe('qrTransfer encoder & stream receiver', () => {
     ).toBe('complete')
   })
 
+  it('keeps emoji whole across RAW chunk boundaries', () => {
+    const payload = `a${'🔑'.repeat(200)}`
+    const encoder = createQrEncoderSession(payload, 'raw', 60)
+    const receiver = createQrStreamReceiver()
+
+    for (const _ of Array.from({ length: encoder.totalLinearParts })) {
+      receiver.feed(encoder.nextFrame(), 1000)
+    }
+
+    expect(encoder.totalLinearParts).toBeGreaterThan(1)
+    expect(receiver.result()?.payload).toBe(payload)
+  })
+
   it('ignores RAW parts outside their part count', () => {
     const receiver = createQrStreamReceiver()
 
