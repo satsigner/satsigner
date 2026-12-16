@@ -70,6 +70,9 @@ describe('qrTransfer encoder & stream receiver', () => {
     expect(result?.sha256Hex).toBe(preset.sha256Hex)
     expect(result?.fountainPartsReceived).toBeGreaterThan(0)
     expect(result?.uniqueParts).toBeLessThan(encoder.totalLinearParts)
+    expect(receiver.snapshot(timeMs).receivedParts).toBe(
+      (result?.uniqueParts ?? 0) + (result?.fountainPartsReceived ?? 0)
+    )
   })
 
   it('compresses BIP-329 labels significantly with ur-deflate', () => {

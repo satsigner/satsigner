@@ -369,9 +369,9 @@ export function createQrStreamReceiver(): QrStreamReceiver {
 
     if (status === 'complete') {
       progress = 1
-      receivedParts = completedResult?.uniqueParts ?? totalParts
       uniqueParts = completedResult?.uniqueParts ?? totalParts
       fountainPartsReceived = completedResult?.fountainPartsReceived ?? 0
+      receivedParts = uniqueParts + fountainPartsReceived
       scannedIndices = [...indexedParts.keys()].toSorted((a, b) => a - b)
     } else if (urDecoder) {
       progress = urDecoder.progress()
