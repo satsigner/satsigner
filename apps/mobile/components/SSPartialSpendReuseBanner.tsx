@@ -52,6 +52,11 @@ function SSPartialSpendReuseBanner({
               count: totalUnselected
             })}
       </SSText>
+      {onSelectAllOnAddresses ? null : (
+        <SSText size="xs" color="muted">
+          {t('transaction.build.select.partialReuseExcluded')}
+        </SSText>
+      )}
     </SSVStack>
   )
 }

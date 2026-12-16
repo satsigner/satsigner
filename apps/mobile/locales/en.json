@@ -4438,6 +4438,7 @@
     "build.remove.output.title": "Remove output",
     "build.save.output.title": "Save output",
     "build.select.customAmount": "Custom amount",
+    "build.select.partialReuseExcluded": "The remaining coins are excluded from spending, so they can't be added.",
     "build.select.partialReuseMultiple": "%{count} other UTXOs share %{addresses} selected addresses. Spending only part reveals their public keys for the rest.",
     "build.select.partialReuseSingle": "%{count} other UTXO(s) share this address. Spending only part reveals its public key for the rest.",
     "build.select.partialReuseTitle": "Partial spend on reused address",
