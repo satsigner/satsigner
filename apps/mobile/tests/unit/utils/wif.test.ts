@@ -11,6 +11,7 @@ import {
   isScriptVersionAllowedForWif,
   privateKeyFromScan,
   publicDescriptorFromPrivateKey,
+  requireWifImportSecret,
   unlockBip38Wif,
   walletDescriptorsFromPrivateKey,
   wifImportSecret,
@@ -192,6 +193,35 @@ describe('wif script limits', () => {
     expect(wifScriptLimits(true)).toStrictEqual([
       { reason: 'unsupported', script: 'P2SH-P2WPKH' }
     ])
+  })
+})
+
+describe('requireWifImportSecret', () => {
+  it('returns the secret of a key that fits the script', () => {
+    expect(
+      requireWifImportSecret(decodeWif(COMPRESSED_WIF, 'bitcoin'), 'P2WPKH')
+    ).toMatchObject({ privateKey: PRIVATE_KEY_HEX, privateKeyCompressed: true })
+  })
+
+  it.each([
+    [
+      'a key of another network',
+      COMPRESSED_WIF,
+      'signet',
+      'account.import.wif.networkMismatch'
+    ],
+    ['an invalid key', 'nope', 'bitcoin', 'account.import.wif.invalid'],
+    [
+      'an uncompressed key on a segwit script',
+      UNCOMPRESSED_WIF,
+      'bitcoin',
+      'account.import.wif.invalid'
+    ]
+  ] as const)('refuses %s', (_description, wif, network, messageKey) => {
+    const requireSecret = () =>
+      requireWifImportSecret(decodeWif(wif, network), 'P2WPKH')
+    expect(requireSecret).toThrow(InvalidInputError)
+    expect(requireSecret).toThrow(t(messageKey))
   })
 })
 

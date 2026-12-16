@@ -302,6 +302,17 @@ export function wifImportSecret(
   }
 }
 
+export function requireWifImportSecret(
+  decoded: WifDecodeResult,
+  scriptVersion: ScriptVersionType
+) {
+  const secret = wifImportSecret(requireDecodedWif(decoded), scriptVersion)
+  if (!secret) {
+    throw new InvalidInputError(t('account.import.wif.invalid'))
+  }
+  return secret
+}
+
 export function encodeWif(
   privateKeyHex: string,
   network: Network,

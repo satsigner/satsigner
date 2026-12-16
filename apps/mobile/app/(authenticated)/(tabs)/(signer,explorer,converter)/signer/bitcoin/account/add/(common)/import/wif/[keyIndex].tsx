@@ -28,11 +28,12 @@ import type { ImportWifSearchParams } from '@/types/navigation/searchParams'
 import { getNextDisplayIndex } from '@/utils/account'
 import { isBip38 } from '@/utils/bip38'
 import type { DetectedContent } from '@/utils/contentDetector'
+import { InvalidInputError } from '@/utils/errors'
 import {
   decodeWif,
   privateKeyFromScan,
+  requireWifImportSecret,
   scriptVersionForWifImport,
-  wifImportSecret,
   wifInputError,
   wifScriptLimits
 } from '@/utils/wif'
@@ -100,11 +101,11 @@ export default function ImportWif() {
 
   const needsAccountName = !name
   const {
-    accountName,
     localAccountName,
     isValidName,
     isPseudoDuplicatedName,
-    handleSetAccountName
+    handleSetAccountName,
+    requireValidAccountName
   } = useAccountNameValidation({ name, network })
 
   const isEncrypted = isBip38(wif)
@@ -149,18 +150,23 @@ export default function ImportWif() {
     setScriptVersionModalVisible(false)
   }
 
-  function discardFailedImport() {
+  // Wallet errors can quote the descriptor, which holds the private key, so
+  // only input errors show their own message.
+  function discardFailedImport(error: unknown) {
     clearKeyState()
     resetKey(Number(keyIndex))
-    toast.error(t('account.import.error.generic'))
+    toast.error(
+      error instanceof InvalidInputError
+        ? error.message
+        : t('account.import.error.generic')
+    )
   }
 
   function openCreatedAccount(
     data: Awaited<ReturnType<typeof accountBuilderFinish>>
   ) {
     if (!data || !data.wallet) {
-      discardFailedImport()
-      return
+      throw new Error(t('account.import.error.generic'))
     }
     clearSweepDraft()
     router.navigate(
@@ -169,36 +175,30 @@ export default function ImportWif() {
     setTimeout(clearAccount, 1500)
   }
 
+  function startSingleKeyAccount() {
+    setAccountName(requireValidAccountName())
+    setPolicyType('singlesig')
+    setKeyCount(1)
+    setKeysRequired(1)
+    setDisplayIndex(getNextDisplayIndex(accounts))
+    setNetwork(network)
+  }
+
   async function handleImport() {
-    if (!canImport || !decoded.ok) {
-      return
-    }
-    const secret = wifImportSecret(decoded, importScript)
-    if (!secret) {
-      toast.error(t('account.import.wif.invalid'))
-      return
-    }
-
-    if (needsAccountName) {
-      setAccountName(accountName)
-      setPolicyType('singlesig')
-      setKeyCount(1)
-      setKeysRequired(1)
-      setDisplayIndex(getNextDisplayIndex(accounts))
-      setNetwork(network)
-    }
-    setCreationType('importWif')
-    setScriptVersion(importScript)
-    setExternalDescriptor(secret.externalDescriptor)
-    setPrivateKey(secret.privateKey, secret.privateKeyCompressed)
-    setKey(Number(keyIndex))
-
     try {
-      const account = getAccountData()
-      const data = await accountBuilderFinish(account)
+      const secret = requireWifImportSecret(decoded, importScript)
+      if (needsAccountName) {
+        startSingleKeyAccount()
+      }
+      setCreationType('importWif')
+      setScriptVersion(importScript)
+      setExternalDescriptor(secret.externalDescriptor)
+      setPrivateKey(secret.privateKey, secret.privateKeyCompressed)
+      setKey(Number(keyIndex))
+      const data = await accountBuilderFinish(getAccountData())
       openCreatedAccount(data)
-    } catch {
-      discardFailedImport()
+    } catch (error) {
+      discardFailedImport(error)
     }
   }
 
