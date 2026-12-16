@@ -31,13 +31,13 @@ function createTechnologyRequest(): TechnologyRequest {
 
 const session: {
   request: TechnologyRequest | null
-  teardown: Promise<unknown>
+  teardown: Promise<void>
 } = { request: null, teardown: Promise.resolve() }
 
 // nfc-manager on Android drops its tag listener about a second after a cancel
 // returns, so a request made inside that second never hears a tag. Every new
-// request waits for the last cancel to finish, and a cancel issued while it
-// waits ends it, as it would have ended a registered request.
+// request waits for every earlier cancel to finish, and a cancel issued while
+// it waits ends it, as it would have ended a registered request.
 export async function requestNfcTechnology(
   tech: NfcTech | NfcTech[],
   options?: RegisterTagEventOpts
@@ -84,8 +84,15 @@ async function cancelAndSweep(request: TechnologyRequest | null) {
   }
 }
 
+async function settleTeardowns(
+  previous: Promise<void>,
+  next: Promise<void>
+): Promise<void> {
+  await Promise.allSettled([previous, next])
+}
+
 export function cancelNfcTechnologyRequest(): Promise<void> {
   const teardown = cancelAndSweep(session.request)
-  session.teardown = Promise.allSettled([teardown])
+  session.teardown = settleTeardowns(session.teardown, teardown)
   return teardown
 }

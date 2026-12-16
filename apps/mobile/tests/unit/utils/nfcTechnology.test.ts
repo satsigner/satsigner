@@ -93,6 +93,33 @@ describe('nfcTechnology', () => {
     expect(mockCancelTechnologyRequest).toHaveBeenCalledTimes(2)
   })
 
+  it('waits for every cancel to finish before requesting again', async () => {
+    const registeringRequest = Promise.withResolvers<NfcTech | null>()
+    mockRequestTechnology.mockReturnValueOnce(registeringRequest.promise)
+    const request = requestNfcTechnology(NfcTech.Ndef).catch(
+      (error: unknown) => error
+    )
+    await flushPromises()
+
+    const firstCancel = cancelNfcTechnologyRequest()
+    const secondCancel = cancelNfcTechnologyRequest()
+    await flushPromises()
+    const listenerTeardown = Promise.withResolvers<undefined>()
+    mockCancelTechnologyRequest.mockImplementationOnce(() => {
+      registeringRequest.reject(new Error('cancelled'))
+      return listenerTeardown.promise
+    })
+    await secondCancel
+
+    const nextRequest = requestNfcTechnology(NfcTech.Ndef)
+    await flushPromises()
+    expect(mockRequestTechnology).toHaveBeenCalledTimes(1)
+
+    listenerTeardown.resolve(undefined)
+    await expect(nextRequest).resolves.toBe(NfcTech.Ndef)
+    await Promise.all([firstCancel, request])
+  })
+
   it('stops cancelling a request that never registers', async () => {
     const native = mockRequestRegisteringLate()
 
