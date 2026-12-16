@@ -6,8 +6,7 @@ import {
 import {
   computePayloadSha256,
   createQrEncoderSession,
-  createQrStreamReceiver,
-  formatQrByteSize
+  createQrStreamReceiver
 } from '@/utils/qrTransfer'
 import type { QrTransferProtocol } from '@/utils/qrTransfer'
 
@@ -126,12 +125,6 @@ describe('qrTransfer encoder & stream receiver', () => {
     expect(receiver.result()?.sha256Hex).toBe(
       computePayloadSha256(preset.payload)
     )
-  })
-
-  it('formats byte sizes cleanly', () => {
-    expect(formatQrByteSize(512)).toBe('512 B')
-    expect(formatQrByteSize(2048)).toBe('2.0 KB')
-    expect(formatQrByteSize(1_572_864)).toBe('1.50 MB')
   })
 
   it('all presets are deterministic with unique SHA-256 hashes', () => {

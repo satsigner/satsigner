@@ -21,6 +21,7 @@ import SSQrScanner from '@/components/SSQrScanner'
 import type { QrScannerMetrics } from '@/components/SSQrScanner'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
+import { BYTES_PER_KIB } from '@/constants/format'
 import {
   ANIMATED_QR_DEFAULT_ECL,
   QR_BENCHMARK_FPS_DEFAULT,
@@ -36,6 +37,7 @@ import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
+import { formatBytes } from '@/utils/format'
 import {
   buildQrTestPreset,
   matchQrPresetBySha256,
@@ -45,8 +47,7 @@ import type { QrTestPresetId } from '@/utils/qrTestPayloads'
 import {
   computePayloadSha256,
   createQrEncoderSession,
-  createQrStreamReceiver,
-  formatQrByteSize
+  createQrStreamReceiver
 } from '@/utils/qrTransfer'
 import type {
   QrEncoderSession,
@@ -89,7 +90,7 @@ function formatThroughput(bytesPerSec: number): string {
   if (bytesPerSec <= 0) {
     return '0 B/s'
   }
-  return `${formatQrByteSize(bytesPerSec)}/s`
+  return `${formatBytes(bytesPerSec, BYTES_PER_KIB)}/s`
 }
 
 export default function DeveloperQr() {
@@ -193,7 +194,7 @@ export default function DeveloperQr() {
       setIsPaused(false)
       setIsEmitting(true)
       appendLog(
-        `SEND start: preset=${presetLabel} proto=${protocol} raw=${formatQrByteSize(session.rawByteLength)} parts=${session.totalLinearParts} chars/frame~${session.estimatedFrameChars} fps=${fps} ecl=${ecl}`
+        `SEND start: preset=${presetLabel} proto=${protocol} raw=${formatBytes(session.rawByteLength, BYTES_PER_KIB)} parts=${session.totalLinearParts} chars/frame~${session.estimatedFrameChars} fps=${fps} ecl=${ecl}`
       )
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
@@ -266,7 +267,7 @@ export default function DeveloperQr() {
         setLastResult(result)
         setMatchedPresetId(matched)
         appendLog(
-          `RECEIVE COMPLETE: proto=${result.protocol} raw=${formatQrByteSize(result.rawByteLength)} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s rate=${formatThroughput(result.bytesPerSecond)} fps=${result.framesPerSecond.toFixed(1)} parts=${result.uniqueParts}/${result.totalParts} parity=${result.fountainPartsReceived} preset=${matched ?? 'custom'} sha256=${result.sha256Hex.slice(0, 12)}`
+          `RECEIVE COMPLETE: proto=${result.protocol} raw=${formatBytes(result.rawByteLength, BYTES_PER_KIB)} elapsed=${(result.elapsedMs / 1000).toFixed(2)}s rate=${formatThroughput(result.bytesPerSecond)} fps=${result.framesPerSecond.toFixed(1)} parts=${result.uniqueParts}/${result.totalParts} parity=${result.fountainPartsReceived} preset=${matched ?? 'custom'} sha256=${result.sha256Hex.slice(0, 12)}`
         )
         toast.success(t('settings.developer.qr.receiveSuccess'))
       }
@@ -376,7 +377,7 @@ export default function DeveloperQr() {
                           {`Frame #${framesEmitted} · ${encoderMeta.totalLinearParts} linear parts · ${fps} FPS · ECL ${ecl}`}
                         </SSText>
                         <SSText size="xs" type="mono" color="muted" center>
-                          {`Raw ${formatQrByteSize(encoderMeta.rawByteLength)}${encoderMeta.compressedByteLength ? ` → Zlib ${formatQrByteSize(encoderMeta.compressedByteLength)}` : ''} · ~${encoderMeta.estimatedFrameChars} chars/QR`}
+                          {`Raw ${formatBytes(encoderMeta.rawByteLength, BYTES_PER_KIB)}${encoderMeta.compressedByteLength ? ` → Zlib ${formatBytes(encoderMeta.compressedByteLength, BYTES_PER_KIB)}` : ''} · ~${encoderMeta.estimatedFrameChars} chars/QR`}
                         </SSText>
                         <SSText size="xs" type="mono" color="muted" center>
                           {`SHA-256: ${encoderMeta.sha256Hex.slice(0, 16)}…`}
@@ -619,7 +620,7 @@ export default function DeveloperQr() {
                   {t('settings.developer.qr.lastResultTitle')}
                 </SSText>
                 <SSText size="xs" type="mono">
-                  {`Protocol: ${lastResult.protocol.toUpperCase()} | Size: ${formatQrByteSize(lastResult.rawByteLength)}${lastResult.compressedByteLength ? ` (zlib ${formatQrByteSize(lastResult.compressedByteLength)})` : ''}`}
+                  {`Protocol: ${lastResult.protocol.toUpperCase()} | Size: ${formatBytes(lastResult.rawByteLength, BYTES_PER_KIB)}${lastResult.compressedByteLength ? ` (zlib ${formatBytes(lastResult.compressedByteLength, BYTES_PER_KIB)})` : ''}`}
                 </SSText>
                 <SSText size="xs" type="mono">
                   {`Duration: ${(lastResult.elapsedMs / 1000).toFixed(2)}s | Throughput: ${formatThroughput(lastResult.bytesPerSecond)} | Scan FPS: ${lastResult.framesPerSecond.toFixed(1)}`}
