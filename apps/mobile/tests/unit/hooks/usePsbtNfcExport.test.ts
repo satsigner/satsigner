@@ -121,6 +121,23 @@ describe('usePsbtNfcExport', () => {
     expect(hook.current?.nfcExportModalVisible).toBe(false)
   })
 
+  it('cancels a send that is still starting when the modal closes', async () => {
+    mockEmitter.emitNFCTag.mockReturnValueOnce(
+      Promise.withResolvers<undefined>().promise
+    )
+    const { hook } = await renderNfcExport('70736274ff01')
+    await act(async () => {
+      void hook.current?.startOrCancelNfcExport()
+    })
+    expect(hook.current?.nfcExportModalVisible).toBe(true)
+
+    act(() => {
+      hook.current?.closeNfcExportModal()
+    })
+
+    expect(mockEmitter.cancelNFCScan).toHaveBeenCalledTimes(1)
+  })
+
   it('cancels instead of emitting again while already emitting', async () => {
     mockEmitter.isEmitting = true
     const { hook } = await renderNfcExport('70736274ff01')
