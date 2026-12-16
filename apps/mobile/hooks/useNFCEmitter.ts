@@ -131,7 +131,9 @@ export function useNFCEmitter() {
       appSub.remove()
       sessionRef.current += 1
       hceCancelRef.current?.()
-      void cancelNfcTechnologyRequest()
+      if (tagRequestActiveRef.current) {
+        void cancelNfcTechnologyRequest()
+      }
     }
   }, [checkNFCAvailability])
 

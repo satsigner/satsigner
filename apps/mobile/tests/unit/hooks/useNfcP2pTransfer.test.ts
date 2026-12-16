@@ -345,6 +345,35 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     expect(mockStopHceEmulation).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps another tag send running when an idle hook unmounts', async () => {
+    const sender = await renderHooks()
+    await renderHooks()
+    const idleRenderer = mountedRenderers.pop()
+    mockNativeRequestEndedByCancel()
+
+    const tagSend = sender.emitter
+      ?.emitNFCTag('70736274ff01', { kind: 'psbt' })
+      .catch((error: unknown) => error)
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(mockRequestTechnology).toHaveBeenCalledTimes(1)
+
+    act(() => {
+      idleRenderer?.unmount()
+    })
+
+    expect(mockCancelTechnologyRequest).not.toHaveBeenCalled()
+    expect(sender.emitter?.isEmitting).toBe(true)
+
+    act(() => {
+      for (const renderer of mountedRenderers.splice(0)) {
+        renderer.unmount()
+      }
+    })
+    await expect(tagSend).resolves.toBeInstanceOf(NfcCancelledError)
+  })
+
   it('writes to a physical tag unless phone emulation is asked for', async () => {
     const refs = await renderHooks()
     mockRequestTechnology.mockResolvedValueOnce('Ndef')

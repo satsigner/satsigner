@@ -270,7 +270,9 @@ export function useNFCReader() {
       clearTimeout(retryTimer)
       appSub.remove()
       sessionRef.current += 1
-      void cancelNfcTechnologyRequest()
+      if (readRequestActiveRef.current) {
+        void cancelNfcTechnologyRequest()
+      }
     }
   }, [checkNFCAvailability])
 
