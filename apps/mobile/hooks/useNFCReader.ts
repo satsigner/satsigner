@@ -288,6 +288,15 @@ export function useNFCReader() {
     setIsReading(false)
   }
 
+  function showSessionProgress(
+    progress: NfcTransferProgress,
+    sessionId: number
+  ) {
+    if (isCurrentSession(sessionId)) {
+      setProgress(progress)
+    }
+  }
+
   // Closing the scan breaks the link, so a failure after a cancel is the
   // cancel, not a read error to show the user.
   function toReadSessionError(error: unknown, sessionId: number) {
@@ -320,7 +329,9 @@ export function useNFCReader() {
     sessionId: number
   ) {
     try {
-      return await readSatsignerIsoDep(options, setProgress)
+      return await readSatsignerIsoDep(options, (progress) => {
+        showSessionProgress(progress, sessionId)
+      })
     } catch (isoDepError) {
       await Promise.allSettled([cancelNfcTechnologyRequest()])
       endReading(sessionId)
