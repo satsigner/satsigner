@@ -202,6 +202,29 @@ describe('usePsbtQrExport', () => {
     }
   })
 
+  it('restarts a PSBT that comes back before the next frame', async () => {
+    mockCreateChunks.mockImplementation(actualCreatePsbtQrChunks)
+    const firstPsbt = multiPartPsbtBase64(1)
+    const { hook, setPsbt } = await renderQrExport(
+      QRDisplayMode.UR,
+      true,
+      firstPsbt
+    )
+    const firstParts = actualCreatePsbtQrChunks(
+      firstPsbt,
+      hook.current?.qrComplexity ?? 0
+    )[QRDisplayMode.UR]
+
+    advanceLatestFrame()
+    advanceLatestFrame()
+    await setPsbt(multiPartPsbtBase64(2))
+    await setPsbt(firstPsbt)
+    expect(hook.current?.qrValue).toBe(firstParts[0])
+
+    advanceLatestFrame()
+    expect(hook.current?.qrValue).toBe(firstParts[1])
+  })
+
   it('keeps showing the frames while the modal closes', async () => {
     mockCreateChunks.mockReturnValue(SINGLE_FRAME_CHUNKS)
     const { hook, setActive } = await renderQrExport(QRDisplayMode.RAW)

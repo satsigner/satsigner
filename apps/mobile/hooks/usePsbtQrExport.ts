@@ -65,7 +65,6 @@ export function usePsbtQrExport(
 
   const qrRef = useRef<ViewInstance>(null)
   const urEmitterRef = useRef<URFragmentEmitter | null>(null)
-  const urEmitterKeyRef = useRef<string | null>(null)
 
   const psbtToEncodeOnceVisible = hasExportBeenVisible ? psbtBase64 : undefined
   const [framedPsbt, setFramedPsbt] = useState(psbtToEncodeOnceVisible)
@@ -87,31 +86,29 @@ export function usePsbtQrExport(
   const currentChunk =
     modeChunks.length > 0 ? frameIndex % modeChunks.length : 0
   const isUrFountainActive = displayMode === QRDisplayMode.UR && isMultiPartQR
-  const urEmitterKey = `${psbtToEncodeOnceVisible}:${qrComplexity}`
+
+  // Frame 0 shows the first linear part, and every reset (PSBT, mode or
+  // density) goes back to it, so a fresh emitter starts there and skips that
+  // part. Later calls give parts 2..N, then fountain parity parts.
+  function nextUrFountainFrame(psbt: string) {
+    if (frameIndex === 0 || !urEmitterRef.current) {
+      const emitter = createUrPsbtFountainEmitter(psbt, qrComplexity)
+      emitter.nextPart()
+      urEmitterRef.current = emitter
+    }
+    return urEmitterRef.current.nextPart()
+  }
 
   function advanceFrame() {
-    const nextIndex = frameIndex + 1
-    setFrameIndex(nextIndex)
-
-    if (isUrFountainActive && psbtToEncodeOnceVisible) {
-      if (urEmitterKeyRef.current !== urEmitterKey || !urEmitterRef.current) {
-        try {
-          const emitter = createUrPsbtFountainEmitter(
-            psbtToEncodeOnceVisible,
-            qrComplexity
-          )
-          // Advance past the initial frame 0 already shown so the next call
-          // produces frame 2..N and then continuous fountain parity parts.
-          emitter.nextPart()
-          urEmitterRef.current = emitter
-          urEmitterKeyRef.current = urEmitterKey
-        } catch {
-          urEmitterRef.current = null
-        }
-      }
-      if (urEmitterRef.current) {
-        setUrFountainFrame(urEmitterRef.current.nextPart())
-      }
+    setFrameIndex(frameIndex + 1)
+    if (!isUrFountainActive || !psbtToEncodeOnceVisible) {
+      return
+    }
+    try {
+      setUrFountainFrame(nextUrFountainFrame(psbtToEncodeOnceVisible))
+    } catch {
+      urEmitterRef.current = null
+      setUrFountainFrame(undefined)
     }
   }
 
@@ -125,16 +122,12 @@ export function usePsbtQrExport(
     setDisplayModeState(mode)
     setFrameIndex(0)
     setUrFountainFrame(undefined)
-    urEmitterRef.current = null
-    urEmitterKeyRef.current = null
   }
 
   function setQrComplexity(complexity: number) {
     setQrComplexityState(complexity)
     setFrameIndex(0)
     setUrFountainFrame(undefined)
-    urEmitterRef.current = null
-    urEmitterKeyRef.current = null
   }
 
   const activeChunk =
