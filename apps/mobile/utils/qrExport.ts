@@ -78,7 +78,7 @@ export function createBbqrPsbtChunks(
     if (everyFrameFitsInQr(chunks)) {
       return chunks
     }
-    return createBBQRChunks(psbtBytes, BBQRFileTypes.PSBT, 400)
+    return createBBQRChunks(psbtBytes, BBQRFileTypes.PSBT)
   }
   if (!isSingleStaticQr(complexity, psbtBytes.length * QR_ENCODING_OVERHEAD)) {
     return multiPartChunks()
