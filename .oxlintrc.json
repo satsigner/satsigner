@@ -29,7 +29,7 @@
         "VariableDeclarator": { "array": true, "object": true }
       }
     ],
-    "typescript/consistent-type-definitions": ["allow", "type"],
+    "typescript/consistent-type-definitions": ["error", "type"],
     "class-methods-use-this": ["error", { "ignoreOverrideMethods": true }],
     // Typed jest.mock factories need `typeof import('…')`
     "typescript/consistent-type-imports": [

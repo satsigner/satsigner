@@ -322,12 +322,12 @@ function parsePath(path: string): number[] {
 
   return items
 }
-interface DeriveOptions {
+type DeriveOptions = {
   network?: 'mainnet' | 'testnet'
   path?: string
 }
 
-interface DerivationStep {
+type DerivationStep = {
   depth: number
   index: number
   parentFingerprint: string

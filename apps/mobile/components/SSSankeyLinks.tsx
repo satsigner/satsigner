@@ -14,7 +14,7 @@ import {
 import type { SankeyRibbonPlan } from '@/utils/sankeyFlowWidths'
 import { CHART_REMAINING_BALANCE_LOCAL_ID } from '@/utils/stonewall'
 
-interface Node {
+type Node = {
   id: string
   depthH: number
   type: string
@@ -31,13 +31,13 @@ interface Node {
   ioData: TxNode['ioData']
 }
 
-interface Link {
+type Link = {
   source: string
   target: string
   value: number
 }
 
-interface LinkPoints {
+type LinkPoints = {
   sourceWidth: number
   targetWidth: number
   x1: number
@@ -46,7 +46,7 @@ interface LinkPoints {
   y2: number
 }
 
-interface SSSankeyLinksProps {
+type SSSankeyLinksProps = {
   links: Link[]
   nodes: Node[]
   ribbonPlan: SankeyRibbonPlan
