@@ -9,7 +9,6 @@ import { applyUtxoDenylist } from '@/utils/utxoList'
 type StartExposureSweepParams = {
   account: Account
   utxos: Utxo[]
-  destinationAddress?: string
   label: string
 }
 
@@ -28,7 +27,6 @@ export function getSweepableUtxos(
 export function startExposureSweep({
   account,
   utxos,
-  destinationAddress,
   label
 }: StartExposureSweepParams): boolean {
   const inputs = getSweepableUtxos(account, utxos)
@@ -42,9 +40,10 @@ export function startExposureSweep({
       excludedSourceAddresses.add(utxo.addressTo)
     }
   }
-  const freshAddress =
-    destinationAddress ??
-    pickFreshReceiveAddress(account.addresses, excludedSourceAddresses)?.address
+  const freshAddress = pickFreshReceiveAddress(
+    account.addresses,
+    excludedSourceAddresses
+  )?.address
 
   const totalSats = inputs.reduce((sum, utxo) => sum + utxo.value, 0)
   const builder = useTransactionBuilderStore.getState()
