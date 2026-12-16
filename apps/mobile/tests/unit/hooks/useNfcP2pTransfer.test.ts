@@ -445,6 +445,35 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     expect(refs.emitter?.isEmitting).toBe(false)
   })
 
+  it('stops the running phone send when another send starts', async () => {
+    const refs = await renderHooks()
+
+    const firstSend = refs.emitter
+      ?.emitNFCTag('bc1qfirst', { mode: 'hce' })
+      .catch((error: unknown) => error)
+    await act(async () => {
+      await Promise.resolve()
+    })
+    const secondSend = refs.emitter
+      ?.emitNFCTag('bc1qsecond', { mode: 'hce' })
+      .catch((error: unknown) => error)
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    await expect(firstSend).resolves.toBeInstanceOf(NfcCancelledError)
+    expect(mockStartHceEmulation).toHaveBeenCalledTimes(2)
+    expect(mockStopHceEmulation).toHaveBeenCalledTimes(1)
+    expect(refs.emitter?.isEmitting).toBe(true)
+
+    await act(async () => {
+      await refs.emitter?.cancelNFCScan()
+    })
+
+    await expect(secondSend).resolves.toBeInstanceOf(NfcCancelledError)
+    expect(mockStopHceEmulation).toHaveBeenCalledTimes(2)
+  })
+
   it('does not start emulation when the send is cancelled while starting', async () => {
     const refs = await renderHooks()
     const outcome: { error?: unknown } = {}

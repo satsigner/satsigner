@@ -342,11 +342,21 @@ export function useNFCEmitter() {
     await cancelNfcTechnologyRequest()
   }
 
+  function stopActiveTransfer() {
+    hceCancelRef.current?.()
+    if (!tagRequestActiveRef.current) {
+      return Promise.resolve()
+    }
+    tagRequestActiveRef.current = false
+    return cancelNfcTechnologyRequest()
+  }
+
   async function emitNFCTag(
     data: string,
     options: EmitNfcOptions = {}
   ): Promise<NfcTransferStats | undefined> {
     const sessionId = beginSession()
+    void stopActiveTransfer()
     const status = await getNfcAdapterStatus()
     if (!isCurrentSession(sessionId)) {
       throw new NfcCancelledError()
@@ -375,15 +385,7 @@ export function useNFCEmitter() {
   async function cancelNFCScan() {
     sessionRef.current += 1
     setIsEmitting(false)
-    if (hceCancelRef.current) {
-      hceCancelRef.current()
-      return
-    }
-    if (!tagRequestActiveRef.current) {
-      return
-    }
-    tagRequestActiveRef.current = false
-    await cancelNfcTechnologyRequest()
+    await stopActiveTransfer()
   }
 
   return {
