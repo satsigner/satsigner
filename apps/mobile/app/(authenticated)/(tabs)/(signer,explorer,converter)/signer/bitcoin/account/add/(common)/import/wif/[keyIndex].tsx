@@ -30,6 +30,7 @@ import { isBip38 } from '@/utils/bip38'
 import type { DetectedContent } from '@/utils/contentDetector'
 import {
   decodeWif,
+  privateKeyFromScan,
   scriptVersionForWifImport,
   wifImportSecret,
   wifInputError,
@@ -134,11 +135,13 @@ export default function ImportWif() {
 
   function handleQrScanned(content: DetectedContent) {
     setCameraVisible(false)
-    if (content.type === 'bitcoin_wif' || content.type === 'bitcoin_bip38') {
-      applyWifValue(content.cleaned)
-      return
+    try {
+      applyWifValue(privateKeyFromScan(content))
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : t('account.import.wif.invalid')
+      )
     }
-    toast.error(t('account.import.wif.invalid'))
   }
 
   function handleSelectScript(next: ScriptVersionType) {

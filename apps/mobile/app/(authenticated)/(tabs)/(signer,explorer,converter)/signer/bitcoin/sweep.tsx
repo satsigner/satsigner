@@ -37,7 +37,12 @@ import { getArkSweepDestinations } from '@/utils/arkOnchainSweep'
 import { isBip38 } from '@/utils/bip38'
 import type { DetectedContent } from '@/utils/contentDetector'
 import { formatMaskedNumber, formatMaskedSats } from '@/utils/format'
-import { decodeWif, requireDecodedWif, wifInputError } from '@/utils/wif'
+import {
+  decodeWif,
+  privateKeyFromScan,
+  requireDecodedWif,
+  wifInputError
+} from '@/utils/wif'
 import {
   buildWifSweepRequest,
   computeSweepEstimate,
@@ -158,11 +163,13 @@ export default function SweepPrivateKey() {
 
   function handleQrScanned(content: DetectedContent) {
     setCameraVisible(false)
-    if (content.type === 'bitcoin_wif' || content.type === 'bitcoin_bip38') {
-      setRawKey(content.cleaned)
-      return
+    try {
+      setRawKey(privateKeyFromScan(content))
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : t('account.import.wif.invalid')
+      )
     }
-    toast.error(t('account.import.wif.invalid'))
   }
 
   async function handleScanPress() {

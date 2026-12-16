@@ -17,6 +17,7 @@ import type {
 } from '@/types/models/Wif'
 import type { Network } from '@/types/settings/blockchain'
 import { decryptBip38 } from '@/utils/bip38'
+import type { DetectedContent } from '@/utils/contentDetector'
 import { addDescriptorChecksum } from '@/utils/descriptor'
 import { InvalidInputError } from '@/utils/errors'
 
@@ -168,6 +169,13 @@ export function requireDecodedWif(decoded: WifDecodeResult) {
     throw new InvalidInputError(wifDecodeFailureText(decoded.reason))
   }
   return decoded
+}
+
+export function privateKeyFromScan(content: DetectedContent) {
+  if (content.type !== 'bitcoin_wif' && content.type !== 'bitcoin_bip38') {
+    throw new InvalidInputError(t('account.import.wif.invalid'))
+  }
+  return content.cleaned
 }
 
 export function isPrivateKeyHex(value: string) {

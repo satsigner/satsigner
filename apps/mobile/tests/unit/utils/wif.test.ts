@@ -1,12 +1,15 @@
 import bs58check from 'bs58check'
 
 import { t } from '@/locales'
+import type { DetectedContent } from '@/utils/contentDetector'
 import { descriptorHasPrivateKeyMaterial } from '@/utils/descriptor'
+import { InvalidInputError } from '@/utils/errors'
 import {
   decodeWif,
   detectWif,
   encodeWif,
   isScriptVersionAllowedForWif,
+  privateKeyFromScan,
   publicDescriptorFromPrivateKey,
   unlockBip38Wif,
   walletDescriptorsFromPrivateKey,
@@ -43,6 +46,25 @@ describe('wifInputError', () => {
     expect(wifInputError('nope', decodeWif('nope', 'bitcoin'), false)).toBe(
       t('account.import.wif.invalid')
     )
+  })
+})
+
+function scanned(type: DetectedContent['type']): DetectedContent {
+  return { cleaned: 'key', isValid: true, raw: ' key ', type }
+}
+
+describe('privateKeyFromScan', () => {
+  it.each(['bitcoin_wif', 'bitcoin_bip38'] as const)(
+    'returns the cleaned text of a %s scan',
+    (type) => {
+      expect(privateKeyFromScan(scanned(type))).toBe('key')
+    }
+  )
+
+  it('rejects a scan that is not a private key', () => {
+    const read = () => privateKeyFromScan(scanned('bitcoin_address'))
+    expect(read).toThrow(InvalidInputError)
+    expect(read).toThrow(t('account.import.wif.invalid'))
   })
 })
 
