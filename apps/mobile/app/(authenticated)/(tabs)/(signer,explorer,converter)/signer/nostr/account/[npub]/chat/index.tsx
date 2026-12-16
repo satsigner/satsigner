@@ -20,6 +20,7 @@ import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
+import { useNostrStore } from '@/store/nostr'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
 import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
@@ -43,6 +44,7 @@ function ChatConversationsScene({ protocol }: { protocol: NostrChatProtocol }) {
     state.identities.find((i) => i.npub === npub)
   )
   const privacyMode = useSettingsStore((state) => state.privacyMode)
+  const peerProfiles = useNostrStore((state) => state.profiles)
   const conversations = useNostrChatConversations(npub, protocol)
   const inbox = useNostrChatInboxFilter({
     conversations,
@@ -99,6 +101,7 @@ function ChatConversationsScene({ protocol }: { protocol: NostrChatProtocol }) {
       <SSNostrConversationList
         conversations={inbox.visibleConversations}
         onOpenPeer={handleOpenPeer}
+        profiles={peerProfiles}
         privacyMode={privacyMode}
       />
       <SSButton
