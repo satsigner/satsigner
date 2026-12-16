@@ -785,6 +785,31 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     expect(sentInstructions()).toContain(INS_ACK_COMPLETE)
   })
 
+  it('reports an IsoDep read without waiting for the NFC teardown', async () => {
+    const refs = await renderHooks()
+    const encoded = encodeTransferEnvelope('bitcoin:bc1qtest', 'address', {
+      compress: false
+    })
+    mockSatsignerPeer(encoded.envelopeBytes)
+    const teardown = Promise.withResolvers<undefined>()
+    mockCancelTechnologyRequest.mockReturnValueOnce(teardown.promise)
+    const outcome = { read: false }
+
+    await act(async () => {
+      const scan = refs.reader?.readNFCTag()
+      await flushPromises()
+      outcome.read = (await Promise.race([scan, 'pending'])) !== 'pending'
+    })
+
+    expect(outcome.read).toBe(true)
+    expect(refs.reader?.isReading).toBe(false)
+
+    await act(async () => {
+      teardown.resolve(undefined)
+      await flushPromises()
+    })
+  })
+
   it('rejects a corrupted payload without acknowledging completion', async () => {
     const refs = await renderHooks()
     const encoded = encodeTransferEnvelope(

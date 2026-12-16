@@ -391,8 +391,8 @@ export function useNFCReader() {
     if (useIsoDep && matchedTech === NfcTech.IsoDep) {
       const isoDepResult = await readIsoDepOrEndReading(options, sessionId)
       if (isoDepResult) {
-        await Promise.allSettled([cancelNfcTechnologyRequest()])
         endReading(sessionId)
+        void cancelNfcTechnologyRequest()
         if (!isCurrentSession(sessionId)) {
           throw new NfcCancelledError()
         }
