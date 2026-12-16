@@ -73,7 +73,7 @@ export function buildExposureSweepDraft({
 
   const destination = pickFreshReceiveAddress(
     account.addresses,
-    getSourceAddresses(inputs),
+    getSourceAddresses(utxos),
     { taprootExposed }
   )
   const inputsOnly = { fee: 0, feeRate, inputs, outputs: [] }

@@ -94,6 +94,23 @@ describe('buildExposureSweepDraft', () => {
     ).toBeUndefined()
   })
 
+  it('never sends the sweep to the address of an excluded coin', () => {
+    const excluded = {
+      ...makeUtxo('bb', 50_000),
+      addressTo: ADDR_FRESH
+    }
+
+    const draft = buildExposureSweepDraft({
+      account: { ...ACCOUNT, excludedUtxoOutpoints: ['bb:0'] },
+      feeRate: FEE_RATE,
+      label: SWEEP_LABEL,
+      taprootExposed: false,
+      utxos: [makeUtxo('aa', 100_000), excluded]
+    })
+
+    expect(draft?.outputs).toHaveLength(0)
+  })
+
   it('carries only the inputs when no fresh address is available', () => {
     const draft = buildExposureSweepDraft({
       account: { ...ACCOUNT, addresses: [makeAddress(ADDR_SOURCE, 2)] },
