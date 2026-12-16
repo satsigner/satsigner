@@ -480,6 +480,26 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     expect(refs.emitter?.isEmitting).toBe(false)
   })
 
+  it('reports a cancelled send as cancelled when its request then fails', async () => {
+    const refs = await renderHooks()
+    const tagRequest = Promise.withResolvers<string>()
+    mockRequestTechnology.mockReturnValueOnce(tagRequest.promise)
+    const tagSend = refs.emitter
+      ?.emitNFCTag('bc1qtest', { mode: 'tag' })
+      .catch((error: unknown) => error)
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    await act(async () => {
+      const cancel = refs.emitter?.cancelNFCScan()
+      tagRequest.reject(new Error('You can only issue one request at a time'))
+      await Promise.all([tagSend, cancel])
+    })
+
+    await expect(tagSend).resolves.toBeInstanceOf(NfcCancelledError)
+  })
+
   it('does not start emulation while the app is in the background', async () => {
     const refs = await renderHooks()
     const { currentState } = AppState

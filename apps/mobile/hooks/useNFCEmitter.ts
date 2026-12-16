@@ -302,7 +302,9 @@ export function useNFCEmitter() {
       await requestNfcTechnology(NfcTech.Ndef)
     } catch (requestError) {
       finishTagSession(sessionId)
-      throw toNfcSessionError(requestError)
+      throw isCurrentSession(sessionId)
+        ? toNfcSessionError(requestError)
+        : new NfcCancelledError()
     }
 
     // A cancel that lands before nfc-manager registers the request cannot
