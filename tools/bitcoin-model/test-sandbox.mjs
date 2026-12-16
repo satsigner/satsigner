@@ -98,10 +98,14 @@ export const SYSTEM_PROMPT = [
   '4. Be concise, accurate, and use standard Bitcoin primitives (sats, sat/vB, outpoints txid:vout, descriptors).'
 ].join('\n')
 
-export function buildTestPrompt({ history = [], userMessage }) {
-  const contextBlock = JSON.stringify(SAMPLE_SIGNET_ACCOUNT, null, 2)
+export function buildTestPrompt({
+  account = SAMPLE_SIGNET_ACCOUNT,
+  history = [],
+  userMessage
+}) {
+  const contextBlock = JSON.stringify(account, null, 2)
   const lines = [
-    `<|system|>\n${SYSTEM_PROMPT}\n\nActive wallet context (read-only Signet sample):\n${contextBlock}\n`
+    `<|system|>\n${SYSTEM_PROMPT}\n\nActive wallet context (read-only Signet account):\n${contextBlock}\n`
   ]
   for (const turn of history.slice(-6)) {
     const role = turn.role === 'assistant' ? 'assistant' : 'user'
@@ -111,11 +115,15 @@ export function buildTestPrompt({ history = [], userMessage }) {
   return lines.join('')
 }
 
-export function buildChatMessages({ history = [], userMessage }) {
-  const contextBlock = JSON.stringify(SAMPLE_SIGNET_ACCOUNT, null, 2)
+export function buildChatMessages({
+  account = SAMPLE_SIGNET_ACCOUNT,
+  history = [],
+  userMessage
+}) {
+  const contextBlock = JSON.stringify(account, null, 2)
   const messages = [
     {
-      content: `${SYSTEM_PROMPT}\n\nActive wallet context (read-only Signet sample):\n${contextBlock}`,
+      content: `${SYSTEM_PROMPT}\n\nActive wallet context (read-only Signet account):\n${contextBlock}`,
       role: 'system'
     }
   ]
