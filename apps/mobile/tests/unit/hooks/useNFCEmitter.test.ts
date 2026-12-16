@@ -126,4 +126,74 @@ describe('useNFCEmitter emitNFCTag', () => {
     expect(error).toBeInstanceOf(NfcDisabledError)
     expect(mockRequestTechnology).not.toHaveBeenCalled()
   })
+
+  it('cancels a send that is still checking the adapter', async () => {
+    const hook = await renderEmitter()
+    const outcome: { error?: unknown } = {}
+
+    await act(async () => {
+      const pendingSend = hook.current?.emitNFCTag('70736274ff01')
+      await hook.current?.cancelNFCScan()
+      await pendingSend?.catch((error: unknown) => {
+        outcome.error = error
+      })
+    })
+
+    expect(outcome.error).toBeInstanceOf(NfcCancelledError)
+    expect(mockRequestTechnology).not.toHaveBeenCalled()
+    expect(hook.current?.isEmitting).toBe(false)
+  })
+
+  it('does not write to a tag that arrives after the send was cancelled', async () => {
+    const tagRequest = Promise.withResolvers<undefined>()
+    mockRequestTechnology.mockReturnValue(tagRequest.promise)
+    const hook = await renderEmitter()
+    const outcome: { error?: unknown } = {}
+
+    const pendingSend = hook.current
+      ?.emitNFCTag('70736274ff01')
+      .catch((error: unknown) => {
+        outcome.error = error
+      })
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(hook.current?.isEmitting).toBe(true)
+
+    await act(async () => {
+      await hook.current?.cancelNFCScan()
+      tagRequest.resolve(undefined)
+      await pendingSend
+    })
+
+    expect(outcome.error).toBeInstanceOf(NfcCancelledError)
+    expect(mockWriteNdefMessage).not.toHaveBeenCalled()
+    expect(hook.current?.isEmitting).toBe(false)
+  })
+
+  it('treats a write that fails after cancelling as cancelled', async () => {
+    const tagWrite = Promise.withResolvers<undefined>()
+    mockWriteNdefMessage.mockReturnValue(tagWrite.promise)
+    const hook = await renderEmitter()
+    const outcome: { error?: unknown } = {}
+
+    const pendingSend = hook.current
+      ?.emitNFCTag('70736274ff01')
+      .catch((error: unknown) => {
+        outcome.error = error
+      })
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(mockWriteNdefMessage).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      await hook.current?.cancelNFCScan()
+      tagWrite.reject(new Error('java.io.IOException: tag was lost'))
+      await pendingSend
+    })
+
+    expect(outcome.error).toBeInstanceOf(NfcCancelledError)
+    expect(hook.current?.isEmitting).toBe(false)
+  })
 })

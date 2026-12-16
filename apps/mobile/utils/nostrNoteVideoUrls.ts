@@ -5,10 +5,11 @@ import {
   VIDEO_FILE_EXT_RE
 } from '@/utils/nostrNoteMedia'
 import type { NostrImetaInfo } from '@/utils/nostrNoteMedia'
+import { isSafeHttpUrl } from '@/utils/url'
 
 function pushUrl(raw: string, seen: Set<string>, out: string[]) {
   const u = raw.trim().replace(/\)+$/, '')
-  if (!u || seen.has(u)) {
+  if (!u || !isSafeHttpUrl(u) || seen.has(u)) {
     return
   }
   seen.add(u)
@@ -83,7 +84,7 @@ function parseTwitchVodEmbed(url: string): NostrVideoEmbed | null {
   }
   return {
     provider: 'twitch_vod',
-    watchUrl: u.split('?')[0]
+    watchUrl: `https://www.twitch.tv/videos/${m[1]}`
   }
 }
 
@@ -111,7 +112,7 @@ function parseDirectVideoEmbed(
   imeta?: NostrImetaInfo
 ): NostrVideoEmbed | null {
   const u = url.trim()
-  if (!/^https?:\/\//i.test(u)) {
+  if (!isSafeHttpUrl(u)) {
     return null
   }
   const declaredVideo = imeta?.mime?.startsWith('video/') === true

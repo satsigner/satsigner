@@ -58,13 +58,17 @@ export default function Security() {
     skipSeedConfirmation,
     setSkipSeedConfirmation,
     reopenLastScreen,
-    setReopenLastScreen
+    setReopenLastScreen,
+    flagTaprootExposure,
+    setFlagTaprootExposure
   ] = useSettingsStore(
     useShallow((state) => [
       state.skipSeedConfirmation,
       state.setSkipSeedConfirmation,
       state.reopenLastScreen,
-      state.setReopenLastScreen
+      state.setReopenLastScreen,
+      state.flagTaprootExposure,
+      state.setFlagTaprootExposure
     ])
   )
 
@@ -93,6 +97,8 @@ export default function Security() {
     useState(skipSeedConfirmation)
   const [localReopenLastScreen, setLocalReopenLastScreen] =
     useState(reopenLastScreen)
+  const [localFlagTaprootExposure, setLocalFlagTaprootExposure] =
+    useState(flagTaprootExposure)
   const [duressPinModalVisible, setDuressPinModalVisible] = useState(false)
   const duressPinChecked =
     (localDuressPinEnabled ?? duressPinEnabled) && isDuressPinSet
@@ -109,6 +115,7 @@ export default function Security() {
     }
     setSkipSeedConfirmation(localSkipSeedWordConfirmation)
     setReopenLastScreen(localReopenLastScreen)
+    setFlagTaprootExposure(localFlagTaprootExposure)
     if (!localReopenLastScreen) {
       void clearLastRoute()
     }
@@ -247,6 +254,20 @@ export default function Security() {
                   setLocalSkipSeedWordConfirmation(
                     !localSkipSeedWordConfirmation
                   )
+                }
+              />
+            </SSVStack>
+
+            <SSSeparator />
+
+            <SSVStack gap="md">
+              <SSText uppercase>{tn('keyExposure')}</SSText>
+              <SSCheckbox
+                label={tn('flagTaprootExposure')}
+                description={tn('flagTaprootExposureDescription')}
+                selected={localFlagTaprootExposure}
+                onPress={() =>
+                  setLocalFlagTaprootExposure(!localFlagTaprootExposure)
                 }
               />
             </SSVStack>

@@ -16,11 +16,12 @@ jest.mock<Partial<typeof import('@/hooks/useClipboardPaste')>>(
 )
 
 const mockReadNFCTag = jest.fn()
+const mockCancelNFCScan = jest.fn()
 jest.mock<Partial<typeof import('@/hooks/useNFCReader')>>(
   '@/hooks/useNFCReader',
   () => ({
     useNFCReader: () => ({
-      cancelNFCScan: jest.fn(),
+      cancelNFCScan: mockCancelNFCScan,
       isAvailable: true,
       isEnabled: true,
       isHardwareSupported: true,
@@ -169,6 +170,28 @@ describe('usePsbtSignatureImport importFromNfc', () => {
       key: 'transaction.preview.nfcImported',
       type: 'success'
     })
+  })
+
+  it('cancels a scan that is still starting when the modal closes', async () => {
+    mockReadNFCTag.mockReturnValueOnce(
+      Promise.withResolvers<undefined>().promise
+    )
+    const hook = await renderSignatureImport({
+      importSignedDataMatchingPsbt: jest.fn(() => true),
+      onNotice: jest.fn(),
+      signWithMnemonic: jest.fn()
+    })
+    await act(async () => {
+      void hook.current?.importFromNfc(0)
+    })
+    expect(hook.current?.nfcScanModalVisible).toBe(true)
+
+    act(() => {
+      hook.current?.closeNfcScanModal()
+    })
+
+    expect(mockCancelNFCScan).toHaveBeenCalledTimes(1)
+    expect(hook.current?.nfcScanModalVisible).toBe(false)
   })
 
   it('reports a tag without signed data', async () => {

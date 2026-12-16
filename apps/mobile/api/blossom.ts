@@ -20,6 +20,7 @@ import { isSuccessfulHttpStatus } from '@/utils/http'
 import { getSecretFromNsec } from '@/utils/nostr'
 import { isRecord } from '@/utils/object'
 import { optionalLenient, withFallback } from '@/utils/schema'
+import { isSafeHttpUrl } from '@/utils/url'
 
 /**
  * BUD-02 blob descriptor as the file list reads it. Only url and sha256 are
@@ -33,7 +34,7 @@ const BlobDescriptorSchema = z.object({
   size: withFallback(z.number(), 0),
   type: optionalLenient(z.string()),
   uploaded: optionalLenient(z.number()),
-  url: z.string()
+  url: z.string().refine(isSafeHttpUrl)
 })
 
 export type BlobDescriptor = z.infer<typeof BlobDescriptorSchema>
@@ -145,8 +146,8 @@ export async function fetchKind10063Servers(
     { authors: [pubkeyHex], kinds: [nostrKinds.BlossomServerList], limit: 1 },
     (event) => {
       for (const tag of event.tags) {
-        if (tag[0] === 'server' && tag[1]) {
-          servers.push(tag[1])
+        if (tag[0] === 'server' && tag[1] && isSafeHttpUrl(tag[1])) {
+          servers.push(tag[1].trim())
         }
       }
     },
