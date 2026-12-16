@@ -5,6 +5,7 @@ import SSLabelInput from '@/components/SSLabelInput'
 import SSText from '@/components/SSText'
 import { useArkLabels, useSetArkLabel } from '@/hooks/useArkLabels'
 import { useArkMovements } from '@/hooks/useArkMovements'
+import { useLabelTags } from '@/hooks/useLabelTags'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
@@ -13,6 +14,7 @@ import { getArkMovementLabelRef } from '@/utils/arkMovement'
 import { MovementSummary } from '.'
 
 export default function ArkMovementLabelPage() {
+  const labelTags = useLabelTags()
   const { id, movementId } = useLocalSearchParams<{
     id: string
     movementId: string
@@ -58,6 +60,7 @@ export default function ArkMovementLabelPage() {
         {movement && <MovementSummary movement={movement} />}
         {labelRef !== null && labelsQuery.isSuccess && (
           <SSLabelInput
+            {...labelTags}
             label={currentLabel}
             onUpdateLabel={updateLabel}
             onCancel={() => router.back()}
