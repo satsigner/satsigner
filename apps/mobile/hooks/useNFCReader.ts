@@ -80,9 +80,22 @@ function decodeNdefRecords(records: NdefRecord[]): NFCReadResult | null {
   return null
 }
 
+type IsoDepReadSession = {
+  isCurrent: () => boolean
+  showProgress: (progress: NfcTransferProgress) => void
+}
+
+// A cancelled read must not reach a tag a newer scan may now own, nor tell the
+// sender the transfer completed.
+function stopIfStale(session: IsoDepReadSession) {
+  if (!session.isCurrent()) {
+    throw new NfcCancelledError()
+  }
+}
+
 async function readSatsignerIsoDep(
   options: ReadNfcOptions,
-  onProgressUpdate: (progress: NfcTransferProgress) => void
+  session: IsoDepReadSession
 ): Promise<NFCReadResult | null> {
   const log = options.onLog
   try {
@@ -91,6 +104,7 @@ async function readSatsignerIsoDep(
     // Some controllers do not allow changing the default IsoDep timeout.
   }
 
+  stopIfStale(session)
   log?.('Sending SELECT Satsigner AID (F05341545349474E)...')
   const selectResp = await NfcManager.isoDepHandler.transceive(
     buildSelectSatsignerAidApdu()
@@ -134,6 +148,7 @@ async function readSatsignerIsoDep(
   const cursor = { chunkIndex: 0, offset: 0 }
 
   while (cursor.offset < parsedSelect.totalLength) {
+    stopIfStale(session)
     const remaining = parsedSelect.totalLength - cursor.offset
     const reqLen = Math.min(activeChunkSizeRef.value, remaining)
     const readApdu = buildReadChunkApdu(cursor.offset, reqLen)
@@ -181,13 +196,14 @@ async function readSatsignerIsoDep(
       protocol: 'satsigner-hce',
       totalBytes: parsedSelect.totalLength
     }
-    onProgressUpdate(nextProgress)
+    session.showProgress(nextProgress)
     options.onProgress?.(nextProgress)
   }
 
   const elapsedMs = Math.max(1, Date.now() - startedAt)
   const decoded = decodeTransferEnvelope(buffer)
 
+  stopIfStale(session)
   try {
     await NfcManager.isoDepHandler.transceive(buildAckCompleteApdu())
   } catch {
@@ -329,8 +345,11 @@ export function useNFCReader() {
     sessionId: number
   ) {
     try {
-      return await readSatsignerIsoDep(options, (progress) => {
-        showSessionProgress(progress, sessionId)
+      return await readSatsignerIsoDep(options, {
+        isCurrent: () => isCurrentSession(sessionId),
+        showProgress: (progress) => {
+          showSessionProgress(progress, sessionId)
+        }
       })
     } catch (isoDepError) {
       await Promise.allSettled([cancelNfcTechnologyRequest()])

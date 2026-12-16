@@ -667,6 +667,24 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     })
   })
 
+  it('stops a cancelled IsoDep read before it sends another APDU', async () => {
+    const refs = await renderHooks()
+    const chunkGate = gateChunkReads('bitcoin:bc1qtest?label='.repeat(80))
+    const scan = refs.reader?.readNFCTag().catch((error: unknown) => error)
+    await act(flushPromises)
+    const sentBeforeCancel = sentInstructions().length
+
+    await act(async () => {
+      const cancel = refs.reader?.cancelNFCScan()
+      chunkGate.resolve(undefined)
+      await Promise.all([scan, cancel])
+    })
+
+    await expect(scan).resolves.toBeInstanceOf(NfcCancelledError)
+    expect(sentInstructions()).toHaveLength(sentBeforeCancel)
+    expect(sentInstructions()).not.toContain(INS_ACK_COMPLETE)
+  })
+
   it('drops a tag that arrives after the scan was cancelled', async () => {
     const refs = await renderHooks()
     const tagRequest = Promise.withResolvers<string>()
