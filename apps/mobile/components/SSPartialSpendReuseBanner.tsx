@@ -5,7 +5,7 @@ import SSText from '@/components/SSText'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { Colors } from '@/styles'
+import { Colors, Sizes } from '@/styles'
 import type { PartialSpendReuseWarning } from '@/utils/addressExposure'
 
 type SSPartialSpendReuseBannerProps = {
@@ -28,7 +28,7 @@ function SSPartialSpendReuseBanner({
 
   return (
     <SSVStack gap="xs" style={styles.banner}>
-      <SSHStack justifyBetween style={styles.row}>
+      <SSHStack justifyBetween gap="sm">
         <SSText size="xs" weight="medium" style={styles.title}>
           {t('transaction.build.select.partialReuseTitle')}
         </SSText>
@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
   },
   actionButtonText: {
     color: Colors.warning,
-    fontSize: 12,
+    fontSize: Sizes.text.fontSize.sm,
     textDecorationLine: 'underline',
     textTransform: 'none'
   },
@@ -81,10 +81,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     paddingHorizontal: '5%',
     paddingVertical: 10
-  },
-  row: {
-    alignItems: 'center',
-    gap: 8
   },
   title: {
     color: Colors.warning,

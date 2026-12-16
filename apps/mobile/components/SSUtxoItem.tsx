@@ -115,7 +115,7 @@ function SSUtxoItem({
           </SSText>
         </SSVStack>
       </SSHStack>
-      <SSHStack justifyBetween style={{ alignItems: 'center', gap: 8 }}>
+      <SSHStack justifyBetween gap="sm">
         <SSText color={label ? 'white' : 'muted'} style={{ flex: 1 }}>
           {label || t('utxo.noLabel')}
         </SSText>
