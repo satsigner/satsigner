@@ -725,20 +725,14 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     await act(flushPromises)
     expect(sentInstructions()).toContain(INS_READ_CHUNK)
 
-    const nextRequest = Promise.withResolvers<string>()
-    nextRequest.promise.catch(() => null)
-    mockRequestTechnology.mockReturnValueOnce(nextRequest.promise)
-    mockCancelTechnologyRequest.mockImplementation(() => {
-      nextRequest.reject(new NfcError.UserCancel())
-      return Promise.resolve()
-    })
     await act(async () => {
-      const cancel = refs.reader?.cancelNFCScan()
-      const nextScan = refs.reader
-        ?.readNFCTag()
-        .catch((error: unknown) => error)
-      await Promise.all([cancel, nextScan])
+      await refs.reader?.cancelNFCScan()
     })
+    const nextRequest = Promise.withResolvers<string>()
+    mockRequestTechnology.mockReturnValueOnce(nextRequest.promise)
+    const nextScan = refs.reader?.readNFCTag().catch((error: unknown) => error)
+    await act(flushPromises)
+    expect(mockRequestTechnology).toHaveBeenCalledTimes(2)
     expect(refs.reader?.progress).toBeNull()
 
     await act(async () => {
@@ -746,7 +740,14 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
       await firstScan
     })
 
+    expect(refs.reader?.isReading).toBe(true)
     expect(refs.reader?.progress).toBeNull()
+
+    await act(async () => {
+      const cancel = refs.reader?.cancelNFCScan()
+      nextRequest.reject(new NfcError.UserCancel())
+      await Promise.all([nextScan, cancel])
+    })
   })
 
   it('reports a transfer broken by cancelling as cancelled', async () => {
