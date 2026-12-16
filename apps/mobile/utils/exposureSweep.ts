@@ -4,12 +4,20 @@ import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import type { Account } from '@/types/models/Account'
 import type { Utxo } from '@/types/models/Utxo'
 import { pickFreshReceiveAddress } from '@/utils/addressExposure'
+import { applyUtxoDenylist } from '@/utils/utxoList'
 
 type StartExposureSweepParams = {
   account: Account
   utxos: Utxo[]
   destinationAddress?: string
   label: string
+}
+
+export function getSweepableUtxos(
+  account: Pick<Account, 'excludedUtxoOutpoints'>,
+  utxos: Utxo[]
+): Utxo[] {
+  return applyUtxoDenylist(utxos, account.excludedUtxoOutpoints ?? [])
 }
 
 /**
@@ -23,12 +31,13 @@ export function startExposureSweep({
   destinationAddress,
   label
 }: StartExposureSweepParams): boolean {
-  if (utxos.length === 0) {
+  const inputs = getSweepableUtxos(account, utxos)
+  if (inputs.length === 0) {
     return false
   }
 
   const excludedSourceAddresses = new Set<string>()
-  for (const utxo of utxos) {
+  for (const utxo of inputs) {
     if (utxo.addressTo) {
       excludedSourceAddresses.add(utxo.addressTo)
     }
@@ -37,13 +46,13 @@ export function startExposureSweep({
     destinationAddress ??
     pickFreshReceiveAddress(account.addresses, excludedSourceAddresses)?.address
 
-  const totalSats = utxos.reduce((sum, utxo) => sum + utxo.value, 0)
+  const totalSats = inputs.reduce((sum, utxo) => sum + utxo.value, 0)
   const builder = useTransactionBuilderStore.getState()
 
   builder.replaceDraft(account.id, {
     fee: 0,
     feeRate: 0,
-    inputs: utxos,
+    inputs,
     outputs: freshAddress
       ? [
           {

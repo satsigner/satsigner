@@ -19,7 +19,7 @@ import {
   getExposedUtxos,
   hasAddressExposureIssues
 } from '@/utils/addressExposure'
-import { startExposureSweep } from '@/utils/exposureSweep'
+import { getSweepableUtxos, startExposureSweep } from '@/utils/exposureSweep'
 import { formatNumber } from '@/utils/format'
 
 type SSAddressExposureBannerProps = {
@@ -57,7 +57,10 @@ function SSAddressExposureBanner({
 
   const dangerCount = summary.dangerAddresses.length
   const latentCount = summary.latentAddresses.length
-  const dangerUtxos = getExposedUtxos(account, summary, false)
+  const dangerUtxos = getSweepableUtxos(
+    account,
+    getExposedUtxos(account, summary, false)
+  )
   const canSweep = account.policyType !== 'watchonly' && dangerUtxos.length > 0
   const distinctLabels = getDistinctSweepLabels(dangerUtxos)
 

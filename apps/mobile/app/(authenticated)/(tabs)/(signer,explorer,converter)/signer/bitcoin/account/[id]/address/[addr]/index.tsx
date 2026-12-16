@@ -39,7 +39,7 @@ import {
   getAddressDerivationPath,
   privateKeyHexToWif
 } from '@/utils/bitcoin'
-import { startExposureSweep } from '@/utils/exposureSweep'
+import { getSweepableUtxos, startExposureSweep } from '@/utils/exposureSweep'
 import { formatNumber } from '@/utils/format'
 import { getAddressKeyPair } from '@/utils/key'
 import { getUtxoOutpoint } from '@/utils/utxo'
@@ -174,9 +174,10 @@ function AddressDetails() {
   const exposureAnalysis = analyzeAccountExposure(account, {
     taprootExposed: flagTaprootExposure
   }).byAddress.get(address.address)
+  const sweepableAddressUtxos = getSweepableUtxos(account, addressUtxos ?? [])
   const canSweepAddress =
     account.policyType !== 'watchonly' &&
-    Boolean(addressUtxos && addressUtxos.length > 0) &&
+    sweepableAddressUtxos.length > 0 &&
     (exposureAnalysis?.risk === 'danger' || exposureAnalysis?.risk === 'latent')
   const sweepActionLabel =
     exposureAnalysis?.risk === 'latent'
@@ -184,13 +185,13 @@ function AddressDetails() {
       : t('address.exposure.moveToFreshAddress')
 
   function handleSweepAddress() {
-    if (!account || !addressUtxos || addressUtxos.length === 0) {
+    if (!account) {
       return
     }
     startExposureSweep({
       account,
       label: t('address.exposure.sweepLabel'),
-      utxos: addressUtxos
+      utxos: sweepableAddressUtxos
     })
   }
 
