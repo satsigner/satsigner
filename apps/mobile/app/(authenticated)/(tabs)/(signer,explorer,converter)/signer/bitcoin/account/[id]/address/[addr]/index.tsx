@@ -213,7 +213,7 @@ function AddressDetails() {
               </SSText>
               <SSAddressDisplay address={addr} />
             </SSVStack>
-            {exposureAnalysis && exposureAnalysis.risk !== 'clean' ? (
+            {exposureAnalysis ? (
               <SSAddressExposureCard
                 analysis={exposureAnalysis}
                 onSweep={canSweepAddress ? handleSweepAddress : undefined}

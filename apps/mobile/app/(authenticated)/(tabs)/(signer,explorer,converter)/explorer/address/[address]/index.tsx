@@ -283,7 +283,7 @@ export default function ExplorerAddressDetail() {
               ]}
             />
 
-            {exposureAnalysis && exposureAnalysis.risk !== 'clean' ? (
+            {exposureAnalysis ? (
               <SSAddressExposureCard analysis={exposureAnalysis} />
             ) : null}
 

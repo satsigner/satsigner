@@ -1490,7 +1490,7 @@ function DerivedAddresses({
             <SSText type="mono" style={addressTableStyles.addressText}>
               {formatAddress(item.address, 'default')}
             </SSText>
-            {exposureRisk && exposureRisk !== 'clean' ? (
+            {exposureRisk ? (
               <SSExposureBadge risk={exposureRisk} compact />
             ) : null}
           </SSHStack>

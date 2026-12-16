@@ -119,9 +119,7 @@ function SSUtxoItem({
         <SSText color={label ? 'white' : 'muted'} style={{ flex: 1 }}>
           {label || t('utxo.noLabel')}
         </SSText>
-        {exposureRisk && exposureRisk !== 'clean' ? (
-          <SSExposureBadge risk={exposureRisk} compact />
-        ) : null}
+        {exposureRisk ? <SSExposureBadge risk={exposureRisk} compact /> : null}
       </SSHStack>
     </SSVStack>
   )

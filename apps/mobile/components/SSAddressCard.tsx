@@ -45,7 +45,7 @@ export function AddressCard({
                 ? tl('addressIndexNew', { index })
                 : tl('addressIndex', { index })}
           </SSText>
-          {exposureRisk && exposureRisk !== 'clean' ? (
+          {exposureRisk ? (
             <SSExposureBadge risk={exposureRisk} compact />
           ) : null}
         </SSHStack>
