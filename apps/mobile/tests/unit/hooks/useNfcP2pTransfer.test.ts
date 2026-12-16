@@ -65,6 +65,7 @@ const mockGetTag = jest.fn()
 const mockCancelTechnologyRequest = jest.fn()
 const mockGetMaxTransceiveLength = jest.fn()
 const mockWriteNdefMessage = jest.fn()
+const mockSetIsoDepTimeout = jest.fn()
 
 jest.mock<typeof import('react-native-nfc-manager')>(
   'react-native-nfc-manager',
@@ -104,7 +105,7 @@ jest.mock<typeof import('react-native-nfc-manager')>(
         },
         requestTechnology: (...args: unknown[]) =>
           mockRequestTechnology(...args),
-        setTimeout: jest.fn(() => Promise.resolve())
+        setTimeout: (timeoutMs: number) => mockSetIsoDepTimeout(timeoutMs)
       }
     }
   }
@@ -225,6 +226,7 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     hceState.ndefBase64 = null
     mockCancelTechnologyRequest.mockResolvedValue(undefined)
     mockGetMaxTransceiveLength.mockResolvedValue(261)
+    mockSetIsoDepTimeout.mockResolvedValue(undefined)
   })
 
   afterEach(() => {
@@ -374,42 +376,57 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     await expect(tagSend).resolves.toBeInstanceOf(NfcCancelledError)
   })
 
-  it('keeps the new tag send when the replaced write fails late', async () => {
-    const refs = await renderHooks()
-    mockRequestTechnology.mockResolvedValueOnce('Ndef')
-    const write = Promise.withResolvers<undefined>()
-    mockWriteNdefMessage.mockReturnValueOnce(write.promise)
-    const firstSend = refs.emitter
-      ?.emitNFCTag('70736274ff01', { kind: 'psbt' })
-      .catch((error: unknown) => error)
-    await act(flushPromises)
-    expect(mockWriteNdefMessage).toHaveBeenCalledTimes(1)
+  it.each([
+    [
+      'fails',
+      () => {
+        throw new Error('java.io.IOException: Tag was lost')
+      },
+      expect.any(NfcCancelledError)
+    ],
+    ['finishes', () => undefined, undefined]
+  ])(
+    'keeps the new tag send when the replaced write %s late',
+    async (_, finishWrite, firstOutcome) => {
+      const refs = await renderHooks()
+      mockRequestTechnology.mockResolvedValueOnce('Ndef')
+      const write = Promise.withResolvers<undefined>()
+      mockWriteNdefMessage.mockImplementationOnce(async () => {
+        await write.promise
+        return finishWrite()
+      })
+      const firstSend = refs.emitter
+        ?.emitNFCTag('70736274ff01', { kind: 'psbt' })
+        .catch((error: unknown) => error)
+      await act(flushPromises)
+      expect(mockWriteNdefMessage).toHaveBeenCalledTimes(1)
 
-    const teardown = Promise.withResolvers<undefined>()
-    mockCancelTechnologyRequest.mockReturnValueOnce(teardown.promise)
-    const nextRequest = Promise.withResolvers<string>()
-    mockRequestTechnology.mockReturnValueOnce(nextRequest.promise)
-    const nextSend = refs.emitter
-      ?.emitNFCTag('70736274ff01', { kind: 'psbt' })
-      .catch((error: unknown) => error)
-    await act(async () => {
-      write.reject(new Error('java.io.IOException: Tag was lost'))
-      await firstSend
-      teardown.resolve(undefined)
-      await flushPromises()
-    })
+      const teardown = Promise.withResolvers<undefined>()
+      mockCancelTechnologyRequest.mockReturnValueOnce(teardown.promise)
+      const nextRequest = Promise.withResolvers<string>()
+      mockRequestTechnology.mockReturnValueOnce(nextRequest.promise)
+      const nextSend = refs.emitter
+        ?.emitNFCTag('70736274ff01', { kind: 'psbt' })
+        .catch((error: unknown) => error)
+      await act(async () => {
+        write.resolve(undefined)
+        await firstSend
+        teardown.resolve(undefined)
+        await flushPromises()
+      })
 
-    await expect(firstSend).resolves.toBeInstanceOf(NfcCancelledError)
-    expect(mockCancelTechnologyRequest).toHaveBeenCalledTimes(1)
-    expect(mockRequestTechnology).toHaveBeenCalledTimes(2)
-    expect(refs.emitter?.isEmitting).toBe(true)
+      await expect(firstSend).resolves.toStrictEqual(firstOutcome)
+      expect(mockCancelTechnologyRequest).toHaveBeenCalledTimes(1)
+      expect(mockRequestTechnology).toHaveBeenCalledTimes(2)
+      expect(refs.emitter?.isEmitting).toBe(true)
 
-    await act(async () => {
-      const cancel = refs.emitter?.cancelNFCScan()
-      nextRequest.reject(new NfcError.UserCancel())
-      await Promise.all([nextSend, cancel])
-    })
-  })
+      await act(async () => {
+        const cancel = refs.emitter?.cancelNFCScan()
+        nextRequest.reject(new NfcError.UserCancel())
+        await Promise.all([nextSend, cancel])
+      })
+    }
+  )
 
   it('writes to a physical tag unless phone emulation is asked for', async () => {
     const refs = await renderHooks()
@@ -708,42 +725,56 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     })
   })
 
-  it('keeps the new scan when the replaced scan reads its tag late', async () => {
-    const refs = await renderHooks()
-    mockRequestTechnology.mockResolvedValueOnce('Ndef')
-    const lateTag = Promise.withResolvers<unknown>()
-    mockGetTag.mockReturnValueOnce(lateTag.promise)
-    const firstScan = refs.reader
-      ?.readNFCTag({ preferIsoDep: false })
-      .catch((error: unknown) => error)
-    await act(flushPromises)
-    expect(mockGetTag).toHaveBeenCalledTimes(1)
+  it.each([
+    ['reads', () => ({ ndefMessage: [] })],
+    [
+      'loses',
+      () => {
+        throw new Error('java.io.IOException: Tag was lost')
+      }
+    ]
+  ])(
+    'keeps the new scan when the replaced scan %s its tag late',
+    async (_, finishTagRead) => {
+      const refs = await renderHooks()
+      mockRequestTechnology.mockResolvedValueOnce('Ndef')
+      const lateTag = Promise.withResolvers<undefined>()
+      mockGetTag.mockImplementationOnce(async () => {
+        await lateTag.promise
+        return finishTagRead()
+      })
+      const firstScan = refs.reader
+        ?.readNFCTag({ preferIsoDep: false })
+        .catch((error: unknown) => error)
+      await act(flushPromises)
+      expect(mockGetTag).toHaveBeenCalledTimes(1)
 
-    const teardown = Promise.withResolvers<undefined>()
-    mockCancelTechnologyRequest.mockReturnValueOnce(teardown.promise)
-    const nextRequest = Promise.withResolvers<string>()
-    mockRequestTechnology.mockReturnValueOnce(nextRequest.promise)
-    const nextScan = refs.reader
-      ?.readNFCTag({ preferIsoDep: false })
-      .catch((error: unknown) => error)
-    await act(async () => {
-      lateTag.resolve({ ndefMessage: [] })
-      await firstScan
-      teardown.resolve(undefined)
-      await flushPromises()
-    })
+      const teardown = Promise.withResolvers<undefined>()
+      mockCancelTechnologyRequest.mockReturnValueOnce(teardown.promise)
+      const nextRequest = Promise.withResolvers<string>()
+      mockRequestTechnology.mockReturnValueOnce(nextRequest.promise)
+      const nextScan = refs.reader
+        ?.readNFCTag({ preferIsoDep: false })
+        .catch((error: unknown) => error)
+      await act(async () => {
+        lateTag.resolve(undefined)
+        await firstScan
+        teardown.resolve(undefined)
+        await flushPromises()
+      })
 
-    await expect(firstScan).resolves.toBeInstanceOf(NfcCancelledError)
-    expect(mockCancelTechnologyRequest).toHaveBeenCalledTimes(1)
-    expect(mockRequestTechnology).toHaveBeenCalledTimes(2)
-    expect(refs.reader?.isReading).toBe(true)
+      await expect(firstScan).resolves.toBeInstanceOf(NfcCancelledError)
+      expect(mockCancelTechnologyRequest).toHaveBeenCalledTimes(1)
+      expect(mockRequestTechnology).toHaveBeenCalledTimes(2)
+      expect(refs.reader?.isReading).toBe(true)
 
-    await act(async () => {
-      const cancel = refs.reader?.cancelNFCScan()
-      nextRequest.reject(new NfcError.UserCancel())
-      await Promise.all([nextScan, cancel])
-    })
-  })
+      await act(async () => {
+        const cancel = refs.reader?.cancelNFCScan()
+        nextRequest.reject(new NfcError.UserCancel())
+        await Promise.all([nextScan, cancel])
+      })
+    }
+  )
 
   it('stops a cancelled IsoDep read before it sends another APDU', async () => {
     const refs = await renderHooks()
@@ -761,6 +792,28 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     await expect(scan).resolves.toBeInstanceOf(NfcCancelledError)
     expect(sentInstructions()).toHaveLength(sentBeforeCancel)
     expect(sentInstructions()).not.toContain(INS_ACK_COMPLETE)
+  })
+
+  it('stops an IsoDep read cancelled while it connects before it selects the peer', async () => {
+    const refs = await renderHooks()
+    const encoded = encodeTransferEnvelope('bitcoin:bc1qtest', 'address', {
+      compress: false
+    })
+    mockSatsignerPeer(encoded.envelopeBytes)
+    const timeoutSet = Promise.withResolvers<undefined>()
+    mockSetIsoDepTimeout.mockReturnValueOnce(timeoutSet.promise)
+    const scan = refs.reader?.readNFCTag().catch((error: unknown) => error)
+    await act(flushPromises)
+    expect(mockSetIsoDepTimeout).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      const cancel = refs.reader?.cancelNFCScan()
+      timeoutSet.resolve(undefined)
+      await Promise.all([scan, cancel])
+    })
+
+    await expect(scan).resolves.toBeInstanceOf(NfcCancelledError)
+    expect(mockTransceive).not.toHaveBeenCalled()
   })
 
   it('drops a tag that arrives after the scan was cancelled', async () => {
@@ -812,6 +865,7 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
 
     expect(outcome.error).toBeInstanceOf(NfcCancelledError)
     expect(outcome.result).toBeUndefined()
+    expect(sentInstructions()).not.toContain(INS_ACK_COMPLETE)
   })
 
   it('keeps a cancelled IsoDep read from moving the next scan progress', async () => {
@@ -862,6 +916,7 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     })
 
     expect(outcome.error).toBeInstanceOf(NfcCancelledError)
+    expect(mockCancelTechnologyRequest).toHaveBeenCalledTimes(1)
     expect(refs.reader?.isReading).toBe(false)
   })
 
