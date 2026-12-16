@@ -84,10 +84,7 @@ async function cancelAndSweep(request: TechnologyRequest | null) {
   }
 }
 
-async function settleTeardowns(
-  previous: Promise<void>,
-  next: Promise<void>
-): Promise<void> {
+async function settleTeardowns(previous: Promise<void>, next: Promise<void>) {
   await Promise.allSettled([previous, next])
 }
 
