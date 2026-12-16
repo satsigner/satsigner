@@ -1,3 +1,4 @@
+import { required } from '@/tests/utils/required'
 import type { ArkMovement } from '@/types/models/Ark'
 import type { LNDChannel } from '@/types/models/Lightning'
 import { buildPriceChartData } from '@/utils/converterPriceChart'
@@ -162,9 +163,8 @@ describe('dashboardData', () => {
   })
 
   it('shows unified balance, txLabels, calendar, agent sessions, and branta for power user', () => {
-    const powerUser = SIGNER_DESIGN_SCENARIOS.at(-1)
-    expect(powerUser).toBeDefined()
-    const widgets = buildSignerDashboardWidgets(powerUser!.data)
+    const powerUser = required(SIGNER_DESIGN_SCENARIOS.at(-1))
+    const widgets = buildSignerDashboardWidgets(powerUser.data)
     const kinds = widgets.map((w) => w.kind)
 
     expect(kinds).toStrictEqual(
@@ -180,8 +180,8 @@ describe('dashboardData', () => {
         'nostr'
       ])
     )
-    expect(powerUser!.data.watchOnlyBalanceSats).toBeGreaterThan(0)
-    expect(powerUser!.data.excludedPasswordProtectedCount).toBeGreaterThan(0)
+    expect(powerUser.data.watchOnlyBalanceSats).toBeGreaterThan(0)
+    expect(powerUser.data.excludedPasswordProtectedCount).toBeGreaterThan(0)
 
     const bands = planDashboardLayout(widgets)
     expect(bands[0].kind).toBe('full')

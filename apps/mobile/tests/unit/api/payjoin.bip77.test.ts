@@ -18,6 +18,7 @@ import {
   getPayjoinDeps,
   usePayjoinSessionsStore
 } from '@/store/payjoinSessions'
+import { required } from '@/tests/utils/required'
 import type { PayjoinWalletCallbacks } from '@/types/payjoin'
 import { getShuffledOhttpRelays } from '@/utils/payjoinRelays'
 import { parsePayjoinUri } from '@/utils/payjoinUri'
@@ -287,7 +288,8 @@ describe('payjoin BIP77 + directory BIP78 bridge (phases 3–5)', () => {
 
     const parsed = parsePayjoinUri(handle.pjUri)
     expect(parsed.isValid).toBe(true)
-    const mailboxId = parsed.params!.pj.split('/').pop()!.split('#')[0]!
+    const mailboxPath = required(required(parsed.params).pj.split('/').at(-1))
+    const [mailboxId] = mailboxPath.split('#')
     __setMailboxProposal(mailboxId, proposal.toBase64())
 
     // Also put original so createSenderSession path works

@@ -107,9 +107,9 @@ describe('buildBalanceHistory', () => {
       })
     ]
     const history = buildBalanceHistory(txs, addresses)
-    expect(history.get(0)!.size).toBe(1)
-    expect(history.get(0)!.has('a::0')).toBe(true)
-    expect(history.get(1)!.size).toBe(0)
+    expect(history.get(0)?.size).toBe(1)
+    expect(history.get(0)?.has('a::0')).toBe(true)
+    expect(history.get(1)?.size).toBe(0)
   })
 })
 
@@ -144,7 +144,7 @@ describe('computeValidChartData', () => {
     // tx 'a' is before window -> becomes the start balance sentinel
     expect(valid[0].type).toBe('end')
     expect(valid[0].balance).toBe(1000)
-    expect(valid.at(-1)!.type).toBe('end')
+    expect(valid.at(-1)?.type).toBe('end')
     expect(maxBalance).toBe(1500)
   })
 })
