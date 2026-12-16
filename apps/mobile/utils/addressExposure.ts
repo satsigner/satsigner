@@ -76,6 +76,13 @@ type AccountExposureSource = Pick<
   keys?: Pick<Account['keys'][number], 'scriptVersion'>[]
 }
 
+function isOutputKeyExposed(
+  scriptVersion: ScriptVersionType | null | undefined,
+  taprootExposed: boolean
+): boolean {
+  return taprootExposed && scriptVersion === 'P2TR'
+}
+
 function classifyExposure({
   address,
   balance,
@@ -95,7 +102,7 @@ function classifyExposure({
 }): AddressExposureAnalysis {
   const effectiveFunded = Math.max(fundedCount, utxoCount)
   const reused = effectiveFunded > 1
-  const outputExposed = scriptVersion === 'P2TR' && taprootExposed
+  const outputExposed = isOutputKeyExposed(scriptVersion, taprootExposed)
   const spendExposed = spentCount > 0
   const keyRevealed = outputExposed || spendExposed
   const revealedBy: KeyExposureCause = outputExposed
@@ -422,18 +429,24 @@ export function getDistinctSweepLabels(utxos: Utxo[]): string[] {
 
 export function pickFreshReceiveAddress(
   addresses: Address[],
-  excludedAddresses: Iterable<string> = []
+  excludedAddresses: Iterable<string> = [],
+  options: AddressExposureOptions = {}
 ): Address | undefined {
   const excluded =
     excludedAddresses instanceof Set
       ? excludedAddresses
       : new Set(excludedAddresses)
+  const taprootExposed = options.taprootExposed ?? false
   return addresses.find(
     (entry) =>
       entry.keychain !== 'internal' &&
       entry.summary.transactions === 0 &&
       entry.summary.utxos === 0 &&
-      !excluded.has(entry.address)
+      !excluded.has(entry.address) &&
+      !isOutputKeyExposed(
+        resolveAddressScriptVersion(entry.address, entry.scriptVersion),
+        taprootExposed
+      )
   )
 }
 

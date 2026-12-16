@@ -9,6 +9,8 @@ jest.mock<typeof import('expo-router')>('expo-router', () => ({
 
 const ADDR_SOURCE = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4'
 const ADDR_FRESH = 'bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu'
+const ADDR_FRESH_P2TR =
+  'bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr'
 const SWEEP_LABEL = 'Sweep exposed key'
 const FEE_RATE = 5
 
@@ -45,6 +47,7 @@ describe('buildExposureSweepDraft', () => {
       account: ACCOUNT,
       feeRate: FEE_RATE,
       label: SWEEP_LABEL,
+      taprootExposed: false,
       utxos
     })
 
@@ -72,6 +75,7 @@ describe('buildExposureSweepDraft', () => {
       account: { ...ACCOUNT, excludedUtxoOutpoints: ['bb:0'] },
       feeRate: FEE_RATE,
       label: SWEEP_LABEL,
+      taprootExposed: false,
       utxos: [kept, excluded]
     })
     expect(draft?.inputs).toStrictEqual([kept])
@@ -81,6 +85,7 @@ describe('buildExposureSweepDraft', () => {
         account: { ...ACCOUNT, excludedUtxoOutpoints: ['aa:0', 'bb:0'] },
         feeRate: FEE_RATE,
         label: SWEEP_LABEL,
+        taprootExposed: false,
         utxos: [kept, excluded]
       })
     ).toBeUndefined()
@@ -91,6 +96,7 @@ describe('buildExposureSweepDraft', () => {
       account: { ...ACCOUNT, addresses: [makeAddress(ADDR_SOURCE, 2)] },
       feeRate: FEE_RATE,
       label: SWEEP_LABEL,
+      taprootExposed: false,
       utxos: [makeUtxo('aa', 100_000)]
     })
 
@@ -98,11 +104,42 @@ describe('buildExposureSweepDraft', () => {
     expect(draft?.outputs).toHaveLength(0)
   })
 
+  it('skips Taproot destinations while Taproot counts as exposed', () => {
+    const account = {
+      ...ACCOUNT,
+      addresses: [
+        makeAddress(ADDR_SOURCE, 2),
+        makeAddress(ADDR_FRESH_P2TR),
+        makeAddress(ADDR_FRESH)
+      ]
+    }
+    const utxos = [makeUtxo('aa', 100_000)]
+
+    const defaultDraft = buildExposureSweepDraft({
+      account,
+      feeRate: FEE_RATE,
+      label: SWEEP_LABEL,
+      taprootExposed: false,
+      utxos
+    })
+    expect(defaultDraft?.outputs[0]?.to).toBe(ADDR_FRESH_P2TR)
+
+    const quantumDraft = buildExposureSweepDraft({
+      account,
+      feeRate: FEE_RATE,
+      label: SWEEP_LABEL,
+      taprootExposed: true,
+      utxos
+    })
+    expect(quantumDraft?.outputs[0]?.to).toBe(ADDR_FRESH)
+  })
+
   it('carries only the inputs when the fee would leave dust', () => {
     const draft = buildExposureSweepDraft({
       account: ACCOUNT,
       feeRate: FEE_RATE,
       label: SWEEP_LABEL,
+      taprootExposed: false,
       utxos: [makeUtxo('aa', 1000)]
     })
 

@@ -2,6 +2,7 @@ import { router } from 'expo-router'
 
 import { DUST_LIMIT } from '@/constants/btc'
 import { useBlockchainStore } from '@/store/blockchain'
+import { useSettingsStore } from '@/store/settings'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import type { Account } from '@/types/models/Account'
 import type { FeeReplacementDraft } from '@/types/models/FeeReplacement'
@@ -47,8 +48,12 @@ export function buildExposureSweepDraft({
   account,
   feeRate,
   label,
+  taprootExposed,
   utxos
-}: ExposureSweepParams & { feeRate: number }): FeeReplacementDraft | undefined {
+}: ExposureSweepParams & {
+  feeRate: number
+  taprootExposed: boolean
+}): FeeReplacementDraft | undefined {
   const inputs = getSweepableUtxos(account, utxos)
   if (inputs.length === 0) {
     return undefined
@@ -56,7 +61,8 @@ export function buildExposureSweepDraft({
 
   const destination = pickFreshReceiveAddress(
     account.addresses,
-    getSourceAddresses(inputs)
+    getSourceAddresses(inputs),
+    { taprootExposed }
   )
   const inputsOnly = { fee: 0, feeRate, inputs, outputs: [] }
   if (!destination) {
@@ -84,7 +90,13 @@ export function startExposureSweep({
   const feeRate =
     getUsableFeeRate(useBlockchainStore.getState().nextBlockFee) ??
     FALLBACK_SWEEP_FEE_RATE
-  const draft = buildExposureSweepDraft({ account, feeRate, label, utxos })
+  const draft = buildExposureSweepDraft({
+    account,
+    feeRate,
+    label,
+    taprootExposed: useSettingsStore.getState().flagTaprootExposure,
+    utxos
+  })
   if (!draft) {
     return false
   }
