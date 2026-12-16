@@ -122,7 +122,14 @@ describe('usePsbtNfcExport', () => {
   })
 
   it('cancels a send that is still starting when the modal closes', async () => {
+    mockEmitter.emitNFCTag.mockReturnValueOnce(
+      Promise.withResolvers<undefined>().promise
+    )
     const { hook } = await renderNfcExport('70736274ff01')
+    await act(async () => {
+      void hook.current?.startOrCancelNfcExport()
+    })
+    expect(hook.current?.nfcExportModalVisible).toBe(true)
 
     act(() => {
       hook.current?.closeNfcExportModal()
