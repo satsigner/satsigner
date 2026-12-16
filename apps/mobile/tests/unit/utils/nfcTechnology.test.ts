@@ -1,5 +1,6 @@
 import { NfcTech } from 'react-native-nfc-manager'
 
+import { NFC_CANCEL_SWEEP_ATTEMPTS } from '@/constants/nfc'
 import { NfcCancelledError } from '@/utils/nfcError'
 import {
   cancelNfcTechnologyRequest,
@@ -24,6 +25,19 @@ function flushPromises(): Promise<void> {
   return new Promise((resolve) => {
     setImmediate(resolve)
   })
+}
+
+function mockRequestRegisteringLate() {
+  const nativeRequest = Promise.withResolvers<NfcTech | null>()
+  const native = { registered: false }
+  mockRequestTechnology.mockReturnValueOnce(nativeRequest.promise)
+  mockCancelTechnologyRequest.mockImplementation(() => {
+    if (native.registered) {
+      nativeRequest.reject(new Error('cancelled'))
+    }
+    return Promise.resolve()
+  })
+  return native
 }
 
 describe('nfcTechnology', () => {
@@ -64,8 +78,23 @@ describe('nfcTechnology', () => {
   })
 
   it('cancels again when the request registers after the first cancel', async () => {
-    const nativeRequest = Promise.withResolvers<NfcTech | null>()
-    mockRequestTechnology.mockReturnValueOnce(nativeRequest.promise)
+    const native = mockRequestRegisteringLate()
+
+    const request = requestNfcTechnology(NfcTech.Ndef).catch(
+      (error: unknown) => error
+    )
+    await flushPromises()
+    const cancel = cancelNfcTechnologyRequest()
+    await flushPromises()
+    native.registered = true
+    await cancel
+
+    await expect(request).resolves.toBeInstanceOf(Error)
+    expect(mockCancelTechnologyRequest).toHaveBeenCalledTimes(2)
+  })
+
+  it('stops cancelling a request that never registers', async () => {
+    const native = mockRequestRegisteringLate()
 
     const request = requestNfcTechnology(NfcTech.Ndef).catch(
       (error: unknown) => error
@@ -73,8 +102,11 @@ describe('nfcTechnology', () => {
     await flushPromises()
     await cancelNfcTechnologyRequest()
 
-    expect(mockCancelTechnologyRequest).toHaveBeenCalledTimes(2)
-    nativeRequest.reject(new Error('cancelled'))
+    expect(mockCancelTechnologyRequest).toHaveBeenCalledTimes(
+      NFC_CANCEL_SWEEP_ATTEMPTS + 1
+    )
+    native.registered = true
+    await cancelNfcTechnologyRequest()
     await request
   })
 

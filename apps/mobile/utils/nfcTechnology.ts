@@ -1,9 +1,33 @@
 import NfcManager from 'react-native-nfc-manager'
 import type { NfcTech, RegisterTagEventOpts } from 'react-native-nfc-manager'
 
+import {
+  NFC_CANCEL_SWEEP_ATTEMPTS,
+  NFC_CANCEL_SWEEP_INTERVAL_MS
+} from '@/constants/nfc'
 import { NfcCancelledError } from '@/utils/nfcError'
+import { sleep } from '@/utils/time'
 
-type TechnologyRequest = { settled: boolean }
+type TechnologyRequest = {
+  settled: boolean
+  done: Promise<void>
+  settle: () => void
+}
+
+function createTechnologyRequest(): TechnologyRequest {
+  const request: TechnologyRequest = {
+    done: Promise.resolve(),
+    settle: () => undefined,
+    settled: false
+  }
+  request.done = new Promise((resolve) => {
+    request.settle = () => {
+      request.settled = true
+      resolve()
+    }
+  })
+  return request
+}
 
 const session: {
   request: TechnologyRequest | null
@@ -23,24 +47,40 @@ export async function requestNfcTechnology(
   if (session.teardown !== teardown) {
     throw new NfcCancelledError()
   }
-  const request: TechnologyRequest = { settled: false }
+  const request = createTechnologyRequest()
   session.request = request
   try {
     return await NfcManager.requestTechnology(tech, options)
   } finally {
-    request.settled = true
+    request.settle()
     if (session.request === request) {
       session.request = null
     }
   }
 }
 
+// nfc-manager registers a request in three native calls. A cancel that lands
+// before the last one finds nothing to cancel, and the request then waits for
+// a tag that the cancel's late listener teardown stops it from ever hearing.
+async function sweepRequest(
+  request: TechnologyRequest,
+  attemptsLeft: number
+): Promise<void> {
+  if (request.settled || attemptsLeft === 0) {
+    return
+  }
+  await Promise.race([request.done, sleep(NFC_CANCEL_SWEEP_INTERVAL_MS)])
+  if (request.settled) {
+    return
+  }
+  await NfcManager.cancelTechnologyRequest()
+  return sweepRequest(request, attemptsLeft - 1)
+}
+
 async function cancelAndSweep(request: TechnologyRequest | null) {
   await NfcManager.cancelTechnologyRequest()
-  // A cancel sent while nfc-manager is still registering a request finds
-  // nothing to cancel, and the request lands right after it.
-  if (request && !request.settled) {
-    await NfcManager.cancelTechnologyRequest()
+  if (request) {
+    await sweepRequest(request, NFC_CANCEL_SWEEP_ATTEMPTS)
   }
 }
 

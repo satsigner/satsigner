@@ -178,6 +178,15 @@ function flushPromises(): Promise<void> {
   })
 }
 
+function mockNativeRequestEndedByCancel() {
+  const nativeRequest = Promise.withResolvers<string>()
+  mockRequestTechnology.mockReturnValueOnce(nativeRequest.promise)
+  mockCancelTechnologyRequest.mockImplementationOnce(() => {
+    nativeRequest.reject(new NfcError.UserCancel())
+    return Promise.resolve()
+  })
+}
+
 const mountedRenderers: ReactTestRenderer[] = []
 
 async function renderHooks() {
@@ -353,9 +362,7 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
 
   it('switches a send from phone emulation to a tag', async () => {
     const refs = await renderHooks()
-    mockRequestTechnology.mockReturnValueOnce(
-      Promise.withResolvers<string>().promise
-    )
+    mockNativeRequestEndedByCancel()
 
     const phoneSend = refs.emitter
       ?.emitNFCTag('bc1qtest', { mode: 'hce' })
@@ -572,9 +579,9 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
     expect(mockRequestTechnology).toHaveBeenCalledTimes(1)
 
     await act(async () => {
-      await refs.reader?.cancelNFCScan()
+      const cancel = refs.reader?.cancelNFCScan()
       tagRequest.resolve('IsoDep')
-      await pendingScan
+      await Promise.all([pendingScan, cancel])
     })
 
     expect(outcome.error).toBeInstanceOf(NfcCancelledError)
