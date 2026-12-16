@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0.0",
+  "model_id": "satsigner-bitcoin-3b-q4km-v0",
+  "display_name": "Satsigner Bitcoin 3B (Q4_K_M example)",
+  "base_model": "Qwen/Qwen2.5-3B-Instruct",
+  "protocol_version": "1.0.0",
+  "format": "gguf",
+  "quantization": "Q4_K_M",
+  "size_bytes": 2104932864,
+  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "min_ram_gb": 3.5,
+  "recommended_ram_gb": 8,
+  "context_length": 4096,
+  "chat_template": "chatml",
+  "gbnf_grammar": {
+    "version": "1.0.0",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "path": "spec/tool-call.gbnf"
+  },
+  "urls": [
+    "https://github.com/satsigner/satsigner/releases/download/model-v0/satsigner-bitcoin-3b-q4km-v0.gguf"
+  ],
+  "released_at": "2026-01-01T00:00:00Z",
+  "signature": {
+    "scheme": "nostr-bip340",
+    "signer": "0000000000000000000000000000000000000000000000000000000000000000",
+    "sig": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  }
+}
