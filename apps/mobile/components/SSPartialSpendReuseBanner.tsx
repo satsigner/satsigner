@@ -72,6 +72,7 @@ const styles = StyleSheet.create({
     textTransform: 'none'
   },
   banner: {
+    alignSelf: 'stretch',
     backgroundColor: 'rgba(245, 194, 107, 0.1)',
     borderBottomColor: 'rgba(245, 194, 107, 0.35)',
     borderBottomWidth: 1,

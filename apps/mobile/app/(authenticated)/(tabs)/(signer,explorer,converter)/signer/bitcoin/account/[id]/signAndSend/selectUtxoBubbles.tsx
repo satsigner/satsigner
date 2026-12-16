@@ -357,10 +357,9 @@ function SelectUtxoBubbles() {
 
 const styles = StyleSheet.create({
   absoluteSubmitContainer: {
+    alignItems: 'center',
     backgroundColor: Colors.transparent,
     bottom: 0,
-    flexDirection: 'row',
-    justifyContent: 'center',
     paddingHorizontal: 0,
     paddingTop: 0,
     position: 'absolute',
