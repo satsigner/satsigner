@@ -39,6 +39,7 @@ const config = {
       '<rootDir>/__mocks__/secondts-bark-react-native.ts',
     '^bip-321$': '<rootDir>/__mocks__/bip-321.ts',
     '^expo-secure-store$': '<rootDir>/__mocks__/expo-secure-store.ts',
+    '^llama\\.rn$': '<rootDir>/__mocks__/llama.rn.ts',
     '^react-native-bdk-sdk$': '<rootDir>/__mocks__/react-native-bdk-sdk.ts',
     '^react-native-mmkv$': '<rootDir>/__mocks__/react-native-mmkv.ts',
     '^react-native-nitro-sqlite$':

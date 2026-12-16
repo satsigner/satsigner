@@ -45,6 +45,8 @@ type SettingsState = {
   skipSeedConfirmation: boolean
   privacyMode: boolean
   reopenLastScreen: boolean
+  /** When true, on-device Bitcoin LLM runtime (llama.rn) is opt-in enabled. Off by default. */
+  localLlmEnabled: boolean
   /** When true, Payjoin coordination is available at all (master kill switch). */
   payjoinEnabled: boolean
   /** Directory (network) vs Manual (offline out-of-band) coordination. */
@@ -75,6 +77,9 @@ type SettingsAction = {
   ) => void
   setBrantaLookupWarningDismissed: (
     brantaLookupWarningDismissed: SettingsState['brantaLookupWarningDismissed']
+  ) => void
+  setLocalLlmEnabled: (
+    localLlmEnabled: SettingsState['localLlmEnabled']
   ) => void
   setCurrencyUnit: (currencyUnit: SettingsState['currencyUnit']) => void
   setUseZeroPadding: (useZeroPadding: SettingsState['useZeroPadding']) => void
@@ -166,6 +171,7 @@ const useSettingsStore = create<SettingsState & SettingsAction>()(
       fetchHistoricalPricesFromNetwork: false,
       fiatPriceApiUrl: '',
       fiatPriceProvider: 'mempool',
+      localLlmEnabled: false,
       mnemonicWordList: DEFAULT_WORD_LIST,
       payjoinCoordinationMode: PAYJOIN_DEFAULT_COORDINATION_MODE,
       payjoinDirectoryUrl: '',
@@ -217,6 +223,9 @@ const useSettingsStore = create<SettingsState & SettingsAction>()(
       },
       setFiatPriceProvider: (fiatPriceProvider) => {
         set({ fiatPriceProvider })
+      },
+      setLocalLlmEnabled: (localLlmEnabled) => {
+        set({ localLlmEnabled })
       },
       setMnemonicWordList: (mnemonicWordList) => {
         set({ mnemonicWordList })
