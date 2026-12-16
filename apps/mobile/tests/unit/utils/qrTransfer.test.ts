@@ -185,6 +185,35 @@ describe('qrTransfer encoder & stream receiver', () => {
     expect(receiver.result()?.payload).toBe(payload)
   })
 
+  it('keeps each RAW chunk within the fragment size in UTF-8 bytes', () => {
+    const fragmentSize = 100
+    const payload = '🔑'.repeat(100)
+    const encoder = createQrEncoderSession(payload, 'raw', fragmentSize)
+    const receiver = createQrStreamReceiver()
+
+    for (const _ of Array.from({ length: encoder.totalLinearParts })) {
+      const frame = encoder.nextFrame()
+      const chunk = frame.slice(frame.indexOf(' ') + 1)
+      expect(Buffer.byteLength(chunk, 'utf8')).toBeLessThanOrEqual(fragmentSize)
+      receiver.feed(frame, 1000)
+    }
+
+    expect(encoder.totalLinearParts).toBe(4)
+    expect(receiver.result()?.payload).toBe(payload)
+  })
+
+  it('sends a single-part RAW payload that looks like a RAW header', () => {
+    const payload = 'p1of2 hello'
+    const encoder = createQrEncoderSession(payload, 'raw', 300)
+    const receiver = createQrStreamReceiver()
+
+    receiver.feed(encoder.nextFrame(), 1000)
+
+    expect(encoder.isMultiPart).toBe(false)
+    expect(receiver.result()?.payload).toBe(payload)
+    expect(receiver.result()?.protocol).toBe('raw')
+  })
+
   it('ignores RAW parts outside their part count', () => {
     const receiver = createQrStreamReceiver()
 

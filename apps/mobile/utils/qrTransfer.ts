@@ -157,6 +157,26 @@ export function computePayloadSha256(payload: string): string {
   return bytesToHex(sha256(utf8ToBytes(payload)))
 }
 
+// QR capacity is counted in UTF-8 bytes, and a chunk boundary inside a code
+// point would turn both halves into U+FFFD, so chunks end on whole code points.
+function chunkTextByUtf8Bytes(text: string, maxBytes: number): string[] {
+  const chunks: string[] = []
+  let chunk = ''
+  let chunkBytes = 0
+  for (const codePoint of text) {
+    const codePointBytes = Buffer.byteLength(codePoint, 'utf8')
+    if (chunk && chunkBytes + codePointBytes > maxBytes) {
+      chunks.push(chunk)
+      chunk = ''
+      chunkBytes = 0
+    }
+    chunk += codePoint
+    chunkBytes += codePointBytes
+  }
+  chunks.push(chunk)
+  return chunks
+}
+
 /**
  * Create a continuous animated QR encoder for any UTF-8 payload across all
  * four supported protocols:
@@ -246,24 +266,16 @@ export function createQrEncoderSession(
     }
   }
 
-  // RAW `p{i}of{N} <chunk>`
-  const maxRawChunk = Math.min(
+  // RAW `p{i}of{N} <chunk>`, with the header on every part so a payload that
+  // itself starts with `p1of2 ` is not read as a part of another transfer.
+  const maxRawChunkBytes = Math.min(
     safeFragmentSize,
     QR_MAX_DATA_SIZE - RAW_FRAME_HEADER_RESERVE
   )
-  // Split by code point: a chunk boundary inside a surrogate pair would turn
-  // both halves into U+FFFD once each chunk is encoded as UTF-8.
-  const codePoints = [...payload]
-  const totalParts = Math.max(1, Math.ceil(codePoints.length / maxRawChunk))
-  const chunks =
-    totalParts === 1
-      ? [payload]
-      : Array.from({ length: totalParts }, (_, i) => {
-          const slice = codePoints
-            .slice(i * maxRawChunk, (i + 1) * maxRawChunk)
-            .join('')
-          return `p${i + 1}of${totalParts} ${slice}`
-        })
+  const rawChunks = chunkTextByUtf8Bytes(payload, maxRawChunkBytes)
+  const chunks = rawChunks.map(
+    (chunk, i) => `p${i + 1}of${rawChunks.length} ${chunk}`
+  )
   let index = 0
   return {
     compressedByteLength: null,
