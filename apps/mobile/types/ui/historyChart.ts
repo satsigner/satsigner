@@ -1,5 +1,6 @@
 import type { ScaleLinear, ScaleTime } from 'd3-scale'
 
+import type { ChartSettingState } from '@/store/chartSettings'
 import type { Currency } from '@/types/models/Blockchain'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
@@ -124,3 +125,8 @@ export type YDomainParams = {
   scale: number
   startY: number
 }
+
+export type HistoryChartSettings = Omit<
+  ChartSettingState,
+  'showTransactionFlowChart' | 'showUtxoFlowChart'
+>

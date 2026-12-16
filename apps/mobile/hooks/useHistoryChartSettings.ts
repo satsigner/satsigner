@@ -1,14 +1,7 @@
 import { useShallow } from 'zustand/react/shallow'
 
-import {
-  type ChartSettingState,
-  useChartSettingStore
-} from '@/store/chartSettings'
-
-export type HistoryChartSettings = Omit<
-  ChartSettingState,
-  'showTransactionFlowChart' | 'showUtxoFlowChart'
->
+import { useChartSettingStore } from '@/store/chartSettings'
+import type { HistoryChartSettings } from '@/types/ui/historyChart'
 
 /** History chart toggles, for screens to pass down to `SSHistoryChart`. */
 export function useHistoryChartSettings(): HistoryChartSettings {

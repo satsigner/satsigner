@@ -22,13 +22,16 @@ import {
   useHistoryChartLabels,
   useHistoryChartViewport
 } from '@/hooks/useHistoryChart'
-import type { HistoryChartSettings } from '@/hooks/useHistoryChartSettings'
 import { Colors, Typography } from '@/styles'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
 import type { DisplayPreferences } from '@/types/ui/displayPreferences'
 import type { Rectangle } from '@/types/ui/geometry'
-import type { BundledClose, HistoryChartData } from '@/types/ui/historyChart'
+import type {
+  BundledClose,
+  HistoryChartData,
+  HistoryChartSettings
+} from '@/types/ui/historyChart'
 import { isHistoricalFiatAvailable } from '@/utils/fiat'
 import {
   buildBalanceHistory,
