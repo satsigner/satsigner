@@ -18,7 +18,7 @@
   ],
   "rules": {
     "no-use-before-define": "allow",
-    "oxc/approx-constant": "allow",
+    "oxc/approx-constant": "error",
     "unicorn/prefer-node-protocol": "allow",
     "no-void": ["error", { "allowAsStatement": true }],
     "func-style": ["error", "declaration", { "allowArrowFunctions": true }],
