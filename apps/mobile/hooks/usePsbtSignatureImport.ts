@@ -112,9 +112,7 @@ export function usePsbtSignatureImport({
 
   function closeNfcScanModal() {
     setNfcScanModalVisible(false)
-    if (isReading) {
-      cancelNFCScan()
-    }
+    void cancelNFCScan()
   }
 
   return {

@@ -365,6 +365,20 @@ export default function DeveloperDiagnosis() {
 
             <SSSeparator color="gradient" />
 
+            <SSVStack gap="sm">
+              <SSText uppercase>{t('settings.developer.nfc.title')}</SSText>
+              <SSText color="muted" size="sm">
+                {t('settings.developer.nfc.diagnosisLinkDescription')}
+              </SSText>
+              <SSButton
+                label={t('settings.developer.nfc.openTestSuite')}
+                variant="outline"
+                onPress={() => router.navigate('/settings/developerNfc')}
+              />
+            </SSVStack>
+
+            <SSSeparator color="gradient" />
+
             <SSButton
               label={t('common.back')}
               variant="outline"
