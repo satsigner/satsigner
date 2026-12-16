@@ -1,19 +1,76 @@
 import * as bitcoinjs from 'bitcoinjs-lib'
 
+import { t } from '@/locales'
+import type { Account } from '@/types/models/Account'
 import type { SweepUtxo } from '@/types/models/WifSweep'
+import type { Server } from '@/types/settings/blockchain'
+import { InvalidInputError } from '@/utils/errors'
+import { decodeWif } from '@/utils/wif'
 import {
   buildSignedSweepTransaction,
+  buildWifSweepRequest,
   computeSweepEstimate,
   deriveSweepCandidateAddresses,
+  isValidSweepFeeRate,
   sweepOutputVbytes,
   sweepOutputVbytesForScript
 } from '@/utils/wifSweep'
 
 const PRIVATE_KEY_HEX =
   '0c28fca386c7a227600b2fe50b7cae11ec86d3bf1fbe471be89827e19d72aa1d'
+const COMPRESSED_WIF = 'KwdMAjGmerYanjeui5SHS7JkmpZvVipYvB2LJGU1ZxJwYvP98617'
 const DESTINATION_MAINNET = 'bc1qs5g58y64vzls986hnrz3atj6p2tcdqqgvu5g5c'
 const DESTINATION_TESTNET = 'tb1q96p9wfdt5esw7vgdzyrvwh6u0ta6qzspsajes3'
 const P2WPKH_OUTPUT_VBYTES = 31
+const SERVER: Server = {
+  backend: 'esplora',
+  name: 'test',
+  network: 'bitcoin',
+  url: 'test://server'
+}
+const SWEEP_UTXO: SweepUtxo = {
+  address: DESTINATION_MAINNET,
+  outputScript: new Uint8Array(),
+  scriptType: 'P2WPKH',
+  txid: 'aa'.repeat(32),
+  value: 10_000,
+  vout: 0
+}
+
+function makeDestinationAccount(): Account {
+  return {
+    addresses: [],
+    createdAt: new Date('2024-01-01'),
+    id: 'destination',
+    keyCount: 1,
+    keys: [],
+    keysRequired: 1,
+    labels: {},
+    name: 'Savings',
+    network: 'bitcoin',
+    nostr: {
+      autoSync: false,
+      commonNpub: '',
+      commonNsec: '',
+      dms: [],
+      lastUpdated: new Date('2024-01-01'),
+      relays: [],
+      syncStart: new Date('2024-01-01'),
+      trustedMemberDevices: []
+    },
+    policyType: 'singlesig',
+    summary: {
+      balance: 0,
+      numberOfAddresses: 0,
+      numberOfTransactions: 0,
+      numberOfUtxos: 0,
+      satsInMempool: 0
+    },
+    syncStatus: 'synced',
+    transactions: [],
+    utxos: []
+  }
+}
 
 function makeDummyPrevTx(outputScript: Uint8Array, value: number) {
   const tx = new bitcoinjs.Transaction()
@@ -154,6 +211,69 @@ describe('computeSweepEstimate', () => {
       reason: 'belowDust',
       totalSats: 1000
     })
+  })
+})
+
+describe('isValidSweepFeeRate', () => {
+  it.each([
+    [1, true],
+    [2.5, true],
+    [0.5, false],
+    [Number.NaN, false],
+    [Number.POSITIVE_INFINITY, false]
+  ])('accepts %d sat/vB: %s', (feeRate, valid) => {
+    expect(isValidSweepFeeRate(feeRate)).toBe(valid)
+  })
+})
+
+describe('buildWifSweepRequest', () => {
+  const draft: Parameters<typeof buildWifSweepRequest>[0] = {
+    decoded: decodeWif(COMPRESSED_WIF, 'bitcoin'),
+    destinationAccount: makeDestinationAccount(),
+    feeRateSatPerVb: 5,
+    network: 'bitcoin',
+    server: SERVER,
+    utxos: [SWEEP_UTXO]
+  }
+
+  it('builds the request from a decoded key', () => {
+    expect(buildWifSweepRequest(draft)).toStrictEqual({
+      compressed: true,
+      destinationAccount: draft.destinationAccount,
+      feeRateSatPerVb: 5,
+      network: 'bitcoin',
+      privateKeyHex: PRIVATE_KEY_HEX,
+      server: SERVER,
+      utxos: [SWEEP_UTXO]
+    })
+  })
+
+  it.each([
+    [
+      'a key of another network',
+      { decoded: decodeWif(COMPRESSED_WIF, 'signet') },
+      'account.import.wif.networkMismatch'
+    ],
+    [
+      'an invalid key',
+      { decoded: decodeWif('nope', 'bitcoin') },
+      'account.import.wif.invalid'
+    ],
+    [
+      'no destination',
+      { destinationAccount: undefined },
+      'account.sweep.error.noDestination'
+    ],
+    [
+      'a fee rate below the minimum',
+      { feeRateSatPerVb: 0 },
+      'account.sweep.error.invalidFeeRate'
+    ],
+    ['no coins', { utxos: [] }, 'account.sweep.error.empty']
+  ] as const)('rejects %s', (_description, override, messageKey) => {
+    const build = () => buildWifSweepRequest({ ...draft, ...override })
+    expect(build).toThrow(InvalidInputError)
+    expect(build).toThrow(t(messageKey))
   })
 })
 

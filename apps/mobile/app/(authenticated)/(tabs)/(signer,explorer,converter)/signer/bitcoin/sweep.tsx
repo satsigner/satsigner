@@ -37,9 +37,11 @@ import { getArkSweepDestinations } from '@/utils/arkOnchainSweep'
 import { isBip38 } from '@/utils/bip38'
 import type { DetectedContent } from '@/utils/contentDetector'
 import { formatMaskedNumber, formatMaskedSats } from '@/utils/format'
-import { decodeWif, wifInputError } from '@/utils/wif'
+import { decodeWif, requireDecodedWif, wifInputError } from '@/utils/wif'
 import {
+  buildWifSweepRequest,
   computeSweepEstimate,
+  isValidSweepFeeRate,
   sweepOutputVbytesForScript
 } from '@/utils/wifSweep'
 
@@ -105,8 +107,7 @@ export default function SweepPrivateKey() {
     eligibleDestinations.find((acc) => acc.id === destinationPicker.draft)
       ?.name ?? ''
   const parsedFeeRate = Number(feeRateInput)
-  const validFeeRate =
-    Number.isFinite(parsedFeeRate) && parsedFeeRate >= MIN_SWEEP_FEE_RATE
+  const validFeeRate = isValidSweepFeeRate(parsedFeeRate)
 
   const estimate =
     scanned && validFeeRate && decoded.ok
@@ -165,24 +166,15 @@ export default function SweepPrivateKey() {
   }
 
   async function handleScanPress() {
-    if (!decoded.ok) {
-      return
-    }
-    await scanKeyBalance(decoded.privateKeyHex, decoded.compressed)
-  }
-
-  function sweepRequest(): WifSweepRequest | undefined {
-    if (!canSweep || !decoded.ok || !destinationAccount) {
-      return undefined
-    }
-    return {
-      compressed: decoded.compressed,
-      destinationAccount,
-      feeRateSatPerVb: parsedFeeRate,
-      network,
-      privateKeyHex: decoded.privateKeyHex,
-      server,
-      utxos
+    try {
+      const { privateKeyHex, compressed } = requireDecodedWif(decoded)
+      await scanKeyBalance(privateKeyHex, compressed)
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : t('account.sweep.error.scanFailed')
+      )
     }
   }
 
@@ -202,21 +194,25 @@ export default function SweepPrivateKey() {
   }
 
   async function handleBroadcastSweep() {
-    const request = sweepRequest()
-    if (!request) {
-      return
-    }
-    setBroadcasting(true)
     try {
+      const request = buildWifSweepRequest({
+        decoded,
+        destinationAccount,
+        feeRateSatPerVb: parsedFeeRate,
+        network,
+        server,
+        utxos
+      })
+      setBroadcasting(true)
       const result = await executeWifSweep(request)
       handleSweepSucceeded(request, result)
     } catch (error) {
-      const message =
+      setBroadcasting(false)
+      toast.error(
         error instanceof Error
           ? error.message
           : t('account.sweep.error.broadcastFailed')
-      toast.error(message)
-      setBroadcasting(false)
+      )
     }
   }
 

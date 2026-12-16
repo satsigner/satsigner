@@ -10,6 +10,7 @@ import type { Bip38UnlockResult } from '@/types/bips/38'
 import type { Account, Secret } from '@/types/models/Account'
 import type { ScriptVersionType } from '@/types/models/Script'
 import type {
+  WifDecodeFailure,
   WifDecodeResult,
   WifDetectResult,
   WifScriptLimit
@@ -17,6 +18,7 @@ import type {
 import type { Network } from '@/types/settings/blockchain'
 import { decryptBip38 } from '@/utils/bip38'
 import { addDescriptorChecksum } from '@/utils/descriptor'
+import { InvalidInputError } from '@/utils/errors'
 
 const PRIVATE_KEY_HEX_LENGTH = PRIVATE_KEY_BYTE_LENGTH * 2
 const WIF_VERSION_MAINNET = 0x80
@@ -142,6 +144,13 @@ export function decodeWif(wif: string, network: Network): WifDecodeResult {
   }
 }
 
+function wifDecodeFailureText(reason: WifDecodeFailure) {
+  if (reason === 'network') {
+    return t('account.import.wif.networkMismatch')
+  }
+  return t('account.import.wif.invalid')
+}
+
 // A BIP38 key is not a WIF yet: it gets no error until it is unlocked.
 export function wifInputError(
   text: string,
@@ -151,10 +160,14 @@ export function wifInputError(
   if (!text.trim() || decoded.ok || encrypted) {
     return
   }
-  if (decoded.reason === 'network') {
-    return t('account.import.wif.networkMismatch')
+  return wifDecodeFailureText(decoded.reason)
+}
+
+export function requireDecodedWif(decoded: WifDecodeResult) {
+  if (!decoded.ok) {
+    throw new InvalidInputError(wifDecodeFailureText(decoded.reason))
   }
-  return t('account.import.wif.invalid')
+  return decoded
 }
 
 export function isPrivateKeyHex(value: string) {

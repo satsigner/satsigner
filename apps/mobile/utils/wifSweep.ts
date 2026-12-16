@@ -7,6 +7,7 @@ import {
   DUST_LIMIT
 } from '@/constants/btc'
 import {
+  MIN_SWEEP_FEE_RATE,
   SWEEP_DEFAULT_OUTPUT_VBYTES,
   SWEEP_EMPTY_WITNESS_VBYTES,
   SWEEP_INPUT_VBYTES,
@@ -14,19 +15,33 @@ import {
   SWEEP_TX_BASE_VBYTES,
   SWEEP_UNCOMPRESSED_P2PKH_INPUT_VBYTES
 } from '@/constants/wifSweep'
+import { t } from '@/locales'
+import type { Account } from '@/types/models/Account'
 import type { ScriptVersionType } from '@/types/models/Script'
+import type { WifDecodeResult } from '@/types/models/Wif'
 import type {
   SignedSweepTransaction,
   SweepCandidateAddress,
   SweepEstimate,
   SweepScriptType,
-  SweepUtxo
+  SweepUtxo,
+  WifSweepRequest
 } from '@/types/models/WifSweep'
 import type { Network } from '@/types/settings/blockchain'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
+import { InvalidInputError } from '@/utils/errors'
 import { getOutputVbytes } from '@/utils/transaction'
+import { requireDecodedWif } from '@/utils/wif'
 
 bitcoinjs.initEccLib(ecc)
+
+type WifSweepRequestDraft = Omit<
+  WifSweepRequest,
+  'compressed' | 'destinationAccount' | 'privateKeyHex'
+> & {
+  decoded: WifDecodeResult
+  destinationAccount: Account | undefined
+}
 
 type SweepEstimateParams = {
   utxos: readonly Pick<SweepUtxo, 'scriptType' | 'value'>[]
@@ -194,6 +209,41 @@ export function computeSweepEstimate({
     return { ok: false, reason: 'belowDust', totalSats }
   }
   return { feeSats, ok: true, receiveSats, totalSats, vbytes }
+}
+
+export function isValidSweepFeeRate(feeRateSatPerVb: number) {
+  return (
+    Number.isFinite(feeRateSatPerVb) && feeRateSatPerVb >= MIN_SWEEP_FEE_RATE
+  )
+}
+
+export function buildWifSweepRequest({
+  decoded,
+  destinationAccount,
+  feeRateSatPerVb,
+  network,
+  server,
+  utxos
+}: WifSweepRequestDraft): WifSweepRequest {
+  const { compressed, privateKeyHex } = requireDecodedWif(decoded)
+  if (!destinationAccount) {
+    throw new InvalidInputError(t('account.sweep.error.noDestination'))
+  }
+  if (!isValidSweepFeeRate(feeRateSatPerVb)) {
+    throw new InvalidInputError(t('account.sweep.error.invalidFeeRate'))
+  }
+  if (utxos.length === 0) {
+    throw new InvalidInputError(t('account.sweep.error.empty'))
+  }
+  return {
+    compressed,
+    destinationAccount,
+    feeRateSatPerVb,
+    network,
+    privateKeyHex,
+    server,
+    utxos
+  }
 }
 
 function createEcdsaSigner(
