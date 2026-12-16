@@ -1272,7 +1272,10 @@
     "scanText": "Scan any Bitcoin or Lightning related QR code.",
     "torch": "Flashlight",
     "torchOff": "Torch Off",
-    "torchOn": "Torch On"
+    "torchOn": "Torch On",
+    "urFountainFragments": "UR fountain: {{received}} fragments",
+    "urFountainProgress": "UR fountain: {{percent}}% ({{received}}/{{expected}})",
+    "urFountainProgressWithParity": "UR fountain: {{percent}}% ({{received}}/{{expected}} + {{parity}} parity)"
   },
   "common": {
     "acknowledge": "Acknowledge",

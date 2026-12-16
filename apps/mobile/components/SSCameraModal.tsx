@@ -91,6 +91,31 @@ function getLensLabel(lens: string): string {
   return parts.join(' ')
 }
 
+const PERCENT = 100
+
+function getUrProgressLabel({
+  received,
+  urExpected,
+  urFountainParts,
+  urProgress
+}: ProgressUI) {
+  if (urExpected === 0) {
+    return t('camera.urFountainFragments', { received })
+  }
+  const counts = {
+    expected: urExpected,
+    percent: Math.round(urProgress * PERCENT),
+    received
+  }
+  if (urFountainParts === 0) {
+    return t('camera.urFountainProgress', counts)
+  }
+  return t('camera.urFountainProgressWithParity', {
+    ...counts,
+    parity: urFountainParts
+  })
+}
+
 const INITIAL_PROGRESS: ProgressUI = {
   received: 0,
   scannedIndices: [],
@@ -751,9 +776,7 @@ function SSCameraModal({
             {progressType === 'ur' ? (
               <>
                 <SSText color="white" center>
-                  {progress.urExpected > 0
-                    ? `UR fountain: ${Math.round(progress.urProgress * 100)}% (${progressReceived}/${progress.urExpected}${progress.urFountainParts > 0 ? ` + ${progress.urFountainParts} parity` : ''})`
-                    : `UR fountain: ${progressReceived} fragments`}
+                  {getUrProgressLabel(progress)}
                 </SSText>
                 <View
                   style={{
