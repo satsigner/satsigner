@@ -413,6 +413,7 @@
     "seed.noSeedAvailable": "No seed available for this key",
     "seed.publicKey": "Public Key",
     "seed.qr.description": "This QR code has your mnemonic seed encoded.",
+    "seed.qr.encodeFailed": "This mnemonic cannot be shown as a SeedQR.",
     "seed.qr.title": "Mnemonic Seed QR Code",
     "seed.seedqr.title": "Seed QR",
     "seed.shareDescriptor": "Share Descriptor",

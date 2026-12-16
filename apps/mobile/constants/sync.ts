@@ -47,6 +47,10 @@ const SYNC_FAILURE_TOAST_LIMIT = 2
 // for a superseded run of the same account before giving up.
 const SUPERSEDED_SYNC_WAIT_TIMEOUT_MS = 15_000
 
+// Maximum time transaction preview waits for a catch-up sync before letting
+// BDK build or report a missing UTXO instead of hanging on "Building transaction…".
+const PRE_BUILD_SYNC_TIMEOUT_MS = 15_000
+
 // The sync ticker holds the progress this long before scrolling to the
 // check kind and back.
 const SYNC_LABEL_TICK_MS = 3000
@@ -72,6 +76,7 @@ export {
   BDK_ESPLORA_PARALLEL_REQUESTS,
   CORE_NODE_WAIT_HEARTBEAT_MS,
   MIN_USABLE_CHECKPOINT_HEIGHT,
+  PRE_BUILD_SYNC_TIMEOUT_MS,
   QUICK_CHECK_ELECTRUM_BATCH_SIZE,
   QUICK_CHECK_ESPLORA_PARALLEL_REQUESTS,
   SEND_SYNC_WARNING_AFTER_MS,

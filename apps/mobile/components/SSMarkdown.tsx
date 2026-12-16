@@ -23,11 +23,8 @@ import type {
   MarkdownInlineSegment
 } from '@/types/models/NostrMarkdown'
 import { setClipboard } from '@/utils/clipboard'
-import {
-  collapseMarkdownSpacers,
-  isSafeHttpUrl,
-  parseMarkdownBlocks
-} from '@/utils/markdown'
+import { collapseMarkdownSpacers, parseMarkdownBlocks } from '@/utils/markdown'
+import { isSafeHttpUrl } from '@/utils/url'
 
 type SSMarkdownProps = {
   content: string

@@ -7,17 +7,26 @@ import {
   buildPsbtWithRpcOrBdkWallet,
   hasInputsMissingFromWallet
 } from '@/api/bdk'
+import { PRE_BUILD_SYNC_TIMEOUT_MS } from '@/constants/sync'
 import { useTransactionPsbt } from '@/hooks/useTransactionPsbt'
 import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import type { Account } from '@/types/models/Account'
+import { isAccountSyncing } from '@/utils/accountSyncRuns'
 import { createMockPsbt } from '@/utils/psbt'
 
 jest.mock<Partial<typeof import('@/api/bdk')>>('@/api/bdk', () => ({
   buildPsbtWithRpcOrBdkWallet: jest.fn(),
   hasInputsMissingFromWallet: jest.fn(() => false)
 }))
+
+jest.mock<Partial<typeof import('@/utils/accountSyncRuns')>>(
+  '@/utils/accountSyncRuns',
+  () => ({
+    isAccountSyncing: jest.fn(() => false)
+  })
+)
 
 const mockSyncAccountWithWallet = jest.fn()
 jest.mock<typeof import('@/hooks/useSyncAccountWithWallet')>(
@@ -138,6 +147,9 @@ async function renderTransactionPsbt(props: HarnessProps) {
 describe('useTransactionPsbt', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    jest.mocked(hasInputsMissingFromWallet).mockReturnValue(false)
+    jest.mocked(isAccountSyncing).mockReturnValue(false)
+    mockSyncAccountWithWallet.mockReset()
     useTransactionBuilderStore.getState().clearTransaction()
     mockUseWallet.mockReturnValue({ wallet: 'stub' })
   })
@@ -245,6 +257,108 @@ describe('useTransactionPsbt', () => {
 
     expect(mockSyncAccountWithWallet).not.toHaveBeenCalled()
     expect(mockBuildPsbt).toHaveBeenCalledTimes(1)
+  })
+
+  it('skips the pre-build sync when the account is not fully synced', async () => {
+    fillBuilder()
+    jest.mocked(hasInputsMissingFromWallet).mockReturnValue(true)
+    mockBuildPsbt.mockRejectedValue(new Error('Unknown UTXO'))
+
+    const { hook } = await renderTransactionPsbt({
+      account: makeAccount({ syncStatus: 'unsynced' }),
+      importedPsbtBase64: undefined
+    })
+
+    expect(mockSyncAccountWithWallet).not.toHaveBeenCalled()
+    expect(mockBuildPsbt).toHaveBeenCalledTimes(1)
+    expect(hook.current?.psbtBuildStatus).toBe('error')
+  })
+
+  it('skips the pre-build sync when a sync is already running for the account', async () => {
+    fillBuilder()
+    jest.mocked(isAccountSyncing).mockReturnValue(true)
+    jest.mocked(hasInputsMissingFromWallet).mockReturnValue(true)
+    mockBuildPsbt.mockRejectedValue(new Error('Unknown UTXO'))
+
+    const { hook } = await renderTransactionPsbt({
+      account: makeAccount({ syncStatus: 'synced' }),
+      importedPsbtBase64: undefined
+    })
+
+    expect(mockSyncAccountWithWallet).not.toHaveBeenCalled()
+    expect(mockBuildPsbt).toHaveBeenCalledTimes(1)
+    expect(hook.current?.psbtBuildStatus).toBe('error')
+  })
+
+  it('proceeds to build instead of hanging when the pre-build sync times out', async () => {
+    jest.useFakeTimers()
+    try {
+      fillBuilder()
+      jest.mocked(hasInputsMissingFromWallet).mockReturnValue(true)
+      mockSyncAccountWithWallet.mockReturnValueOnce(
+        new Promise(() => {
+          // intentionally never settles
+        })
+      )
+      mockBuildPsbt.mockRejectedValue(new Error('Unknown UTXO'))
+
+      const { hook } = await renderTransactionPsbt({
+        account: makeAccount({ syncStatus: 'synced' }),
+        importedPsbtBase64: undefined
+      })
+
+      expect(hook.current?.psbtBuildStatus).toBe('building')
+      expect(mockBuildPsbt).not.toHaveBeenCalled()
+
+      await act(async () => {
+        jest.advanceTimersByTime(PRE_BUILD_SYNC_TIMEOUT_MS)
+        await Promise.resolve()
+      })
+
+      expect(mockSyncAccountWithWallet).toHaveBeenCalledTimes(1)
+      expect(mockBuildPsbt).toHaveBeenCalledTimes(1)
+      expect(hook.current?.psbtBuildStatus).toBe('error')
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it('stores a pre-build sync that finishes after the wait timed out', async () => {
+    jest.useFakeTimers()
+    const { updateAccount } = useAccountsStore.getState()
+    const mockUpdateAccount = jest.fn()
+    useAccountsStore.setState({ updateAccount: mockUpdateAccount })
+    try {
+      fillBuilder()
+      jest.mocked(hasInputsMissingFromWallet).mockReturnValue(true)
+      const lateSync = Promise.withResolvers<Account | null>()
+      mockSyncAccountWithWallet.mockReturnValueOnce(lateSync.promise)
+      mockBuildPsbt.mockRejectedValue(new Error('Unknown UTXO'))
+
+      await renderTransactionPsbt({
+        account: makeAccount(),
+        importedPsbtBase64: undefined
+      })
+      await act(async () => {
+        jest.advanceTimersByTime(PRE_BUILD_SYNC_TIMEOUT_MS)
+        await Promise.resolve()
+      })
+      expect(mockBuildPsbt).toHaveBeenCalledTimes(1)
+      expect(mockUpdateAccount).not.toHaveBeenCalled()
+
+      const synced = makeAccount({ lastSyncedAt: new Date('2026-12-15') })
+      await act(async () => {
+        lateSync.resolve(synced)
+        await lateSync.promise
+      })
+
+      expect(mockUpdateAccount).toHaveBeenCalledWith(synced)
+    } finally {
+      act(() => {
+        useAccountsStore.setState({ updateAccount })
+      })
+      jest.useRealTimers()
+    }
   })
 
   it('reports an invalid output address once, not on every account update', async () => {

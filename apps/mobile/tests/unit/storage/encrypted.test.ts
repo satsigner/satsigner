@@ -25,7 +25,8 @@ describe('encrypted storage', () => {
       expect(SecureStore.setItemAsync).toHaveBeenCalledTimes(1)
       expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
         '1_key_secret.acc-1.0.pair',
-        JSON.stringify({ iv: 'iv-value', secret: 'encrypted-secret' })
+        JSON.stringify({ iv: 'iv-value', secret: 'encrypted-secret' }),
+        { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }
       )
     })
 
@@ -34,7 +35,17 @@ describe('encrypted storage', () => {
 
       expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
         '1_key_secret.acc-1.2.pair',
-        JSON.stringify({ iv: 'iv-2', secret: 'secret-2' })
+        JSON.stringify({ iv: 'iv-2', secret: 'secret-2' }),
+        { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }
+      )
+    })
+
+    it('rejects empty secret or iv', async () => {
+      await expect(storeKeySecret('acc-1', 0, '', 'iv-1')).rejects.toThrow(
+        'non-empty'
+      )
+      await expect(storeKeySecret('acc-1', 0, 'secret-1', '')).rejects.toThrow(
+        'non-empty'
       )
     })
 
@@ -95,6 +106,14 @@ describe('encrypted storage', () => {
         secret: 'new-secret'
       })
     })
+
+    it('returns null instead of falling back to stale split items when pair is corrupt', async () => {
+      await SecureStore.setItemAsync('1_key_secret.acc-1.0', 'stale-secret')
+      await SecureStore.setItemAsync('1_key_iv.acc-1.0', 'stale-iv')
+      await SecureStore.setItemAsync('1_key_secret.acc-1.0.pair', '{corrupt')
+
+      await expect(getKeySecret('acc-1', 0)).resolves.toBeNull()
+    })
   })
 
   describe('deleteKeySecret', () => {
@@ -154,6 +173,29 @@ describe('encrypted storage', () => {
 
       expect(result1).toBeNull()
       expect(result2).toStrictEqual({ iv: 'iv-2', secret: 'secret-2' })
+    })
+
+    it('attempts every key deletion even when one rejects', async () => {
+      await storeKeySecret('acc-1', 0, 'secret-0', 'iv-0')
+      await storeKeySecret('acc-1', 1, 'secret-1', 'iv-1')
+
+      const deleteMock = jest.mocked(SecureStore.deleteItemAsync)
+      const original = deleteMock.getMockImplementation()
+      deleteMock.mockImplementation((key: string) => {
+        if (key === '1_key_secret.acc-1.0.pair') {
+          return Promise.reject(new Error('keychain error'))
+        }
+        return original ? original(key) : Promise.resolve()
+      })
+
+      await expect(deleteAllKeySecrets('acc-1', 2)).rejects.toThrow(
+        'keychain error'
+      )
+
+      if (original) {
+        deleteMock.mockImplementation(original)
+      }
+      await expect(getKeySecret('acc-1', 1)).resolves.toBeNull()
     })
   })
 })

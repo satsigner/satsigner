@@ -307,6 +307,25 @@ describe('getProfileFromKind0Content', () => {
     expect(getProfileFromKind0Content('["Satoshi"]')).toBeNull()
     expect(getProfileFromKind0Content('not json')).toBeNull()
   })
+
+  it('drops non-http picture and banner URLs', () => {
+    const jsScheme = ['javascript', 'alert(1)'].join(':')
+    expect(
+      getProfileFromKind0Content(
+        JSON.stringify({
+          banner: 'file:///etc/passwd',
+          name: 'Satoshi',
+          picture: jsScheme
+        })
+      )
+    ).toStrictEqual({
+      banner: undefined,
+      displayName: 'Satoshi',
+      lud16: undefined,
+      nip05: undefined,
+      picture: undefined
+    })
+  })
 })
 
 describe('getChangedProfileFields', () => {
