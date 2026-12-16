@@ -347,7 +347,9 @@ export function createURStreamDecoder(): URStreamDecoder {
     },
     progress() {
       try {
-        const p = decoder.estimatedPercentComplete()
+        // estimatedPercentComplete() also counts repeated parts, so a stream
+        // missing one part would creep up to 99%.
+        const p = decoder.getProgress()
         if (typeof p === 'number' && !Number.isNaN(p)) {
           return p
         }
