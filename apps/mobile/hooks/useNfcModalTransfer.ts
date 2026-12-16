@@ -107,8 +107,8 @@ export function useNfcModalTransfer({
     }
   }
 
-  async function handleClose() {
-    await (mode === 'read' ? cancelNFCScan() : cancelNFCEmitterScan())
+  function handleClose() {
+    void (mode === 'read' ? cancelNFCScan() : cancelNFCEmitterScan())
     onClose()
   }
 
@@ -126,7 +126,7 @@ export function useNfcModalTransfer({
 
   function handlePrimaryPress() {
     if (isActive) {
-      void handleClose()
+      handleClose()
       return
     }
     if (mode === 'read') {

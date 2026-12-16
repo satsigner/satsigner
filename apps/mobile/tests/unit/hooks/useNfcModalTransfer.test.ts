@@ -178,11 +178,27 @@ describe('useNfcModalTransfer', () => {
     const { hook, params } = await renderTransfer()
 
     await act(async () => {
-      await hook.current?.handleClose()
+      hook.current?.handleClose()
     })
 
     expect(mockEmitter.cancelNFCScan).toHaveBeenCalledTimes(1)
     expect(mockReader.cancelNFCScan).not.toHaveBeenCalled()
+    expect(params.onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes without waiting for the NFC teardown', async () => {
+    mockEmitter.emitNFCTag.mockReturnValue(
+      Promise.withResolvers<undefined>().promise
+    )
+    mockEmitter.cancelNFCScan.mockReturnValueOnce(
+      Promise.withResolvers<undefined>().promise
+    )
+    const { hook, params } = await renderTransfer()
+
+    await act(async () => {
+      hook.current?.handleClose()
+    })
+
     expect(params.onClose).toHaveBeenCalledTimes(1)
   })
 
@@ -202,7 +218,7 @@ describe('useNfcModalTransfer', () => {
     const { hook, params } = await renderTransfer({ mode: 'read' })
 
     await act(async () => {
-      await hook.current?.handleClose()
+      hook.current?.handleClose()
     })
 
     expect(mockReader.cancelNFCScan).toHaveBeenCalledTimes(1)
