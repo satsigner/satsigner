@@ -17,7 +17,10 @@ import { applyUtxoDenylist } from '@/utils/utxoList'
 const FALLBACK_SWEEP_FEE_RATE = 1
 
 type ExposureSweepParams = {
-  account: Pick<Account, 'addresses' | 'excludedUtxoOutpoints' | 'utxos'>
+  account: Pick<
+    Account,
+    'addresses' | 'excludedUtxoOutpoints' | 'transactions' | 'utxos'
+  >
   utxos: Utxo[]
   label: string
 }
@@ -50,10 +53,20 @@ function getHeldUtxos(account: Pick<Account, 'utxos'>, utxos: Utxo[]): Utxo[] {
   return account.utxos.filter((utxo) => requested.has(getUtxoOutpoint(utxo)))
 }
 
-function getSourceAddresses(utxos: Utxo[]): Set<string> {
-  return new Set(
-    utxos.flatMap((utxo) => (utxo.addressTo ? [utxo.addressTo] : []))
-  )
+// Stored address summaries can lag behind a payment, so any address the
+// account has seen in its transactions or UTXOs counts as used.
+function getUsedAddresses(
+  account: Pick<Account, 'transactions' | 'utxos'>,
+  utxos: Utxo[]
+): Set<string> {
+  return new Set([
+    ...[...account.utxos, ...utxos].flatMap((utxo) =>
+      utxo.addressTo ? [utxo.addressTo] : []
+    ),
+    ...account.transactions.flatMap((tx) =>
+      tx.vout.map((output) => output.address)
+    )
+  ])
 }
 
 /**
@@ -79,7 +92,7 @@ export function buildExposureSweepDraft({
 
   const destination = pickFreshReceiveAddress(
     account.addresses,
-    getSourceAddresses(utxos),
+    getUsedAddresses(account, utxos),
     { taprootExposed }
   )
   const inputsOnly = { fee: 0, feeRate, inputs, outputs: [] }

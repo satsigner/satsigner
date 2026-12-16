@@ -54,6 +54,7 @@ function buildDraft({
     account: {
       addresses: [makeAddress(ADDR_SOURCE, 2), makeAddress(ADDR_FRESH)],
       excludedUtxoOutpoints: [],
+      transactions: [],
       utxos,
       ...account
     },
@@ -129,6 +130,28 @@ describe('buildExposureSweepDraft', () => {
     const draft = buildDraft({
       account: { excludedUtxoOutpoints: ['bb:0'] },
       utxos: [makeUtxo('aa', 100_000), excluded]
+    })
+
+    expect(draft?.outputs).toHaveLength(0)
+  })
+
+  it('skips a destination the account already paid, despite a stale summary', () => {
+    const draft = buildDraft({
+      account: {
+        transactions: [
+          {
+            id: 'cc',
+            lockTimeEnabled: false,
+            prices: {},
+            received: 10_000,
+            sent: 0,
+            type: 'receive',
+            vin: [],
+            vout: [{ address: ADDR_FRESH, script: '', value: 10_000 }]
+          }
+        ]
+      },
+      utxos: [makeUtxo('aa', 100_000)]
     })
 
     expect(draft?.outputs).toHaveLength(0)
