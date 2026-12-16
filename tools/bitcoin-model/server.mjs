@@ -23,6 +23,11 @@ import {
   SECURITY_INVARIANTS,
   summarizeRoadmap
 } from './roadmap.mjs'
+import { executeAgentToolCall } from './sandbox-executor.mjs'
+import {
+  DEFAULT_SIGNET_ELECTRUM_URL,
+  syncSampleAccountFromElectrum
+} from './signet-electrum.mjs'
 import {
   addBenchmarkRun,
   addDatasetEntry,
@@ -60,11 +65,46 @@ const STATE_FILE = path.join(WORKSPACE_ROOT, 'tracker-state.json')
 const HF_CACHE_DIR =
   process.env.HF_HUB_CACHE ||
   path.join(os.homedir(), '.cache', 'huggingface', 'hub')
+const GBNF_GRAMMAR_PATH = path.resolve(
+  REPO_ROOT,
+  'packages/bitcoin-agent/spec/tool-call.gbnf'
+)
+
+export function extractLlamaCliReply(stdout, userPrompt) {
+  let text = String(stdout || '')
+  // Strip llama.cpp banner up to the echoed user prompt (which llama-cli may truncate with "... (truncated)")
+  const promptNeedle = String(userPrompt || '').trim()
+  if (promptNeedle) {
+    const idx = text.lastIndexOf(promptNeedle)
+    if (idx !== -1) {
+      text = text.slice(idx + promptNeedle.length)
+    } else {
+      const truncIdx = text.lastIndexOf('... (truncated)')
+      if (truncIdx !== -1) {
+        text = text.slice(truncIdx + '... (truncated)'.length)
+      } else {
+        const lastLine = promptNeedle.split('\n').at(-1)?.trim() || ''
+        const lineIdx = lastLine ? text.lastIndexOf(lastLine) : -1
+        if (lineIdx !== -1) {
+          text = text.slice(lineIdx + lastLine.length)
+        }
+      }
+    }
+  }
+  // Strip trailing timing & Exiting footer
+  text = text.replace(/\n*\[\s*Prompt:[\s\S]*$/i, '')
+  text = text.replace(/\n*Exiting\.\.\.\s*$/i, '')
+  text = text.replace(/\[end of text\]\s*$/i, '')
+  return text.trim()
+}
+
 const MAX_BODY = 32 * 1024
 
 const listeners = new Set()
 let child = null
 let job = null
+let liveSignetAccount = null
+let liveSignetUrl = DEFAULT_SIGNET_ELECTRUM_URL
 
 function send(res, status, body, type = 'application/json') {
   const payload = typeof body === 'string' ? body : JSON.stringify(body)
@@ -330,7 +370,9 @@ async function buildDashboardPayload() {
     roadmap: summarizeRoadmap(state.tasks),
     securityInvariants: SECURITY_INVARIANTS,
     testSandbox: {
-      account: SAMPLE_SIGNET_ACCOUNT,
+      account: liveSignetAccount || SAMPLE_SIGNET_ACCOUNT,
+      electrumUrl: liveSignetUrl,
+      liveSynced: Boolean(liveSignetAccount),
       presets: TEST_PRESETS
     },
     toolVersion: TOOL_VERSION,
@@ -598,6 +640,27 @@ async function handleApi(req, res, url) {
     return
   }
 
+  if (req.method === 'POST' && url.pathname === '/api/test/sync-signet') {
+    const body = await readBody(req)
+    const electrumUrl = String(
+      body.electrumUrl || liveSignetUrl || DEFAULT_SIGNET_ELECTRUM_URL
+    ).trim()
+    log(`$ electrum sync ${electrumUrl} (Sample segwit Signet)`)
+    try {
+      const account = await syncSampleAccountFromElectrum({ electrumUrl })
+      liveSignetAccount = account
+      liveSignetUrl = electrumUrl
+      log(
+        `done: synced Signet tip #${account.electrum.blockHeight} · ${account.balanceSats} sats (${account.utxos.length} UTXO${account.utxos.length === 1 ? '' : 's'})`
+      )
+      send(res, 200, { account, electrumUrl, ok: true })
+    } catch (error) {
+      log(`error: electrum sync failed: ${error.message}`)
+      send(res, 502, { error: error.message })
+    }
+    return
+  }
+
   if (req.method === 'POST' && url.pathname === '/api/test/chat') {
     const body = await readBody(req)
     const userMessage = String(body.message || '').trim()
@@ -610,6 +673,11 @@ async function handleApi(req, res, url) {
       Math.max(32, Number(body.maxTokens) || 512)
     )
     const expectJson = Boolean(body.expectJson)
+    const useLiveAccount = body.useLiveAccount !== false
+    const activeAccount =
+      useLiveAccount && liveSignetAccount
+        ? liveSignetAccount
+        : SAMPLE_SIGNET_ACCOUNT
 
     if (!userMessage) {
       send(res, 400, { error: 'message is required' })
@@ -635,13 +703,21 @@ async function handleApi(req, res, url) {
         return
       }
 
-      log(`$ POST ${endpoint} (local llama-server)`)
+      const grammar = expectJson
+        ? await readFile(GBNF_GRAMMAR_PATH, 'utf8')
+        : undefined
+      log(`$ POST ${endpoint} (local llama-server${expectJson ? ', GBNF' : ''})`)
       const upstream = await fetch(endpoint, {
         body: JSON.stringify({
+          ...(grammar ? { grammar } : {}),
           max_tokens: maxTokens,
-          messages: buildChatMessages({ history, userMessage }),
+          messages: buildChatMessages({
+            account: activeAccount,
+            history,
+            userMessage
+          }),
           model: modelPath || 'local-model',
-          temperature: 0.2
+          temperature: expectJson ? 0 : 0.2
         }),
         headers: { 'content-type': 'application/json' },
         method: 'POST'
@@ -662,10 +738,11 @@ async function handleApi(req, res, url) {
           ? Math.round((completionTokens / (elapsedMs / 1000)) * 10) / 10
           : null
       const checks = inspectModelResponse(reply, { expectJson })
+      const toolResult = executeAgentToolCall(reply, activeAccount)
       log(
-        `done: test chat via llama-server (${elapsedMs}ms${tokPerSec ? `, ${tokPerSec} tok/s` : ''})`
+        `done: test chat via llama-server (${elapsedMs}ms${tokPerSec ? `, ${tokPerSec} tok/s` : ''}${toolResult ? `, tool=${toolResult.tool}` : ''})`
       )
-      send(res, 200, { checks, elapsedMs, reply, tokPerSec })
+      send(res, 200, { checks, elapsedMs, reply, tokPerSec, toolResult })
       return
     }
 
@@ -689,30 +766,43 @@ async function handleApi(req, res, url) {
       return
     }
 
-    const prompt = buildTestPrompt({ history, userMessage })
-    log(`$ llama-cli -m ${path.basename(modelPath)} -n ${maxTokens} --temp 0.2`)
+    const systemContext = `${buildChatMessages({ account: activeAccount, history: [], userMessage: '' })[0].content}`
+    const turnPrompt =
+      history.length > 0
+        ? `${history
+            .slice(-6)
+            .map((t) => `${t.role === 'assistant' ? 'Assistant' : 'User'}: ${t.content}`)
+            .join('\n')}\nUser: ${userMessage}`
+        : userMessage
 
-    const reply = await new Promise((resolve, reject) => {
-      const proc = spawn(
-        'llama-cli',
-        [
-          '-m',
-          modelPath,
-          '-p',
-          prompt,
-          '-n',
-          String(maxTokens),
-          '--temp',
-          '0.2',
-          '--no-display-prompt',
-          '-no-cnv'
-        ],
-        {
-          cwd: WORKSPACE_ROOT,
-          env: process.env,
-          stdio: ['ignore', 'pipe', 'pipe']
-        }
-      )
+    const cliArgs = [
+      '-m',
+      modelPath,
+      '-sys',
+      systemContext,
+      '-p',
+      turnPrompt,
+      '-n',
+      String(maxTokens),
+      '--temp',
+      expectJson ? '0' : '0.2',
+      '--no-display-prompt',
+      '-st',
+      '--simple-io',
+      '--log-disable'
+    ]
+    if (expectJson) {
+      cliArgs.push('--grammar-file', GBNF_GRAMMAR_PATH)
+    }
+
+    log(`$ llama-cli -m ${path.basename(modelPath)} -n ${maxTokens}${expectJson ? ' --grammar-file tool-call.gbnf' : ''}`)
+
+    const rawOut = await new Promise((resolve, reject) => {
+      const proc = spawn('llama-cli', cliArgs, {
+        cwd: WORKSPACE_ROOT,
+        env: process.env,
+        stdio: ['ignore', 'pipe', 'pipe']
+      })
       let out = ''
       let err = ''
       proc.stdout.on('data', (chunk) => {
@@ -724,7 +814,7 @@ async function handleApi(req, res, url) {
       proc.on('error', reject)
       proc.on('close', (code) => {
         if (code === 0) {
-          resolve(out.trim())
+          resolve(out)
         } else {
           reject(
             new Error(
@@ -735,10 +825,15 @@ async function handleApi(req, res, url) {
       })
     })
 
+    const reply = extractLlamaCliReply(rawOut, turnPrompt)
+
     const elapsedMs = Date.now() - startedAt
     const checks = inspectModelResponse(reply, { expectJson })
-    log(`done: test chat via llama-cli (${elapsedMs}ms)`)
-    send(res, 200, { checks, elapsedMs, reply, tokPerSec: null })
+    const toolResult = executeAgentToolCall(reply, activeAccount)
+    log(
+      `done: test chat via llama-cli (${elapsedMs}ms${toolResult ? `, tool=${toolResult.tool}` : ''})`
+    )
+    send(res, 200, { checks, elapsedMs, reply, tokPerSec: null, toolResult })
     return
   }
 

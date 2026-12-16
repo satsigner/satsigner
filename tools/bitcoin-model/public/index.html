@@ -615,57 +615,111 @@
       .chat-thread {
         display: flex;
         flex-direction: column;
-        gap: 12px;
-        min-height: 16rem;
-        max-height: 28rem;
+        gap: 14px;
+        min-height: 20rem;
+        max-height: 32rem;
         margin-top: 14px;
-        padding: 14px;
+        padding: 16px;
         overflow-y: auto;
-        border: 1px solid #242424;
-        border-radius: 6px;
-        background: #0d0d0d;
+        border: 1px solid #262626;
+        border-radius: 10px;
+        background: #0b0b0d;
       }
       .chat-empty {
         margin: auto;
-        color: #777777;
-        font-size: 13px;
-        text-align: center;
-      }
-      .chat-msg {
-        max-width: 90%;
-        padding: 12px 14px;
-        border-radius: 6px;
+        max-width: 28rem;
+        color: #7a7a82;
         font-size: 13px;
         line-height: 1.5;
-        white-space: pre-wrap;
+        text-align: center;
+      }
+      .chat-row {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        max-width: 84%;
+      }
+      .chat-row.user {
+        align-self: flex-end;
+        align-items: flex-end;
+      }
+      .chat-row.assistant,
+      .chat-row.error {
+        align-self: flex-start;
+        align-items: flex-start;
+      }
+      .chat-role {
+        font-size: 11px;
+        font-weight: 500;
+        color: #7c7c85;
+        padding: 0 4px;
+      }
+      .chat-msg {
+        padding: 10px 14px;
+        border-radius: 12px;
+        font-size: 13.5px;
+        line-height: 1.5;
         overflow-wrap: anywhere;
       }
-      .chat-msg.user {
-        align-self: flex-end;
-        background: #232323;
+      .chat-body {
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .chat-row.user .chat-msg {
+        background: #2563eb;
         color: #ffffff;
+        border-bottom-right-radius: 4px;
       }
-      .chat-msg.assistant {
-        align-self: flex-start;
-        border: 1px solid #262626;
-        background: #141414;
-        color: #efefef;
+      .chat-row.assistant .chat-msg {
+        border: 1px solid #26262b;
+        background: #151519;
+        color: #f1f1f4;
+        border-bottom-left-radius: 4px;
       }
-      .chat-msg.error {
-        align-self: flex-start;
+      .chat-row.error .chat-msg {
         border: 1px solid #5a2a2a;
         background: #231111;
         color: #ffb4b4;
+      }
+      .chat-tool-card {
+        margin-top: 8px;
+        border: 1px solid #22362a;
+        border-radius: 8px;
+        background: #0f1612;
+        padding: 8px 10px;
+      }
+      .chat-tool-card summary {
+        cursor: pointer;
+        font-size: 12px;
+        color: #8ee0a8;
+        font-weight: 500;
+      }
+      .chat-tool-card pre {
+        margin: 6px 0 0;
+        padding: 8px;
+        background: #090c0a;
+        border-radius: 6px;
+        overflow: auto;
+        font-size: 11px;
+        color: #d6f5e0;
       }
       .chat-meta {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         gap: 6px;
-        margin-top: 8px;
-        color: #8a8a8a;
+        margin-top: 2px;
+        padding: 0 4px;
+        color: #7c7c85;
         font-family: 'SF Mono', ui-monospace, monospace;
         font-size: 11px;
+      }
+      .chat-thinking {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: #9a9aa4;
+        font-size: 12.5px;
       }
       .chat-composer {
         display: flex;
@@ -675,7 +729,31 @@
       }
       .chat-composer textarea {
         flex: 1;
-        min-height: 3.2rem;
+        min-height: 2.75rem;
+        max-height: 9rem;
+        resize: vertical;
+        padding: 10px 12px;
+        border-radius: 8px;
+      }
+      .chat-composer-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 8px;
+        font-size: 12px;
+        color: #8a8a94;
+      }
+      .chat-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        user-select: none;
+      }
+      .chat-toggle input {
+        width: auto;
+        margin: 0;
       }
       @media (max-width: 980px) {
         .workspace {
@@ -1320,12 +1398,36 @@
               buttons or type any prompt below.
             </p>
 
-            <details class="card" style="padding: 14px 18px">
+            <details class="card" style="padding: 14px 18px" open>
               <summary
                 style="cursor: pointer; font-size: 13px; font-weight: 500"
               >
                 Sample Signet Account Context (read-only, no seed/xprv)
               </summary>
+              <div
+                style="
+                  display: flex;
+                  gap: 8px;
+                  align-items: flex-end;
+                  margin-top: 10px;
+                  flex-wrap: wrap;
+                "
+              >
+                <label class="field" style="flex: 1; min-width: 240px">
+                  Signet Electrum server
+                  <input
+                    id="test-electrum-url"
+                    value="ssl://mempool.space:60602"
+                  />
+                </label>
+                <button
+                  id="test-sync-signet"
+                  class="primary compact"
+                  type="button"
+                >
+                  Sync live Signet (Electrum)
+                </button>
+              </div>
               <div id="test-account-summary" style="margin-top: 10px"></div>
             </details>
 
@@ -1375,12 +1477,20 @@
               <form id="test-chat-form" class="chat-composer">
                 <textarea
                   id="test-chat-input"
-                  placeholder="Ask about the Sample (segwit) Signet UTXOs, privacy risks, descriptor, or draft a send… (Cmd/Ctrl+Enter to send)"
+                  rows="1"
+                  placeholder="Ask about your Signet UTXOs, privacy risks, descriptor, or draft a send… (Enter to send, Shift+Enter for newline)"
                 ></textarea>
                 <button id="test-send-btn" type="submit" class="primary">
                   Send
                 </button>
               </form>
+              <div class="chat-composer-bar">
+                <label class="chat-toggle">
+                  <input id="test-gbnf-toggle" type="checkbox" />
+                  Strict JSON tool-call mode (GBNF grammar)
+                </label>
+                <span>Enter to send · Shift+Enter for newline</span>
+              </div>
             </div>
           </section>
         </div>
@@ -1441,6 +1551,52 @@
         return data
       }
 
+      const STORAGE_KEYS = {
+        activeTab: 'satsigner.modelConsole.activeTab',
+        chatHistory: 'satsigner.modelConsole.chatHistory',
+        gbnf: 'satsigner.modelConsole.gbnf'
+      }
+
+      function loadSavedTab() {
+        const hashTab = location.hash.replace(/^#/, '')
+        const valid = new Set(
+          [...$$('.tabs button')].map((btn) => btn.dataset.tab)
+        )
+        if (hashTab && valid.has(hashTab)) {
+          return hashTab
+        }
+        try {
+          const saved = localStorage.getItem(STORAGE_KEYS.activeTab)
+          if (saved && valid.has(saved)) {
+            return saved
+          }
+        } catch {
+          // ignore storage errors
+        }
+        return 'roadmap'
+      }
+
+      function loadSavedChat() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.chatHistory)
+          const parsed = raw ? JSON.parse(raw) : []
+          return Array.isArray(parsed) ? parsed.slice(-40) : []
+        } catch {
+          return []
+        }
+      }
+
+      function saveChatHistory() {
+        try {
+          localStorage.setItem(
+            STORAGE_KEYS.chatHistory,
+            JSON.stringify(state.chatHistory.slice(-40))
+          )
+        } catch {
+          // ignore storage errors
+        }
+      }
+
       function setTab(name) {
         state.activeTab = name
         for (const btn of $$('.tabs button')) {
@@ -1448,6 +1604,14 @@
         }
         for (const panel of $$('section.panel')) {
           panel.hidden = panel.dataset.panel !== name
+        }
+        try {
+          localStorage.setItem(STORAGE_KEYS.activeTab, name)
+        } catch {
+          // ignore storage errors
+        }
+        if (location.hash !== `#${name}`) {
+          history.replaceState(null, '', `#${name}`)
         }
       }
 
@@ -1918,16 +2082,23 @@
       }
 
       function renderTestSandbox(d) {
-        const { account, presets } = d.testSandbox
+        const { account, electrumUrl, liveSynced, presets } = d.testSandbox
+        if (electrumUrl && !$('#test-electrum-url').value) {
+          $('#test-electrum-url').value = electrumUrl
+        }
+        const electrumInfo = account.electrum
+          ? `<dt>Electrum</dt><dd class="mono"><span class="badge pass">live</span> ${escapeHtml(account.electrum.serverUrl)} · tip #${account.electrum.blockHeight.toLocaleString()} · est. ${account.electrum.estimatedFeeSatVb} sat/vB</dd>`
+          : '<dt>Electrum</dt><dd><span class="badge warn">offline fixture</span> click "Sync live Signet (Electrum)" to query chain</dd>'
         $('#test-account-summary').innerHTML = `
           <dl class="kv">
             <dt>Account</dt><dd>${escapeHtml(account.name)} · ${escapeHtml(account.network)} · ${escapeHtml(account.scriptVersion)}</dd>
-            <dt>Balance</dt><dd class="mono">${account.balanceSats.toLocaleString()} sats (${account.utxos.length} UTXOs)</dd>
+            ${electrumInfo}
+            <dt>Balance</dt><dd class="mono">${account.balanceSats.toLocaleString()} sats (${account.utxos.length} UTXOs${liveSynced ? ', live Signet' : ''})</dd>
             <dt>Receive addr</dt><dd class="mono">${escapeHtml(account.receiveAddress)}</dd>
             <dt>Descriptor</dt><dd class="mono">${escapeHtml(account.descriptor)}</dd>
           </dl>
           <table>
-            <thead><tr><th>Outpoint</th><th>Value</th><th>KYC</th><th>Label</th></tr></thead>
+            <thead><tr><th>Outpoint</th><th>Value</th><th>Confs</th><th>KYC</th><th>Label</th></tr></thead>
             <tbody>
               ${account.utxos
                 .map(
@@ -1935,6 +2106,7 @@
                   <tr>
                     <td class="mono">${escapeHtml(u.outpoint.slice(0, 14))}…:${escapeHtml(u.outpoint.split(':')[1])}</td>
                     <td class="mono">${u.valueSats.toLocaleString()} sats</td>
+                    <td class="mono">${typeof u.confirmations === 'number' ? u.confirmations.toLocaleString() : '—'}</td>
                     <td><span class="badge ${u.kyc ? 'warn' : 'pass'}">${u.kyc ? 'KYC' : 'non-KYC'}</span></td>
                     <td>${escapeHtml(u.label)}</td>
                   </tr>`
@@ -1943,9 +2115,13 @@
             </tbody>
           </table>`
 
-        const ggufs = d.models.filter(
-          (m) => m.source === 'workspace' && m.path.endsWith('.gguf')
-        )
+        const ggufs = d.models
+          .filter((m) => m.source === 'workspace' && m.path.endsWith('.gguf'))
+          .toSorted((a, b) => {
+            const aFine = a.name.startsWith('satsigner-bitcoin-') ? 0 : 1
+            const bFine = b.name.startsWith('satsigner-bitcoin-') ? 0 : 1
+            return aFine - bFine
+          })
         const select = $('#test-model-select')
         const prev = select.value
         if (ggufs.length === 0) {
@@ -1973,40 +2149,44 @@
 
       function renderChatThread() {
         const thread = $('#test-chat-thread')
-        if (state.chatHistory.length === 0) {
+        if (state.chatHistory.length === 0 && !state.chatBusy) {
           thread.innerHTML =
-            '<div class="chat-empty">Pick a quick scenario button above or type a message below to test the model against the Signet sample account.</div>'
+            '<div class="chat-empty">Pick a quick scenario button above or type a message below to chat with the local Bitcoin model against your Signet sample account.</div>'
           return
         }
-        thread.innerHTML = state.chatHistory
-          .map(
-            (msg) => `
-            <div class="chat-msg ${escapeHtml(msg.role)}">
-              <div>${escapeHtml(msg.content)}</div>
-              ${
-                msg.meta
-                  ? `<div class="chat-meta">
-                      <span>${escapeHtml(msg.meta.timing)}</span>
-                      ${(msg.meta.checks || [])
-                        .map(
-                          (c) =>
-                            `<span class="badge ${escapeHtml(c.status)}">${escapeHtml(c.label)}: ${escapeHtml(c.status)}</span>`
-                        )
-                        .join('')}
-                    </div>`
-                  : ''
-              }
-            </div>`
+        const rows = state.chatHistory.map((msg) => {
+          const roleLabel =
+            msg.role === 'user'
+              ? 'You'
+              : msg.role === 'error'
+                ? 'Error'
+                : 'Satsigner Copilot'
+          const toolHtml = msg.toolResult
+            ? `<details class="chat-tool-card" open><summary>Executed Bitcoin tool: <code>${escapeHtml(msg.toolResult.tool)}</code> (deterministic engine)</summary><pre class="mono">${escapeHtml(JSON.stringify(msg.toolResult.result, null, 2))}</pre></details>`
+            : ''
+          const metaHtml = msg.meta
+            ? `<div class="chat-meta"><span>${escapeHtml(msg.meta.timing)}</span>${(msg.meta.checks || []).map((c) => `<span class="badge ${escapeHtml(c.status)}">${escapeHtml(c.label)}: ${escapeHtml(c.status)}</span>`).join('')}</div>`
+            : ''
+          return `<div class="chat-row ${escapeHtml(msg.role)}"><div class="chat-role">${escapeHtml(roleLabel)}</div><div class="chat-msg"><div class="chat-body">${escapeHtml(msg.content)}</div>${toolHtml}</div>${metaHtml}</div>`
+        })
+        if (state.chatBusy) {
+          rows.push(
+            '<div class="chat-row assistant"><div class="chat-role">Satsigner Copilot</div><div class="chat-msg"><span class="chat-thinking">Thinking locally…</span></div></div>'
           )
-          .join('')
+        }
+        thread.innerHTML = rows.join('')
         thread.scrollTop = thread.scrollHeight
       }
 
-      async function sendTestMessage(message, { expectJson = false } = {}) {
+      async function sendTestMessage(message, { expectJson } = {}) {
         const text = String(message || '').trim()
         if (!text || state.chatBusy) {
           return
         }
+        const useGbnf =
+          typeof expectJson === 'boolean'
+            ? expectJson
+            : Boolean($('#test-gbnf-toggle').checked)
         state.chatBusy = true
         $('#test-send-btn').disabled = true
         $('#test-send-btn').textContent = 'Running…'
@@ -2016,6 +2196,7 @@
           .map((m) => ({ content: m.content, role: m.role }))
 
         state.chatHistory.push({ content: text, role: 'user' })
+        saveChatHistory()
         renderChatThread()
         if (state.dashboard) {
           renderTestSandbox(state.dashboard)
@@ -2025,7 +2206,7 @@
           const res = await api('/api/test/chat', {
             body: JSON.stringify({
               backend: $('#test-backend').value,
-              expectJson,
+              expectJson: useGbnf,
               history: historyForApi,
               maxTokens: Number($('#test-max-tokens').value) || 512,
               message: text,
@@ -2038,13 +2219,16 @@
           state.chatHistory.push({
             content: res.reply || '(empty response)',
             meta: { checks: res.checks, timing },
-            role: 'assistant'
+            role: 'assistant',
+            toolResult: res.toolResult || null
           })
+          saveChatHistory()
         } catch (error) {
           state.chatHistory.push({
             content: `Error: ${error.message}`,
             role: 'error'
           })
+          saveChatHistory()
           appendLog('error', `test chat: ${error.message}`)
         } finally {
           state.chatBusy = false
@@ -2357,6 +2541,24 @@
       })
 
       // Test sandbox
+      $('#test-sync-signet').addEventListener('click', async () => {
+        const btn = $('#test-sync-signet')
+        btn.disabled = true
+        btn.textContent = 'Syncing…'
+        try {
+          const electrumUrl = $('#test-electrum-url').value.trim()
+          await api('/api/test/sync-signet', {
+            body: JSON.stringify({ electrumUrl }),
+            method: 'POST'
+          })
+          await refresh()
+        } catch (error) {
+          appendLog('error', `electrum sync: ${error.message}`)
+        } finally {
+          btn.disabled = false
+          btn.textContent = 'Sync live Signet (Electrum)'
+        }
+      })
       $('#test-backend').addEventListener('change', (e) => {
         const isServer = e.target.value === 'llama-server'
         $('#test-model-field').hidden = isServer
@@ -2364,7 +2566,15 @@
       })
       $('#test-clear-chat').addEventListener('click', () => {
         state.chatHistory = []
+        saveChatHistory()
         renderChatThread()
+      })
+      $('#test-gbnf-toggle').addEventListener('change', (e) => {
+        try {
+          localStorage.setItem(STORAGE_KEYS.gbnf, String(e.target.checked))
+        } catch {
+          // ignore
+        }
       })
       $('#test-presets').addEventListener('click', (e) => {
         const btn = e.target.closest('.preset-btn')
@@ -2392,10 +2602,24 @@
         void sendTestMessage(value)
       })
       $('#test-chat-input').addEventListener('keydown', (e) => {
-        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault()
           $('#test-chat-form').requestSubmit()
         }
+      })
+
+      // Restore persisted tab, GBNF toggle, and chat history on load
+      state.chatHistory = loadSavedChat()
+      try {
+        $('#test-gbnf-toggle').checked =
+          localStorage.getItem(STORAGE_KEYS.gbnf) === 'true'
+      } catch {
+        // ignore
+      }
+      setTab(loadSavedTab())
+      renderChatThread()
+      window.addEventListener('hashchange', () => {
+        setTab(loadSavedTab())
       })
 
       // Live SSE stream
