@@ -6,6 +6,7 @@ import type { Utxo } from '@/types/models/Utxo'
 import { getScriptVersionType } from '@/utils/address'
 import { getUtxoOutpoint } from '@/utils/outpoint'
 import { parseLabel } from '@/utils/parse'
+import { sumUtxoValues } from '@/utils/utxo'
 import { applyUtxoDenylist } from '@/utils/utxoList'
 
 /**
@@ -381,7 +382,7 @@ export function findPartialSpendReuseWarnings(
         address,
         selectedCount: selectedOnAddr.length,
         unselectedCount: unselectedOnAddr.length,
-        unselectedSats: unselectedOnAddr.reduce((sum, u) => sum + u.value, 0),
+        unselectedSats: sumUtxoValues(unselectedOnAddr),
         unselectedUtxos: unselectedOnAddr
       })
     }
