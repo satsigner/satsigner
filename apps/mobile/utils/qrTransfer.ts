@@ -3,6 +3,7 @@ import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils'
 import { constants, deflate, Inflate } from 'pako'
 
 import {
+  QR_BENCHMARK_FRAGMENT_MAX,
   QR_MAX_DATA_SIZE,
   QR_TRANSFER_MAX_INFLATED_BYTES
 } from '@/constants/qr'
@@ -75,6 +76,10 @@ export type QrStreamReceiver = {
 // before UR fountain encoding (allows ~3-6x faster transfer of JSON, labels,
 // PSBTs, and Cashu tokens while staying 100% standard UR:bytes on the wire).
 const UR_DEFLATE_PREFIX = 'SSZ1:'
+const UR_DEFLATE_LEVEL = 6
+const FRAGMENT_SIZE_FLOOR = 40
+// Room for the RAW `p{i}of{N} ` header in front of each chunk.
+const RAW_FRAME_HEADER_RESERVE = 16
 
 function isCompressedUrEnvelope(text: string): boolean {
   return text.startsWith(UR_DEFLATE_PREFIX)
@@ -85,7 +90,7 @@ function encodeUrDeflateEnvelope(payload: string): {
   encodedText: string
 } {
   const rawBytes = utf8ToBytes(payload)
-  const compressed = deflate(rawBytes, { level: 6 })
+  const compressed = deflate(rawBytes, { level: UR_DEFLATE_LEVEL })
   const base64 = Buffer.from(compressed).toString('base64')
   return {
     compressedByteLength: compressed.length,
@@ -177,7 +182,10 @@ export function createQrEncoderSession(
   const rawBytes = utf8ToBytes(payload)
   const rawByteLength = rawBytes.length
   const sha256Hex = bytesToHex(sha256(rawBytes))
-  const safeFragmentSize = Math.max(40, Math.min(fragmentSize, 1200))
+  const safeFragmentSize = Math.max(
+    FRAGMENT_SIZE_FLOOR,
+    Math.min(fragmentSize, QR_BENCHMARK_FRAGMENT_MAX)
+  )
 
   if (protocol === 'ur' || protocol === 'ur-deflate') {
     let wireText = payload
@@ -243,7 +251,10 @@ export function createQrEncoderSession(
   }
 
   // RAW `p{i}of{N} <chunk>`
-  const maxRawChunk = Math.min(safeFragmentSize, QR_MAX_DATA_SIZE - 16)
+  const maxRawChunk = Math.min(
+    safeFragmentSize,
+    QR_MAX_DATA_SIZE - RAW_FRAME_HEADER_RESERVE
+  )
   // Split by code point: a chunk boundary inside a surrogate pair would turn
   // both halves into U+FFFD once each chunk is encoded as UTF-8.
   const codePoints = [...payload]
