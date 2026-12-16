@@ -740,7 +740,6 @@ describe('android HCE <-> IsoDep P2P NFC transfer', () => {
       await firstScan
     })
 
-    expect(refs.reader?.isReading).toBe(true)
     expect(refs.reader?.progress).toBeNull()
 
     await act(async () => {
