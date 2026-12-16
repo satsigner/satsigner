@@ -19,7 +19,7 @@
   "rules": {
     "no-use-before-define": "allow",
     "oxc/approx-constant": "error",
-    "unicorn/prefer-node-protocol": "allow",
+    "unicorn/prefer-node-protocol": "error",
     "no-void": ["error", { "allowAsStatement": true }],
     "func-style": ["error", "declaration", { "allowArrowFunctions": true }],
     "prefer-destructuring": [
@@ -79,6 +79,20 @@
     "nextjs/no-head-element": "allow"
   },
   "overrides": [
+    {
+      "files": ["apps/mobile/**"],
+      "rules": {
+        // buffer, events and process are npm polyfills that Metro resolves through extraNodeModules
+        "unicorn/prefer-node-protocol": "off"
+      }
+    },
+    {
+      // Metro config and jest run in Node, where these are real builtins
+      "files": ["apps/mobile/metro.config.js", "apps/mobile/tests/**"],
+      "rules": {
+        "unicorn/prefer-node-protocol": "error"
+      }
+    },
     {
       "files": ["**/__mocks__/**"],
       "rules": {
