@@ -6,6 +6,7 @@ import type { Utxo } from '@/types/models/Utxo'
 import { getScriptVersionType } from '@/utils/address'
 import { getUtxoOutpoint } from '@/utils/outpoint'
 import { parseLabel } from '@/utils/parse'
+import { applyUtxoDenylist } from '@/utils/utxoList'
 
 /**
  * danger  - public key is already on-chain and coins still sit behind it
@@ -376,6 +377,16 @@ export function findPartialSpendReuseWarnings(
   }
 
   return warnings
+}
+
+export function getSelectableReuseUtxos(
+  warnings: PartialSpendReuseWarning[],
+  excludedOutpoints: Iterable<string>
+): Utxo[] {
+  return applyUtxoDenylist(
+    warnings.flatMap((warning) => warning.unselectedUtxos),
+    excludedOutpoints
+  )
 }
 
 export function getExposedUtxos(

@@ -9,6 +9,7 @@ import {
   getActiveAddressExposureFilter,
   getDistinctSweepLabels,
   getExposedUtxos,
+  getSelectableReuseUtxos,
   hasAddressExposureIssues,
   matchesAddressExposureFilter,
   pickFreshReceiveAddress
@@ -306,6 +307,18 @@ describe('findPartialSpendReuseWarnings', () => {
 
     const full = findPartialSpendReuseWarnings([u1, u2, u3], ['tx1:0', 'tx2:0'])
     expect(full).toHaveLength(0)
+  })
+
+  it('offers only non-excluded coins for the reuse select-all action', () => {
+    const u1 = makeUtxo('tx1', 0, ADDR_P2WPKH_1, 10_000)
+    const u2 = makeUtxo('tx2', 0, ADDR_P2WPKH_1, 20_000)
+    const u3 = makeUtxo('tx3', 0, ADDR_P2WPKH_1, 30_000)
+    const warnings = findPartialSpendReuseWarnings([u1, u2, u3], ['tx1:0'])
+
+    expect(getSelectableReuseUtxos(warnings, ['tx2:0'])).toStrictEqual([u3])
+    expect(getSelectableReuseUtxos(warnings, ['tx2:0', 'tx3:0'])).toHaveLength(
+      0
+    )
   })
 })
 

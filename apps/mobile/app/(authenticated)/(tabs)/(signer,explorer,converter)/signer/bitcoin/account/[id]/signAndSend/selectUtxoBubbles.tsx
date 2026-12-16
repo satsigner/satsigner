@@ -24,15 +24,17 @@ import { useUtxoListControlsStore } from '@/store/utxoListControls'
 import { Colors, Layout } from '@/styles'
 import type { Utxo } from '@/types/models/Utxo'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
-import { findPartialSpendReuseWarnings } from '@/utils/addressExposure'
+import {
+  findPartialSpendReuseWarnings,
+  getSelectableReuseUtxos
+} from '@/utils/addressExposure'
 import { satsToFiat } from '@/utils/fiat'
 import { formatNumber } from '@/utils/format'
 import { getUtxoOutpoint, sumUtxoValues } from '@/utils/utxo'
 import {
   applyUtxoDenylist,
   DEFAULT_UTXO_LIST_FILTER,
-  filterUtxos,
-  isUtxoExcluded
+  filterUtxos
 } from '@/utils/utxoList'
 import type {
   UtxoKeychainFilter,
@@ -82,6 +84,10 @@ function SelectUtxoBubbles() {
     account.utxos,
     inputs.keys()
   )
+  const selectableReuseUtxos = getSelectableReuseUtxos(
+    partialSpendWarnings,
+    excludedOutpoints ?? []
+  )
   const selectableUtxos = filterUtxos(
     applyUtxoDenylist(account.utxos, excludedOutpoints ?? []),
     filter
@@ -112,12 +118,8 @@ function SelectUtxoBubbles() {
   }
 
   function handleSelectAllOnReusedAddresses() {
-    for (const warning of partialSpendWarnings) {
-      for (const utxo of warning.unselectedUtxos) {
-        if (!isUtxoExcluded(utxo, excludedOutpoints ?? [])) {
-          addInput(utxo)
-        }
-      }
+    for (const utxo of selectableReuseUtxos) {
+      addInput(utxo)
     }
   }
 
@@ -276,7 +278,11 @@ function SelectUtxoBubbles() {
       >
         <SSPartialSpendReuseBanner
           warnings={partialSpendWarnings}
-          onSelectAllOnAddresses={handleSelectAllOnReusedAddresses}
+          onSelectAllOnAddresses={
+            selectableReuseUtxos.length > 0
+              ? handleSelectAllOnReusedAddresses
+              : undefined
+          }
         />
         <SSVStack style={{ width: '92%' }}>
           <SSHStack justifyBetween>

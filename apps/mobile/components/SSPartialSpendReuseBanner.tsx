@@ -10,7 +10,7 @@ import type { PartialSpendReuseWarning } from '@/utils/addressExposure'
 
 type SSPartialSpendReuseBannerProps = {
   warnings: PartialSpendReuseWarning[]
-  onSelectAllOnAddresses: () => void
+  onSelectAllOnAddresses?: () => void
 }
 
 function SSPartialSpendReuseBanner({
@@ -33,13 +33,15 @@ function SSPartialSpendReuseBanner({
           <SSText size="xs" weight="medium" style={styles.title}>
             {t('transaction.build.select.partialReuseTitle')}
           </SSText>
-          <SSButton
-            variant="ghost"
-            label={t('transaction.build.select.selectAllOnAddress')}
-            style={styles.actionButton}
-            textStyle={styles.actionButtonText}
-            onPress={onSelectAllOnAddresses}
-          />
+          {onSelectAllOnAddresses ? (
+            <SSButton
+              variant="ghost"
+              label={t('transaction.build.select.selectAllOnAddress')}
+              style={styles.actionButton}
+              textStyle={styles.actionButtonText}
+              onPress={onSelectAllOnAddresses}
+            />
+          ) : null}
         </SSHStack>
         <SSText size="xs" color="muted">
           {warnings.length === 1

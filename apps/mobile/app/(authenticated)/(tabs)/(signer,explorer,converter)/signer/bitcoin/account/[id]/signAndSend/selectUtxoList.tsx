@@ -29,7 +29,8 @@ import type { Utxo } from '@/types/models/Utxo'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import {
   analyzeAccountExposure,
-  findPartialSpendReuseWarnings
+  findPartialSpendReuseWarnings,
+  getSelectableReuseUtxos
 } from '@/utils/addressExposure'
 import { toggleUtxoExcluded } from '@/utils/excludeUtxo'
 import { satsToFiat } from '@/utils/fiat'
@@ -104,6 +105,10 @@ export default function SelectUtxoList() {
   const partialSpendWarnings = findPartialSpendReuseWarnings(
     account.utxos,
     inputs.keys()
+  )
+  const selectableReuseUtxos = getSelectableReuseUtxos(
+    partialSpendWarnings,
+    excludedOutpoints ?? []
   )
 
   const [filter, setFilter] = useState<UtxoListFilter>(DEFAULT_UTXO_LIST_FILTER)
@@ -181,12 +186,8 @@ export default function SelectUtxoList() {
   }
 
   function handleSelectAllOnReusedAddresses() {
-    for (const warning of partialSpendWarnings) {
-      for (const utxo of warning.unselectedUtxos) {
-        if (!isUtxoExcluded(utxo, excludedOutpoints ?? [])) {
-          addInput(utxo)
-        }
-      }
+    for (const utxo of selectableReuseUtxos) {
+      addInput(utxo)
     }
   }
 
@@ -396,7 +397,11 @@ export default function SelectUtxoList() {
       </SSHStack>
       <SSPartialSpendReuseBanner
         warnings={partialSpendWarnings}
-        onSelectAllOnAddresses={handleSelectAllOnReusedAddresses}
+        onSelectAllOnAddresses={
+          selectableReuseUtxos.length > 0
+            ? handleSelectAllOnReusedAddresses
+            : undefined
+        }
       />
       {orphanedInputs.length > 0 && (
         <View>
