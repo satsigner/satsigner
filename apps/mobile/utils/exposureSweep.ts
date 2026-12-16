@@ -9,6 +9,7 @@ import type { FeeReplacementDraft } from '@/types/models/FeeReplacement'
 import type { Utxo } from '@/types/models/Utxo'
 import { pickFreshReceiveAddress } from '@/utils/addressExposure'
 import { getUsableFeeRate } from '@/utils/feeWarnings'
+import { getUtxoOutpoint } from '@/utils/outpoint'
 import { estimateTransactionSize } from '@/utils/transaction'
 import { sumUtxoValues } from '@/utils/utxo'
 import { applyUtxoDenylist } from '@/utils/utxoList'
@@ -16,7 +17,7 @@ import { applyUtxoDenylist } from '@/utils/utxoList'
 const FALLBACK_SWEEP_FEE_RATE = 1
 
 type ExposureSweepParams = {
-  account: Pick<Account, 'addresses' | 'excludedUtxoOutpoints'>
+  account: Pick<Account, 'addresses' | 'excludedUtxoOutpoints' | 'utxos'>
   utxos: Utxo[]
   label: string
 }
@@ -44,6 +45,11 @@ export function needsExposureSweepConfirmation({
   return discardsDraft || labels.length > 1
 }
 
+function getHeldUtxos(account: Pick<Account, 'utxos'>, utxos: Utxo[]): Utxo[] {
+  const requested = new Set(utxos.map(getUtxoOutpoint))
+  return account.utxos.filter((utxo) => requested.has(getUtxoOutpoint(utxo)))
+}
+
 function getSourceAddresses(utxos: Utxo[]): Set<string> {
   return new Set(
     utxos.flatMap((utxo) => (utxo.addressTo ? [utxo.addressTo] : []))
@@ -66,7 +72,7 @@ export function buildExposureSweepDraft({
   feeRate: number
   taprootExposed: boolean
 }): FeeReplacementDraft | undefined {
-  const inputs = getSweepableUtxos(account, utxos)
+  const inputs = getSweepableUtxos(account, getHeldUtxos(account, utxos))
   if (inputs.length === 0) {
     return undefined
   }

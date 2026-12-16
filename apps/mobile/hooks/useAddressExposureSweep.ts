@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { toast } from 'sonner-native'
 
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
@@ -30,11 +31,14 @@ export function useAddressExposureSweep(accountId: string) {
     if (!account) {
       return
     }
-    startExposureSweep({
+    const started = startExposureSweep({
       account,
       label: t('address.exposure.sweepLabel'),
       utxos
     })
+    if (!started) {
+      toast.error(t('address.exposure.sweepUnavailable'))
+    }
   }
 
   function requestSweep(utxos: Utxo[], labels: string[] = []) {

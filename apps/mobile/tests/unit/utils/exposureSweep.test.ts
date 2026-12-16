@@ -17,6 +17,8 @@ const ADDR_FRESH_P2TR =
 const SWEEP_LABEL = 'Sweep exposed key'
 const FEE_RATE = 5
 
+type SweepAccount = Parameters<typeof buildExposureSweepDraft>[0]['account']
+
 function makeAddress(address: string, transactions = 0): Address {
   return {
     address,
@@ -37,22 +39,36 @@ function makeUtxo(txid: string, value: number): Utxo {
   return { addressTo: ADDR_SOURCE, keychain: 'external', txid, value, vout: 0 }
 }
 
-const ACCOUNT = {
-  addresses: [makeAddress(ADDR_SOURCE, 2), makeAddress(ADDR_FRESH)],
-  excludedUtxoOutpoints: []
+function buildDraft({
+  account = {},
+  feeRate = FEE_RATE,
+  taprootExposed = false,
+  utxos
+}: {
+  account?: Partial<SweepAccount>
+  feeRate?: number
+  taprootExposed?: boolean
+  utxos: Utxo[]
+}) {
+  return buildExposureSweepDraft({
+    account: {
+      addresses: [makeAddress(ADDR_SOURCE, 2), makeAddress(ADDR_FRESH)],
+      excludedUtxoOutpoints: [],
+      utxos,
+      ...account
+    },
+    feeRate,
+    label: SWEEP_LABEL,
+    taprootExposed,
+    utxos
+  })
 }
 
 describe('buildExposureSweepDraft', () => {
   it('reserves the miner fee so the sweep spends exactly its inputs', () => {
     const utxos = [makeUtxo('aa', 100_000), makeUtxo('bb', 50_000)]
 
-    const draft = buildExposureSweepDraft({
-      account: ACCOUNT,
-      feeRate: FEE_RATE,
-      label: SWEEP_LABEL,
-      taprootExposed: false,
-      utxos
-    })
+    const draft = buildDraft({ utxos })
 
     expect(draft?.outputs).toHaveLength(1)
     const [output] = draft?.outputs ?? []
@@ -74,23 +90,33 @@ describe('buildExposureSweepDraft', () => {
     const kept = makeUtxo('aa', 100_000)
     const excluded = makeUtxo('bb', 50_000)
 
-    const draft = buildExposureSweepDraft({
-      account: { ...ACCOUNT, excludedUtxoOutpoints: ['bb:0'] },
-      feeRate: FEE_RATE,
-      label: SWEEP_LABEL,
-      taprootExposed: false,
+    const draft = buildDraft({
+      account: { excludedUtxoOutpoints: ['bb:0'] },
       utxos: [kept, excluded]
     })
     expect(draft?.inputs).toStrictEqual([kept])
 
     expect(
-      buildExposureSweepDraft({
-        account: { ...ACCOUNT, excludedUtxoOutpoints: ['aa:0', 'bb:0'] },
-        feeRate: FEE_RATE,
-        label: SWEEP_LABEL,
-        taprootExposed: false,
+      buildDraft({
+        account: { excludedUtxoOutpoints: ['aa:0', 'bb:0'] },
         utxos: [kept, excluded]
       })
+    ).toBeUndefined()
+  })
+
+  it('sweeps only coins the account still holds, at their current value', () => {
+    const held = makeUtxo('aa', 100_000)
+    const spent = makeUtxo('bb', 50_000)
+
+    const draft = buildDraft({
+      account: { utxos: [held] },
+      utxos: [held, spent]
+    })
+    expect(draft?.inputs).toStrictEqual([held])
+    expect((draft?.outputs[0]?.amount ?? 0) + (draft?.fee ?? 0)).toBe(100_000)
+
+    expect(
+      buildDraft({ account: { utxos: [] }, utxos: [spent] })
     ).toBeUndefined()
   })
 
@@ -100,11 +126,8 @@ describe('buildExposureSweepDraft', () => {
       addressTo: ADDR_FRESH
     }
 
-    const draft = buildExposureSweepDraft({
-      account: { ...ACCOUNT, excludedUtxoOutpoints: ['bb:0'] },
-      feeRate: FEE_RATE,
-      label: SWEEP_LABEL,
-      taprootExposed: false,
+    const draft = buildDraft({
+      account: { excludedUtxoOutpoints: ['bb:0'] },
       utxos: [makeUtxo('aa', 100_000), excluded]
     })
 
@@ -112,11 +135,8 @@ describe('buildExposureSweepDraft', () => {
   })
 
   it('carries only the inputs when no fresh address is available', () => {
-    const draft = buildExposureSweepDraft({
-      account: { ...ACCOUNT, addresses: [makeAddress(ADDR_SOURCE, 2)] },
-      feeRate: FEE_RATE,
-      label: SWEEP_LABEL,
-      taprootExposed: false,
+    const draft = buildDraft({
+      account: { addresses: [makeAddress(ADDR_SOURCE, 2)] },
       utxos: [makeUtxo('aa', 100_000)]
     })
 
@@ -126,7 +146,6 @@ describe('buildExposureSweepDraft', () => {
 
   it('skips Taproot destinations while Taproot counts as exposed', () => {
     const account = {
-      ...ACCOUNT,
       addresses: [
         makeAddress(ADDR_SOURCE, 2),
         makeAddress(ADDR_FRESH_P2TR),
@@ -135,33 +154,15 @@ describe('buildExposureSweepDraft', () => {
     }
     const utxos = [makeUtxo('aa', 100_000)]
 
-    const defaultDraft = buildExposureSweepDraft({
-      account,
-      feeRate: FEE_RATE,
-      label: SWEEP_LABEL,
-      taprootExposed: false,
-      utxos
-    })
+    const defaultDraft = buildDraft({ account, utxos })
     expect(defaultDraft?.outputs[0]?.to).toBe(ADDR_FRESH_P2TR)
 
-    const quantumDraft = buildExposureSweepDraft({
-      account,
-      feeRate: FEE_RATE,
-      label: SWEEP_LABEL,
-      taprootExposed: true,
-      utxos
-    })
+    const quantumDraft = buildDraft({ account, taprootExposed: true, utxos })
     expect(quantumDraft?.outputs[0]?.to).toBe(ADDR_FRESH)
   })
 
   it('carries only the inputs when the fee would leave dust', () => {
-    const draft = buildExposureSweepDraft({
-      account: ACCOUNT,
-      feeRate: FEE_RATE,
-      label: SWEEP_LABEL,
-      taprootExposed: false,
-      utxos: [makeUtxo('aa', 1000)]
-    })
+    const draft = buildDraft({ utxos: [makeUtxo('aa', 1000)] })
 
     expect(draft?.inputs).toHaveLength(1)
     expect(draft?.outputs).toHaveLength(0)

@@ -664,6 +664,7 @@
     "exposure.spendAllOnAddress": "Spend all coins on this address together",
     "exposure.sweepButton": "Move",
     "exposure.sweepLabel": "Sweep exposed key",
+    "exposure.sweepUnavailable": "These coins are no longer available to sweep.",
     "label.title": "Address label",
     "list.btn.manage": "Manage addresses",
     "list.table.balance": "Sats",
