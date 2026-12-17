@@ -55,6 +55,7 @@
     "signer.activeSessionsMeta": "%{active} active · %{working} working",
     "signer.agentSessionsTitle": "Agent sessions",
     "signer.allClear": "All clear",
+    "signer.arkBoarding": "%{amount} boarding into Ark",
     "signer.arkNeedsRefresh": "%{amount} needs VTXO refresh",
     "signer.attentionNeeded": "Attention",
     "signer.brantaReady": "Payee verification enabled",
