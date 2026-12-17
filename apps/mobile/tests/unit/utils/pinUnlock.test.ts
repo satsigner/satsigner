@@ -1,4 +1,5 @@
-import { getKeySecret } from '@/storage/encrypted'
+import { AUTH_MODE_KEY } from '@/config/auth'
+import { getItem, getKeySecret } from '@/storage/encrypted'
 import { useAccountsStore } from '@/store/accounts'
 import {
   commitPinMaterial,
@@ -21,6 +22,7 @@ import {
 } from '@/utils/pinUnlock'
 
 jest.mock<typeof import('@/storage/encrypted')>('@/storage/encrypted', () => ({
+  getItem: jest.fn(),
   getKeySecret: jest.fn()
 }))
 
@@ -202,6 +204,7 @@ describe('finalizePinAuthSuccess', () => {
 describe('promoteDuressPin', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    jest.mocked(getItem).mockResolvedValue(null)
   })
 
   it('stores the duress PIN as the main PIN and binds the session to it', async () => {
@@ -219,5 +222,29 @@ describe('promoteDuressPin', () => {
     expect(preparePinMaterial).toHaveBeenCalledWith('9999', 'pin')
     expect(commitPinMaterial).toHaveBeenCalledWith(material)
     expect(setSessionPinDigest).toHaveBeenCalledWith('duress-digest')
+  })
+
+  it('keeps the stored password mode for a promoted duress password', async () => {
+    jest
+      .mocked(getItem)
+      .mockImplementation((key) =>
+        Promise.resolve(key === AUTH_MODE_KEY ? 'password' : null)
+      )
+    const material = {
+      authMode: 'password' as const,
+      digest: 'duress-digest',
+      kdf: { iterations: 1, name: 'pbkdf2' },
+      length: undefined,
+      salt: 'salt'
+    }
+    jest.mocked(preparePinMaterial).mockResolvedValue(material)
+
+    await promoteDuressPin('duress-password')
+
+    expect(preparePinMaterial).toHaveBeenCalledWith(
+      'duress-password',
+      'password'
+    )
+    expect(commitPinMaterial).toHaveBeenCalledWith(material)
   })
 })
