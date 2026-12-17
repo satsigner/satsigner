@@ -206,6 +206,7 @@ describe('promoteDuressPin', () => {
 
   it('stores the duress PIN as the main PIN and binds the session to it', async () => {
     const material = {
+      authMode: 'pin' as const,
       digest: 'duress-digest',
       kdf: { iterations: 1, name: 'pbkdf2' },
       length: 4,
@@ -215,7 +216,7 @@ describe('promoteDuressPin', () => {
 
     await promoteDuressPin('9999')
 
-    expect(preparePinMaterial).toHaveBeenCalledWith('9999')
+    expect(preparePinMaterial).toHaveBeenCalledWith('9999', 'pin')
     expect(commitPinMaterial).toHaveBeenCalledWith(material)
     expect(setSessionPinDigest).toHaveBeenCalledWith('duress-digest')
   })

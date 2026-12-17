@@ -1,4 +1,5 @@
 import {
+  AUTH_MODE_KEY,
   DURESS_KDF_KEY,
   PIN_KDF_COMMIT_KEY,
   PIN_KDF_KEY,
@@ -24,6 +25,8 @@ import {
   serializeKdf
 } from '@/utils/kdf'
 import type { KdfConfig } from '@/utils/kdf'
+import { isAuthMode } from '@/utils/pin'
+import type { AuthMode } from '@/utils/pin'
 import { setSessionPinDigest } from '@/utils/pinSession'
 
 /**
@@ -51,6 +54,7 @@ export {
 export { PBKDF2_CONFIG, SCRYPT_CONFIG } from '@/utils/kdf'
 
 export type PinMaterial = {
+  authMode: AuthMode
   digest: string
   kdf: PinKdfConfig
   length: number
@@ -82,6 +86,7 @@ export async function storeKdfConfig(
 }
 
 type PinKdfCommit = {
+  authMode?: AuthMode
   digest: string
   kdf: string
   length?: number
@@ -102,10 +107,18 @@ function parsePinKdfCommit(raw: string): PinKdfCommit | null {
       return null
     }
     const length = 'length' in parsed ? parsed.length : undefined
-    if (typeof length === 'number' && Number.isInteger(length) && length > 0) {
-      return { digest, kdf, length }
+    const validLength =
+      typeof length === 'number' && Number.isInteger(length) && length > 0
+        ? length
+        : undefined
+    const rawAuthMode = 'authMode' in parsed ? parsed.authMode : undefined
+    const authMode = isAuthMode(rawAuthMode) ? rawAuthMode : undefined
+    return {
+      ...(authMode !== undefined && { authMode }),
+      digest,
+      kdf,
+      ...(validLength !== undefined && { length: validLength })
     }
-    return { digest, kdf }
   } catch {
     return null
   }
@@ -126,6 +139,9 @@ export async function applyPendingPinKdfCommit(): Promise<void> {
   await setItem(PIN_KDF_KEY, commit.kdf)
   if (commit.length !== undefined) {
     await setItem(PIN_LENGTH_KEY, String(commit.length))
+  }
+  if (commit.authMode !== undefined) {
+    await setItem(AUTH_MODE_KEY, commit.authMode)
   }
   await deleteItem(PIN_KDF_COMMIT_KEY)
 }
@@ -151,15 +167,18 @@ export function discardPendingPinKdfCommit(): Promise<void> {
 }
 
 /**
- * Journals the digest, KDF and (on a PIN change) length together, so a crash
- * cannot leave the pad asking for a length the stored digest does not match.
+ * Journals the digest, KDF, length and auth mode together, so a crash cannot
+ * leave the unlock screen asking for a mode or length the stored digest does
+ * not match.
  */
 async function persistPinDigestAndKdf(
   digest: string,
   config: PinKdfConfig,
-  length?: number
+  length?: number,
+  authMode?: AuthMode
 ): Promise<void> {
   const payload = JSON.stringify({
+    authMode,
     digest,
     kdf: serializeKdf(config),
     length
@@ -169,6 +188,9 @@ async function persistPinDigestAndKdf(
   await storeKdfConfig(config)
   if (length !== undefined) {
     await setItem(PIN_LENGTH_KEY, String(length))
+  }
+  if (authMode !== undefined) {
+    await setItem(AUTH_MODE_KEY, authMode)
   }
   await deleteItem(PIN_KDF_COMMIT_KEY)
 }
@@ -182,23 +204,33 @@ export function derivePinDigest(
 }
 
 /**
- * Derives new PIN material without writing it. Reuses the existing salt so a
- * PIN change does not invalidate a duress digest bound to the same salt.
+ * Derives new PIN/password material without writing it. Reuses the existing
+ * salt so a credential change does not invalidate a duress digest bound to the
+ * same salt.
  */
-export async function preparePinMaterial(pin: string): Promise<PinMaterial> {
+export async function preparePinMaterial(
+  pin: string,
+  authMode: AuthMode = 'pin'
+): Promise<PinMaterial> {
   const existingSalt = await getItem(SALT_KEY)
   const salt = existingSalt ?? (await generateSalt())
   const { digest, kdf } = await deriveWithBestProductionKdf(pin, salt)
-  return { digest, kdf, length: pin.length, salt }
+  return { authMode, digest, kdf, length: pin.length, salt }
 }
 
 /**
- * Commits PIN material after secrets have been re-encrypted to `digest`, and
- * makes `digest` this session's AES key so new secrets use the new PIN too.
+ * Commits PIN/password material after secrets have been re-encrypted to
+ * `digest`, and makes `digest` this session's AES key so new secrets use the
+ * new credential too.
  */
 export async function commitPinMaterial(material: PinMaterial): Promise<void> {
   await setItem(SALT_KEY, material.salt)
-  await persistPinDigestAndKdf(material.digest, material.kdf, material.length)
+  await persistPinDigestAndKdf(
+    material.digest,
+    material.kdf,
+    material.length,
+    material.authMode
+  )
   setSessionPinDigest(material.digest)
 }
 

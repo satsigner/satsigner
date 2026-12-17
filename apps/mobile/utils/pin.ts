@@ -1,4 +1,5 @@
 import {
+  AUTH_MODE_KEY,
   DURESS_PIN_KEY,
   PIN_KEY,
   PIN_LENGTH_KEY,
@@ -13,7 +14,20 @@ import { getItem, setItem } from '@/storage/encrypted'
 import { generateSalt, pbkdf2Encrypt, randomKey } from '@/utils/crypto'
 import { getSessionPinDigest } from '@/utils/pinSession'
 
+type AuthMode = 'pin' | 'password'
 type PinType = typeof PIN_KEY | typeof DURESS_PIN_KEY
+
+function isAuthMode(value: unknown): value is AuthMode {
+  return value === 'pin' || value === 'password'
+}
+
+async function getStoredAuthMode(): Promise<AuthMode | null> {
+  const stored = await getItem(AUTH_MODE_KEY)
+  if (!isAuthMode(stored)) {
+    return null
+  }
+  return stored
+}
 
 async function setPin(pin: string, pinType: PinType = PIN_KEY) {
   const salt = await generateSalt()
@@ -113,6 +127,7 @@ function deletePinDigit(pin: string[]): string[] {
 }
 
 export {
+  type AuthMode,
   clampPinLength,
   deletePinDigit,
   emptyPin,
@@ -120,7 +135,9 @@ export {
   fillPinDigit,
   getPin,
   getPinCursorIndex,
+  getStoredAuthMode,
   getStoredPinLength,
   hasDuressPin,
+  isAuthMode,
   isPinFilled
 }

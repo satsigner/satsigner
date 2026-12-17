@@ -15,6 +15,7 @@ import Animated, {
 import { useMountEffect } from '@/hooks/useMountEffect'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
+import { useAuthStore } from '@/store/auth'
 import { Colors, Layout, Sizes } from '@/styles'
 import {
   deletePinDigit,
@@ -37,6 +38,8 @@ export type SSPinInputProps = {
   feedbackText?: string
   onFillEnded?: (pin: string) => void
   pin: string[]
+  /** Overrides the persisted scramble-keyboard setting when provided. */
+  scramble?: boolean
   setPin: Dispatch<SetStateAction<string[]>>
   withClear?: boolean
   withDelete?: boolean
@@ -52,9 +55,12 @@ function SSPinInput({
   feedbackText,
   feedbackColor = Colors.gray[300],
   feedbackBold = false,
+  scramble,
   withClear = true,
   withDelete = true
 }: SSPinInputProps) {
+  const scramblePinKeyboard = useAuthStore((state) => state.scramblePinKeyboard)
+  const shouldScramble = scramble ?? scramblePinKeyboard
   const currentIndex = getPinCursorIndex(pin)
 
   // Cells shrink to fit the content width (which matches the keyboard below) so
@@ -209,6 +215,7 @@ function SSPinInput({
           onPress={handlePress}
           onClear={handleClear}
           onDelete={handleDelete}
+          random={shouldScramble}
           withClear={withClear}
           withDelete={withDelete}
         />

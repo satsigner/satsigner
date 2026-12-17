@@ -1,7 +1,8 @@
 import { DURESS_PIN_KEY, PIN_KEY } from '@/config/auth'
 import { getItem } from '@/storage/encrypted'
 import { useAuthStore } from '@/store/auth'
-import { getStoredPinLength } from '@/utils/pin'
+import { getStoredAuthMode, getStoredPinLength } from '@/utils/pin'
+import type { AuthMode } from '@/utils/pin'
 import {
   applyPendingPinKdfCommit,
   commitPinMaterial,
@@ -16,6 +17,7 @@ import { getSessionPinDigest, setSessionPinDigest } from '@/utils/pinSession'
 import { isCurrentPinRequired } from '@/utils/pinSetup'
 
 type PinChangeRequest = {
+  authMode?: AuthMode
   currentPin: string
   newPin: string
 }
@@ -104,7 +106,7 @@ let pinChangeInFlight: Promise<PinChangeResult> | null = null
  * could no longer be entered after a length change; it is cleared instead.
  */
 async function runChangePin(
-  { currentPin, newPin }: PinChangeRequest,
+  { authMode = 'pin', currentPin, newPin }: PinChangeRequest,
   reEncryptSecrets: (oldDigest: string, newDigest: string) => Promise<void>
 ): Promise<PinChangeResult> {
   const currentPinRequired = isCurrentPinRequired(useAuthStore.getState())
@@ -121,7 +123,9 @@ async function runChangePin(
     return 'reEncryptFailed'
   }
   const currentLength = await getStoredPinLength()
-  const material = await preparePinMaterial(newPin)
+  const currentAuthMode =
+    (await getStoredAuthMode()) ?? useAuthStore.getState().authMode
+  const material = await preparePinMaterial(newPin, authMode)
   if (currentDigest && currentDigest !== material.digest) {
     try {
       await reEncryptSecrets(currentDigest, material.digest)
@@ -133,16 +137,18 @@ async function runChangePin(
   if (!committed) {
     return 'reEncryptFailed'
   }
+  useAuthStore.getState().setAuthMode(authMode)
 
+  const authModeChanged = authMode !== currentAuthMode
   // Legacy installs lack PIN_LENGTH_KEY, but the verified currentPin tells us
   // the old length so a length change still clears an un-enterable duress PIN.
   const effectiveCurrentLength =
     currentLength ?? (currentPinRequired ? currentPin.length : null)
-  if (
-    !duressDigest ||
-    effectiveCurrentLength === null ||
-    material.length === effectiveCurrentLength
-  ) {
+  const pinLengthChanged =
+    authMode === 'pin' &&
+    effectiveCurrentLength !== null &&
+    material.length !== effectiveCurrentLength
+  if (!duressDigest || (!authModeChanged && !pinLengthChanged)) {
     return 'changed'
   }
   try {

@@ -4,6 +4,7 @@ import { __store as secureStore } from 'expo-secure-store'
 import QuickCrypto from 'react-native-quick-crypto'
 
 import {
+  AUTH_MODE_KEY,
   DEFAULT_PIN_MAX_TRIES,
   DURESS_PIN_KEY,
   PIN_KDF_KEY,
@@ -40,13 +41,36 @@ describe('auth store PIN handling', () => {
       )
   })
 
-  it('setPin stores the digest, its KDF config, and the PIN length', async () => {
+  it('setPin stores the digest, its KDF config, the PIN length, and auth mode', async () => {
     await useAuthStore.getState().setPin('246810')
 
     expect(secureStore[sk(PIN_KEY)]).toMatch(/^[0-9a-f]{64}$/)
     expect(parseKdf(secureStore[sk(PIN_KDF_KEY)])).not.toBeNull()
     expect(secureStore[sk(PIN_LENGTH_KEY)]).toBe('6')
+    expect(secureStore[sk(AUTH_MODE_KEY)]).toBe('pin')
+    expect(useAuthStore.getState().authMode).toBe('pin')
     expect(secureStore[sk(SALT_KEY)]).toMatch(/^[0-9a-f]{32}$/)
+  })
+
+  it('setPin supports password mode and validates password credentials', async () => {
+    await useAuthStore.getState().setPin('correct-horse-battery', 'password')
+
+    expect(secureStore[sk(AUTH_MODE_KEY)]).toBe('password')
+    expect(useAuthStore.getState().authMode).toBe('password')
+    await expect(
+      useAuthStore.getState().validatePin('correct-horse-battery')
+    ).resolves.toBe(true)
+    await expect(
+      useAuthStore.getState().validatePin('wrong-password')
+    ).resolves.toBe(false)
+  })
+
+  it('toggles scramblePinKeyboard in store state', () => {
+    expect(useAuthStore.getState().scramblePinKeyboard).toBe(false)
+    useAuthStore.getState().setScramblePinKeyboard(true)
+    expect(useAuthStore.getState().scramblePinKeyboard).toBe(true)
+    useAuthStore.getState().setScramblePinKeyboard(false)
+    expect(useAuthStore.getState().scramblePinKeyboard).toBe(false)
   })
 
   it('validatePin accepts the PIN just set and rejects others', async () => {
