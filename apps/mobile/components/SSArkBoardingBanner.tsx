@@ -28,9 +28,6 @@ function SSArkBoardingBanner({
   requiredConfirmations,
   onPress
 }: SSArkBoardingBannerProps) {
-  if (amountSats <= 0) {
-    return null
-  }
   const timeLabel = formatArkBoardConfirmationsTime(requiredConfirmations)
   const note = timeLabel
     ? t('ark.board.boardingBannerNoteWithTime', { time: timeLabel })
