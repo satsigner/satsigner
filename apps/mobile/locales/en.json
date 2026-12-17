@@ -4612,6 +4612,7 @@
     "feeVBytes": "Fee sat/vb",
     "finalizedSuccessfully": "Multisig transaction finalized successfully!",
     "hash": "Hash",
+    "hideHistory": "Hide History",
     "historyDiagram.empty": "No history data could be built for these inputs.",
     "historyDiagram.error": "Could not load input history. Check your network connection.",
     "historyDiagram.layoutError": "Could not draw the history diagram.",
