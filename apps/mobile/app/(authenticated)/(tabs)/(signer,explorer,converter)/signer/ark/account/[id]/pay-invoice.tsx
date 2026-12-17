@@ -3,6 +3,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
 
 import SSAmountDisplay from '@/components/SSAmountDisplay'
+import SSArkSpendableBalance from '@/components/SSArkSpendableBalance'
 import SSButton from '@/components/SSButton'
 import SSClipboardCopy from '@/components/SSClipboardCopy'
 import SSText from '@/components/SSText'
@@ -66,6 +67,7 @@ export default function ArkPayInvoicePage() {
     amountSats,
     debouncedAmountSats,
     feeSats: feeEstimateQuery.data?.feeSats,
+    isBalanceError: balanceQuery.isError,
     isFeeError: feeEstimateQuery.isError,
     isFeeFetching: feeEstimateQuery.isFetching,
     isFeePlaceholder: feeEstimateQuery.isPlaceholderData,
@@ -88,6 +90,10 @@ export default function ArkPayInvoicePage() {
       useZapFlowStore.getState().reportZapOutcome(invoice, 'cancelled')
     }
     router.back()
+  }
+
+  function handleRetryBalance() {
+    void balanceQuery.refetch()
   }
 
   function handleRetryFeeEstimate() {
@@ -147,13 +153,12 @@ export default function ArkPayInvoicePage() {
                   : `${formatFiatPrice(amountSats, btcPrice)} ${fiatCurrency}`}
               </SSText>
             )}
-            <SSText color="muted" size="xs">
-              {spendableSats === undefined
-                ? t('common.loading')
-                : t('ark.send.spendable', {
-                    amount: privacyMode ? '••••' : formatNumber(spendableSats)
-                  })}
-            </SSText>
+            <SSArkSpendableBalance
+              isError={balanceQuery.isError}
+              onRetry={handleRetryBalance}
+              privacyMode={privacyMode}
+              spendableSats={spendableSats}
+            />
             {paymentCost.exceedsBalance && !payMutation.isPending && (
               <SSText size="xs" style={{ color: Colors.warning }}>
                 {t(
@@ -192,7 +197,6 @@ export default function ArkPayInvoicePage() {
             )}
           </SSVStack>
           <ArkInvoiceStats
-            amountSats={amountSats}
             btcPrice={btcPrice}
             fiatCurrency={fiatCurrency}
             onRetryFeeEstimate={handleRetryFeeEstimate}
@@ -227,7 +231,6 @@ export default function ArkPayInvoicePage() {
 }
 
 type ArkInvoiceStatsProps = {
-  amountSats: number
   btcPrice: number
   fiatCurrency: string
   onRetryFeeEstimate: () => void
@@ -236,14 +239,16 @@ type ArkInvoiceStatsProps = {
 }
 
 export function ArkInvoiceStats({
-  amountSats,
   btcPrice,
   fiatCurrency,
   onRetryFeeEstimate,
   paymentCost,
   privacyMode
 }: ArkInvoiceStatsProps) {
-  if (amountSats <= 0) {
+  if (
+    paymentCost.status === 'idle' ||
+    paymentCost.status === 'balanceUnavailable'
+  ) {
     return null
   }
   return (

@@ -7,6 +7,7 @@ describe('resolveArkPaymentCost', () => {
         amountSats: 0,
         debouncedAmountSats: 0,
         feeSats: undefined,
+        isBalanceError: false,
         isFeeError: false,
         isFeeFetching: false,
         isFeePlaceholder: false,
@@ -28,6 +29,7 @@ describe('resolveArkPaymentCost', () => {
         amountSats: 5000,
         debouncedAmountSats: 5000,
         feeSats: 50,
+        isBalanceError: false,
         isFeeError: false,
         isFeeFetching: false,
         isFeePlaceholder: false,
@@ -43,12 +45,57 @@ describe('resolveArkPaymentCost', () => {
     })
   })
 
+  it('reports balanceUnavailable instead of estimating when the balance failed to load', () => {
+    expect(
+      resolveArkPaymentCost({
+        amountSats: 5000,
+        debouncedAmountSats: 5000,
+        feeSats: 50,
+        isBalanceError: true,
+        isFeeError: false,
+        isFeeFetching: false,
+        isFeePlaceholder: false,
+        spendableSats: undefined
+      })
+    ).toStrictEqual({
+      canConfirm: false,
+      exceedsBalance: false,
+      feeSats: undefined,
+      isEstimating: false,
+      status: 'balanceUnavailable',
+      totalSats: undefined
+    })
+  })
+
+  it('keeps using the last known balance when a balance refresh fails', () => {
+    expect(
+      resolveArkPaymentCost({
+        amountSats: 5000,
+        debouncedAmountSats: 5000,
+        feeSats: 50,
+        isBalanceError: true,
+        isFeeError: false,
+        isFeeFetching: false,
+        isFeePlaceholder: false,
+        spendableSats: 10_000
+      })
+    ).toStrictEqual({
+      canConfirm: true,
+      exceedsBalance: false,
+      feeSats: 50,
+      isEstimating: false,
+      status: 'ready',
+      totalSats: 5050
+    })
+  })
+
   it('stays in estimating without warning while fee is being calculated even if amount exceeds spendable', () => {
     expect(
       resolveArkPaymentCost({
         amountSats: 5000,
         debouncedAmountSats: 5000,
         feeSats: undefined,
+        isBalanceError: false,
         isFeeError: false,
         isFeeFetching: true,
         isFeePlaceholder: false,
@@ -70,6 +117,7 @@ describe('resolveArkPaymentCost', () => {
         amountSats: 10_000,
         debouncedAmountSats: 5000,
         feeSats: 50,
+        isBalanceError: false,
         isFeeError: false,
         isFeeFetching: false,
         isFeePlaceholder: false,
@@ -89,6 +137,7 @@ describe('resolveArkPaymentCost', () => {
         amountSats: 10_000,
         debouncedAmountSats: 10_000,
         feeSats: 50,
+        isBalanceError: false,
         isFeeError: false,
         isFeeFetching: true,
         isFeePlaceholder: true,
@@ -110,6 +159,7 @@ describe('resolveArkPaymentCost', () => {
         amountSats: 5000,
         debouncedAmountSats: 5000,
         feeSats: undefined,
+        isBalanceError: false,
         isFeeError: true,
         isFeeFetching: true,
         isFeePlaceholder: false,
@@ -131,6 +181,7 @@ describe('resolveArkPaymentCost', () => {
         amountSats: 5000,
         debouncedAmountSats: 5000,
         feeSats: 120,
+        isBalanceError: false,
         isFeeError: false,
         isFeeFetching: false,
         isFeePlaceholder: false,
@@ -152,6 +203,7 @@ describe('resolveArkPaymentCost', () => {
         amountSats: 5000,
         debouncedAmountSats: 5000,
         feeSats: 120,
+        isBalanceError: false,
         isFeeError: false,
         isFeeFetching: false,
         isFeePlaceholder: false,
@@ -173,6 +225,7 @@ describe('resolveArkPaymentCost', () => {
         amountSats: 5000,
         debouncedAmountSats: 5000,
         feeSats: undefined,
+        isBalanceError: false,
         isFeeError: true,
         isFeeFetching: false,
         isFeePlaceholder: false,
@@ -192,6 +245,7 @@ describe('resolveArkPaymentCost', () => {
         amountSats: 5000,
         debouncedAmountSats: 5000,
         feeSats: undefined,
+        isBalanceError: false,
         isFeeError: true,
         isFeeFetching: false,
         isFeePlaceholder: false,

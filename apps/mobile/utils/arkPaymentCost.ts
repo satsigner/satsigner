@@ -2,6 +2,7 @@ export type ArkPaymentCostInput = {
   amountSats: number
   debouncedAmountSats: number
   spendableSats: number | undefined
+  isBalanceError: boolean
   feeSats: number | undefined
   isFeeFetching: boolean
   isFeePlaceholder: boolean
@@ -21,6 +22,14 @@ export type ArkPaymentCostState =
       status: 'estimating'
       canConfirm: false
       isEstimating: true
+      exceedsBalance: false
+      feeSats: undefined
+      totalSats: undefined
+    }
+  | {
+      status: 'balanceUnavailable'
+      canConfirm: false
+      isEstimating: false
       exceedsBalance: false
       feeSats: undefined
       totalSats: undefined
@@ -61,6 +70,7 @@ export function resolveArkPaymentCost({
   amountSats,
   debouncedAmountSats,
   spendableSats,
+  isBalanceError,
   feeSats,
   isFeeFetching,
   isFeePlaceholder,
@@ -73,6 +83,17 @@ export function resolveArkPaymentCost({
       feeSats: undefined,
       isEstimating: false,
       status: 'idle',
+      totalSats: undefined
+    }
+  }
+
+  if (spendableSats === undefined && isBalanceError) {
+    return {
+      canConfirm: false,
+      exceedsBalance: false,
+      feeSats: undefined,
+      isEstimating: false,
+      status: 'balanceUnavailable',
       totalSats: undefined
     }
   }

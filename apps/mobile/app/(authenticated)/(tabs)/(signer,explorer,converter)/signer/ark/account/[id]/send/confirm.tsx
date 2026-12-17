@@ -5,6 +5,7 @@ import { View } from 'react-native'
 import { toast } from 'sonner-native'
 
 import SSAmountDisplay from '@/components/SSAmountDisplay'
+import SSArkSpendableBalance from '@/components/SSArkSpendableBalance'
 import SSBrantaLookupModal from '@/components/SSBrantaLookupModal'
 import SSBrantaLookupNotice from '@/components/SSBrantaLookupNotice'
 import SSBrantaPayee from '@/components/SSBrantaPayee'
@@ -142,6 +143,7 @@ export default function ArkSendConfirmPage() {
     amountSats,
     debouncedAmountSats,
     feeSats: feeEstimateQuery.data?.feeSats,
+    isBalanceError: balanceQuery.isError,
     isFeeError: feeEstimateQuery.isError,
     isFeeFetching: feeEstimateQuery.isFetching,
     isFeePlaceholder: feeEstimateQuery.isPlaceholderData,
@@ -164,6 +166,10 @@ export default function ArkSendConfirmPage() {
     draft?.kind === 'lnurl' && lnurlPayDetailsQuery.isLoading
   const lnurlDetailsError =
     draft?.kind === 'lnurl' && !!lnurlPayDetailsQuery.error
+
+  function handleRetryBalance() {
+    void balanceQuery.refetch()
+  }
 
   function handleRetryFeeEstimate() {
     void feeEstimateQuery.refetch()
@@ -313,15 +319,12 @@ export default function ArkSendConfirmPage() {
                       : `${formatFiatPrice(amountSats, btcPrice)} ${fiatCurrency}`}
                   </SSText>
                 )}
-                <SSText color="muted" size="xs">
-                  {spendableSats === undefined
-                    ? t('common.loading')
-                    : t('ark.send.spendable', {
-                        amount: privacyMode
-                          ? '••••'
-                          : formatNumber(spendableSats)
-                      })}
-                </SSText>
+                <SSArkSpendableBalance
+                  isError={balanceQuery.isError}
+                  onRetry={handleRetryBalance}
+                  privacyMode={privacyMode}
+                  spendableSats={spendableSats}
+                />
                 {paymentCost.exceedsBalance && !sendMutation.isPending && (
                   <SSText size="xs" style={{ color: Colors.warning }}>
                     {t(
@@ -343,7 +346,6 @@ export default function ArkSendConfirmPage() {
                   )}
               </SSVStack>
               <ArkInvoiceStats
-                amountSats={amountSats}
                 btcPrice={btcPrice}
                 fiatCurrency={fiatCurrency}
                 onRetryFeeEstimate={handleRetryFeeEstimate}
