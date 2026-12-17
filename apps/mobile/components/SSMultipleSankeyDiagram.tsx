@@ -48,7 +48,7 @@ type SSMultipleSankeyDiagramProps = {
   /** Confirmed fee override (explorer history); skips feeRate × estimated vsize. */
   minerFeeSats?: number
   elevatedFeeRateHighlight?: boolean
-  ownAddresses?: Set<string> // NEW: prop for own addresses
+  ownAddresses?: Set<string>
   /** Explorer: false so history tip outputs are not wallet-spend red. */
   walletSpendColors?: boolean
   txLabelsById?: Map<string, string> | Record<string, string>
@@ -373,12 +373,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 0,
     top: 0
-  },
-  iconContainer: {
-    padding: 5,
-    position: 'absolute',
-    right: 5,
-    top: 5
   },
   node: {
     backgroundColor: 'transparent',
