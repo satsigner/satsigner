@@ -523,6 +523,14 @@ function SSSignerDashboard({
                   })}
                 />
               )}
+              {data.ark.boardingSats > 0 && (
+                <SSDashboardAmountSentence
+                  amount={sats(data.ark.boardingSats)}
+                  template={t('dashboard.signer.arkBoarding', {
+                    amount: AMOUNT_SLOT
+                  })}
+                />
+              )}
               {data.ark.needsRefreshSats > 0 && (
                 <SSDashboardAmountSentence
                   attention
