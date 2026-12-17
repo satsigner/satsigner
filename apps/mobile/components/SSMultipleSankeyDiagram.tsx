@@ -96,12 +96,13 @@ function SSMultipleSankeyDiagram({
   const layoutMetrics = useMemo(
     () =>
       computeSankeyHistoryLayoutMetrics({
+        links: sankeyLinks,
         nodes: sankeyNodes,
         overlayHeaderHeight,
         viewportHeight: graphHeight,
         viewportWidth: graphWidth
       }),
-    [graphHeight, graphWidth, overlayHeaderHeight, sankeyNodes]
+    [graphHeight, graphWidth, overlayHeaderHeight, sankeyLinks, sankeyNodes]
   )
 
   const { extentBottom, extentLeft, extentRight, extentTop, maxDepthH } =

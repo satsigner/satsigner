@@ -64,7 +64,7 @@ export const NODE_TEXT_MIN_LAYOUT_WIDTH = 220
 /** Longer node labels are cut and end with an ellipsis. */
 export const NODE_LABEL_MAX_LENGTH = 14
 
-/** Extra headroom above history blocks so block height/time/txid metadata never clips. */
+/** Headroom above each history block so its height/time/txid metadata never clips or sits under the block above. */
 export const SANKEY_HISTORY_BLOCK_HEADER_CLEARANCE_PX = 68
 
 /** Top inset for the standalone history diagram when no overlay header sits above it. */
