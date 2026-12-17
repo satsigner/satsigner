@@ -29,7 +29,6 @@ import { useShallow } from 'zustand/react/shallow'
 
 import { getLastUnusedAddressFromWallet } from '@/api/bdk'
 import { getWalletAddresses } from '@/api/bdkWalletMappers'
-import { getLocalPriceCloses } from '@/api/localPrices'
 import {
   SSIconBubbles,
   SSIconChartSettings,
@@ -150,6 +149,7 @@ import {
   formatFiatPrice,
   formatNumber
 } from '@/utils/format'
+import { historyChartPriceCloses } from '@/utils/historyChart'
 import { nostrSyncService } from '@/utils/nostrSyncService'
 import { parseAccountAddressesDetails, parseLabel } from '@/utils/parse'
 import { formatPayjoinExpiringLabel } from '@/utils/payjoinExpiry'
@@ -964,7 +964,13 @@ function TotalTransactions({
             historicalFiatEnabled={display.historicalFiatEnabled}
             useZeroPadding={display.useZeroPadding}
             {...historyChartSettings}
-            priceCloses={getLocalPriceCloses(display.fiatCurrency)}
+            priceCloses={historyChartPriceCloses({
+              fiatCurrency: display.fiatCurrency,
+              fiatEnabled: display.fiatEnabled,
+              historicalFiatEnabled: display.historicalFiatEnabled,
+              showHistoricalFiatLine:
+                historyChartSettings.showHistoricalFiatLine
+            })}
             transactions={chartTransactions}
             utxos={account.utxos}
             blockchainHeight={blockchainHeight}

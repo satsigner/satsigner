@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { StyleSheet, useWindowDimensions, View } from 'react-native'
 import { Network } from 'react-native-bdk-sdk'
 
-import { getLocalPriceCloses } from '@/api/localPrices'
 import SSBubbleChart from '@/components/SSBubbleChart'
 import SSCurrentTransactionChart from '@/components/SSCurrentTransactionChart'
 import SSDesignBrantaPreview from '@/components/SSDesignBrantaPreview'
@@ -67,6 +66,7 @@ import SSVStack from '@/layouts/SSVStack'
 import { tn as _tn } from '@/locales'
 import { mainContainerPaddingHorizontalRatio } from '@/styles/layout'
 import type { Utxo } from '@/types/models/Utxo'
+import { historyChartPriceCloses } from '@/utils/historyChart'
 import { emptyPin } from '@/utils/pin'
 
 const tn = _tn('settings.developer.designSystem.features')
@@ -458,7 +458,12 @@ function HistoryChartPreview({ setIndex }: SetPreviewProps) {
         historicalFiatEnabled={display.historicalFiatEnabled}
         useZeroPadding={display.useZeroPadding}
         {...historyChartSettings}
-        priceCloses={getLocalPriceCloses(display.fiatCurrency)}
+        priceCloses={historyChartPriceCloses({
+          fiatCurrency: display.fiatCurrency,
+          fiatEnabled: display.fiatEnabled,
+          historicalFiatEnabled: display.historicalFiatEnabled,
+          showHistoricalFiatLine: historyChartSettings.showHistoricalFiatLine
+        })}
         transactions={transactions}
         utxos={utxos}
         blockchainHeight={DESIGN_SAMPLE_BLOCK_HEIGHT}

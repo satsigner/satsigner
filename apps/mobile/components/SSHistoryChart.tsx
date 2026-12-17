@@ -32,7 +32,6 @@ import type {
   HistoryChartData,
   HistoryChartSettings
 } from '@/types/ui/historyChart'
-import { isHistoricalFiatAvailable } from '@/utils/fiat'
 import {
   buildBalanceHistory,
   buildChartData,
@@ -53,6 +52,7 @@ import {
   formatFiatAxisTick,
   historyChartMargin,
   FIAT_AXIS_LABEL_GAP,
+  isHistoryChartFiatLineShown,
   maxFiatValue,
   SATS_AXIS_LABEL_X,
   satsYDomain
@@ -183,12 +183,11 @@ function SSHistoryChart({
     lockZoomToXAxis
   )
 
-  const showFiatLine =
-    showHistoricalFiatLine &&
-    isHistoricalFiatAvailable({
-      fetchCurrentPrices: fiatEnabled,
-      fetchHistoricalPrices: historicalFiatEnabled
-    })
+  const showFiatLine = isHistoryChartFiatLineShown({
+    fiatEnabled,
+    historicalFiatEnabled,
+    showHistoricalFiatLine
+  })
   const transactionsMap = useMemo(
     () => buildTransactionsMap(transactions),
     [transactions]

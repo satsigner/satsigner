@@ -136,3 +136,13 @@ export type HistoryChartSettings = {
   showOutputField: boolean
   showTransactionInfo: boolean
 }
+
+export type HistoryChartFiatLineParams = {
+  fiatEnabled: boolean
+  historicalFiatEnabled: boolean
+  showHistoricalFiatLine: boolean
+}
+
+export type HistoryChartPriceClosesParams = HistoryChartFiatLineParams & {
+  fiatCurrency: Currency
+}
