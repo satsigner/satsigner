@@ -25,7 +25,13 @@ function getNodeTitle(node: UtxoFlowNode) {
   if (node.kind === 'tx') {
     return t('utxoFlow.details.tx')
   }
-  return t(`utxoFlow.details.output.${node.state}`)
+  if (!node.isChange) {
+    return t(`utxoFlow.details.output.${node.state}`)
+  }
+  if (node.state === 'external') {
+    return t('utxoFlow.details.output.senderChange')
+  }
+  return t(`utxoFlow.details.output.change.${node.state}`)
 }
 
 function SSUtxoFlowNodeDetails({

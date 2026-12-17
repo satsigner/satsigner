@@ -4,6 +4,7 @@ import { GestureDetector } from 'react-native-gesture-handler'
 import Animated from 'react-native-reanimated'
 
 import {
+  UTXO_FLOW_CHANGE_RING_WIDTH_PX,
   UTXO_FLOW_COLORS,
   UTXO_FLOW_DIMMED_OPACITY,
   UTXO_FLOW_HIT_SLOP_PX,
@@ -61,7 +62,18 @@ function SSUtxoFlowNodeShape({
   if (node.kind === 'output') {
     return (
       <Group opacity={opacity}>
-        <Circle cx={x} cy={y} r={radius} color={color} />
+        {node.isChange ? (
+          <Circle
+            cx={x}
+            cy={y}
+            r={radius - UTXO_FLOW_CHANGE_RING_WIDTH_PX / 2}
+            color={color}
+            style="stroke"
+            strokeWidth={UTXO_FLOW_CHANGE_RING_WIDTH_PX}
+          />
+        ) : (
+          <Circle cx={x} cy={y} r={radius} color={color} />
+        )}
         {isSelected && (
           <Circle
             cx={x}
