@@ -8,10 +8,10 @@ import {
   SANKEY_HISTORY_DEFAULT_TOP_PX,
   SANKEY_HISTORY_EXTENT_BOTTOM_MARGIN_PX,
   SANKEY_HISTORY_TRAILING_TEXT_PADDING_PX,
-  SANKEY_HISTORY_VIEWPORT_INSET_PX,
-  SANKEY_OVERLAY_HEADER_GAP_PX
+  SANKEY_HISTORY_VIEWPORT_INSET_PX
 } from '@/constants/sankey'
 import { minSankeyStackedColumnInnerHeightPx } from '@/utils/equalizeSankeyColumnLayout'
+import { getSankeyExtentTopPx } from '@/utils/sankeyExtent'
 
 type HistoryDepthNode = {
   depthH: number
@@ -35,12 +35,10 @@ type ComputeHistoryMetricsInput = {
 }
 
 export function getSankeyHistoryExtentTopPx(overlayHeaderHeight?: number) {
-  const baseTop =
-    overlayHeaderHeight && overlayHeaderHeight > 0
-      ? overlayHeaderHeight + SANKEY_OVERLAY_HEADER_GAP_PX
-      : SANKEY_HISTORY_DEFAULT_TOP_PX
-
-  return baseTop + SANKEY_HISTORY_BLOCK_HEADER_CLEARANCE_PX
+  return (
+    getSankeyExtentTopPx(overlayHeaderHeight, SANKEY_HISTORY_DEFAULT_TOP_PX) +
+    SANKEY_HISTORY_BLOCK_HEADER_CLEARANCE_PX
+  )
 }
 
 export function computeSankeyHistoryLayoutMetrics({
