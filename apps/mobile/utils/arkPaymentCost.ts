@@ -103,8 +103,7 @@ export function resolveArkPaymentCost({
   const feePending =
     amountPendingDebounce ||
     isFeePlaceholder ||
-    (feeSats === undefined && !isFeeError) ||
-    (feeSats === undefined && isFeeFetching)
+    (feeSats === undefined && (!isFeeError || isFeeFetching))
 
   if (balancePending || feePending) {
     return {
