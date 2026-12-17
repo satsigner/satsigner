@@ -25,12 +25,10 @@ import {
 import { Colors, Typography } from '@/styles'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
-import type { DisplayPreferences } from '@/types/ui/displayPreferences'
 import type { Rectangle } from '@/types/ui/geometry'
 import type {
-  BundledClose,
   HistoryChartData,
-  HistoryChartSettings
+  HistoryChartDisplay
 } from '@/types/ui/historyChart'
 import {
   buildBalanceHistory,
@@ -68,26 +66,15 @@ const FONT_STYLE = {
   fontSize: 10
 } as const
 
-type SSHistoryChartProps = Pick<
-  DisplayPreferences,
-  | 'btcPrice'
-  | 'currencyUnit'
-  | 'fiatCurrency'
-  | 'fiatEnabled'
-  | 'historicalFiatEnabled'
-  | 'useZeroPadding'
-> &
-  HistoryChartSettings & {
-    /** Bundled daily closes in `fiatCurrency`, for the historical fiat line. */
-    priceCloses: BundledClose[]
-    transactions: Transaction[]
-    utxos: Utxo[]
-    blockchainHeight?: number
-    /** Called with the tapped UTXO's txid and vout to open its details. */
-    onOpenUtxo: (txid: string, vout: number) => void
-    /** Called with a transaction id to open its details. */
-    onOpenTransaction: (txid: string) => void
-  }
+type SSHistoryChartProps = HistoryChartDisplay & {
+  transactions: Transaction[]
+  utxos: Utxo[]
+  blockchainHeight?: number
+  /** Called with the tapped UTXO's txid and vout to open its details. */
+  onOpenUtxo: (txid: string, vout: number) => void
+  /** Called with a transaction id to open its details. */
+  onOpenTransaction: (txid: string) => void
+}
 
 function SSHistoryChart({
   transactions,

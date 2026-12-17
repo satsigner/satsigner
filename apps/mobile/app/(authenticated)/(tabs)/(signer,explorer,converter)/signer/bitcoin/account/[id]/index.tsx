@@ -94,7 +94,7 @@ import useGetAccountAddress from '@/hooks/useGetAccountAddress'
 import useGetAccountWallet, {
   useAccountWalletReload
 } from '@/hooks/useGetAccountWallet'
-import { useHistoryChartSettings } from '@/hooks/useHistoryChartSettings'
+import { useHistoryChartDisplay } from '@/hooks/useHistoryChartDisplay'
 import { useNetworkInfo } from '@/hooks/useNetworkInfo'
 import { useNow } from '@/hooks/useNow'
 import useSyncAccountWithAddress from '@/hooks/useSyncAccountWithAddress'
@@ -149,7 +149,6 @@ import {
   formatFiatPrice,
   formatNumber
 } from '@/utils/format'
-import { historyChartPriceCloses } from '@/utils/historyChart'
 import { nostrSyncService } from '@/utils/nostrSyncService'
 import { parseAccountAddressesDetails, parseLabel } from '@/utils/parse'
 import { formatPayjoinExpiringLabel } from '@/utils/payjoinExpiry'
@@ -758,7 +757,7 @@ function TotalTransactions({
   scanFromTimeSec
 }: TotalTransactionsProps) {
   const display = useDisplayPreferences()
-  const historyChartSettings = useHistoryChartSettings()
+  const historyChartDisplay = useHistoryChartDisplay()
   const automaticTagsByTxid = getAutomaticTagsByTxid(account)
   const { width } = useWindowDimensions()
   const horizontalPaddingPx = width * 0.06
@@ -957,20 +956,7 @@ function TotalTransactions({
           }}
         >
           <SSHistoryChart
-            btcPrice={display.btcPrice}
-            currencyUnit={display.currencyUnit}
-            fiatCurrency={display.fiatCurrency}
-            fiatEnabled={display.fiatEnabled}
-            historicalFiatEnabled={display.historicalFiatEnabled}
-            useZeroPadding={display.useZeroPadding}
-            {...historyChartSettings}
-            priceCloses={historyChartPriceCloses({
-              fiatCurrency: display.fiatCurrency,
-              fiatEnabled: display.fiatEnabled,
-              historicalFiatEnabled: display.historicalFiatEnabled,
-              showHistoricalFiatLine:
-                historyChartSettings.showHistoricalFiatLine
-            })}
+            {...historyChartDisplay}
             transactions={chartTransactions}
             utxos={account.utxos}
             blockchainHeight={blockchainHeight}

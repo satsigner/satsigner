@@ -59,14 +59,13 @@ import {
 } from '@/constants/designSystem'
 import type { DesignFeatureId } from '@/constants/designSystem'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
-import { useHistoryChartSettings } from '@/hooks/useHistoryChartSettings'
+import { useHistoryChartDisplay } from '@/hooks/useHistoryChartDisplay'
 import SSHStack from '@/layouts/SSHStack'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { tn as _tn } from '@/locales'
 import { mainContainerPaddingHorizontalRatio } from '@/styles/layout'
 import type { Utxo } from '@/types/models/Utxo'
-import { historyChartPriceCloses } from '@/utils/historyChart'
 import { emptyPin } from '@/utils/pin'
 
 const tn = _tn('settings.developer.designSystem.features')
@@ -445,25 +444,12 @@ function TransactionCardPreview() {
 function HistoryChartPreview({ setIndex }: SetPreviewProps) {
   const { chartHeight } = useContentSize()
   const { transactions, utxos } = DESIGN_HISTORY_SETS[setIndex].data
-  const display = useDisplayPreferences()
-  const historyChartSettings = useHistoryChartSettings()
+  const historyChartDisplay = useHistoryChartDisplay()
 
   return (
     <View style={{ height: chartHeight }}>
       <SSHistoryChart
-        btcPrice={display.btcPrice}
-        currencyUnit={display.currencyUnit}
-        fiatCurrency={display.fiatCurrency}
-        fiatEnabled={display.fiatEnabled}
-        historicalFiatEnabled={display.historicalFiatEnabled}
-        useZeroPadding={display.useZeroPadding}
-        {...historyChartSettings}
-        priceCloses={historyChartPriceCloses({
-          fiatCurrency: display.fiatCurrency,
-          fiatEnabled: display.fiatEnabled,
-          historicalFiatEnabled: display.historicalFiatEnabled,
-          showHistoricalFiatLine: historyChartSettings.showHistoricalFiatLine
-        })}
+        {...historyChartDisplay}
         transactions={transactions}
         utxos={utxos}
         blockchainHeight={DESIGN_SAMPLE_BLOCK_HEIGHT}

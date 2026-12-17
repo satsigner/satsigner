@@ -1,10 +1,20 @@
 import { useShallow } from 'zustand/react/shallow'
 
+import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import { useChartSettingStore } from '@/store/chartSettings'
-import type { HistoryChartSettings } from '@/types/ui/historyChart'
+import type { HistoryChartDisplay } from '@/types/ui/historyChart'
+import { historyChartPriceCloses } from '@/utils/historyChart'
 
-/** History chart toggles, for screens to pass down to `SSHistoryChart`. */
-export function useHistoryChartSettings(): HistoryChartSettings {
+/** Display preferences, toggles and price closes for `SSHistoryChart`. */
+export function useHistoryChartDisplay(): HistoryChartDisplay {
+  const {
+    btcPrice,
+    currencyUnit,
+    fiatCurrency,
+    fiatEnabled,
+    historicalFiatEnabled,
+    useZeroPadding
+  } = useDisplayPreferences()
   const [
     lockZoomToXAxis,
     showAmount,
@@ -30,7 +40,18 @@ export function useHistoryChartSettings(): HistoryChartSettings {
   )
 
   return {
+    btcPrice,
+    currencyUnit,
+    fiatCurrency,
+    fiatEnabled,
+    historicalFiatEnabled,
     lockZoomToXAxis,
+    priceCloses: historyChartPriceCloses({
+      fiatCurrency,
+      fiatEnabled,
+      historicalFiatEnabled,
+      showHistoricalFiatLine
+    }),
     showAmount,
     showFiatAtTxTime,
     showFiatOnChart,
@@ -38,6 +59,7 @@ export function useHistoryChartSettings(): HistoryChartSettings {
     showHistoricalFiatLine,
     showLabel,
     showOutputField,
-    showTransactionInfo
+    showTransactionInfo,
+    useZeroPadding
   }
 }
