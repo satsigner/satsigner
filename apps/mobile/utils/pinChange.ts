@@ -102,8 +102,9 @@ let pinChangeInFlight: Promise<PinChangeResult> | null = null
  * duress PIN would wipe the wallet on a normal unlock. The duress digest is
  * checked even while disabled, since re-enabling it keeps the stored digest.
  *
- * The unlock pad uses the main PIN length, so a duress PIN of the old length
- * could no longer be entered after a length change; it is cleared instead.
+ * The unlock screen takes the main credential's mode and PIN length, so a
+ * duress credential of the old mode or length could no longer be entered
+ * after either changes; it is cleared instead.
  */
 async function runChangePin(
   { authMode = 'pin', currentPin, newPin }: PinChangeRequest,
