@@ -76,10 +76,8 @@ type PackedUtxoBubble = {
   r: number
 }
 
-type BubblePackDatum = {
+type BubblePackDatum = LiveUtxoBubble & {
   children?: BubblePackDatum[]
-  id: number
-  value: number
 }
 
 function computePackedBubbles(
@@ -97,7 +95,9 @@ function computePackedBubbles(
   const offsetY = screenHeight * 0.12
 
   const root = hierarchy<BubblePackDatum>({
-    children: bubbles.map((b) => ({ id: b.id, value: b.value })),
+    children: bubbles,
+    enterDelay: 0,
+    exiting: false,
     id: -1,
     value: 0
   })
@@ -115,24 +115,18 @@ function computePackedBubbles(
   const maxR = Math.max(...leaves.map((l: { r: number }) => l.r), 1)
 
   return leaves.map(
-    (leaf: { data: BubblePackDatum; r: number; x: number; y: number }) => {
-      const bubble = bubbles.find((b) => b.id === leaf.data.id)
-      if (!bubble) {
-        throw new Error(`packed bubble ${leaf.data.id} has no source bubble`)
-      }
-      return {
-        color:
-          leaf.r / maxR >= BUBBLE_COLOR_THRESHOLD
-            ? BUBBLE_COLOR_BRIGHT
-            : BUBBLE_COLOR_DARK,
-        cx: leaf.x + offsetX,
-        cy: leaf.y + offsetY,
-        enterDelay: bubble.enterDelay,
-        exiting: bubble.exiting,
-        id: leaf.data.id,
-        r: leaf.r
-      }
-    }
+    (leaf: { data: BubblePackDatum; r: number; x: number; y: number }) => ({
+      color:
+        leaf.r / maxR >= BUBBLE_COLOR_THRESHOLD
+          ? BUBBLE_COLOR_BRIGHT
+          : BUBBLE_COLOR_DARK,
+      cx: leaf.x + offsetX,
+      cy: leaf.y + offsetY,
+      enterDelay: leaf.data.enterDelay,
+      exiting: leaf.data.exiting,
+      id: leaf.data.id,
+      r: leaf.r
+    })
   )
 }
 
