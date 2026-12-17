@@ -5,18 +5,17 @@ import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors, Layout, Sizes } from '@/styles'
-import type { UtxoFlowNode } from '@/types/models/UtxoFlow'
-import type { DisplayPreferences } from '@/types/ui/displayPreferences'
+import type {
+  UtxoFlowAmountPreferences,
+  UtxoFlowNode
+} from '@/types/models/UtxoFlow'
 import { formatTxId } from '@/utils/format'
 
 import SSAmountDisplay from './SSAmountDisplay'
 import SSButton from './SSButton'
 import SSText from './SSText'
 
-type SSUtxoFlowNodeDetailsProps = Pick<
-  DisplayPreferences,
-  'currencyUnit' | 'privacyMode' | 'useZeroPadding'
-> & {
+type SSUtxoFlowNodeDetailsProps = UtxoFlowAmountPreferences & {
   node: UtxoFlowNode
   onClear: () => void
 }

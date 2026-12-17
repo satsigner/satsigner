@@ -1,4 +1,5 @@
 import type { Account } from '@/types/models/Account'
+import type { DisplayPreferences } from '@/types/ui/displayPreferences'
 
 export type UtxoFlowAccount = Pick<
   Account,
@@ -60,6 +61,18 @@ export type UtxoFlowFilters = {
   showSpent: boolean
   showExternal: boolean
   onlyLineage: boolean
+  showLabels: boolean
+}
+
+export type UtxoFlowAmountPreferences = Pick<
+  DisplayPreferences,
+  'currencyUnit' | 'privacyMode' | 'useZeroPadding'
+>
+
+export type UtxoFlowNodeLabelText = {
+  amount: string
+  unit: string
+  caption: string
 }
 
 export type UtxoFlowView = {

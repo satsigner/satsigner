@@ -1,14 +1,18 @@
+import { PRIVACY_MASK } from '@/constants/privacy'
 import { UTXO_FLOW_DEFAULT_FILTERS } from '@/constants/utxoFlow'
+import { t } from '@/locales'
 import type { Address } from '@/types/models/Address'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
 import type { UtxoFlowAccount } from '@/types/models/UtxoFlow'
+import { formatNumber } from '@/utils/format'
 import {
   buildUtxoFlowGraph,
   buildUtxoFlowView,
   getUtxoFlowAncestorIds,
   getUtxoFlowDescendantIds,
   getUtxoFlowLineageIds,
+  getUtxoFlowNodeLabelText,
   layoutUtxoFlow
 } from '@/utils/utxoFlow'
 
@@ -393,5 +397,58 @@ describe('layoutUtxoFlow', () => {
     )
     const yById = new Map(layout.nodes.map((item) => [item.node.id, item.y]))
     expect(yById.get('sa')).toBeLessThan(yById.get('sb') ?? 0)
+  })
+})
+
+describe('getUtxoFlowNodeLabelText', () => {
+  const graph = buildUtxoFlowGraph(
+    makeAccount([receiveA], [makeUtxo('a:0', 1000)])
+  )
+  const sats = {
+    currencyUnit: 'sats',
+    privacyMode: false,
+    useZeroPadding: false
+  } as const
+
+  it('formats output amount in sats', () => {
+    expect(
+      getUtxoFlowNodeLabelText(getOutputNode(graph, 'a:0'), sats)
+    ).toStrictEqual({
+      amount: formatNumber(1000),
+      caption: '',
+      unit: t('bitcoin.sats')
+    })
+  })
+
+  it('formats output amount in btc', () => {
+    const text = getUtxoFlowNodeLabelText(getOutputNode(graph, 'a:0'), {
+      ...sats,
+      currencyUnit: 'btc'
+    })
+    expect(text.amount).toBe('0.00001000')
+    expect(text.unit).toBe(t('bitcoin.btc'))
+  })
+
+  it('masks amount in privacy mode', () => {
+    const text = getUtxoFlowNodeLabelText(getOutputNode(graph, 'a:0'), {
+      ...sats,
+      privacyMode: true
+    })
+    expect(text.amount).toBe(PRIVACY_MASK)
+  })
+
+  it('uses output label as caption', () => {
+    const labeled = buildUtxoFlowGraph({
+      ...makeAccount([receiveA], []),
+      labels: { 'a:0': { label: 'salary', ref: 'a:0', type: 'output' } }
+    })
+    expect(
+      getUtxoFlowNodeLabelText(getOutputNode(labeled, 'a:0'), sats).caption
+    ).toBe('salary')
+  })
+
+  it('falls back to short txid for unlabeled tx', () => {
+    const text = getUtxoFlowNodeLabelText(getTxNode(graph, 'a'), sats)
+    expect(text).toStrictEqual({ amount: '', caption: 'a', unit: '' })
   })
 })

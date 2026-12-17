@@ -1,5 +1,6 @@
 import { linkHorizontal } from 'd3-shape'
 
+import { PRIVACY_MASK } from '@/constants/privacy'
 import {
   UTXO_FLOW_BARYCENTER_MAX_NODES,
   UTXO_FLOW_BARYCENTER_SWEEPS,
@@ -11,9 +12,11 @@ import {
   UTXO_FLOW_PADDING_PX,
   UTXO_FLOW_ROW_HEIGHT_PX
 } from '@/constants/utxoFlow'
+import { t } from '@/locales'
 import type { Transaction } from '@/types/models/Transaction'
 import type {
   UtxoFlowAccount,
+  UtxoFlowAmountPreferences,
   UtxoFlowEdge,
   UtxoFlowFilters,
   UtxoFlowGraph,
@@ -21,13 +24,16 @@ import type {
   UtxoFlowLayoutEdge,
   UtxoFlowLayoutNode,
   UtxoFlowNode,
+  UtxoFlowNodeLabelText,
   UtxoFlowOutputNode,
   UtxoFlowOutputState,
   UtxoFlowTxNode,
   UtxoFlowView
 } from '@/types/models/UtxoFlow'
 import { getAccountAddressSets } from '@/utils/address'
+import { formatNumber, formatTxId } from '@/utils/format'
 import { buildOwnedOutpoints } from '@/utils/sankeyInputOwnership'
+import { trimNodeLabel } from '@/utils/sankeyNodeText'
 import { sortTransactions } from '@/utils/sort'
 import { getUtxoOutpoint } from '@/utils/utxo'
 
@@ -587,11 +593,33 @@ function layoutUtxoFlow(view: UtxoFlowView): UtxoFlowLayout {
   }
 }
 
+function getUtxoFlowNodeLabelText(
+  node: UtxoFlowNode,
+  { currencyUnit, privacyMode, useZeroPadding }: UtxoFlowAmountPreferences
+): UtxoFlowNodeLabelText {
+  if (node.kind === 'tx') {
+    return {
+      amount: '',
+      caption: trimNodeLabel(node.label) || formatTxId(node.txid, 'compact'),
+      unit: ''
+    }
+  }
+  const isBtcFormat = useZeroPadding || currencyUnit === 'btc'
+  return {
+    amount: privacyMode
+      ? PRIVACY_MASK
+      : formatNumber(node.value, 0, isBtcFormat),
+    caption: trimNodeLabel(node.label),
+    unit: currencyUnit === 'btc' ? t('bitcoin.btc') : t('bitcoin.sats')
+  }
+}
+
 export {
   buildUtxoFlowGraph,
   buildUtxoFlowView,
   getUtxoFlowAncestorIds,
   getUtxoFlowDescendantIds,
   getUtxoFlowLineageIds,
+  getUtxoFlowNodeLabelText,
   layoutUtxoFlow
 }
