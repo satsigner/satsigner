@@ -4856,6 +4856,28 @@
     "sort.label": "Label",
     "sort.title": "Sort by"
   },
+  "utxoFlow": {
+    "title": "Funds flow",
+    "empty": "No transactions yet. The flow of your funds shows here after a sync.",
+    "summary": "%{unspent} UTXOs, %{linked} linked to several receives, %{merges} merges",
+    "filter.showSpent": "Spent outputs",
+    "filter.showExternal": "Payments",
+    "filter.onlyLineage": "Only selected lineage",
+    "legend.unspent": "Unspent",
+    "legend.spent": "Spent",
+    "legend.external": "Payment",
+    "legend.tx": "Transaction",
+    "legend.mergeTx": "Merge",
+    "details.tx": "Transaction",
+    "details.output.unspent": "Unspent output",
+    "details.output.spent": "Spent output",
+    "details.output.external": "Payment",
+    "details.txid": "Transaction ID",
+    "details.outpoint": "Outpoint",
+    "details.linkedSources": "Linked receives",
+    "details.mergeWarning": "Merges coins from separate receives and links them on-chain.",
+    "details.clear": "Clear selection"
+  },
   "validation": {
     "invalid": "Invalid input",
     "number.greater": "The value must be greather than %{value}",
