@@ -1197,7 +1197,7 @@ export default function NostrNotePage() {
 
                     {isFixedAmount && !isRequestComplete && (
                       <SSButton
-                        label={`${t('nostrIdentity.note.zap')} ${privacyMode ? NOSTR_PRIVACY_MASK : zapMin?.toLocaleString()} sats`}
+                        label={`${t('nostrIdentity.note.zap')} ${privacyMode ? NOSTR_PRIVACY_MASK : zapMin.toLocaleString()} sats`}
                         variant="secondary"
                         disabled={zapFlow.zapping || !effectiveLud16}
                         onPress={() => handleAmountSelected(zapMin)}
