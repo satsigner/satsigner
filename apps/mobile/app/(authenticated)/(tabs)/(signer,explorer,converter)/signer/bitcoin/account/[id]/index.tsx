@@ -1409,7 +1409,8 @@ function DerivedAddresses({
     }
 
     if (!wallet) {
-      throw new Error(t('error.notFound.wallet'))
+      toast.error(t('error.notFound.wallet'))
+      return
     }
     let addresses = await getWalletAddresses(wallet, network, addressCount)
     addresses = parseAccountAddressesDetails({ ...account, addresses })
@@ -1423,7 +1424,8 @@ function DerivedAddresses({
     }
 
     if (!wallet) {
-      throw new Error(t('error.notFound.wallet'))
+      toast.error(t('error.notFound.wallet'))
+      return
     }
     const newAddressCount =
       account.addresses.length < addressCount
