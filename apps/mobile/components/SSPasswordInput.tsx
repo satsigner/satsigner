@@ -6,6 +6,7 @@ import { SSIconEyeOff, SSIconEyeOn } from '@/components/icons'
 import SSAuthFeedbackText from '@/components/SSAuthFeedbackText'
 import SSButton from '@/components/SSButton'
 import SSTextInput from '@/components/SSTextInput'
+import { APP_PASSWORD_MAX_LENGTH } from '@/config/auth'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
@@ -76,6 +77,7 @@ function SSPasswordInput({
         autoCorrect={false}
         autoFocus={autoFocus}
         editable={!disabled}
+        maxLength={APP_PASSWORD_MAX_LENGTH}
         onChangeText={onChangeText}
         onSubmitEditing={handleSubmit}
         placeholder={t('auth.passwordPlaceholder')}
