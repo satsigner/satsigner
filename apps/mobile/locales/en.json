@@ -1894,6 +1894,7 @@
   "error": {
     "invalid.port": "Invalid port number",
     "invalid.url": "Invalid URL",
+    "notFound.account": "Account not found",
     "notFound.wallet": "Wallet not found",
     "psbt.notAvailable": "PSBT not available",
     "psbt.serialization": "Failed to serialize PSBT",

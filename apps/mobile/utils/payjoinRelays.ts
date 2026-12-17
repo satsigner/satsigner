@@ -11,7 +11,7 @@ function getShuffledOhttpRelays(
   for (let i = list.length - 1; i > 0; i -= 1) {
     const j = Math.floor(secureRandom() * (i + 1))
     const tmp = list[i]
-    list[i] = list[j]!
+    list[i] = list[j]
     list[j] = tmp
   }
   return list

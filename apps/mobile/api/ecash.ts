@@ -152,10 +152,13 @@ function getWallet(
 ): Wallet {
   const cacheKey = walletCacheKey(accountId, mintUrl)
 
-  if (!walletCache.has(cacheKey)) {
-    walletCache.set(cacheKey, createWallet(mintUrl, options))
+  const cachedWallet = walletCache.get(cacheKey)
+  if (cachedWallet) {
+    return cachedWallet
   }
-  return walletCache.get(cacheKey)!
+  const wallet = createWallet(mintUrl, options)
+  walletCache.set(cacheKey, wallet)
+  return wallet
 }
 
 export async function connectToMint(mintUrl: string): Promise<EcashMint> {

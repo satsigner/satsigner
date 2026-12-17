@@ -298,9 +298,6 @@ export default function SSImageActionsSheet() {
     }
   }
 
-  const hasExif =
-    selectedImage?.exif !== undefined && selectedImage.exif !== null
-
   return (
     <Modal
       visible={selectedImage !== null}
@@ -340,8 +337,8 @@ export default function SSImageActionsSheet() {
               >
                 <SSVStack gap="md">
                   <HttpMetaSection image={selectedImage} />
-                  {hasExif ? (
-                    <ExifMetaSection exif={selectedImage.exif!} />
+                  {selectedImage.exif ? (
+                    <ExifMetaSection exif={selectedImage.exif} />
                   ) : selectedImage.exif === null ? (
                     <SSText size="xs" color="muted" center>
                       {t('nostrIdentity.note.imageMetadataNoExif')}

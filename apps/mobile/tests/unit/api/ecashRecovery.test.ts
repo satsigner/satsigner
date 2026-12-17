@@ -2,6 +2,7 @@ import * as SecureStore from 'expo-secure-store'
 
 import { checkMintQuote, restoreProofsFromSeed } from '@/api/ecash'
 import { getEcashMnemonic, storeEcashMnemonic } from '@/storage/encrypted'
+import { required } from '@/tests/utils/required'
 import { mnemonicToSeed } from '@/utils/bip39'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -110,7 +111,7 @@ describe('ecash seed recovery', () => {
       const mnemonic = await getEcashMnemonic('acc-1')
       expect(mnemonic).toBe(TEST_MNEMONIC)
 
-      const seed = mnemonicToSeed(mnemonic!, '')
+      const seed = mnemonicToSeed(required(mnemonic), '')
       expect(seed).toBeInstanceOf(Uint8Array)
       expect(seed).toHaveLength(64)
     })

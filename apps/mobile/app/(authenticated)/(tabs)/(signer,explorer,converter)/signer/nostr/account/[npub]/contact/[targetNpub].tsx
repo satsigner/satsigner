@@ -1,5 +1,5 @@
 import type { BottomSheetMethods } from '@gorhom/bottom-sheet/lib/typescript/types'
-import { useQuery } from '@tanstack/react-query'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { nip19 } from 'nostr-tools'
 import { useRef, useState } from 'react'
@@ -78,8 +78,10 @@ export default function NostrContactProfile() {
 
   const nip05 = targetIdentity.nip05?.trim()
   const { data: nip05Valid } = useQuery({
-    enabled: !!targetPubkeyHex && !!nip05,
-    queryFn: () => validateNip05(targetPubkeyHex!, nip05!),
+    queryFn:
+      targetPubkeyHex && nip05
+        ? () => validateNip05(targetPubkeyHex, nip05)
+        : skipToken,
     queryKey: ['nostr', 'nip05-valid', targetNpub, nip05],
     staleTime: 5 * 60_000
   })

@@ -1278,7 +1278,7 @@ async function createReceivePayjoinSession(params: {
   const ttlMs = params.ttlMs ?? params.deps.settings.sessionTtlMs
   const expireSeconds = Math.floor(ttlMs / MS_PER_SECOND)
 
-  let pjUri: string
+  let pjUri: string | undefined
   let nativeState: string | undefined
   let protocol: 'v1' | 'v2' = 'v2'
   let createError: string | undefined
@@ -1362,7 +1362,10 @@ async function createReceivePayjoinSession(params: {
     createError = 'native module unavailable'
   }
 
-  const parsed = parsePayjoinUri(pjUri!)
+  if (!pjUri) {
+    throw new Error('payjoin receiver URI missing')
+  }
+  const parsed = parsePayjoinUri(pjUri)
   const session = buildNewSession({
     accountId: params.accountId,
     address: params.address,
@@ -1378,7 +1381,7 @@ async function createReceivePayjoinSession(params: {
     // 'ready' = mailbox created (URI has pj=); poll moves it to 'waiting'.
     status: nativeState ? 'ready' : 'error',
     ttlMs,
-    uri: pjUri!
+    uri: pjUri
   })
 
   params.deps.sessions.upsertSession(session)

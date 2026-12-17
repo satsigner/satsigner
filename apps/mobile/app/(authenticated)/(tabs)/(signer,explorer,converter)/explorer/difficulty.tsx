@@ -38,6 +38,9 @@ import { formatDate, formatDifficulty, formatTimeFromNow } from '@/utils/format'
 import { time } from '@/utils/time'
 import { weightToVsize } from '@/utils/transaction'
 
+const ADJUSTMENT_WHY_KEY = 'explorer.capability.difficultyAdjustment.why'
+const ADJUSTMENT_FIX_KEY = 'explorer.capability.difficultyAdjustment.fix'
+
 const DATA_LINK = 'https://pvxg.net/bitcoin_data/difficulty_epochs/'
 const MAX_EPOCH = 426
 
@@ -219,8 +222,8 @@ function ExplorerDifficulty() {
 
       {!loadAdjustment ? (
         <SSExplorerCapabilityBanner
-          why={t(adjustmentCapability.whyKey!)}
-          fix={t(adjustmentCapability.fixKey!)}
+          why={t(adjustmentCapability.whyKey ?? ADJUSTMENT_WHY_KEY)}
+          fix={t(adjustmentCapability.fixKey ?? ADJUSTMENT_FIX_KEY)}
           onLoad={enableAdjustment}
           loading={isLoadingAdjustment}
         />

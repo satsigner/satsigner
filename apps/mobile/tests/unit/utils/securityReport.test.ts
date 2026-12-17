@@ -5,6 +5,7 @@ jest.mock<typeof import('nostr-tools')>('nostr-tools', () =>
 
 import { getPublicKey, nip19 } from 'nostr-tools'
 
+import { required } from '@/tests/utils/required'
 import { validateMnemonic } from '@/utils/bip39'
 import { getSecretFromNsec } from '@/utils/nostr'
 import {
@@ -22,9 +23,8 @@ describe('createThrowawayIdentity', () => {
     expect(identity.npub.startsWith('npub1')).toBe(true)
 
     // nsec decodes to the secret key whose public key matches the npub
-    const secretKey = getSecretFromNsec(identity.nsec)
-    expect(secretKey).not.toBeNull()
-    const npubFromSecret = nip19.npubEncode(getPublicKey(secretKey!))
+    const secretKey = required(getSecretFromNsec(identity.nsec))
+    const npubFromSecret = nip19.npubEncode(getPublicKey(secretKey))
     expect(npubFromSecret).toBe(identity.npub)
   })
 

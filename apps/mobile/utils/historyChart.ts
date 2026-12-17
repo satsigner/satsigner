@@ -132,10 +132,8 @@ export function buildBalanceHistory(
   const pendingDeleteBalances = new Set<string>()
   for (const [index, t] of transactions.entries()) {
     const currentBalances = new Map<string, Utxo>()
-    if (index > 0) {
-      for (const [key, value] of history.get(index - 1)!) {
-        currentBalances.set(key, { ...value })
-      }
+    for (const [key, value] of history.get(index - 1) ?? []) {
+      currentBalances.set(key, { ...value })
     }
     if (t.type === 'receive') {
       for (const [outIdx, out] of t.vout.entries()) {
@@ -270,7 +268,7 @@ export function buildUtxoRectangles({
         ) {
           const result = transactions
             .at(index + 1)
-            ?.vin!.find(
+            ?.vin.find(
               (input) =>
                 input.previousOutput.txid === utxo.txid &&
                 input.previousOutput.vout === utxo.vout

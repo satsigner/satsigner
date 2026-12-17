@@ -316,7 +316,7 @@ export type ArkNotificationListener = (event: ArkMovementEvent) => void
 
 export type ArkNotificationUnsubscribe = () => void
 
-export interface ArkWalletProvider {
+export type ArkWalletProvider = {
   readonly serverId: ArkServerId
   createWallet: (args: ArkWalletArgs) => Promise<void>
   openWallet: (args: ArkWalletArgs) => Promise<void>

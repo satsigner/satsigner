@@ -2245,7 +2245,8 @@ export class NostrAPI {
    */
   async probeLiveness(timeoutMs = 8000): Promise<boolean> {
     await this.connect()
-    if (!this.ndk) {
+    const { ndk } = this
+    if (!ndk) {
       return false
     }
     return new Promise((resolve) => {
@@ -2257,7 +2258,7 @@ export class NostrAPI {
         settled = true
         resolve(value)
       }
-      const sub = this.ndk!.subscribe(
+      const sub = ndk.subscribe(
         {
           authors: ['0'.repeat(NOSTR_PUBKEY_HEX_LENGTH)],
           kinds: [nostrKinds.Metadata],
