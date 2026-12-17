@@ -1,4 +1,6 @@
 import {
+  APP_PASSWORD_MAX_LENGTH,
+  APP_PASSWORD_MIN_LENGTH,
   AUTH_MODE_KEY,
   DURESS_PIN_KEY,
   PIN_KEY,
@@ -19,6 +21,13 @@ type PinType = typeof PIN_KEY | typeof DURESS_PIN_KEY
 
 function isAuthMode(value: unknown): value is AuthMode {
   return value === 'pin' || value === 'password'
+}
+
+function isValidAppPassword(value: string): boolean {
+  return (
+    value.length >= APP_PASSWORD_MIN_LENGTH &&
+    value.length <= APP_PASSWORD_MAX_LENGTH
+  )
 }
 
 async function getStoredAuthMode(): Promise<AuthMode | null> {
@@ -139,5 +148,6 @@ export {
   getStoredPinLength,
   hasDuressPin,
   isAuthMode,
-  isPinFilled
+  isPinFilled,
+  isValidAppPassword
 }

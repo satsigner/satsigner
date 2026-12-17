@@ -13,7 +13,6 @@ import SSPasswordInput from '@/components/SSPasswordInput'
 import SSPinInput from '@/components/SSPinInput'
 import SSText from '@/components/SSText'
 import {
-  APP_PASSWORD_MAX_LENGTH,
   APP_PASSWORD_MIN_LENGTH,
   PIN_MAX_LENGTH,
   PIN_MIN_LENGTH,
@@ -39,7 +38,7 @@ import { useAuthStore } from '@/store/auth'
 import { useSettingsStore } from '@/store/settings'
 import { Colors, Layout, Sizes } from '@/styles'
 import { error as errorColor, warning } from '@/styles/colors'
-import { emptyPin } from '@/utils/pin'
+import { emptyPin, isValidAppPassword } from '@/utils/pin'
 import type { AuthMode } from '@/utils/pin'
 import { toPinAttempts } from '@/utils/pinAttempts'
 import { changePinOrFail } from '@/utils/pinChange'
@@ -60,13 +59,6 @@ type SetPinFormProps = {
   initialAuthMode: AuthMode
   initialPinLength: number
   start: PinSetupStart
-}
-
-function isValidAppPassword(value: string): boolean {
-  return (
-    value.length >= APP_PASSWORD_MIN_LENGTH &&
-    value.length <= APP_PASSWORD_MAX_LENGTH
-  )
 }
 
 export default function SetPin() {

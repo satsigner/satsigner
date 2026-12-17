@@ -9,7 +9,7 @@ import SSButton from '@/components/SSButton'
 import SSPasswordInput from '@/components/SSPasswordInput'
 import SSPinInput from '@/components/SSPinInput'
 import SSText from '@/components/SSText'
-import { APP_PASSWORD_MAX_LENGTH, APP_PASSWORD_MIN_LENGTH } from '@/config/auth'
+import { APP_PASSWORD_MIN_LENGTH } from '@/config/auth'
 import { useStoredAuthMode } from '@/hooks/useStoredAuthMode'
 import { useStoredPinLength } from '@/hooks/useStoredPinLength'
 import SSMainLayout from '@/layouts/SSMainLayout'
@@ -17,19 +17,12 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Layout, Sizes } from '@/styles'
 import { setDuressPinSafely } from '@/utils/duressPin'
-import { emptyPin } from '@/utils/pin'
+import { emptyPin, isValidAppPassword } from '@/utils/pin'
 import type { AuthMode } from '@/utils/pin'
 
 type Stage = 'set' | 're-enter'
 
 const BOTTOM_ACTIONS_MIN_HEIGHT = Sizes.button.height * 2 + Layout.vStack.gap.md
-
-function isValidDuressPassword(value: string): boolean {
-  return (
-    value.length >= APP_PASSWORD_MIN_LENGTH &&
-    value.length <= APP_PASSWORD_MAX_LENGTH
-  )
-}
 
 export default function SetDuressPin() {
   const pinLength = useStoredPinLength()
@@ -74,7 +67,7 @@ function SetDuressPinForm({
     ? confirmationPassword
     : confirmationPinArray.join('')
   const filled = isPasswordMode
-    ? isValidDuressPassword(password)
+    ? isValidAppPassword(password)
     : !pinArray.includes('')
   const hasTyped = isPasswordMode ? password.length > 0 : filled
   const confirmationFilled = isPasswordMode

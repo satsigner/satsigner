@@ -1,4 +1,8 @@
-import { DURESS_PIN_KEY } from '@/config/auth'
+import {
+  APP_PASSWORD_MAX_LENGTH,
+  APP_PASSWORD_MIN_LENGTH,
+  DURESS_PIN_KEY
+} from '@/config/auth'
 import { deleteItem, setItem } from '@/storage/encrypted'
 import {
   clampPinLength,
@@ -7,7 +11,8 @@ import {
   fillPinDigit,
   getPinCursorIndex,
   hasDuressPin,
-  isPinFilled
+  isPinFilled,
+  isValidAppPassword
 } from '@/utils/pin'
 
 describe('pin utils', () => {
@@ -137,6 +142,23 @@ describe('clampPinLength', () => {
     expect(clampPinLength(99)).toBe(8)
     expect(clampPinLength(Number.NaN)).toBe(4)
     expect(clampPinLength(5.5)).toBe(4)
+  })
+})
+
+describe('isValidAppPassword', () => {
+  it('accepts passwords inside the length bounds', () => {
+    expect(isValidAppPassword('a'.repeat(APP_PASSWORD_MIN_LENGTH))).toBe(true)
+    expect(isValidAppPassword('a'.repeat(APP_PASSWORD_MAX_LENGTH))).toBe(true)
+  })
+
+  it('rejects passwords outside the length bounds', () => {
+    expect(isValidAppPassword('')).toBe(false)
+    expect(isValidAppPassword('a'.repeat(APP_PASSWORD_MIN_LENGTH - 1))).toBe(
+      false
+    )
+    expect(isValidAppPassword('a'.repeat(APP_PASSWORD_MAX_LENGTH + 1))).toBe(
+      false
+    )
   })
 })
 
