@@ -1,3 +1,5 @@
+// BIP32 hierarchical deterministic wallets:
+// https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki
 import ecc from '@bitcoinerlab/secp256k1'
 import { hex } from '@scure/base'
 import { HDKey } from '@scure/bip32' // TODO: remove @scure

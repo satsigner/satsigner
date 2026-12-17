@@ -82,6 +82,7 @@ export type SignerDashboardData = {
     spendableSats: number
     onchainSats: number
     pendingSats: number
+    boardingSats: number
     needsRefreshSats: number
     vtxoCount: number
   }

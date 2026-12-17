@@ -30,6 +30,7 @@ import SSActionButton from '@/components/SSActionButton'
 import SSAmountDisplay from '@/components/SSAmountDisplay'
 import SSArkAddressesView from '@/components/SSArkAddressesView'
 import SSArkBalanceBreakdown from '@/components/SSArkBalanceBreakdown'
+import SSArkBoardingBanner from '@/components/SSArkBoardingBanner'
 import SSArkExitConfirmModal from '@/components/SSArkExitConfirmModal'
 import SSArkMovementCard from '@/components/SSArkMovementCard'
 import SSArkRefreshCard from '@/components/SSArkRefreshCard'
@@ -55,7 +56,11 @@ import {
 import { PRIVACY_MASK } from '@/constants/privacy'
 import { useArkAddresses } from '@/hooks/useArkAddresses'
 import { useArkBalance } from '@/hooks/useArkBalance'
-import { useArkAutoBoard, useArkOnchainBalance } from '@/hooks/useArkBoard'
+import {
+  useArkAutoBoard,
+  useArkOnchainBalance,
+  useArkServerInfo
+} from '@/hooks/useArkBoard'
 import { useArkExit } from '@/hooks/useArkExit'
 import {
   useArkExitFeeEstimate,
@@ -176,11 +181,14 @@ export default function ArkAccountDetailPage() {
 
   const balance = balanceQuery.data ?? cachedBalance
   const onchainBalanceQuery = useArkOnchainBalance(id)
+  const serverInfoQuery = useArkServerInfo(id)
   const breakdown = getArkBalanceBreakdown(
     balance,
     onchainBalanceQuery.data ?? cachedOnchainBalance
   )
-  const total = breakdown.totalSats
+  const { boardingSats, totalSats: total } = breakdown
+  const requiredBoardConfirmations =
+    serverInfoQuery.data?.requiredBoardConfirmations
   const autoBoard = useArkAutoBoard({
     accountId: id,
     enabled: !autoBoardDisabled
@@ -296,6 +304,13 @@ export default function ArkAccountDetailPage() {
         ? prev.filter((selectedId) => selectedId !== vtxoId)
         : [...prev, vtxoId]
     )
+  }
+
+  function handleOpenBoard() {
+    router.navigate({
+      params: { id },
+      pathname: '/signer/ark/account/[id]/settings/board'
+    })
   }
 
   function handleOpenVtxo(vtxoId: string) {
@@ -783,6 +798,14 @@ export default function ArkAccountDetailPage() {
                   {fiatCurrency}
                 </SSText>
               </SSHStack>
+            )}
+            {boardingSats > 0 && (
+              <SSArkBoardingBanner
+                amountSats={boardingSats}
+                privacyMode={privacyMode}
+                requiredConfirmations={requiredBoardConfirmations}
+                onPress={handleOpenBoard}
+              />
             )}
             {breakdown.showBreakdown && (
               <SSArkBalanceBreakdown
