@@ -30,6 +30,7 @@ import { useEcashStore } from '@/store/ecash'
 import { useNip46Store } from '@/store/nip46'
 import { useNostrChatSettingsStore } from '@/store/nostrChatSettings'
 import { useNostrIdentityDraftStore } from '@/store/nostrIdentityDraft'
+import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
 import type { ArkAccount } from '@/types/models/Ark'
 import type { DevConsoleEntry } from '@/types/models/DevConsole'
 import * as devConsole from '@/utils/devConsole'
@@ -168,6 +169,20 @@ describe('secureWipeAfterMaxPinTries', () => {
     await secureWipeAllWalletData()
 
     expect(useNostrIdentityDraftStore.getState().mnemonic).toBeNull()
+  })
+
+  it('drops a private key handed to the sweep or WIF import screen', async () => {
+    useWifSweepDraftStore.getState().setDraft({
+      destinationAccountId: 'account-1',
+      rawKey: '5HueCGU8rMjxEXxiPuD5BDku4MkFqeZyd4dZ1jvhTVqvbTLvyTJ'
+    })
+
+    await secureWipeAllWalletData()
+
+    expect(useWifSweepDraftStore.getState()).toMatchObject({
+      destinationAccountId: null,
+      rawKey: null
+    })
   })
 
   it('clears the nostr event cache, dedupe and message state tables', async () => {
