@@ -673,22 +673,9 @@ export default function WatchOnly() {
     createdAccount: Account,
     wallet: BdkWallet | undefined
   ) {
-    if (selectedOption === 'importAddress') {
-      const updatedAccount = await syncAccountWithAddress(createdAccount)
-      if (updatedAccount) {
-        updateAccount(updatedAccount)
-      }
-      return
-    }
-    if (!wallet) {
-      throw new Error(t('error.notFound.wallet'))
-    }
-    const updatedAccount = await syncAccountWithWallet(
-      createdAccount,
-      wallet,
-      false,
-      true
-    )
+    const updatedAccount = wallet
+      ? await syncAccountWithWallet(createdAccount, wallet, false, true)
+      : await syncAccountWithAddress(createdAccount)
     if (updatedAccount) {
       updateAccount(updatedAccount)
     }
