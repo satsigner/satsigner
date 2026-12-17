@@ -87,8 +87,9 @@
       }
     },
     {
-      // Configs, Expo plugins and jest run in Node, where these are real builtins
+      // Configs, Expo plugins, mocks and jest run in Node, where these are real builtins
       "files": [
+        "apps/mobile/__mocks__/**",
         "apps/mobile/*.config.{js,ts}",
         "apps/mobile/jest*.js",
         "apps/mobile/plugins/**",
