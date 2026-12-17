@@ -34,6 +34,20 @@ type ComputeHistoryMetricsInput = {
   viewportWidth: number
 }
 
+function countNodesByDepthH(nodes: readonly HistoryDepthNode[]) {
+  const counts = new Map<number, number>()
+  for (const { depthH } of nodes) {
+    counts.set(depthH, (counts.get(depthH) ?? 0) + 1)
+  }
+  return counts
+}
+
+function getPlacedX0s(nodes: readonly HistoryDepthNode[]) {
+  return nodes.flatMap(({ x0 }) =>
+    typeof x0 === 'number' && !Number.isNaN(x0) ? [x0] : []
+  )
+}
+
 export function getSankeyHistoryExtentTopPx(overlayHeaderHeight?: number) {
   return (
     getSankeyExtentTopPx(overlayHeaderHeight, SANKEY_HISTORY_DEFAULT_TOP_PX) +
@@ -50,17 +64,9 @@ export function computeSankeyHistoryLayoutMetrics({
   const extentTop = getSankeyHistoryExtentTopPx(overlayHeaderHeight)
   const extentLeft = SANKEY_HISTORY_VIEWPORT_INSET_PX
 
-  const depthCounts = new Map<number, number>()
-  let maxDepthH = 0
-  for (const node of nodes) {
-    if (node.depthH > maxDepthH) {
-      maxDepthH = node.depthH
-    }
-    depthCounts.set(node.depthH, (depthCounts.get(node.depthH) ?? 0) + 1)
-  }
-
-  const maxNodesInAnyColumn =
-    depthCounts.size > 0 ? Math.max(...depthCounts.values()) : 1
+  const depthCounts = countNodesByDepthH(nodes)
+  const maxDepthH = Math.max(0, ...depthCounts.keys())
+  const maxNodesInAnyColumn = Math.max(1, ...depthCounts.values())
 
   const safeViewportWidth = Math.max(1, viewportWidth)
   const minWidthForViewport = Math.max(
@@ -117,22 +123,14 @@ export function computeSankeyHistoryInitialXTranslation({
     [maxDepthH, maxDepthH - 1, maxDepthH - 2].filter((level) => level >= 0)
   )
 
-  let focusMinX = Infinity
-  let focusMaxX = -Infinity
-  let graphMinX = Infinity
-  let graphMaxX = -Infinity
-
-  for (const node of nodes) {
-    if (typeof node.x0 !== 'number' || Number.isNaN(node.x0)) {
-      continue
-    }
-    graphMinX = Math.min(graphMinX, node.x0)
-    graphMaxX = Math.max(graphMaxX, node.x0)
-    if (focusLevels.has(node.depthH)) {
-      focusMinX = Math.min(focusMinX, node.x0)
-      focusMaxX = Math.max(focusMaxX, node.x0)
-    }
-  }
+  const graphXs = getPlacedX0s(nodes)
+  const graphMinX = Math.min(...graphXs)
+  const graphMaxX = Math.max(...graphXs)
+  const focusXs = getPlacedX0s(
+    nodes.filter((node) => focusLevels.has(node.depthH))
+  )
+  const focusMinX = Math.min(...focusXs)
+  const focusMaxX = Math.max(...focusXs)
 
   if (!Number.isFinite(graphMinX) || !Number.isFinite(graphMaxX)) {
     return 0
