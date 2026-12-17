@@ -219,15 +219,16 @@ function SetPinForm({
     setConfirmPassword('')
   }
 
+  function clearCurrent() {
+    setCurrentPinArray(emptyPin(currentPinArray.length))
+    setCurrentPassword('')
+  }
+
   function handleClearCurrent() {
     if (busy) {
       return
     }
-    if (initialAuthMode === 'password') {
-      setCurrentPassword('')
-      return
-    }
-    setCurrentPinArray(emptyPin(currentPinArray.length))
+    clearCurrent()
   }
 
   function handleCurrentPinChange(newPin: React.SetStateAction<string[]>) {
@@ -276,7 +277,7 @@ function SetPinForm({
       return
     }
     if (gate === 'locked') {
-      handleClearCurrent()
+      clearCurrent()
       return
     }
     const isValid = await validatePin(currentCredential)
@@ -286,7 +287,7 @@ function SetPinForm({
       setCurrentPinWrong(false)
       return
     }
-    handleClearCurrent()
+    clearCurrent()
     setCurrentPinWrong(true)
     // Shares the persisted unlock tries, so the credential cannot be guessed here.
     if (!isPinAttemptsExhausted(incrementPinTries())) {
@@ -343,7 +344,7 @@ function SetPinForm({
   }
 
   function handleCancelPinChange() {
-    handleClearCurrent()
+    clearCurrent()
     router.back()
   }
 
@@ -378,7 +379,7 @@ function SetPinForm({
   function restartAtVerify() {
     clearNext()
     clearConfirmation()
-    handleClearCurrent()
+    clearCurrent()
     setCurrentPinWrong(true)
     setStage('verify')
     shake()
@@ -426,7 +427,7 @@ function SetPinForm({
       return
     }
 
-    handleClearCurrent()
+    clearCurrent()
     clearNext()
     clearConfirmation()
     void queryClient.invalidateQueries({
