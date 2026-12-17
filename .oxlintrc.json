@@ -87,8 +87,13 @@
       }
     },
     {
-      // Metro config and jest run in Node, where these are real builtins
-      "files": ["apps/mobile/metro.config.js", "apps/mobile/tests/**"],
+      // Configs, Expo plugins and jest run in Node, where these are real builtins
+      "files": [
+        "apps/mobile/*.config.{js,ts}",
+        "apps/mobile/jest*.js",
+        "apps/mobile/plugins/**",
+        "apps/mobile/tests/**"
+      ],
       "rules": {
         "unicorn/prefer-node-protocol": "error"
       }
