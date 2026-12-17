@@ -11,12 +11,12 @@ import { t } from '@/locales'
 import { Colors } from '@/styles'
 import type { Account } from '@/types/models/Account'
 import { getAccountBalance } from '@/utils/account'
+import type { AccountBalanceSource } from '@/utils/account'
 import { formatMaskedSats } from '@/utils/format'
 
 const ROW_ACTIVE_OPACITY = 0.6
 
-type PickerAccount = Pick<Account, 'id' | 'name' | 'summary'> &
-  Partial<Pick<Account, 'excludedUtxoOutpoints' | 'utxos'>>
+type PickerAccount = Pick<Account, 'id' | 'name'> & AccountBalanceSource
 
 type SSChatAccountPickerProps<T extends PickerAccount> = {
   ref: RefObject<BottomSheetMethods | null>

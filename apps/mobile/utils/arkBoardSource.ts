@@ -3,13 +3,14 @@ import type { Account } from '@/types/models/Account'
 import type { ScriptVersionType } from '@/types/models/Script'
 import type { Network } from '@/types/settings/blockchain'
 import { getAccountBalance } from '@/utils/account'
+import type { AccountBalanceSource } from '@/utils/account'
 import { canAccountFundArkBoard } from '@/utils/arkBoardFunding'
 
 type ArkBoardFundingAccount = Pick<
   Account,
-  'id' | 'keys' | 'name' | 'network' | 'policyType' | 'summary'
+  'id' | 'keys' | 'name' | 'network' | 'policyType'
 > &
-  Partial<Pick<Account, 'excludedUtxoOutpoints' | 'utxos'>>
+  AccountBalanceSource
 
 type ArkBoardAccountSource = {
   kind: 'account'

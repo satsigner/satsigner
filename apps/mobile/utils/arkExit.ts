@@ -12,6 +12,7 @@ import type {
 } from '@/types/models/Ark'
 import type { Network } from '@/types/settings/blockchain'
 import { getAccountBalance } from '@/utils/account'
+import type { AccountBalanceSource } from '@/utils/account'
 import { canAccountReceiveArkSweep } from '@/utils/arkOnchainSweep'
 
 type ArkExitTone = 'progress' | 'ready' | 'done' | 'failed'
@@ -288,8 +289,7 @@ function getArkExitFundingAmount(shortfallSats: number): number {
 
 /** Wallets on the network that hold coins to top up the exit fee wallet. */
 function getArkExitFundingSources<
-  T extends Pick<Account, 'keys' | 'network' | 'summary'> &
-    Partial<Pick<Account, 'excludedUtxoOutpoints' | 'utxos'>>
+  T extends Pick<Account, 'keys' | 'network'> & AccountBalanceSource
 >(accounts: T[], network: Network): T[] {
   return accounts
     .filter(
