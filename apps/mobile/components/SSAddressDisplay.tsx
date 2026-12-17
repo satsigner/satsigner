@@ -17,11 +17,7 @@ type SSAddressDisplayProps = {
 } & Omit<SSTextProps, 'color' | 'type'>
 
 function splitAddressIntoGroups(address: string): string[] {
-  const compact = address.replaceAll(/\s+/g, '')
-  if (!compact) {
-    return []
-  }
-  return chunkArray([...compact], ADDRESS_GROUP_SIZE).map((chars) =>
+  return chunkArray([...address], ADDRESS_GROUP_SIZE).map((chars) =>
     chars.join('')
   )
 }
@@ -57,15 +53,25 @@ function SSAddressDisplay({
   copyToClipboard = true,
   ...props
 }: SSAddressDisplayProps) {
+  const compactAddress = address.replaceAll(/\s+/g, '')
+
   if (!copyToClipboard) {
     return (
-      <AddressDisplayContent address={address} variant={variant} {...props} />
+      <AddressDisplayContent
+        address={compactAddress}
+        variant={variant}
+        {...props}
+      />
     )
   }
 
   return (
-    <SSClipboardCopy text={address}>
-      <AddressDisplayContent address={address} variant={variant} {...props} />
+    <SSClipboardCopy text={compactAddress}>
+      <AddressDisplayContent
+        address={compactAddress}
+        variant={variant}
+        {...props}
+      />
     </SSClipboardCopy>
   )
 }
