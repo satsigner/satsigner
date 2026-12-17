@@ -15,11 +15,14 @@ import { gray } from '@/styles/colors'
 
 type SSPinAuthProps = UsePinAuthProps & {
   onTitlePress?: () => void
+  /** Shown instead of `title` when the app unlocks with a password. */
+  passwordTitle?: string
   title?: string
 } & Pick<SSPinInputProps, 'feedbackBold' | 'feedbackColor' | 'feedbackText'>
 
 function SSPinAuth({
   onTitlePress,
+  passwordTitle,
   title,
   onSuccess,
   onFail,
@@ -49,9 +52,7 @@ function SSPinAuth({
   const triesFeedback = usePinTriesFeedback()
 
   const resolvedTitle =
-    title === t('auth.enterPinTitle') && authMode === 'password'
-      ? t('auth.enterPasswordTitle')
-      : title
+    authMode === 'password' && passwordTitle ? passwordTitle : title
 
   const titleText = (
     <SSText

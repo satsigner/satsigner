@@ -317,6 +317,7 @@ export default function Security() {
         onClose={() => setUnlimitedPinModalVisible(false)}
       >
         <SSPinAuth
+          passwordTitle={tn('pinTriesUnlimitedConfirmPassword')}
           title={tn('pinTriesUnlimitedConfirm')}
           onSuccess={confirmUnlimitedPinTries}
         />
@@ -353,6 +354,7 @@ export default function Security() {
         onClose={() => setUnlimitedPasswordModalVisible(false)}
       >
         <SSPinAuth
+          passwordTitle={tn('accountPasswordUnlimitedConfirmPassword')}
           title={tn('accountPasswordUnlimitedConfirm')}
           onSuccess={confirmUnlimitedAccountPasswords}
         />
