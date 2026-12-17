@@ -3,7 +3,6 @@ import { useAccountsStore } from '@/store/accounts'
 import { useAuthStore } from '@/store/auth'
 import type { EncryptedKeySecret } from '@/types/models/Account'
 import { getStoredAuthMode } from '@/utils/pin'
-import type { AuthMode } from '@/utils/pin'
 import {
   commitPinMaterial,
   getCommittedPinDigest,
@@ -114,7 +113,7 @@ async function finalizePinAuthSuccess(
  * is nothing to re-encrypt.
  */
 async function promoteDuressPin(pin: string): Promise<void> {
-  const authMode: AuthMode =
+  const authMode =
     (await getStoredAuthMode().catch(() => null)) ??
     useAuthStore.getState().authMode
   const material = await preparePinMaterial(pin, authMode)
