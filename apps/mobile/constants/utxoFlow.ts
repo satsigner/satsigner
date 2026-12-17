@@ -1,3 +1,4 @@
+import { Colors } from '@/styles'
 import type { UtxoFlowFilters } from '@/types/models/UtxoFlow'
 
 export const UTXO_FLOW_DEFAULT_FILTERS: UtxoFlowFilters = {
@@ -18,3 +19,19 @@ export const UTXO_FLOW_DIMMED_OPACITY = 0.15
 
 export const UTXO_FLOW_BARYCENTER_MAX_NODES = 3000
 export const UTXO_FLOW_BARYCENTER_SWEEPS = ['down', 'up', 'down'] as const
+
+export const UTXO_FLOW_COLORS = {
+  external: Colors.mutedCyan,
+  link: Colors.gray[600],
+  linkHighlighted: Colors.gray[100],
+  mergeTx: Colors.warning,
+  selectedStroke: Colors.white,
+  spent: Colors.gray[500],
+  tx: Colors.gray[200],
+  unspent: Colors.mainGreen
+}
+
+export const UTXO_FLOW_SELECTED_STROKE_WIDTH_PX = 2
+export const UTXO_FLOW_LEGEND_SWATCH_PX = 10
+export const UTXO_FLOW_MIN_SCALE = 0.2
+export const UTXO_FLOW_MAX_SCALE = 5
