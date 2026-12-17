@@ -87,19 +87,6 @@
       }
     },
     {
-      // Configs, Expo plugins, mocks and jest run in Node, where these are real builtins
-      "files": [
-        "apps/mobile/__mocks__/**",
-        "apps/mobile/*.config.{js,ts}",
-        "apps/mobile/jest*.js",
-        "apps/mobile/plugins/**",
-        "apps/mobile/tests/**"
-      ],
-      "rules": {
-        "unicorn/prefer-node-protocol": "error"
-      }
-    },
-    {
       "files": ["**/__mocks__/**"],
       "rules": {
         // Mocks mirror the instance APIs of the libraries they replace
