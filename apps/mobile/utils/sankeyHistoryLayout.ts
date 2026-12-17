@@ -7,6 +7,7 @@ import {
   SANKEY_HISTORY_COLUMN_STEP_PX,
   SANKEY_HISTORY_DEFAULT_TOP_PX,
   SANKEY_HISTORY_EXTENT_BOTTOM_MARGIN_PX,
+  SANKEY_HISTORY_EXTENT_HEIGHT_GROWTH_RATIO,
   SANKEY_HISTORY_TRAILING_TEXT_PADDING_PX,
   SANKEY_HISTORY_VIEWPORT_INSET_PX
 } from '@/constants/sankey'
@@ -93,7 +94,10 @@ export function computeSankeyHistoryLayoutMetrics({
   const innerHeight = Math.max(
     SANKEY_CURRENT_TX_EXTENT_MIN_INNER_HEIGHT_PX,
     minStackedInnerHeight,
-    Math.min(availableViewportInnerHeight, minStackedInnerHeight * 1.35)
+    Math.min(
+      availableViewportInnerHeight,
+      minStackedInnerHeight * SANKEY_HISTORY_EXTENT_HEIGHT_GROWTH_RATIO
+    )
   )
 
   return {

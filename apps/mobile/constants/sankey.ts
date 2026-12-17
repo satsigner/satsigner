@@ -76,6 +76,9 @@ export const SANKEY_HISTORY_COLUMN_STEP_PX = 180
 /** Vertical margin below the bottom-most row in the history diagram extent. */
 export const SANKEY_HISTORY_EXTENT_BOTTOM_MARGIN_PX = 24
 
+/** How far past the tightest stacked height the history extent may grow when the viewport has room. */
+export const SANKEY_HISTORY_EXTENT_HEIGHT_GROWTH_RATIO = 1.35
+
 /** Horizontal inset when framing the history diagram viewport. */
 export const SANKEY_HISTORY_VIEWPORT_INSET_PX = 16
 
