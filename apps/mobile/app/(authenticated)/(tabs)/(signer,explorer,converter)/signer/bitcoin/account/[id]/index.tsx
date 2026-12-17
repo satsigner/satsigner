@@ -1705,9 +1705,10 @@ function SpendableOutputs({
   const GRAPH_WIDTH = width
 
   const excludedOutpoints = account.excludedUtxoOutpoints ?? []
+  const excludedOutpointSet = new Set(excludedOutpoints)
   const excludedCount = excludedOutpoints.length
   const totalBalance = sumUtxoValues(
-    applyUtxoDenylist(account.utxos, excludedOutpoints)
+    applyUtxoDenylist(account.utxos, excludedOutpointSet)
   )
   const isSyncing = syncStatus === 'syncing'
   const activityLabels = activityToolbarLabels({
@@ -1915,7 +1916,7 @@ function SpendableOutputs({
                     utxo={item.utxo}
                     totalBalance={totalBalance}
                     addressIndex={addressIndex}
-                    excluded={isUtxoExcluded(item.utxo, excludedOutpoints)}
+                    excluded={isUtxoExcluded(item.utxo, excludedOutpointSet)}
                     onPress={() =>
                       router.navigate(
                         `/signer/bitcoin/account/${account.id}/transaction/${item.utxo.txid}/utxo/${item.utxo.vout}`
