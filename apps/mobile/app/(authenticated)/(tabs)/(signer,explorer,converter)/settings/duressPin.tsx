@@ -17,7 +17,7 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Layout, Sizes } from '@/styles'
 import { setDuressPinSafely } from '@/utils/duressPin'
-import { emptyPin, isValidAppPassword } from '@/utils/pin'
+import { emptyPin, isValidAppPassword, normalizeAppPassword } from '@/utils/pin'
 import type { AuthMode } from '@/utils/pin'
 
 type Stage = 'set' | 're-enter'
@@ -62,9 +62,11 @@ function SetDuressPinForm({
   const [confirmationPassword, setConfirmationPassword] = useState('')
 
   const isPasswordMode = authMode === 'password'
-  const credential = isPasswordMode ? password : pinArray.join('')
+  const credential = isPasswordMode
+    ? normalizeAppPassword(password)
+    : pinArray.join('')
   const confirmationCredential = isPasswordMode
-    ? confirmationPassword
+    ? normalizeAppPassword(confirmationPassword)
     : confirmationPinArray.join('')
   const filled = isPasswordMode
     ? isValidAppPassword(password)

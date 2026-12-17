@@ -640,6 +640,36 @@ describe('usePinAuth', () => {
     expect(mock.finalizePinAuthSuccess).toHaveBeenCalledTimes(1)
   })
 
+  it('verifies the normalized form of a submitted password', async () => {
+    mock.getItem.mockImplementation((key: string) => {
+      if (key === AUTH_MODE_KEY) {
+        return Promise.resolve('password')
+      }
+      if (key === SALT_KEY) {
+        return Promise.resolve('salt')
+      }
+      return Promise.resolve(null)
+    })
+    mock.safeEqualHex.mockReturnValue(true)
+    const hook = await renderPinAuth({ onSuccess: jest.fn() })
+
+    act(() => {
+      hook.current?.setPassword('Café-2024')
+    })
+    await act(async () => {
+      hook.current?.handlePasswordSubmit()
+      await new Promise((resolve) => {
+        setTimeout(resolve, 10)
+      })
+    })
+
+    expect(mock.derivePinDigest).toHaveBeenCalledWith(
+      'Café-2024',
+      'salt',
+      LEGACY_KDF_CONFIG
+    )
+  })
+
   it('clears password on a wrong password attempt', async () => {
     mock.getItem.mockImplementation((key: string) => {
       if (key === AUTH_MODE_KEY) {

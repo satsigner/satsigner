@@ -10,7 +10,7 @@ import { t } from '@/locales'
 import { getItem } from '@/storage/encrypted'
 import { useAuthStore } from '@/store/auth'
 import { loadAuthenticatedSession } from '@/utils/authenticatedSession'
-import { emptyPin, getPin } from '@/utils/pin'
+import { emptyPin, getPin, normalizeAppPassword } from '@/utils/pin'
 import { getPinGate, isPinAttemptsExhausted } from '@/utils/pinGate'
 import {
   applyPendingPinKdfCommit,
@@ -255,7 +255,7 @@ function usePinAuth({
     if (!password) {
       return
     }
-    void handleFillEnded(password)
+    void handleFillEnded(normalizeAppPassword(password))
   }
 
   return {

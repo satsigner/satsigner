@@ -38,7 +38,7 @@ import { useAuthStore } from '@/store/auth'
 import { useSettingsStore } from '@/store/settings'
 import { Colors, Layout, Sizes } from '@/styles'
 import { error as errorColor, warning } from '@/styles/colors'
-import { emptyPin, isValidAppPassword } from '@/utils/pin'
+import { emptyPin, isValidAppPassword, normalizeAppPassword } from '@/utils/pin'
 import type { AuthMode } from '@/utils/pin'
 import { toPinAttempts } from '@/utils/pinAttempts'
 import { changePinOrFail } from '@/utils/pinChange'
@@ -170,12 +170,16 @@ function SetPinForm({
   )
 
   const currentCredential =
-    initialAuthMode === 'password' ? currentPassword : currentPinArray.join('')
+    initialAuthMode === 'password'
+      ? normalizeAppPassword(currentPassword)
+      : currentPinArray.join('')
   const newCredential =
-    targetAuthMode === 'password' ? newPassword : pinArray.join('')
+    targetAuthMode === 'password'
+      ? normalizeAppPassword(newPassword)
+      : pinArray.join('')
   const confirmationCredential =
     targetAuthMode === 'password'
-      ? confirmPassword
+      ? normalizeAppPassword(confirmPassword)
       : confirmationPinArray.join('')
 
   const currentFilled =

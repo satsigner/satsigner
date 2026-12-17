@@ -12,7 +12,8 @@ import {
   getPinCursorIndex,
   hasDuressPin,
   isPinFilled,
-  isValidAppPassword
+  isValidAppPassword,
+  normalizeAppPassword
 } from '@/utils/pin'
 
 describe('pin utils', () => {
@@ -159,6 +160,19 @@ describe('isValidAppPassword', () => {
     expect(isValidAppPassword('a'.repeat(APP_PASSWORD_MAX_LENGTH + 1))).toBe(
       false
     )
+  })
+})
+
+describe('normalizeAppPassword', () => {
+  it('maps composed and decomposed input to the same password', () => {
+    expect(normalizeAppPassword('Café-2024')).toBe(
+      normalizeAppPassword('Café-2024')
+    )
+  })
+
+  it('leaves PIN digits and ASCII passwords unchanged', () => {
+    expect(normalizeAppPassword('0123456789')).toBe('0123456789')
+    expect(normalizeAppPassword('correct-horse-9')).toBe('correct-horse-9')
   })
 })
 

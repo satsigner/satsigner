@@ -30,6 +30,14 @@ function isValidAppPassword(value: string): boolean {
   )
 }
 
+/**
+ * App passwords are normalized before checking or deriving, so the same
+ * characters typed on different keyboards make the same key.
+ */
+function normalizeAppPassword(password: string): string {
+  return password.normalize('NFKC')
+}
+
 async function getStoredAuthMode(): Promise<AuthMode | null> {
   const stored = await getItem(AUTH_MODE_KEY)
   if (!isAuthMode(stored)) {
@@ -149,5 +157,6 @@ export {
   hasDuressPin,
   isAuthMode,
   isPinFilled,
-  isValidAppPassword
+  isValidAppPassword,
+  normalizeAppPassword
 }
