@@ -14,7 +14,7 @@ type SSAddressDisplayProps = {
   address: string
   copyToClipboard?: boolean
   variant?: 'default' | 'outline' | 'bare'
-} & SSTextProps
+} & Omit<SSTextProps, 'color' | 'type'>
 
 function splitAddressIntoGroups(address: string): string[] {
   const compact = address.replaceAll(/\s+/g, '')
@@ -38,9 +38,9 @@ function AddressDisplayContent({
     <SSHStack style={styles[variant ?? 'default']} gap="sm">
       {groups.map((bytes, index) => (
         <SSText
+          type="mono"
           size="md"
           {...props}
-          type="mono"
           style={[index % 2 === 0 ? styles.groupEven : styles.groupOdd, style]}
           key={`${index}-${bytes}`}
         >
