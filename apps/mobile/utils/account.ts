@@ -12,7 +12,7 @@ import { addLabelTag } from '@/utils/parse'
 import { getPin } from '@/utils/pin'
 import { time } from '@/utils/time'
 import { isSelfSend } from '@/utils/transaction'
-import { getUtxoOutpoint } from '@/utils/utxo'
+import { getUtxoOutpoint, sumUtxoValues } from '@/utils/utxo'
 
 /**
  * Confirmed UTXOs plus unconfirmed (mempool) value.
@@ -22,54 +22,42 @@ export function getAccountTotalBalance(summary: Account['summary']): number {
   return summary.balance + summary.satsInMempool
 }
 
-export function getExcludedUtxosValue(account: {
-  excludedUtxoOutpoints?: Account['excludedUtxoOutpoints']
-  utxos?: Account['utxos']
-}): number {
-  const excluded = account.excludedUtxoOutpoints
-  const { utxos } = account
-  if (!excluded || excluded.length === 0 || !utxos || utxos.length === 0) {
-    return 0
-  }
-  const excludedSet = new Set(excluded)
-  let total = 0
-  for (const utxo of utxos) {
-    if (excludedSet.has(getUtxoOutpoint(utxo))) {
-      total += utxo.value
-    }
-  }
-  return total
+export type AccountExcludedUtxos = Partial<
+  Pick<Account, 'excludedUtxoOutpoints' | 'utxos'>
+>
+
+export type AccountBalanceSource = Pick<Account, 'summary'> &
+  AccountExcludedUtxos
+
+function getExcludedUtxos({
+  excludedUtxoOutpoints = [],
+  utxos = []
+}: AccountExcludedUtxos) {
+  const excluded = new Set(excludedUtxoOutpoints)
+  return utxos.filter((utxo) => excluded.has(getUtxoOutpoint(utxo)))
+}
+
+export function getExcludedUtxosValue(account: AccountExcludedUtxos): number {
+  return sumUtxoValues(getExcludedUtxos(account))
 }
 
 /**
  * Total account balance (confirmed + mempool) minus excluded UTXOs.
  */
-export function getAccountBalance(account: {
-  excludedUtxoOutpoints?: Account['excludedUtxoOutpoints']
-  summary: Account['summary']
-  utxos?: Account['utxos']
-}): number {
+export function getAccountBalance(account: AccountBalanceSource): number {
   return Math.max(
     0,
     getAccountTotalBalance(account.summary) - getExcludedUtxosValue(account)
   )
 }
 
-export function getAccountSpendableUtxoCount(account: {
-  excludedUtxoOutpoints?: Account['excludedUtxoOutpoints']
-  summary: Account['summary']
-  utxos?: Account['utxos']
-}): number {
-  const excluded = account.excludedUtxoOutpoints
-  const { utxos } = account
-  if (!excluded || excluded.length === 0 || !utxos || utxos.length === 0) {
-    return account.summary.numberOfUtxos
-  }
-  const excludedSet = new Set(excluded)
-  const excludedLiveCount = utxos.filter((utxo) =>
-    excludedSet.has(getUtxoOutpoint(utxo))
-  ).length
-  return Math.max(0, account.summary.numberOfUtxos - excludedLiveCount)
+export function getAccountSpendableUtxoCount(
+  account: AccountBalanceSource
+): number {
+  return Math.max(
+    0,
+    account.summary.numberOfUtxos - getExcludedUtxos(account).length
+  )
 }
 
 /**
