@@ -206,6 +206,12 @@
         min-height: 0;
         margin-top: 1rem;
       }
+      .workspace.log-collapsed {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .workspace.log-collapsed .log-pane {
+        display: none;
+      }
       .controls {
         min-width: 0;
       }
@@ -557,7 +563,34 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
+        gap: 8px;
         margin-bottom: 8px;
+      }
+      .log-header-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .log-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 18px;
+        height: 18px;
+        margin-left: 6px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: #2e2e2e;
+        color: #ffffff;
+        font-family: 'SF Mono', ui-monospace, monospace;
+        font-size: 10px;
+      }
+      .log-badge.has-error {
+        background: #3a1515;
+        color: #ff8a8a;
+      }
+      .log-badge[hidden] {
+        display: none;
       }
       pre#log {
         position: sticky;
@@ -1086,6 +1119,15 @@
             Cancel
           </button>
         </div>
+        <button
+          id="toggle-log"
+          class="ghost"
+          type="button"
+          aria-controls="log-pane"
+          aria-expanded="true"
+        >
+          Hide Console<span id="log-unread" class="log-badge" hidden></span>
+        </button>
         <button id="refresh" class="ghost" type="button">Refresh</button>
       </div>
     </header>
@@ -1115,7 +1157,7 @@
       </div>
     </div>
 
-    <div class="workspace">
+    <div id="workspace" class="workspace">
       <div class="controls">
         <div
           class="tabs"
@@ -1786,12 +1828,22 @@
         </div>
       </div>
 
-      <aside class="log-pane">
+      <aside id="log-pane" class="log-pane">
         <div class="log-header">
           <h2>Console Output</h2>
-          <button id="clear-log" class="ghost compact" type="button">
-            Clear
-          </button>
+          <div class="log-header-actions">
+            <button id="clear-log" class="ghost compact" type="button">
+              Clear
+            </button>
+            <button
+              id="collapse-log"
+              class="ghost compact"
+              type="button"
+              title="Collapse console output"
+            >
+              Collapse
+            </button>
+          </div>
         </div>
         <pre id="log"></pre>
       </aside>
@@ -1806,6 +1858,9 @@
         dashboard: null,
         editingNoteTaskId: null,
         expandedQuantModels: new Set(),
+        logCollapsed: false,
+        logUnreadCount: 0,
+        logUnreadHasError: false,
         modelStageFilter: 'all',
         roadmapFilter: 'all'
       }
@@ -1821,6 +1876,48 @@
           .replaceAll('"', '&quot;')
       }
 
+      function renderLogToggle() {
+        const workspace = $('#workspace')
+        const toggleBtn = $('#toggle-log')
+        const badge = $('#log-unread')
+        workspace.classList.toggle('log-collapsed', state.logCollapsed)
+        toggleBtn.setAttribute('aria-expanded', String(!state.logCollapsed))
+        toggleBtn.firstChild.textContent = state.logCollapsed
+          ? 'Show Console'
+          : 'Hide Console'
+        if (state.logCollapsed && state.logUnreadCount > 0) {
+          badge.hidden = false
+          badge.textContent =
+            state.logUnreadCount > 99 ? '99+' : String(state.logUnreadCount)
+          badge.classList.toggle('has-error', state.logUnreadHasError)
+        } else {
+          badge.hidden = true
+          badge.textContent = ''
+          badge.classList.remove('has-error')
+        }
+      }
+
+      function setLogCollapsed(collapsed) {
+        state.logCollapsed = Boolean(collapsed)
+        if (!state.logCollapsed) {
+          state.logUnreadCount = 0
+          state.logUnreadHasError = false
+        }
+        try {
+          localStorage.setItem(
+            STORAGE_KEYS.logCollapsed,
+            String(state.logCollapsed)
+          )
+        } catch {
+          // ignore
+        }
+        renderLogToggle()
+        if (!state.logCollapsed) {
+          const pre = $('#log')
+          pre.scrollTop = pre.scrollHeight
+        }
+      }
+
       function appendLog(kind, text) {
         const pre = $('#log')
         const span = document.createElement('span')
@@ -1828,6 +1925,13 @@
         span.textContent = `${text}\n`
         pre.appendChild(span)
         pre.scrollTop = pre.scrollHeight
+        if (state.logCollapsed) {
+          state.logUnreadCount += 1
+          if (kind === 'error') {
+            state.logUnreadHasError = true
+          }
+          renderLogToggle()
+        }
       }
 
       async function api(url, options = {}) {
@@ -1845,7 +1949,8 @@
       const STORAGE_KEYS = {
         activeTab: 'satsigner.modelConsole.activeTab',
         chatHistory: 'satsigner.modelConsole.chatHistory',
-        gbnf: 'satsigner.modelConsole.gbnf'
+        gbnf: 'satsigner.modelConsole.gbnf',
+        logCollapsed: 'satsigner.modelConsole.logCollapsed'
       }
 
       function loadSavedTab() {
@@ -3018,8 +3123,17 @@
 
       // Header controls
       $('#refresh').addEventListener('click', refresh)
+      $('#toggle-log').addEventListener('click', () => {
+        setLogCollapsed(!state.logCollapsed)
+      })
+      $('#collapse-log').addEventListener('click', () => {
+        setLogCollapsed(true)
+      })
       $('#clear-log').addEventListener('click', () => {
         $('#log').textContent = ''
+        state.logUnreadCount = 0
+        state.logUnreadHasError = false
+        renderLogToggle()
       })
       $('#cancel-job').addEventListener('click', async () => {
         await api('/api/job/cancel', { method: 'POST' })
@@ -3389,14 +3503,17 @@
         }
       })
 
-      // Restore persisted tab, GBNF toggle, and chat history on load
+      // Restore persisted tab, GBNF toggle, console visibility, and chat history on load
       state.chatHistory = loadSavedChat()
       try {
         $('#test-gbnf-toggle').checked =
           localStorage.getItem(STORAGE_KEYS.gbnf) === 'true'
+        state.logCollapsed =
+          localStorage.getItem(STORAGE_KEYS.logCollapsed) === 'true'
       } catch {
         // ignore
       }
+      renderLogToggle()
       setTab(loadSavedTab())
       renderChatThread()
       window.addEventListener('hashchange', () => {
