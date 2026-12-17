@@ -130,11 +130,7 @@ export function formatArkBoardConfirmationsTime(
   if (!eta) {
     return undefined
   }
-  const key =
-    confirmations === 1
-      ? 'ark.board.confirmationsWithEta.one'
-      : 'ark.board.confirmationsWithEta.other'
-  return t(key, { count: confirmations, eta })
+  return t('ark.board.confirmationsWithEta', { count: confirmations, eta })
 }
 
 export function getArkAutoBoardStatus({
