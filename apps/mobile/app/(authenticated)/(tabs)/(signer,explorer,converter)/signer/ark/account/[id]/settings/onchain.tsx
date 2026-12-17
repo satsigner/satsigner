@@ -27,7 +27,7 @@ import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import { useArkStore } from '@/store/ark'
 import { Colors } from '@/styles'
-import { getAccountTotalBalance } from '@/utils/account'
+import { getAccountBalance } from '@/utils/account'
 import { getAccountKindLabelFromAccount } from '@/utils/accountKindLabel'
 import {
   getArkOnchainSweepBlocker,
@@ -176,7 +176,7 @@ export default function ArkOnchainWalletPage() {
                 id={candidate.id}
                 title={candidate.name}
                 subtitle={getAccountKindLabelFromAccount(candidate)}
-                availableSats={getAccountTotalBalance(candidate.summary)}
+                availableSats={getAccountBalance(candidate)}
                 privacyMode={privacyMode}
                 selected={candidate.id === destination?.id}
                 onSelect={setPickedDestinationId}

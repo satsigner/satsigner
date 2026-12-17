@@ -13,7 +13,7 @@ import {
   LIGHTNING_BUBBLE_CHART_SPOKE_STROKE_WIDTH
 } from '@/constants/lightning'
 import { t } from '@/locales'
-import { Colors } from '@/styles'
+import { Colors, Typography } from '@/styles'
 import { formatMaskedNumber } from '@/utils/format'
 import { buildLightningChannelsBubbleLayout } from '@/utils/lightningChannelsBubbleLayout'
 import type { LightningBubbleChannelRow } from '@/utils/lightningChannelsBubbleLayout'
@@ -74,6 +74,7 @@ function SSLightningChannelsBubbleChart({
             />
             <SvgText
               fill={Colors.white}
+              fontFamily={Typography.geistRegular}
               fontSize={LIGHTNING_BUBBLE_CHART_AMOUNT_ON_BUBBLE_FONT_PX}
               textAnchor="middle"
               x={ch.local.cx}
@@ -83,6 +84,7 @@ function SSLightningChannelsBubbleChart({
             </SvgText>
             <SvgText
               fill={Colors.white}
+              fontFamily={Typography.geistRegular}
               fontSize={LIGHTNING_BUBBLE_CHART_AMOUNT_ON_BUBBLE_FONT_PX}
               textAnchor="middle"
               x={ch.remote.cx}

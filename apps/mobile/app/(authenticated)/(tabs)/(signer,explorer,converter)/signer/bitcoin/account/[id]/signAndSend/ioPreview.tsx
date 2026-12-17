@@ -19,6 +19,7 @@ import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
 import { SSIconChevronLeft, SSIconChevronRight } from '@/components/icons'
+import SSAddressDisplay from '@/components/SSAddressDisplay'
 import SSAmountInput from '@/components/SSAmountInput'
 import SSBlockFeePriceRow from '@/components/SSBlockFeePriceRow'
 import SSBottomSheet from '@/components/SSBottomSheet'
@@ -2007,7 +2008,10 @@ export default function IOPreview() {
               <SSText color="muted" uppercase size="xs">
                 {t('transaction.build.payjoin.data.address')}
               </SSText>
-              <SSText selectable>{payjoinInvoice.address}</SSText>
+              <SSAddressDisplay
+                address={payjoinInvoice.address}
+                variant="bare"
+              />
             </SSVStack>
             {payjoinInvoice.amountSats !== undefined ? (
               <SSVStack gap="xs">
