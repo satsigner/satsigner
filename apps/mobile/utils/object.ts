@@ -21,6 +21,8 @@ export function pickKeys<T>(
   keys: readonly string[]
 ): Record<string, T> {
   return Object.fromEntries(
-    keys.filter((key) => key in record).map((key) => [key, record[key]])
+    keys
+      .filter((key) => Object.hasOwn(record, key))
+      .map((key) => [key, record[key]])
   )
 }

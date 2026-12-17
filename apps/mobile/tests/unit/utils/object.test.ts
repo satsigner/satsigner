@@ -44,4 +44,8 @@ describe('pickKeys', () => {
   it('skips keys record lacks', () => {
     expect(pickKeys({ a: 1 }, ['a', 'z'])).toStrictEqual({ a: 1 })
   })
+
+  it('skips prototype keys', () => {
+    expect(pickKeys({ a: 1 }, ['toString'])).toStrictEqual({})
+  })
 })
