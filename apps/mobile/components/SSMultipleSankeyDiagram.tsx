@@ -24,6 +24,7 @@ import { t } from '@/locales'
 import { Layout } from '@/styles'
 import type { Output } from '@/types/models/Output'
 import type { Utxo } from '@/types/models/Utxo'
+import type { DisplayPreferences } from '@/types/ui/displayPreferences'
 import { getSankeyExtentTopPx } from '@/utils/sankeyExtent'
 import { buildSankeyRibbonPlan } from '@/utils/sankeyFlowWidths'
 import { layoutSankeyGraph } from '@/utils/sankeyLayout'
@@ -35,7 +36,10 @@ import SSSankeyNodes from './SSSankeyNodes'
 
 const LINK_MAX_WIDTH = 100
 
-type SSMultipleSankeyDiagramProps = {
+type SSMultipleSankeyDiagramProps = Pick<
+  DisplayPreferences,
+  'btcPrice' | 'fiatCurrency' | 'fiatEnabled'
+> & {
   onPressInput?: (outpoint: string) => void
   onPressOutput?: (localId?: string) => void
   currentOutputLocalId?: string
@@ -66,15 +70,21 @@ function SSMultipleSankeyDiagram({
   walletSpendColors = true,
   txLabelsById,
   outpointLabelsByRef,
-  overlayHeaderHeight
+  overlayHeaderHeight,
+  btcPrice,
+  fiatCurrency,
+  fiatEnabled
 }: SSMultipleSankeyDiagramProps) {
   const DEEP_LEVEL = 2 // how deep the tx history
   const { error, fetchInputTransactions, loading, transactions } =
     useInputTransactions(inputs, DEEP_LEVEL)
 
   const { nodes: sankeyNodes, links: sankeyLinks } = useNodesAndLinks({
+    btcPrice,
     elevatedFeeRateHighlight,
     feeRate,
+    fiatCurrency,
+    fiatEnabled,
     inputs,
     minerFeeSats,
     outpointLabelsByRef,

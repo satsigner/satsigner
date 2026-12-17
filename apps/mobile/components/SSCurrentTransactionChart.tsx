@@ -4,7 +4,6 @@ import { useMemo } from 'react'
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { GestureDetector } from 'react-native-gesture-handler'
 import Animated from 'react-native-reanimated'
-import { useShallow } from 'zustand/react/shallow'
 
 import {
   BLOCK_WIDTH,
@@ -20,14 +19,15 @@ import {
 import { useGestures } from '@/hooks/useGestures'
 import type { TxNode } from '@/hooks/useNodesAndLinks'
 import { t } from '@/locales'
-import { usePriceStore } from '@/store/price'
 import type { Output } from '@/types/models/Output'
 import type { Utxo } from '@/types/models/Utxo'
+import type { DisplayPreferences } from '@/types/ui/displayPreferences'
 import {
   equalizeSankeyColumnsByDepthH,
   minSankeyStackedColumnInnerHeightPx
 } from '@/utils/equalizeSankeyColumnLayout'
 import { getFeePercentage, isHighMinerFee } from '@/utils/feeWarnings'
+import { satsToFiat } from '@/utils/fiat'
 import { formatAddress, formatNumber, formatTxId } from '@/utils/format'
 import { getSankeyExtentTopPx } from '@/utils/sankeyExtent'
 import { buildSankeyRibbonPlan } from '@/utils/sankeyFlowWidths'
@@ -51,7 +51,10 @@ import SSSankeyLinks from './SSSankeyLinks'
 import SSSankeyNodes from './SSSankeyNodes'
 import SSText from './SSText'
 
-type SSCurrentTransactionChartProps = {
+type SSCurrentTransactionChartProps = Pick<
+  DisplayPreferences,
+  'btcPrice' | 'fiatCurrency' | 'fiatEnabled'
+> & {
   inputs: Map<string, Utxo>
   outputs: (Omit<Output, 'to'> & { to?: string })[]
   feeRate: number
@@ -84,12 +87,11 @@ function SSCurrentTransactionChart({
   ownAddresses = NO_OWN_ADDRESSES,
   txLabelsById,
   outpointLabelsByRef,
-  overlayHeaderHeight
+  overlayHeaderHeight,
+  btcPrice,
+  fiatCurrency,
+  fiatEnabled
 }: SSCurrentTransactionChartProps) {
-  const [fiatCurrency, satsToFiat] = usePriceStore(
-    useShallow((state) => [state.fiatCurrency, state.satsToFiat])
-  )
-
   const inputArray = useMemo(() => [...inputMap.values()], [inputMap])
   const totalInputValue = useMemo(
     () => inputArray.reduce((sum, input) => sum + input.value, 0),
@@ -237,7 +239,10 @@ function SSCurrentTransactionChart({
       ioData: {
         address: formatTxId(input.txid, 'compact'),
         fiatCurrency,
-        fiatValue: formatNumber(satsToFiat(input.value), 2),
+        fiatValue: formatNumber(
+          satsToFiat(input.value, btcPrice, fiatEnabled),
+          2
+        ),
         isInput: true,
         label: resolveSankeyInputLabel(
           input.txid,
@@ -298,7 +303,10 @@ function SSCurrentTransactionChart({
         ioData: {
           address: output?.to ? formatAddress(output?.to, 'default') : '',
           fiatCurrency,
-          fiatValue: formatNumber(satsToFiat(output.amount), 2),
+          fiatValue: formatNumber(
+            satsToFiat(output.amount, btcPrice, fiatEnabled),
+            2
+          ),
           ...(outputFlags[index] ?? {
             isChange: false,
             isFakeMix: false,
@@ -341,7 +349,10 @@ function SSCurrentTransactionChart({
           feePercentage: Math.round(feePercentage * 10_000) / 100,
           feeRate: feeRateProp,
           fiatCurrency,
-          fiatValue: formatNumber(satsToFiat(minerFee), 2),
+          fiatValue: formatNumber(
+            satsToFiat(minerFee, btcPrice, fiatEnabled),
+            2
+          ),
           higherFee,
           text: t('transaction.build.minerFee'),
           value: minerFee // round to 2 decimals
@@ -363,7 +374,8 @@ function SSCurrentTransactionChart({
     minerFee,
     feeRateProp,
     elevatedFeeRateHighlight,
-    satsToFiat,
+    btcPrice,
+    fiatEnabled,
     fiatCurrency,
     ownAddresses,
     suppressUnderfundedWarning,
