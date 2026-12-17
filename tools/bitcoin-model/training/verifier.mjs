@@ -153,12 +153,20 @@ export async function verifyJsonlFile(
   let splits = null
   if (splitDir) {
     await mkdir(splitDir, { recursive: true })
+    // Deterministic shuffle so train/valid splits have balanced category distribution
+    const shuffled = [...filtered.accepted]
+    let rngState = 20260414
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
+      rngState = (Math.imul(rngState, 1_664_525) + 1_013_904_223) >>> 0
+      const j = rngState % (i + 1)
+      ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+    }
     const validCount = Math.max(
       1,
-      Math.round(filtered.accepted.length * validRatio)
+      Math.round(shuffled.length * validRatio)
     )
-    const trainRows = filtered.accepted.slice(validCount)
-    const validRows = filtered.accepted.slice(0, validCount)
+    const trainRows = shuffled.slice(validCount)
+    const validRows = shuffled.slice(0, validCount)
 
     const toMlxLine = (row) => JSON.stringify({ messages: row.messages })
     const trainPath = path.join(splitDir, 'train.jsonl')
