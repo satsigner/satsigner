@@ -84,21 +84,31 @@ describe('getArkBalanceBreakdown', () => {
     )
     expect(breakdown.totalSats).toBe(123)
     expect(breakdown.boardingSats).toBe(4)
-    expect(breakdown.rows).toHaveLength(7)
+    expect(breakdown.rows).toHaveLength(6)
     expect(breakdown.showBreakdown).toBe(true)
   })
 
-  it('keeps totalSats at zero when only boarding sats exist', () => {
+  it('keeps boarding sats out of the total and the rows', () => {
     const breakdown = getArkBalanceBreakdown(
       buildBalance({ pendingBoardSats: 50_000 }),
       undefined
     )
-    expect(breakdown.totalSats).toBe(0)
+    expect(breakdown).toStrictEqual({
+      boardingSats: 50_000,
+      rows: [],
+      showBreakdown: false,
+      totalSats: 0
+    })
+  })
+
+  it('hides the breakdown when boarding sats sit next to off-chain sats only', () => {
+    const breakdown = getArkBalanceBreakdown(
+      buildBalance({ pendingBoardSats: 50_000, spendableSats: 5000 }),
+      undefined
+    )
+    expect(breakdown.totalSats).toBe(5000)
     expect(breakdown.boardingSats).toBe(50_000)
-    expect(breakdown.showBreakdown).toBe(true)
-    expect(breakdown.rows).toStrictEqual([
-      { amountSats: 50_000, key: 'pendingBoard' }
-    ])
+    expect(breakdown.showBreakdown).toBe(false)
   })
 
   it('shows a refresh round as pending when nothing is spendable yet', () => {

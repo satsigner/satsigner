@@ -36,7 +36,6 @@ export type ArkBalanceRowKey =
   | 'needsRefresh'
   | 'onchain'
   | 'onchainPending'
-  | 'pendingBoard'
   | 'pendingInRound'
   | 'pendingArkoorSend'
   | 'pendingLightningSend'
@@ -57,22 +56,21 @@ export type ArkBalanceBreakdown = {
 }
 
 /**
- * Every bucket bark reports is disjoint. `pendingBoardSats` is excluded from
- * `totalSats` because boarding coins are not spendable in Ark until the
- * funding transaction reaches the required confirmations; it is surfaced
- * separately as `boardingSats` so the UI can highlight it.
+ * Every bucket bark reports is disjoint, so the total is the plain sum of the
+ * rows. `spendableSats` excludes `needsRefreshSats`, and the hidden on-chain
+ * wallet is a separate BDK wallet. `pendingBoardSats` stays out of the rows and
+ * the total: boarding coins are not spendable in Ark until the funding
+ * transaction confirms, so it is reported apart as `boardingSats`.
  */
 export function getArkBalanceBreakdown(
   balance: ArkBalance | undefined,
   onchainBalance: ArkOnchainBalance | undefined
 ): ArkBalanceBreakdown {
-  const boardingSats = balance?.pendingBoardSats ?? 0
   const allRows: ArkBalanceRow[] = [
     { amountSats: balance?.spendableSats ?? 0, key: 'offchain' },
     { amountSats: balance?.needsRefreshSats ?? 0, key: 'needsRefresh' },
     { amountSats: onchainBalance?.confirmedSats ?? 0, key: 'onchain' },
     { amountSats: onchainBalance?.pendingSats ?? 0, key: 'onchainPending' },
-    { amountSats: boardingSats, key: 'pendingBoard' },
     { amountSats: balance?.pendingInRoundSats ?? 0, key: 'pendingInRound' },
     {
       amountSats: balance?.pendingArkoorSendSats ?? 0,
@@ -90,17 +88,11 @@ export function getArkBalanceBreakdown(
     { amountSats: balance?.pendingExitSats ?? 0, key: 'pendingExit' }
   ]
   const rows = allRows.filter((row) => row.amountSats > 0)
-  let totalSats = 0
-  for (const row of rows) {
-    if (row.key !== 'pendingBoard') {
-      totalSats += row.amountSats
-    }
-  }
   return {
-    boardingSats,
+    boardingSats: balance?.pendingBoardSats ?? 0,
     rows,
     showBreakdown: rows.some((row) => row.key !== 'offchain'),
-    totalSats
+    totalSats: rows.reduce((total, row) => total + row.amountSats, 0)
   }
 }
 

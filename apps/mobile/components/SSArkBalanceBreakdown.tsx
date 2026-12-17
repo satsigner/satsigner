@@ -16,7 +16,6 @@ const ROW_LABEL_KEYS: Record<ArkBalanceRowKey, string> = {
   onchain: 'ark.balance.breakdown.onchain',
   onchainPending: 'ark.balance.breakdown.onchainPending',
   pendingArkoorSend: 'ark.balance.breakdown.pendingArkoorSend',
-  pendingBoard: 'ark.balance.breakdown.pendingBoard',
   pendingExit: 'ark.balance.breakdown.pendingExit',
   pendingInRound: 'ark.balance.breakdown.pendingInRound',
   pendingLightningSend: 'ark.balance.breakdown.pendingLightningSend',
@@ -32,13 +31,9 @@ function SSArkBalanceBreakdown({
   rows,
   privacyMode
 }: SSArkBalanceBreakdownProps) {
-  const visibleRows = rows.filter((row) => row.key !== 'pendingBoard')
-  if (visibleRows.length === 0) {
-    return null
-  }
   return (
     <SSVStack gap="none" style={styles.container}>
-      {visibleRows.map((row) => (
+      {rows.map((row) => (
         <SSHStack key={row.key} justifyBetween style={styles.row}>
           <SSText color="muted" size="xs">
             {t(ROW_LABEL_KEYS[row.key])}
