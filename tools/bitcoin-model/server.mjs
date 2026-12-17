@@ -7,6 +7,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { collectDiagnostics } from './diagnostics.mjs'
+import { enrichQuantizedModels } from './model-inspector.mjs'
 import { stopProcessGroup } from './process-group.mjs'
 import {
   MODEL_STAGES,
@@ -322,13 +323,18 @@ async function buildDashboardPayload() {
     ])
 
   const notesById = new Map(state.models.map((item) => [item.id, item]))
-  const models = [...workspaceModels, ...hfModels].map((item) => {
+  const baseModels = [...workspaceModels, ...hfModels].map((item) => {
     const meta = notesById.get(item.id)
     return {
       ...item,
       notes: meta?.notes || '',
       sha256: meta?.sha256 || ''
     }
+  })
+  const models = await enrichQuantizedModels({
+    benchmarks: state.benchmarks,
+    models: baseModels,
+    rootDir: WORKSPACE_ROOT
   })
 
   // Combine scanned files with manually registered dataset entries for coverage

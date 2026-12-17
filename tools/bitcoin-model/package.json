@@ -10,6 +10,6 @@
     "phase2:plan": "node phase2-cli.mjs plan",
     "phase2:verify": "node phase2-cli.mjs verify",
     "serve:verified": "node serve-verified.mjs",
-    "test": "node --test roadmap.test.mjs diagnostics.test.mjs registry.test.mjs state.test.mjs process-group.test.mjs test-sandbox.test.mjs llama-server-runner.test.mjs signet-electrum.test.mjs evals/evaluator.test.mjs training/phase2.test.mjs"
+    "test": "node --test roadmap.test.mjs diagnostics.test.mjs registry.test.mjs gguf-inspector.test.mjs state.test.mjs process-group.test.mjs test-sandbox.test.mjs llama-server-runner.test.mjs signet-electrum.test.mjs evals/evaluator.test.mjs training/phase2.test.mjs"
   }
 }
