@@ -845,7 +845,6 @@
     "board.payjoinNewQr": "New Payjoin QR",
     "board.payjoinTab": "Payjoin",
     "board.payjoinWaitingBroadcast": "Payjoin proposal is ready. The sender still needs to broadcast.",
-    "board.pendingConfirmations": "On the chain — spendable in Ark after %{count} confirmations",
     "board.pendingConfirmationsWithTime": "On the chain — spendable in Ark after %{time}",
     "board.pendingTitle": "Pending boards",
     "board.pendingWaitingBroadcast": "Not on the chain yet. Broadcast the signed Payjoin from %{name}.",

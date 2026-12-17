@@ -6,6 +6,7 @@ import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
 import SSAmountInput from '@/components/SSAmountInput'
+import SSArkBoardTimeNotice from '@/components/SSArkBoardTimeNotice'
 import SSButton from '@/components/SSButton'
 import SSLoader from '@/components/SSLoader'
 import SSPairedTabs from '@/components/SSPairedTabs'
@@ -121,9 +122,8 @@ export default function ArkBoardPage() {
   const confirmedSats = balanceQuery.data?.confirmedSats ?? 0
   const pendingSats = balanceQuery.data?.pendingSats ?? 0
   const minBoardAmountSats = serverInfoQuery.data?.minBoardAmountSats
-  const requiredConfirmations = serverInfoQuery.data?.requiredBoardConfirmations
   const confirmationsTimeLabel = formatArkBoardConfirmationsTime(
-    requiredConfirmations
+    serverInfoQuery.data?.requiredBoardConfirmations
   )
   const pendingBoards = pendingBoardsQuery.data ?? []
   const depositAddress = addressQuery.data
@@ -302,13 +302,9 @@ export default function ArkBoardPage() {
                 <SSText color="muted" size="xs">
                   {t('ark.board.fromWallet.description')}
                 </SSText>
-                {confirmationsTimeLabel ? (
-                  <SSText size="xs" style={{ color: Colors.warning }}>
-                    {t('ark.board.timeNotice', {
-                      time: confirmationsTimeLabel
-                    })}
-                  </SSText>
-                ) : null}
+                <SSArkBoardTimeNotice
+                  confirmationsTimeLabel={confirmationsTimeLabel}
+                />
               </SSVStack>
 
               <SSVStack gap="xs">
@@ -432,13 +428,9 @@ export default function ArkBoardPage() {
               <SSText color="muted" size="xs">
                 {t('ark.board.depositDescription')}
               </SSText>
-              {confirmationsTimeLabel ? (
-                <SSText size="xs" style={{ color: Colors.warning }}>
-                  {t('ark.board.timeNotice', {
-                    time: confirmationsTimeLabel
-                  })}
-                </SSText>
-              ) : null}
+              <SSArkBoardTimeNotice
+                confirmationsTimeLabel={confirmationsTimeLabel}
+              />
               {pendingSats > 0 && (
                 <SSText color="muted" size="xs">
                   {t('ark.board.balancePendingHint', {
@@ -496,13 +488,9 @@ export default function ArkBoardPage() {
               <SSText color="muted" size="xs">
                 {t('ark.board.payjoinDescription')}
               </SSText>
-              {confirmationsTimeLabel ? (
-                <SSText size="xs" style={{ color: Colors.warning }}>
-                  {t('ark.board.timeNotice', {
-                    time: confirmationsTimeLabel
-                  })}
-                </SSText>
-              ) : null}
+              <SSArkBoardTimeNotice
+                confirmationsTimeLabel={confirmationsTimeLabel}
+              />
               {boardPayjoin.expired ? (
                 <SSVStack gap="sm" itemsCenter style={styles.qrContainer}>
                   <SSText size="sm" center>
@@ -600,12 +588,6 @@ export default function ArkBoardPage() {
                 <SSText size="xs" style={{ color: Colors.warning }}>
                   {t('ark.board.pendingConfirmationsWithTime', {
                     time: confirmationsTimeLabel
-                  })}
-                </SSText>
-              ) : requiredConfirmations !== undefined ? (
-                <SSText color="muted" size="xs">
-                  {t('ark.board.pendingConfirmations', {
-                    count: requiredConfirmations
                   })}
                 </SSText>
               ) : null}
