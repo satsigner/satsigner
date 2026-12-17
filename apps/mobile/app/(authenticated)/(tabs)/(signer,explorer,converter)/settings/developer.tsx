@@ -39,7 +39,7 @@ import { useNostrStore } from '@/store/nostr'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
 import { useSettingsStore } from '@/store/settings'
 import { useWalletsStore } from '@/store/wallets'
-import { Colors } from '@/styles'
+import { Colors, Typography } from '@/styles'
 import { DEFAULT_WORD_LIST } from '@/types/bips/39'
 import type { Key } from '@/types/models/Account'
 import { readRawAccountSecrets } from '@/utils/accountPassword'
@@ -670,6 +670,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     borderWidth: 1,
     color: Colors.gray['200'],
+    fontFamily: Typography.geistRegular,
     padding: 12,
     width: '100%'
   }

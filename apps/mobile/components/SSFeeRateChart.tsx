@@ -6,7 +6,7 @@ import { CartesianChart, StackedArea } from 'victory-native'
 import SSText from '@/components/SSText'
 import { MS_PER_SECOND } from '@/constants/time'
 import { t } from '@/locales'
-import { Colors } from '@/styles'
+import { Colors, Typography } from '@/styles'
 import type { MempoolStatistics } from '@/types/models/Blockchain'
 import { bytes } from '@/utils/bytes'
 
@@ -201,11 +201,11 @@ function SSFeeRateChart({
   if (!mempoolStatistics) {
     return (
       <View style={{ flex: 1 }}>
-        <Text style={{ color: '#fff', padding: 16 }}>
+        <SSText style={{ padding: 16 }}>
           {loadFailed
             ? t('common.feeChartFailed')
             : t('common.feeChartLoading')}
-        </Text>
+        </SSText>
       </View>
     )
   }
@@ -375,6 +375,7 @@ const styles = StyleSheet.create({
   },
   keyLabelText: {
     color: '#B0B0B0',
+    fontFamily: Typography.geistRegular,
     fontSize: LABEL_FONT_SIZE
   },
   keyLabels: {

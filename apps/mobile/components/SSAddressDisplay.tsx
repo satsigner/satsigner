@@ -2,10 +2,13 @@ import { StyleSheet } from 'react-native'
 
 import SSHStack from '@/layouts/SSHStack'
 import { Colors } from '@/styles'
+import { chunkArray } from '@/utils/chunkArray'
 
 import SSClipboardCopy from './SSClipboardCopy'
 import SSText from './SSText'
 import type { SSTextProps } from './SSText'
+
+const ADDRESS_GROUP_SIZE = 4
 
 type SSAddressDisplayProps = {
   address: string
@@ -13,15 +16,34 @@ type SSAddressDisplayProps = {
   variant?: 'default' | 'outline' | 'bare'
 } & SSTextProps
 
+function splitAddressIntoGroups(address: string): string[] {
+  const compact = address.replaceAll(/\s+/g, '')
+  if (!compact) {
+    return []
+  }
+  return chunkArray([...compact], ADDRESS_GROUP_SIZE).map((chars) =>
+    chars.join('')
+  )
+}
+
 function AddressDisplayContent({
   address,
   variant,
+  style,
   ...props
 }: Omit<SSAddressDisplayProps, 'copyToClipboard'>) {
+  const groups = splitAddressIntoGroups(address)
+
   return (
     <SSHStack style={styles[variant ?? 'default']} gap="sm">
-      {(address.match(/(.{1,4})/g) || []).map((bytes, index) => (
-        <SSText type="mono" size="md" {...props} key={`${index}-${bytes}`}>
+      {groups.map((bytes, index) => (
+        <SSText
+          size="md"
+          {...props}
+          type="mono"
+          style={[index % 2 === 0 ? styles.groupEven : styles.groupOdd, style]}
+          key={`${index}-${bytes}`}
+        >
           {bytes}
         </SSText>
       ))}
@@ -61,6 +83,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 12,
     width: '100%'
+  },
+  groupEven: {
+    color: Colors.white
+  },
+  groupOdd: {
+    color: Colors.gray[200]
   },
   outline: {
     borderColor: Colors.gray[600],

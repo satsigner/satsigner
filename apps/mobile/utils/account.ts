@@ -22,6 +22,56 @@ export function getAccountTotalBalance(summary: Account['summary']): number {
   return summary.balance + summary.satsInMempool
 }
 
+export function getExcludedUtxosValue(account: {
+  excludedUtxoOutpoints?: Account['excludedUtxoOutpoints']
+  utxos?: Account['utxos']
+}): number {
+  const excluded = account.excludedUtxoOutpoints
+  const { utxos } = account
+  if (!excluded || excluded.length === 0 || !utxos || utxos.length === 0) {
+    return 0
+  }
+  const excludedSet = new Set(excluded)
+  let total = 0
+  for (const utxo of utxos) {
+    if (excludedSet.has(getUtxoOutpoint(utxo))) {
+      total += utxo.value
+    }
+  }
+  return total
+}
+
+/**
+ * Total account balance (confirmed + mempool) minus excluded UTXOs.
+ */
+export function getAccountBalance(account: {
+  excludedUtxoOutpoints?: Account['excludedUtxoOutpoints']
+  summary: Account['summary']
+  utxos?: Account['utxos']
+}): number {
+  return Math.max(
+    0,
+    getAccountTotalBalance(account.summary) - getExcludedUtxosValue(account)
+  )
+}
+
+export function getAccountSpendableUtxoCount(account: {
+  excludedUtxoOutpoints?: Account['excludedUtxoOutpoints']
+  summary: Account['summary']
+  utxos?: Account['utxos']
+}): number {
+  const excluded = account.excludedUtxoOutpoints
+  const { utxos } = account
+  if (!excluded || excluded.length === 0 || !utxos || utxos.length === 0) {
+    return account.summary.numberOfUtxos
+  }
+  const excludedSet = new Set(excluded)
+  const excludedLiveCount = utxos.filter((utxo) =>
+    excludedSet.has(getUtxoOutpoint(utxo))
+  ).length
+  return Math.max(0, account.summary.numberOfUtxos - excludedLiveCount)
+}
+
 /**
  * Next displayIndex for a new account, derived from the highest index
  * currently in use rather than accounts.length — length collides with an
@@ -95,16 +145,10 @@ export function updateAccountObjectLabels(account: Account) {
 
     // fall back to tx's address' label
     if (!label && tx.vout.length > 0) {
-      label = ''
-      for (const output of tx.vout) {
-        const outputAddress = output.address
-        const outputLabel = labels[outputAddress]?.label
-        if (!outputLabel) {
-          continue
-        }
-        label += `${outputLabel},`
-      }
-      label = label.replace(/,$/, '')
+      label = tx.vout
+        .map((output) => labels[output.address]?.label?.trim())
+        .filter(Boolean)
+        .join(', ')
     }
 
     if (isSelfSend(tx, ownAddresses)) {

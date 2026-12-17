@@ -132,11 +132,11 @@ describe('payment history payees', () => {
 
   it('leaves labels unchanged unless payee names are enabled', () => {
     expect(paymentHistoryLabel(outputs, 'Change')).toBe('Rent')
-    expect(labelWithPayeeName('Rent', 'Acme')).toBe('Rent,Acme')
+    expect(labelWithPayeeName('Rent', 'Acme')).toBe('Rent, Acme')
   })
 
   it('adds the payee name to the transaction label without duplicating it', () => {
-    expect(paymentHistoryLabel(outputs, 'Change', true)).toBe('Rent,Acme')
+    expect(paymentHistoryLabel(outputs, 'Change', true)).toBe('Rent, Acme')
     expect(
       paymentHistoryLabel([{ branta: payee, label: 'Acme' }], 'Change', true)
     ).toBe('Acme')

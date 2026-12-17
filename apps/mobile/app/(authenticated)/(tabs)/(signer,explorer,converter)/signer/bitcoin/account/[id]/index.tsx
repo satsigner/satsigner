@@ -119,7 +119,11 @@ import type { Address } from '@/types/models/Address'
 import type { Utxo } from '@/types/models/Utxo'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import type { PayjoinSession } from '@/types/payjoin'
-import { getAccountTotalBalance, isAutoSyncDue } from '@/utils/account'
+import {
+  getAccountBalance,
+  getAccountSpendableUtxoCount,
+  isAutoSyncDue
+} from '@/utils/account'
 import { lockAccountVaultFlow } from '@/utils/accountPasswordFlow'
 import { isTransactionHistoryLoading } from '@/utils/accountSync'
 import {
@@ -1699,9 +1703,14 @@ function SpendableOutputs({
   const GRAPH_HEIGHT = halfHeight
   const GRAPH_WIDTH = width
 
-  const totalBalance = account.utxos.reduce((sum, u) => sum + u.value, 0)
   const excludedOutpoints = account.excludedUtxoOutpoints ?? []
   const excludedCount = excludedOutpoints.length
+  let totalBalance = 0
+  for (const utxo of account.utxos) {
+    if (!isUtxoExcluded(utxo, excludedOutpoints)) {
+      totalBalance += utxo.value
+    }
+  }
   const isSyncing = syncStatus === 'syncing'
   const activityLabels = activityToolbarLabels({
     lastSyncedAt: account.lastSyncedAt,
@@ -2407,7 +2416,7 @@ function UnlockedAccountView() {
     return <Redirect href="/" />
   }
 
-  const accountTotalBalance = getAccountTotalBalance(account.summary)
+  const accountTotalBalance = getAccountBalance(account)
   const balanceTextSize =
     accountTotalBalance > 1_000_000_000 ? ('4xl' as const) : ('6xl' as const)
 
@@ -2556,7 +2565,7 @@ function UnlockedAccountView() {
         >
           <SSVStack gap="none">
             <SSText center size="lg">
-              {account.summary.numberOfUtxos}
+              {getAccountSpendableUtxoCount(account)}
             </SSText>
             <SSText center color="muted" style={{ lineHeight: 12 }}>
               {t('accounts.spendableOutputs')}
@@ -2748,7 +2757,6 @@ function UnlockedAccountView() {
                       </SSText>
                       <SSAddressDisplay
                         variant="outline"
-                        type="sans-serif"
                         style={{ lineHeight: 14 }}
                         address={watchOnlyWalletAddress || ''}
                       />

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { useShallow } from 'zustand/react/shallow'
 
+import SSAddressDisplay from '@/components/SSAddressDisplay'
 import SSBackendSourceLabel from '@/components/SSBackendSourceLabel'
 import SSButton from '@/components/SSButton'
 import SSClipboardCopy from '@/components/SSClipboardCopy'
@@ -517,11 +518,10 @@ export default function ExplorerTransactionDetail() {
                       {inp.address ? (
                         <SSVStack gap="none">
                           <SSText color="muted">{t('bitcoin.address')}</SSText>
-                          <SSClipboardCopy text={inp.address}>
-                            <SSText type="mono" size="md">
-                              {inp.address}
-                            </SSText>
-                          </SSClipboardCopy>
+                          <SSAddressDisplay
+                            address={inp.address}
+                            variant="bare"
+                          />
                         </SSVStack>
                       ) : null}
                       <SSVStack gap="none">
@@ -599,11 +599,7 @@ export default function ExplorerTransactionDetail() {
                   {out.address ? (
                     <SSVStack gap="none">
                       <SSText color="muted">{t('bitcoin.address')}</SSText>
-                      <SSClipboardCopy text={out.address}>
-                        <SSText type="mono" size="md">
-                          {out.address}
-                        </SSText>
-                      </SSClipboardCopy>
+                      <SSAddressDisplay address={out.address} variant="bare" />
                     </SSVStack>
                   ) : null}
                   <SSVStack>

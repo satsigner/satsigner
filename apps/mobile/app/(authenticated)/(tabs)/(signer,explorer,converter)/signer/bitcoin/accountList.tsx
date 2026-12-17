@@ -58,7 +58,8 @@ import { Colors } from '@/styles'
 import type { Account } from '@/types/models/Account'
 import { NetworkSchema } from '@/types/settings/blockchain'
 import {
-  getAccountTotalBalance,
+  getAccountBalance,
+  getAccountSpendableUtxoCount,
   isAutoSyncDue,
   isImportedAddressAccount
 } from '@/utils/account'
@@ -85,9 +86,8 @@ function accountShowsFingerprint(account: Account) {
   return account.keys[0]?.creationType !== 'importAddress'
 }
 
-function buildAccountCardStats(
-  summary: Account['summary']
-): SSAccountCardStat[] {
+function buildAccountCardStats(account: Account): SSAccountCardStat[] {
+  const { summary } = account
   return [
     {
       label: t('accounts.totalTransactions'),
@@ -99,7 +99,7 @@ function buildAccountCardStats(
     },
     {
       label: t('accounts.spendableOutputs'),
-      value: summary.numberOfUtxos
+      value: getAccountSpendableUtxoCount(account)
     },
     {
       label: t('accounts.satsInMempool'),
@@ -188,7 +188,7 @@ export default function AccountList() {
     let total = 0
     for (const account of filteredAccounts) {
       if (!(account.passwordProtected && !unlockedVaults[account.id])) {
-        total += getAccountTotalBalance(account.summary)
+        total += getAccountBalance(account)
       }
     }
     return total
@@ -855,7 +855,7 @@ export default function AccountList() {
                       <SSAccountCard
                         {...display}
                         name={item.name}
-                        balance={getAccountTotalBalance(item.summary)}
+                        balance={getAccountBalance(item)}
                         fingerprint={fingerprints[item.id]}
                         showFingerprint={accountShowsFingerprint(item)}
                         watchOnly={item.policyType === 'watchonly'}
@@ -865,7 +865,7 @@ export default function AccountList() {
                         }
                         syncStatus={item.syncStatus}
                         lastSyncedAt={item.lastSyncedAt}
-                        stats={buildAccountCardStats(item.summary)}
+                        stats={buildAccountCardStats(item)}
                         onPress={() => {
                           void handleGoToAccount(item)
                         }}
