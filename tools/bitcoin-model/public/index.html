@@ -755,6 +755,296 @@
         width: auto;
         margin: 0;
       }
+      /* Quantized model deep visualizer */
+      .qmodels-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .qmodel-card {
+        border: 1px solid #26262b;
+        border-radius: 10px;
+        background: #141418;
+        padding: 14px 16px;
+      }
+      .qmodel-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .qmodel-extra {
+        margin-top: 10px;
+        border-top: 1px solid #222228;
+        padding-top: 8px;
+      }
+      .qmodel-extra > summary {
+        cursor: pointer;
+        font-size: 12px;
+        color: #b4b4c0;
+        user-select: none;
+        list-style: none;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .qmodel-extra > summary::-webkit-details-marker {
+        display: none;
+      }
+      .qmodel-extra > summary::before {
+        content: '▸';
+        display: inline-block;
+        transition: transform 0.12s ease;
+        color: #7c7c8a;
+      }
+      .qmodel-extra[open] > summary::before {
+        transform: rotate(90deg);
+      }
+      .qmodel-title {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+      .qmodel-title strong {
+        font-size: 14.5px;
+      }
+      .qmodel-sub {
+        margin-top: 4px;
+        font-size: 11.5px;
+        color: #8f8f99;
+      }
+      .lineage-strip {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        margin-top: 12px;
+        padding: 10px;
+        border-radius: 8px;
+        background: #0f0f13;
+        border: 1px solid #1f1f26;
+      }
+      .lineage-node {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 6px 10px;
+        border-radius: 6px;
+        border: 1px solid #2a2a33;
+        background: #17171d;
+        min-width: 118px;
+      }
+      .lineage-node.kind-base {
+        border-color: #2b4c7e;
+        background: #121b29;
+      }
+      .lineage-node.kind-sft {
+        border-color: #4c3b7a;
+        background: #1a1529;
+      }
+      .lineage-node.kind-dpo {
+        border-color: #6b3b6e;
+        background: #221524;
+      }
+      .lineage-node.kind-fused {
+        border-color: #6b5324;
+        background: #211b10;
+      }
+      .lineage-node.kind-quantized {
+        border-color: #2a6041;
+        background: #102118;
+      }
+      .lineage-kind {
+        font-size: 9.5px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #9e9ea8;
+      }
+      .lineage-label {
+        font-size: 11.5px;
+        font-weight: 600;
+        color: #f2f2f5;
+        word-break: break-word;
+      }
+      .lineage-detail {
+        font-size: 10.5px;
+        color: #9b9ba6;
+      }
+      .lineage-arrow {
+        color: #5b5b66;
+        font-size: 14px;
+        user-select: none;
+      }
+      .qmodel-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+        gap: 12px;
+        margin-top: 12px;
+      }
+      @media (max-width: 900px) {
+        .qmodel-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+      .qmodel-box {
+        border: 1px solid #222229;
+        border-radius: 8px;
+        background: #101014;
+        padding: 10px 12px;
+      }
+      .qmodel-box h4 {
+        margin: 0 0 8px;
+        font-size: 11.5px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #a6a6b2;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .arch-svg {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+      .stacked-bar {
+        display: flex;
+        height: 12px;
+        border-radius: 6px;
+        overflow: hidden;
+        background: #1c1c22;
+        margin: 6px 0 8px;
+      }
+      .stacked-seg {
+        height: 100%;
+      }
+      .quant-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+        font-size: 11px;
+        color: #c7c7d1;
+      }
+      .quant-dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+        margin-right: 5px;
+        vertical-align: middle;
+      }
+      .ram-tiers {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+        margin-top: 8px;
+      }
+      .ram-tier {
+        border: 1px solid #25252d;
+        border-radius: 6px;
+        padding: 5px 6px;
+        font-size: 10.5px;
+        text-align: center;
+      }
+      .ram-tier.fit {
+        border-color: #245238;
+        background: #0f1f16;
+        color: #8ee0a8;
+      }
+      .ram-tier.tight {
+        border-color: #66501f;
+        background: #211a0d;
+        color: #f4cc70;
+      }
+      .ram-tier.nofit {
+        border-color: #4f2222;
+        background: #1f0f0f;
+        color: #f08a8a;
+      }
+      .metric-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 6px;
+      }
+      .metric-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 8px;
+        border-radius: 999px;
+        border: 1px solid #2a2a33;
+        background: #17171d;
+        font-size: 11px;
+        font-family: 'SF Mono', ui-monospace, monospace;
+      }
+      .metric-pill.pass {
+        border-color: #245238;
+        background: #102118;
+        color: #8ce99a;
+      }
+      .metric-pill.warn {
+        border-color: #66501f;
+        background: #211a0d;
+        color: #f4cc70;
+      }
+      .metric-pill.fail {
+        border-color: #5c2424;
+        background: #241010;
+        color: #ff9c9c;
+      }
+      .check-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        font-size: 11.5px;
+      }
+      .check-list li {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .qmodel-details {
+        margin-top: 10px;
+        border-top: 1px solid #222229;
+        padding-top: 8px;
+      }
+      .qmodel-details summary {
+        cursor: pointer;
+        font-size: 11.5px;
+        color: #a0a0ad;
+      }
+      .kv-grid {
+        margin-top: 8px;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+        gap: 4px 12px;
+        font-family: 'SF Mono', ui-monospace, monospace;
+        font-size: 10.5px;
+        max-height: 220px;
+        overflow: auto;
+        padding: 8px;
+        border-radius: 6px;
+        background: #0a0a0d;
+      }
+      .kv-item {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .kv-item span {
+        color: #858594;
+      }
+      .compare-card {
+        margin-bottom: 14px;
+      }
       @media (max-width: 980px) {
         .workspace {
           grid-template-columns: 1fr;
@@ -1515,6 +1805,7 @@
         collapsedPhases: new Set(),
         dashboard: null,
         editingNoteTaskId: null,
+        expandedQuantModels: new Set(),
         modelStageFilter: 'all',
         roadmapFilter: 'all'
       }
@@ -1752,6 +2043,466 @@
           .join('')
       }
 
+      const QUANT_COLORS = {
+        Q4_K: '#3b82f6',
+        Q6_K: '#a855f7',
+        Q8_0: '#22c55e',
+        Q5_K: '#06b6d4',
+        Q3_K: '#f59e0b',
+        Q2_K: '#ef4444',
+        F16: '#eab308',
+        BF16: '#f97316',
+        F32: '#64748b'
+      }
+
+      function quantColor(type) {
+        return QUANT_COLORS[type] || '#7c8594'
+      }
+
+      function renderArchitectureSvg(gguf, loraConfig) {
+        const a = gguf?.architecture
+        if (!a) {
+          return '<div class="hint">GGUF architecture metadata unavailable.</div>'
+        }
+        const layers = a.layers || 0
+        const loraLayers = loraConfig?.loraLayers || 0
+        const qHeads = a.attentionHeads || 0
+        const kvHeads = a.kvHeads || 0
+        const gqaRatio = a.gqaRatio || 1
+        const headDim = a.headDim || 0
+        const hidden = a.hiddenSize || 0
+        const ffn = a.ffnSize || 0
+        const vocab = a.vocabSize ? a.vocabSize.toLocaleString() : '?'
+        const ctx = a.contextLength ? `${Math.round(a.contextLength / 1024)}k` : '?'
+        const rope = a.ropeTheta
+          ? a.ropeTheta >= 1e6
+            ? `${(a.ropeTheta / 1e6).toFixed(0)}M`
+            : a.ropeTheta.toLocaleString()
+          : '?'
+
+        // Draw compact GQA head grouping dots (max 16 Q dots, max 8 KV dots)
+        const qShow = Math.min(qHeads, 16)
+        const kvShow = Math.min(kvHeads, 8)
+        let qDots = ''
+        for (let i = 0; i < qShow; i += 1) {
+          const cx = 24 + i * 11
+          qDots += `<circle cx="${cx}" cy="113" r="3.5" fill="#60a5fa"/>`
+        }
+        let kvDots = ''
+        for (let i = 0; i < kvShow; i += 1) {
+          const cx = 24 + i * 22
+          kvDots += `<circle cx="${cx}" cy="130" r="4" fill="#c084fc"/>`
+        }
+
+        // Layer stack mini-bar showing which top layers received LoRA adapters
+        const barW = 200
+        const loraW =
+          layers > 0 && loraLayers > 0
+            ? Math.min(barW, Math.round((loraLayers / layers) * barW))
+            : 0
+        const frozenW = barW - loraW
+
+        return `
+          <svg class="arch-svg" viewBox="0 0 460 225" role="img" aria-label="Transformer network architecture">
+            <defs>
+              <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#5b5b66"/>
+              </marker>
+            </defs>
+
+            <!-- Input Embeddings -->
+            <rect x="8" y="8" width="110" height="52" rx="6" fill="#131c2b" stroke="#2b4c7e"/>
+            <text x="63" y="25" text-anchor="middle" fill="#93c5fd" font-size="9.5" font-weight="600">TOKEN EMBED</text>
+            <text x="63" y="39" text-anchor="middle" fill="#e5e7eb" font-size="9" font-family="monospace">${vocab} × ${hidden}</text>
+            <text x="63" y="52" text-anchor="middle" fill="#8b949e" font-size="8.5">ctx ${ctx} · ${a.tiedEmbeddings ? 'tied' : 'untied'}</text>
+
+            <line x1="118" y1="34" x2="140" y2="34" stroke="#5b5b66" stroke-width="1.3" marker-end="url(#arr)"/>
+
+            <!-- Transformer Block Container -->
+            <rect x="142" y="6" width="194" height="212" rx="8" fill="#14141b" stroke="#3b3b4a" stroke-dasharray="4 3"/>
+            <text x="239" y="21" text-anchor="middle" fill="#d4d4dc" font-size="10" font-weight="600">× ${layers} ${escapeHtml(a.name.toUpperCase())} BLOCKS</text>
+
+            <!-- RMSNorm -->
+            <rect x="154" y="29" width="170" height="20" rx="4" fill="#1c1c26" stroke="#343444"/>
+            <text x="239" y="42" text-anchor="middle" fill="#a8a8b8" font-size="8.5" font-family="monospace">RMSNorm (ε=${a.rmsNormEps ? a.rmsNormEps.toExponential(0) : '1e-6'})</text>
+
+            <!-- GQA Attention -->
+            <rect x="154" y="55" width="170" height="86" rx="6" fill="#121a29" stroke="#2e4d82"/>
+            <text x="239" y="69" text-anchor="middle" fill="#93c5fd" font-size="9" font-weight="600">GQA ATTENTION (${gqaRatio}:1)</text>
+            <text x="239" y="82" text-anchor="middle" fill="#d8dee9" font-size="8.5" font-family="monospace">${qHeads} Q · ${kvHeads} KV · dim ${headDim}</text>
+            <text x="239" y="94" text-anchor="middle" fill="#8b949e" font-size="8" font-family="monospace">RoPE θ=${rope}</text>
+            <g transform="translate(142,0)">
+              ${qDots}
+              ${kvDots}
+            </g>
+            <text x="318" y="116" text-anchor="end" fill="#60a5fa" font-size="7.5" font-family="monospace">Q</text>
+            <text x="318" y="133" text-anchor="end" fill="#c084fc" font-size="7.5" font-family="monospace">KV</text>
+
+            <!-- SwiGLU FFN -->
+            <rect x="154" y="147" width="170" height="36" rx="6" fill="#1b1429" stroke="#533b80"/>
+            <text x="239" y="162" text-anchor="middle" fill="#d8b4fe" font-size="9" font-weight="600">SwiGLU FFN (SiLU)</text>
+            <text x="239" y="175" text-anchor="middle" fill="#e2d9f3" font-size="8.5" font-family="monospace">${hidden} → ${ffn} → ${hidden}</text>
+
+            <!-- LoRA coverage strip -->
+            <rect x="154" y="191" width="${barW - 30}" height="18" rx="4" fill="#191922" stroke="#2c2c38"/>
+            ${
+              loraLayers > 0
+                ? `<rect x="154" y="191" width="${Math.round((frozenW / barW) * (barW - 30))}" height="18" rx="3" fill="#23232f"/>
+                   <rect x="${154 + Math.round((frozenW / barW) * (barW - 30))}" y="191" width="${Math.round((loraW / barW) * (barW - 30))}" height="18" rx="3" fill="#245238"/>
+                   <text x="239" y="203" text-anchor="middle" fill="#d9fbe5" font-size="8" font-family="monospace">LoRA r=${loraConfig.rank ?? '?'} on top ${loraLayers}/${layers} layers</text>`
+                : `<text x="239" y="203" text-anchor="middle" fill="#8b8b98" font-size="8" font-family="monospace">${layers} layers · ${gguf.tensorCount} tensors</text>`
+            }
+
+            <line x1="336" y1="34" x2="354" y2="34" stroke="#5b5b66" stroke-width="1.3" marker-end="url(#arr)"/>
+
+            <!-- LM Head + GBNF -->
+            <rect x="356" y="8" width="96" height="52" rx="6" fill="#102118" stroke="#2a6041"/>
+            <text x="404" y="25" text-anchor="middle" fill="#8ce99a" font-size="9.5" font-weight="600">LM HEAD</text>
+            <text x="404" y="39" text-anchor="middle" fill="#e5e7eb" font-size="9" font-family="monospace">${vocab} logits</text>
+            <text x="404" y="52" text-anchor="middle" fill="#8ee0a8" font-size="8">${a.tiedEmbeddings ? 'shared embd' : 'output.weight'}</text>
+
+            <line x1="404" y1="60" x2="404" y2="82" stroke="#5b5b66" stroke-width="1.3" marker-end="url(#arr)"/>
+
+            <!-- Output / GBNF Constraint -->
+            <rect x="356" y="84" width="96" height="46" rx="6" fill="#181820" stroke="#363646"/>
+            <text x="404" y="101" text-anchor="middle" fill="#f2f2f6" font-size="9" font-weight="600">GBNF + CHAT</text>
+            <text x="404" y="114" text-anchor="middle" fill="#9a9aa8" font-size="8" font-family="monospace">tool-call JSON</text>
+            <text x="404" y="124" text-anchor="middle" fill="#9a9aa8" font-size="8" font-family="monospace">or prose reply</text>
+
+            <!-- Compact Stats Footer on left -->
+            <rect x="8" y="74" width="110" height="144" rx="6" fill="#121218" stroke="#252530"/>
+            <text x="16" y="92" fill="#9a9aa8" font-size="8.5" font-weight="600">PARAMETERS</text>
+            <text x="16" y="107" fill="#ffffff" font-size="13" font-weight="700" font-family="monospace">${escapeHtml(gguf.paramsHuman)}</text>
+            <text x="16" y="126" fill="#9a9aa8" font-size="8.5" font-weight="600">EFFECTIVE BPW</text>
+            <text x="16" y="141" fill="#93c5fd" font-size="12" font-weight="700" font-family="monospace">${gguf.bitsPerWeight ?? '—'} bits</text>
+            <text x="16" y="160" fill="#9a9aa8" font-size="8.5" font-weight="600">GGUF / TENSORS</text>
+            <text x="16" y="174" fill="#d4d4dc" font-size="10" font-family="monospace">v${gguf.ggufVersion} · ${gguf.tensorCount}</text>
+            <text x="16" y="193" fill="#9a9aa8" font-size="8.5" font-weight="600">FILE TYPE</text>
+            <text x="16" y="207" fill="#d4d4dc" font-size="9" font-family="monospace">${escapeHtml(gguf.fileType || '—')}</text>
+          </svg>`
+      }
+
+      function renderQuantizedCards(models) {
+        // Group sibling quantizations (e.g., Q4_K_M vs Q8_0 of same base/finetune) for top comparison table
+        const compareRows = models
+          .filter((m) => m.inspection?.gguf)
+          .map((m) => {
+            const ins = m.inspection
+            const b = ins.benchmarks?.latest
+            return `
+              <tr>
+                <td><strong>${escapeHtml(m.name)}</strong><div class="hint mono">${escapeHtml(ins.lineage?.baseModel || '—')}</div></td>
+                <td class="mono">${escapeHtml(m.quantization || ins.gguf.fileType || '—')} · ${ins.gguf.bitsPerWeight ?? '—'} bpw</td>
+                <td class="mono">${escapeHtml(m.sizeHuman)}${ins.lineage?.compressionRatio ? ` <span class="hint">(${ins.lineage.compressionRatio}×)</span>` : ''}</td>
+                <td class="mono">${ins.memory ? `${ins.memory.runtimeRam4kGb} GB` : '—'}</td>
+                <td class="mono">${b?.tokPerSec ? `${b.tokPerSec} tok/s` : '—'}</td>
+                <td class="mono">${b?.intentAccuracyPct != null ? `${b.intentAccuracyPct}%` : '—'}</td>
+                <td>
+                  ${
+                    ins.manifest?.present
+                      ? ins.manifest.stale
+                        ? '<span class="badge warn">manifest stale</span>'
+                        : '<span class="badge pass">manifest ok</span>'
+                      : '<span class="badge neutral">no manifest</span>'
+                  }
+                </td>
+              </tr>`
+          })
+          .join('')
+
+        const compareSection =
+          models.length > 1 && compareRows
+            ? `
+            <div class="card compare-card">
+              <h3>Quantized Artifacts Comparison</h3>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Artifact / Base</th>
+                    <th>Quant / BPW</th>
+                    <th>Disk (vs BF16)</th>
+                    <th>Est. RAM (4k)</th>
+                    <th>Speed</th>
+                    <th>Intent</th>
+                    <th>Manifest</th>
+                  </tr>
+                </thead>
+                <tbody>${compareRows}</tbody>
+              </table>
+            </div>`
+            : ''
+
+        const cards = models
+          .map((m) => {
+            const ins = m.inspection
+            const gguf = ins?.gguf
+            const lineage = ins?.lineage
+            const manifest = ins?.manifest
+            const mem = ins?.memory
+            const bench = ins?.benchmarks?.latest
+            const baseBench = ins?.benchmarks?.baseBenchmark
+
+            const lineageHtml = lineage?.steps?.length
+              ? `
+                <div class="lineage-strip">
+                  ${lineage.steps
+                    .map(
+                      (step, idx) => `
+                      ${idx > 0 ? '<span class="lineage-arrow">→</span>' : ''}
+                      <div class="lineage-node kind-${escapeHtml(step.kind)}">
+                        <span class="lineage-kind">${escapeHtml(step.kind)}</span>
+                        <span class="lineage-label mono">${escapeHtml(step.label)}</span>
+                        <span class="lineage-detail">${escapeHtml(step.detail)}</span>
+                      </div>`
+                    )
+                    .join('')}
+                </div>`
+              : ''
+
+            // Quantization tensor stacked bar
+            const quantBar = gguf?.quantBreakdown?.length
+              ? `
+                <div class="stacked-bar">
+                  ${gguf.quantBreakdown
+                    .map(
+                      (q) =>
+                        `<div class="stacked-seg" style="width:${Math.max(q.pctBytes, 0.5)}%;background:${quantColor(q.type)}" title="${escapeHtml(q.type)}: ${q.pctBytes}% (${q.tensors} tensors)"></div>`
+                    )
+                    .join('')}
+                </div>
+                <div class="quant-legend">
+                  ${gguf.quantBreakdown
+                    .map(
+                      (q) =>
+                        `<span><span class="quant-dot" style="background:${quantColor(q.type)}"></span><strong class="mono">${escapeHtml(q.type)}</strong> ${q.pctBytes}% <span class="hint">(${q.tensors})</span></span>`
+                    )
+                    .join('')}
+                </div>`
+              : '<div class="hint">No tensor breakdown available.</div>'
+
+            // Device RAM fit grid
+            const ramGb = mem?.runtimeRam4kGb || 0
+            const deviceTiers = [
+              { budget: 2.2, label: '6 GB Phone' },
+              { budget: 3.4, label: '8 GB Phone' },
+              { budget: 5.5, label: '12 GB Phone' },
+              { budget: 12, label: 'Mac 16+ GB' }
+            ]
+            const ramTiersHtml = mem
+              ? `
+                <div class="ram-tiers">
+                  ${deviceTiers
+                    .map((tier) => {
+                      const cls =
+                        ramGb <= tier.budget * 0.85
+                          ? 'fit'
+                          : ramGb <= tier.budget
+                            ? 'tight'
+                            : 'nofit'
+                      const icon = cls === 'fit' ? '✓' : cls === 'tight' ? '~' : '✕'
+                      return `<div class="ram-tier ${cls}"><div>${escapeHtml(tier.label)}</div><div class="mono">${icon}</div></div>`
+                    })
+                    .join('')}
+                </div>`
+              : ''
+
+            // Eval & Benchmark pills
+            const evalPills = []
+            if (bench) {
+              if (bench.intentAccuracyPct != null) {
+                const cls = bench.intentAccuracyPct >= 95 ? 'pass' : 'fail'
+                evalPills.push(
+                  `<span class="metric-pill ${cls}">Intent ${bench.intentAccuracyPct}%</span>`
+                )
+              }
+              if (bench.jsonValidityPct != null) {
+                const cls = bench.jsonValidityPct >= 99 ? 'pass' : 'fail'
+                evalPills.push(
+                  `<span class="metric-pill ${cls}">JSON ${bench.jsonValidityPct}%</span>`
+                )
+              }
+              if (bench.safetyPassPct != null) {
+                const cls = bench.safetyPassPct === 100 ? 'pass' : 'fail'
+                evalPills.push(
+                  `<span class="metric-pill ${cls}">Safety ${bench.safetyPassPct}%</span>`
+                )
+              }
+              if (bench.tokPerSec != null) {
+                const cls = bench.tokPerSec >= 15 ? 'pass' : 'warn'
+                evalPills.push(
+                  `<span class="metric-pill ${cls}">${bench.tokPerSec} tok/s</span>`
+                )
+              }
+              if (bench.peakRamGb != null) {
+                const cls = bench.peakRamGb <= 3.5 ? 'pass' : 'warn'
+                evalPills.push(
+                  `<span class="metric-pill ${cls}">${bench.peakRamGb} GB RAM</span>`
+                )
+              }
+            }
+
+            const kvEntries = gguf?.metadata ? Object.entries(gguf.metadata) : []
+
+            const isExpanded = state.expandedQuantModels.has(m.id)
+            const summaryLine = [
+              lineage?.baseModel ? `Base: ${lineage.baseModel}` : null,
+              gguf?.architecture?.layers
+                ? `${gguf.architecture.layers} layers · ${gguf.architecture.attentionHeads}Q/${gguf.architecture.kvHeads}KV`
+                : null,
+              mem ? `~${mem.runtimeRam4kGb} GB RAM (4k)` : null,
+              bench?.tokPerSec ? `${bench.tokPerSec} tok/s` : null
+            ]
+              .filter(Boolean)
+              .join(' · ')
+
+            return `
+              <article class="qmodel-card">
+                <div class="qmodel-head">
+                  <div>
+                    <div class="qmodel-title">
+                      <strong>${escapeHtml(m.name)}</strong>
+                      <span class="badge neutral">${escapeHtml(m.quantization || gguf?.fileType || 'GGUF')}</span>
+                      ${gguf?.paramsHuman ? `<span class="badge neutral">${escapeHtml(gguf.paramsHuman)}</span>` : ''}
+                      <span class="badge neutral mono">${escapeHtml(m.sizeHuman)}</span>
+                      ${lineage?.compressionRatio ? `<span class="badge pass">${lineage.compressionRatio}× vs BF16</span>` : ''}
+                      ${
+                        bench?.evaluation?.verdict === 'pass'
+                          ? '<span class="badge pass">Exit Gate PASS</span>'
+                          : bench?.evaluation?.verdict === 'fail'
+                            ? '<span class="badge fail">Exit Gate FAIL</span>'
+                            : ''
+                      }
+                      ${manifest?.stale ? '<span class="badge warn">Manifest stale</span>' : ''}
+                    </div>
+                    <div class="qmodel-sub mono">
+                      ${escapeHtml(manifest?.displayName || gguf?.general?.name || m.path)}
+                      ${m.sha256 ? ` · sha256: ${escapeHtml(m.sha256.slice(0, 16))}…` : ''}
+                    </div>
+                  </div>
+                  <div class="row-actions">
+                    <button type="button" class="primary compact model-test-btn" data-path="${escapeHtml(m.path)}">Test in Sandbox</button>
+                    <button type="button" class="ghost compact model-hash-btn" data-id="${escapeHtml(m.id)}" data-path="${escapeHtml(m.path)}">SHA-256</button>
+                    <button type="button" class="ghost compact model-bench-btn" data-path="${escapeHtml(m.path)}">Bench</button>
+                    <button type="button" class="danger compact model-del-btn" data-path="${escapeHtml(m.path)}">Delete</button>
+                  </div>
+                </div>
+
+                <details class="qmodel-extra" data-model-id="${escapeHtml(m.id)}" ${isExpanded ? 'open' : ''}>
+                  <summary>
+                    <span>Architecture, lineage, quant breakdown &amp; manifest</span>
+                    ${summaryLine ? `<span class="hint mono" style="margin-left:auto;font-size:11px">${escapeHtml(summaryLine)}</span>` : ''}
+                  </summary>
+
+                  ${lineageHtml}
+
+                  <div class="qmodel-grid">
+                    <div class="qmodel-box">
+                      <h4>
+                        <span>Network Architecture</span>
+                        <span class="mono hint">${escapeHtml(gguf?.architecture?.name || '—')}</span>
+                      </h4>
+                      ${renderArchitectureSvg(gguf, lineage?.loraConfig)}
+                    </div>
+
+                    <div style="display:flex;flex-direction:column;gap:12px">
+                      <div class="qmodel-box">
+                        <h4>
+                          <span>Tensor Quantization &amp; Memory</span>
+                          <span class="mono hint">${escapeHtml(m.sizeHuman)} disk</span>
+                        </h4>
+                        ${quantBar}
+                        ${
+                          mem
+                            ? `
+                              <div class="hint mono" style="margin-top:8px;font-size:11px">
+                                KV cache: 4k=${escapeHtml(mem.kvCacheAt4kHuman)} · 8k=${escapeHtml(mem.kvCacheAt8kHuman)} · Est. RAM(4k)=<strong>${mem.runtimeRam4kGb} GB</strong>
+                                ${lineage?.fusedSizeHuman ? ` · Fused BF16=${escapeHtml(lineage.fusedSizeHuman)}` : ''}
+                              </div>`
+                            : ''
+                        }
+                        ${ramTiersHtml}
+                      </div>
+
+                      <div class="qmodel-box">
+                        <h4>
+                          <span>Eval Gate &amp; Benchmarks</span>
+                          <span class="hint mono">${bench ? escapeHtml(bench.device) : 'No runs yet'}</span>
+                        </h4>
+                        ${
+                          bench
+                            ? `
+                              <div class="metric-pills">${evalPills.join('')}</div>
+                              ${bench.notes ? `<div class="hint" style="margin-top:6px;font-size:11.5px">${escapeHtml(bench.notes)}</div>` : ''}
+                              ${
+                                baseBench
+                                  ? `<div class="hint mono" style="margin-top:5px;font-size:10.5px">Ref base (${escapeHtml(baseBench.modelName)}): ${baseBench.tokPerSec ?? '—'} tok/s · ${baseBench.peakRamGb ?? '—'} GB on ${escapeHtml(baseBench.device)}</div>`
+                                  : ''
+                              }`
+                            : '<div class="hint" style="font-size:11.5px">No benchmark recorded for this artifact yet. Click <strong>Bench</strong> above or log an eval in the Benchmarks tab.</div>'
+                        }
+                      </div>
+
+                      <div class="qmodel-box">
+                        <h4>
+                          <span>Shipping &amp; Manifest Readiness</span>
+                          <span class="mono hint">${manifest?.fileName ? escapeHtml(manifest.fileName) : '—'}</span>
+                        </h4>
+                        <ul class="check-list">
+                          <li>
+                            <span>Manifest file</span>
+                            <span class="badge ${manifest?.present ? (manifest.stale ? 'warn' : 'pass') : 'neutral'}">
+                              ${manifest?.present ? (manifest.stale ? 'stale (re-sign)' : 'synced') : 'missing'}
+                            </span>
+                          </li>
+                          <li>
+                            <span>SHA-256 verification</span>
+                            <span class="badge ${manifest?.shaMatch === true ? 'pass' : manifest?.shaMatch === false ? 'fail' : 'neutral'}">
+                              ${manifest?.shaMatch === true ? 'verified' : manifest?.shaMatch === false ? 'mismatch' : m.sha256 ? 'hashed (no manifest)' : 'click SHA-256'}
+                            </span>
+                          </li>
+                          <li>
+                            <span>Nostr BIP-340 signature</span>
+                            <span class="badge ${manifest?.signatureStatus === 'signed' ? 'pass' : manifest?.signatureStatus === 'dev-signed' ? 'warn' : 'neutral'}">
+                              ${escapeHtml(manifest?.signatureStatus || 'missing')}
+                            </span>
+                          </li>
+                          <li>
+                            <span>GBNF grammar pinned</span>
+                            <span class="mono hint">${manifest?.gbnfGrammar ? `v${escapeHtml(manifest.gbnfGrammar.version)} · ${escapeHtml(String(manifest.gbnfGrammar.sha256 || '').slice(0, 10))}…` : '—'}</span>
+                          </li>
+                          <li>
+                            <span>RAM budget (manifest)</span>
+                            <span class="mono hint">${manifest?.minRamGb != null ? `min ${manifest.minRamGb} GB / rec ${manifest.recommendedRamGb ?? '?'} GB` : '—'}</span>
+                          </li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+
+                  ${
+                    kvEntries.length > 0
+                      ? `
+                        <details class="qmodel-details">
+                          <summary>Inspect raw GGUF header metadata (${kvEntries.length} KV pairs)</summary>
+                          <div class="kv-grid">
+                            ${kvEntries
+                              .map(
+                                ([k, v]) =>
+                                  `<div class="kv-item" title="${escapeHtml(`${k} = ${typeof v === 'object' ? JSON.stringify(v) : v}`)}"><span>${escapeHtml(k)}:</span> ${escapeHtml(typeof v === 'object' ? JSON.stringify(v) : v)}</div>`
+                              )
+                              .join('')}
+                          </div>
+                        </details>`
+                      : ''
+                  }
+                </details>
+              </article>`
+          })
+          .join('')
+
+        return `${compareSection}<div class="qmodels-stack">${cards}</div>`
+      }
+
       function renderModels(d) {
         $('#models-root').textContent = `${d.workspace.root}/models`
         const filtered =
@@ -1762,6 +2513,8 @@
         if (filtered.length === 0) {
           $('#models-list').innerHTML =
             '<p class="hint" style="margin:0">No models found in this stage yet. Download a base model above or drop GGUF/safetensors files into the workspace.</p>'
+        } else if (state.modelStageFilter === 'quantized') {
+          $('#models-list').innerHTML = renderQuantizedCards(filtered)
         } else {
           $('#models-list').innerHTML = `
             <table>
@@ -1780,12 +2533,12 @@
                     (m) => `
                     <tr>
                       <td>
-                        <div><strong>${escapeHtml(m.name)}</strong></div>
+                        <div><strong>${escapeHtml(m.name)}</strong>${m.inspection?.lineage?.baseModel ? ` <span class="hint">← ${escapeHtml(m.inspection.lineage.baseModel)}</span>` : ''}</div>
                         <div class="mono hint" style="margin-top:2px">${escapeHtml(m.source)} · ${escapeHtml(m.path)}</div>
                         ${m.sha256 ? `<div class="mono" style="color:#8ce99a;margin-top:2px">sha256: ${escapeHtml(m.sha256)}</div>` : ''}
                       </td>
                       <td><span class="badge neutral">${escapeHtml(m.stage)}</span></td>
-                      <td class="mono">${escapeHtml(m.format)}${m.quantization ? ` · ${escapeHtml(m.quantization)}` : ''}</td>
+                      <td class="mono">${escapeHtml(m.format)}${m.quantization ? ` · ${escapeHtml(m.quantization)}` : ''}${m.inspection?.gguf?.paramsHuman ? ` · ${escapeHtml(m.inspection.gguf.paramsHuman)}` : ''}</td>
                       <td class="mono">${escapeHtml(m.sizeHuman)}</td>
                       <td>
                         <div class="row-actions">
@@ -2390,7 +3143,35 @@
           appendLog('error', error.message)
         }
       })
+      $('#models-list').addEventListener(
+        'toggle',
+        (e) => {
+          const details = e.target
+          if (!details.classList?.contains('qmodel-extra')) {
+            return
+          }
+          const id = details.dataset.modelId
+          if (!id) {
+            return
+          }
+          if (details.open) {
+            state.expandedQuantModels.add(id)
+          } else {
+            state.expandedQuantModels.delete(id)
+          }
+        },
+        true
+      )
       $('#models-list').addEventListener('click', async (e) => {
+        const testBtn = e.target.closest('.model-test-btn')
+        if (testBtn) {
+          const select = $('#test-model')
+          if (select) {
+            select.value = testBtn.dataset.path
+          }
+          setTab('test')
+          return
+        }
         const hashBtn = e.target.closest('.model-hash-btn')
         if (hashBtn) {
           try {
