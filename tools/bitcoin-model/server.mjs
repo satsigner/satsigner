@@ -786,6 +786,8 @@ async function handleApi(req, res, url) {
       String(maxTokens),
       '--temp',
       expectJson ? '0' : '0.2',
+      '--repeat-penalty',
+      '1.1',
       '--no-display-prompt',
       '-st',
       '--simple-io',
