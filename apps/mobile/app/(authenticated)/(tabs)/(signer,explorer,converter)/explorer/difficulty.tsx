@@ -30,10 +30,16 @@ import type {
   DifficultyAdjustment
 } from '@/types/models/Blockchain'
 import { parseDifficultyEpochFile } from '@/utils/difficultyEpochFile'
-import { formatExplorerBackendSource } from '@/utils/explorerCapabilities'
+import {
+  formatExplorerBackendSource,
+  getExplorerCapability
+} from '@/utils/explorerCapabilities'
 import { formatDate, formatDifficulty, formatTimeFromNow } from '@/utils/format'
 import { time } from '@/utils/time'
 import { weightToVsize } from '@/utils/transaction'
+
+const ADJUSTMENT_WHY_KEY = 'explorer.capability.difficultyAdjustment.why'
+const ADJUSTMENT_FIX_KEY = 'explorer.capability.difficultyAdjustment.fix'
 
 const DATA_LINK = 'https://pvxg.net/bitcoin_data/difficulty_epochs/'
 const MAX_EPOCH = 426
@@ -66,6 +72,10 @@ function ExplorerDifficulty() {
   const { server } = configs[selectedNetwork]
   const mempoolOracle = useMempoolOracle(selectedNetwork)
   const { data: chainData, isError: isChainError } = useChainData()
+  const adjustmentCapability = getExplorerCapability(
+    server.backend,
+    'difficultyAdjustment'
+  )
 
   const { width } = useWindowDimensions()
   const CANVAS_WIDTH = width
@@ -212,8 +222,8 @@ function ExplorerDifficulty() {
 
       {!loadAdjustment ? (
         <SSExplorerCapabilityBanner
-          why={t('explorer.capability.difficultyAdjustment.why')}
-          fix={t('explorer.capability.difficultyAdjustment.fix')}
+          why={t(adjustmentCapability.whyKey ?? ADJUSTMENT_WHY_KEY)}
+          fix={t(adjustmentCapability.fixKey ?? ADJUSTMENT_FIX_KEY)}
           onLoad={enableAdjustment}
           loading={isLoadingAdjustment}
         />
