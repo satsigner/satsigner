@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useShallow } from 'zustand/react/shallow'
 
 import SSAddressDisplay from '@/components/SSAddressDisplay'
@@ -182,6 +183,7 @@ function buildChartTransaction(tx: ExplorerTransaction): Transaction {
 
 export default function ExplorerTransactionDetail() {
   const { txid } = useLocalSearchParams<{ txid: string }>()
+  const insets = useSafeAreaInsets()
   const [showFlow, setShowFlow] = useState(false)
 
   const [selectedNetwork, configs] = useBlockchainStore(
@@ -270,7 +272,13 @@ export default function ExplorerTransactionDetail() {
           minerFeeSats={historyFee.minerFeeSats}
           walletSpendColors={false}
         />
-        <View style={styles.closeButtonContainer}>
+        <View
+          pointerEvents="box-none"
+          style={[
+            styles.closeButtonContainer,
+            { paddingBottom: 16 + insets.bottom }
+          ]}
+        >
           <SSButton
             label={t('common.back')}
             variant="outline"
@@ -623,7 +631,7 @@ export default function ExplorerTransactionDetail() {
 const styles = StyleSheet.create({
   amountRow: { alignItems: 'baseline', width: 'auto' },
   closeButtonContainer: {
-    bottom: 32,
+    bottom: 0,
     paddingHorizontal: 16,
     position: 'absolute',
     width: '100%'

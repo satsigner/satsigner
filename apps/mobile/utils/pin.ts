@@ -1,4 +1,7 @@
 import {
+  APP_PASSWORD_MAX_LENGTH,
+  APP_PASSWORD_MIN_LENGTH,
+  AUTH_MODE_KEY,
   DURESS_PIN_KEY,
   PIN_KEY,
   PIN_LENGTH_KEY,
@@ -13,7 +16,35 @@ import { getItem, setItem } from '@/storage/encrypted'
 import { generateSalt, pbkdf2Encrypt, randomKey } from '@/utils/crypto'
 import { getSessionPinDigest } from '@/utils/pinSession'
 
+type AuthMode = 'pin' | 'password'
 type PinType = typeof PIN_KEY | typeof DURESS_PIN_KEY
+
+function isAuthMode(value: unknown): value is AuthMode {
+  return value === 'pin' || value === 'password'
+}
+
+function isValidAppPassword(value: string): boolean {
+  return (
+    value.length >= APP_PASSWORD_MIN_LENGTH &&
+    value.length <= APP_PASSWORD_MAX_LENGTH
+  )
+}
+
+/**
+ * App passwords are normalized before checking or deriving, so the same
+ * characters typed on different keyboards make the same key.
+ */
+function normalizeAppPassword(password: string): string {
+  return password.normalize('NFKC')
+}
+
+async function getStoredAuthMode(): Promise<AuthMode | null> {
+  const stored = await getItem(AUTH_MODE_KEY)
+  if (!isAuthMode(stored)) {
+    return null
+  }
+  return stored
+}
 
 async function setPin(pin: string, pinType: PinType = PIN_KEY) {
   const salt = await generateSalt()
@@ -113,6 +144,7 @@ function deletePinDigit(pin: string[]): string[] {
 }
 
 export {
+  type AuthMode,
   clampPinLength,
   deletePinDigit,
   emptyPin,
@@ -120,7 +152,11 @@ export {
   fillPinDigit,
   getPin,
   getPinCursorIndex,
+  getStoredAuthMode,
   getStoredPinLength,
   hasDuressPin,
-  isPinFilled
+  isAuthMode,
+  isPinFilled,
+  isValidAppPassword,
+  normalizeAppPassword
 }

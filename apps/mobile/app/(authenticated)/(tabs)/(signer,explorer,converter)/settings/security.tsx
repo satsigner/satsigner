@@ -30,10 +30,13 @@ const tn = _tn('settings.security')
 export default function Security() {
   const router = useRouter()
   const [
+    authMode,
     pinMaxTries,
     setPinMaxTries,
     pinTriesPolicy,
     setPinTriesPolicy,
+    scramblePinKeyboard,
+    setScramblePinKeyboard,
     duressPinEnabled,
     setDuressPinEnabled,
     accountPasswordTriesPolicy,
@@ -42,10 +45,13 @@ export default function Security() {
     setAccountPasswordMaxTries
   ] = useAuthStore(
     useShallow((state) => [
+      state.authMode,
       state.pinMaxTries,
       state.setPinMaxTries,
       state.pinTriesPolicy,
       state.setPinTriesPolicy,
+      state.scramblePinKeyboard,
+      state.setScramblePinKeyboard,
       state.duressPinEnabled,
       state.setDuressPinEnabled,
       state.accountPasswordTriesPolicy,
@@ -76,6 +82,8 @@ export default function Security() {
 
   const [localPinMaxTries, setLocalPinMaxTries] = useState(pinMaxTries)
   const [localPinTriesPolicy, setLocalPinTriesPolicy] = useState(pinTriesPolicy)
+  const [localScramblePinKeyboard, setLocalScramblePinKeyboard] =
+    useState(scramblePinKeyboard)
   const [unlimitedPinModalVisible, setUnlimitedPinModalVisible] =
     useState(false)
   const [localPasswordPolicy, setLocalPasswordPolicy] = useState(
@@ -106,6 +114,7 @@ export default function Security() {
   function handleOnSave() {
     setPinMaxTries(localPinMaxTries)
     setPinTriesPolicy(localPinTriesPolicy)
+    setScramblePinKeyboard(localScramblePinKeyboard)
     if (localPasswordPolicy !== accountPasswordTriesPolicy) {
       setAccountPasswordTriesPolicy(localPasswordPolicy)
     }
@@ -200,8 +209,22 @@ export default function Security() {
                   {tn('pinTriesUnlimitedWarning')}
                 </SSText>
               )}
+              {authMode === 'pin' && (
+                <SSCheckbox
+                  label={tn('scramblePinKeyboard')}
+                  description={tn('scramblePinKeyboardDescription')}
+                  selected={localScramblePinKeyboard}
+                  onPress={() =>
+                    setLocalScramblePinKeyboard(!localScramblePinKeyboard)
+                  }
+                />
+              )}
               <SSButton
-                label={tn('changePin')}
+                label={
+                  authMode === 'password'
+                    ? tn('changePassword')
+                    : tn('changePin')
+                }
                 onPress={() => router.navigate('/settings/changePin')}
               />
             </SSVStack>
@@ -294,6 +317,7 @@ export default function Security() {
         onClose={() => setUnlimitedPinModalVisible(false)}
       >
         <SSPinAuth
+          passwordTitle={tn('pinTriesUnlimitedConfirmPassword')}
           title={tn('pinTriesUnlimitedConfirm')}
           onSuccess={confirmUnlimitedPinTries}
         />
@@ -330,6 +354,7 @@ export default function Security() {
         onClose={() => setUnlimitedPasswordModalVisible(false)}
       >
         <SSPinAuth
+          passwordTitle={tn('accountPasswordUnlimitedConfirmPassword')}
           title={tn('accountPasswordUnlimitedConfirm')}
           onSuccess={confirmUnlimitedAccountPasswords}
         />
