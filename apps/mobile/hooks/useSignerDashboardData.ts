@@ -20,7 +20,8 @@ import type {
   SignerLayerKey
 } from '@/types/ui/dashboard'
 import {
-  getAccountTotalBalance,
+  getAccountBalance,
+  getAccountSpendableUtxoCount,
   isImportedAddressAccount
 } from '@/utils/account'
 import { summarizeSigningAccountsExposure } from '@/utils/addressExposure'
@@ -149,14 +150,14 @@ export function useSignerDashboardData(): SignerDashboardData {
     (account) => !isImportedAddressAccount(account)
   )
   const btcBalanceSats = accessibleBtcAccounts.reduce(
-    (sum, account) => sum + getAccountTotalBalance(account.summary),
+    (sum, account) => sum + getAccountBalance(account),
     0
   )
   const btcWatchOnlyAccounts = accessibleBtcAccounts.filter(
     (account) => account.policyType === 'watchonly'
   )
   const watchOnlyBalanceSats = btcWatchOnlyAccounts.reduce(
-    (sum, account) => sum + getAccountTotalBalance(account.summary),
+    (sum, account) => sum + getAccountBalance(account),
     0
   )
   const btcMempoolPendingSats = accessibleBtcAccounts.reduce(
@@ -164,7 +165,7 @@ export function useSignerDashboardData(): SignerDashboardData {
     0
   )
   const btcUtxoCount = accessibleBtcAccounts.reduce(
-    (sum, account) => sum + account.summary.numberOfUtxos,
+    (sum, account) => sum + getAccountSpendableUtxoCount(account),
     0
   )
   const btcSyncingCount = accessibleBtcAccounts.filter(
@@ -174,8 +175,7 @@ export function useSignerDashboardData(): SignerDashboardData {
     taprootExposed: flagTaprootExposure
   })
   const [topBtcAccount] = accessibleBtcAccounts.toSorted(
-    (a, b) =>
-      getAccountTotalBalance(b.summary) - getAccountTotalBalance(a.summary)
+    (a, b) => getAccountBalance(b) - getAccountBalance(a)
   )
 
   const arkTotals = {

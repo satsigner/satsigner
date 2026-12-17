@@ -114,7 +114,7 @@ describe('getSentTransactionLabel', () => {
         { label: '' },
         { label: 'food' }
       ])
-    ).toBe('rent,food')
+    ).toBe('rent, food')
   })
 })
 
@@ -479,17 +479,17 @@ describe('sent transaction with a Branta payee', () => {
 
   it('adds the payee name to the labels when label sync is on', () => {
     expect(buildSentTransactionLabels(makeBrantaSent(true))).toStrictEqual([
-      { label: 'rent,Acme', ref: `${TXID}:0`, type: 'output' },
-      { label: 'rent,Acme', ref: PAYEE, type: 'addr' },
-      { label: 'rent,Acme', ref: TXID, type: 'tx' },
-      { label: '[change] rent,Acme', ref: `${TXID}:1`, type: 'output' },
-      { label: '[change] rent,Acme', ref: CHANGE, type: 'addr' }
+      { label: 'rent, Acme', ref: `${TXID}:0`, type: 'output' },
+      { label: 'rent, Acme', ref: PAYEE, type: 'addr' },
+      { label: 'rent, Acme', ref: TXID, type: 'tx' },
+      { label: '[change] rent, Acme', ref: `${TXID}:1`, type: 'output' },
+      { label: '[change] rent, Acme', ref: CHANGE, type: 'addr' }
     ])
   })
 
   it('keeps the payee name out of the labels when label sync is off', () => {
     const labels = buildSentTransactionLabels(makeBrantaSent(false))
-    expect(labels.map((label) => label.label)).not.toContain('rent,Acme')
+    expect(labels.map((label) => label.label)).not.toContain('rent, Acme')
   })
 
   it('puts the payee on the optimistic transaction', () => {

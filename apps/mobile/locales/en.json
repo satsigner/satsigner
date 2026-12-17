@@ -4820,6 +4820,7 @@
     "viewAddress": "View address",
     "viewTransaction": "View transaction",
     "vout": "Output index",
+    "exclude.badge": "Excluded",
     "exclude.count": "%{count} excluded",
     "exclude.empty": "No excluded outputs",
     "exclude.include": "Include again",

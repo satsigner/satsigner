@@ -12,7 +12,7 @@ import { addLabelTag } from '@/utils/parse'
 import { getPin } from '@/utils/pin'
 import { time } from '@/utils/time'
 import { isSelfSend } from '@/utils/transaction'
-import { getUtxoOutpoint } from '@/utils/utxo'
+import { getUtxoOutpoint, sumUtxoValues } from '@/utils/utxo'
 
 /**
  * Confirmed UTXOs plus unconfirmed (mempool) value.
@@ -20,6 +20,44 @@ import { getUtxoOutpoint } from '@/utils/utxo'
  */
 export function getAccountTotalBalance(summary: Account['summary']): number {
   return summary.balance + summary.satsInMempool
+}
+
+export type AccountExcludedUtxos = Partial<
+  Pick<Account, 'excludedUtxoOutpoints' | 'utxos'>
+>
+
+export type AccountBalanceSource = Pick<Account, 'summary'> &
+  AccountExcludedUtxos
+
+function getExcludedUtxos({
+  excludedUtxoOutpoints = [],
+  utxos = []
+}: AccountExcludedUtxos) {
+  const excluded = new Set(excludedUtxoOutpoints)
+  return utxos.filter((utxo) => excluded.has(getUtxoOutpoint(utxo)))
+}
+
+export function getExcludedUtxosValue(account: AccountExcludedUtxos): number {
+  return sumUtxoValues(getExcludedUtxos(account))
+}
+
+/**
+ * Total account balance (confirmed + mempool) minus excluded UTXOs.
+ */
+export function getAccountBalance(account: AccountBalanceSource): number {
+  return Math.max(
+    0,
+    getAccountTotalBalance(account.summary) - getExcludedUtxosValue(account)
+  )
+}
+
+export function getAccountSpendableUtxoCount(
+  account: AccountBalanceSource
+): number {
+  return Math.max(
+    0,
+    account.summary.numberOfUtxos - getExcludedUtxos(account).length
+  )
 }
 
 /**
@@ -95,16 +133,10 @@ export function updateAccountObjectLabels(account: Account) {
 
     // fall back to tx's address' label
     if (!label && tx.vout.length > 0) {
-      label = ''
-      for (const output of tx.vout) {
-        const outputAddress = output.address
-        const outputLabel = labels[outputAddress]?.label
-        if (!outputLabel) {
-          continue
-        }
-        label += `${outputLabel},`
-      }
-      label = label.replace(/,$/, '')
+      label = tx.vout
+        .map((output) => labels[output.address]?.label?.trim())
+        .filter(Boolean)
+        .join(', ')
     }
 
     if (isSelfSend(tx, ownAddresses)) {

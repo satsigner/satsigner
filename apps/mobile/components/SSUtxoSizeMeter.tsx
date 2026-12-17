@@ -28,7 +28,8 @@ function SSUtxoSizeMeter({
     [minDisplayPercentage, maxDisplayPercentage]
   ).clamp(true)
 
-  const percentage = scale(Math.round((expSize / largestExpSize) * 100))
+  const percentage =
+    size === 0 ? 0 : scale(Math.round((expSize / largestExpSize) * 100))
   const percentageText: DimensionValue = `${percentage}%`
 
   return (

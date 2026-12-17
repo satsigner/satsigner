@@ -28,7 +28,7 @@ import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { usePriceStore } from '@/store/price'
-import { Colors } from '@/styles'
+import { Colors, Typography } from '@/styles'
 import type { LNURLWithdrawDetails } from '@/types/models/Lightning'
 import type { DetectedContent } from '@/utils/contentDetector'
 import { fiatToSats, satsToFiat } from '@/utils/fiat'
@@ -798,6 +798,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#242424',
     borderRadius: 3,
     color: 'white',
+    fontFamily: Typography.geistRegular,
     fontSize: 16,
     padding: 12
   },

@@ -14,7 +14,7 @@ import Animated, {
 import type { SharedValue } from 'react-native-reanimated'
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg'
 
-import { Colors } from '@/styles'
+import { Colors, Typography } from '@/styles'
 
 const AnimatedPath = createAnimatedComponent(Path)
 const AnimatedCircle = createAnimatedComponent(Circle)
@@ -853,6 +853,7 @@ const styles = StyleSheet.create({
   coordinationPhoneLabel: {
     color: Colors.gray[400],
     elevation: 2,
+    fontFamily: Typography.geistRegular,
     fontSize: 9,
     letterSpacing: 0.6,
     lineHeight: PHONE_LABEL_LINE_HEIGHT,
@@ -864,6 +865,7 @@ const styles = StyleSheet.create({
   coordinationPhoneNpub: {
     color: Colors.gray[600],
     elevation: 2,
+    fontFamily: Typography.geistMonoRegular,
     fontSize: 7,
     letterSpacing: 0.3,
     lineHeight: PHONE_NPUB_LINE_HEIGHT,
