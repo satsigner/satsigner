@@ -1,10 +1,8 @@
 import { useRef, useState } from 'react'
 import { StyleSheet } from 'react-native'
-import { useShallow } from 'zustand/react/shallow'
 
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import { Sizes } from '@/styles'
 import { getLabelTextSize } from '@/utils/label'
 import { parseLabel, parseLabelTags } from '@/utils/parse'
@@ -19,6 +17,9 @@ const LABEL_INPUT_MIN_HEIGHT = Sizes.textInput.height.default * 3
 
 type SSLabelInputProps = {
   label: string
+  /** Saved tags, read once on mount. */
+  initialTags: string[]
+  onTagsChange: (tags: string[]) => void
   onUpdateLabel: (label: string) => void
   /** Called to dismiss the editor (cancel, or save with no change). */
   onCancel: () => void
@@ -35,18 +36,17 @@ function parseEditableLabel(rawLabel: string) {
 
 function SSLabelInput({
   label: originalLabel,
+  initialTags,
+  onTagsChange,
   onUpdateLabel,
   onCancel
 }: SSLabelInputProps) {
-  const [getTags, setTags] = useAccountsStore(
-    useShallow((state) => [state.getTags, state.setTags])
-  )
   const tagInputRef = useRef<SSTagInputHandle>(null)
 
   const [selectedTags, setSelectedTags] = useState<string[]>(
     () => parseEditableLabel(originalLabel).tags
   )
-  const [tags, setLocalTags] = useState(() => getTags())
+  const [tags, setLocalTags] = useState(initialTags)
   const [label, setLabel] = useState(
     () => parseEditableLabel(originalLabel).label
   )
@@ -71,7 +71,7 @@ function SSLabelInput({
   function onAddTag(tag: string) {
     if (!tags.includes(tag)) {
       const allTags = [...tags, tag]
-      setTags(allTags)
+      onTagsChange(allTags)
       setLocalTags(allTags)
     }
     const selected = [...selectedTags, tag]
@@ -104,7 +104,7 @@ function SSLabelInput({
 
     if (newTags.length > 0) {
       const allTags = [...tags, ...newTags]
-      setTags(allTags)
+      onTagsChange(allTags)
       setLocalTags(allTags)
     }
 

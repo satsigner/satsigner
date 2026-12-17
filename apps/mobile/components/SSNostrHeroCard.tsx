@@ -14,12 +14,12 @@ import { NOSTR_PRIVACY_MASK } from '@/constants/nostr'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
 import type {
   NostrIdentity,
   NostrRelayConnectionInfo
 } from '@/types/models/Nostr'
+import type { DisplayPreferences } from '@/types/ui/displayPreferences'
 import { formatNpub } from '@/utils/format'
 import { generateColorFromNpub } from '@/utils/nostr'
 import { nostrConnectedDetail } from '@/utils/nostrIdentity'
@@ -78,6 +78,7 @@ type SSNostrHeroCardProps = {
   configuredRelayCount?: number
   connectionInfo?: NostrRelayConnectionInfo
   nip05Valid?: boolean | null
+  privacyMode: DisplayPreferences['privacyMode']
   style?: StyleProp<ViewStyle>
 }
 
@@ -86,10 +87,10 @@ function SSNostrHeroCard({
   configuredRelayCount = 0,
   connectionInfo,
   nip05Valid,
+  privacyMode,
   style
 }: SSNostrHeroCardProps) {
   const { push } = useRouter()
-  const privacyMode = useSettingsStore((state) => state.privacyMode)
   const [profileImageExpanded, setProfileImageExpanded] = useState(false)
   const nip05Value = identity.nip05?.trim()
   const lud16Value = identity.lud16?.trim()

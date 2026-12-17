@@ -23,12 +23,10 @@ import SSNostrMessage from '@/components/SSNostrMessage'
 import SSPaymentMethodPicker from '@/components/SSPaymentMethodPicker'
 import SSText from '@/components/SSText'
 import { NOSTR_DM_MESSAGE_MAX_LENGTH } from '@/constants/nostr'
-import { useAccountKeyFingerprints } from '@/hooks/useAccountKeyFingerprints'
 import { useChatBitcoinRequestPay } from '@/hooks/useChatBitcoinRequestPay'
 import { useChatInvoicePay } from '@/hooks/useChatInvoicePay'
 import { useChatRequestGenerator } from '@/hooks/useChatRequestGenerator'
 import type { ChatRequestInput } from '@/hooks/useChatRequestGenerator'
-import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import { useLocalDayStart } from '@/hooks/useLocalDayStart'
 import {
   CHAT_VISIBLE_CONTENT_POSITION,
@@ -39,10 +37,10 @@ import type { AuthorDisplayInfo } from '@/hooks/useNostrMessage'
 import { useNostrSignFlow } from '@/hooks/useNostrSignFlow'
 import { useNow } from '@/hooks/useNow'
 import { t } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import { Colors } from '@/styles'
 import type { Account } from '@/types/models/Account'
 import type { NostrChatThreadItem, NostrDM } from '@/types/models/Nostr'
+import type { DisplayPreferences } from '@/types/ui/displayPreferences'
 import {
   findChatPaymentRequests,
   hasChatInvoice
@@ -224,6 +222,9 @@ function getChatRowType(row: ChatRow<NostrChatThreadItem>) {
 
 type SSChatThreadProps = {
   items: NostrChatThreadItem[]
+  accounts: Account[]
+  keyFingerprintsByAccount: KeyFingerprintsByAccount
+  displayPreferences: DisplayPreferences
   /** Author display info keyed by npub: us and the peer. */
   formattedNpubs: Map<string, AuthorDisplayInfo>
   onSend: (text: string) => void
@@ -262,6 +263,9 @@ export type { ChatSignActions }
 
 export default function SSChatThread({
   items,
+  accounts,
+  keyFingerprintsByAccount,
+  displayPreferences,
   formattedNpubs,
   onSend,
   sending = false,
@@ -286,9 +290,6 @@ export default function SSChatThread({
   )
   const [requestSheetVisible, setRequestSheetVisible] = useState(false)
   const headerHeight = useHeaderHeight()
-  const accounts = useAccountsStore((state) => state.accounts)
-  const { data: keyFingerprintsByAccount = {} } =
-    useAccountKeyFingerprints(accounts)
   const { openLinkedTransaction, openMessageSignFlow } = useNostrSignFlow()
   const {
     availableAccounts: requestAccounts,
@@ -304,7 +305,6 @@ export default function SSChatThread({
     showNewMessages
   } = useNostrChatScroll<ChatRow<NostrChatThreadItem>>(items.at(-1)?.dm.id)
   const todayStart = useLocalDayStart()
-  const displayPreferences = useDisplayPreferences()
   const nowMs = useNow()
   const {
     canPay: canPayInvoice,

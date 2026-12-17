@@ -5,7 +5,6 @@ import SSText from '@/components/SSText'
 import { SAFE_LIMIT_OF_INPUTS_OUTPUTS } from '@/constants/sankey'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import type { Account } from '@/types/models/Account'
 import type { Transaction } from '@/types/models/Transaction'
 import { setClipboard } from '@/utils/clipboard'
@@ -19,7 +18,7 @@ import SSPressable from './SSPressable'
 type SSTransactionVoutListProps = {
   txid?: Transaction['id']
   vout?: Transaction['vout']
-  accountId?: string
+  account?: Pick<Account, 'addresses' | 'labels' | 'utxos'>
   /** Called with the output index when a known UTXO output is pressed. */
   onOpenUtxo?: (index: number) => void
   /** Called with the address when a known account address is pressed. */
@@ -27,7 +26,7 @@ type SSTransactionVoutListProps = {
 }
 
 function getOutputLookups(
-  account: Account | undefined,
+  account: SSTransactionVoutListProps['account'],
   txid: SSTransactionVoutListProps['txid'],
   vout: SSTransactionVoutListProps['vout']
 ) {
@@ -65,14 +64,10 @@ function getOutputLookups(
 function SSTransactionVoutList({
   txid,
   vout,
-  accountId,
+  account,
   onOpenUtxo,
   onOpenAddress
 }: SSTransactionVoutListProps) {
-  const account = useAccountsStore((state) =>
-    state.accounts.find((account) => accountId && account.id === accountId)
-  )
-
   const addressDict: Record<string, boolean> = account
     ? Object.fromEntries(account.addresses.map((addr) => [addr.address, true]))
     : {}

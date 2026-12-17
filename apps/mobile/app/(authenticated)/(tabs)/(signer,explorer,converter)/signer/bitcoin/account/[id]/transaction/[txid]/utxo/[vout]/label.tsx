@@ -3,6 +3,7 @@ import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router'
 import SSLabelInput from '@/components/SSLabelInput'
 import SSText from '@/components/SSText'
 import useGetAccountTransactionOutput from '@/hooks/useGetAccountTransactionOutput'
+import { useLabelTags } from '@/hooks/useLabelTags'
 import useNostrSync from '@/hooks/useNostrSync'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
@@ -12,6 +13,7 @@ import type { Label } from '@/types/bips/329'
 import type { UtxoSearchParams } from '@/types/navigation/searchParams'
 
 function UtxoLabel() {
+  const labelTags = useLabelTags()
   const { id: accountId, txid, vout } = useLocalSearchParams<UtxoSearchParams>()
 
   const setUtxoLabel = useAccountsStore((state) => state.setUtxoLabel)
@@ -57,6 +59,7 @@ function UtxoLabel() {
           </SSVStack>
         </SSVStack>
         <SSLabelInput
+          {...labelTags}
           label={utxo.label || ''}
           onUpdateLabel={updateLabel}
           onCancel={() => router.back()}

@@ -20,6 +20,8 @@ import {
   NOSTR_PRIVACY_MASK
 } from '@/constants/nostr'
 import { MS_PER_SECOND } from '@/constants/time'
+import { useAccountKeyFingerprints } from '@/hooks/useAccountKeyFingerprints'
+import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import {
   useNostrChatProfiles,
   useNostrChatSubscription,
@@ -37,9 +39,9 @@ import { useNow } from '@/hooks/useNow'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
+import { useAccountsStore } from '@/store/accounts'
 import { useNostrStore } from '@/store/nostr'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
-import { useSettingsStore } from '@/store/settings'
 import type { NostrChatProtocol } from '@/types/models/Nostr'
 import { formatNpub } from '@/utils/format'
 import { getPubKeyHexFromNpub, safeNpubEncode } from '@/utils/nostr'
@@ -84,7 +86,11 @@ export default function NostrChatThread() {
   const identity = useNostrIdentityStore((state) =>
     state.identities.find((i) => i.npub === npub)
   )
-  const privacyMode = useSettingsStore((state) => state.privacyMode)
+  const accounts = useAccountsStore((state) => state.accounts)
+  const { data: keyFingerprintsByAccount = {} } =
+    useAccountKeyFingerprints(accounts)
+  const displayPreferences = useDisplayPreferences()
+  const { privacyMode } = displayPreferences
 
   const peerPubkey = isNonEmptyString(peer) ? getPubKeyHexFromNpub(peer) : null
   const peerNpub = peerPubkey !== null ? safeNpubEncode(peerPubkey) : ''
@@ -303,6 +309,9 @@ export default function NostrChatThread() {
           ) : undefined
         }
         items={items}
+        accounts={accounts}
+        keyFingerprintsByAccount={keyFingerprintsByAccount}
+        displayPreferences={displayPreferences}
         formattedNpubs={formattedNpubs}
         onSend={handleSend}
         sending={sending}
