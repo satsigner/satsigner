@@ -7,7 +7,6 @@ import { t } from '@/locales'
 import { Colors, Layout, Typography } from '@/styles'
 import type { Utxo } from '@/types/models/Utxo'
 import type { DisplayPreferences } from '@/types/ui/displayPreferences'
-import { isAutomaticTag } from '@/utils/automaticTags'
 import { satsToFiat } from '@/utils/fiat'
 import { formatAddress, formatNumber } from '@/utils/format'
 import { normalizeUtxoLabelForDisplay, parseLabel } from '@/utils/parse'
@@ -19,6 +18,7 @@ import SSIconButton from './SSIconButton'
 import SSPressable, { LIST_ITEM_PRESS_DELAY_MS } from './SSPressable'
 import SSText from './SSText'
 import SSTimeAgoText from './SSTimeAgoText'
+import SSUtxoBadges from './SSUtxoBadges'
 import SSUtxoBar from './SSUtxoBar'
 
 const EXCLUDE_ICON_SIZE = 15
@@ -173,32 +173,11 @@ function SSUtxoCard({
             >
               {displayLabel || t('utxo.noLabel').toUpperCase()}
             </SSText>
-            <SSHStack gap="xs" style={styles.badges}>
-              {excluded ? (
-                <SSText
-                  size="xs"
-                  uppercase
-                  numberOfLines={1}
-                  style={styles.excludedBadge}
-                >
-                  {t('utxo.exclude.badge')}
-                </SSText>
-              ) : null}
-              {tags.map((tag, index) => (
-                <SSText
-                  key={`${index}-${tag}`}
-                  size="xs"
-                  numberOfLines={1}
-                  style={[
-                    styles.tag,
-                    isAutomaticTag(tag) && styles.tagAutomatic,
-                    excluded && styles.contentExcluded
-                  ]}
-                >
-                  {tag}
-                </SSText>
-              ))}
-            </SSHStack>
+            <SSUtxoBadges
+              excluded={excluded}
+              tags={tags}
+              tagStyle={excluded ? styles.contentExcluded : undefined}
+            />
           </SSHStack>
         </SSVStack>
       </SSPressable>
@@ -215,9 +194,6 @@ const styles = StyleSheet.create({
   },
   amountRow: {
     alignItems: 'baseline'
-  },
-  badges: {
-    flexShrink: 0
   },
   barExcluded: {
     opacity: 0.35
@@ -242,14 +218,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingLeft: 4
   },
-  excludedBadge: {
-    borderColor: Colors.mainRed,
-    borderRadius: 4,
-    borderWidth: 1,
-    color: Colors.mainRed,
-    paddingHorizontal: 5,
-    paddingVertical: 1
-  },
   fiatCurrency: {
     color: Colors.gray[500]
   },
@@ -267,21 +235,6 @@ const styles = StyleSheet.create({
   },
   labelMuted: {
     color: Colors.gray[500]
-  },
-  tag: {
-    alignSelf: 'flex-start',
-    backgroundColor: Colors.gray[700],
-    borderRadius: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    textAlign: 'right'
-  },
-  tagAutomatic: {
-    backgroundColor: Colors.transparent,
-    borderColor: Colors.gray[600],
-    borderWidth: 1,
-    paddingHorizontal: 5,
-    paddingVertical: 1
   },
   topLeft: {
     flex: 1,
