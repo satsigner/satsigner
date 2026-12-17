@@ -582,6 +582,7 @@ export default function Developer() {
       >
         {sheet.kind === 'backupPin' && (
           <SSPinAuth
+            passwordTitle={t('account.enter.password')}
             title={t('account.enter.pin')}
             onSuccess={handleBackupPinSuccess}
             onTriesOver={() => setSheet(backupReturnTo)}

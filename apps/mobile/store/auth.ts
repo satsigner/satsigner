@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
 import {
+  AUTH_MODE_KEY,
   DEFAULT_ACCOUNT_PASSWORD_MAX_TRIES,
   DEFAULT_LOCK_DELTA_TIME_SECONDS,
   DEFAULT_PIN_MAX_TRIES,
@@ -27,6 +28,7 @@ import { randomKey } from '@/utils/crypto'
 import { formatPageUrl } from '@/utils/format'
 import { isRecord } from '@/utils/object'
 import { getPin } from '@/utils/pin'
+import type { AuthMode } from '@/utils/pin'
 import {
   clampPinTries,
   nextPinLockedUntil,
@@ -45,6 +47,7 @@ import {
 import { setSessionPinDigest } from '@/utils/pinSession'
 
 type AuthState = {
+  authMode: AuthMode
   firstTime: boolean
   requiresAuth: boolean
   lockTriggered: boolean
@@ -55,6 +58,7 @@ type AuthState = {
   pinTriesPolicy: PinTriesPolicy
   /** Epoch ms until which no PIN may be checked. */
   pinLockedUntil: number
+  scramblePinKeyboard: boolean
   /** Wrong account passwords never delete anything unless this is 'delete'. */
   accountPasswordTriesPolicy: AccountPasswordTriesPolicy
   accountPasswordMaxTries: number
@@ -90,15 +94,17 @@ function applyColdStartLock(state: {
 }
 
 type AuthAction = {
+  setAuthMode: (authMode: AuthMode) => void
   setFirstTime: (firstTime: boolean) => void
   setRequiresAuth: (requiresAuth: boolean) => void
   setLockTriggered: (lockTriggered: boolean) => void
-  setPin: (pin: string) => Promise<void>
+  setPin: (pin: string, authMode?: AuthMode) => Promise<void>
   setDuressPin: (pin: string) => Promise<void>
   clearPin: () => Promise<void>
   clearDuressPin: () => Promise<void>
   setSkipPin: (skipPin: boolean) => void
   setDuressPinEnabled: (duressPinEnabled: boolean) => void
+  setScramblePinKeyboard: (scramblePinKeyboard: boolean) => void
   /**
    * Dev-only: skip lock screen and ensure encryption key material exists.
    * Uses a random ephemeral passphrase (never a hardcoded PIN) when none is set.
@@ -149,6 +155,7 @@ const useAuthStore = create<AuthState & AuthAction>()(
       accountPasswordAttempts: {},
       accountPasswordMaxTries: DEFAULT_ACCOUNT_PASSWORD_MAX_TRIES,
       accountPasswordTriesPolicy: 'unlimited',
+      authMode: 'pin',
       clearDuressPin: async () => {
         const results = await Promise.allSettled([
           deleteItem(DURESS_PIN_KEY),
@@ -165,6 +172,7 @@ const useAuthStore = create<AuthState & AuthAction>()(
       },
       clearPin: async () => {
         const results = await Promise.allSettled([
+          deleteItem(AUTH_MODE_KEY),
           deleteItem(PIN_KDF_COMMIT_KEY),
           deleteItem(PIN_REKEY_JOURNAL_KEY),
           deleteItem(PIN_KEY),
@@ -176,6 +184,7 @@ const useAuthStore = create<AuthState & AuthAction>()(
           throw new Error('Failed to clear PIN')
         }
         setSessionPinDigest(null)
+        set({ authMode: 'pin' })
       },
       duressPinEnabled: false,
       enableDevSkipPin: async () => {
@@ -238,6 +247,7 @@ const useAuthStore = create<AuthState & AuthAction>()(
         set({ pinLockedUntil: 0, pinTries: 0 })
       },
       restoredPublicServerName: null,
+      scramblePinKeyboard: false,
       setAccountPasswordAttempt: (accountId, attempt) => {
         set((state) => {
           const { [accountId]: _, ...rest } = state.accountPasswordAttempts
@@ -255,6 +265,9 @@ const useAuthStore = create<AuthState & AuthAction>()(
         // Failures and lockouts carry over: a policy change must not hand out
         // fresh tries.
         set({ accountPasswordTriesPolicy })
+      },
+      setAuthMode: (authMode) => {
+        set({ authMode })
       },
       setDuressPin: async (pin) => {
         // Reuse the main PIN salt. setPin also reuses that salt so a later
@@ -294,9 +307,10 @@ const useAuthStore = create<AuthState & AuthAction>()(
       setPendingRecoverData(pendingRecoverData) {
         set({ pendingRecoverData })
       },
-      setPin: async (pin) => {
-        const material = await preparePinMaterial(pin)
+      setPin: async (pin, authMode = 'pin') => {
+        const material = await preparePinMaterial(pin, authMode)
         await commitPinMaterial(material)
+        set({ authMode })
       },
       setPinMaxTries: (maxTries) => {
         // Only the wipe policy has a limit; under unlimited the count drives
@@ -329,6 +343,9 @@ const useAuthStore = create<AuthState & AuthAction>()(
       },
       setRestoredPublicServerName(restoredPublicServerName) {
         set({ restoredPublicServerName })
+      },
+      setScramblePinKeyboard: (scramblePinKeyboard) => {
+        set({ scramblePinKeyboard })
       },
       setSkipPin(skipPin) {
         // Lock-screen bypass is development-only. Production builds ignore it.

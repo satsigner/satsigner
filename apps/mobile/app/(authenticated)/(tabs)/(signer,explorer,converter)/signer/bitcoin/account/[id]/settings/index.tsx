@@ -761,6 +761,7 @@ export default function AccountSettings() {
       <SSModal visible={sheet.kind === 'pin'} fullOpacity onClose={closeSheet}>
         {sheet.kind === 'pin' && (
           <SSPinAuth
+            passwordTitle={t('account.enter.password')}
             title={t('account.enter.pin')}
             onSuccess={handleSuccessPin}
             onTriesOver={closeSheet}
