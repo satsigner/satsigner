@@ -1,4 +1,14 @@
-import { Canvas, Circle, Group, Path, Rect } from '@shopify/react-native-skia'
+import {
+  Canvas,
+  Circle,
+  Group,
+  Paragraph,
+  Path,
+  Rect,
+  Skia,
+  TextAlign
+} from '@shopify/react-native-skia'
+import type { SkTypefaceFontProvider } from '@shopify/react-native-skia'
 import { StyleSheet, View } from 'react-native'
 import { GestureDetector } from 'react-native-gesture-handler'
 import Animated from 'react-native-reanimated'
@@ -8,25 +18,43 @@ import {
   UTXO_FLOW_COLORS,
   UTXO_FLOW_DIMMED_OPACITY,
   UTXO_FLOW_HIT_SLOP_PX,
+  UTXO_FLOW_LABEL_FONT_SIZE,
+  UTXO_FLOW_LABEL_FONT_WEIGHT,
+  UTXO_FLOW_LABEL_MAX_LINES,
+  UTXO_FLOW_LABEL_OFFSET_Y_PX,
+  UTXO_FLOW_LABEL_SMALL_FONT_SIZE,
+  UTXO_FLOW_LABEL_WIDTH_PX,
   UTXO_FLOW_MAX_SCALE,
   UTXO_FLOW_MIN_SCALE,
   UTXO_FLOW_SELECTED_STROKE_WIDTH_PX
 } from '@/constants/utxoFlow'
+import { useGeistFonts } from '@/hooks/useGeistFonts'
 import { useGestures } from '@/hooks/useGestures'
 import { useLayout } from '@/hooks/useLayout'
+import { Typography } from '@/styles'
 import type {
+  UtxoFlowAmountPreferences,
   UtxoFlowLayout,
   UtxoFlowLayoutNode,
   UtxoFlowNode
 } from '@/types/models/UtxoFlow'
+import { getUtxoFlowNodeLabelText } from '@/utils/utxoFlow'
 
 import SSPressable from './SSPressable'
 
-type SSUtxoFlowChartProps = {
+type SSUtxoFlowChartProps = UtxoFlowAmountPreferences & {
   layout: UtxoFlowLayout
   selectedId?: string
   highlightedIds?: ReadonlySet<string>
+  showLabels: boolean
   onSelectNode: (nodeId: string) => void
+}
+
+type SSUtxoFlowNodeLabelProps = {
+  item: UtxoFlowLayoutNode
+  fontManager: SkTypefaceFontProvider
+  amountPreferences: UtxoFlowAmountPreferences
+  opacity: number
 }
 
 type SSUtxoFlowNodeShapeProps = {
@@ -111,12 +139,81 @@ function SSUtxoFlowNodeShape({
   )
 }
 
+const LABEL_TEXT_STYLE = {
+  fontFamilies: [Typography.geistSkiaFamily],
+  fontStyle: { weight: UTXO_FLOW_LABEL_FONT_WEIGHT }
+}
+
+const NBSP = '\u00A0'
+
+function SSUtxoFlowNodeLabel({
+  item,
+  fontManager,
+  amountPreferences,
+  opacity
+}: SSUtxoFlowNodeLabelProps) {
+  const { node, radius, x, y } = item
+  const { amount, caption, unit } = getUtxoFlowNodeLabelText(
+    node,
+    amountPreferences
+  )
+  const builder = Skia.ParagraphBuilder.Make(
+    {
+      ellipsis: '…',
+      maxLines: UTXO_FLOW_LABEL_MAX_LINES,
+      textAlign: TextAlign.Center
+    },
+    fontManager
+  )
+  if (amount) {
+    builder
+      .pushStyle({
+        ...LABEL_TEXT_STYLE,
+        color: Skia.Color(UTXO_FLOW_COLORS.labelAmount),
+        fontSize: UTXO_FLOW_LABEL_FONT_SIZE
+      })
+      .addText(amount)
+      .pushStyle({
+        ...LABEL_TEXT_STYLE,
+        color: Skia.Color(UTXO_FLOW_COLORS.labelUnit),
+        fontSize: UTXO_FLOW_LABEL_SMALL_FONT_SIZE
+      })
+      .addText(`${NBSP}${unit}${caption ? '\n' : ''}`)
+  }
+  builder
+    .pushStyle({
+      ...LABEL_TEXT_STYLE,
+      color: Skia.Color(UTXO_FLOW_COLORS.labelCaption),
+      fontSize: UTXO_FLOW_LABEL_SMALL_FONT_SIZE
+    })
+    .addText(caption)
+    .pop()
+  const paragraph = builder.build()
+  paragraph.layout(UTXO_FLOW_LABEL_WIDTH_PX)
+  return (
+    <Group opacity={opacity}>
+      <Paragraph
+        paragraph={paragraph}
+        x={x - UTXO_FLOW_LABEL_WIDTH_PX / 2}
+        y={y + radius + UTXO_FLOW_LABEL_OFFSET_Y_PX}
+        width={UTXO_FLOW_LABEL_WIDTH_PX}
+      />
+    </Group>
+  )
+}
+
 function SSUtxoFlowChart({
   layout,
   selectedId,
   highlightedIds,
+  showLabels,
+  currencyUnit,
+  privacyMode,
+  useZeroPadding,
   onSelectNode
 }: SSUtxoFlowChartProps) {
+  const fontManager = useGeistFonts()
+  const amountPreferences = { currencyUnit, privacyMode, useZeroPadding }
   const { width, height, onCanvasLayout } = useLayout()
   const center = { x: width / 2, y: height / 2 }
   const { animatedStyle, gestures, transform } = useGestures({
@@ -167,6 +264,17 @@ function SSUtxoFlowChart({
               opacity={getOpacity(item.node.id, highlightedIds)}
             />
           ))}
+          {showLabels &&
+            fontManager &&
+            layout.nodes.map((item) => (
+              <SSUtxoFlowNodeLabel
+                key={item.node.id}
+                item={item}
+                fontManager={fontManager}
+                amountPreferences={amountPreferences}
+                opacity={getOpacity(item.node.id, highlightedIds)}
+              />
+            ))}
         </Group>
       </Canvas>
       <GestureDetector gesture={gestures}>

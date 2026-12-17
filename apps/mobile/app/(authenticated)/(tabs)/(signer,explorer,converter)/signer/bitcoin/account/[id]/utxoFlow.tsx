@@ -30,7 +30,8 @@ const FILTER_LABEL_PROPS: SSTextProps = { color: 'white', size: 'sm' }
 const FILTER_OPTIONS: { key: keyof UtxoFlowFilters; labelKey: string }[] = [
   { key: 'showSpent', labelKey: 'utxoFlow.filter.showSpent' },
   { key: 'showExternal', labelKey: 'utxoFlow.filter.showExternal' },
-  { key: 'onlyLineage', labelKey: 'utxoFlow.filter.onlyLineage' }
+  { key: 'onlyLineage', labelKey: 'utxoFlow.filter.onlyLineage' },
+  { key: 'showLabels', labelKey: 'utxoFlow.filter.showLabels' }
 ]
 
 export default function UtxoFlowPage() {
@@ -98,6 +99,10 @@ export default function UtxoFlowPage() {
           layout={layout}
           selectedId={selectedNode?.id}
           highlightedIds={lineageIds}
+          showLabels={filters.showLabels}
+          currencyUnit={currencyUnit}
+          privacyMode={privacyMode}
+          useZeroPadding={useZeroPadding}
           onSelectNode={setSelectedId}
         />
       )}

@@ -4863,6 +4863,7 @@
     "filter.showSpent": "Spent outputs",
     "filter.showExternal": "Payments",
     "filter.onlyLineage": "Only selected lineage",
+    "filter.showLabels": "Show labels",
     "legend.unspent": "Unspent",
     "legend.spent": "Spent",
     "legend.external": "Payment",
