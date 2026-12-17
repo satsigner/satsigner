@@ -12,28 +12,31 @@ import SSLoader from '@/components/SSLoader'
 import SSText from '@/components/SSText'
 import {
   BLOCK_WIDTH,
+  LINK_MAX_WIDTH,
   NODE_WIDTH,
-  SANKEY_DIAGRAM_NODE_PADDING_PX
+  SANKEY_DIAGRAM_NODE_PADDING_PX,
+  SANKEY_EQUAL_ROW_MIN_SLOT_PX
 } from '@/constants/sankey'
 import { useGestures } from '@/hooks/useGestures'
 import { useInputTransactions } from '@/hooks/useInputTransactions'
-import { useLayout } from '@/hooks/useLayout'
 import { useNodesAndLinks } from '@/hooks/useNodesAndLinks'
 import type { TxNode } from '@/hooks/useNodesAndLinks'
 import { t } from '@/locales'
 import { Layout } from '@/styles'
 import type { Output } from '@/types/models/Output'
 import type { Utxo } from '@/types/models/Utxo'
-import { getSankeyExtentTopPx } from '@/utils/sankeyExtent'
+import { equalizeSankeyColumnsByDepthH } from '@/utils/equalizeSankeyColumnLayout'
 import { buildSankeyRibbonPlan } from '@/utils/sankeyFlowWidths'
+import {
+  computeSankeyHistoryInitialXTranslation,
+  computeSankeyHistoryLayoutMetrics
+} from '@/utils/sankeyHistoryLayout'
 import { layoutSankeyGraph } from '@/utils/sankeyLayout'
 import { getSankeyLinkEndId } from '@/utils/sankeyLinkEnd'
 
 import SSPressable from './SSPressable'
 import SSSankeyLinks from './SSSankeyLinks'
 import SSSankeyNodes from './SSSankeyNodes'
-
-const LINK_MAX_WIDTH = 100
 
 type SSMultipleSankeyDiagramProps = {
   onPressInput?: (outpoint: string) => void
@@ -85,37 +88,37 @@ function SSMultipleSankeyDiagram({
     walletSpendColors
   })
 
-  const { width: w, height: h, center, onCanvasLayout } = useLayout()
-  const maxDepthH = useMemo(
-    () => Math.max(0, ...sankeyNodes.map((node) => node.depthH)),
-    [sankeyNodes]
+  const topHeaderHeight = useHeaderHeight()
+  const { width: winW, height: winH } = useWindowDimensions()
+  const graphWidth = Math.max(1, winW)
+  const graphHeight = Math.max(1, winH - topHeaderHeight)
+
+  const layoutMetrics = useMemo(
+    () =>
+      computeSankeyHistoryLayoutMetrics({
+        nodes: sankeyNodes,
+        overlayHeaderHeight,
+        viewportHeight: graphHeight,
+        viewportWidth: graphWidth
+      }),
+    [graphHeight, graphWidth, overlayHeaderHeight, sankeyNodes]
   )
 
-  const maxNodeCountInDepthH = useMemo(() => {
-    const depthCounts = new Map<number, number>()
-
-    for (const node of sankeyNodes) {
-      const count = depthCounts.get(node.depthH) || 0
-      depthCounts.set(node.depthH, count + 1)
-    }
-
-    return depthCounts.size > 0 ? Math.max(...depthCounts.values()) : 0
-  }, [sankeyNodes])
-
-  const sankeyExtentTopPx = getSankeyExtentTopPx(overlayHeaderHeight)
+  const { extentBottom, extentLeft, extentRight, extentTop, maxDepthH } =
+    layoutMetrics
 
   const sankeyGenerator = useMemo(() => {
     const gen = sankey<TxNode, object>()
       .nodeWidth(NODE_WIDTH)
       .nodePadding(SANKEY_DIAGRAM_NODE_PADDING_PX)
       .extent([
-        [0, sankeyExtentTopPx],
-        [2000 * (maxDepthH / 10), 1000 * (maxNodeCountInDepthH / 9)]
+        [extentLeft, extentTop],
+        [extentRight, extentBottom]
       ])
       .nodeId((node) => node.id)
     gen.nodeAlign((node) => node.depthH)
     return gen
-  }, [maxDepthH, maxNodeCountInDepthH, sankeyExtentTopPx])
+  }, [extentBottom, extentLeft, extentRight, extentTop])
 
   const { layoutFailed, links, nodes } = useMemo(() => {
     try {
@@ -123,6 +126,13 @@ function SSMultipleSankeyDiagram({
         links: sankeyLinks,
         nodes: sankeyNodes
       })
+      equalizeSankeyColumnsByDepthH(
+        layout.nodes,
+        extentTop,
+        extentBottom,
+        SANKEY_DIAGRAM_NODE_PADDING_PX,
+        SANKEY_EQUAL_ROW_MIN_SLOT_PX
+      )
       return {
         layoutFailed: false,
         links: layout.links,
@@ -131,7 +141,7 @@ function SSMultipleSankeyDiagram({
     } catch {
       return { layoutFailed: true, links: [], nodes: [] }
     }
-  }, [sankeyGenerator, sankeyNodes, sankeyLinks])
+  }, [extentBottom, extentTop, sankeyGenerator, sankeyNodes, sankeyLinks])
 
   const transformedLinks = useMemo(
     () =>
@@ -152,47 +162,24 @@ function SSMultipleSankeyDiagram({
     transformedLinks
   )
 
-  const initialXTranslation = useMemo(() => {
-    // If we have fewer than 3 depthH levels or no nodes, show from the beginning
-    if (maxDepthH < 2 || !nodes?.length) {
-      return 0
-    }
+  const initialXTranslation = useMemo(
+    () =>
+      computeSankeyHistoryInitialXTranslation({
+        maxDepthH,
+        nodes,
+        viewportWidth: graphWidth
+      }),
+    [graphWidth, maxDepthH, nodes]
+  )
 
-    const lastThreeLevels = new Set(
-      [maxDepthH, maxDepthH - 1, maxDepthH - 2].filter((level) => level >= 0)
-    )
-
-    let minX = Infinity
-    let maxX = -Infinity
-
-    for (const node of nodes) {
-      if (lastThreeLevels.has(node.depthH) && typeof node.x0 === 'number') {
-        minX = Math.min(minX, node.x0)
-        maxX = Math.max(maxX, node.x0)
-      }
-    }
-
-    const lastThreeLevelsWidth = maxX - minX + NODE_WIDTH
-
-    // If the width of the last three levels is less than the viewport width,
-    // center them in the viewport
-    if (lastThreeLevelsWidth < w) {
-      return -(minX - (w - lastThreeLevelsWidth) / 2)
-    }
-
-    const translation = -(minX - w / 10)
-
-    const diagramWidth = 2000 * (maxDepthH / 11)
-
-    // Ensure the translation doesn't move the diagram too far off-screen
-    // This prevents extreme translations that might make the diagram invisible
-
-    return Math.max(translation, -(diagramWidth - w / 2)) - 50
-  }, [maxDepthH, nodes, w])
+  const chartCenter = useMemo(
+    () => ({ x: graphWidth / 2, y: graphHeight / 2 }),
+    [graphHeight, graphWidth]
+  )
 
   const { animatedStyle, gestures, transform } = useGestures({
-    center,
-    height: h,
+    center: chartCenter,
+    height: graphHeight,
     initialTranslation: {
       x: initialXTranslation,
       y: 0
@@ -203,12 +190,8 @@ function SSMultipleSankeyDiagram({
     minPanPointers: 1,
     minScale: 0.2,
     shouldResetOnInteractionEnd: false,
-    width: w
+    width: graphWidth
   })
-  const topHeaderHeight = useHeaderHeight()
-  const { width, height } = useWindowDimensions()
-  const GRAPH_HEIGHT = height - topHeaderHeight
-  const GRAPH_WIDTH = width
 
   const nodeStyles = useMemo(
     () =>
@@ -216,15 +199,19 @@ function SSMultipleSankeyDiagram({
         const isBlock = node.type === 'block'
         const blockNodeHeight =
           isBlock && node.ioData?.txSize ? (node.ioData?.txSize ?? 0) * 0.1 : 0
+        const safeX0 = Number.isNaN(node.x0) ? 0 : (node.x0 ?? 0)
+        const safeY0 = Number.isNaN(node.y0) ? 0 : (node.y0 ?? 0)
+        const safeY1 = Number.isNaN(node.y1) ? 0 : (node.y1 ?? 0)
+        const slotHeight = Math.max(0, safeY1 - safeY0)
 
         return {
-          height: isBlock ? Math.max(blockNodeHeight, LINK_MAX_WIDTH) : 80,
+          height: isBlock
+            ? Math.max(blockNodeHeight, LINK_MAX_WIDTH)
+            : Math.max(slotHeight, 1),
           localId: node.localId,
           width: isBlock ? BLOCK_WIDTH : NODE_WIDTH,
-          x: isBlock
-            ? (node.x0 ?? 0) + (NODE_WIDTH - BLOCK_WIDTH) / 2
-            : (node.x0 ?? 0),
-          y: node.y0 ?? 0
+          x: isBlock ? safeX0 + (NODE_WIDTH - BLOCK_WIDTH) / 2 : safeX0,
+          y: safeY0
         }
       }),
     [nodes]
@@ -236,7 +223,7 @@ function SSMultipleSankeyDiagram({
         alignItems: 'center',
         flex: 1,
         justifyContent: 'center',
-        minHeight: GRAPH_HEIGHT,
+        minHeight: graphHeight,
         paddingHorizontal: Layout.mainContainer.paddingHorizontal
       }}
     >
@@ -339,12 +326,12 @@ function SSMultipleSankeyDiagram({
 
   return (
     <View style={{ flex: 1 }}>
-      <View onLayout={onCanvasLayout}>
+      <View>
         <Canvas
-          style={{ height: GRAPH_HEIGHT, width: GRAPH_WIDTH }}
+          style={{ height: graphHeight, width: graphWidth }}
           pointerEvents="box-none"
         >
-          <Group transform={transform} origin={{ x: w / 2, y: h / 2 }}>
+          <Group transform={transform} origin={chartCenter}>
             <SSSankeyLinks
               links={transformedLinks}
               nodes={nodes}
@@ -366,10 +353,9 @@ function SSMultipleSankeyDiagram({
           <Animated.View
             style={[
               styles.sankeyOverlay,
-              { height: GRAPH_HEIGHT, width: GRAPH_WIDTH },
+              { height: graphHeight, width: graphWidth },
               animatedStyle
             ]}
-            onLayout={onCanvasLayout}
           >
             {nodeStyles.map((style, index) => {
               const node = nodes[index]

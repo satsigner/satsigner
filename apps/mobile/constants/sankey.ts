@@ -63,3 +63,21 @@ export const NODE_TEXT_MIN_LAYOUT_WIDTH = 220
 
 /** Longer node labels are cut and end with an ellipsis. */
 export const NODE_LABEL_MAX_LENGTH = 14
+
+/** Extra headroom above history blocks so block height/time/txid metadata never clips. */
+export const SANKEY_HISTORY_BLOCK_HEADER_CLEARANCE_PX = 68
+
+/** Top inset for the standalone history diagram when no overlay header sits above it. */
+export const SANKEY_HISTORY_DEFAULT_TOP_PX = 24
+
+/** Horizontal step between adjacent depthH columns in the multi-tx history diagram. */
+export const SANKEY_HISTORY_COLUMN_STEP_PX = 180
+
+/** Vertical margin below the bottom-most row in the history diagram extent. */
+export const SANKEY_HISTORY_EXTENT_BOTTOM_MARGIN_PX = 24
+
+/** Horizontal inset when framing the history diagram viewport. */
+export const SANKEY_HISTORY_VIEWPORT_INSET_PX = 16
+
+/** Right-side overflow allowance for text painting past the last column's node band. */
+export const SANKEY_HISTORY_TRAILING_TEXT_PADDING_PX = 90
