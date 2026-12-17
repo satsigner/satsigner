@@ -179,6 +179,7 @@ export function useSignerDashboardData(): SignerDashboardData {
   )
 
   const arkTotals = {
+    boardingSats: 0,
     needsRefreshSats: 0,
     onchainSats: 0,
     pendingSats: 0,
@@ -198,7 +199,6 @@ export function useSignerDashboardData(): SignerDashboardData {
     const needsRefresh = balance?.needsRefreshSats ?? 0
     const pending =
       (onchainBalance?.pendingSats ?? 0) +
-      (balance?.pendingBoardSats ?? 0) +
       (balance?.pendingInRoundSats ?? 0) +
       (balance?.pendingArkoorSendSats ?? 0) +
       (balance?.pendingLightningSendSats ?? 0) +
@@ -207,6 +207,7 @@ export function useSignerDashboardData(): SignerDashboardData {
       (balance?.pendingExitSats ?? 0)
 
     arkTotals.totalSats += breakdown.totalSats
+    arkTotals.boardingSats += breakdown.boardingSats
     arkTotals.spendableSats += spendable
     arkTotals.onchainSats += onchainConfirmed
     arkTotals.needsRefreshSats += needsRefresh
@@ -371,6 +372,7 @@ export function useSignerDashboardData(): SignerDashboardData {
     ark: {
       accountCount: networkArkAccounts.length,
       active: activeLayerFlags.ark,
+      boardingSats: arkTotals.boardingSats,
       needsRefreshSats: arkTotals.needsRefreshSats,
       onchainSats: arkTotals.onchainSats,
       pendingSats: arkTotals.pendingSats,

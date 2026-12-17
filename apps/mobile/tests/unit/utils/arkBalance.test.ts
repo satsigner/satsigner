@@ -27,6 +27,7 @@ function buildOnchainBalance(
 describe('getArkBalanceBreakdown', () => {
   it('returns an empty breakdown without balances', () => {
     expect(getArkBalanceBreakdown(undefined, undefined)).toStrictEqual({
+      boardingSats: 0,
       rows: [],
       showBreakdown: false,
       totalSats: 0
@@ -39,6 +40,7 @@ describe('getArkBalanceBreakdown', () => {
       buildOnchainBalance(0, 0)
     )
     expect(breakdown.totalSats).toBe(5000)
+    expect(breakdown.boardingSats).toBe(0)
     expect(breakdown.showBreakdown).toBe(false)
     expect(breakdown.rows).toStrictEqual([
       { amountSats: 5000, key: 'offchain' }
@@ -67,7 +69,7 @@ describe('getArkBalanceBreakdown', () => {
     expect(breakdown.totalSats).toBe(1000)
   })
 
-  it('sums every pending bucket into the total', () => {
+  it('excludes pendingBoardSats from totalSats and reports it as boardingSats', () => {
     const breakdown = getArkBalanceBreakdown(
       buildBalance({
         claimableLightningReceiveSats: 1,
@@ -80,9 +82,33 @@ describe('getArkBalanceBreakdown', () => {
       }),
       undefined
     )
-    expect(breakdown.totalSats).toBe(127)
-    expect(breakdown.rows).toHaveLength(7)
+    expect(breakdown.totalSats).toBe(123)
+    expect(breakdown.boardingSats).toBe(4)
+    expect(breakdown.rows).toHaveLength(6)
     expect(breakdown.showBreakdown).toBe(true)
+  })
+
+  it('keeps boarding sats out of the total and the rows', () => {
+    const breakdown = getArkBalanceBreakdown(
+      buildBalance({ pendingBoardSats: 50_000 }),
+      undefined
+    )
+    expect(breakdown).toStrictEqual({
+      boardingSats: 50_000,
+      rows: [],
+      showBreakdown: false,
+      totalSats: 0
+    })
+  })
+
+  it('hides the breakdown when boarding sats sit next to off-chain sats only', () => {
+    const breakdown = getArkBalanceBreakdown(
+      buildBalance({ pendingBoardSats: 50_000, spendableSats: 5000 }),
+      undefined
+    )
+    expect(breakdown.totalSats).toBe(5000)
+    expect(breakdown.boardingSats).toBe(50_000)
+    expect(breakdown.showBreakdown).toBe(false)
   })
 
   it('shows a refresh round as pending when nothing is spendable yet', () => {

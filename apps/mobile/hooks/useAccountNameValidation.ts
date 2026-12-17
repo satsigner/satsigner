@@ -1,8 +1,10 @@
 import { useState } from 'react'
 
 import type { SSTextInputProps } from '@/components/SSTextInput'
+import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import type { Account } from '@/types/models/Account'
+import { InvalidInputError } from '@/utils/errors'
 
 type AccountNameValidationParams = {
   name?: Account['name']
@@ -44,12 +46,25 @@ function useAccountNameValidation({
     validateName(text)
   }
 
+  const accountName = localAccountName.trim()
+
+  function requireValidAccountName() {
+    if (!accountName) {
+      throw new InvalidInputError(t('error.require.name'))
+    }
+    if (isValidName !== 'valid') {
+      throw new InvalidInputError(t('account.error.nameDuplicated'))
+    }
+    return accountName
+  }
+
   return {
-    accountName: localAccountName.trim(),
+    accountName,
     handleSetAccountName,
     isPseudoDuplicatedName,
     isValidName,
-    localAccountName
+    localAccountName,
+    requireValidAccountName
   }
 }
 

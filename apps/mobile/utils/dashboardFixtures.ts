@@ -36,6 +36,7 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
         ark: {
           accountCount: 0,
           active: false,
+          boardingSats: 0,
           needsRefreshSats: 0,
           onchainSats: 0,
           pendingSats: 0,
@@ -110,6 +111,7 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
         ark: {
           accountCount: 0,
           active: false,
+          boardingSats: 0,
           needsRefreshSats: 0,
           onchainSats: 0,
           pendingSats: 0,
@@ -185,6 +187,7 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
         ark: {
           accountCount: 1,
           active: true,
+          boardingSats: 0,
           needsRefreshSats: 0,
           onchainSats: 0,
           pendingSats: 25_000,
@@ -263,6 +266,7 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
         ark: {
           accountCount: 1,
           active: true,
+          boardingSats: 0,
           needsRefreshSats: 140_000,
           onchainSats: 0,
           pendingSats: 15_000,
@@ -357,6 +361,7 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
         ark: {
           accountCount: 2,
           active: true,
+          boardingSats: 0,
           needsRefreshSats: 95_000,
           onchainSats: 0,
           pendingSats: 40_000,
