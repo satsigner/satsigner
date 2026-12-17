@@ -247,6 +247,11 @@ function buildUtxoFlowGraph(account: UtxoFlowAccount): UtxoFlowGraph {
     const hasOwnedOutput = transaction.vout.some((_, vout) =>
       ownedOutpoints.has(getOutpointKey(txid, vout))
     )
+    const isReceive = !transaction.vin.some((input) =>
+      ownedOutpoints.has(
+        getOutpointKey(input.previousOutput.txid, input.previousOutput.vout)
+      )
+    )
     if (isSource && !hasOwnedOutput) {
       continue
     }
@@ -280,9 +285,6 @@ function buildUtxoFlowGraph(account: UtxoFlowAccount): UtxoFlowGraph {
     for (const [vout, output] of transaction.vout.entries()) {
       const outpoint = getOutpointKey(txid, vout)
       const isOwned = ownedOutpoints.has(outpoint)
-      if (!isOwned && isSource) {
-        continue
-      }
       const state = getOutputState(
         isOwned,
         outpoint,
@@ -293,8 +295,9 @@ function buildUtxoFlowGraph(account: UtxoFlowAccount): UtxoFlowGraph {
         address: output.address,
         depth: depth + 1,
         id: outpoint,
-        isChange:
-          output.kind === 'change' || internalAddresses.has(output.address),
+        isChange: isOwned
+          ? output.kind === 'change' || internalAddresses.has(output.address)
+          : isReceive,
         kind: 'output',
         label:
           utxoByOutpoint.get(outpoint)?.label ||
@@ -371,7 +374,10 @@ function isNodeShown(
   if (node.state === 'spent') {
     return filters.showSpent
   }
-  return node.state !== 'external' || filters.showExternal
+  if (node.state === 'external' && !node.isChange) {
+    return filters.showExternal
+  }
+  return true
 }
 
 /**

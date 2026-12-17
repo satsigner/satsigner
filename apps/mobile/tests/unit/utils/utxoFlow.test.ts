@@ -139,7 +139,15 @@ describe('buildUtxoFlowGraph', () => {
     expect(output.state).toBe('unspent')
     expect(output.depth).toBe(1)
     expect(output.sourceTxids.size).toBe(1)
-    expect(graph.nodeById.has('a:1')).toBe(false)
+    expect(output.isChange).toBe(false)
+  })
+
+  it('shows sender change of receive', () => {
+    const graph = buildUtxoFlowGraph(makeAccount([receiveA], []))
+    const senderChange = getOutputNode(graph, 'a:1')
+    expect(senderChange.state).toBe('external')
+    expect(senderChange.isChange).toBe(true)
+    expect(graph.childIdsById.get('a')).toContain('a:1')
   })
 
   it('follows change chain to one source', () => {
@@ -160,6 +168,7 @@ describe('buildUtxoFlowGraph', () => {
     const graph = buildUtxoFlowGraph(makeAccount([receiveA, spendA], []))
     const payment = getOutputNode(graph, 'c:0')
     expect(payment.state).toBe('external')
+    expect(payment.isChange).toBe(false)
     expect(graph.childIdsById.get('c:0')).toBeUndefined()
   })
 
@@ -313,6 +322,14 @@ describe('buildUtxoFlowView', () => {
       showExternal: false
     })
     expect(view.nodes.some((node) => node.id === 'c:0')).toBe(false)
+  })
+
+  it('keeps sender change when payments hidden', () => {
+    const view = buildUtxoFlowView(graph, {
+      ...UTXO_FLOW_DEFAULT_FILTERS,
+      showExternal: false
+    })
+    expect(view.nodes.some((node) => node.id === 'a:1')).toBe(true)
   })
 
   it('keeps only lineage', () => {
