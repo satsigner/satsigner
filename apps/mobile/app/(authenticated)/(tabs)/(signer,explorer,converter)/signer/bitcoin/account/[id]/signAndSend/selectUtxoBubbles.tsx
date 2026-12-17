@@ -15,10 +15,10 @@ import SSPartialSpendReuseBanner from '@/components/SSPartialSpendReuseBanner'
 import SSText from '@/components/SSText'
 import SSUtxoListControlsModal from '@/components/SSUtxoListControlsModal'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
+import { useSignAndSendAccount } from '@/hooks/useSignAndSendAccount'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import { useUtxoListControlsStore } from '@/store/utxoListControls'
 import { Colors, Layout } from '@/styles'
@@ -49,13 +49,7 @@ function SelectUtxoBubbles() {
   const { id } = useLocalSearchParams<AccountSearchParams>()
   const insets = useSafeAreaInsets()
 
-  const storedAccount = useAccountsStore((state) =>
-    state.accounts.find((entry) => entry.id === id)
-  )
-  if (!storedAccount) {
-    throw new Error('Account not found')
-  }
-  const account = storedAccount
+  const account = useSignAndSendAccount(id)
   const {
     btcPrice,
     currencyUnit,

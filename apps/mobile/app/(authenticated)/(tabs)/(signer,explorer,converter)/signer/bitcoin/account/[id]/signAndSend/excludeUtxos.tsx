@@ -7,6 +7,7 @@ import SSSeparator from '@/components/SSSeparator'
 import SSStyledSatText from '@/components/SSStyledSatText'
 import SSText from '@/components/SSText'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
+import { useSignAndSendAccount } from '@/hooks/useSignAndSendAccount'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
@@ -101,13 +102,7 @@ function listSeparator() {
 export default function ExcludeUtxos() {
   const { id } = useLocalSearchParams<AccountSearchParams>()
   const display = useDisplayPreferences()
-  const storedAccount = useAccountsStore((state) =>
-    state.accounts.find((entry) => entry.id === id)
-  )
-  if (!storedAccount) {
-    throw new Error('Account not found')
-  }
-  const account = storedAccount
+  const account = useSignAndSendAccount(id)
 
   const excludedSet = account.excludedUtxoOutpoints
     ? new Set(account.excludedUtxoOutpoints)
