@@ -12,7 +12,6 @@ import SSLoader from '@/components/SSLoader'
 import SSText from '@/components/SSText'
 import {
   BLOCK_WIDTH,
-  LINK_MAX_WIDTH,
   NODE_WIDTH,
   SANKEY_DIAGRAM_NODE_PADDING_PX,
   SANKEY_EQUAL_ROW_MIN_SLOT_PX
@@ -33,6 +32,7 @@ import {
 } from '@/utils/sankeyHistoryLayout'
 import { layoutSankeyGraph } from '@/utils/sankeyLayout'
 import { getSankeyLinkEndId } from '@/utils/sankeyLinkEnd'
+import { getSankeyNodeHitBox } from '@/utils/sankeyNodeHitBox'
 
 import SSPressable from './SSPressable'
 import SSSankeyLinks from './SSSankeyLinks'
@@ -194,26 +194,7 @@ function SSMultipleSankeyDiagram({
   })
 
   const nodeStyles = useMemo(
-    () =>
-      nodes.map((node) => {
-        const isBlock = node.type === 'block'
-        const blockNodeHeight =
-          isBlock && node.ioData?.txSize ? (node.ioData?.txSize ?? 0) * 0.1 : 0
-        const safeX0 = Number.isNaN(node.x0) ? 0 : (node.x0 ?? 0)
-        const safeY0 = Number.isNaN(node.y0) ? 0 : (node.y0 ?? 0)
-        const safeY1 = Number.isNaN(node.y1) ? 0 : (node.y1 ?? 0)
-        const slotHeight = Math.max(0, safeY1 - safeY0)
-
-        return {
-          height: isBlock
-            ? Math.max(blockNodeHeight, LINK_MAX_WIDTH)
-            : Math.max(slotHeight, 1),
-          localId: node.localId,
-          width: isBlock ? BLOCK_WIDTH : NODE_WIDTH,
-          x: isBlock ? safeX0 + (NODE_WIDTH - BLOCK_WIDTH) / 2 : safeX0,
-          y: safeY0
-        }
-      }),
+    () => nodes.map((node) => getSankeyNodeHitBox(node)),
     [nodes]
   )
 

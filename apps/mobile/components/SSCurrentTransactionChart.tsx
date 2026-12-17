@@ -8,7 +8,6 @@ import { useShallow } from 'zustand/react/shallow'
 
 import {
   BLOCK_WIDTH,
-  LINK_MAX_WIDTH,
   NODE_WIDTH,
   SANKEY_CURRENT_TX_EXTENT_MIN_INNER_HEIGHT_PX,
   SANKEY_CURRENT_TX_EXTENT_ROW_SCALE,
@@ -34,6 +33,7 @@ import { buildSankeyRibbonPlan } from '@/utils/sankeyFlowWidths'
 import { resolveSankeyInputLabel } from '@/utils/sankeyInputLabel'
 import { layoutSankeyGraph } from '@/utils/sankeyLayout'
 import { getSankeyLinkEndId } from '@/utils/sankeyLinkEnd'
+import { getSankeyNodeHitBox } from '@/utils/sankeyNodeHitBox'
 import {
   CHART_REMAINING_BALANCE_LOCAL_ID,
   classifyChartOutputs
@@ -433,26 +433,7 @@ function SSCurrentTransactionChart({
 
   const { links, nodes } = layoutResult
 
-  const nodeStyles = nodes.map((node) => {
-    const isBlock = node.type === 'block'
-    const blockNodeHeight =
-      isBlock && node.ioData?.txSize ? (node.ioData?.txSize ?? 0) * 0.1 : 0
-
-    const safeX0 = Number.isNaN(node.x0) ? 0 : (node.x0 ?? 0)
-    const safeY0 = Number.isNaN(node.y0) ? 0 : (node.y0 ?? 0)
-    const safeY1 = Number.isNaN(node.y1) ? 0 : (node.y1 ?? 0)
-    const slotHeight = Math.max(0, safeY1 - safeY0)
-
-    return {
-      height: isBlock
-        ? Math.max(blockNodeHeight, LINK_MAX_WIDTH)
-        : Math.max(slotHeight, 1),
-      localId: node.localId,
-      width: isBlock ? BLOCK_WIDTH : NODE_WIDTH,
-      x: isBlock ? safeX0 + (NODE_WIDTH - BLOCK_WIDTH) / 2 : safeX0,
-      y: safeY0
-    }
-  })
+  const nodeStyles = nodes.map((node) => getSankeyNodeHitBox(node))
 
   const transformedLinks = links.map((link) => ({
     source: getSankeyLinkEndId(link.source),
