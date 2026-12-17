@@ -170,8 +170,9 @@ import {
   lastSyncedLabel,
   syncTickerLabels
 } from '@/utils/syncLabels'
-import { getUtxoOutpoint } from '@/utils/utxo'
+import { getUtxoOutpoint, sumUtxoValues } from '@/utils/utxo'
 import {
+  applyUtxoDenylist,
   DEFAULT_UTXO_LIST_FILTER,
   isUtxoExcluded,
   prepareUtxoList
@@ -1705,12 +1706,9 @@ function SpendableOutputs({
 
   const excludedOutpoints = account.excludedUtxoOutpoints ?? []
   const excludedCount = excludedOutpoints.length
-  let totalBalance = 0
-  for (const utxo of account.utxos) {
-    if (!isUtxoExcluded(utxo, excludedOutpoints)) {
-      totalBalance += utxo.value
-    }
-  }
+  const totalBalance = sumUtxoValues(
+    applyUtxoDenylist(account.utxos, excludedOutpoints)
+  )
   const isSyncing = syncStatus === 'syncing'
   const activityLabels = activityToolbarLabels({
     lastSyncedAt: account.lastSyncedAt,
