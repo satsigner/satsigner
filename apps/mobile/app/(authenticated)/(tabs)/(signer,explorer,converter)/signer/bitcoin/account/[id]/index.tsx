@@ -957,7 +957,12 @@ function TotalTransactions({
           }}
         >
           <SSHistoryChart
-            {...display}
+            btcPrice={display.btcPrice}
+            currencyUnit={display.currencyUnit}
+            fiatCurrency={display.fiatCurrency}
+            fiatEnabled={display.fiatEnabled}
+            historicalFiatEnabled={display.historicalFiatEnabled}
+            useZeroPadding={display.useZeroPadding}
             {...historyChartSettings}
             priceCloses={getLocalPriceCloses(display.fiatCurrency)}
             transactions={chartTransactions}
