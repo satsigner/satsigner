@@ -184,6 +184,7 @@ const useAuthStore = create<AuthState & AuthAction>()(
           throw new Error('Failed to clear PIN')
         }
         setSessionPinDigest(null)
+        set({ authMode: 'pin' })
       },
       duressPinEnabled: false,
       enableDevSkipPin: async () => {

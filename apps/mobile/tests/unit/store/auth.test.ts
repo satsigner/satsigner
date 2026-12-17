@@ -66,6 +66,15 @@ describe('auth store PIN handling', () => {
     ).resolves.toBe(false)
   })
 
+  it('clearPin drops the password mode with the credential', async () => {
+    await useAuthStore.getState().setPin('correct-horse-battery', 'password')
+
+    await useAuthStore.getState().clearPin()
+
+    expect(secureStore[sk(AUTH_MODE_KEY)]).toBeUndefined()
+    expect(useAuthStore.getState().authMode).toBe('pin')
+  })
+
   it('toggles scramblePinKeyboard in store state', () => {
     expect(useAuthStore.getState().scramblePinKeyboard).toBe(false)
     useAuthStore.getState().setScramblePinKeyboard(true)
