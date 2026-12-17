@@ -19,7 +19,6 @@ type SSLabelInputProps = {
   label: string
   /** Saved tags, read once on mount. */
   initialTags: string[]
-  /** Called with all saved tags when the user adds a new one. */
   onTagsChange: (tags: string[]) => void
   onUpdateLabel: (label: string) => void
   /** Called to dismiss the editor (cancel, or save with no change). */

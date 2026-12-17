@@ -31,7 +31,6 @@ type OpenConversation = (peerNpub: string, sessionId: string) => void
 type SSNostrConversationListProps = {
   conversations: NostrChatConversationItem[]
   onOpenPeer: OpenConversation
-  /** Peer profiles keyed by npub. */
   profiles: Record<string, NostrProfile>
   /** Masks session titles. */
   privacyMode?: boolean

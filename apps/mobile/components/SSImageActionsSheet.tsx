@@ -67,7 +67,6 @@ function formatGps(lat: number, lon: number): string {
 type MetaRowProps = { label: string; value: string }
 
 type SSImageActionsSheetProps = {
-  /** Image the sheet acts on; the sheet is hidden without one. */
   selectedImage: SelectedImageMeta | null
   onDismiss: () => void
 }

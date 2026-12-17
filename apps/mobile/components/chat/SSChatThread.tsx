@@ -222,7 +222,6 @@ function getChatRowType(row: ChatRow<NostrChatThreadItem>) {
 
 type SSChatThreadProps = {
   items: NostrChatThreadItem[]
-  /** Wallet accounts, to link signed transactions to their account. */
   accounts: Account[]
   keyFingerprintsByAccount: KeyFingerprintsByAccount
   displayPreferences: DisplayPreferences

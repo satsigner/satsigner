@@ -145,7 +145,6 @@ type ReceiveOverlayContentProps = Pick<
 }
 
 type SSArkReceiveOverlayProps = Omit<ReceiveOverlayContentProps, 'event'> & {
-  /** Oldest queued receive; nothing renders without one. */
   event?: ArkReceiveOverlayEvent
 }
 
