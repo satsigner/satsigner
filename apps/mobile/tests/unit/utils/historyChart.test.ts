@@ -1,5 +1,6 @@
 import { scaleLinear, scaleTime } from 'd3-scale'
 
+import { getLocalPriceCloses } from '@/api/localPrices'
 import { Colors } from '@/styles'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
@@ -20,9 +21,15 @@ import {
   formatTimeAxisTick,
   hexToRgba,
   historyChartMargin,
+  historyChartPriceCloses,
   maxFiatValue,
   satsYDomain
 } from '@/utils/historyChart'
+
+jest.mock<Partial<typeof import('@/api/localPrices')>>(
+  '@/api/localPrices',
+  () => ({ getLocalPriceCloses: jest.fn(() => [{ price: 1, time: 0 }]) })
+)
 
 function makeTx(
   overrides: Partial<Transaction> & Pick<Transaction, 'id'>
@@ -543,5 +550,38 @@ describe('buildTxInfoLabels', () => {
   it('omits fiat without price', () => {
     const [label] = buildTxInfoLabels({ ...baseParams, effectiveBtcPrice: 0 })
     expect(label.fiatValue).toBeUndefined()
+  })
+})
+
+describe('historyChartPriceCloses', () => {
+  const fiatLineOn = {
+    fiatCurrency: 'USD' as const,
+    fiatEnabled: true,
+    historicalFiatEnabled: true,
+    showHistoricalFiatLine: true
+  }
+
+  beforeEach(() => {
+    jest.mocked(getLocalPriceCloses).mockClear()
+  })
+
+  it('loads closes when fiat line on', () => {
+    expect(historyChartPriceCloses(fiatLineOn)).toHaveLength(1)
+    expect(getLocalPriceCloses).toHaveBeenCalledWith('USD')
+  })
+
+  it.each([
+    'fiatEnabled',
+    'historicalFiatEnabled',
+    'showHistoricalFiatLine'
+  ] as const)('skips load when %s off', (setting) => {
+    const closes = historyChartPriceCloses({ ...fiatLineOn, [setting]: false })
+    expect(closes).toHaveLength(0)
+    expect(getLocalPriceCloses).not.toHaveBeenCalled()
+  })
+
+  it('returns same empty array when off', () => {
+    const off = { ...fiatLineOn, showHistoricalFiatLine: false }
+    expect(historyChartPriceCloses(off)).toBe(historyChartPriceCloses(off))
   })
 })
