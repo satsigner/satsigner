@@ -17,10 +17,10 @@ import {
   ARK_CONFIRM_COUNTERPARTY_TRUNCATE_CHARS,
   ARK_KIND_LABEL_KEYS
 } from '@/constants/ark'
-import { useArkBalance } from '@/hooks/useArkBalance'
 import { useArkFeeEstimate } from '@/hooks/useArkFeeEstimate'
 import { useArkLnurlPayDetails } from '@/hooks/useArkLnurlPay'
 import { useArkSend } from '@/hooks/useArkSend'
+import { useArkSpendableBalance } from '@/hooks/useArkSpendableBalance'
 import { useBrantaPayeeLookup } from '@/hooks/useBrantaPayeeLookup'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
@@ -91,7 +91,11 @@ export default function ArkSendConfirmPage() {
   const [amountInput, setAmountInput] = useState<string | null>(null)
   const [comment, setComment] = useState('')
   const sendMutation = useArkSend(id)
-  const balanceQuery = useArkBalance(id)
+  const {
+    isError: isBalanceError,
+    retry: retryBalance,
+    spendableSats
+  } = useArkSpendableBalance(id)
   const account = useArkStore((state) =>
     state.accounts.find((a) => a.id === id)
   )
@@ -100,7 +104,6 @@ export default function ArkSendConfirmPage() {
     useDisplayPreferences()
 
   const draft = parsedQuery.data
-  const spendableSats = balanceQuery.data?.spendableSats
   const lnurlPayDetailsQuery = useArkLnurlPayDetails(
     draft?.kind === 'lnurl' ? draft.lnurl : undefined
   )
@@ -143,7 +146,7 @@ export default function ArkSendConfirmPage() {
     amountSats,
     debouncedAmountSats,
     feeSats: feeEstimateQuery.data?.feeSats,
-    isBalanceError: balanceQuery.isError,
+    isBalanceError,
     isFeeError: feeEstimateQuery.isError,
     isFeeFetching: feeEstimateQuery.isFetching,
     isFeePlaceholder: feeEstimateQuery.isPlaceholderData,
@@ -166,10 +169,6 @@ export default function ArkSendConfirmPage() {
     draft?.kind === 'lnurl' && lnurlPayDetailsQuery.isLoading
   const lnurlDetailsError =
     draft?.kind === 'lnurl' && !!lnurlPayDetailsQuery.error
-
-  function handleRetryBalance() {
-    void balanceQuery.refetch()
-  }
 
   function handleRetryFeeEstimate() {
     void feeEstimateQuery.refetch()
@@ -320,8 +319,8 @@ export default function ArkSendConfirmPage() {
                   </SSText>
                 )}
                 <SSArkSpendableBalance
-                  isError={balanceQuery.isError}
-                  onRetry={handleRetryBalance}
+                  isError={isBalanceError}
+                  onRetry={retryBalance}
                   privacyMode={privacyMode}
                   spendableSats={spendableSats}
                 />

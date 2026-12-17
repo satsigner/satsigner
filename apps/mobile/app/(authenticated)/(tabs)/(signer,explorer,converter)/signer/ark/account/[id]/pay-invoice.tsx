@@ -8,8 +8,8 @@ import SSButton from '@/components/SSButton'
 import SSClipboardCopy from '@/components/SSClipboardCopy'
 import SSText from '@/components/SSText'
 import { PRIVACY_MASK } from '@/constants/privacy'
-import { useArkBalance } from '@/hooks/useArkBalance'
 import { useArkFeeEstimate } from '@/hooks/useArkFeeEstimate'
+import { useArkSpendableBalance } from '@/hooks/useArkSpendableBalance'
 import { useArkWallet } from '@/hooks/useArkWallet'
 import { useArkZapPay } from '@/hooks/useArkZapPay'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
@@ -49,7 +49,11 @@ export default function ArkPayInvoicePage() {
     state.accounts.find((a) => a.id === id)
   )
   const walletQuery = useArkWallet(id)
-  const balanceQuery = useArkBalance(id)
+  const {
+    isError: isBalanceError,
+    retry: retryBalance,
+    spendableSats
+  } = useArkSpendableBalance(id)
   const payMutation = useArkZapPay(id)
 
   const { btcPrice, currencyUnit, fiatCurrency, privacyMode, useZeroPadding } =
@@ -62,12 +66,11 @@ export default function ArkPayInvoicePage() {
     request: { amountSats: debouncedAmountSats, kind: 'lightning' }
   })
 
-  const spendableSats = balanceQuery.data?.spendableSats
   const paymentCost = resolveArkPaymentCost({
     amountSats,
     debouncedAmountSats,
     feeSats: feeEstimateQuery.data?.feeSats,
-    isBalanceError: balanceQuery.isError,
+    isBalanceError,
     isFeeError: feeEstimateQuery.isError,
     isFeeFetching: feeEstimateQuery.isFetching,
     isFeePlaceholder: feeEstimateQuery.isPlaceholderData,
@@ -90,10 +93,6 @@ export default function ArkPayInvoicePage() {
       useZapFlowStore.getState().reportZapOutcome(invoice, 'cancelled')
     }
     router.back()
-  }
-
-  function handleRetryBalance() {
-    void balanceQuery.refetch()
   }
 
   function handleRetryFeeEstimate() {
@@ -154,8 +153,8 @@ export default function ArkPayInvoicePage() {
               </SSText>
             )}
             <SSArkSpendableBalance
-              isError={balanceQuery.isError}
-              onRetry={handleRetryBalance}
+              isError={isBalanceError}
+              onRetry={retryBalance}
               privacyMode={privacyMode}
               spendableSats={spendableSats}
             />
