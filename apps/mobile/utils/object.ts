@@ -14,3 +14,13 @@ export function omitKey<T>(
 ): Record<string, T> {
   return Object.fromEntries(Object.entries(record).filter(([k]) => k !== key))
 }
+
+/** Copy of the record with only the given keys that it holds. */
+export function pickKeys<T>(
+  record: Record<string, T>,
+  keys: readonly string[]
+): Record<string, T> {
+  return Object.fromEntries(
+    keys.filter((key) => key in record).map((key) => [key, record[key]])
+  )
+}
