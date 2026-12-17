@@ -55,6 +55,7 @@ type SSAccountCardProps = Pick<
   syncStatus?: Account['syncStatus']
   lastSyncedAt?: Account['lastSyncedAt']
   stats?: SSAccountCardStat[]
+  boardingSats?: number
 }
 
 function SSAccountCard({
@@ -73,6 +74,7 @@ function SSAccountCard({
   syncStatus,
   lastSyncedAt,
   stats,
+  boardingSats = 0,
   btcPrice,
   currencyUnit,
   fiatCurrency,
@@ -277,6 +279,15 @@ function SSAccountCard({
                     </SSText>
                     <SSText size="xs" style={{ color: Colors.gray[500] }}>
                       {fiatCurrency}
+                    </SSText>
+                  </SSHStack>
+                ) : null}
+                {boardingSats > 0 ? (
+                  <SSHStack gap="xxs" style={{ alignItems: 'baseline' }}>
+                    <SSText size="xs" style={{ color: Colors.warning }}>
+                      {t('ark.balance.breakdown.pendingBoard')}:{' '}
+                      {privacyMode ? '••••' : formatNumber(boardingSats)}{' '}
+                      {t('bitcoin.sats')}
                     </SSText>
                   </SSHStack>
                 ) : null}

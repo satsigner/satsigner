@@ -32,9 +32,13 @@ function SSArkBalanceBreakdown({
   rows,
   privacyMode
 }: SSArkBalanceBreakdownProps) {
+  const visibleRows = rows.filter((row) => row.key !== 'pendingBoard')
+  if (visibleRows.length === 0) {
+    return null
+  }
   return (
     <SSVStack gap="none" style={styles.container}>
-      {rows.map((row) => (
+      {visibleRows.map((row) => (
         <SSHStack key={row.key} justifyBetween style={styles.row}>
           <SSText color="muted" size="xs">
             {t(ROW_LABEL_KEYS[row.key])}

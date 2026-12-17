@@ -29,6 +29,7 @@ import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors, Sizes, Typography } from '@/styles'
+import { formatArkBoardConfirmationsTime } from '@/utils/arkBoard'
 import { formatNumber, formatTxId } from '@/utils/format'
 
 type ReceiveTab = 'ark' | 'lightning' | 'onchain'
@@ -67,6 +68,9 @@ export default function ArkReceivePage() {
 
   const pendingBoards = pendingBoardsQuery.data ?? []
   const requiredConfirmations = serverInfoQuery.data?.requiredBoardConfirmations
+  const confirmationsTimeLabel = formatArkBoardConfirmationsTime(
+    requiredConfirmations
+  )
 
   const invoice = invoiceMutation.data
   const amountSats = Number(amount || 0)
@@ -251,9 +255,18 @@ export default function ArkReceivePage() {
           )}
           {activeTab === 'onchain' && (
             <SSVStack gap="md">
-              <SSText color="muted" size="xs">
-                {t('ark.receive.onchain.description')}
-              </SSText>
+              <SSVStack gap="xs">
+                <SSText color="muted" size="xs">
+                  {t('ark.receive.onchain.description')}
+                </SSText>
+                {confirmationsTimeLabel && (
+                  <SSText size="xs" style={{ color: Colors.warning }}>
+                    {t('ark.board.timeNotice', {
+                      time: confirmationsTimeLabel
+                    })}
+                  </SSText>
+                )}
+              </SSVStack>
               {onchainAddressQuery.isLoading && (
                 <SSText color="muted" center>
                   {t('common.loading')}
@@ -338,13 +351,19 @@ export default function ArkReceivePage() {
                   <SSText color="muted" size="xs" uppercase>
                     {t('ark.board.pendingTitle')}
                   </SSText>
-                  {requiredConfirmations !== undefined && (
+                  {confirmationsTimeLabel ? (
+                    <SSText size="xs" style={{ color: Colors.warning }}>
+                      {t('ark.board.pendingConfirmationsWithTime', {
+                        time: confirmationsTimeLabel
+                      })}
+                    </SSText>
+                  ) : requiredConfirmations !== undefined ? (
                     <SSText color="muted" size="xs">
                       {t('ark.board.pendingConfirmations', {
                         count: requiredConfirmations
                       })}
                     </SSText>
-                  )}
+                  ) : null}
                   {pendingBoards.map((pendingBoard) => (
                     <SSHStack
                       key={pendingBoard.vtxoId}
