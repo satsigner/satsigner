@@ -57,7 +57,8 @@ export type PinMaterial = {
   authMode: AuthMode
   digest: string
   kdf: PinKdfConfig
-  length: number
+  /** Undefined for a password: its length would only help a guesser. */
+  length: number | undefined
   salt: string
 }
 
@@ -215,7 +216,8 @@ export async function preparePinMaterial(
   const existingSalt = await getItem(SALT_KEY)
   const salt = existingSalt ?? (await generateSalt())
   const { digest, kdf } = await deriveWithBestProductionKdf(pin, salt)
-  return { authMode, digest, kdf, length: pin.length, salt }
+  const length = authMode === 'pin' ? pin.length : undefined
+  return { authMode, digest, kdf, length, salt }
 }
 
 /**

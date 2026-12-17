@@ -56,6 +56,7 @@ describe('auth store PIN handling', () => {
     await useAuthStore.getState().setPin('correct-horse-battery', 'password')
 
     expect(secureStore[sk(AUTH_MODE_KEY)]).toBe('password')
+    expect(secureStore[sk(PIN_LENGTH_KEY)]).toBeUndefined()
     expect(useAuthStore.getState().authMode).toBe('password')
     await expect(
       useAuthStore.getState().validatePin('correct-horse-battery')
