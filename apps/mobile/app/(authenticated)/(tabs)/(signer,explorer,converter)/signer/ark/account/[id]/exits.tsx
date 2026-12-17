@@ -22,7 +22,7 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import { Colors, Sizes } from '@/styles'
-import { getAccountTotalBalance } from '@/utils/account'
+import { getAccountBalance } from '@/utils/account'
 import { getAccountKindLabelFromAccount } from '@/utils/accountKindLabel'
 import { sortArkExits } from '@/utils/arkExit'
 import type { ArkExitClaimBlocker, ArkExitClaimFeeSpeed } from '@/utils/arkExit'
@@ -231,7 +231,7 @@ export default function ArkExitsPage() {
                   id={source.id}
                   title={source.name}
                   subtitle={getAccountKindLabelFromAccount(source)}
-                  availableSats={getAccountTotalBalance(source.summary)}
+                  availableSats={getAccountBalance(source)}
                   privacyMode={privacyMode}
                   selected={source.id === funding.source?.id}
                   onSelect={funding.selectSource}
@@ -306,7 +306,7 @@ export default function ArkExitsPage() {
                   id={candidate.id}
                   title={candidate.name}
                   subtitle={getAccountKindLabelFromAccount(candidate)}
-                  availableSats={getAccountTotalBalance(candidate.summary)}
+                  availableSats={getAccountBalance(candidate)}
                   privacyMode={privacyMode}
                   selected={candidate.id === destination?.id}
                   onSelect={selectDestination}

@@ -13,4 +13,11 @@ describe('getSankeyExtentTopPx', () => {
     expect(getSankeyExtentTopPx()).toBe(SANKEY_CURRENT_TX_EXTENT_TOP_PX)
     expect(getSankeyExtentTopPx(0)).toBe(SANKEY_CURRENT_TX_EXTENT_TOP_PX)
   })
+
+  it('uses the given fallback top when the header is not measured', () => {
+    expect(getSankeyExtentTopPx(undefined, 24)).toBe(24)
+    expect(getSankeyExtentTopPx(100, 24)).toBe(
+      100 + SANKEY_OVERLAY_HEADER_GAP_PX
+    )
+  })
 })

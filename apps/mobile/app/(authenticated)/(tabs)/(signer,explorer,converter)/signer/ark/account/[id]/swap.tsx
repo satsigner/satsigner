@@ -38,6 +38,7 @@ import type {
   ArkSwapRoute,
   ArkSwapStartResult
 } from '@/types/models/ArkSwap'
+import { getAccountBalance } from '@/utils/account'
 import {
   getAccountKindLabel,
   getAccountKindLabelFromAccount
@@ -386,7 +387,7 @@ export default function ArkSwapPage() {
                   id={candidate.id}
                   title={candidate.name}
                   subtitle={getAccountKindLabelFromAccount(candidate)}
-                  availableSats={candidate.summary.balance}
+                  availableSats={getAccountBalance(candidate)}
                   privacyMode={privacyMode}
                   selected={candidate.id === destination?.id}
                   onSelect={setPickedDestinationId}

@@ -19,6 +19,7 @@ import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
 import { SSIconChevronLeft, SSIconChevronRight } from '@/components/icons'
+import SSAddressDisplay from '@/components/SSAddressDisplay'
 import SSAmountInput from '@/components/SSAmountInput'
 import SSBlockFeePriceRow from '@/components/SSBlockFeePriceRow'
 import SSBottomSheet from '@/components/SSBottomSheet'
@@ -1557,60 +1558,76 @@ export default function IOPreview() {
           }}
         >
           <SSVStack>
-            {(!loadHistory || !!payjoinInvoice) && (
-              <SSHStack
-                justifyBetween
-                style={{ marginBottom: Layout.vStack.gap.sm }}
+            <SSHStack
+              justifyBetween
+              style={{ marginBottom: Layout.vStack.gap.sm }}
+            >
+              <SSPressable
+                testID="io-preview-toggle-history"
+                onPress={handleLoadHistory}
               >
-                {!loadHistory ? (
-                  <SSPressable onPress={handleLoadHistory}>
-                    <SSHStack gap="xs">
-                      <SSHStack gap="xxs">
-                        <SSIconChevronLeft
-                          height={6}
-                          width={3}
-                          stroke={Colors.gray[300]}
-                        />
-                        <SSIconChevronLeft
-                          height={6}
-                          width={3}
-                          stroke={Colors.gray[300]}
-                        />
-                      </SSHStack>
-                      <SSText style={{ color: Colors.gray[300], fontSize: 12 }}>
-                        {t('transaction.loadHistory').toUpperCase()}
-                      </SSText>
+                <SSHStack gap="xs">
+                  {!loadHistory ? (
+                    <SSHStack gap="xxs">
+                      <SSIconChevronLeft
+                        height={6}
+                        width={3}
+                        stroke={Colors.gray[300]}
+                      />
+                      <SSIconChevronLeft
+                        height={6}
+                        width={3}
+                        stroke={Colors.gray[300]}
+                      />
                     </SSHStack>
-                  </SSPressable>
-                ) : (
-                  <View />
-                )}
-                {payjoinInvoice ? (
-                  <SSPressable
-                    testID="send-payjoin-data"
-                    onPress={handleOpenPayjoinData}
-                  >
-                    <SSHStack gap="xs">
-                      <SSText style={{ color: Colors.gray[300], fontSize: 12 }}>
-                        {t('transaction.build.payjoin.data.open').toUpperCase()}
-                      </SSText>
-                      <SSHStack gap="xxs">
-                        <SSIconChevronRight
-                          height={6}
-                          width={3}
-                          stroke={Colors.gray[300]}
-                        />
-                        <SSIconChevronRight
-                          height={6}
-                          width={3}
-                          stroke={Colors.gray[300]}
-                        />
-                      </SSHStack>
+                  ) : null}
+                  <SSText style={{ color: Colors.gray[300], fontSize: 12 }}>
+                    {(loadHistory
+                      ? t('transaction.hideHistory')
+                      : t('transaction.loadHistory')
+                    ).toUpperCase()}
+                  </SSText>
+                  {loadHistory ? (
+                    <SSHStack gap="xxs">
+                      <SSIconChevronRight
+                        height={6}
+                        width={3}
+                        stroke={Colors.gray[300]}
+                      />
+                      <SSIconChevronRight
+                        height={6}
+                        width={3}
+                        stroke={Colors.gray[300]}
+                      />
                     </SSHStack>
-                  </SSPressable>
-                ) : null}
-              </SSHStack>
-            )}
+                  ) : null}
+                </SSHStack>
+              </SSPressable>
+              {payjoinInvoice ? (
+                <SSPressable
+                  testID="send-payjoin-data"
+                  onPress={handleOpenPayjoinData}
+                >
+                  <SSHStack gap="xs">
+                    <SSText style={{ color: Colors.gray[300], fontSize: 12 }}>
+                      {t('transaction.build.payjoin.data.open').toUpperCase()}
+                    </SSText>
+                    <SSHStack gap="xxs">
+                      <SSIconChevronRight
+                        height={6}
+                        width={3}
+                        stroke={Colors.gray[300]}
+                      />
+                      <SSIconChevronRight
+                        height={6}
+                        width={3}
+                        stroke={Colors.gray[300]}
+                      />
+                    </SSHStack>
+                  </SSHStack>
+                </SSPressable>
+              ) : null}
+            </SSHStack>
           </SSVStack>
           {hasOrphanedInputs && (
             <SSOrphanedInputsBanner
@@ -1991,7 +2008,10 @@ export default function IOPreview() {
               <SSText color="muted" uppercase size="xs">
                 {t('transaction.build.payjoin.data.address')}
               </SSText>
-              <SSText selectable>{payjoinInvoice.address}</SSText>
+              <SSAddressDisplay
+                address={payjoinInvoice.address}
+                variant="bare"
+              />
             </SSVStack>
             {payjoinInvoice.amountSats !== undefined ? (
               <SSVStack gap="xs">

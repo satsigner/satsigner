@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import useKeyboardHeight from '@/hooks/useKeyboardHeight'
 import { t } from '@/locales'
-import { Colors, Sizes } from '@/styles'
+import { Colors, Sizes, Typography } from '@/styles'
 import type { WordListName } from '@/types/bips/39'
 import { getWordList } from '@/utils/bip39'
 
@@ -176,6 +176,7 @@ const styles = StyleSheet.create({
   },
   wordText: {
     color: Colors.black,
+    fontFamily: Typography.geistRegular,
     fontSize: Sizes.text.fontSize.lg
   }
 })

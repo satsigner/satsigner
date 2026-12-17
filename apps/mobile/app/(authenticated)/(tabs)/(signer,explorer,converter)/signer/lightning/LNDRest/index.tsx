@@ -15,6 +15,7 @@ import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useLightningStore } from '@/store/lightning'
+import { Typography } from '@/styles'
 import { getAllClipboardContent } from '@/utils/clipboard'
 import type { DetectedContent } from '@/utils/contentDetector'
 import { parseLndConnectionInput } from '@/utils/lndRestRemoteConfig'
@@ -247,6 +248,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     borderWidth: 1,
     color: '#fff',
+    fontFamily: Typography.geistRegular,
     height: 100,
     padding: 12,
     textAlignVertical: 'top',

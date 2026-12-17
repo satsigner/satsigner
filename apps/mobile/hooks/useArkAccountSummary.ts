@@ -24,9 +24,9 @@ export function useArkAccountSummary(accountId: string) {
       stats: state.stats[accountId]
     }))
   )
-  const { totalSats } = getArkBalanceBreakdown(
+  const { boardingSats, totalSats } = getArkBalanceBreakdown(
     balance,
     onchainBalanceQuery.data ?? cachedOnchainBalance
   )
-  return { stats, totalSats }
+  return { boardingSats, stats, totalSats }
 }

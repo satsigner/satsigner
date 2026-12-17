@@ -16,7 +16,6 @@ const ROW_LABEL_KEYS: Record<ArkBalanceRowKey, string> = {
   onchain: 'ark.balance.breakdown.onchain',
   onchainPending: 'ark.balance.breakdown.onchainPending',
   pendingArkoorSend: 'ark.balance.breakdown.pendingArkoorSend',
-  pendingBoard: 'ark.balance.breakdown.pendingBoard',
   pendingExit: 'ark.balance.breakdown.pendingExit',
   pendingInRound: 'ark.balance.breakdown.pendingInRound',
   pendingLightningSend: 'ark.balance.breakdown.pendingLightningSend',
