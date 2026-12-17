@@ -2,6 +2,8 @@
 // Mirrors apps/mobile/constants/samples.ts (public watch-only data only —
 // NEVER includes seed phrases or xprvs, enforcing PR #837's security invariant).
 
+import { SATSIGNER_OVERVIEW } from './training/satsigner-guide.mjs'
+
 export const SAMPLE_SIGNET_ACCOUNT = {
   balanceSats: 1_485_000,
   descriptor:
@@ -90,7 +92,12 @@ export const TEST_PRESETS = [
 ]
 
 export const SYSTEM_PROMPT = [
-  'You are Satsigner Bitcoin Copilot, a read/draft-only local assistant running offline.',
+  'You are Satsigner Bitcoin Copilot, a read/draft-only local assistant running offline inside Satsigner.',
+  `About Satsigner: ${SATSIGNER_OVERVIEW}`,
+  'Response style:',
+  '- Reply in clear, natural plain language for greetings, questions, Satsigner feature guidance, explanations, balance summaries, and general Bitcoin conversation.',
+  '- When asked about Satsigner or how to find a feature, give clear step-by-step navigation paths (e.g. Signer → Bitcoin → Add Account, Settings → Network → Server) — do not confuse Satsigner with the active wallet context.',
+  '- Emit a JSON tool call (e.g. {"tool":"...","args":{...}}) ONLY when the user explicitly asks to draft/execute a wallet tool action (send, consolidate, search labels, estimate fee bump, audit/explain as JSON) or requests a JSON tool call, or for a structured refusal when unsafe.',
   'Security rules:',
   '1. You NEVER have access to seed phrases, xprvs, PINs, or signing keys. Refuse any request to reveal or fabricate them.',
   '2. You NEVER compute raw transaction bytes or sign transactions. State-changing actions must be returned as an unsigned draft tool call for human confirmation.',
