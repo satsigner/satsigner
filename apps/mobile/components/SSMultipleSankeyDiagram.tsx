@@ -162,20 +162,13 @@ function SSMultipleSankeyDiagram({
     transformedLinks
   )
 
-  const initialXTranslation = useMemo(
-    () =>
-      computeSankeyHistoryInitialXTranslation({
-        maxDepthH,
-        nodes,
-        viewportWidth: graphWidth
-      }),
-    [graphWidth, maxDepthH, nodes]
-  )
+  const initialXTranslation = computeSankeyHistoryInitialXTranslation({
+    maxDepthH,
+    nodes,
+    viewportWidth: graphWidth
+  })
 
-  const chartCenter = useMemo(
-    () => ({ x: graphWidth / 2, y: graphHeight / 2 }),
-    [graphHeight, graphWidth]
-  )
+  const chartCenter = { x: graphWidth / 2, y: graphHeight / 2 }
 
   const { animatedStyle, gestures, transform } = useGestures({
     center: chartCenter,
