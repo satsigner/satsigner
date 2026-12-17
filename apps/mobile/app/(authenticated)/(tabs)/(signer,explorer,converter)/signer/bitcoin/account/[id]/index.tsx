@@ -1316,7 +1316,7 @@ function runRefreshAccountSync({
     return syncAccountWithAddress(account)
   }
   if (!wallet) {
-    throw new Error('Missing wallet for account sync')
+    throw new Error(t('error.notFound.wallet'))
   }
   if (depth === 'all') {
     return checkAllAccountAddresses(account, wallet)
@@ -1409,7 +1409,7 @@ function DerivedAddresses({
     }
 
     if (!wallet) {
-      throw new Error('Missing wallet for address refresh')
+      throw new Error(t('error.notFound.wallet'))
     }
     let addresses = await getWalletAddresses(wallet, network, addressCount)
     addresses = parseAccountAddressesDetails({ ...account, addresses })
@@ -1423,7 +1423,7 @@ function DerivedAddresses({
     }
 
     if (!wallet) {
-      throw new Error('Missing wallet for address refresh')
+      throw new Error(t('error.notFound.wallet'))
     }
     const newAddressCount =
       account.addresses.length < addressCount

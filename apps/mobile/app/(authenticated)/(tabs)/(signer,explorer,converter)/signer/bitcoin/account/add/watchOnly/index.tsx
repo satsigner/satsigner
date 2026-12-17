@@ -681,7 +681,7 @@ export default function WatchOnly() {
       return
     }
     if (!wallet) {
-      throw new Error('Missing wallet for account sync')
+      throw new Error(t('error.notFound.wallet'))
     }
     const updatedAccount = await syncAccountWithWallet(
       createdAccount,

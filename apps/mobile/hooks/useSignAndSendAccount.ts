@@ -1,6 +1,5 @@
+import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
-
-const ERROR_ACCOUNT_NOT_FOUND = 'Account not found'
 
 /**
  * Account of a send screen. The signAndSend layout can still render its
@@ -12,7 +11,7 @@ export function useSignAndSendAccount(id: string | undefined) {
     state.accounts.find((entry) => entry.id === id)
   )
   if (!account) {
-    throw new Error(ERROR_ACCOUNT_NOT_FOUND)
+    throw new Error(t('error.notFound.account'))
   }
   return account
 }
