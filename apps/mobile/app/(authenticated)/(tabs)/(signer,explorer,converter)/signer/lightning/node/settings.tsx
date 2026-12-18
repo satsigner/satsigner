@@ -203,7 +203,14 @@ export default function NodeSettingsPage() {
     setBackupModalVisible(true)
   }
 
+  function handleCloseBackupModal() {
+    setBackupModalVisible(false)
+  }
+
   function handleConfirmExportChannelBackup() {
+    if (backupLoading) {
+      return
+    }
     setBackupModalVisible(false)
     void handleExportChannelBackupConfirm()
   }
@@ -616,7 +623,7 @@ export default function NodeSettingsPage() {
         confirmLabel={t('lightning.nodeSettings.exportChannelBackup')}
         confirmVariant="secondary"
         onConfirm={handleConfirmExportChannelBackup}
-        onClose={() => setBackupModalVisible(false)}
+        onClose={handleCloseBackupModal}
       >
         <SSText center color="muted">
           {t('lightning.nodeSettings.channelBackupBlurb')}

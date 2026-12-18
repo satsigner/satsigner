@@ -40,7 +40,7 @@ function SSGradientModal({
             <SSButton
               label={closeText || t('common.close')}
               style={{ borderTopLeftRadius: 0, borderTopRightRadius: 0 }}
-              onPress={() => onClose()}
+              onPress={onClose}
             />
           </LinearGradient>
         </SSMainLayout>

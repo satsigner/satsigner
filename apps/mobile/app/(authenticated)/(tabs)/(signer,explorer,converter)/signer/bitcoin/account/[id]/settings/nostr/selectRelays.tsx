@@ -78,7 +78,10 @@ function SSNostrRelaysSelection() {
           headerTitle: () => <SSText uppercase>{tl('title')}</SSText>
         }}
       />
-      <SSScrollView showsVerticalScrollIndicator={false}>
+      <SSScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         <SSVStack gap="lg">
           <SSVStack gap="sm">
             <SSText uppercase>{tl('public')}</SSText>
@@ -155,7 +158,6 @@ function SSNostrRelay({ relay, selected, onPress }: SSNostrRelayProps) {
 
 const styles = StyleSheet.create({
   mainLayout: {
-    paddingBottom: 20,
     paddingTop: 10
   },
   relayInputAddOn: {
@@ -166,6 +168,9 @@ const styles = StyleSheet.create({
   },
   relayInputContainer: {
     flexGrow: 1
+  },
+  scrollContent: {
+    paddingBottom: 20
   }
 })
 

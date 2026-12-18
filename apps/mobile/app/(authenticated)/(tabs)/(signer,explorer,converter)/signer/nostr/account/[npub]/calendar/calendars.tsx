@@ -112,7 +112,7 @@ export default function NostrCalendarsScreen() {
         showLabel={false}
         onClose={screen.handleCloseEditor}
       >
-        <SSVStack justifyBetween style={styles.editorBody} widthFull>
+        <SSVStack justifyBetween widthFull>
           <SSVStack gap="sm" widthFull>
             <SSTextInput
               align="left"
@@ -168,8 +168,5 @@ const styles = StyleSheet.create({
     gap: 16,
     paddingBottom: 64,
     paddingTop: 8
-  },
-  editorBody: {
-    flex: 1
   }
 })

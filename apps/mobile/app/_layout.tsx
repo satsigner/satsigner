@@ -16,7 +16,6 @@ import { useShallow } from 'zustand/react/shallow'
 import SSDevConsole from '@/components/SSDevConsole'
 import SSImageActionsSheet from '@/components/SSImageActionsSheet'
 import SSIntroAnimation from '@/components/SSIntroAnimation'
-import { TOASTER_STYLE } from '@/components/SSModalToaster'
 import { PRIVACY_OVERLAY_HIDE_DELAY_MS } from '@/constants/privacy'
 import { MS_PER_SECOND } from '@/constants/time'
 import { queryClient } from '@/lib/queryClient'
@@ -33,6 +32,7 @@ import { useDevConsoleStore } from '@/store/devConsole'
 import { useIntroStore } from '@/store/intro'
 import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
 import { Colors } from '@/styles'
+import { toasterStyles } from '@/styles/toaster'
 import { nextAppLifecycleStep } from '@/utils/appLifecycle'
 import type { AppLifecycleStep } from '@/utils/appLifecycle'
 import { installDevConsole, isDevConsoleAvailable } from '@/utils/devConsole'
@@ -223,7 +223,11 @@ export default function RootLayout() {
               />
             ) : null}
             <SSImageActionsSheet />
-            <Toaster theme="dark" position="top-center" style={TOASTER_STYLE} />
+            <Toaster
+              theme="dark"
+              position="top-center"
+              style={toasterStyles.toaster}
+            />
             {DEV_CONSOLE_AVAILABLE && devConsoleEnabled ? (
               <SSDevConsole />
             ) : null}

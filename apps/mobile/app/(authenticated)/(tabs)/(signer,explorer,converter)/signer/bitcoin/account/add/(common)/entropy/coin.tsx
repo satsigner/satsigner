@@ -7,9 +7,9 @@ import { useShallow } from 'zustand/react/shallow'
 import SSBinaryDisplay from '@/components/SSBinaryDisplay'
 import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
-import SSModal from '@/components/SSModal'
 import SSPressable from '@/components/SSPressable'
 import SSText from '@/components/SSText'
+import SSWeakEntropyModal from '@/components/SSWeakEntropyModal'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
@@ -81,6 +81,10 @@ export default function CoinEntropy() {
   function buildEntropy() {
     const userEntropy = entropyFromCoinFlips(flips, bits)
     return mixEntropy ? mixWithSystemEntropy(userEntropy, bits) : userEntropy
+  }
+
+  function handleCloseWeakWarning() {
+    setWeakWarningVisible(false)
   }
 
   function handleConfirmWeakContinue() {
@@ -216,19 +220,11 @@ export default function CoinEntropy() {
           </SSVStack>
         </ScrollView>
       </SSVStack>
-      <SSModal
+      <SSWeakEntropyModal
         visible={weakWarningVisible}
-        fullOpacity
-        title={t('account.entropy.weakInputTitle')}
-        confirmLabel={t('account.entropy.continueAnyway')}
-        confirmVariant="danger"
         onConfirm={handleConfirmWeakContinue}
-        onClose={() => setWeakWarningVisible(false)}
-      >
-        <SSText center color="muted">
-          {t('account.entropy.weakInputUnmixed')}
-        </SSText>
-      </SSModal>
+        onClose={handleCloseWeakWarning}
+      />
     </SSMainLayout>
   )
 }

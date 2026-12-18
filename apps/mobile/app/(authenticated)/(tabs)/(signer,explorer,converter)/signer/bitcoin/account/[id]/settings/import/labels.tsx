@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard'
 import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { ScrollView, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -163,6 +163,10 @@ export default function ImportLabels() {
     return <Redirect href="/" />
   }
 
+  function handleBack() {
+    router.back()
+  }
+
   return (
     <ScrollView style={{ width: '100%' }}>
       <Stack.Screen
@@ -184,7 +188,7 @@ export default function ImportLabels() {
         </SSText>
         <SSHStack gap="sm" style={{ paddingHorizontal: 20 }}>
           {bip329FileTypes.map((type) => (
-            <View key={type} style={{ flex: 1 }}>
+            <View key={type} style={styles.fileTypeOption}>
               <SSCheckbox
                 label={type}
                 selected={importType === type}
@@ -258,13 +262,10 @@ export default function ImportLabels() {
       <SSModal
         visible={successMsgVisible}
         label={t('common.close')}
-        onClose={() => router.back()}
+        onClose={handleBack}
         fullOpacity
       >
-        <SSVStack
-          gap="lg"
-          style={{ flex: 1, justifyContent: 'center', width: '100%' }}
-        >
+        <SSVStack gap="lg" style={styles.successModalBody}>
           <SSText uppercase size="md" center weight="bold">
             {t('import.success', { importCount, total: importCountTotal })}
           </SSText>
@@ -273,3 +274,14 @@ export default function ImportLabels() {
     </ScrollView>
   )
 }
+
+const styles = StyleSheet.create({
+  fileTypeOption: {
+    flex: 1
+  },
+  successModalBody: {
+    flex: 1,
+    justifyContent: 'center',
+    width: '100%'
+  }
+})

@@ -307,8 +307,7 @@ export default function EcashReceivePage() {
                   showTokenAlreadyClaimedWarning ||
                   showTokenStatusCheckingNote
                 }
-                variant="gradient"
-                gradientType="special"
+                variant="secondary"
               />
             </SSVStack>
           )}
@@ -465,8 +464,7 @@ export default function EcashReceivePage() {
                     }
                     onPress={createInvoice}
                     loading={isCreatingQuote || isFetchingLNURL}
-                    variant="gradient"
-                    gradientType="special"
+                    variant="secondary"
                     disabled={
                       !amount ||
                       isFetchingLNURL ||

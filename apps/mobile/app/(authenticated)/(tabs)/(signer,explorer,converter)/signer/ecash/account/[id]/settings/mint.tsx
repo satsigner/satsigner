@@ -89,6 +89,10 @@ export default function EcashAccountMintPage() {
     setPendingRemoveMint({ balance, url })
   }
 
+  function handleCloseRemoveMintModal() {
+    setPendingRemoveMint(null)
+  }
+
   function handleConfirmRemoveMint() {
     if (!pendingRemoveMint) {
       return
@@ -248,7 +252,7 @@ export default function EcashAccountMintPage() {
         confirmLabel={t('common.remove')}
         confirmVariant="danger"
         onConfirm={handleConfirmRemoveMint}
-        onClose={() => setPendingRemoveMint(null)}
+        onClose={handleCloseRemoveMintModal}
       >
         <SSText center color="muted">
           {t('ecash.mint.removeConfirmMessage', {

@@ -1,6 +1,6 @@
 import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { ScrollView, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { SSIconEyeOn } from '@/components/icons'
 import SSButton from '@/components/SSButton'
@@ -51,6 +51,10 @@ export default function ExportLabels() {
     return <Redirect href="/" />
   }
 
+  function handleBack() {
+    router.back()
+  }
+
   return (
     <ScrollView style={{ width: '100%' }}>
       <Stack.Screen
@@ -84,7 +88,7 @@ export default function ExportLabels() {
             </SSText>
             <SSHStack gap="sm" style={{ paddingHorizontal: 20 }}>
               {bip329FileTypes.map((ext) => (
-                <View key={ext} style={{ flex: 1 }}>
+                <View key={ext} style={styles.fileTypeOption}>
                   <SSCheckbox
                     label={ext}
                     selected={exportType === ext}
@@ -117,11 +121,17 @@ export default function ExportLabels() {
           </>
         )}
         <SSButton
-          label={t('common.cancel')}
+          label={labels.length === 0 ? t('common.back') : t('common.cancel')}
           variant="ghost"
-          onPress={() => router.back()}
+          onPress={handleBack}
         />
       </SSVStack>
     </ScrollView>
   )
 }
+
+const styles = StyleSheet.create({
+  fileTypeOption: {
+    flex: 1
+  }
+})

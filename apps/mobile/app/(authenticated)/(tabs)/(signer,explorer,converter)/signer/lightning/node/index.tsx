@@ -680,7 +680,7 @@ export default function NodeDetailPage() {
     const displayedTxs = transactions.slice(start, end)
 
     return (
-      <SSVStack style={styles.section}>
+      <SSVStack gap="md">
         {displayedTxs.map((tx) => renderTxRow(tx))}
 
         {transactions.length > end ? (
@@ -730,7 +730,7 @@ export default function NodeDetailPage() {
     const displayedOnchain = onchainTxs.slice(start, end)
 
     return (
-      <SSVStack style={styles.section}>
+      <SSVStack gap="md">
         {displayedOnchain.map((tx) => renderTxRow(tx))}
 
         {onchainTxs.length > end ? (

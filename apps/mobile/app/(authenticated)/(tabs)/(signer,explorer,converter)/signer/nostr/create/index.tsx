@@ -55,6 +55,10 @@ export default function CreateNostrIdentity() {
     })
   }
 
+  function handleCloseQrModal() {
+    setQrModalValue(null)
+  }
+
   return (
     <SSMainLayout>
       <SSScreenCaptureGuard />
@@ -198,7 +202,7 @@ export default function CreateNostrIdentity() {
         visible={qrModalValue !== null}
         fullOpacity
         label={t('common.close')}
-        onClose={() => setQrModalValue(null)}
+        onClose={handleCloseQrModal}
       >
         <SSVStack itemsCenter gap="md" style={styles.qrModalBody}>
           {qrModalValue && (

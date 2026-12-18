@@ -620,7 +620,11 @@ export default function AccountSettings() {
               variant="secondary"
               onPress={handleRescan}
             />
-            <SSButton label={t('common.no')} onPress={closeSheet} />
+            <SSButton
+              label={t('common.no')}
+              variant="ghost"
+              onPress={closeSheet}
+            />
           </SSHStack>
         </SSVStack>
       </SSModal>
@@ -637,7 +641,11 @@ export default function AccountSettings() {
               variant="danger"
               onPress={handleConfirmWalletDeletionWithPin}
             />
-            <SSButton label={t('common.no')} onPress={closeSheet} />
+            <SSButton
+              label={t('common.no')}
+              variant="ghost"
+              onPress={closeSheet}
+            />
           </SSHStack>
         </SSVStack>
       </SSModal>

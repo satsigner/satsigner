@@ -16,8 +16,8 @@ import SSBinaryDisplay from '@/components/SSBinaryDisplay'
 import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
 import SSDice from '@/components/SSDice'
-import SSModal from '@/components/SSModal'
 import SSText from '@/components/SSText'
+import SSWeakEntropyModal from '@/components/SSWeakEntropyModal'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
@@ -99,6 +99,10 @@ export default function DiceEntropy() {
   function buildEntropy() {
     const userEntropy = entropyFromDiceRolls(rolls, bits)
     return mixEntropy ? mixWithSystemEntropy(userEntropy, bits) : userEntropy
+  }
+
+  function handleCloseWeakWarning() {
+    setWeakWarningVisible(false)
   }
 
   function handleConfirmWeakContinue() {
@@ -223,19 +227,11 @@ export default function DiceEntropy() {
           </SSVStack>
         </ScrollView>
       </SSVStack>
-      <SSModal
+      <SSWeakEntropyModal
         visible={weakWarningVisible}
-        fullOpacity
-        title={t('account.entropy.weakInputTitle')}
-        confirmLabel={t('account.entropy.continueAnyway')}
-        confirmVariant="danger"
         onConfirm={handleConfirmWeakContinue}
-        onClose={() => setWeakWarningVisible(false)}
-      >
-        <SSText center color="muted">
-          {t('account.entropy.weakInputUnmixed')}
-        </SSText>
-      </SSModal>
+        onClose={handleCloseWeakWarning}
+      />
     </SSMainLayout>
   )
 }

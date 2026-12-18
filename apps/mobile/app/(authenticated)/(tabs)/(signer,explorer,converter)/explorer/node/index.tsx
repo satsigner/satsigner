@@ -66,190 +66,184 @@ export default function ExplorerNode() {
           headerTitle: () => <SSText uppercase>{tn('title')}</SSText>
         }}
       />
-      {isLoadingChain || isLoadingInfo ? (
-        <View style={styles.loadingContainer}>
-          <SSLoader size={80} />
-        </View>
-      ) : (
-        <ScrollView showsVerticalScrollIndicator={false}>
-          <SSVStack gap="xl" style={{ paddingBottom: 32, paddingTop: 20 }}>
-            {/* Server configuration — from local config, no network needed */}
-            <SSVStack gap="sm">
-              <SSText uppercase size="md" style={styles.sectionTitle}>
-                {tn('serverConfig')}
-              </SSText>
-              <SSVStack gap="xs">
-                <SSExplorerRow
-                  label={tn('serverName')}
-                  value={server.name || '--'}
-                  loading={false}
-                />
-                <SSExplorerRow
-                  label={tn('backend')}
-                  value={server.backend || '--'}
-                  loading={false}
-                />
-                <SSExplorerRow
-                  label={tn('network')}
-                  value={selectedNetwork}
-                  loading={false}
-                />
-                <SSVStack gap="none">
-                  <SSText size="xs" style={styles.labelText}>
-                    {tn('serverUrl')}
-                  </SSText>
-                  <SSText size="xs" style={styles.hashText}>
-                    {server.url || '--'}
-                  </SSText>
-                </SSVStack>
+      <ScrollView showsVerticalScrollIndicator={false}>
+        <SSVStack gap="xl" style={{ paddingBottom: 32, paddingTop: 20 }}>
+          {/* Server configuration — from local config, no network needed */}
+          <SSVStack gap="sm">
+            <SSText uppercase size="md" style={styles.sectionTitle}>
+              {tn('serverConfig')}
+            </SSText>
+            <SSVStack gap="xs">
+              <SSExplorerRow
+                label={tn('serverName')}
+                value={server.name || '--'}
+                loading={false}
+              />
+              <SSExplorerRow
+                label={tn('backend')}
+                value={server.backend || '--'}
+                loading={false}
+              />
+              <SSExplorerRow
+                label={tn('network')}
+                value={selectedNetwork}
+                loading={false}
+              />
+              <SSVStack gap="none">
+                <SSText size="xs" style={styles.labelText}>
+                  {tn('serverUrl')}
+                </SSText>
+                <SSText size="xs" style={styles.hashText}>
+                  {server.url || '--'}
+                </SSText>
               </SSVStack>
             </SSVStack>
+          </SSVStack>
 
-            {/* Current tip — from backend */}
+          {/* Current tip — from backend */}
+          <SSVStack gap="sm">
+            <SSExplorerSectionHeader
+              title={tn('currentTip')}
+              source={chainData?.source ?? null}
+              sourceLabel={
+                chainData?.source === 'backend'
+                  ? `${server.name} (${server.backend})`
+                  : 'mempool.space'
+              }
+            />
+            {isChainError ? (
+              <SSText size="sm" color="muted">
+                {t('explorer.tipLoadError')}
+              </SSText>
+            ) : null}
+            <SSVStack gap="xs">
+              <SSExplorerRow
+                label={tn('height')}
+                value={chainData?.height?.toLocaleString() ?? '--'}
+                loading={isLoadingChain}
+              />
+              <SSExplorerRow
+                label={tn('timestamp')}
+                value={
+                  chainData?.timestamp
+                    ? `${formatDate(chainData.timestamp * MS_PER_SECOND)} · ${formatTime(new Date(chainData.timestamp * MS_PER_SECOND))}`
+                    : '--'
+                }
+                loading={isLoadingChain}
+              />
+              <SSExplorerRow
+                label={tn('blockAge')}
+                value={
+                  chainData?.timestamp
+                    ? formatBlockAge(chainData.timestamp)
+                    : '--'
+                }
+                loading={isLoadingChain}
+              />
+            </SSVStack>
+          </SSVStack>
+
+          {/* Backend server info — Electrum banner / Core subversion */}
+          {showServerInfo && (
             <SSVStack gap="sm">
               <SSExplorerSectionHeader
-                title={tn('currentTip')}
-                source={chainData?.source ?? null}
-                sourceLabel={
-                  chainData?.source === 'backend'
-                    ? `${server.name} (${server.backend})`
-                    : 'mempool.space'
-                }
+                title={tn('serverInfo')}
+                source="backend"
+                sourceLabel={`${server.name} (${server.backend})`}
               />
-              {isChainError ? (
+              {isServerInfoError ? (
                 <SSText size="sm" color="muted">
-                  {t('explorer.tipLoadError')}
+                  {tn('serverInfoLoadError')}
                 </SSText>
               ) : null}
               <SSVStack gap="xs">
                 <SSExplorerRow
-                  label={tn('height')}
-                  value={chainData?.height?.toLocaleString() ?? '--'}
-                  loading={isLoadingChain}
+                  label={tn('software')}
+                  value={serverInfo?.serverSoftware || '--'}
+                  loading={isLoadingInfo}
                 />
                 <SSExplorerRow
-                  label={tn('timestamp')}
-                  value={
-                    chainData?.timestamp
-                      ? `${formatDate(chainData.timestamp * MS_PER_SECOND)} · ${formatTime(new Date(chainData.timestamp * MS_PER_SECOND))}`
-                      : '--'
-                  }
-                  loading={isLoadingChain}
+                  label={tn('protocolVersion')}
+                  value={serverInfo?.protocolVersion || '--'}
+                  loading={isLoadingInfo}
                 />
-                <SSExplorerRow
-                  label={tn('blockAge')}
-                  value={
-                    chainData?.timestamp
-                      ? formatBlockAge(chainData.timestamp)
-                      : '--'
-                  }
-                  loading={isLoadingChain}
-                />
+                {serverInfo?.banner ? (
+                  <SSVStack gap="none">
+                    <SSText size="xs" style={styles.labelText}>
+                      {tn('banner')}
+                    </SSText>
+                    <SSText
+                      size="xs"
+                      style={styles.bannerText}
+                      numberOfLines={8}
+                    >
+                      {serverInfo.banner}
+                    </SSText>
+                  </SSVStack>
+                ) : null}
               </SSVStack>
             </SSVStack>
+          )}
 
-            {/* Backend server info — Electrum banner / Core subversion */}
-            {showServerInfo && (
-              <SSVStack gap="sm">
-                <SSExplorerSectionHeader
-                  title={tn('serverInfo')}
-                  source="backend"
-                  sourceLabel={`${server.name} (${server.backend})`}
-                />
-                {isServerInfoError ? (
-                  <SSText size="sm" color="muted">
-                    {tn('serverInfoLoadError')}
-                  </SSText>
-                ) : null}
+          {/* Bitnodes opt-in */}
+          {!showExternal && (
+            <SSVStack style={{ alignItems: 'center' }}>
+              <SSButton
+                label={tn('loadBitnodes')}
+                variant="outline"
+                onPress={() => setShowExternal(true)}
+              />
+              <SSText size="xs" style={styles.privacyNote}>
+                {tn('externalNote')}
+              </SSText>
+            </SSVStack>
+          )}
+
+          {showExternal && (
+            <SSVStack gap="sm">
+              <SSExplorerSectionHeader
+                title={tn('bitnodesInfo')}
+                source="mempool"
+                sourceLabel="bitnodes.io"
+              />
+              {isLoadingBitnodes && (
+                <View style={styles.inlineLoading}>
+                  <SSLoader size={64} />
+                </View>
+              )}
+              {!isLoadingBitnodes && bitnodesInfo === null && (
+                <SSText size="sm" style={styles.labelText}>
+                  {tn('notFound')}
+                </SSText>
+              )}
+              {bitnodesInfo && (
                 <SSVStack gap="xs">
                   <SSExplorerRow
-                    label={tn('software')}
-                    value={serverInfo?.serverSoftware || '--'}
-                    loading={isLoadingInfo}
+                    label={tn('address')}
+                    value={bitnodesInfo.address}
+                    loading={false}
                   />
                   <SSExplorerRow
-                    label={tn('protocolVersion')}
-                    value={serverInfo?.protocolVersion || '--'}
-                    loading={isLoadingInfo}
+                    label={tn('userAgent')}
+                    value={bitnodesInfo.userAgent}
+                    loading={false}
                   />
-                  {serverInfo?.banner ? (
-                    <SSVStack gap="none">
-                      <SSText size="xs" style={styles.labelText}>
-                        {tn('banner')}
-                      </SSText>
-                      <SSText
-                        size="xs"
-                        style={styles.bannerText}
-                        numberOfLines={8}
-                      >
-                        {serverInfo.banner}
-                      </SSText>
-                    </SSVStack>
-                  ) : null}
+                  <SSExplorerRow
+                    label={tn('nodeHeight')}
+                    value={bitnodesInfo.height.toLocaleString()}
+                    loading={false}
+                  />
+                  <SSExplorerRow
+                    label={tn('lastSeen')}
+                    value={formatDate(bitnodesInfo.lastSeen * MS_PER_SECOND)}
+                    loading={false}
+                  />
                 </SSVStack>
-              </SSVStack>
-            )}
-
-            {/* Bitnodes opt-in */}
-            {!showExternal && (
-              <SSVStack style={{ alignItems: 'center' }}>
-                <SSButton
-                  label={tn('loadBitnodes')}
-                  variant="outline"
-                  onPress={() => setShowExternal(true)}
-                />
-                <SSText size="xs" style={styles.privacyNote}>
-                  {tn('externalNote')}
-                </SSText>
-              </SSVStack>
-            )}
-
-            {showExternal && (
-              <SSVStack gap="sm">
-                <SSExplorerSectionHeader
-                  title={tn('bitnodesInfo')}
-                  source="mempool"
-                  sourceLabel="bitnodes.io"
-                />
-                {isLoadingBitnodes && (
-                  <View style={styles.inlineLoading}>
-                    <SSLoader size={64} />
-                  </View>
-                )}
-                {!isLoadingBitnodes && bitnodesInfo === null && (
-                  <SSText size="sm" style={styles.labelText}>
-                    {tn('notFound')}
-                  </SSText>
-                )}
-                {bitnodesInfo && (
-                  <SSVStack gap="xs">
-                    <SSExplorerRow
-                      label={tn('address')}
-                      value={bitnodesInfo.address}
-                      loading={false}
-                    />
-                    <SSExplorerRow
-                      label={tn('userAgent')}
-                      value={bitnodesInfo.userAgent}
-                      loading={false}
-                    />
-                    <SSExplorerRow
-                      label={tn('nodeHeight')}
-                      value={bitnodesInfo.height.toLocaleString()}
-                      loading={false}
-                    />
-                    <SSExplorerRow
-                      label={tn('lastSeen')}
-                      value={formatDate(bitnodesInfo.lastSeen * MS_PER_SECOND)}
-                      loading={false}
-                    />
-                  </SSVStack>
-                )}
-              </SSVStack>
-            )}
-          </SSVStack>
-        </ScrollView>
-      )}
+              )}
+            </SSVStack>
+          )}
+        </SSVStack>
+      </ScrollView>
     </SSMainLayout>
   )
 }
@@ -270,7 +264,6 @@ const styles = StyleSheet.create({
     paddingVertical: 24
   },
   labelText: { color: Colors.gray['400'] },
-  loadingContainer: { alignItems: 'center', flex: 1, justifyContent: 'center' },
   privacyNote: { color: Colors.gray['600'], marginTop: 4, textAlign: 'center' },
   sectionTitle: { color: Colors.gray['400'], letterSpacing: 1.5 }
 })

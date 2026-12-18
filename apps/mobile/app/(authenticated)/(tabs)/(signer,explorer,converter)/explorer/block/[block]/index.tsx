@@ -190,7 +190,10 @@ export default function ExplorerBlockDetail() {
           )
         }}
       />
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         {height === null ? (
           <SSText color="muted" center>
             {tn('invalid')}
@@ -389,7 +392,6 @@ export default function ExplorerBlockDetail() {
 
 const styles = StyleSheet.create({
   container: {
-    paddingBottom: 20,
     paddingTop: 0
   },
   errorContainer: {
@@ -427,5 +429,8 @@ const styles = StyleSheet.create({
   },
   navRow: {
     alignItems: 'center'
+  },
+  scrollContent: {
+    paddingBottom: 20
   }
 })

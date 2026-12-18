@@ -32,6 +32,7 @@ export default function EcashAccountSettingsPage() {
   const [clearDataModalVisible, setClearDataModalVisible] = useState(false)
   const [deleteAccountModalVisible, setDeleteAccountModalVisible] =
     useState(false)
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false)
 
   function handleRename() {
     const trimmed = accountName.trim()
@@ -54,6 +55,10 @@ export default function EcashAccountSettingsPage() {
     setClearDataModalVisible(true)
   }
 
+  function handleCloseClearDataModal() {
+    setClearDataModalVisible(false)
+  }
+
   function handleConfirmClearData() {
     setClearDataModalVisible(false)
     clearAccountData()
@@ -64,13 +69,33 @@ export default function EcashAccountSettingsPage() {
     setDeleteAccountModalVisible(true)
   }
 
-  async function handleConfirmDeleteAccount() {
-    setDeleteAccountModalVisible(false)
-    if (id) {
-      await deleteEcashMnemonic(id)
-      removeAccount(id)
+  function handleCloseDeleteAccountModal() {
+    if (isDeletingAccount) {
+      return
     }
-    router.dismissTo('/signer/ecash')
+    setDeleteAccountModalVisible(false)
+  }
+
+  async function handleConfirmDeleteAccount() {
+    if (isDeletingAccount) {
+      return
+    }
+    setIsDeletingAccount(true)
+    try {
+      if (id) {
+        await deleteEcashMnemonic(id)
+        removeAccount(id)
+      }
+      setDeleteAccountModalVisible(false)
+      router.dismissTo('/signer/ecash')
+    } catch {
+      toast.error(t('common.error'))
+    }
+    setIsDeletingAccount(false)
+  }
+
+  function handleConfirmDeletePress() {
+    void handleConfirmDeleteAccount()
   }
 
   return (
@@ -179,7 +204,7 @@ export default function EcashAccountSettingsPage() {
         confirmLabel={t('ecash.recovery.clear')}
         confirmVariant="danger"
         onConfirm={handleConfirmClearData}
-        onClose={() => setClearDataModalVisible(false)}
+        onClose={handleCloseClearDataModal}
       >
         <SSText center color="muted">
           {t('ecash.recovery.clearAllDataWarning')}
@@ -191,10 +216,10 @@ export default function EcashAccountSettingsPage() {
         title={t('ecash.account.deleteAccount')}
         confirmLabel={t('common.delete')}
         confirmVariant="danger"
-        onConfirm={() => {
-          void handleConfirmDeleteAccount()
-        }}
-        onClose={() => setDeleteAccountModalVisible(false)}
+        confirmLoading={isDeletingAccount}
+        dismissible={!isDeletingAccount}
+        onConfirm={handleConfirmDeletePress}
+        onClose={handleCloseDeleteAccountModal}
       >
         <SSText center color="muted">
           {t('ecash.account.deleteAccountWarning')}

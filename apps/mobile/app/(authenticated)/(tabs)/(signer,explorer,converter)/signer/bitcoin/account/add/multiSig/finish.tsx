@@ -119,6 +119,10 @@ export default function ConfirmScreen() {
     return t('account.multisig.creating')
   }
 
+  function handleBack() {
+    router.back()
+  }
+
   return (
     <SSMainLayout style={{ paddingHorizontal: 0 }}>
       <Stack.Screen
@@ -182,7 +186,7 @@ export default function ConfirmScreen() {
               label={t('common.back')}
               variant="ghost"
               uppercase
-              onPress={() => router.back()}
+              onPress={handleBack}
             />
           </SSVStack>
         )}

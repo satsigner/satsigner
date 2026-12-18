@@ -78,7 +78,10 @@ export default function NostrRelays() {
           )
         }}
       />
-      <SSScrollView showsVerticalScrollIndicator={false}>
+      <SSScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         <SSVStack gap="lg">
           <SSVStack gap="sm">
             <SSText uppercase>{t('nostrIdentity.relays.public')}</SSText>
@@ -151,7 +154,6 @@ export default function NostrRelays() {
 
 const styles = StyleSheet.create({
   mainLayout: {
-    paddingBottom: 20,
     paddingTop: 10
   },
   relayInputAddOn: {
@@ -162,5 +164,8 @@ const styles = StyleSheet.create({
   },
   relayInputContainer: {
     flexGrow: 1
+  },
+  scrollContent: {
+    paddingBottom: 20
   }
 })

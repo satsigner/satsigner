@@ -1,6 +1,6 @@
 import { router } from 'expo-router'
 import { useState } from 'react'
-import { View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { TabView } from 'react-native-tab-view'
 import type { SceneRendererProps } from 'react-native-tab-view'
 
@@ -59,7 +59,7 @@ function TimeLock() {
             setTimeLockType(type)
             setTabIndex(index)
           }}
-          style={{ flex: 1 }}
+          style={styles.tabButton}
         />
       ))}
     </SSHStack>
@@ -208,3 +208,9 @@ function TimeLock() {
 }
 
 export default TimeLock
+
+const styles = StyleSheet.create({
+  tabButton: {
+    flex: 1
+  }
+})

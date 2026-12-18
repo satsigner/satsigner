@@ -377,16 +377,11 @@ type BlockDetailsProps = {
 }
 
 function BlockDetails({ block, onClose }: BlockDetailsProps) {
-  const { width } = useWindowDimensions()
-
   if (block === null) {
     return null
   }
 
-  const horizontalPadding = 20 * 2
-  const columnStyle = {
-    width: (width - horizontalPadding) / 3
-  }
+  const columnStyle = styles.blockDetailsColumn
 
   const tn = _tn('explorer.difficulty.blockDetails')
 
@@ -460,9 +455,13 @@ function BlockDetails({ block, onClose }: BlockDetailsProps) {
 }
 
 const styles = StyleSheet.create({
+  blockDetailsColumn: {
+    flex: 1
+  },
   blockDetailsSectionGroup: {
     alignItems: 'flex-start',
-    gap: 0
+    gap: 0,
+    width: '100%'
   },
   canvasContainer: {
     flex: 1,

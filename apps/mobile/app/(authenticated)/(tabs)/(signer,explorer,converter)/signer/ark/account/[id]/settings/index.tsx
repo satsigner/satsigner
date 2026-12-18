@@ -219,7 +219,10 @@ export default function ArkAccountSettingsPage() {
           )
         }}
       />
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         <SSVStack gap="none">
           <SSSettingsCards
             title={t('ark.refresh.allTitle')}
@@ -426,5 +429,8 @@ const styles = StyleSheet.create({
   modalContent: {
     paddingVertical: 8,
     width: '100%'
+  },
+  scrollContent: {
+    paddingBottom: Layout.mainContainer.paddingBottom
   }
 })

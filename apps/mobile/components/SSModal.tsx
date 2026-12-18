@@ -15,6 +15,8 @@ type SSModalProps = {
   fullOpacity?: boolean
   closeButtonVariant?: SSButtonProps['variant']
   confirmVariant?: SSButtonProps['variant']
+  confirmLoading?: boolean
+  dismissible?: boolean
   label?: string
   showLabel?: boolean
   title?: string
@@ -29,6 +31,8 @@ function SSModal({
   fullOpacity = false,
   closeButtonVariant = 'ghost',
   confirmVariant = 'gradient',
+  confirmLoading = false,
+  dismissible = true,
   label = t('common.cancel'),
   showLabel = true,
   title,
@@ -46,7 +50,7 @@ function SSModal({
       visible={visible}
       transparent
       animationType="fade"
-      onRequestClose={showCancel ? onClose : undefined}
+      onRequestClose={dismissible ? onClose : undefined}
     >
       <View
         style={[
@@ -58,7 +62,12 @@ function SSModal({
         <View style={styles.container}>
           <SSVStack justifyBetween itemsCenter style={styles.innerContainer}>
             {title ? (
-              <SSVStack gap="lg" itemsCenter widthFull>
+              <SSVStack
+                gap="lg"
+                itemsCenter
+                widthFull
+                style={styles.titledBody}
+              >
                 <SSText center uppercase style={styles.title}>
                   {title}
                 </SSText>
@@ -73,6 +82,7 @@ function SSModal({
                   <SSButton
                     label={confirmLabel}
                     variant={confirmVariant}
+                    loading={confirmLoading}
                     onPress={onConfirm}
                   />
                 ) : null}
@@ -116,6 +126,9 @@ const styles = StyleSheet.create({
   title: {
     color: Colors.gray[100],
     letterSpacing: 1
+  },
+  titledBody: {
+    flex: 1
   }
 })
 

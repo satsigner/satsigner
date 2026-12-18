@@ -206,8 +206,11 @@ function AddressDetails() {
         onConfirm={confirmSweep}
         onCancel={cancelSweep}
       />
-      <SSMainLayout style={{ paddingBottom: 24, paddingTop: 12 }}>
-        <ScrollView showsVerticalScrollIndicator={false}>
+      <SSMainLayout style={{ paddingTop: 12 }}>
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: 24 }}
+          showsVerticalScrollIndicator={false}
+        >
           <SSVStack>
             <SSVStack>
               <SSText weight="bold" uppercase size="md">

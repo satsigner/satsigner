@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard'
 import { Stack, useRouter } from 'expo-router'
 import { useRef, useState } from 'react'
-import { ScrollView } from 'react-native'
+import { ScrollView, StyleSheet } from 'react-native'
 import { toast } from 'sonner-native'
 
 import SSButton from '@/components/SSButton'
@@ -410,31 +410,38 @@ export default function DeveloperDiagnosis() {
 
       <SSModal
         visible={reportPayload !== null}
+        title={t('settings.developer.diagnosis.report.title')}
+        confirmLabel={t('settings.developer.diagnosis.report.send')}
+        confirmVariant="secondary"
+        confirmLoading={reportSending}
+        onConfirm={handleSendReport}
         onClose={handleCloseReport}
         label={t('common.cancel')}
       >
-        <SSVStack gap="lg" widthFull style={{ flexShrink: 1 }}>
-          <SSText size="lg" weight="medium" center>
-            {t('settings.developer.diagnosis.report.title')}
-          </SSText>
+        <SSVStack gap="lg" widthFull style={styles.reportBody}>
           <SSText color="muted" center>
             {t('settings.developer.diagnosis.report.message')}
           </SSText>
           {reportPayload ? (
-            <ScrollView style={{ maxHeight: 240 }}>
+            <ScrollView style={styles.reportScroll}>
               <SSText type="mono" size="xs">
                 {JSON.stringify(reportPayload, null, 2)}
               </SSText>
             </ScrollView>
           ) : null}
-          <SSButton
-            label={t('settings.developer.diagnosis.report.send')}
-            variant="secondary"
-            loading={reportSending}
-            onPress={handleSendReport}
-          />
         </SSVStack>
       </SSModal>
     </>
   )
 }
+
+const REPORT_PREVIEW_MAX_HEIGHT = 240
+
+const styles = StyleSheet.create({
+  reportBody: {
+    flexShrink: 1
+  },
+  reportScroll: {
+    maxHeight: REPORT_PREVIEW_MAX_HEIGHT
+  }
+})
