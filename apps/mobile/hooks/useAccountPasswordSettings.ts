@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 
+import { useAccountPasswordLockout } from '@/hooks/useAccountPasswordLockout'
 import { t } from '@/locales'
 import type { Account } from '@/types/models/Account'
 import {
@@ -8,7 +9,6 @@ import {
   protectAccountWithPassword,
   removeAccountPasswordFlow
 } from '@/utils/accountPasswordFlow'
-import { getAccountPasswordLockedMessage } from '@/utils/accountPasswordLockout'
 import {
   getAccountPasswordFailures,
   normalizeAccountPassword
@@ -40,9 +40,9 @@ const EMPTY_FIELDS: Fields = {
   understood: false
 }
 
+// A lockout is not reported here: the form counts it down while it runs.
 function getAccountPasswordSettingsError(
-  result: Exclude<AccountPasswordSettingsResult, { kind: 'saved' }>,
-  nowMs: number
+  result: Exclude<AccountPasswordSettingsResult, { kind: 'saved' | 'locked' }>
 ): string {
   switch (result.kind) {
     case 'wrong': {
@@ -50,9 +50,6 @@ function getAccountPasswordSettingsError(
       return result.left === undefined
         ? wrong
         : `${wrong}\n${t('accountPassword.prompt.triesLeft', { count: result.left })}`
-    }
-    case 'locked': {
-      return getAccountPasswordLockedMessage(result.lockedUntil, nowMs)
     }
     case 'deleted': {
       return t('accountPassword.prompt.deleted')
@@ -137,6 +134,9 @@ function useAccountPasswordSettings(account: Account | undefined) {
     },
     onSettled: () => setFields(EMPTY_FIELDS)
   })
+  const lockout = useAccountPasswordLockout(account?.id, mutation.submittedAt)
+  // Setting a first password checks none, so no lockout holds it back.
+  const isHeldByLockout = mode !== 'set' && lockout.locked
 
   function setMode(next: AccountPasswordMode) {
     setModeState(next)
@@ -151,13 +151,15 @@ function useAccountPasswordSettings(account: Account | undefined) {
   return {
     failures: getAccountPasswordFailures(fields.next),
     fields,
+    lockedMessage: isHeldByLockout ? lockout.message : '',
     mode,
     result: mutation.data,
     saving: mutation.isPending,
     setField,
     setMode,
     submit: () => mutation.mutateAsync(),
-    submittable: canSubmit(mode, fields) && !mutation.isPending
+    submittable:
+      canSubmit(mode, fields) && !mutation.isPending && !isHeldByLockout
   }
 }
 
