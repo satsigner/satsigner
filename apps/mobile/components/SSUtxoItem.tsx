@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native'
 
+import { PRIVACY_MASK } from '@/constants/privacy'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
@@ -12,10 +13,10 @@ import { formatAddress, formatDate, formatNumber } from '@/utils/format'
 import { normalizeUtxoLabelForDisplay, parseLabel } from '@/utils/parse'
 
 import { SSIconExclude, SSIconPlus, SSIconX } from './icons'
+import SSAmountDisplay from './SSAmountDisplay'
 import SSExposureBadge from './SSExposureBadge'
 import SSIconButton from './SSIconButton'
 import SSPressable from './SSPressable'
-import SSStyledSatText from './SSStyledSatText'
 import SSText from './SSText'
 import SSUtxoBadges from './SSUtxoBadges'
 import SSUtxoSizeMeter from './SSUtxoSizeMeter'
@@ -29,6 +30,7 @@ type SSUtxoItemProps = Pick<
   | 'currencyUnit'
   | 'fiatCurrency'
   | 'fiatEnabled'
+  | 'privacyMode'
   | 'useZeroPadding'
 > & {
   utxo: Utxo
@@ -56,6 +58,7 @@ function SSUtxoItem({
   currencyUnit,
   fiatCurrency,
   fiatEnabled,
+  privacyMode,
   useZeroPadding
 }: SSUtxoItemProps) {
   const parsed = parseLabel(normalizeUtxoLabelForDisplay(utxo.label || ''))
@@ -86,7 +89,8 @@ function SSUtxoItem({
           )}
           <SSVStack gap="xxs">
             <SSHStack gap="xs" style={styles.amountRow}>
-              <SSStyledSatText
+              <SSAmountDisplay
+                privacyMode={privacyMode}
                 amount={utxo.value}
                 decimals={0}
                 useZeroPadding={useZeroPadding}
@@ -94,18 +98,18 @@ function SSUtxoItem({
                 textSize="xl"
                 weight="ultralight"
                 letterSpacing={Typography.amountLetterSpacing.card}
+                unitSize="xs"
               />
-              <SSText size="xs" color="muted">
-                {currencyUnit === 'btc' ? t('bitcoin.btc') : t('bitcoin.sats')}
-              </SSText>
             </SSHStack>
             {showFiat ? (
               <SSHStack gap="xs" style={styles.amountRow}>
                 <SSText size="sm" style={styles.fiatValue}>
-                  {formatNumber(
-                    satsToFiat(utxo.value, btcPrice, fiatEnabled),
-                    2
-                  )}
+                  {privacyMode
+                    ? PRIVACY_MASK
+                    : formatNumber(
+                        satsToFiat(utxo.value, btcPrice, fiatEnabled),
+                        2
+                      )}
                 </SSText>
                 <SSText size="sm" style={styles.fiatCurrency}>
                   {fiatCurrency}
