@@ -1,4 +1,5 @@
 import type { TextFontSize } from '@/styles/sizes'
+import { parseLabel } from '@/utils/parse'
 
 const LABEL_TEXT_SIZE_SM_THRESHOLD = 48
 const LABEL_TEXT_SIZE_MD_THRESHOLD = 32
@@ -21,4 +22,9 @@ function getLabelTextSize(label: string): TextFontSize {
   return 'xl'
 }
 
-export { getLabelTextSize }
+/** Tags of a saved label that the app-wide tag list does not hold yet. */
+function getNewLabelTags(savedLabel: string, knownTags: string[]): string[] {
+  return parseLabel(savedLabel).tags.filter((tag) => !knownTags.includes(tag))
+}
+
+export { getLabelTextSize, getNewLabelTags }
