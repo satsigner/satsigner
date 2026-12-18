@@ -327,19 +327,24 @@ describe('useSyncAccountWithWallet quick check', () => {
     expect(jest.mocked(syncWallet).mock.calls[0][4]).toBe(true)
   })
 
-  it('scans every address when the wallet lost the account history', async () => {
+  it('syncs every known address when the wallet lost the account history', async () => {
     const account = makeAccount()
     useAccountsStore.setState({ accounts: [account] })
     jest.mocked(wallet.getTx).mockReturnValue(undefined)
     jest.mocked(readAddressActivity).mockResolvedValue(UNCHANGED)
+    const reveal = jest.spyOn(bdkWalletMappers, 'revealKnownAddresses')
     const hook = renderWalletSync()
 
     await hook.current?.syncAccountWithWallet(account, wallet)
 
     expect(readAddressActivity).not.toHaveBeenCalled()
+    expect(reveal).toHaveBeenCalledWith(wallet, account, expect.any(Number))
     expect(syncWallet).toHaveBeenCalledTimes(1)
-    expect(jest.mocked(syncWallet).mock.calls[0][0]).toBe(wallet)
-    expect(jest.mocked(syncWallet).mock.calls[0][4]).toBe(true)
+    const [firstCall] = jest.mocked(syncWallet).mock.calls
+    expect(firstCall[0]).toBe(wallet)
+    expect(firstCall[4]).toBe(false)
+    expect(firstCall.at(10)?.partialTarget).toBeUndefined()
+    reveal.mockRestore()
   })
 
   it('quick-checks an account already synced before lastFullCheckAt existed', async () => {

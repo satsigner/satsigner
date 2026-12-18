@@ -276,20 +276,22 @@ async function syncWalletAccount({
   const scanWallet = useCoreWallet
     ? wallet
     : await walletForServerChain(latest, wallet, server, signal)
-  // A wallet replaced for another chain starts empty, and so does one whose
-  // database an account lock deleted: find all its history.
-  const isWalletEmpty =
-    scanWallet !== wallet ||
-    (!useCoreWallet &&
-      hasWalletLostAccountHistory(
-        latest,
-        (txid) => scanWallet.getTx(txid) !== undefined
-      ))
+  // A wallet replaced for another chain starts empty: find all its history.
+  const isOnOtherChain = scanWallet !== wallet
+  // A wallet whose database an account lock deleted is empty too, but the
+  // account's addresses still hold, so syncing all of them brings it back.
+  const hasLostHistory =
+    !useCoreWallet &&
+    hasWalletLostAccountHistory(
+      latest,
+      (txid) => scanWallet.getTx(txid) !== undefined
+    )
 
   let quickCheckDetectedChange = false
   let pendingStatusHashes: StatusHashMap = {}
   if (
-    !isWalletEmpty &&
+    !isOnOtherChain &&
+    !hasLostHistory &&
     shouldQuickCheck(latest, server, forceFullScan || skipQuickCheck)
   ) {
     const { observedStatusHashes, unchangedAccount } = await quickCheckAccount({
@@ -371,7 +373,12 @@ async function syncWalletAccount({
     walletSummary = coreResult
     newRpcLastBlockHash = coreResult.rpcLastBlockHash
   } else {
-    const isScanFull = isFullScan || isWalletEmpty
+    // An RPC catch-up starts at the wallet's checkpoint, the genesis block for
+    // an empty wallet, while a full scan starts at the birthday.
+    const isScanFull =
+      isFullScan ||
+      isOnOtherChain ||
+      (hasLostHistory && server.backend === 'rpc')
     if (!isScanFull) {
       revealKnownAddresses(scanWallet, latest, config.stopGap)
     }

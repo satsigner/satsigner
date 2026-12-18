@@ -58,9 +58,9 @@ function shouldFullScan({
 
 /**
  * Whether the wallet knows none of the transactions the account remembers.
- * Its database was created again (an account lock deletes it), so neither a
- * quick check nor an incremental sync gives it back the UTXOs the account
- * still shows, and spending them fails.
+ * Its database was created again (an account lock deletes it), and a quick
+ * check, which only asks whether anything changed, never gives it back the
+ * UTXOs the account still shows, so spending them fails.
  */
 function hasWalletLostAccountHistory(
   account: { transactions: readonly Pick<Transaction, 'id'>[] },
