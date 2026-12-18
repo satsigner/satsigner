@@ -271,6 +271,27 @@ describe('getSearchableAddresses', () => {
     ).toStrictEqual(['bc1qchange'])
   })
 
+  it('treats a digits-only query as an index, not an address or path fragment', () => {
+    const receive = makeAddress({
+      address: 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq',
+      index: 0,
+      keychain: 'external'
+    })
+    const change = makeAddress({
+      address: 'bc1q8c6fshw2dlwun7ekn9qwf37cu2rn755upcp6el',
+      index: 1,
+      keychain: 'internal'
+    })
+    const searchable = getSearchableAddresses(makeAccount([receive, change]))
+
+    expect(
+      addrs(filterAddresses(searchable, { ...noFilters, query: '1' }))
+    ).toStrictEqual([change.address])
+    expect(
+      addrs(filterAddresses(searchable, { ...noFilters, query: '8' }))
+    ).toStrictEqual([])
+  })
+
   it('leaves imported addresses without a path', () => {
     const imported = makeAddress({
       address: 'bc1qimported',

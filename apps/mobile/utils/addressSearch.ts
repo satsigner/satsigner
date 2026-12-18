@@ -28,6 +28,8 @@ type AddressSearchFilters = {
 type ExposureByAddress = ReadonlyMap<string, AddressExposureAnalysis>
 
 const NO_EXPOSURE: ExposureByAddress = new Map()
+const INDEX_QUERY_PATTERN = /^\d+$/
+const PATH_SEPARATOR = '/'
 
 function getTagsOf(address: Address) {
   return parseLabel(address.label ?? '').tags
@@ -56,18 +58,30 @@ function isAddressUsed(address: Address) {
   return address.summary.transactions > 0 || isAddressFunded(address)
 }
 
+function matchesLabel(address: Address, needle: string) {
+  return parseLabel(address.label ?? '')
+    .label.toLowerCase()
+    .includes(needle)
+}
+
+// Digits appear in nearly every address and derivation path, so a digits-only
+// query looks up an index, and a path query needs a path separator.
+function matchesLocation(address: Address, needle: string) {
+  if (INDEX_QUERY_PATTERN.test(needle)) {
+    return address.index !== undefined && String(address.index) === needle
+  }
+  if (needle.includes(PATH_SEPARATOR)) {
+    return address.derivationPath?.toLowerCase().includes(needle) ?? false
+  }
+  return address.address.toLowerCase().includes(needle)
+}
+
 function matchesQuery(address: Address, query: string) {
   const needle = query.trim().toLowerCase()
   if (!needle) {
     return true
   }
-  const { label } = parseLabel(address.label ?? '')
-  return (
-    label.toLowerCase().includes(needle) ||
-    address.address.toLowerCase().includes(needle) ||
-    (address.derivationPath?.toLowerCase().includes(needle) ?? false) ||
-    (address.index !== undefined && String(address.index) === needle)
-  )
+  return matchesLabel(address, needle) || matchesLocation(address, needle)
 }
 
 function matchesKeychain(address: Address, keychain?: AddressKeychainFilter) {
