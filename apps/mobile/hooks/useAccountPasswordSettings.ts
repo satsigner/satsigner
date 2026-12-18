@@ -8,16 +8,13 @@ import {
   protectAccountWithPassword,
   removeAccountPasswordFlow
 } from '@/utils/accountPasswordFlow'
+import { getAccountPasswordLockedMessage } from '@/utils/accountPasswordLockout'
 import {
   getAccountPasswordFailures,
   normalizeAccountPassword
 } from '@/utils/accountPasswordRules'
 import { checkAccountPassword } from '@/utils/accountPasswordUnlock'
 import type { AccountPasswordRejection } from '@/utils/accountPasswordUnlock'
-import {
-  formatPinLockoutRemaining,
-  getPinLockoutRemainingMs
-} from '@/utils/pinAttempts'
 
 type AccountPasswordMode = 'set' | 'change' | 'remove'
 
@@ -55,11 +52,7 @@ function getAccountPasswordSettingsError(
         : `${wrong}\n${t('accountPassword.prompt.triesLeft', { count: result.left })}`
     }
     case 'locked': {
-      return t('accountPassword.prompt.locked', {
-        time: formatPinLockoutRemaining(
-          getPinLockoutRemainingMs(result.lockedUntil, nowMs)
-        )
-      })
+      return getAccountPasswordLockedMessage(result.lockedUntil, nowMs)
     }
     case 'deleted': {
       return t('accountPassword.prompt.deleted')

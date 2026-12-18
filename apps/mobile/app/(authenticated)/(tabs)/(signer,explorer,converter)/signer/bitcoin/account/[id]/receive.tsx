@@ -1248,6 +1248,7 @@ export default function Receive() {
       />
       <SSAccountPasswordPrompt
         error={passwordPrompt.prompt.error}
+        locked={passwordPrompt.prompt.locked}
         onCancel={passwordPrompt.cancel}
         onSubmit={passwordPrompt.submit}
         reason={passwordPrompt.prompt.reason}

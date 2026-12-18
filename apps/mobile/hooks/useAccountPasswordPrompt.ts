@@ -2,19 +2,17 @@ import { router } from 'expo-router'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner-native'
 
+import { COUNTDOWN_TICK_MS } from '@/constants/time'
 import { useMountEffect } from '@/hooks/useMountEffect'
 import { useNow } from '@/hooks/useNow'
 import { t } from '@/locales'
 import { useAuthStore } from '@/store/auth'
 import type { Account, UnlockedSecret } from '@/types/models/Account'
+import { getAccountPasswordLockedMessage } from '@/utils/accountPasswordLockout'
 import {
   submitAccountPassword,
   submitAccountVaultUnlock
 } from '@/utils/accountPasswordUnlock'
-import {
-  formatPinLockoutRemaining,
-  getPinLockoutRemainingMs
-} from '@/utils/pinAttempts'
 
 type SecretsPromptRequest = {
   kind: 'secrets'
@@ -55,7 +53,6 @@ const CLOSED: PromptState = {
 }
 
 const ACCOUNT_LIST_ROUTE = '/signer/bitcoin/accountList'
-const LOCKOUT_TICK_MS = 1000
 
 function wrongPasswordMessage(left: number | undefined) {
   if (left === undefined) {
@@ -67,16 +64,6 @@ function wrongPasswordMessage(left: number | undefined) {
   )}`
 }
 
-function lockedMessage(lockedUntil: number, nowMs: number) {
-  const remainingMs = getPinLockoutRemainingMs(lockedUntil, nowMs)
-  if (remainingMs === 0) {
-    return ''
-  }
-  return t('accountPassword.prompt.locked', {
-    time: formatPinLockoutRemaining(remainingMs)
-  })
-}
-
 function failureMessage(failure: PromptFailure | null, nowMs: number) {
   if (!failure) {
     return ''
@@ -86,7 +73,7 @@ function failureMessage(failure: PromptFailure | null, nowMs: number) {
       return wrongPasswordMessage(failure.left)
     }
     case 'locked': {
-      return lockedMessage(failure.lockedUntil, nowMs)
+      return getAccountPasswordLockedMessage(failure.lockedUntil, nowMs)
     }
     case 'failed': {
       return t('accountPassword.prompt.failed')
@@ -107,13 +94,17 @@ function useAccountPasswordPrompt() {
   const [state, setState] = useState<PromptState>(CLOSED)
   const pending = useRef<PromptRequest | null>(null)
   const inFlight = useRef<PromptRequest | null>(null)
-  const tickMs = useNow(
-    LOCKOUT_TICK_MS,
-    state.visible && state.failure?.kind === 'locked'
-  )
+  const lockedUntil =
+    state.failure?.kind === 'locked' ? state.failure.lockedUntil : undefined
+  const tickMs = useNow({
+    enabled: state.visible && lockedUntil !== undefined,
+    intervalMs: COUNTDOWN_TICK_MS,
+    until: lockedUntil
+  })
   // The clock only ticks during a lockout, so its last reading can be older
   // than the failure that started one.
   const nowMs = Math.max(tickMs, state.failedAtMs)
+  const isLocked = lockedUntil !== undefined && nowMs < lockedUntil
 
   function cancelPending() {
     const request = pending.current
@@ -259,6 +250,7 @@ function useAccountPasswordPrompt() {
     cancel,
     prompt: {
       error: failureMessage(state.failure, nowMs),
+      locked: isLocked,
       reason: state.reason,
       submitting: state.submitting,
       visible: state.visible

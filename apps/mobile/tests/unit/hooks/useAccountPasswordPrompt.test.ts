@@ -236,5 +236,20 @@ describe('useAccountPasswordPrompt', () => {
 
       expect(hook.current?.prompt.error).toBe('')
     })
+
+    it('holds unlocking until the lockout is over', async () => {
+      const hook = renderPrompt()
+      request(hook)
+      await submitIntoLockout(hook)
+
+      expect(hook.current?.prompt.locked).toBe(true)
+
+      act(() => {
+        jest.advanceTimersByTime(LOCKOUT_MS)
+      })
+
+      expect(hook.current?.prompt.locked).toBe(false)
+      expect(jest.getTimerCount()).toBe(0)
+    })
   })
 })
