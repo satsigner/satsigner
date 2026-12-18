@@ -79,8 +79,7 @@ export function getProjectedMinerFeeSats(params: {
   const { vsize: baseVsize } = estimateTransactionSize(
     params.inputs,
     params.fundingOutputs,
-    false,
-    params.multisig
+    { multisig: params.multisig }
   )
   const baseFee = Math.round(params.feeRate * baseVsize)
   const hasFundingChange =
@@ -88,8 +87,7 @@ export function getProjectedMinerFeeSats(params: {
   const { vsize } = estimateTransactionSize(
     params.inputs,
     params.fundingOutputs,
-    hasFundingChange,
-    params.multisig
+    { hasChange: hasFundingChange, multisig: params.multisig }
   )
 
   return Math.round(params.feeRate * vsize)

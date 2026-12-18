@@ -1,5 +1,6 @@
 import { hex } from '@scure/base'
 import * as bitcoinjs from 'bitcoinjs-lib'
+import varuint from 'varuint-bitcoin'
 
 import {
   COMPRESSED_PUBKEY_BYTES,
@@ -121,15 +122,6 @@ const MULTISIG_SCRIPT_OPCODE_BYTES = 3
 const CHECKMULTISIG_DUMMY_BYTES = 1
 const MAX_DIRECT_PUSH_BYTES = 75
 const MAX_PUSHDATA1_BYTES = 0xff
-const MAX_ONE_BYTE_COMPACT_SIZE = 0xfc
-const MAX_THREE_BYTE_COMPACT_SIZE = 0xff_ff
-
-function compactSizeBytes(value: number) {
-  if (value <= MAX_ONE_BYTE_COMPACT_SIZE) {
-    return 1
-  }
-  return value <= MAX_THREE_BYTE_COMPACT_SIZE ? 3 : 5
-}
 
 function pushOpcodeBytes(dataBytes: number) {
   if (dataBytes <= MAX_DIRECT_PUSH_BYTES) {
@@ -141,7 +133,7 @@ function pushOpcodeBytes(dataBytes: number) {
 function inputBaseBytes(scriptSigBytes: number) {
   return (
     INPUT_OUTPOINT_AND_SEQUENCE_BYTES +
-    compactSizeBytes(scriptSigBytes) +
+    varuint.encodingLength(scriptSigBytes) +
     scriptSigBytes
   )
 }
@@ -164,10 +156,10 @@ function getMultisigInputSize({
   // The empty item, the signatures and the witness script.
   const witnessItems = required + 2
   const witness =
-    compactSizeBytes(witnessItems) +
+    varuint.encodingLength(witnessItems) +
     CHECKMULTISIG_DUMMY_BYTES +
     signatureBytes +
-    compactSizeBytes(scriptBytes) +
+    varuint.encodingLength(scriptBytes) +
     scriptBytes
 
   switch (scriptType) {
@@ -275,11 +267,16 @@ export function legacyEstimateTransactionSize(
   return { size: totalSize, vsize }
 }
 
+type TransactionSizeOptions = {
+  /** Adds a change output paying to the first input's script type. */
+  hasChange?: boolean
+  multisig?: MultisigSpendPolicy
+}
+
 export function estimateTransactionSize(
   inputs: Utxo[],
   outputs: Output[],
-  hasChange?: boolean,
-  multisig?: MultisigSpendPolicy
+  { hasChange = false, multisig }: TransactionSizeOptions = {}
 ) {
   const inputTypeSizes = inputs.map((utxo) =>
     getInputSize(getUtxoScriptType(utxo), multisig)
@@ -601,7 +598,7 @@ export function estimateBuilderTransactionSize(
 ) {
   const inputArray = [...inputs.values()]
   return inputArray.length > 0
-    ? estimateTransactionSize(inputArray, outputs, false, multisig)
+    ? estimateTransactionSize(inputArray, outputs, { multisig })
     : legacyEstimateTransactionSize(inputs.size, outputs.length)
 }
 

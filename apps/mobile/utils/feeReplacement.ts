@@ -255,8 +255,7 @@ function buildCpfpDraft(input: {
   const childVsize = estimateTransactionSize(
     [input.utxo],
     [{ ...output, localId: '0' }],
-    false,
-    input.multisig
+    { multisig: input.multisig }
   ).vsize
   const fee = minimumChildFee({
     childVsize,

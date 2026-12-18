@@ -117,8 +117,7 @@ export function buildExposureSweepDraft({
   const { vsize } = estimateTransactionSize(
     inputs,
     [{ ...output, localId: '0' }],
-    false,
-    getMultisigSpendPolicy(account)
+    { multisig: getMultisigSpendPolicy(account) }
   )
   const fee = Math.round(feeRate * vsize)
   const amount = sumUtxoValues(inputs) - fee

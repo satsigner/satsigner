@@ -107,8 +107,7 @@ function SSCurrentTransactionChart({
   const baseSize = estimateTransactionSize(
     [...inputMap.values()],
     outputArray.map((o) => ({ ...o, to: o.to || '' })),
-    false,
-    multisig
+    { multisig }
   )
 
   const baseFee = Math.round(feeRateProp * baseSize.vsize)
@@ -118,8 +117,7 @@ function SSCurrentTransactionChart({
   const { size: txSize, vsize: txVsize } = estimateTransactionSize(
     [...inputMap.values()],
     outputArray.map((o) => ({ ...o, to: o.to || '' })),
-    hasChange,
-    multisig
+    { hasChange, multisig }
   )
 
   const safeTxSize = Number.isNaN(txSize) ? 0 : txSize

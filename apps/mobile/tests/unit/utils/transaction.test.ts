@@ -69,7 +69,7 @@ describe('transaction Utils', () => {
       const resultWithChange = estimateTransactionSize(
         [utxo1, utxo2],
         [output1],
-        true
+        { hasChange: true }
       )
       expect(resultWithChange.size).toBe(372)
       expect(resultWithChange.vsize).toBe(372)
@@ -108,7 +108,7 @@ describe('transaction Utils', () => {
       const resultWithChange = estimateTransactionSize(
         [utxo1, utxo2],
         [output1],
-        true
+        { hasChange: true }
       )
       expect(resultWithChange.size).toBe(373)
       expect(resultWithChange.vsize).toBe(211)
@@ -147,7 +147,7 @@ describe('transaction Utils', () => {
       const resultWithChange = estimateTransactionSize(
         [utxo1, utxo2],
         [output1],
-        true
+        { hasChange: true }
       )
       expect(resultWithChange.size).toBe(370)
       expect(resultWithChange.vsize).toBe(208)
@@ -186,7 +186,7 @@ describe('transaction Utils', () => {
       const resultWithChange = estimateTransactionSize(
         [utxo1, utxo2],
         [output1],
-        true
+        { hasChange: true }
       )
       expect(resultWithChange.size).toBe(382)
       expect(resultWithChange.vsize).toBe(220)
@@ -216,7 +216,9 @@ describe('transaction Utils', () => {
         to: 'tb1pamrzdpunsyqegkgx8hqg9qzcueucqhen248wmfzrl90njnq35y7qdh55pf'
       }
 
-      const resultWithChange = estimateTransactionSize([utxo1], [output1], true)
+      const resultWithChange = estimateTransactionSize([utxo1], [output1], {
+        hasChange: true
+      })
       expect(resultWithChange.size).toBe(205)
       expect(resultWithChange.vsize).toBe(154)
 

@@ -97,7 +97,7 @@ function signedMultisigSpend(policy: MultisigSpendPolicy, inputCount: number) {
   )
   const address = payment.address ?? ''
   const psbt = new bitcoinjs.Psbt({ network: NETWORK })
-  for (let vout = 0; vout < inputCount; vout += 1) {
+  for (const vout of Array.from({ length: inputCount }, (_, index) => index)) {
     addMultisigInput(psbt, policy, payment, vout)
   }
   psbt.addOutput({ address: P2PKH_RECIPIENT, value: PAYMENT_VALUE })
@@ -126,7 +126,10 @@ function signedMultisigSpend(policy: MultisigSpendPolicy, inputCount: number) {
   ]
   return {
     actualVsize: psbt.extractTransaction().virtualSize(),
-    estimatedVsize: estimateTransactionSize(utxos, outputs, true, policy).vsize
+    estimatedVsize: estimateTransactionSize(utxos, outputs, {
+      hasChange: true,
+      multisig: policy
+    }).vsize
   }
 }
 
@@ -193,10 +196,8 @@ describe('estimateTransactionSize for multisig inputs', () => {
     ]
 
     expect(
-      estimateTransactionSize([utxo], outputs, false, {
-        required: 2,
-        scriptType: 'P2TR',
-        total: 3
+      estimateTransactionSize([utxo], outputs, {
+        multisig: { required: 2, scriptType: 'P2TR', total: 3 }
       })
     ).toStrictEqual(estimateTransactionSize([utxo], outputs))
   })

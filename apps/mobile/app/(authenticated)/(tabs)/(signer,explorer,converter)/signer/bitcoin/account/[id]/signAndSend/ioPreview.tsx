@@ -433,12 +433,10 @@ export default function IOPreview() {
 
         const feeFn = (inputCount: number, hasChange: boolean) => {
           const mockInputs = selectableUtxos.slice(0, inputCount)
-          const { vsize } = estimateTransactionSize(
-            mockInputs,
-            outputs,
+          const { vsize } = estimateTransactionSize(mockInputs, outputs, {
             hasChange,
             multisig
-          )
+          })
           return Math.floor(effectiveFeeRate * vsize)
         }
 
@@ -518,8 +516,7 @@ export default function IOPreview() {
     const { size, vsize } = estimateTransactionSize(
       [...inputs.values()],
       outputs,
-      false,
-      multisig
+      { multisig }
     )
     return { size, vsize }
   }, [inputs, outputs, multisig])
@@ -695,8 +692,7 @@ export default function IOPreview() {
     const { size, vsize } = estimateTransactionSize(
       [...inputs.values()],
       outputs,
-      hasChange,
-      multisig
+      { hasChange, multisig }
     )
     return { size, vsize }
   }, [inputs, outputs, hasChange, multisig])
