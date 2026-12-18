@@ -125,8 +125,8 @@ const STATUS_SUMMARY_KEYS = {
 } as const
 
 const EXPOSURE_SUMMARY_KEYS = {
-  exposed: 'account.addressSearch.exposureExposed',
-  reused: 'account.addressSearch.exposureReused'
+  exposed: 'address.exposure.filter.exposed',
+  reused: 'address.exposure.filter.reused'
 } as const
 
 function describeActiveAddressFilters({

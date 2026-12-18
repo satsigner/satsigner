@@ -68,9 +68,9 @@ const STATUS_OPTIONS = [
 }[]
 
 const EXPOSURE_OPTIONS = [
-  { exposure: 'all', labelKey: 'account.addressSearch.exposureAll' },
-  { exposure: 'exposed', labelKey: 'account.addressSearch.exposureExposed' },
-  { exposure: 'reused', labelKey: 'account.addressSearch.exposureReused' }
+  { exposure: 'all', labelKey: 'address.exposure.filter.all' },
+  { exposure: 'exposed', labelKey: 'address.exposure.filter.exposed' },
+  { exposure: 'reused', labelKey: 'address.exposure.filter.reused' }
 ] as const satisfies {
   exposure: AddressExposureFilter
   labelKey: string
