@@ -116,8 +116,11 @@ export type MultisigSpendPolicy = {
 
 // txid, vout and sequence of every input.
 const INPUT_OUTPOINT_AND_SEQUENCE_BYTES = 40
-// OP_m, OP_n and OP_CHECKMULTISIG around the keys.
-const MULTISIG_SCRIPT_OPCODE_BYTES = 3
+const CHECKMULTISIG_OPCODE_BYTES = 1
+// OP_1 to OP_16 put a small number in one byte; a larger one is pushed as
+// a one-byte number, which covers the 20 keys OP_CHECKMULTISIG takes.
+const MAX_SMALL_INTEGER_OPCODE = 16
+const PUSHED_SCRIPT_NUMBER_BYTES = 2
 // OP_CHECKMULTISIG pops one item more than the signatures: an empty one.
 const CHECKMULTISIG_DUMMY_BYTES = 1
 const MAX_DIRECT_PUSH_BYTES = 75
@@ -128,6 +131,10 @@ function pushOpcodeBytes(dataBytes: number) {
     return 1
   }
   return dataBytes <= MAX_PUSHDATA1_BYTES ? 2 : 3
+}
+
+function scriptNumberBytes(value: number) {
+  return value <= MAX_SMALL_INTEGER_OPCODE ? 1 : PUSHED_SCRIPT_NUMBER_BYTES
 }
 
 function inputBaseBytes(scriptSigBytes: number) {
@@ -148,8 +155,11 @@ function getMultisigInputSize({
   total
 }: MultisigSpendPolicy): InputSize | undefined {
   const scriptBytes =
-    MULTISIG_SCRIPT_OPCODE_BYTES +
-    total * (pushOpcodeBytes(COMPRESSED_PUBKEY_BYTES) + COMPRESSED_PUBKEY_BYTES)
+    scriptNumberBytes(required) +
+    total *
+      (pushOpcodeBytes(COMPRESSED_PUBKEY_BYTES) + COMPRESSED_PUBKEY_BYTES) +
+    scriptNumberBytes(total) +
+    CHECKMULTISIG_OPCODE_BYTES
   const signatureBytes =
     required *
     (pushOpcodeBytes(MAX_PARTIAL_SIGNATURE_BYTES) + MAX_PARTIAL_SIGNATURE_BYTES)

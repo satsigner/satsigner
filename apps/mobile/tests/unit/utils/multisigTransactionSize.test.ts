@@ -19,6 +19,8 @@ const P2PKH_RECIPIENT = '1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2'
 // estimate assumes.
 const MAX_SIGNATURE_SHORTFALL_BYTES = 2
 const PRIVATE_KEY_BYTES = 32
+// A low-S signature with a high R, plus its sighash byte.
+const LONGEST_SIGNATURE_BYTES = 72
 
 function makeSigner(scalar: number) {
   const privateKey = Buffer.alloc(PRIVATE_KEY_BYTES)
@@ -124,13 +126,34 @@ function signedMultisigSpend(policy: MultisigSpendPolicy, inputCount: number) {
       to: P2PKH_RECIPIENT
     }
   ]
+  const transaction = psbt.extractTransaction()
+  const estimate = estimateTransactionSize(utxos, outputs, {
+    hasChange: true,
+    multisig: policy
+  })
   return {
-    actualVsize: psbt.extractTransaction().virtualSize(),
-    estimatedVsize: estimateTransactionSize(utxos, outputs, {
-      hasChange: true,
-      multisig: policy
-    }).vsize
+    actualVsize: transaction.virtualSize(),
+    estimatedSize: estimate.size,
+    estimatedVsize: estimate.vsize,
+    longestSignaturesSize: withLongestSignatures(transaction).byteLength()
   }
+}
+
+/** The transaction with every witness signature at its longest. */
+function withLongestSignatures(transaction: bitcoinjs.Transaction) {
+  const longest = transaction.clone()
+  for (const [inputIndex, input] of longest.ins.entries()) {
+    const lastItem = input.witness.length - 1
+    longest.setWitness(
+      inputIndex,
+      input.witness.map((item, itemIndex) =>
+        itemIndex === 0 || itemIndex === lastItem
+          ? item
+          : Buffer.alloc(LONGEST_SIGNATURE_BYTES)
+      )
+    )
+  }
+  return longest
 }
 
 function maxShortfallVbytes(policy: MultisigSpendPolicy, inputCount: number) {
@@ -179,6 +202,25 @@ describe('estimateTransactionSize for multisig inputs', () => {
       expect(estimatedVsize - actualVsize).toBeLessThanOrEqual(
         maxShortfallVbytes(policy, inputCount)
       )
+    }
+  )
+
+  it.each([
+    { required: 1, scriptType: 'P2WSH', total: 2 },
+    { required: 2, scriptType: 'P2WSH', total: 3 },
+    { required: 2, scriptType: 'P2SH-P2WSH', total: 3 },
+    { required: 2, scriptType: 'P2WSH', total: 16 },
+    { required: 17, scriptType: 'P2WSH', total: 17 },
+    { required: 2, scriptType: 'P2SH-P2WSH', total: 20 }
+  ] as const)(
+    'sizes a $required-of-$total $scriptType spend exactly when every signature is at its longest',
+    (policy) => {
+      const { estimatedSize, longestSignaturesSize } = signedMultisigSpend(
+        policy,
+        2
+      )
+
+      expect(estimatedSize).toBe(longestSignaturesSize)
     }
   )
 
