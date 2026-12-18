@@ -1,15 +1,15 @@
-import type { UseQueryResult } from '@tanstack/react-query'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
 
 import SSAmountDisplay from '@/components/SSAmountDisplay'
+import SSArkSpendableBalance from '@/components/SSArkSpendableBalance'
 import SSButton from '@/components/SSButton'
 import SSClipboardCopy from '@/components/SSClipboardCopy'
 import SSText from '@/components/SSText'
 import { PRIVACY_MASK } from '@/constants/privacy'
-import { useArkBalance } from '@/hooks/useArkBalance'
 import { useArkFeeEstimate } from '@/hooks/useArkFeeEstimate'
+import { useArkSpendableBalance } from '@/hooks/useArkSpendableBalance'
 import { useArkWallet } from '@/hooks/useArkWallet'
 import { useArkZapPay } from '@/hooks/useArkZapPay'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
@@ -21,8 +21,9 @@ import { t } from '@/locales'
 import { useArkStore } from '@/store/ark'
 import { useZapFlowStore } from '@/store/zapFlow'
 import { Colors, Sizes, Typography } from '@/styles'
-import type { ArkFeeEstimate } from '@/types/models/Ark'
 import { formatArkInvoiceLabel } from '@/utils/arkMovement'
+import { resolveArkPaymentCost } from '@/utils/arkPaymentCost'
+import type { ArkPaymentCostState } from '@/utils/arkPaymentCost'
 import { getBolt11Network } from '@/utils/bolt11Network'
 import { formatFiatPrice, formatNumber } from '@/utils/format'
 
@@ -48,7 +49,11 @@ export default function ArkPayInvoicePage() {
     state.accounts.find((a) => a.id === id)
   )
   const walletQuery = useArkWallet(id)
-  const balanceQuery = useArkBalance(id)
+  const {
+    isError: isBalanceError,
+    retry: retryBalance,
+    spendableSats
+  } = useArkSpendableBalance(id)
   const payMutation = useArkZapPay(id)
 
   const { btcPrice, currencyUnit, fiatCurrency, privacyMode, useZeroPadding } =
@@ -61,13 +66,16 @@ export default function ArkPayInvoicePage() {
     request: { amountSats: debouncedAmountSats, kind: 'lightning' }
   })
 
-  const spendableSats = balanceQuery.data?.spendableSats ?? 0
-  const feeSats = feeEstimateQuery.data?.feeSats
-  const totalSats = feeSats !== undefined ? amountSats + feeSats : undefined
-  const exceedsBalance =
-    totalSats !== undefined
-      ? totalSats > spendableSats
-      : amountSats > spendableSats
+  const paymentCost = resolveArkPaymentCost({
+    amountSats,
+    debouncedAmountSats,
+    feeSats: feeEstimateQuery.data?.feeSats,
+    isBalanceError,
+    isFeeError: feeEstimateQuery.isError,
+    isFeeFetching: feeEstimateQuery.isFetching,
+    isFeePlaceholder: feeEstimateQuery.isPlaceholderData,
+    spendableSats
+  })
 
   const invoiceNetwork = invoice ? getBolt11Network(invoice) : null
   const networkValid =
@@ -75,9 +83,7 @@ export default function ArkPayInvoicePage() {
 
   const canConfirm =
     Boolean(invoice) &&
-    amountSats > 0 &&
-    !exceedsBalance &&
-    feeSats !== undefined &&
+    paymentCost.canConfirm &&
     networkValid &&
     !payMutation.isPending &&
     !walletQuery.isPending
@@ -87,6 +93,10 @@ export default function ArkPayInvoicePage() {
       useZapFlowStore.getState().reportZapOutcome(invoice, 'cancelled')
     }
     router.back()
+  }
+
+  function handleRetryFeeEstimate() {
+    void feeEstimateQuery.refetch()
   }
 
   function handleConfirm() {
@@ -142,15 +152,16 @@ export default function ArkPayInvoicePage() {
                   : `${formatFiatPrice(amountSats, btcPrice)} ${fiatCurrency}`}
               </SSText>
             )}
-            <SSText color="muted" size="xs">
-              {t('ark.send.spendable', {
-                amount: privacyMode ? '••••' : formatNumber(spendableSats)
-              })}
-            </SSText>
-            {exceedsBalance && !payMutation.isPending && (
+            <SSArkSpendableBalance
+              isError={isBalanceError}
+              onRetry={retryBalance}
+              privacyMode={privacyMode}
+              spendableSats={spendableSats}
+            />
+            {paymentCost.exceedsBalance && !payMutation.isPending && (
               <SSText size="xs" style={{ color: Colors.warning }}>
                 {t(
-                  feeSats === undefined
+                  paymentCost.feeSats === undefined
                     ? 'ark.send.error.insufficientBalance'
                     : 'ark.send.error.insufficientBalanceWithFee'
                 )}
@@ -185,12 +196,10 @@ export default function ArkPayInvoicePage() {
             )}
           </SSVStack>
           <ArkInvoiceStats
-            amountSats={amountSats}
-            totalSats={totalSats}
             btcPrice={btcPrice}
             fiatCurrency={fiatCurrency}
-            feeSats={feeSats}
-            feeEstimateQuery={feeEstimateQuery}
+            onRetryFeeEstimate={handleRetryFeeEstimate}
+            paymentCost={paymentCost}
             privacyMode={privacyMode}
           />
           <SSHStack gap="sm" style={styles.actions}>
@@ -204,7 +213,11 @@ export default function ArkPayInvoicePage() {
             <SSButton
               label={t('ark.pay.confirm')}
               onPress={handleConfirm}
-              loading={payMutation.isPending || walletQuery.isPending}
+              loading={
+                payMutation.isPending ||
+                walletQuery.isPending ||
+                paymentCost.isEstimating
+              }
               disabled={!canConfirm}
               variant="secondary"
               style={styles.actionButton}
@@ -217,25 +230,24 @@ export default function ArkPayInvoicePage() {
 }
 
 type ArkInvoiceStatsProps = {
-  amountSats: number
   btcPrice: number
-  feeEstimateQuery: UseQueryResult<ArkFeeEstimate, Error>
-  feeSats?: number
   fiatCurrency: string
+  onRetryFeeEstimate: () => void
+  paymentCost: ArkPaymentCostState
   privacyMode: boolean
-  totalSats?: number
 }
 
 export function ArkInvoiceStats({
-  amountSats,
-  totalSats,
   btcPrice,
   fiatCurrency,
-  feeSats,
-  feeEstimateQuery,
+  onRetryFeeEstimate,
+  paymentCost,
   privacyMode
 }: ArkInvoiceStatsProps) {
-  if (amountSats <= 0) {
+  if (
+    paymentCost.status === 'idle' ||
+    paymentCost.status === 'balanceUnavailable'
+  ) {
     return null
   }
   return (
@@ -244,35 +256,38 @@ export function ArkInvoiceStats({
         <SSText color="muted" size="xs" uppercase>
           {t('ark.send.fee')}
         </SSText>
-        {feeSats !== undefined ? (
+        {paymentCost.feeSats !== undefined ? (
           <SSText size="sm">
-            {privacyMode ? PRIVACY_MASK : formatNumber(feeSats)}{' '}
+            {privacyMode ? PRIVACY_MASK : formatNumber(paymentCost.feeSats)}{' '}
             <SSText color="muted" size="xs">
               {t('bitcoin.sats')}
             </SSText>
           </SSText>
-        ) : feeEstimateQuery.isPending ? (
-          <SSText color="muted" size="sm">
-            {t('ark.send.feeEstimating')}
-          </SSText>
-        ) : feeEstimateQuery.error ? (
+        ) : paymentCost.isEstimating ? (
+          <SSHStack gap="xs" style={styles.estimatingRow}>
+            <ActivityIndicator size="small" color={Colors.gray[400]} />
+            <SSText color="muted" size="sm">
+              {t('ark.send.feeEstimating')}
+            </SSText>
+          </SSHStack>
+        ) : paymentCost.status === 'feeUnavailable' ? (
           <SSText
             size="sm"
             style={{ color: Colors.warning }}
-            onPress={() => feeEstimateQuery.refetch()}
+            onPress={onRetryFeeEstimate}
           >
             {t('ark.send.feeUnavailable')}
           </SSText>
         ) : null}
       </SSHStack>
-      {totalSats !== undefined && (
+      {paymentCost.totalSats !== undefined && (
         <SSHStack justifyBetween style={styles.totalRow}>
           <SSText color="muted" size="xs" uppercase>
             {t('ark.send.total')}
           </SSText>
           <SSVStack gap="none" style={styles.totalRightColumn}>
             <SSText size="md" weight="medium">
-              {privacyMode ? PRIVACY_MASK : formatNumber(totalSats)}{' '}
+              {privacyMode ? PRIVACY_MASK : formatNumber(paymentCost.totalSats)}{' '}
               <SSText color="muted" size="xs" weight="regular">
                 {t('bitcoin.sats')}
               </SSText>
@@ -281,7 +296,7 @@ export function ArkInvoiceStats({
               <SSText color="muted" size="xs">
                 {privacyMode
                   ? `${PRIVACY_MASK} ${fiatCurrency}`
-                  : `${formatFiatPrice(totalSats, btcPrice)} ${fiatCurrency}`}
+                  : `${formatFiatPrice(paymentCost.totalSats, btcPrice)} ${fiatCurrency}`}
               </SSText>
             )}
           </SSVStack>
@@ -308,6 +323,9 @@ export const styles = StyleSheet.create({
     borderRadius: Sizes.panel.borderRadius,
     borderWidth: Sizes.panel.borderWidth,
     padding: 12
+  },
+  estimatingRow: {
+    alignItems: 'center'
   },
   heroAmountRow: {
     alignItems: 'baseline'

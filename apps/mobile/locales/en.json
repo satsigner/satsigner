@@ -1127,6 +1127,7 @@
     "send.error.insufficientBalanceWithFee": "Amount plus fee exceeds spendable balance",
     "send.error.invalidDestination": "Invalid destination",
     "send.error.lnurlFetch": "Failed to fetch LNURL details",
+    "send.error.loadBalance": "Failed to load balance — tap to retry",
     "send.fee": "Estimated fee",
     "send.feeEstimating": "Estimating…",
     "send.feeUnavailable": "Fee unavailable — tap to retry",
