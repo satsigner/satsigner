@@ -260,6 +260,7 @@ export function ManageAccountAddresses({
       <SSModal
         visible={showDeleteAddressModal}
         onClose={() => setShowDeleteAddressModal(false)}
+        showLabel={false}
         fullOpacity
       >
         <SSVStack gap="lg" style={styles.modalContainer}>
@@ -270,13 +271,13 @@ export function ManageAccountAddresses({
           <SSVStack gap="sm">
             <SSButton
               label={t('common.yes')}
-              variant="outline"
+              variant="danger"
               uppercase
               onPress={() => deleteAddress(addressToDelete)}
             />
             <SSButton
               label={t('common.no')}
-              variant="danger"
+              variant="ghost"
               uppercase
               onPress={() => setShowDeleteAddressModal(false)}
             />
@@ -286,6 +287,7 @@ export function ManageAccountAddresses({
       <SSModal
         visible={showAddAddressModal}
         onClose={() => setShowAddAddressModal(false)}
+        showLabel={false}
         fullOpacity
       >
         <SSVStack gap="lg" style={styles.modalContainer}>
@@ -300,14 +302,14 @@ export function ManageAccountAddresses({
           <SSVStack gap="sm">
             <SSButton
               label={t('common.save')}
-              variant="outline"
+              variant="secondary"
               disabled={!addressInput || !validateAddress(addressInput)}
               uppercase
               onPress={() => handleAddAddress()}
             />
             <SSButton
               label={t('common.cancel')}
-              variant="danger"
+              variant="ghost"
               uppercase
               onPress={() => setShowAddAddressModal(false)}
             />
@@ -338,7 +340,7 @@ const styles = StyleSheet.create({
     paddingTop: 0
   },
   modalContainer: {
-    height: '100%',
+    flex: 1,
     justifyContent: 'center',
     width: '100%'
   }

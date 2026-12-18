@@ -36,7 +36,12 @@ export default function SSNip46ConnectionModal({
     : []
 
   return (
-    <SSModal visible={visible} fullOpacity onClose={onReject}>
+    <SSModal
+      visible={visible}
+      fullOpacity
+      showLabel={false}
+      onClose={onReject}
+    >
       <View style={styles.container}>
         <SSVStack gap="md" widthFull>
           <SSText size="sm" color="muted" uppercase>

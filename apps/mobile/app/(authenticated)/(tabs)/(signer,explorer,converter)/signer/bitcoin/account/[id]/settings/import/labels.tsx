@@ -260,17 +260,17 @@ export default function ImportLabels() {
       </SSModal>
       <SSModal
         visible={successMsgVisible}
+        label={t('common.close')}
         onClose={() => router.back()}
         fullOpacity
       >
         <SSVStack
           gap="lg"
-          style={{ height: '100%', justifyContent: 'center', width: '100%' }}
+          style={{ flex: 1, justifyContent: 'center', width: '100%' }}
         >
           <SSText uppercase size="md" center weight="bold">
             {t('import.success', { importCount, total: importCountTotal })}
           </SSText>
-          <SSButton label={t('common.close')} onPress={() => router.back()} />
         </SSVStack>
       </SSModal>
     </ScrollView>

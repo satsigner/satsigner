@@ -357,15 +357,14 @@ function ExplorerDifficulty() {
           />
         </SSVStack>
       </SSVStack>
-      <SSModal visible={modalVisible} onClose={closeModal}>
+      <SSModal
+        visible={modalVisible}
+        fullOpacity
+        label={t('common.close')}
+        onClose={closeModal}
+      >
         <SSVStack style={styles.modalContainer}>
           <BlockDetails block={selectedBlock} onClose={closeModal} />
-          <SSButton
-            label={t('common.close')}
-            onPress={closeModal}
-            variant="secondary"
-            style={{ width: width - 40 }}
-          />
         </SSVStack>
       </SSModal>
     </SSMainLayout>
@@ -454,8 +453,7 @@ function BlockDetails({ block, onClose }: BlockDetailsProps) {
       <SSButton
         label={t('explorer.difficulty.viewBlock')}
         onPress={openBlock}
-        variant="outline"
-        style={{ width: width - 40 }}
+        variant="secondary"
       />
     </>
   )
@@ -501,12 +499,9 @@ const styles = StyleSheet.create({
   },
   modalContainer: {
     alignItems: 'center',
-    backgroundColor: Colors.gray[950],
-    height: '100%',
+    flex: 1,
     justifyContent: 'center',
-    paddingHorizontal: 20,
-    width: '100%',
-    zIndex: 120
+    width: '100%'
   },
   navButton: {
     alignItems: 'center',

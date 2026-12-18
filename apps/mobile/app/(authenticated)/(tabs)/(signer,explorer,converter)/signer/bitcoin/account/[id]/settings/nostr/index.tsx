@@ -1261,11 +1261,15 @@ export default function NostrSync() {
           <SSText center size="md">
             {t('account.nostrSync.memberConfirmNew')}
           </SSText>
-          <SSButton onPress={confirmTrustMember} label={t('common.yes')} />
+          <SSButton
+            onPress={confirmTrustMember}
+            label={t('common.yes')}
+            variant="secondary"
+          />
           <SSButton
             onPress={() => setTrustMemberModalVisible(false)}
             label={t('common.cancel')}
-            variant="secondary"
+            variant="ghost"
           />
         </SSVStack>
       </SSModal>

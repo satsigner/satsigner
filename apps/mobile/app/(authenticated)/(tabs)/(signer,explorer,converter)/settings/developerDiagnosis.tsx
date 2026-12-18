@@ -413,7 +413,7 @@ export default function DeveloperDiagnosis() {
         onClose={handleCloseReport}
         label={t('common.cancel')}
       >
-        <SSVStack gap="lg">
+        <SSVStack gap="lg" widthFull style={{ flexShrink: 1 }}>
           <SSText size="lg" weight="medium" center>
             {t('settings.developer.diagnosis.report.title')}
           </SSText>
@@ -421,13 +421,15 @@ export default function DeveloperDiagnosis() {
             {t('settings.developer.diagnosis.report.message')}
           </SSText>
           {reportPayload ? (
-            <SSText type="mono" size="xs">
-              {JSON.stringify(reportPayload, null, 2)}
-            </SSText>
+            <ScrollView style={{ maxHeight: 240 }}>
+              <SSText type="mono" size="xs">
+                {JSON.stringify(reportPayload, null, 2)}
+              </SSText>
+            </ScrollView>
           ) : null}
           <SSButton
             label={t('settings.developer.diagnosis.report.send')}
-            variant="outline"
+            variant="secondary"
             loading={reportSending}
             onPress={handleSendReport}
           />
