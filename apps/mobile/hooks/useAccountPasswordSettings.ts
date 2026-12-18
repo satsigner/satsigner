@@ -15,6 +15,7 @@ import {
 } from '@/utils/accountPasswordRules'
 import { checkAccountPassword } from '@/utils/accountPasswordUnlock'
 import type { AccountPasswordRejection } from '@/utils/accountPasswordUnlock'
+import { getPinLockoutRemainingMs } from '@/utils/pinAttempts'
 
 type AccountPasswordMode = 'set' | 'change' | 'remove'
 
@@ -40,16 +41,24 @@ const EMPTY_FIELDS: Fields = {
   understood: false
 }
 
-// A lockout is not reported here: the form counts it down while it runs.
+/** What to tell the user about a failed submit, or null for nothing. */
 function getAccountPasswordSettingsError(
-  result: Exclude<AccountPasswordSettingsResult, { kind: 'saved' | 'locked' }>
-): string {
+  result: Exclude<AccountPasswordSettingsResult, { kind: 'saved' }>,
+  nowMs: number
+): string | null {
   switch (result.kind) {
     case 'wrong': {
       const wrong = t('accountPassword.settings.wrongPassword')
       return result.left === undefined
         ? wrong
         : `${wrong}\n${t('accountPassword.prompt.triesLeft', { count: result.left })}`
+    }
+    // The form counts a running lockout down. One that ran out while the
+    // password was checked leaves only that nothing changed.
+    case 'locked': {
+      return getPinLockoutRemainingMs(result.lockedUntil, nowMs) > 0
+        ? null
+        : t('accountPassword.settings.failed')
     }
     case 'deleted': {
       return t('accountPassword.prompt.deleted')

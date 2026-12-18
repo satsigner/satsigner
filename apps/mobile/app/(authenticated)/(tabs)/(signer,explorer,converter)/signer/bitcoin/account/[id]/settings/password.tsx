@@ -90,10 +90,10 @@ export default function AccountPasswordSettings() {
       router.back()
       return
     }
-    if (result.kind === 'locked') {
-      return
+    const error = getAccountPasswordSettingsError(result, Date.now())
+    if (error) {
+      toast.error(error)
     }
-    toast.error(getAccountPasswordSettingsError(result))
     if (result.kind === 'deleted') {
       router.replace('/signer/bitcoin/accountList')
     }
