@@ -1,6 +1,5 @@
 import { Modal, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Toaster } from 'sonner-native'
 
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
@@ -8,14 +7,14 @@ import { Colors, Layout } from '@/styles'
 
 import SSButton from './SSButton'
 import type { SSButtonProps } from './SSButton'
+import SSModalToaster from './SSModalToaster'
 import SSText from './SSText'
-
-const TOAST_LAYER_Z_INDEX = 999_999
 
 type SSModalProps = {
   visible: boolean
   fullOpacity?: boolean
   closeButtonVariant?: SSButtonProps['variant']
+  confirmVariant?: SSButtonProps['variant']
   label?: string
   showLabel?: boolean
   title?: string
@@ -29,6 +28,7 @@ function SSModal({
   visible,
   fullOpacity = false,
   closeButtonVariant = 'ghost',
+  confirmVariant = 'gradient',
   label = t('common.cancel'),
   showLabel = true,
   title,
@@ -72,7 +72,7 @@ function SSModal({
                 {onConfirm ? (
                   <SSButton
                     label={confirmLabel}
-                    variant="gradient"
+                    variant={confirmVariant}
                     onPress={onConfirm}
                   />
                 ) : null}
@@ -87,9 +87,7 @@ function SSModal({
             ) : null}
           </SSVStack>
         </View>
-        <View pointerEvents="box-none" style={styles.toastLayer}>
-          <Toaster position="top-center" style={styles.toaster} theme="dark" />
-        </View>
+        <SSModalToaster />
       </View>
     </Modal>
   )
@@ -118,19 +116,6 @@ const styles = StyleSheet.create({
   title: {
     color: Colors.gray[100],
     letterSpacing: 1
-  },
-  toastLayer: {
-    elevation: TOAST_LAYER_Z_INDEX,
-    inset: 0,
-    position: 'absolute',
-    zIndex: TOAST_LAYER_Z_INDEX
-  },
-  toaster: {
-    backgroundColor: Colors.gray[950],
-    borderColor: Colors.gray[800],
-    borderRadius: 8,
-    borderWidth: 1,
-    zIndex: TOAST_LAYER_Z_INDEX
   }
 })
 

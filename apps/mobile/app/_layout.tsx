@@ -16,6 +16,7 @@ import { useShallow } from 'zustand/react/shallow'
 import SSDevConsole from '@/components/SSDevConsole'
 import SSImageActionsSheet from '@/components/SSImageActionsSheet'
 import SSIntroAnimation from '@/components/SSIntroAnimation'
+import { TOASTER_STYLE } from '@/components/SSModalToaster'
 import { PRIVACY_OVERLAY_HIDE_DELAY_MS } from '@/constants/privacy'
 import { MS_PER_SECOND } from '@/constants/time'
 import { queryClient } from '@/lib/queryClient'
@@ -225,13 +226,7 @@ export default function RootLayout() {
             <Toaster
               theme="dark"
               position="top-center"
-              style={{
-                backgroundColor: Colors.gray[950],
-                borderColor: Colors.gray[800],
-                borderRadius: 8,
-                borderWidth: 1,
-                zIndex: 999_999
-              }}
+              style={TOASTER_STYLE}
             />
             {DEV_CONSOLE_AVAILABLE && devConsoleEnabled ? (
               <SSDevConsole />
