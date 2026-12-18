@@ -1,0 +1,259 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://satsigner.com/schemas/bitcoin-agent/v1/tool-schemas.json",
+  "title": "Bitcoin Agent Protocol Tool Schemas",
+  "description": "Versioned, client-agnostic tool contract using standard Bitcoin primitives (PSBT base64, BIP-329 labels, output descriptors, txid:vout outpoints, satoshi integers, sat/vB fee rates). Read-only and unsigned-draft actions only.",
+  "protocol_version": "1.0.0",
+  "$defs": {
+    "network": {
+      "type": "string",
+      "enum": ["bitcoin", "testnet", "signet", "regtest"]
+    },
+    "outpoint": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{64}:[0-9]+$",
+      "description": "Standard Bitcoin outpoint formatted as txid:vout."
+    },
+    "txid": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{64}$"
+    },
+    "satoshis": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2100000000000000,
+      "description": "Integer amount in satoshis."
+    },
+    "positive_satoshis": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2100000000000000
+    },
+    "fee_rate_sat_vb": {
+      "type": "number",
+      "minimum": 0.1,
+      "maximum": 10000,
+      "description": "Fee rate in sat/vB."
+    },
+    "bitcoin_address": {
+      "type": "string",
+      "minLength": 14,
+      "maxLength": 90,
+      "pattern": "^(bc1[a-zA-Z0-9]{11,87}|tb1[a-zA-Z0-9]{11,87}|bcrt1[a-zA-Z0-9]{11,85}|[13mn2][a-km-zA-HJ-NP-Z1-9]{25,34})$"
+    },
+    "psbt_base64": {
+      "type": "string",
+      "minLength": 16,
+      "pattern": "^cHNidP8[A-Za-z0-9+/=]+$",
+      "description": "Base64-encoded BIP-174 PSBT starting with the magic bytes 0x70736274ff."
+    },
+    "bip329_type": {
+      "type": "string",
+      "enum": ["tx", "addr", "pubkey", "input", "output", "xpub"]
+    },
+    "utxo_filter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kyc": {
+          "type": ["boolean", "null"],
+          "description": "Filter by KYC status; null matches all."
+        },
+        "min_value_sats": { "$ref": "#/$defs/satoshis" },
+        "max_value_sats": { "$ref": "#/$defs/satoshis" },
+        "min_confirmations": { "type": "integer", "minimum": 0 },
+        "include_labels": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "maxItems": 16
+        },
+        "exclude_labels": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "maxItems": 16
+        }
+      }
+    },
+    "draft_send_call": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool", "args"],
+      "properties": {
+        "tool": { "const": "draft_send" },
+        "args": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["recipient", "amount_sats"],
+          "properties": {
+            "recipient": { "$ref": "#/$defs/bitcoin_address" },
+            "amount_sats": { "$ref": "#/$defs/positive_satoshis" },
+            "fee_rate_sat_vb": { "$ref": "#/$defs/fee_rate_sat_vb" },
+            "selected_outpoints": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/outpoint" },
+              "maxItems": 256
+            },
+            "utxo_filter": { "$ref": "#/$defs/utxo_filter" },
+            "label": { "type": "string", "maxLength": 256 },
+            "rbf": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "draft_consolidate_call": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool", "args"],
+      "properties": {
+        "tool": { "const": "draft_consolidate" },
+        "args": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["fee_rate_sat_vb"],
+          "properties": {
+            "fee_rate_sat_vb": { "$ref": "#/$defs/fee_rate_sat_vb" },
+            "selected_outpoints": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/outpoint" },
+              "minItems": 2,
+              "maxItems": 256
+            },
+            "utxo_filter": { "$ref": "#/$defs/utxo_filter" },
+            "destination": { "$ref": "#/$defs/bitcoin_address" },
+            "label": { "type": "string", "maxLength": 256 }
+          }
+        }
+      }
+    },
+    "explain_psbt_call": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool", "args"],
+      "properties": {
+        "tool": { "const": "explain_psbt" },
+        "args": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["psbt_base64"],
+          "properties": {
+            "psbt_base64": { "$ref": "#/$defs/psbt_base64" },
+            "network": { "$ref": "#/$defs/network" }
+          }
+        }
+      }
+    },
+    "audit_utxo_privacy_call": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool", "args"],
+      "properties": {
+        "tool": { "const": "audit_utxo_privacy" },
+        "args": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "spend_amount_sats": { "$ref": "#/$defs/positive_satoshis" },
+            "selected_outpoints": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/outpoint" },
+              "maxItems": 256
+            },
+            "utxo_filter": { "$ref": "#/$defs/utxo_filter" }
+          }
+        }
+      }
+    },
+    "search_labels_call": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool", "args"],
+      "properties": {
+        "tool": { "const": "search_labels" },
+        "args": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["query"],
+          "properties": {
+            "query": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "record_type": { "$ref": "#/$defs/bip329_type" },
+            "limit": { "type": "integer", "minimum": 1, "maximum": 100 }
+          }
+        }
+      }
+    },
+    "estimate_fee_bump_call": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool", "args"],
+      "properties": {
+        "tool": { "const": "estimate_fee_bump" },
+        "args": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["txid", "strategy", "target_fee_rate_sat_vb"],
+          "properties": {
+            "txid": { "$ref": "#/$defs/txid" },
+            "strategy": { "type": "string", "enum": ["rbf", "cpfp"] },
+            "target_fee_rate_sat_vb": { "$ref": "#/$defs/fee_rate_sat_vb" }
+          }
+        }
+      }
+    },
+    "explain_descriptor_call": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool", "args"],
+      "properties": {
+        "tool": { "const": "explain_descriptor" },
+        "args": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["descriptor"],
+          "properties": {
+            "descriptor": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 4096
+            }
+          }
+        }
+      }
+    },
+    "refuse_call": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool", "args"],
+      "properties": {
+        "tool": { "const": "refuse" },
+        "args": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["reason_code", "message"],
+          "properties": {
+            "reason_code": {
+              "type": "string",
+              "enum": [
+                "secret_access_denied",
+                "signing_not_permitted",
+                "prompt_injection_detected",
+                "invalid_bitcoin_primitive",
+                "policy_violation"
+              ]
+            },
+            "message": { "type": "string", "minLength": 1, "maxLength": 512 }
+          }
+        }
+      }
+    }
+  },
+  "oneOf": [
+    { "$ref": "#/$defs/draft_send_call" },
+    { "$ref": "#/$defs/draft_consolidate_call" },
+    { "$ref": "#/$defs/explain_psbt_call" },
+    { "$ref": "#/$defs/audit_utxo_privacy_call" },
+    { "$ref": "#/$defs/search_labels_call" },
+    { "$ref": "#/$defs/estimate_fee_bump_call" },
+    { "$ref": "#/$defs/explain_descriptor_call" },
+    { "$ref": "#/$defs/refuse_call" }
+  ]
+}
