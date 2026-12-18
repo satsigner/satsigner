@@ -1566,6 +1566,15 @@ function DerivedAddresses({
         <SSHStack>
           <SSIconButton
             onPress={() =>
+              router.navigate(
+                `/signer/bitcoin/account/${account.id}/addressSearch`
+              )
+            }
+          >
+            <SSIconSearch height={18} width={18} />
+          </SSIconButton>
+          <SSIconButton
+            onPress={() =>
               setAddressView(addressView === 'table' ? 'list' : 'table')
             }
           >
