@@ -189,4 +189,52 @@ describe('useAccountPasswordPrompt', () => {
     expect(result.value).toBeNull()
     expect(hook.current?.prompt.visible).toBe(false)
   })
+
+  describe('lockout', () => {
+    const LOCKOUT_MS = 30_000
+
+    beforeEach(() => {
+      jest.useFakeTimers()
+    })
+
+    afterEach(() => {
+      jest.useRealTimers()
+    })
+
+    async function submitIntoLockout(hook: { current: Prompt | null }) {
+      jest.mocked(submitAccountPassword).mockResolvedValue({
+        kind: 'locked',
+        lockedUntil: Date.now() + LOCKOUT_MS
+      })
+      await act(async () => {
+        await hook.current?.submit('wrong')
+      })
+    }
+
+    it('counts the remaining time down', async () => {
+      const hook = renderPrompt()
+      request(hook)
+      await submitIntoLockout(hook)
+
+      expect(hook.current?.prompt.error).toContain('0:30')
+
+      act(() => {
+        jest.advanceTimersByTime(5000)
+      })
+
+      expect(hook.current?.prompt.error).toContain('0:25')
+    })
+
+    it('clears the message once the lockout is over', async () => {
+      const hook = renderPrompt()
+      request(hook)
+      await submitIntoLockout(hook)
+
+      act(() => {
+        jest.advanceTimersByTime(LOCKOUT_MS)
+      })
+
+      expect(hook.current?.prompt.error).toBe('')
+    })
+  })
 })

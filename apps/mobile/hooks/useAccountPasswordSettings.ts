@@ -14,7 +14,10 @@ import {
 } from '@/utils/accountPasswordRules'
 import { checkAccountPassword } from '@/utils/accountPasswordUnlock'
 import type { AccountPasswordRejection } from '@/utils/accountPasswordUnlock'
-import { formatPinLockoutRemaining } from '@/utils/pinAttempts'
+import {
+  formatPinLockoutRemaining,
+  getPinLockoutRemainingMs
+} from '@/utils/pinAttempts'
 
 type AccountPasswordMode = 'set' | 'change' | 'remove'
 
@@ -41,7 +44,8 @@ const EMPTY_FIELDS: Fields = {
 }
 
 function getAccountPasswordSettingsError(
-  result: Exclude<AccountPasswordSettingsResult, { kind: 'saved' }>
+  result: Exclude<AccountPasswordSettingsResult, { kind: 'saved' }>,
+  nowMs: number
 ): string {
   switch (result.kind) {
     case 'wrong': {
@@ -52,7 +56,9 @@ function getAccountPasswordSettingsError(
     }
     case 'locked': {
       return t('accountPassword.prompt.locked', {
-        time: formatPinLockoutRemaining(result.remainingMs)
+        time: formatPinLockoutRemaining(
+          getPinLockoutRemainingMs(result.lockedUntil, nowMs)
+        )
       })
     }
     case 'deleted': {

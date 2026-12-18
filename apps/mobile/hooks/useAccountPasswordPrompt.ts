@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { toast } from 'sonner-native'
 
 import { useMountEffect } from '@/hooks/useMountEffect'
+import { useNow } from '@/hooks/useNow'
 import { t } from '@/locales'
 import { useAuthStore } from '@/store/auth'
 import type { Account, UnlockedSecret } from '@/types/models/Account'
@@ -10,7 +11,10 @@ import {
   submitAccountPassword,
   submitAccountVaultUnlock
 } from '@/utils/accountPasswordUnlock'
-import { formatPinLockoutRemaining } from '@/utils/pinAttempts'
+import {
+  formatPinLockoutRemaining,
+  getPinLockoutRemainingMs
+} from '@/utils/pinAttempts'
 
 type SecretsPromptRequest = {
   kind: 'secrets'
@@ -28,26 +32,30 @@ type VaultPromptRequest = {
 
 type PromptRequest = SecretsPromptRequest | VaultPromptRequest
 
+type PromptFailure =
+  | { kind: 'wrong'; left?: number }
+  | { kind: 'locked'; lockedUntil: number }
+  | { kind: 'failed' }
+
 type PromptState = {
-  error: string
+  failure: PromptFailure | null
+  /** When the failure came in, so a lockout counts down from then. */
+  failedAtMs: number
   reason: string
   submitting: boolean
   visible: boolean
 }
 
 const CLOSED: PromptState = {
-  error: '',
+  failedAtMs: 0,
+  failure: null,
   reason: '',
   submitting: false,
   visible: false
 }
 
-type PromptFailure =
-  | { kind: 'wrong'; left?: number }
-  | { kind: 'locked'; remainingMs: number }
-  | { kind: 'failed' }
-
 const ACCOUNT_LIST_ROUTE = '/signer/bitcoin/accountList'
+const LOCKOUT_TICK_MS = 1000
 
 function wrongPasswordMessage(left: number | undefined) {
   if (left === undefined) {
@@ -59,15 +67,26 @@ function wrongPasswordMessage(left: number | undefined) {
   )}`
 }
 
-function failureMessage(failure: PromptFailure) {
+function lockedMessage(lockedUntil: number, nowMs: number) {
+  const remainingMs = getPinLockoutRemainingMs(lockedUntil, nowMs)
+  if (remainingMs === 0) {
+    return ''
+  }
+  return t('accountPassword.prompt.locked', {
+    time: formatPinLockoutRemaining(remainingMs)
+  })
+}
+
+function failureMessage(failure: PromptFailure | null, nowMs: number) {
+  if (!failure) {
+    return ''
+  }
   switch (failure.kind) {
     case 'wrong': {
       return wrongPasswordMessage(failure.left)
     }
     case 'locked': {
-      return t('accountPassword.prompt.locked', {
-        time: formatPinLockoutRemaining(failure.remainingMs)
-      })
+      return lockedMessage(failure.lockedUntil, nowMs)
     }
     case 'failed': {
       return t('accountPassword.prompt.failed')
@@ -88,6 +107,13 @@ function useAccountPasswordPrompt() {
   const [state, setState] = useState<PromptState>(CLOSED)
   const pending = useRef<PromptRequest | null>(null)
   const inFlight = useRef<PromptRequest | null>(null)
+  const tickMs = useNow(
+    LOCKOUT_TICK_MS,
+    state.visible && state.failure?.kind === 'locked'
+  )
+  // The clock only ticks during a lockout, so its last reading can be older
+  // than the failure that started one.
+  const nowMs = Math.max(tickMs, state.failedAtMs)
 
   function cancelPending() {
     const request = pending.current
@@ -141,9 +167,11 @@ function useAccountPasswordPrompt() {
   }
 
   function showFailure(failure: PromptFailure) {
+    const failedAtMs = Date.now()
     setState((current) => ({
       ...current,
-      error: failureMessage(failure),
+      failedAtMs,
+      failure,
       submitting: false
     }))
   }
@@ -200,7 +228,7 @@ function useAccountPasswordPrompt() {
       return
     }
     inFlight.current = request
-    setState((current) => ({ ...current, error: '', submitting: true }))
+    setState((current) => ({ ...current, failure: null, submitting: true }))
     await submitRequest(request, password)
     if (inFlight.current === request) {
       inFlight.current = null
@@ -229,7 +257,12 @@ function useAccountPasswordPrompt() {
 
   return {
     cancel,
-    prompt: state,
+    prompt: {
+      error: failureMessage(state.failure, nowMs),
+      reason: state.reason,
+      submitting: state.submitting,
+      visible: state.visible
+    },
     requestAccountSecrets,
     requestAccountUnlock,
     submit

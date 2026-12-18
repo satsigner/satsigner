@@ -90,7 +90,7 @@ export default function AccountPasswordSettings() {
       router.back()
       return
     }
-    toast.error(getAccountPasswordSettingsError(result))
+    toast.error(getAccountPasswordSettingsError(result, Date.now()))
     if (result.kind === 'deleted') {
       router.replace('/signer/bitcoin/accountList')
     }
