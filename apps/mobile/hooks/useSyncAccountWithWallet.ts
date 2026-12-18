@@ -30,7 +30,11 @@ import type { Account, SyncProgress } from '@/types/models/Account'
 import type { Prices } from '@/types/models/Blockchain'
 import type { Config, Server } from '@/types/settings/blockchain'
 import { updateAccountObjectLabels } from '@/utils/account'
-import { getSyncStallTimeoutMs, shouldFullScan } from '@/utils/accountSync'
+import {
+  getSyncStallTimeoutMs,
+  hasWalletLostAccountHistory,
+  shouldFullScan
+} from '@/utils/accountSync'
 import {
   cancelAccountSync,
   hasCurrentSyncRun,
@@ -272,13 +276,20 @@ async function syncWalletAccount({
   const scanWallet = useCoreWallet
     ? wallet
     : await walletForServerChain(latest, wallet, server, signal)
-  // A wallet replaced for another chain starts empty: find all its history.
-  const isOnOtherChain = scanWallet !== wallet
+  // A wallet replaced for another chain starts empty, and so does one whose
+  // database an account lock deleted: find all its history.
+  const isWalletEmpty =
+    scanWallet !== wallet ||
+    (!useCoreWallet &&
+      hasWalletLostAccountHistory(
+        latest,
+        (txid) => scanWallet.getTx(txid) !== undefined
+      ))
 
   let quickCheckDetectedChange = false
   let pendingStatusHashes: StatusHashMap = {}
   if (
-    !isOnOtherChain &&
+    !isWalletEmpty &&
     shouldQuickCheck(latest, server, forceFullScan || skipQuickCheck)
   ) {
     const { observedStatusHashes, unchangedAccount } = await quickCheckAccount({
@@ -360,7 +371,7 @@ async function syncWalletAccount({
     walletSummary = coreResult
     newRpcLastBlockHash = coreResult.rpcLastBlockHash
   } else {
-    const isScanFull = isFullScan || isOnOtherChain
+    const isScanFull = isFullScan || isWalletEmpty
     if (!isScanFull) {
       revealKnownAddresses(scanWallet, latest, config.stopGap)
     }

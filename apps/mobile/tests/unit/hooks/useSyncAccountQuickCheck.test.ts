@@ -191,9 +191,15 @@ function renderWalletSync() {
 }
 
 const wallet = new BdkWallet('', undefined, Network.Signet, '')
+const KNOWN_TX_HEX = '00'
+
+function giveWalletItsHistory() {
+  jest.mocked(wallet.getTx).mockReturnValue(KNOWN_TX_HEX)
+}
 
 describe('useSyncAccountWithWallet quick check', () => {
   beforeEach(() => {
+    giveWalletItsHistory()
     cancelAllAccountSyncs()
     jest.mocked(readAddressActivity).mockReset()
     jest.mocked(syncWallet).mockClear()
@@ -321,6 +327,21 @@ describe('useSyncAccountWithWallet quick check', () => {
     expect(jest.mocked(syncWallet).mock.calls[0][4]).toBe(true)
   })
 
+  it('scans every address when the wallet lost the account history', async () => {
+    const account = makeAccount()
+    useAccountsStore.setState({ accounts: [account] })
+    jest.mocked(wallet.getTx).mockReturnValue(undefined)
+    jest.mocked(readAddressActivity).mockResolvedValue(UNCHANGED)
+    const hook = renderWalletSync()
+
+    await hook.current?.syncAccountWithWallet(account, wallet)
+
+    expect(readAddressActivity).not.toHaveBeenCalled()
+    expect(syncWallet).toHaveBeenCalledTimes(1)
+    expect(jest.mocked(syncWallet).mock.calls[0][0]).toBe(wallet)
+    expect(jest.mocked(syncWallet).mock.calls[0][4]).toBe(true)
+  })
+
   it('quick-checks an account already synced before lastFullCheckAt existed', async () => {
     const account = makeAccount({ lastFullCheckAt: undefined })
     useAccountsStore.setState({ accounts: [account] })
@@ -380,6 +401,7 @@ describe('useSyncAccountWithWallet status hash cache', () => {
   ]
 
   beforeEach(() => {
+    giveWalletItsHistory()
     cancelAllAccountSyncs()
     clearAccountStatusHashCache('acc')
     jest.mocked(readAddressActivity).mockReset()
@@ -461,6 +483,7 @@ describe('useSyncAccountWithWallet status hash cache', () => {
 
 describe('useSyncAccountWithWallet sync depth', () => {
   beforeEach(() => {
+    giveWalletItsHistory()
     cancelAllAccountSyncs()
     jest.mocked(readAddressActivity).mockReset()
     jest.mocked(syncWallet).mockClear()
