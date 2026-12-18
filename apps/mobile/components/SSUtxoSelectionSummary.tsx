@@ -7,7 +7,7 @@ import { t } from '@/locales'
 import { Colors, Typography } from '@/styles'
 import type { DisplayPreferences } from '@/types/ui/displayPreferences'
 import { satsToFiat } from '@/utils/fiat'
-import { formatNumber } from '@/utils/format'
+import { formatMaskedFiat, formatNumber } from '@/utils/format'
 
 import SSAmountDisplay from './SSAmountDisplay'
 import SSText from './SSText'
@@ -44,9 +44,10 @@ function SSUtxoSelectionSummary({
   const unit = currencyUnit === 'btc' ? t('bitcoin.btc') : t('bitcoin.sats')
 
   function formatFiat(sats: number) {
-    return privacyMode
-      ? PRIVACY_MASK
-      : formatNumber(satsToFiat(sats, btcPrice, fiatEnabled), 2)
+    return formatMaskedFiat(
+      satsToFiat(sats, btcPrice, fiatEnabled),
+      privacyMode
+    )
   }
 
   return (

@@ -1,6 +1,5 @@
 import { StyleSheet, View } from 'react-native'
 
-import { PRIVACY_MASK } from '@/constants/privacy'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
@@ -9,7 +8,7 @@ import type { Utxo } from '@/types/models/Utxo'
 import type { DisplayPreferences } from '@/types/ui/displayPreferences'
 import type { AddressExposureRisk } from '@/utils/addressExposure'
 import { satsToFiat } from '@/utils/fiat'
-import { formatAddress, formatDate, formatNumber } from '@/utils/format'
+import { formatAddress, formatDate, formatMaskedFiat } from '@/utils/format'
 import { normalizeUtxoLabelForDisplay, parseLabel } from '@/utils/parse'
 
 import { SSIconExclude, SSIconPlus, SSIconX } from './icons'
@@ -104,12 +103,10 @@ function SSUtxoItem({
             {showFiat ? (
               <SSHStack gap="xs" style={styles.amountRow}>
                 <SSText size="sm" style={styles.fiatValue}>
-                  {privacyMode
-                    ? PRIVACY_MASK
-                    : formatNumber(
-                        satsToFiat(utxo.value, btcPrice, fiatEnabled),
-                        2
-                      )}
+                  {formatMaskedFiat(
+                    satsToFiat(utxo.value, btcPrice, fiatEnabled),
+                    privacyMode
+                  )}
                 </SSText>
                 <SSText size="sm" style={styles.fiatCurrency}>
                   {fiatCurrency}
