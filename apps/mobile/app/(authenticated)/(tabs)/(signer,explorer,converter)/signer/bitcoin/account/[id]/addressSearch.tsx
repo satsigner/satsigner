@@ -41,7 +41,7 @@ import type {
   AddressKeychainFilter,
   AddressStatusFilter
 } from '@/utils/addressSearch'
-import { toggleTag } from '@/utils/transactionSearch'
+import { toggleTag } from '@/utils/searchFilters'
 
 // FlashList keeps the on-screen item anchored when results change, which
 // pushes the list mid-scroll as filters widen. Results should start at the top.

@@ -6,6 +6,10 @@ import type {
   AddressExposureFilter
 } from '@/utils/addressExposure'
 import { parseLabel } from '@/utils/parse'
+import {
+  describeQueryAndTags,
+  getSortedUniqueTags
+} from '@/utils/searchFilters'
 import { sortAddressesByIndex } from '@/utils/sort'
 
 type AddressKeychainFilter = NonNullable<Address['keychain']>
@@ -28,8 +32,7 @@ function getTagsOf(address: Address) {
 }
 
 function getAddressTags(addresses: Address[]) {
-  const tags = addresses.flatMap((address) => getTagsOf(address))
-  return [...new Set(tags)].toSorted((a, b) => a.localeCompare(b))
+  return getSortedUniqueTags(addresses.flatMap((address) => getTagsOf(address)))
 }
 
 function isAddressFunded(address: Address) {
@@ -136,15 +139,13 @@ function describeActiveAddressFilters({
   status,
   tags
 }: AddressSearchFilters) {
-  const trimmedQuery = query.trim()
   return [
     keychain ? t(KEYCHAIN_SUMMARY_KEYS[keychain]) : undefined,
     status ? t(STATUS_SUMMARY_KEYS[status]) : undefined,
     exposure && exposure !== 'all'
       ? t(EXPOSURE_SUMMARY_KEYS[exposure])
       : undefined,
-    trimmedQuery ? `"${trimmedQuery}"` : undefined,
-    ...tags.map((tag) => `#${tag}`)
+    ...describeQueryAndTags(query, tags)
   ].filter((part) => part !== undefined)
 }
 

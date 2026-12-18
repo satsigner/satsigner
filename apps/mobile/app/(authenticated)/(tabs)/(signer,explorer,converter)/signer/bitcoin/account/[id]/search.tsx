@@ -29,14 +29,14 @@ import type { Transaction } from '@/types/models/Transaction'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import { getAutomaticTagsByTxid } from '@/utils/automaticTags'
 import { formatDate } from '@/utils/format'
+import { toggleTag } from '@/utils/searchFilters'
 import {
   dateToDayIndex,
   describeActiveFilters,
   dayIndexToDate,
   filterTransactions,
   getTransactionDateBounds,
-  getTransactionTags,
-  toggleTag
+  getTransactionTags
 } from '@/utils/transactionSearch'
 import type { TransactionDirection } from '@/utils/transactionSearch'
 
