@@ -126,7 +126,10 @@ import {
 } from '@/utils/stonewall'
 import { lastSyncedLabel, syncProgressLabel } from '@/utils/syncLabels'
 import { time } from '@/utils/time'
-import { estimateTransactionSize } from '@/utils/transaction'
+import {
+  estimateTransactionSize,
+  getMultisigSpendPolicy
+} from '@/utils/transaction'
 import {
   getCommittedTransactionOutputSats,
   getFundingMinerFeeSats,
@@ -229,6 +232,8 @@ export default function IOPreview() {
     ])
   )
 
+  // Kept stable so the fee sizes below only change with the account.
+  const multisig = useMemo(() => getMultisigSpendPolicy(account), [account])
   const mempoolOracle = useMempoolOracle(account?.network || 'bitcoin')
   const wallet = useGetAccountWallet(id)
   const { changeAddress, secondChangeAddress, decoyAddress } =
@@ -317,6 +322,7 @@ export default function IOPreview() {
       {
         addresses: account.addresses,
         changeScriptType,
+        multisig,
         outputs: paymentOutputs,
         recipientScriptType
       }
@@ -427,7 +433,8 @@ export default function IOPreview() {
           const { vsize } = estimateTransactionSize(
             mockInputs,
             outputs,
-            hasChange
+            hasChange,
+            multisig
           )
           return Math.floor(effectiveFeeRate * vsize)
         }
@@ -436,7 +443,7 @@ export default function IOPreview() {
           selectableUtxos,
           userPaymentAmount,
           effectiveFeeRate,
-          { feeFn }
+          { feeFn, multisig }
         )
 
         if (optimizationResult.error) {
@@ -510,10 +517,12 @@ export default function IOPreview() {
   const baseTransactionSize = useMemo(() => {
     const { size, vsize } = estimateTransactionSize(
       [...inputs.values()],
-      outputs
+      outputs,
+      false,
+      multisig
     )
     return { size, vsize }
-  }, [inputs, outputs])
+  }, [inputs, outputs, multisig])
 
   const baseMinerFee = useMemo(
     () => Math.round(localFeeRate * baseTransactionSize.vsize),
@@ -686,10 +695,11 @@ export default function IOPreview() {
     const { size, vsize } = estimateTransactionSize(
       [...inputs.values()],
       outputs,
-      hasChange
+      hasChange,
+      multisig
     )
     return { size, vsize }
-  }, [inputs, outputs, hasChange])
+  }, [inputs, outputs, hasChange, multisig])
 
   const minerFee = useMemo(
     () => Math.round(localFeeRate * transactionSize.vsize),
@@ -740,6 +750,7 @@ export default function IOPreview() {
     feeRate: localFeeRate,
     fundingOutputs: fundingOutputsForSize,
     inputs: [...inputs.values()],
+    multisig,
     totalInputSats: utxosSelectedValue
   })
 
@@ -1363,6 +1374,7 @@ export default function IOPreview() {
               outputs={singleTxOutputs}
               feeRate={localFeeRate}
               minerFeeSats={fundingMinerFee}
+              multisig={multisig}
               elevatedFeeRateHighlight={elevatedFeeRateHighlight}
               ownAddresses={ownAddressesSet}
               txLabelsById={txLabelsById}
@@ -1375,6 +1387,7 @@ export default function IOPreview() {
               outputs={singleTxOutputs}
               feeRate={localFeeRate}
               effectiveMinerFeeSats={fundingMinerFee}
+              multisig={multisig}
               elevatedFeeRateHighlight={elevatedFeeRateHighlight}
               suppressUnderfundedWarning={deferUnderfundedWarning}
               onPressInput={chartOnPressInput}

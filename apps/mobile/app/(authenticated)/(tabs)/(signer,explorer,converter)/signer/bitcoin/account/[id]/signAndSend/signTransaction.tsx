@@ -96,8 +96,10 @@ import {
 import {
   buildChartTransactionFromBuilder,
   estimateBuilderTransactionSize,
-  getFinalizedTransactionSize
+  getFinalizedTransactionSize,
+  getMultisigSpendPolicy
 } from '@/utils/transaction'
+import type { MultisigSpendPolicy } from '@/utils/transaction'
 import { getUtxoOutpoint } from '@/utils/utxo'
 
 const tn = _tn('transaction.build.sign')
@@ -124,7 +126,8 @@ function buildSignTransactionChartModel(
   inputs: Map<string, Utxo>,
   outputs: Output[],
   finalizedTxHex: string,
-  appNetwork: AppNetwork
+  appNetwork: AppNetwork,
+  multisig?: MultisigSpendPolicy
 ): Transaction | null {
   if (!psbt) {
     return null
@@ -132,7 +135,7 @@ function buildSignTransactionChartModel(
 
   const { size, vsize } =
     getFinalizedTransactionSize(finalizedTxHex) ??
-    estimateBuilderTransactionSize(inputs, outputs)
+    estimateBuilderTransactionSize(inputs, outputs, multisig)
 
   // Prefer PSBT I/O (what will be signed/broadcast) over builder store state.
   const psbtBase64 = typeof psbt.toBase64 === 'function' ? psbt.toBase64() : ''
@@ -204,7 +207,7 @@ function buildSignTransactionChartModel(
   }
 
   return {
-    ...buildChartTransactionFromBuilder(inputs, outputs, txid),
+    ...buildChartTransactionFromBuilder(inputs, outputs, txid, multisig),
     size,
     vsize
   }
@@ -365,7 +368,8 @@ export default function SignTransaction() {
         inputs,
         outputs,
         rawTx,
-        accountNetwork
+        accountNetwork,
+        account && getMultisigSpendPolicy(account)
       )
 
   // The store's psbt may be a mock without txid() — derive from the PSBT

@@ -62,6 +62,7 @@ import {
 } from '@/utils/sankeyInputLabel'
 import {
   buildChartTransactionFromBuilder,
+  getMultisigSpendPolicy,
   getPreviewTransactionHex,
   getTransactionIdDisplay
 } from '@/utils/transaction'
@@ -294,7 +295,8 @@ function PreviewTransaction() {
   const transaction = buildChartTransactionFromBuilder(
     inputs,
     outputs,
-    getPsbtTxidOrFallback(txBuilderResult, transactionId)
+    getPsbtTxidOrFallback(txBuilderResult, transactionId),
+    account && getMultisigSpendPolicy(account)
   )
 
   function openCameraForCosigner(index: number, purpose: CameraScanPurpose) {

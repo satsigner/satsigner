@@ -10,14 +10,24 @@ import type { Utxo } from '@/types/models/Utxo'
 import { pickFreshReceiveAddress } from '@/utils/addressExposure'
 import { getUsableFeeRate } from '@/utils/feeWarnings'
 import { getUtxoOutpoint } from '@/utils/outpoint'
-import { estimateTransactionSize } from '@/utils/transaction'
+import {
+  estimateTransactionSize,
+  getMultisigSpendPolicy
+} from '@/utils/transaction'
 import { sumUtxoValues } from '@/utils/utxo'
 import { applyUtxoDenylist } from '@/utils/utxoList'
 
 type ExposureSweepParams = {
   account: Pick<
     Account,
-    'addresses' | 'excludedUtxoOutpoints' | 'transactions' | 'utxos'
+    | 'addresses'
+    | 'excludedUtxoOutpoints'
+    | 'keyCount'
+    | 'keys'
+    | 'keysRequired'
+    | 'policyType'
+    | 'transactions'
+    | 'utxos'
   >
   utxos: Utxo[]
   label: string
@@ -104,9 +114,12 @@ export function buildExposureSweepDraft({
   }
 
   const output = { amount: 0, label, to: destination.address }
-  const { vsize } = estimateTransactionSize(inputs, [
-    { ...output, localId: '0' }
-  ])
+  const { vsize } = estimateTransactionSize(
+    inputs,
+    [{ ...output, localId: '0' }],
+    false,
+    getMultisigSpendPolicy(account)
+  )
   const fee = Math.round(feeRate * vsize)
   const amount = sumUtxoValues(inputs) - fee
   if (amount < DUST_LIMIT) {
