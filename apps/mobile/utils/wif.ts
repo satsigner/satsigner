@@ -1,17 +1,35 @@
 import ecc from '@bitcoinerlab/secp256k1'
 import bs58check from 'bs58check'
 
+import {
+  COMPRESSED_PUBKEY_PREFIX_BYTES,
+  PRIVATE_KEY_BYTE_LENGTH
+} from '@/constants/btc'
+import { t } from '@/locales'
+import type { Bip38UnlockResult } from '@/types/bips/38'
 import type { Account, Secret } from '@/types/models/Account'
 import type { ScriptVersionType } from '@/types/models/Script'
+import type {
+  WifDecodeFailure,
+  WifDecodeResult,
+  WifDetectResult,
+  WifScriptLimit
+} from '@/types/models/Wif'
 import type { Network } from '@/types/settings/blockchain'
+import { decryptBip38 } from '@/utils/bip38'
+import type { DetectedContent } from '@/utils/contentDetector'
 import { addDescriptorChecksum } from '@/utils/descriptor'
+import { InvalidInputError } from '@/utils/errors'
 
-const PRIVATE_KEY_BYTE_LENGTH = 32
 const PRIVATE_KEY_HEX_LENGTH = PRIVATE_KEY_BYTE_LENGTH * 2
 const WIF_VERSION_MAINNET = 0x80
 const WIF_VERSION_TESTNET = 0xef
 const WIF_COMPRESSED_FLAG = 0x01
-const COMPRESSED_PUBLIC_KEY_PREFIX_LENGTH = 1
+// A WIF is 51 (uncompressed) or 52 (compressed) Base58 characters. Longer
+// text, such as a pasted PSBT, is turned away before the quadratic decode.
+const WIF_MAX_ENCODED_LENGTH = 52
+const COMPRESSED_PUBLIC_KEY_PREFIX_HEX_LENGTH =
+  COMPRESSED_PUBKEY_PREFIX_BYTES * 2
 const HEX_PATTERN = /^[0-9a-f]+$/i
 
 const COMPRESSED_WIF_SCRIPT_VERSIONS = ['P2PKH', 'P2WPKH', 'P2TR'] as const
@@ -23,19 +41,6 @@ const SINGLE_SIG_SCRIPT_VERSIONS = [
   'P2WPKH',
   'P2TR'
 ] as const satisfies readonly ScriptVersionType[]
-
-export type WifDecodeFailure = 'invalid' | 'network'
-
-export type WifDecodeResult =
-  | { ok: true; privateKeyHex: string; compressed: boolean }
-  | { ok: false; reason: WifDecodeFailure }
-
-export type WifScriptLimitReason = 'uncompressed' | 'unsupported'
-
-export type WifScriptLimit = {
-  script: ScriptVersionType
-  reason: WifScriptLimitReason
-}
 
 function decodeWifPayload(wif: string) {
   try {
@@ -83,39 +88,94 @@ export function wifScriptLimits(compressed: boolean): WifScriptLimit[] {
   }))
 }
 
-export function decodeWif(wif: string, network: Network): WifDecodeResult {
+export function detectWif(wif: string): WifDetectResult {
   const trimmed = wif.trim()
-  if (!trimmed) {
-    return { ok: false, reason: 'invalid' }
+  if (!trimmed || trimmed.length > WIF_MAX_ENCODED_LENGTH) {
+    return { ok: false }
   }
 
   const payload = decodeWifPayload(trimmed)
   if (!payload) {
-    return { ok: false, reason: 'invalid' }
+    return { ok: false }
   }
 
   const compressed = payload.length === PRIVATE_KEY_BYTE_LENGTH + 2
   const uncompressed = payload.length === PRIVATE_KEY_BYTE_LENGTH + 1
   if (!compressed && !uncompressed) {
-    return { ok: false, reason: 'invalid' }
+    return { ok: false }
   }
   if (compressed && payload.at(-1) !== WIF_COMPRESSED_FLAG) {
-    return { ok: false, reason: 'invalid' }
+    return { ok: false }
   }
-  if (payload[0] !== wifVersion(network)) {
-    return { ok: false, reason: 'network' }
+
+  const [versionByte] = payload
+  if (
+    versionByte !== WIF_VERSION_MAINNET &&
+    versionByte !== WIF_VERSION_TESTNET
+  ) {
+    return { ok: false }
   }
 
   const privateKey = payload.subarray(1, 1 + PRIVATE_KEY_BYTE_LENGTH)
   if (!ecc.isPrivate(privateKey)) {
-    return { ok: false, reason: 'invalid' }
+    return { ok: false }
   }
 
   return {
     compressed,
+    isMainnet: versionByte === WIF_VERSION_MAINNET,
     ok: true,
     privateKeyHex: Buffer.from(privateKey).toString('hex')
   }
+}
+
+export function decodeWif(wif: string, network: Network): WifDecodeResult {
+  const detected = detectWif(wif)
+  if (!detected.ok) {
+    return { ok: false, reason: 'invalid' }
+  }
+  const expectsMainnet = network === 'bitcoin'
+  if (detected.isMainnet !== expectsMainnet) {
+    return { ok: false, reason: 'network' }
+  }
+  return {
+    compressed: detected.compressed,
+    ok: true,
+    privateKeyHex: detected.privateKeyHex
+  }
+}
+
+function wifDecodeFailureText(reason: WifDecodeFailure) {
+  if (reason === 'network') {
+    return t('account.import.wif.networkMismatch')
+  }
+  return t('account.import.wif.invalid')
+}
+
+// A BIP38 key is not a WIF yet: it gets no error until it is unlocked.
+export function wifInputError(
+  text: string,
+  decoded: WifDecodeResult,
+  encrypted: boolean
+) {
+  if (!text.trim() || decoded.ok || encrypted) {
+    return
+  }
+  return wifDecodeFailureText(decoded.reason)
+}
+
+export function requireDecodedWif(decoded: WifDecodeResult) {
+  if (!decoded.ok) {
+    throw new InvalidInputError(wifDecodeFailureText(decoded.reason))
+  }
+  return decoded
+}
+
+export function privateKeyFromScan(content: DetectedContent) {
+  if (content.type !== 'bitcoin_wif' && content.type !== 'bitcoin_bip38') {
+    throw new InvalidInputError(t('account.import.wif.invalid'))
+  }
+  return content.cleaned
 }
 
 export function isPrivateKeyHex(value: string) {
@@ -127,7 +187,7 @@ export function isPrivateKeyHex(value: string) {
 }
 
 function publicKeyHex(privateKeyHex: string, compressed: boolean) {
-  if (privateKeyHex.length !== PRIVATE_KEY_HEX_LENGTH) {
+  if (!isPrivateKeyHex(privateKeyHex)) {
     return
   }
   const privateKey = Buffer.from(privateKeyHex, 'hex')
@@ -152,7 +212,7 @@ export function publicDescriptorFromPrivateKey(
   }
 
   if (scriptVersion === 'P2TR') {
-    const xOnly = publicKey.slice(COMPRESSED_PUBLIC_KEY_PREFIX_LENGTH)
+    const xOnly = publicKey.slice(COMPRESSED_PUBLIC_KEY_PREFIX_HEX_LENGTH)
     return addDescriptorChecksum(`tr(${xOnly})`)
   }
 
@@ -242,15 +302,26 @@ export function wifImportSecret(
   }
 }
 
+export function requireWifImportSecret(
+  decoded: WifDecodeResult,
+  scriptVersion: ScriptVersionType
+) {
+  const secret = wifImportSecret(requireDecodedWif(decoded), scriptVersion)
+  if (!secret) {
+    throw new InvalidInputError(t('account.import.wif.invalid'))
+  }
+  return secret
+}
+
 export function encodeWif(
   privateKeyHex: string,
   network: Network,
   compressed: boolean
 ) {
-  const privateKey = Buffer.from(privateKeyHex, 'hex')
-  if (privateKey.length !== PRIVATE_KEY_BYTE_LENGTH) {
+  if (!isPrivateKeyHex(privateKeyHex)) {
     return
   }
+  const privateKey = Buffer.from(privateKeyHex, 'hex')
   const payload = compressed
     ? Buffer.concat([
         Buffer.from([wifVersion(network)]),
@@ -259,6 +330,22 @@ export function encodeWif(
       ])
     : Buffer.concat([Buffer.from([wifVersion(network)]), privateKey])
   return bs58check.encode(payload)
+}
+
+export async function unlockBip38Wif(
+  encryptedKey: string,
+  passphrase: string,
+  network: Network
+): Promise<Bip38UnlockResult> {
+  const decrypted = await decryptBip38(encryptedKey, passphrase)
+  if (!decrypted.ok) {
+    return decrypted
+  }
+  const wif = encodeWif(decrypted.privateKeyHex, network, decrypted.compressed)
+  if (!wif) {
+    return { ok: false, reason: 'invalid' }
+  }
+  return { ...decrypted, wif }
 }
 
 export function isWifAccount(account: Pick<Account, 'keys'>) {

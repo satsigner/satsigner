@@ -1,4 +1,9 @@
+import { deleteAllAccounts } from '@/db/mutations/accounts'
 import { insertDms, replaceDm, updateDmStatus } from '@/db/mutations/nostr'
+import {
+  getAccountStatusHashCache,
+  mergeAccountStatusHashCache
+} from '@/storage/electrumStatusCache'
 import { useAccountsStore } from '@/store/accounts'
 import { useNostrStore } from '@/store/nostr'
 import type { Account } from '@/types/models/Account'
@@ -18,7 +23,8 @@ jest.mock<typeof import('@/db/mutations/accounts')>(
   '@/db/mutations/accounts',
   () => ({
     ...jest.requireActual('@/db/mutations/accounts'),
-    deleteAccount: jest.fn()
+    deleteAccount: jest.fn(),
+    deleteAllAccounts: jest.fn()
   })
 )
 
@@ -36,6 +42,7 @@ jest.mock<typeof import('@/storage/encrypted')>('@/storage/encrypted', () => ({
 }))
 
 const ACCOUNT_ID = 'account-1'
+const SERVER_URL = 'ssl://electrum.example.com:50002'
 
 function dm(id: string, createdAt: number): NostrDM {
   return {
@@ -146,5 +153,28 @@ describe('accounts store DM writes', () => {
       other: 5
     })
     expect(useNostrStore.getState().trustedDevices).toStrictEqual({})
+  })
+
+  it('drops the account status hash cache when the account is deleted', () => {
+    mergeAccountStatusHashCache(ACCOUNT_ID, SERVER_URL, { a: 'hash-a' })
+    mergeAccountStatusHashCache('other', SERVER_URL, { b: 'hash-b' })
+
+    useAccountsStore.getState().deleteAccount(ACCOUNT_ID)
+
+    expect(getAccountStatusHashCache(ACCOUNT_ID, SERVER_URL)).toStrictEqual({})
+    expect(getAccountStatusHashCache('other', SERVER_URL)).toStrictEqual({
+      b: 'hash-b'
+    })
+  })
+
+  it('drops every status hash cache when all accounts are deleted', async () => {
+    mergeAccountStatusHashCache(ACCOUNT_ID, SERVER_URL, { a: 'hash-a' })
+    mergeAccountStatusHashCache('other', SERVER_URL, { b: 'hash-b' })
+
+    await useAccountsStore.getState().deleteAccounts()
+
+    expect(deleteAllAccounts).toHaveBeenCalledTimes(1)
+    expect(getAccountStatusHashCache(ACCOUNT_ID, SERVER_URL)).toStrictEqual({})
+    expect(getAccountStatusHashCache('other', SERVER_URL)).toStrictEqual({})
   })
 })

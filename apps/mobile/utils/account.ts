@@ -7,11 +7,12 @@ import type { Account, Key, Secret } from '@/types/models/Account'
 import { getAccountAddressSets } from '@/utils/address'
 import { aesDecrypt, aesEncrypt } from '@/utils/crypto'
 import { decryptKeySecret } from '@/utils/decryption'
+import { secretHoldsSeed } from '@/utils/key'
 import { addLabelTag } from '@/utils/parse'
 import { getPin } from '@/utils/pin'
 import { time } from '@/utils/time'
 import { isSelfSend } from '@/utils/transaction'
-import { getUtxoOutpoint } from '@/utils/utxo'
+import { getUtxoOutpoint, sumUtxoValues } from '@/utils/utxo'
 
 /**
  * Confirmed UTXOs plus unconfirmed (mempool) value.
@@ -19,6 +20,44 @@ import { getUtxoOutpoint } from '@/utils/utxo'
  */
 export function getAccountTotalBalance(summary: Account['summary']): number {
   return summary.balance + summary.satsInMempool
+}
+
+export type AccountExcludedUtxos = Partial<
+  Pick<Account, 'excludedUtxoOutpoints' | 'utxos'>
+>
+
+export type AccountBalanceSource = Pick<Account, 'summary'> &
+  AccountExcludedUtxos
+
+function getExcludedUtxos({
+  excludedUtxoOutpoints = [],
+  utxos = []
+}: AccountExcludedUtxos) {
+  const excluded = new Set(excludedUtxoOutpoints)
+  return utxos.filter((utxo) => excluded.has(getUtxoOutpoint(utxo)))
+}
+
+export function getExcludedUtxosValue(account: AccountExcludedUtxos): number {
+  return sumUtxoValues(getExcludedUtxos(account))
+}
+
+/**
+ * Total account balance (confirmed + mempool) minus excluded UTXOs.
+ */
+export function getAccountBalance(account: AccountBalanceSource): number {
+  return Math.max(
+    0,
+    getAccountTotalBalance(account.summary) - getExcludedUtxosValue(account)
+  )
+}
+
+export function getAccountSpendableUtxoCount(
+  account: AccountBalanceSource
+): number {
+  return Math.max(
+    0,
+    account.summary.numberOfUtxos - getExcludedUtxos(account).length
+  )
 }
 
 /**
@@ -94,16 +133,10 @@ export function updateAccountObjectLabels(account: Account) {
 
     // fall back to tx's address' label
     if (!label && tx.vout.length > 0) {
-      label = ''
-      for (const output of tx.vout) {
-        const outputAddress = output.address
-        const outputLabel = labels[outputAddress]?.label
-        if (!outputLabel) {
-          continue
-        }
-        label += `${outputLabel},`
-      }
-      label = label.replace(/,$/, '')
+      label = tx.vout
+        .map((output) => labels[output.address]?.label?.trim())
+        .filter(Boolean)
+        .join(', ')
     }
 
     if (isSelfSend(tx, ownAddresses)) {
@@ -171,6 +204,11 @@ export async function dropSeedFromKey(
 
   const decryptedString = await aesDecrypt(stored.secret, pin, stored.iv)
   const decryptedSecret = SecretSchema.parse(JSON.parse(decryptedString))
+  // The password envelope also holds the xpub, fingerprint and descriptors;
+  // stripping it would leave the key with nothing.
+  if (decryptedSecret.locked) {
+    throw new Error('Cannot drop the seed of a password-protected key')
+  }
   const secretWithoutSeed: Secret = {
     extendedPublicKey: decryptedSecret.extendedPublicKey,
     externalDescriptor: decryptedSecret.externalDescriptor,
@@ -218,6 +256,11 @@ export function createResetKey(index: Key['index']): Key {
     scriptVersion: undefined,
     secret: ''
   }
+}
+
+/** A single imported address has no wallet, so it cannot derive or spend. */
+export function isImportedAddressAccount(account: Account): boolean {
+  return account.keys[0]?.creationType === 'importAddress'
 }
 
 export function isZeroFingerprint(fingerprint?: string): boolean {
@@ -313,10 +356,11 @@ export function haveSameKeys(keys: Key[], otherKeys: Key[]) {
   )
 }
 
-// True when the (decrypted) key keeps its mnemonic on this device.
+// True when the (decrypted) key keeps its mnemonic on this device, readable
+// or locked under an account password.
 export function hasStoredMnemonic(key: Key | undefined) {
   const secret = key?.secret
-  return typeof secret === 'object' && !!secret.mnemonic
+  return typeof secret === 'object' && secretHoldsSeed(secret)
 }
 
 function hasLabelOfType(

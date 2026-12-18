@@ -5,6 +5,7 @@ import { MILLISATS_PER_SAT } from '@/constants/btc'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
+import { Typography } from '@/styles'
 import type { DisplayPreferences } from '@/types/ui/displayPreferences'
 import { satsToFiat } from '@/utils/fiat'
 import { formatNumber } from '@/utils/format'
@@ -186,6 +187,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#242424',
     borderRadius: 3,
     color: 'white',
+    fontFamily: Typography.geistRegular,
     fontSize: 16,
     padding: 12
   },

@@ -5,6 +5,7 @@ import type {
   NostrPollResponse,
   NostrPollType
 } from '@/types/models/Nostr'
+import { isWssUrl } from '@/utils/url'
 
 export type { NostrPollInfo, NostrPollResponse, NostrPollType }
 
@@ -36,8 +37,8 @@ export function extractPollInfo(tags: string[][]): NostrPollInfo | null {
 
   const relays = tags
     .filter((tag) => tag[0] === 'relay')
-    .map((tag) => getTagString(tag, 1))
-    .filter((relay): relay is string => relay !== undefined)
+    .map((tag) => getTagString(tag, 1)?.trim())
+    .filter((relay): relay is string => relay !== undefined && isWssUrl(relay))
 
   return {
     endsAt: endsAt !== undefined && !Number.isNaN(endsAt) ? endsAt : undefined,

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Platform } from 'react-native'
+import { Platform, View } from 'react-native'
 import Animated, {
   cancelAnimation,
   Easing,
@@ -9,6 +9,7 @@ import Animated, {
   withTiming
 } from 'react-native-reanimated'
 
+import { PRIVACY_MASK } from '@/constants/privacy'
 import { MS_PER_SECOND } from '@/constants/time'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
@@ -19,7 +20,7 @@ import type { DisplayPreferences } from '@/types/ui/displayPreferences'
 import { satsToFiat } from '@/utils/fiat'
 import { formatNumber } from '@/utils/format'
 
-import { SSIconChevronRight, SSIconEyeOn } from './icons'
+import { SSIconChevronRight, SSIconEyeOn, SSIconLock } from './icons'
 import SSIconSync from './icons/SSIconSync'
 import SSAmountDisplay from './SSAmountDisplay'
 import SSFingerprint from './SSFingerprint'
@@ -50,9 +51,12 @@ type SSAccountCardProps = Pick<
   fingerprint?: string
   showFingerprint?: boolean
   watchOnly?: boolean
+  passwordProtected?: boolean
+  locked?: boolean
   syncStatus?: Account['syncStatus']
   lastSyncedAt?: Account['lastSyncedAt']
   stats?: SSAccountCardStat[]
+  boardingSats?: number
 }
 
 function SSAccountCard({
@@ -66,9 +70,12 @@ function SSAccountCard({
   fingerprint,
   showFingerprint = false,
   watchOnly = false,
+  passwordProtected = false,
+  locked = false,
   syncStatus,
   lastSyncedAt,
   stats,
+  boardingSats = 0,
   btcPrice,
   currencyUnit,
   fiatCurrency,
@@ -223,68 +230,88 @@ function SSAccountCard({
     >
       <SSHStack justifyBetween style={{ position: 'relative' }}>
         <SSVStack gap={platform === 'android' ? 'none' : 'xxs'}>
-          {showFingerprint ? <SSFingerprint fingerprint={fingerprint} /> : null}
+          {!locked && showFingerprint ? (
+            <SSFingerprint fingerprint={fingerprint} />
+          ) : null}
           <SSHStack gap="sm" style={{ alignItems: 'center' }}>
             <SSText size="lg" color="muted">
               {name}
             </SSText>
-            {watchOnly && <SSIconEyeOn height={16} width={16} />}
+            {!locked && watchOnly && <SSIconEyeOn height={16} width={16} />}
+            {(passwordProtected || locked) && (
+              <View accessibilityLabel={t('accountPassword.badge')}>
+                <SSIconLock height={16} width={12} />
+              </View>
+            )}
           </SSHStack>
-          <SSVStack gap="none">
-            <SSHStack gap="xs" style={{ alignItems: 'baseline' }}>
-              <SSAmountDisplay
-                privacyMode={privacyMode}
-                amount={balance}
-                decimals={0}
-                useZeroPadding={useZeroPadding}
-                currency={currencyUnit}
-                textSize="3xl"
-                weight="light"
-                letterSpacing={Typography.amountLetterSpacing.header}
-                unitSize="xl"
-              />
-            </SSHStack>
-            {fiatEnabled ? (
-              <SSHStack
-                gap="xs"
-                style={{
-                  alignItems: 'baseline',
-                  marginTop: -Layout.vStack.gap.xs
-                }}
-              >
-                <SSText color="muted">
-                  {!btcPrice || btcPrice <= 0
-                    ? '--'
-                    : privacyMode
-                      ? '••••'
-                      : formatNumber(
-                          satsToFiat(balance, btcPrice, fiatEnabled),
-                          2
-                        )}
-                </SSText>
-                <SSText size="xs" style={{ color: Colors.gray[500] }}>
-                  {fiatCurrency}
-                </SSText>
-              </SSHStack>
-            ) : null}
-          </SSVStack>
-          {stats && stats.length > 0 ? (
-            <SSHStack>
-              {stats.map((stat) => (
-                <SSVStack gap="none" key={stat.label}>
-                  <SSText color="white" size="md">
-                    {formatNumber(stat.value)}
+          {!locked && (
+            <>
+              <SSVStack gap="none">
+                <SSHStack gap="xs" style={{ alignItems: 'baseline' }}>
+                  <SSAmountDisplay
+                    privacyMode={privacyMode}
+                    amount={balance}
+                    decimals={0}
+                    useZeroPadding={useZeroPadding}
+                    currency={currencyUnit}
+                    textSize="3xl"
+                    weight="light"
+                    letterSpacing={Typography.amountLetterSpacing.header}
+                    unitSize="xl"
+                  />
+                </SSHStack>
+                {fiatEnabled ? (
+                  <SSHStack
+                    gap="xs"
+                    style={{
+                      alignItems: 'baseline',
+                      marginTop: -Layout.vStack.gap.xs
+                    }}
+                  >
+                    <SSText color="muted">
+                      {!btcPrice || btcPrice <= 0
+                        ? '--'
+                        : privacyMode
+                          ? '••••'
+                          : formatNumber(
+                              satsToFiat(balance, btcPrice, fiatEnabled),
+                              2
+                            )}
+                    </SSText>
+                    <SSText size="xs" style={{ color: Colors.gray[500] }}>
+                      {fiatCurrency}
+                    </SSText>
+                  </SSHStack>
+                ) : null}
+                {boardingSats > 0 ? (
+                  <SSText size="xs" style={{ color: Colors.warning }}>
+                    {t('ark.balance.breakdown.pendingBoard')}:{' '}
+                    {privacyMode ? PRIVACY_MASK : formatNumber(boardingSats)}{' '}
+                    {t('bitcoin.sats')}
                   </SSText>
-                  <SSText size="xs" color="muted">
-                    {stat.label}
-                  </SSText>
-                </SSVStack>
-              ))}
-            </SSHStack>
-          ) : null}
+                ) : null}
+              </SSVStack>
+              {stats && stats.length > 0 ? (
+                <SSHStack>
+                  {stats.map((stat) => (
+                    <SSVStack gap="none" key={stat.label}>
+                      <SSText color="white" size="md">
+                        {formatNumber(stat.value)}
+                      </SSText>
+                      <SSText size="xs" color="muted">
+                        {stat.label}
+                      </SSText>
+                    </SSVStack>
+                  ))}
+                </SSHStack>
+              ) : null}
+            </>
+          )}
         </SSVStack>
         <SSIconChevronRight height={11.6} width={6} />
-        {syncStatus ? renderSyncStatus(syncStatus, lastSyncedAt) : null}
+        {!locked && syncStatus
+          ? renderSyncStatus(syncStatus, lastSyncedAt)
+          : null}
       </SSHStack>
     </SSPressable>
   )

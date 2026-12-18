@@ -1,36 +1,57 @@
 import { getKeySecret } from '@/storage/encrypted'
 import { useAccountsStore } from '@/store/accounts'
+import { useAuthStore } from '@/store/auth'
 import type { EncryptedKeySecret } from '@/types/models/Account'
+import { getStoredAuthMode } from '@/utils/pin'
 import {
   commitPinMaterial,
+  getCommittedPinDigest,
   migratePinKdfIfNeeded,
   preparePinMaterial,
   recoverWorkingPinDigest
 } from '@/utils/pinKdf'
-import { clearPinRekeyJournalFor } from '@/utils/pinRekey'
+import {
+  applyPendingPinRekey,
+  clearPinRekeyJournal,
+  clearPinRekeyJournalFor,
+  hasPendingPinRekey
+} from '@/utils/pinRekey'
 import { setSessionPinDigest } from '@/utils/pinSession'
 import { reEncryptPinBoundSecrets } from '@/utils/reEncryptPinSecrets'
 
 async function getFirstEncryptedKeyProbe(): Promise<EncryptedKeySecret | null> {
   const { accounts } = useAccountsStore.getState()
   for (const account of accounts) {
-    const storedKeys = await Promise.all(
-      account.keys.map((_, index) => getKeySecret(account.id, index))
-    )
-    const probe = storedKeys.find((stored) => stored?.secret)
-    if (probe?.secret) {
-      return probe
+    for (const key of account.keys) {
+      try {
+        const stored = await getKeySecret(account.id, key.index)
+        if (stored?.secret && stored.iv) {
+          return stored
+        }
+      } catch {
+        // Ignore unreadable slots so a valid sibling key can still serve as probe.
+      }
     }
   }
   return null
 }
 
-/** Freeze the AES key for this unlocked session, recovering a crashed KDF upgrade. */
+/**
+ * Freeze the AES key for this unlocked session, recovering a crashed KDF
+ * upgrade. While a re-key journal is unsettled no probe may promote a digest:
+ * the session takes the keychain's digest, which the journal settles every
+ * secret on. Fails the unlock rather than bind a digest the keychain lacks.
+ */
 async function bindSessionPinDigest(
   pin: string,
   salt: string,
   storedDigest: string
 ): Promise<void> {
+  const rekeyPending = await hasPendingPinRekey().catch(() => true)
+  if (rekeyPending) {
+    setSessionPinDigest((await getCommittedPinDigest()) ?? storedDigest)
+    return
+  }
   const probe = await getFirstEncryptedKeyProbe()
   const digest = await recoverWorkingPinDigest(pin, salt, storedDigest, probe)
   setSessionPinDigest(digest)
@@ -47,14 +68,17 @@ async function migrateStoredPinKdf(
   salt: string,
   storedDigest: string
 ): Promise<string | null> {
-  const { accounts } = useAccountsStore.getState()
   try {
     const upgradedDigest = await migratePinKdfIfNeeded(
       pin,
       salt,
       storedDigest,
       (oldDigest, newDigest) =>
-        reEncryptPinBoundSecrets(oldDigest, newDigest, accounts)
+        reEncryptPinBoundSecrets(
+          oldDigest,
+          newDigest,
+          useAccountsStore.getState().accounts
+        )
     )
     if (upgradedDigest) {
       // A journal left behind matches the committed digest, so the next PIN
@@ -63,6 +87,7 @@ async function migrateStoredPinKdf(
     }
     return upgradedDigest
   } catch {
+    await applyPendingPinRekey().catch(() => undefined)
     return null
   }
 }
@@ -74,7 +99,11 @@ async function finalizePinAuthSuccess(
   onSuccess: () => void | Promise<void>
 ): Promise<void> {
   const upgradedDigest = await migrateStoredPinKdf(pin, salt, storedDigest)
-  await bindSessionPinDigest(pin, salt, upgradedDigest ?? storedDigest)
+  if (upgradedDigest) {
+    setSessionPinDigest(upgradedDigest)
+  } else {
+    await bindSessionPinDigest(pin, salt, storedDigest)
+  }
   await onSuccess()
 }
 
@@ -84,8 +113,12 @@ async function finalizePinAuthSuccess(
  * is nothing to re-encrypt.
  */
 async function promoteDuressPin(pin: string): Promise<void> {
-  const material = await preparePinMaterial(pin)
+  const authMode =
+    (await getStoredAuthMode().catch(() => null)) ??
+    useAuthStore.getState().authMode
+  const material = await preparePinMaterial(pin, authMode)
   await commitPinMaterial(material)
+  await clearPinRekeyJournal().catch(() => undefined)
   setSessionPinDigest(material.digest)
 }
 

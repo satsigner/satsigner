@@ -2,7 +2,7 @@ import type { BdkWallet } from 'react-native-bdk-sdk'
 import { toast } from 'sonner-native'
 
 import { readAddressActivity } from '@/api/addressActivity'
-import { syncWallet } from '@/api/bdk'
+import { supportsPartialScriptSync, syncWallet } from '@/api/bdk'
 import { getWalletOverview, revealKnownAddresses } from '@/api/bdkWalletMappers'
 import { syncWithCoreWallet } from '@/api/coreWalletSync'
 import { ElectrumUnreachableError } from '@/api/electrumReachability'
@@ -17,6 +17,12 @@ import { markServerConnectionFailed } from '@/hooks/useVerifyConnection'
 import { t } from '@/locales'
 import { SyncTimeoutError } from '@/services/syncQueue'
 import type { SyncTaskControls } from '@/services/syncQueue'
+import {
+  clearAccountStatusHashCache,
+  getAccountStatusHashCache,
+  mergeAccountStatusHashCache
+} from '@/storage/electrumStatusCache'
+import type { StatusHashMap } from '@/storage/electrumStatusCache'
 import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import { usePriceStore } from '@/store/price'
@@ -42,6 +48,7 @@ import { formatTimestamp } from '@/utils/format'
 import { parseAccountAddressesDetails } from '@/utils/parse'
 import {
   canQuickCheck,
+  getPartialSyncTarget,
   getQuickCheckAddresses,
   hasActivityChanged
 } from '@/utils/quickCheck'
@@ -76,11 +83,18 @@ type QuickCheckParams = Pick<
   setSyncProgress: (id: string, progress: SyncProgress) => void
 }
 
+type QuickCheckResult = {
+  /** Freshly observed Electrum status hashes to persist once sync succeeds. */
+  observedStatusHashes: StatusHashMap
+  /** Account marked synced when nothing changed, or null when a BDK sync is needed. */
+  unchangedAccount: Account | null
+}
+
 /**
  * Asks the server only about addresses that can change if none is reused.
- * Resolves to the account marked synced when nothing changed, or null when a
- * real sync is needed. A failed check also returns null: the sync then runs
- * and reports the server problem itself.
+ * Resolves with `unchangedAccount` when nothing changed, or null when a real
+ * sync is needed. A failed check also returns null: the sync then runs and
+ * reports the server problem itself.
  */
 async function quickCheckAccount({
   config,
@@ -88,7 +102,7 @@ async function quickCheckAccount({
   latest,
   server,
   setSyncProgress
-}: QuickCheckParams): Promise<Account | null> {
+}: QuickCheckParams): Promise<QuickCheckResult> {
   const addresses = getQuickCheckAddresses(latest, config.stopGap)
   setSyncProgress(latest.id, {
     scope: 'quick',
@@ -96,8 +110,14 @@ async function quickCheckAccount({
     totalTasks: addresses.length,
     unit: 'addresses'
   })
+  const cachedStatusHashes =
+    server.backend === 'electrum'
+      ? getAccountStatusHashCache(latest.id, server.url)
+      : undefined
+  let observedStatusHashes: StatusHashMap = {}
   try {
     const activity = await readAddressActivity(server, addresses, {
+      cachedStatusHashes,
       onProgress: (tasksDone, totalTasks) =>
         setSyncProgress(latest.id, {
           scope: 'quick',
@@ -105,15 +125,93 @@ async function quickCheckAccount({
           totalTasks,
           unit: 'addresses'
         }),
+      onStatusHashes: (hashes) => {
+        observedStatusHashes = hashes
+      },
       signal: controls.signal
     })
     if (controls.signal.aborted || hasActivityChanged(latest, activity)) {
-      return null
+      return { observedStatusHashes, unchangedAccount: null }
     }
   } catch {
-    return null
+    return { observedStatusHashes: {}, unchangedAccount: null }
   }
-  return { ...latest, lastSyncedAt: new Date(), syncStatus: 'synced' }
+  if (
+    server.backend === 'electrum' &&
+    Object.keys(observedStatusHashes).length > 0
+  ) {
+    mergeAccountStatusHashCache(latest.id, server.url, observedStatusHashes)
+  }
+  return {
+    observedStatusHashes,
+    unchangedAccount: {
+      ...latest,
+      lastSyncedAt: new Date(),
+      syncStatus: 'synced'
+    }
+  }
+}
+
+/**
+ * Keeps the hashes the quick check saw now that BDK caught up to them, so the
+ * next quick check can skip get_history. A sync that saw none (a check of
+ * every address) drops the cache: its hashes predate the history it just
+ * stored, and a history that reverts to one of them (an evicted or replaced
+ * payment) would go unnoticed.
+ */
+function persistSyncedStatusHashes(
+  accountId: string,
+  serverUrl: string,
+  hashes: StatusHashMap
+) {
+  if (Object.keys(hashes).length === 0) {
+    clearAccountStatusHashCache(accountId)
+    return
+  }
+  mergeAccountStatusHashCache(accountId, serverUrl, hashes)
+}
+
+type PartialSyncParams = {
+  account: Account
+  isScanFull: boolean
+  quickCheckDetectedChange: boolean
+  scanWallet: BdkWallet
+  server: Server
+  stopGap: number
+}
+
+/**
+ * When the quick check found the change and the SDK can sync chosen scripts,
+ * sync only the addresses that can change if none is reused (plus their
+ * UTXOs and unconfirmed txids) instead of every revealed address.
+ */
+function pickPartialSyncTarget({
+  account,
+  isScanFull,
+  quickCheckDetectedChange,
+  scanWallet,
+  server,
+  stopGap
+}: PartialSyncParams) {
+  if (isScanFull || !quickCheckDetectedChange || server.backend === 'rpc') {
+    return undefined
+  }
+  if (!supportsPartialScriptSync(scanWallet, server.backend)) {
+    return undefined
+  }
+  const target = getPartialSyncTarget(account, stopGap)
+  const isEmpty =
+    target.scripts.length === 0 &&
+    target.outpoints.length === 0 &&
+    target.txids.length === 0
+  return isEmpty ? undefined : target
+}
+
+function scanScopeOf(isScanFull: boolean, isPartial: boolean) {
+  if (isScanFull) {
+    return 'deep'
+  }
+  return isPartial ? 'quick' : 'full'
 }
 
 function shouldQuickCheck(
@@ -177,11 +275,13 @@ async function syncWalletAccount({
   // A wallet replaced for another chain starts empty: find all its history.
   const isOnOtherChain = scanWallet !== wallet
 
+  let quickCheckDetectedChange = false
+  let pendingStatusHashes: StatusHashMap = {}
   if (
     !isOnOtherChain &&
     shouldQuickCheck(latest, server, forceFullScan || skipQuickCheck)
   ) {
-    const unchanged = await quickCheckAccount({
+    const { observedStatusHashes, unchangedAccount } = await quickCheckAccount({
       config,
       controls,
       latest,
@@ -191,10 +291,12 @@ async function syncWalletAccount({
     if (signal.aborted) {
       return null
     }
-    if (unchanged) {
+    if (unchangedAccount) {
       finishScan()
-      return unchanged
+      return unchangedAccount
     }
+    pendingStatusHashes = observedStatusHashes
+    quickCheckDetectedChange = true
   }
 
   const isGeneratedWallet = latest.keys[0]?.creationType === 'generateMnemonic'
@@ -228,6 +330,7 @@ async function syncWalletAccount({
   let walletSummary: ReturnType<typeof getWalletOverview>
   let newRpcLastBlockHash: string | undefined
 
+  let ranFullCheck = true
   if (useCoreWallet && server.rpcCredentials) {
     // Start indeterminate; block-count progress only exists during a full
     // rescan. Incremental syncs (listsinceblock) have no scan phase, so
@@ -261,7 +364,16 @@ async function syncWalletAccount({
     if (!isScanFull) {
       revealKnownAddresses(scanWallet, latest, config.stopGap)
     }
-    const scanScope = isScanFull ? 'deep' : 'full'
+    const partialTarget = pickPartialSyncTarget({
+      account: latest,
+      isScanFull,
+      quickCheckDetectedChange,
+      scanWallet,
+      server,
+      stopGap: config.stopGap
+    })
+    ranFullCheck = partialTarget === undefined
+    const scanScope = scanScopeOf(isScanFull, partialTarget !== undefined)
     const scanUnit = server.backend === 'rpc' ? 'blocks' : 'addresses'
     setSyncProgress(latest.id, {
       scope: scanScope,
@@ -281,8 +393,6 @@ async function syncWalletAccount({
       server.rpcScanFromHeight,
       isGeneratedWallet,
       {
-        // A sync that found changes still checks every address until
-        // react-native-bdk-sdk ships partial sync (docs/bdk-sdk-partial-sync.md).
         onProgress: (tasksDone, totalTasks) =>
           setSyncProgress(latest.id, {
             scope: scanScope,
@@ -290,6 +400,7 @@ async function syncWalletAccount({
             totalTasks,
             unit: scanUnit
           }),
+        partialTarget,
         signal
       }
     )
@@ -382,7 +493,17 @@ async function syncWalletAccount({
 
   updatedAccount.syncStatus = 'synced'
   updatedAccount.lastSyncedAt = new Date()
-  updatedAccount.lastFullCheckAt = updatedAccount.lastSyncedAt
+  if (ranFullCheck) {
+    updatedAccount.lastFullCheckAt = updatedAccount.lastSyncedAt
+  }
+
+  // Cancelled while prices loaded: the queue drops this result, so its hashes
+  // must not get ahead of the account the app keeps.
+  if (signal.aborted) {
+    return null
+  }
+
+  persistSyncedStatusHashes(latest.id, server.url, pendingStatusHashes)
 
   // After a successful Electrum/Esplora sync, clear rpcLastBlockHash
   // so returning to RPC can still use listsinceblock from a fresh tip.

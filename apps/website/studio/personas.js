@@ -42,13 +42,45 @@ const STUDIO_PERSONAS = [
     personality: 'Patient, private, allergic to hot wallets.',
     bio: 'Mira moved coins off an exchange in 2021 and has barely touched them. The phone holds a watch-only descriptor. The keys live on two metal plates and a laptop that stays offline. She checks the vault a few times a year and writes labels for whoever inherits it.',
     motivation: 'Keep the coins where a hurried decision cannot reach them, and leave instructions a heir can follow without her in the room.',
+    useCases: [
+      'Watch-only vault monitoring & UTXO labeling',
+      '2-of-3 air-gapped PSBT multisig & descriptor backup',
+      'Nostr backup of descriptor notes & inheritance instructions'
+    ],
+    layers: [
+      { layer: 'Nostr', name: 'vault', detail: 'Descriptor backup · 1 relay · no zaps' }
+    ],
+    dashboard: {
+      network: 'bitcoin',
+      ark: { active: false },
+      lightning: { active: false },
+      ecash: { active: false },
+      nostr: { active: true, alias: 'vault', relayConnected: true, nip46Sessions: 0, nip46Pending: 0 },
+      branta: { active: false },
+      agentSessions: { active: false },
+      explorer: {
+        preferredNetwork: 'bitcoin',
+        serverName: 'Umbrel · Bitcoin Core',
+        backend: 'electrum',
+        serverPrivacy: 'own',
+        connected: true
+      },
+      converter: {
+        priceSource: 'local',
+        priceSourceLabel: 'Local',
+        energy: { configured: false }
+      }
+    },
     attacks: ['A swapped descriptor note', 'A helper who photographs a metal plate', 'A watch-only wallet that turns out to be spendable', 'Inheritance papers that include the passphrase'],
     fears: ['Moving coins by mistake', 'A fire that takes both plates', 'Someone treating the blue envelope as the whole key'],
+    tradeoffs: [
+      'Slow to spend — any move requires pulling out offline signers and passing PSBTs',
+      'No instant layers (Lightning, Ark, eCash) on the phone for small spends',
+      'Zero social recovery; losing both plates or the passphrase is permanent'
+    ],
     images: [
-      { src: '/imgs/studio/personas/mira-study.jpg', alt: 'Photorealistic scene of Mira Voss in a wood-paneled study, checking the wallet on her phone at an oak desk.' },
-      { src: '/imgs/studio/personas/mira-photo.jpg', alt: 'Photorealistic studio photo of Mira Voss: short silver hair, charcoal coat, dark backdrop.' },
-      { src: '/imgs/studio/personas/mira-cartoon.jpg', alt: 'Flat cartoon sticker of Mira Voss: silver hair, simple coat shape, thick outline.' },
-      { src: '/imgs/studio/personas/mira-print.jpg', alt: 'Black-and-white linocut of Mira Voss: carved marks, high contrast, paper grain.' }
+      { src: '/imgs/studio/personas/mira-study.jpg?v=2', alt: 'Photorealistic scene of Mira Voss in a wood-paneled study, checking the wallet on her phone at an oak desk.' },
+      { src: '/imgs/studio/personas/mira-app.jpg', alt: 'Photorealistic over-the-shoulder shot of Mira Voss at a wooden desk selecting spendable UTXO bubbles on SatSigner.' }
     ],
     accounts: [
       {
@@ -114,15 +146,80 @@ const STUDIO_PERSONAS = [
     name: 'Nyx',
     role: 'Cypherpunk',
     personality: 'Fast, opinionated, treats the phone as a signing device.',
-    bio: 'Nyx runs a hot wallet for the week, a 2-of-3 with two friends, and a Nostr identity that is the device group. Coinjoin, payjoin, and OP_RETURN labels are how they remember which coins are still clean. The feed is busy. The legal name is not on the profile.',
+    bio: 'Nyx runs a hot wallet for the week, a 2-of-3 with two friends, and a Nostr identity that is the device group. Coinjoin and payjoin labels are how they remember which coins are still clean. The feed is busy. The legal name is not on the profile.',
     motivation: 'Spend without a name on the coins, and keep the council stash out of the wallet that pays for the week.',
+    useCases: [
+      'CoinJoin / Payjoin UTXO isolation & BIP-329 labels',
+      'Lightning (LND) & eCash (Cashu) for private day-to-day spends',
+      'Ark VTXOs for instant off-chain settlements without channel management',
+      'Nostr device group (NIP-46 bunker, NIP-17 cosigner chat & zaps)'
+    ],
+    layers: [
+      { layer: 'Lightning', name: 'LND node', balance: 850000, detail: '2 channels · LNURL & zaps' },
+      { layer: 'Ark', name: 'Ark signet', balance: 420000, detail: '3 VTXOs · instant rounds' },
+      { layer: 'eCash', name: 'Cashu mint', balance: 42500, detail: '1 mint · blind tokens' },
+      { layer: 'Nostr', name: 'nyx', detail: 'NIP-46 bunker · 3 sessions · NIP-17 chat' }
+    ],
+    dashboard: {
+      network: 'signet',
+      ark: {
+        active: true,
+        accountCount: 1,
+        vtxoCount: 3,
+        spendableSats: 335000,
+        pendingSats: 20000,
+        needsRefreshSats: 65000,
+        totalSats: 420000,
+        txLabels: { labeled: 6, total: 7 }
+      },
+      lightning: {
+        active: true,
+        alias: 'LND node',
+        isConnected: true,
+        channelCount: 2,
+        balanceSats: 850000,
+        localBalanceSats: 540000,
+        remoteBalanceSats: 310000,
+        onchainBalanceSats: 120000,
+        includedInTotal: true,
+        txLabels: { labeled: 9, total: 11 }
+      },
+      ecash: {
+        active: true,
+        accountCount: 1,
+        mintCount: 2,
+        connectedMints: 2,
+        mintStatuses: [true, true],
+        balanceSats: 42500,
+        includedInTotal: true,
+        txLabels: { labeled: 4, total: 5 }
+      },
+      nostr: { active: true, alias: 'nyx', relayConnected: true, nip46Sessions: 3, nip46Pending: 1 },
+      branta: { active: true, mode: 'strict', verifiedCount: 6 },
+      agentSessions: { active: false },
+      explorer: {
+        preferredNetwork: 'bitcoin',
+        serverName: 'fulcrum.nyx.onion',
+        backend: 'electrum',
+        serverPrivacy: 'tor',
+        connected: true
+      },
+      converter: {
+        priceSource: 'remote',
+        priceSourceLabel: 'mempool.space',
+        energy: { configured: true, opReturnContent: 'nyx-node · 12.4 kWh', rpcUrl: 'http://127.0.0.1:8332' }
+      }
+    },
     attacks: ['Address reuse after a coinjoin', 'A relay that logs the device group', 'A cosigner who broadcasts before the second signature', 'A phone backup that includes the seed'],
     fears: ['A clean coin falling back into the hot wallet', 'A legal name leaking through a nip-05', 'Losing one cosigner and stalling the 2-of-3'],
+    tradeoffs: [
+      'High cognitive load — juggling UTXO piles, BIP-329 labels, channels, VTXOs, and mints',
+      'Hot keys and Nostr bunker live on a daily-driver phone',
+      'CoinJoin rounds, on-chain fees, and cosigner coordination add friction and cost'
+    ],
     images: [
       { src: '/imgs/studio/personas/nyx-room.jpg', alt: 'Photorealistic scene of Nyx in a computer room, hood up, holding a phone among monitors and servers.' },
-      { src: '/imgs/studio/personas/nyx-photo.jpg', alt: 'Photorealistic night photo of Nyx: black hair, silver hoop, hoodie, thin green rim light.' },
-      { src: '/imgs/studio/personas/nyx-cartoon.jpg', alt: 'Chunky cartoon of Nyx: spiky hair, hoop, flat neon-green glow on a dark field.' },
-      { src: '/imgs/studio/personas/nyx-pixel.jpg', alt: 'Pixel-art bust of Nyx: blocky black hair, hoop, hoodie, green edge pixels.' }
+      { src: '/imgs/studio/personas/nyx-app.jpg', alt: 'Photorealistic over-the-shoulder shot of Nyx in a hoodie at a workstation opening a Lightning channel on SatSigner.' }
     ],
     accounts: [
       {
@@ -258,13 +355,67 @@ const STUDIO_PERSONAS = [
     personality: 'Curious, careful, still naming things out loud.',
     bio: 'Leo set the app up last month after his dad walked him through a seed phrase on paper. There is one wallet. The labels say what the money was for, because “UTXO” did not stick. Nostr is a profile photo and a single gm.',
     motivation: 'Learn self-custody with amounts he can afford to lose, and pay for ordinary things without calling his dad first.',
+    useCases: [
+      'Single-sig Signet wallet for everyday learning',
+      'Lightning & eCash for small market, coffee & bus payments',
+      'Starter Nostr profile with Damus bunker & simple chats'
+    ],
+    layers: [
+      { layer: 'Lightning', name: 'Pocket LN', balance: 25000, detail: 'BOLT11 & LNURL payments' },
+      { layer: 'eCash', name: 'Market mint', balance: 12000, detail: 'Cashu tokens for snacks & bus' },
+      { layer: 'Nostr', name: 'leo', detail: 'Damus session · 1 contact · gm note' }
+    ],
+    dashboard: {
+      network: 'signet',
+      ark: { active: false },
+      lightning: {
+        active: true,
+        alias: 'Pocket LN',
+        isConnected: true,
+        channelCount: 1,
+        balanceSats: 25000,
+        localBalanceSats: 25000,
+        remoteBalanceSats: 15000,
+        onchainBalanceSats: 0,
+        includedInTotal: true,
+        txLabels: { labeled: 3, total: 4 }
+      },
+      ecash: {
+        active: true,
+        accountCount: 1,
+        mintCount: 1,
+        connectedMints: 1,
+        mintStatuses: [true],
+        balanceSats: 12000,
+        includedInTotal: true,
+        txLabels: { labeled: 2, total: 3 }
+      },
+      nostr: { active: true, alias: 'leo', relayConnected: true, nip46Sessions: 1, nip46Pending: 0 },
+      branta: { active: false },
+      agentSessions: { active: false },
+      explorer: {
+        preferredNetwork: 'signet',
+        serverName: 'mempool.space',
+        backend: 'esplora',
+        serverPrivacy: 'public',
+        connected: true
+      },
+      converter: {
+        priceSource: 'remote',
+        priceSourceLabel: 'mempool.space',
+        energy: { configured: false }
+      }
+    },
     attacks: ['A fake wallet app', 'A market QR that is not the stall’s', 'The seed saved in a notes app', 'A friend who says to screenshot the words'],
     fears: ['Sending to the wrong address', 'Losing the paper seed', 'Looking lost in front of the vendor'],
+    tradeoffs: [
+      'Single hot key on one phone — no multisig or air-gapped cold storage',
+      'Small eCash and Lightning balances carry mint and channel-partner trust',
+      'No coin-control discipline yet; change outputs mix together over time'
+    ],
     images: [
       { src: '/imgs/studio/personas/leo-market.jpg?v=3', alt: 'Photorealistic scene of Leo Park from behind, olive cap, confirming a 5,000 sat payment at a farmers market.' },
-      { src: '/imgs/studio/personas/leo-photo.jpg', alt: 'Photorealistic photo of Leo Park: brown hair, shy smile, grey t-shirt, warm indoor light.' },
-      { src: '/imgs/studio/personas/leo-cartoon.jpg', alt: 'Round cartoon of Leo Park: messy brown hair, shy smile, flat grey shirt, thick outlines.' },
-      { src: '/imgs/studio/personas/leo-wash.jpg', alt: 'Loose watercolor and ink sketch of Leo Park: brown hair, grey shirt, visible paper.' }
+      { src: '/imgs/studio/personas/leo-app.jpg', alt: 'Photorealistic over-the-shoulder shot of Leo Park at a farmers market checking the SatSigner dashboard before paying a Bitcoin QR stall.' }
     ],
     accounts: [
       {
@@ -321,6 +472,253 @@ const STUDIO_PERSONAS = [
       oneTap: '100',
       autoApprove: false
     }
+  },
+  {
+    id: 'agent',
+    name: 'Samira Okafor',
+    role: 'Agent operator',
+    personality: 'Delegates the busywork, never the keys. Reviews every spend on her phone.',
+    bio: 'Samira uses SatSigner as the human-in-the-loop boundary for Kestrel, her coding and bitcoin assistant. Kestrel only sees a watch-only operating account and a small capped allowance—it drafts PSBTs, batches invoices, and prepares Nostr events, then sends inline signature requests over NIP-17 chat for Samira to inspect and sign.',
+    motivation: 'Let an agent handle routine bitcoin prep—fee checks, UTXO selection, invoices, and release signing—while keeping full visibility of her treasury and final signing authority strictly on her own device.',
+    useCases: [
+      'Watch-only scope & capped Lightning/Ark allowance for the agent',
+      'Reviewing & signing agent-drafted PSBTs on the phone before broadcast',
+      'NIP-17 encrypted agent chat with inline signature-request cards',
+      'One-time NIP-46 bunker:// sessions scoped to a single task & kind allowlist'
+    ],
+    layers: [
+      { layer: 'Lightning', name: 'Agent allowance', balance: 185000, detail: 'Capped budget · pay-per-call compute' },
+      { layer: 'Ark', name: 'Operating VTXOs', balance: 300000, detail: '2 VTXOs · instant top-ups' },
+      { layer: 'eCash', name: 'API mint', balance: 18400, detail: 'Cashu proofs for relays & Blossom' },
+      { layer: 'Nostr', name: 'samira', detail: 'NIP-17 chat with Kestrel · one-time NIP-46 bunker' }
+    ],
+    dashboard: {
+      network: 'signet',
+      ark: {
+        active: true,
+        accountCount: 1,
+        vtxoCount: 2,
+        spendableSats: 275000,
+        pendingSats: 25000,
+        needsRefreshSats: 0,
+        totalSats: 300000,
+        txLabels: { labeled: 4, total: 4 }
+      },
+      lightning: {
+        active: true,
+        alias: 'Agent allowance',
+        isConnected: true,
+        channelCount: 2,
+        balanceSats: 185000,
+        localBalanceSats: 145000,
+        remoteBalanceSats: 215000,
+        onchainBalanceSats: 0,
+        includedInTotal: true,
+        txLabels: { labeled: 7, total: 7 }
+      },
+      ecash: {
+        active: true,
+        accountCount: 1,
+        mintCount: 1,
+        connectedMints: 1,
+        mintStatuses: [true],
+        balanceSats: 18400,
+        includedInTotal: true,
+        txLabels: { labeled: 3, total: 3 }
+      },
+      nostr: { active: true, alias: 'samira', relayConnected: true, nip46Sessions: 1, nip46Pending: 0 },
+      branta: { active: true, mode: 'standard', verifiedCount: 3 },
+      agentSessions: {
+        active: true,
+        summary: {
+          latestPeerName: 'Kestrel',
+          latestStatusLabel: 'Awaiting signature',
+          pendingSignatures: 1,
+          activeSessions: 1,
+          workingCount: 0,
+          lastReplyCostSats: 14
+        }
+      },
+      explorer: {
+        preferredNetwork: 'bitcoin',
+        serverName: 'electrum.samira.internal',
+        backend: 'electrum',
+        serverPrivacy: 'own',
+        connected: true
+      },
+      converter: {
+        priceSource: 'remote',
+        priceSourceLabel: 'mempool.space',
+        energy: { configured: false }
+      }
+    },
+    attacks: ['Prompt injection tricking the agent into drafting a bad output', 'A spoofed NIP-17 peer impersonating Kestrel with a blind sign request', 'Agent draining the capped allowance in a runaway tool loop', 'A leaked one-time bunker:// URI reused after the session ends'],
+    fears: ['Rubber-stamping a PSBT without checking the recipient or fee', 'Exposing her full cold balance by leaking the wrong xpub to the agent', 'A stale bunker session staying authorized longer than the task'],
+    tradeoffs: [
+      'Manual approval bottleneck — anything above the small allowance waits on her phone',
+      'The agent sees metadata (labels, amounts, peers) for every scoped account it touches',
+      'Must actively inspect PSBT outputs and Nostr event kinds; convenience invites blind signing'
+    ],
+    images: [
+      { src: '/imgs/studio/personas/samira-desk.jpg?v=2', alt: 'Photorealistic over-the-shoulder shot of Samira Okafor at her office desk, checking the Agent Allowance wallet on her phone.' },
+      { src: '/imgs/studio/personas/samira-app.jpg?v=2', alt: 'Photorealistic close-up of Samira Okafor reviewing Kestrel’s NIP-17 signature requests and a 25,000 sat Lightning invoice on SatSigner.' }
+    ],
+    accounts: [
+      {
+        name: 'Agent allowance',
+        network: 'signet',
+        balance: 684500,
+        fiat: '684.50',
+        fingerprint: 'a9e041c2',
+        watchOnly: false,
+        stats: [['16', 'Transactions'], ['14', 'Addresses'], ['5', 'Outputs'], ['1200', 'Mempool']]
+      },
+      {
+        name: 'Treasury (isolated)',
+        network: 'signet',
+        balance: 12400000,
+        fiat: '12,400.00',
+        fingerprint: '0f7c3318',
+        watchOnly: true,
+        stats: [['6', 'Transactions'], ['6', 'Addresses'], ['4', 'Outputs'], ['0', 'Mempool']]
+      }
+    ],
+    activity: {
+      a9e041c2: [
+        personaTx({ type: 'receive', label: 'Initial allowance', tags: ['allowance'], amount: 95000, fiat: '95.00', historical: '64.06', priceChange: '+13%', ago: '10 months ago', txid: 'agent01aa11bb22cc33dd44ee55ff66778899aabbccddeeff00112233445566', conf: 43200, block: 849218, balance: 95000, fee: 180 }),
+        personaTx({ type: 'receive', label: 'Q1 budget top-up', tags: ['allowance'], amount: 215000, fiat: '215.00', historical: '149.89', priceChange: '+10%', ago: '9 months ago', txid: 'agent02bb22cc33dd44ee55ff66778899aabbccddeeff001122334455667788', conf: 39400, block: 853018, balance: 310000, fee: 210 }),
+        personaTx({ type: 'send', label: 'GPU cluster run', tags: ['compute'], amount: 84000, fiat: '84.00', historical: '56.30', priceChange: '+14%', ago: '8 months ago', txid: 'agent03cc33dd44ee55ff66778899aabbccddeeff00112233445566778899', conf: 36100, block: 856318, balance: 226000, fee: 320 }),
+        personaTx({ type: 'send', label: 'Routstr inference', tags: ['compute'], amount: 58000, fiat: '58.00', historical: '45.62', priceChange: '-3%', ago: '7 months ago', txid: 'agent04dd44ee55ff66778899aabbccddeeff00112233445566778899aabb', conf: 33200, block: 859218, balance: 168000, fee: 190 }),
+        personaTx({ type: 'receive', label: 'Audit bounty', tags: ['bounty'], amount: 145000, fiat: '145.00', historical: '113.33', priceChange: '-2%', ago: '7 months ago', txid: 'agent05ee55ff66778899aabbccddeeff00112233445566778899aabbccdd', conf: 29800, block: 862618, balance: 313000, fee: 240 }),
+        personaTx({ type: 'receive', label: 'Allowance top-up', tags: ['allowance'], amount: 130000, fiat: '130.00', historical: '82.45', priceChange: '+20%', ago: '6 months ago', txid: 'agent06ff66778899aabbccddeeff00112233445566778899aabbccddeeff', conf: 26400, block: 866018, balance: 443000, fee: 170 }),
+        personaTx({ type: 'send', label: 'Dedicated relay', tags: ['nostr'], amount: 148000, fiat: '148.00', historical: '86.62', priceChange: '+30%', ago: '5 months ago', txid: 'agent0700112233445566778899aabbccddeeff00112233445566778899aa', conf: 23200, block: 869218, balance: 295000, fee: 410 }),
+        personaTx({ type: 'send', label: 'Blossom storage', tags: ['nostr'], amount: 42000, fiat: '42.00', historical: '27.03', priceChange: '+19%', ago: '4 months ago', txid: 'agent08112233445566778899aabbccddeeff00112233445566778899aabb', conf: 19600, block: 872818, balance: 253000, fee: 150 }),
+        personaTx({ type: 'receive', label: 'Grant milestone', tags: ['bounty'], amount: 265000, fiat: '265.00', historical: '170.23', priceChange: '+19%', ago: '4 months ago', txid: 'agent092233445566778899aabbccddeeff00112233445566778899aabbcc', conf: 16400, block: 876018, balance: 518000, fee: 260 }),
+        personaTx({ type: 'send', label: 'Routstr inference', tags: ['compute'], amount: 64000, fiat: '64.00', historical: '50.27', priceChange: '-3%', ago: '3 months ago', txid: 'agent1033445566778899aabbccddeeff00112233445566778899aabbccdd', conf: 13200, block: 879218, balance: 454000, fee: 180 }),
+        personaTx({ type: 'send', label: 'Zap pool refill', tags: ['nostr'], amount: 31000, fiat: '31.00', ago: '2 months ago', txid: 'agent11445566778899aabbccddeeff00112233445566778899aabbccddee', conf: 9800, block: 882618, balance: 423000, fee: 140 }),
+        personaTx({ type: 'receive', label: 'Client retainer', tags: ['revenue'], amount: 185000, fiat: '185.00', ago: '6 weeks ago', txid: 'agent125566778899aabbccddeeff00112233445566778899aabbccddeeff', conf: 6600, block: 885818, balance: 608000, fee: 220 }),
+        personaTx({ type: 'send', label: 'Compute cluster', tags: ['compute'], amount: 92000, fiat: '92.00', ago: '3 weeks ago', txid: 'agent1366778899aabbccddeeff00112233445566778899aabbccddeeff00', conf: 3400, block: 889018, balance: 516000, fee: 290 }),
+        personaTx({ type: 'receive', label: 'Bounty settlement', tags: ['bounty'], amount: 128500, fiat: '128.50', ago: '8 days ago', txid: 'agent14778899aabbccddeeff00112233445566778899aabbccddeeff0011', conf: 1200, block: 891218, balance: 644500, fee: 190 }),
+        personaTx({ type: 'send', label: 'Relay host payout', tags: ['nostr'], amount: 25000, fiat: '25.00', ago: '3 days ago', txid: 'agent158899aabbccddeeff00112233445566778899aabbccddeeff001122', conf: 380, block: 892038, balance: 619500, fee: 282 }),
+        personaTx({ type: 'receive', label: 'Allowance top-up', tags: ['allowance'], amount: 65000, fiat: '65.00', ago: '2 hours ago', txid: 'agent1699aabbccddeeff00112233445566778899aabbccddeeff00112233', conf: 12, block: 892406, balance: 684500, fee: 160 })
+      ],
+      '0f7c3318': [
+        personaTx({ type: 'receive', label: 'Operating reserve', tags: ['treasury'], amount: 12400000, fiat: '12,400.00', ago: '2 months ago', txid: 'agent04dd44ee55ff66778899aabbccddeeff00112233445566778899aabb', conf: 8600, block: 883818, balance: 12400000, fee: 320 })
+      ]
+    },
+    nostr: {
+      meName: 'samira',
+      meExtra: { nip05: 'samira@satsigner.com', lud16: 'samira@satsigner.com', about: 'Uses SatSigner to supervise Kestrel. Agent drafts PSBTs & events; phone holds the keys.' },
+      mnemonic: 'agent orbit signal relay cipher budget token verify anchor session clock bridge',
+      contacts: [
+        { name: 'Kestrel', about: 'Coding & bitcoin assistant. Watch-only scope, capped allowance, requests signatures over NIP-17.', isAgent: true },
+        { name: 'Routstr', about: 'Pay-per-request LLM inference gateway.' }
+      ],
+      notes: [
+        { me: true, id: 'n1', kind: 1, hours: 6, content: 'Kestrel drafted the vendor payout PSBT and fee estimate. Verified recipient on phone and signed.' }
+      ],
+      zaps: [
+        { id: 'z1', fromMe: true, to: 1, sats: 420, hours: 6, comment: 'Routstr inference session #04', note: 'n1', incoming: false }
+      ],
+      files: [
+        { name: 'release-0.3.15.psbt', ext: 'psbt', mime: 'application/octet-stream', category: 'document', size: 2480, days: 1 }
+      ],
+      calendar: [
+        { title: 'Rotate agent allowance cap', days: 2, hours: 1, location: 'NIP-17 session' }
+      ],
+      chats: [
+        {
+          contact: 0,
+          sessionTitle: 'Relay host payout',
+          agentState: {
+            model: { id: 'claude-sonnet-4', name: 'Claude Sonnet 4', provider: 'anthropic' },
+            thinkingLevel: 'high',
+            context: { tokens: 52400, window: 200000, autoCompact: true },
+            tokens: { input: 52400, output: 3800, cacheRead: 38200, cacheWrite: 2900 },
+            cacheHitRate: 0.729,
+            spent: { amount: 420, partial: false },
+            balance: { wallet: 185000, apiKeys: 18400, low: false },
+            busy: false,
+            sharedModel: true,
+            updatedAtOffset: 12e4
+          },
+          lines: [
+            { hours: 5, text: 'Draft a PSBT to pay the relay host 25,000 sats from the allowance account. Target 2 sat/vB.' },
+            {
+              them: true,
+              hours: 4.5,
+              text: 'PSBT ready (1 input, 2 outputs, 282 sat fee). Sent sign request card—no access to Treasury.',
+              agent: {
+                agentModel: { id: 'claude-sonnet-4', name: 'Claude Sonnet 4', provider: 'anthropic', thinkingLevel: 'high', used: ['claude-sonnet-4'] },
+                agentCost: { amount: 28, partial: false, requests: 2, durationMs: 3400, tokens: { input: 11200, output: 640, cacheRead: 8400, cacheWrite: 900 } }
+              }
+            },
+            { hours: 4, text: 'Verified address and change output. Signed and broadcast from phone.' },
+            {
+              them: true,
+              hours: 1.2,
+              text: 'Broadcast confirmed in mempool (a83f…91c2). Please sign the Blossom backup auth and release note below.',
+              agent: {
+                agentModel: { id: 'claude-sonnet-4', name: 'Claude Sonnet 4', provider: 'anthropic', thinkingLevel: 'medium', used: ['claude-sonnet-4'] },
+                agentCost: { amount: 18, partial: false, requests: 1, durationMs: 1900, tokens: { input: 6100, output: 310, cacheRead: 4800, cacheWrite: 400 } }
+              },
+              signRequests: {
+                label: 'Sign payout receipt & Blossom auth',
+                highRisk: false,
+                state: 'pending',
+                items: [
+                  {
+                    id: 'sr-kestrel-blossom',
+                    method: 'sign_event',
+                    title: 'Blossom upload auth (kind 24242)',
+                    lines: [
+                      { label: 'Server', value: 'https://blossom.primal.net' },
+                      { label: 'SHA-256', value: '9b4e1a8f…7c2d08' }
+                    ],
+                    params: ['{"kind":24242,"created_at":1792508400,"tags":[["t","upload"],["x","9b4e1a8f2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7c2d08"]],"content":"Upload release-0.3.15.psbt"}']
+                  },
+                  {
+                    id: 'sr-kestrel-note',
+                    method: 'sign_event',
+                    title: 'Public note (kind 1)',
+                    lines: [
+                      { label: 'Content', value: 'Relay host payout settled (25,000 sats, tx a83f…91c2).' }
+                    ],
+                    params: ['{"kind":1,"created_at":1792508401,"tags":[],"content":"Relay host payout settled (25,000 sats, tx a83f…91c2)."}']
+                  }
+                ]
+              }
+            },
+            {
+              them: true,
+              hours: 0.4,
+              text: 'Inference token balance is running low for the next audit pass. Pay this Lightning invoice to top up API tokens.',
+              agent: {
+                agentModel: { id: 'claude-sonnet-4', name: 'Claude Sonnet 4', provider: 'anthropic', thinkingLevel: 'low', used: ['claude-sonnet-4'] },
+                agentCost: { amount: 9, partial: false, requests: 1, durationMs: 1100, tokens: { input: 3400, output: 190, cacheRead: 2900, cacheWrite: 0 } }
+              },
+              paymentRequest: {
+                kind: 'lightning',
+                amountSats: 25000,
+                description: 'More inference tokens · Routstr API top-up',
+                invoice: 'lnbc250u1pj9demo0kestrel0tokens0topup0satsigner0nip170q8w4e6r8t0y2u4i6o8p0a2s4d6f8g0h2j4k6l8',
+                network: 'bitcoin',
+                expiresInMinutes: 45
+              }
+            }
+          ]
+        }
+      ],
+      relays: ['wss://relay.damus.io', 'wss://relay.primal.net', 'wss://auth.nostr1.com'],
+      customRelays: [],
+      sessions: [
+        { name: 'Kestrel (one-time)', relay: 'wss://auth.nostr1.com', status: 'connected', hours: 4 }
+      ],
+      cache: { ownNotes: 1, ownZaps: 1, feedNotes: 8, zapReceipts: 1, profiles: 3 },
+      presets: [100, 500, 2100],
+      oneTap: '',
+      autoApprove: false
+    }
   }
 ]
 
@@ -373,14 +771,33 @@ function materializePersona(persona) {
     location: ev.location
   }))
   const chats = {}
+  const chatMeta = {}
   const unread = {}
   ;(spec.chats || []).forEach((thread) => {
     const person = contacts[thread.contact]
-    chats[person.npub] = thread.lines.map((line) => ({
+    chats[person.npub] = thread.lines.map((line, idx) => ({
+      id: `${persona.id}-msg-${idx}`,
       from: line.them ? person.npub : me.npub,
       text: line.text,
-      at: personaWhen(line)
+      at: personaWhen(line),
+      ...(line.agent ? { agent: line.agent } : {}),
+      ...(line.paymentRequest ? { paymentRequest: { ...line.paymentRequest } } : {}),
+      ...(line.signRequests
+        ? { signRequests: { ...line.signRequests, items: line.signRequests.items.map((it) => ({ ...it })) } }
+        : {})
     }))
+    if (thread.sessionTitle || thread.agentState) {
+      const base = typeof noNow === 'number' ? noNow : Date.UTC(2026, 9, 20, 15, 0)
+      chatMeta[person.npub] = {
+        sessionTitle: thread.sessionTitle || '',
+        agentState: thread.agentState
+          ? {
+              ...thread.agentState,
+              updatedAt: thread.agentState.updatedAt || base - (thread.agentState.updatedAtOffset || 12e4)
+            }
+          : null
+      }
+    }
     if (thread.unread) unread[person.npub] = thread.unread
   })
   const sessions = (spec.sessions || []).map((s) => ({
@@ -389,7 +806,7 @@ function materializePersona(persona) {
     status: s.status,
     lastActive: personaWhen(s)
   }))
-  return { me, contacts, notes, zaps, files, calendar, chats, unread, sessions }
+  return { me, contacts, notes, zaps, files, calendar, chats, chatMeta, unread, sessions }
 }
 
 function replaceList(list, next) {
@@ -410,12 +827,19 @@ let activePersonaId = 'cold'
 // Bumped on every persona switch so timers started under the old persona can tell they are stale.
 let personaGeneration = 0
 
+function getActivePersona() {
+  return STUDIO_PERSONAS.find((p) => p.id === activePersonaId) || STUDIO_PERSONAS[0]
+}
+
 function applyPersona(id, options) {
   const persona = STUDIO_PERSONAS.find((p) => p.id === id) || STUDIO_PERSONAS[0]
   const opts = options || {}
   const built = materializePersona(persona)
   activePersonaId = persona.id
   personaGeneration += 1
+  if (persona.dashboard?.explorer?.preferredNetwork && typeof explorerDashNetwork !== 'undefined') {
+    explorerDashNetwork = persona.dashboard.explorer.preferredNetwork
+  }
 
   replaceList(accounts, persona.accounts.map((a) => ({ ...a })))
   Object.keys(activity).forEach((key) => delete activity[key])
@@ -437,6 +861,7 @@ function applyPersona(id, options) {
   noState.zap = built.zaps[0] ? built.zaps[0].id : ''
   noState.file = built.files[0] ? built.files[0].sha256 : ''
   noState.chats = built.chats
+  noState.chatMeta = built.chatMeta
   noState.unread = built.unread
   noState.profile = {
     displayName: noMe.name,
@@ -503,24 +928,36 @@ function mountPersonaPicker() {
   picker.addEventListener('change', () => applyPersona(picker.value))
 }
 
+const PERSONA_LAYER_ICONS = {
+  Bitcoin: 'bitcoin',
+  Lightning: 'lightning',
+  Ark: 'triangle',
+  eCash: 'eCash',
+  Nostr: 'nostr'
+}
+
+function renderPersonaLayerIcon(layer) {
+  const iconName = PERSONA_LAYER_ICONS[layer] || 'bitcoin'
+  return `<span class="dash-persona-layer-icon" title="${ss.esc(layer)}" aria-label="${ss.esc(layer)}">${ss.icon(iconName, { size: 14 })}</span>`
+}
+
 function renderPersonasPage() {
   const root = document.getElementById('personas-view')
   if (!root) return
   root.innerHTML = `
-    <section class="dash-hero">
-      <p class="dash-eyebrow">SatSigner Studio</p>
-      <h1>Demo personas</h1>
-      <p class="dash-lede">Three fixture sets for the prototype. Each one swaps wallets, labels, and the Nostr identity. Nothing here is a real key.</p>
-    </section>
     <section class="dash-personas" aria-label="Demo personas">
       <div class="dash-persona-grid">
         ${STUDIO_PERSONAS.map((p) => {
-          const built = materializePersona(p)
           const labels = personaLabels(p)
-          const wallets = p.accounts.map((a) => {
+          const btcWallets = p.accounts.map((a) => {
             const kind = a.watchOnly ? 'Watch-only' : a.multisig ? 'Multisig' : 'Spending'
-            return `<li><strong>${ss.esc(a.name)}</strong> <code>${a.fingerprint}</code> <span>${a.balance.toLocaleString('en-US')} sats · ${kind}</span></li>`
-          }).join('')
+            return `<li>${renderPersonaLayerIcon('Bitcoin')}<div class="dash-persona-wallet-body"><strong>${ss.esc(a.name)}</strong> <code>${a.fingerprint}</code> <span>${a.balance.toLocaleString('en-US')} sats · ${kind}</span></div></li>`
+          })
+          const layerWallets = (p.layers || []).map((l) => {
+            const amt = typeof l.balance === 'number' ? `${l.balance.toLocaleString('en-US')} sats · ` : ''
+            return `<li>${renderPersonaLayerIcon(l.layer)}<div class="dash-persona-wallet-body"><strong>${ss.esc(l.name)}</strong> <span>${amt}${ss.esc(l.detail)}</span></div></li>`
+          })
+          const wallets = btcWallets.concat(layerWallets).join('')
           const shot = personaShot(p)
           const dots = p.images.map((img, i) => `<button type="button" class="dash-persona-dot${i === (p.shot || 0) ? ' is-on' : ''}" data-shot="${i}" aria-label="Portrait ${i + 1} of ${p.images.length}"></button>`).join('')
           return `<article class="dash-persona" data-persona="${p.id}">
@@ -541,6 +978,10 @@ function renderPersonasPage() {
               <p>${ss.esc(p.motivation)}</p>
             </div>
             <div class="dash-persona-block">
+              <h4>Use cases</h4>
+              <ul class="dash-persona-points">${(p.useCases || []).map((item) => `<li>${ss.esc(item)}</li>`).join('')}</ul>
+            </div>
+            <div class="dash-persona-block">
               <h4>Attack vectors</h4>
               <ul class="dash-persona-points">${p.attacks.map((item) => `<li>${ss.esc(item)}</li>`).join('')}</ul>
             </div>
@@ -549,16 +990,16 @@ function renderPersonasPage() {
               <ul class="dash-persona-points">${p.fears.map((item) => `<li>${ss.esc(item)}</li>`).join('')}</ul>
             </div>
             <div class="dash-persona-block">
-              <h4>Wallets</h4>
+              <h4>Tradeoffs</h4>
+              <ul class="dash-persona-points">${(p.tradeoffs || []).map((item) => `<li>${ss.esc(item)}</li>`).join('')}</ul>
+            </div>
+            <div class="dash-persona-block">
+              <h4>Wallets &amp; layers</h4>
               <ul class="dash-persona-wallets">${wallets}</ul>
             </div>
             <div class="dash-persona-block">
               <h4>Labels</h4>
               <p class="dash-persona-labels">${labels.map((l) => `<span>${ss.esc(l)}</span>`).join('')}</p>
-            </div>
-            <div class="dash-persona-block">
-              <h4>Nostr</h4>
-              <p class="dash-persona-nostr"><img src="${ss.esc(shot.src)}" alt="${ss.esc(shot.alt)}"> <span><strong>${ss.esc(built.me.name)}</strong> ${ss.esc(built.me.nip05 || 'no nip-05')}<br>${ss.esc(built.me.about)}<br>${built.notes.length} notes · ${built.zaps.length} zaps · ${built.contacts.length} contacts</span></p>
             </div>
             <button type="button" data-load-persona="${p.id}">Load in prototype</button>
           </article>`
@@ -577,9 +1018,6 @@ function renderPersonasPage() {
       const frame = card.querySelector('.dash-persona-slider img')
       frame.src = shot.src
       frame.alt = shot.alt
-      const thumb = card.querySelector('.dash-persona-nostr img')
-      thumb.src = shot.src
-      thumb.alt = shot.alt
       card.querySelectorAll('[data-shot]').forEach((dot) => dot.classList.toggle('is-on', +dot.dataset.shot === persona.shot))
       if (activePersonaId === persona.id) {
         noMe.picture = shot.src

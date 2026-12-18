@@ -1,3 +1,5 @@
+// BIP39 mnemonic code for generating deterministic keys:
+// https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki
 import { hmac } from '@noble/hashes/hmac'
 import { pbkdf2Async } from '@noble/hashes/pbkdf2'
 import { sha512 } from '@noble/hashes/sha512'
@@ -265,6 +267,26 @@ export function getFingerprintFromMnemonic(
 ) {
   const seed = mnemonicToSeed(mnemonic, passphrase ?? '')
   return getFingerprintFromSeed(seed)
+}
+
+function getFingerprintAndWipeSeed(seed: Uint8Array) {
+  try {
+    return getFingerprintFromSeed(seed)
+  } finally {
+    seed.fill(0)
+  }
+}
+
+export async function getFingerprintFromElectrumMnemonic(
+  mnemonic: string,
+  passphrase = ''
+) {
+  try {
+    const seed = await mnemonicToSeedElectrum(mnemonic, passphrase)
+    return getFingerprintAndWipeSeed(seed)
+  } catch {
+    return null
+  }
 }
 
 export function getExtendedPublicKeyFromMnemonic(

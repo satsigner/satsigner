@@ -1,5 +1,5 @@
 import { FlashList } from '@shopify/flash-list'
-import { Stack, useRouter } from 'expo-router'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
@@ -58,13 +58,14 @@ function ArkAccountListItem({
   onPress,
   ...display
 }: ArkAccountListItemProps) {
-  const { stats, totalSats } = useArkAccountSummary(account.id)
+  const { boardingSats, stats, totalSats } = useArkAccountSummary(account.id)
 
   return (
     <SSAccountCard
       {...display}
       name={account.name}
       balance={totalSats}
+      boardingSats={boardingSats}
       stats={buildArkAccountCardStats(stats)}
       onPress={() => onPress(account)}
     />
@@ -73,6 +74,7 @@ function ArkAccountListItem({
 
 export default function ArkAccountListPage() {
   const router = useRouter()
+  const { action } = useLocalSearchParams<{ action?: string }>()
   const accounts = useArkStore((state) => state.accounts)
   useFetchBitcoinPrice()
   const display = useDisplayPreferences()
@@ -85,6 +87,20 @@ export default function ArkAccountListPage() {
   const filteredAccounts = accounts.filter((a) => a.network === currentNetwork)
 
   function handleAccountPress(account: ArkAccount) {
+    if (action === 'send') {
+      router.navigate({
+        params: { id: account.id },
+        pathname: '/signer/ark/account/[id]/send'
+      })
+      return
+    }
+    if (action === 'receive') {
+      router.navigate({
+        params: { id: account.id },
+        pathname: '/signer/ark/account/[id]/receive'
+      })
+      return
+    }
     router.navigate({
       params: { id: account.id },
       pathname: '/signer/ark/account/[id]'

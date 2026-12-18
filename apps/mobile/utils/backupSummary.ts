@@ -101,7 +101,11 @@ function countBitcoinSecrets(accounts: unknown): number {
   return accounts
     .filter(isRecord)
     .flatMap((account) => (Array.isArray(account.keys) ? account.keys : []))
-    .filter((key) => isRecord(key) && isNonEmptyString(key.seedWords)).length
+    .filter(
+      (key) =>
+        isRecord(key) &&
+        (isNonEmptyString(key.seedWords) || isRecord(key.lockedSecret))
+    ).length
 }
 
 function countNostrSecrets(identities: unknown): number {

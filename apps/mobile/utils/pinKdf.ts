@@ -1,6 +1,5 @@
-import QuickCrypto from 'react-native-quick-crypto'
-
 import {
+  AUTH_MODE_KEY,
   DURESS_KDF_KEY,
   PIN_KDF_COMMIT_KEY,
   PIN_KDF_KEY,
@@ -13,9 +12,22 @@ import { deleteItem, getItem, setItem } from '@/storage/encrypted'
 import type { EncryptedKeySecret } from '@/types/models/Account'
 import { generateSalt } from '@/utils/crypto'
 import { pinDigestOpensSecret } from '@/utils/decryption'
+import {
+  deriveWithBestProductionKdf,
+  deriveWithConfig,
+  getAvailableKdfs,
+  getBestAvailableKdf,
+  kdfConfigsEqual,
+  LEGACY_KDF_CONFIG,
+  markKdfUnavailable,
+  parseKdf,
+  safeEqualHex,
+  serializeKdf
+} from '@/utils/kdf'
+import type { KdfConfig } from '@/utils/kdf'
+import { isAuthMode } from '@/utils/pin'
+import type { AuthMode } from '@/utils/pin'
 import { setSessionPinDigest } from '@/utils/pinSession'
-
-/* oxlint-disable promise/prefer-await-to-callbacks -- QuickCrypto KDF APIs are callback-only */
 
 /**
  * PIN key derivation.
@@ -29,276 +41,25 @@ import { setSessionPinDigest } from '@/utils/pinSession'
  * migrations are explicit.
  */
 
-export type PinKdfConfig =
-  | {
-      memoryKiB: number
-      name: 'argon2id'
-      parallelism: number
-      passes: number
-    }
-  | { n: number; name: 'scrypt'; p: number; r: number }
-  | { iterations: number; name: 'pbkdf2' }
+export type PinKdfConfig = KdfConfig
+
+export {
+  getBestAvailableKdf,
+  kdfConfigsEqual,
+  LEGACY_KDF_CONFIG,
+  parseKdf,
+  safeEqualHex,
+  serializeKdf
+}
+export { PBKDF2_CONFIG, SCRYPT_CONFIG } from '@/utils/kdf'
 
 export type PinMaterial = {
+  authMode: AuthMode
   digest: string
   kdf: PinKdfConfig
-  length: number
+  /** Undefined for a password: its length would only help a guesser. */
+  length: number | undefined
   salt: string
-}
-
-const DIGEST_BYTES = 32
-
-// OWASP interactive Argon2id (m=19 MiB, t=2, p=1). RFC 9106 first-choice
-// (64 MiB, t=3, p=4) is a backend hash; on phones it stalls unlock for
-// tens of seconds with no error. Verify still uses whatever config is stored.
-const ARGON2ID_CONFIG: PinKdfConfig = {
-  memoryKiB: 19_456,
-  name: 'argon2id',
-  parallelism: 1,
-  passes: 2
-}
-
-// scrypt N=2^15, r=8, p=1 (~32 MiB) — memory-hard fallback.
-export const SCRYPT_CONFIG = { n: 32_768, name: 'scrypt', p: 1, r: 8 } as const
-
-// Cheap availability probes — never run production cost just to see if
-// the native API exists.
-const ARGON2_PROBE_MEMORY_KIB = 8
-const SCRYPT_PROBE_N = 16
-
-// OpenSSL's default maxmem is 32 MiB; N=2^15/r=8 needs ~33.6 MiB.
-const SCRYPT_MAXMEM_BYTES = 64 * 1024 * 1024
-
-// OWASP minimum for PBKDF2-HMAC-SHA256.
-export const PBKDF2_CONFIG: PinKdfConfig = {
-  iterations: 600_000,
-  name: 'pbkdf2'
-}
-
-// Digests written before KDF configs were tracked.
-export const LEGACY_KDF_CONFIG: PinKdfConfig = {
-  iterations: 10_000,
-  name: 'pbkdf2'
-}
-
-const PREFERENCE_ORDER: PinKdfConfig[] = [
-  ARGON2ID_CONFIG,
-  SCRYPT_CONFIG,
-  PBKDF2_CONFIG
-]
-
-function digestToHex(result: ArrayBufferView): string {
-  return Buffer.from(
-    new Uint8Array(result.buffer, result.byteOffset, result.byteLength)
-  ).toString('hex')
-}
-
-function deriveWithConfig(
-  pin: string,
-  salt: string,
-  config: PinKdfConfig
-): Promise<string> {
-  switch (config.name) {
-    case 'argon2id': {
-      const params = {
-        memory: config.memoryKiB,
-        message: pin,
-        nonce: salt,
-        parallelism: config.parallelism,
-        passes: config.passes,
-        tagLength: DIGEST_BYTES
-      }
-      return new Promise((resolve, reject) => {
-        QuickCrypto.argon2('argon2id', params, (err, result) => {
-          if (err) {
-            reject(err)
-            return
-          }
-          resolve(digestToHex(result))
-        })
-      })
-    }
-    case 'scrypt': {
-      const options = {
-        N: config.n,
-        maxmem: SCRYPT_MAXMEM_BYTES,
-        p: config.p,
-        r: config.r
-      }
-      return new Promise((resolve, reject) => {
-        QuickCrypto.scrypt(
-          pin,
-          salt,
-          DIGEST_BYTES,
-          options,
-          (err, derivedKey) => {
-            if (err) {
-              reject(err)
-              return
-            }
-            if (!derivedKey) {
-              reject(new Error('KDF returned no result'))
-              return
-            }
-            resolve(digestToHex(derivedKey))
-          }
-        )
-      })
-    }
-    case 'pbkdf2': {
-      return new Promise((resolve, reject) => {
-        QuickCrypto.pbkdf2(
-          pin,
-          salt,
-          config.iterations,
-          DIGEST_BYTES,
-          'sha256',
-          (err, derivedKey) => {
-            if (err) {
-              reject(err)
-              return
-            }
-            if (!derivedKey) {
-              reject(new Error('KDF returned no result'))
-              return
-            }
-            resolve(digestToHex(derivedKey))
-          }
-        )
-      })
-    }
-    default: {
-      const _exhaustive: never = config
-      throw new Error(`Unsupported KDF: ${JSON.stringify(_exhaustive)}`)
-    }
-  }
-}
-
-const availabilityCache = new Map<string, boolean>()
-
-function markKdfUnavailable(config: PinKdfConfig) {
-  availabilityCache.set(config.name, false)
-}
-
-function isKdfAvailable(config: PinKdfConfig): boolean {
-  const cached = availabilityCache.get(config.name)
-  if (cached !== undefined) {
-    return cached
-  }
-  try {
-    switch (config.name) {
-      case 'argon2id': {
-        QuickCrypto.argon2Sync('argon2id', {
-          memory: ARGON2_PROBE_MEMORY_KIB,
-          message: 'probe',
-          nonce: '0123456789abcdef',
-          parallelism: 1,
-          passes: 1,
-          tagLength: DIGEST_BYTES
-        })
-        break
-      }
-      case 'scrypt': {
-        QuickCrypto.scryptSync('probe', '0123456789abcdef', DIGEST_BYTES, {
-          N: SCRYPT_PROBE_N,
-          maxmem: SCRYPT_MAXMEM_BYTES,
-          p: SCRYPT_CONFIG.p,
-          r: SCRYPT_CONFIG.r
-        })
-        break
-      }
-      case 'pbkdf2': {
-        QuickCrypto.pbkdf2Sync('probe', '0123456789abcdef', 1, 1, 'sha256')
-        break
-      }
-      default: {
-        const _exhaustive: never = config
-        throw new Error(`Unsupported KDF: ${JSON.stringify(_exhaustive)}`)
-      }
-    }
-    availabilityCache.set(config.name, true)
-    return true
-  } catch {
-    availabilityCache.set(config.name, false)
-    return false
-  }
-}
-
-/** Strongest KDF usable in this environment. Cheap probes only — not production cost. */
-export function getBestAvailableKdf(): PinKdfConfig {
-  for (const config of PREFERENCE_ORDER) {
-    if (isKdfAvailable(config)) {
-      return config
-    }
-  }
-  // pbkdf2 has shipped in every supported runtime; unreachable in practice.
-  return PBKDF2_CONFIG
-}
-
-/**
- * Derive with production Argon2id/scrypt params. If that cost fails, mark the
- * KDF unusable and try the next one. Cheap probes stay off this path.
- */
-async function deriveWithBestProductionKdf(
-  pin: string,
-  salt: string
-): Promise<{ digest: string; kdf: PinKdfConfig }> {
-  for (const config of PREFERENCE_ORDER) {
-    if (!isKdfAvailable(config)) {
-      continue
-    }
-    try {
-      const digest = await deriveWithConfig(pin, salt, config)
-      return { digest, kdf: config }
-    } catch {
-      markKdfUnavailable(config)
-    }
-  }
-  throw new Error('No usable PIN KDF')
-}
-
-export function serializeKdf(config: PinKdfConfig): string {
-  switch (config.name) {
-    case 'argon2id': {
-      return `argon2id:m=${config.memoryKiB},t=${config.passes},p=${config.parallelism}`
-    }
-    case 'scrypt': {
-      return `scrypt:N=${config.n},r=${config.r},p=${config.p}`
-    }
-    case 'pbkdf2': {
-      return `pbkdf2:i=${config.iterations}`
-    }
-    default: {
-      const _exhaustive: never = config
-      throw new Error(`Unsupported KDF: ${JSON.stringify(_exhaustive)}`)
-    }
-  }
-}
-
-export function parseKdf(serialized: string): PinKdfConfig | null {
-  const argon2 = serialized.match(/^argon2id:m=(\d+),t=(\d+),p=(\d+)$/)
-  if (argon2) {
-    return {
-      memoryKiB: Number(argon2[1]),
-      name: 'argon2id',
-      parallelism: Number(argon2[3]),
-      passes: Number(argon2[2])
-    }
-  }
-  const scrypt = serialized.match(/^scrypt:N=(\d+),r=(\d+),p=(\d+)$/)
-  if (scrypt) {
-    return {
-      n: Number(scrypt[1]),
-      name: 'scrypt',
-      p: Number(scrypt[3]),
-      r: Number(scrypt[2])
-    }
-  }
-  const pbkdf2 = serialized.match(/^pbkdf2:i=(\d+)$/)
-  if (pbkdf2) {
-    return { iterations: Number(pbkdf2[1]), name: 'pbkdf2' }
-  }
-  return null
 }
 
 /** Stored KDF config; digests written before configs were tracked are legacy. */
@@ -326,6 +87,7 @@ export async function storeKdfConfig(
 }
 
 type PinKdfCommit = {
+  authMode?: AuthMode
   digest: string
   kdf: string
   length?: number
@@ -346,10 +108,18 @@ function parsePinKdfCommit(raw: string): PinKdfCommit | null {
       return null
     }
     const length = 'length' in parsed ? parsed.length : undefined
-    if (typeof length === 'number' && Number.isInteger(length) && length > 0) {
-      return { digest, kdf, length }
+    const validLength =
+      typeof length === 'number' && Number.isInteger(length) && length > 0
+        ? length
+        : undefined
+    const rawAuthMode = 'authMode' in parsed ? parsed.authMode : undefined
+    const authMode = isAuthMode(rawAuthMode) ? rawAuthMode : undefined
+    return {
+      ...(authMode !== undefined && { authMode }),
+      digest,
+      kdf,
+      ...(validLength !== undefined && { length: validLength })
     }
-    return { digest, kdf }
   } catch {
     return null
   }
@@ -371,6 +141,9 @@ export async function applyPendingPinKdfCommit(): Promise<void> {
   if (commit.length !== undefined) {
     await setItem(PIN_LENGTH_KEY, String(commit.length))
   }
+  if (commit.authMode !== undefined) {
+    await setItem(AUTH_MODE_KEY, commit.authMode)
+  }
   await deleteItem(PIN_KDF_COMMIT_KEY)
 }
 
@@ -385,20 +158,28 @@ export async function getPendingPinKdfCommitDigest(): Promise<
   return parsePinKdfCommit(raw)?.digest
 }
 
+/** The stored PIN digest, counting an interrupted commit as applied. */
+export async function getCommittedPinDigest(): Promise<string | null> {
+  return (await getPendingPinKdfCommitDigest()) ?? getItem(PIN_KEY)
+}
+
 export function discardPendingPinKdfCommit(): Promise<void> {
   return deleteItem(PIN_KDF_COMMIT_KEY)
 }
 
 /**
- * Journals the digest, KDF and (on a PIN change) length together, so a crash
- * cannot leave the pad asking for a length the stored digest does not match.
+ * Journals the digest, KDF, length and auth mode together, so a crash cannot
+ * leave the unlock screen asking for a mode or length the stored digest does
+ * not match.
  */
 async function persistPinDigestAndKdf(
   digest: string,
   config: PinKdfConfig,
-  length?: number
+  length?: number,
+  authMode?: AuthMode
 ): Promise<void> {
   const payload = JSON.stringify({
+    authMode,
     digest,
     kdf: serializeKdf(config),
     length
@@ -409,11 +190,10 @@ async function persistPinDigestAndKdf(
   if (length !== undefined) {
     await setItem(PIN_LENGTH_KEY, String(length))
   }
+  if (authMode !== undefined) {
+    await setItem(AUTH_MODE_KEY, authMode)
+  }
   await deleteItem(PIN_KDF_COMMIT_KEY)
-}
-
-export function kdfConfigsEqual(a: PinKdfConfig, b: PinKdfConfig): boolean {
-  return serializeKdf(a) === serializeKdf(b)
 }
 
 export function derivePinDigest(
@@ -425,37 +205,35 @@ export function derivePinDigest(
 }
 
 /**
- * Derives new PIN material without writing it. Reuses the existing salt so a
- * PIN change does not invalidate a duress digest bound to the same salt.
+ * Derives new PIN/password material without writing it. Reuses the existing
+ * salt so a credential change does not invalidate a duress digest bound to the
+ * same salt.
  */
-export async function preparePinMaterial(pin: string): Promise<PinMaterial> {
+export async function preparePinMaterial(
+  pin: string,
+  authMode: AuthMode = 'pin'
+): Promise<PinMaterial> {
   const existingSalt = await getItem(SALT_KEY)
   const salt = existingSalt ?? (await generateSalt())
   const { digest, kdf } = await deriveWithBestProductionKdf(pin, salt)
-  return { digest, kdf, length: pin.length, salt }
+  const length = authMode === 'pin' ? pin.length : undefined
+  return { authMode, digest, kdf, length, salt }
 }
 
 /**
- * Commits PIN material after secrets have been re-encrypted to `digest`, and
- * makes `digest` this session's AES key so new secrets use the new PIN too.
+ * Commits PIN/password material after secrets have been re-encrypted to
+ * `digest`, and makes `digest` this session's AES key so new secrets use the
+ * new credential too.
  */
 export async function commitPinMaterial(material: PinMaterial): Promise<void> {
   await setItem(SALT_KEY, material.salt)
-  await persistPinDigestAndKdf(material.digest, material.kdf, material.length)
+  await persistPinDigestAndKdf(
+    material.digest,
+    material.kdf,
+    material.length,
+    material.authMode
+  )
   setSessionPinDigest(material.digest)
-}
-
-/** Timing-safe equality for hex digests of arbitrary length. */
-export function safeEqualHex(a: string, b: string): boolean {
-  if (a.length !== b.length || a.length === 0) {
-    return false
-  }
-  let diff = 0
-  for (let i = 0; i < a.length; i += 1) {
-    // oxlint-disable-next-line unicorn/prefer-code-point -- compares UTF-16 code units
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
-  }
-  return diff === 0
 }
 
 /**
@@ -524,6 +302,19 @@ export async function migratePinKdfIfNeeded(
   return newDigest
 }
 
+async function deriveCandidateDigest(
+  pin: string,
+  salt: string,
+  config: PinKdfConfig
+): Promise<string | null> {
+  try {
+    return await derivePinDigest(pin, salt, config)
+  } catch {
+    markKdfUnavailable(config)
+    return null
+  }
+}
+
 /**
  * If a previous KDF upgrade re-encrypted secrets and then crashed before
  * swapping PIN_KEY, storedDigest no longer opens them. Probe the upgraded
@@ -535,21 +326,26 @@ export async function recoverWorkingPinDigest(
   storedDigest: string,
   probe: EncryptedKeySecret | null
 ): Promise<string> {
+  await applyPendingPinKdfCommit().catch(() => undefined)
+  const activeDigest =
+    (await getItem(PIN_KEY).catch(() => null)) ?? storedDigest
   if (!probe) {
-    return storedDigest
+    return activeDigest
   }
-  await applyPendingPinKdfCommit()
-  if (await pinDigestOpensSecret(storedDigest, probe)) {
-    return storedDigest
+  if (await pinDigestOpensSecret(activeDigest, probe)) {
+    return activeDigest
   }
-  const currentConfig = getBestAvailableKdf()
-  const upgradedDigest = await derivePinDigest(pin, salt, currentConfig)
-  if (safeEqualHex(upgradedDigest, storedDigest)) {
-    return storedDigest
+  for (const config of getAvailableKdfs()) {
+    const upgradedDigest = await deriveCandidateDigest(pin, salt, config)
+    if (!upgradedDigest || safeEqualHex(upgradedDigest, activeDigest)) {
+      continue
+    }
+    if (await pinDigestOpensSecret(upgradedDigest, probe)) {
+      // A digest the keychain does not hold must not become the session key:
+      // every later PIN check would reject the right PIN against it.
+      await persistPinDigestAndKdf(upgradedDigest, config)
+      return upgradedDigest
+    }
   }
-  if (!(await pinDigestOpensSecret(upgradedDigest, probe))) {
-    return storedDigest
-  }
-  await persistPinDigestAndKdf(upgradedDigest, currentConfig)
-  return upgradedDigest
+  return activeDigest
 }

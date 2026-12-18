@@ -39,18 +39,19 @@ import {
   SSIconEyeOn,
   SSIconFilter,
   SSIconHistoryChart,
-  SSIconIncoming,
   SSIconKeys,
   SSIconList,
+  SSIconLock,
   SSIconMenu,
-  SSIconOutgoing,
   SSIconRefresh,
   SSIconSearch,
   SSIconTable
 } from '@/components/icons'
+import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
 import SSActionButton from '@/components/SSActionButton'
 import { AddressCard } from '@/components/SSAddressCard'
 import SSAddressDisplay from '@/components/SSAddressDisplay'
+import SSAddressExposureBanner from '@/components/SSAddressExposureBanner'
 import SSAmountDisplay from '@/components/SSAmountDisplay'
 import SSBalanceChangeBar from '@/components/SSBalanceChangeBar'
 import SSBlockFeePriceRow from '@/components/SSBlockFeePriceRow'
@@ -59,6 +60,7 @@ import SSButton from '@/components/SSButton'
 import SSButtonActionsGroup from '@/components/SSButtonActionsGroup'
 import SSCameraModal from '@/components/SSCameraModal'
 import SSConnectionStatusIndicator from '@/components/SSConnectionStatusIndicator'
+import SSExposureBadge from '@/components/SSExposureBadge'
 import SSHistoryChart from '@/components/SSHistoryChart'
 import SSIconButton from '@/components/SSIconButton'
 import SSLoader from '@/components/SSLoader'
@@ -73,6 +75,7 @@ import SSSyncDetailsModal from '@/components/SSSyncDetailsModal'
 import SSSyncTicker from '@/components/SSSyncTicker'
 import SSText from '@/components/SSText'
 import SSTransactionCard from '@/components/SSTransactionCard'
+import SSTransactionTypeIcon from '@/components/SSTransactionTypeIcon'
 import SSUtxoCard from '@/components/SSUtxoCard'
 import SSUtxoListControlsModal from '@/components/SSUtxoListControlsModal'
 import { SATS_PER_BITCOIN } from '@/constants/btc'
@@ -82,6 +85,7 @@ import {
 } from '@/constants/headerChrome'
 import { PRIVACY_MASK } from '@/constants/privacy'
 import { MS_PER_SECOND } from '@/constants/time'
+import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import { useBitcoinContentHandler } from '@/hooks/useBitcoinContentHandler'
 import { useContentHandler } from '@/hooks/useContentHandler'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
@@ -100,6 +104,7 @@ import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
+import { useAccountVaultSessionStore } from '@/store/accountVaultSession'
 import { useBlockchainStore } from '@/store/blockchain'
 import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
 import { usePriceStore } from '@/store/price'
@@ -114,8 +119,22 @@ import type { Address } from '@/types/models/Address'
 import type { Utxo } from '@/types/models/Utxo'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import type { PayjoinSession } from '@/types/payjoin'
-import { getAccountTotalBalance, isAutoSyncDue } from '@/utils/account'
+import {
+  getAccountBalance,
+  getAccountSpendableUtxoCount,
+  isAutoSyncDue
+} from '@/utils/account'
+import { lockAccountVaultFlow } from '@/utils/accountPasswordFlow'
 import { isTransactionHistoryLoading } from '@/utils/accountSync'
+import {
+  analyzeAccountExposure,
+  getActiveAddressExposureFilter,
+  matchesAddressExposureFilter
+} from '@/utils/addressExposure'
+import type {
+  AddressExposureAnalysis,
+  AddressExposureFilter
+} from '@/utils/addressExposure'
 import { getAutomaticTagsByTxid } from '@/utils/automaticTags'
 import { appNetworkToBdkNetwork } from '@/utils/bitcoin'
 import {
@@ -151,8 +170,9 @@ import {
   lastSyncedLabel,
   syncTickerLabels
 } from '@/utils/syncLabels'
-import { getUtxoOutpoint } from '@/utils/utxo'
+import { getUtxoOutpoint, sumUtxoValues } from '@/utils/utxo'
 import {
+  applyUtxoDenylist,
   DEFAULT_UTXO_LIST_FILTER,
   isUtxoExcluded,
   prepareUtxoList
@@ -316,11 +336,10 @@ function PayjoinSessionCard({
         </SSHStack>
         <SSVStack gap="none" style={{ marginTop: 2 }}>
           <SSHStack gap="sm" style={{ alignItems: 'center' }}>
-            {isSender ? (
-              <SSIconOutgoing height={18} width={18} />
-            ) : (
-              <SSIconIncoming height={18} width={18} />
-            )}
+            <SSTransactionTypeIcon
+              type={isSender ? 'send' : 'receive'}
+              textSize="4xl"
+            />
             <SSText
               size="4xl"
               weight="light"
@@ -443,7 +462,7 @@ function DraftTransactionCard({ accountId }: { accountId: string }) {
         </SSHStack>
         <SSVStack gap="none" style={{ marginTop: 2 }}>
           <SSHStack gap="sm" style={{ alignItems: 'center' }}>
-            <SSIconOutgoing height={18} width={18} />
+            <SSTransactionTypeIcon type="send" textSize="4xl" />
             <SSText
               size="4xl"
               weight="light"
@@ -924,6 +943,7 @@ function TotalTransactions({
               key={field}
               label={utxoSortFieldLabel(field)}
               active={sortField === field}
+              direction={sortField === field ? sortDirection : undefined}
               onDirectionChanged={(direction) =>
                 handleTransactionSortChanged(field, direction)
               }
@@ -1158,6 +1178,7 @@ function SSAddressTable({
 function SSAddressList({
   addresses,
   accountId,
+  exposureByAddress,
   isMultiAddressWatchOnly,
   isLoadingAddresses,
   onLoadMore,
@@ -1165,6 +1186,7 @@ function SSAddressList({
 }: {
   addresses: Address[]
   accountId: string
+  exposureByAddress: Map<string, AddressExposureAnalysis>
   isMultiAddressWatchOnly: boolean
   isLoadingAddresses: boolean
   onLoadMore: () => void
@@ -1186,6 +1208,7 @@ function SSAddressList({
             >
               <AddressCard
                 address={{ index, ...address }}
+                exposureRisk={exposureByAddress.get(address.address)?.risk}
                 privacyMode={privacyMode}
               />
             </SSPressable>
@@ -1318,7 +1341,9 @@ function DerivedAddresses({
     useBlockchainStore((state) => state.selectedNetwork)
   )
   const updateAccount = useAccountsStore((state) => state.updateAccount)
-  const privacyMode = useSettingsStore((state) => state.privacyMode)
+  const [privacyMode, flagTaprootExposure] = useSettingsStore(
+    useShallow((state) => [state.privacyMode, state.flagTaprootExposure])
+  )
 
   const [addressPath, setAddressPath] = useState('')
   const [addressCount, setAddressCount] = useState(
@@ -1326,6 +1351,16 @@ function DerivedAddresses({
   )
   const [isLoadingAddresses, setIsLoadingAddresses] = useState(false)
   const [addressView, setAddressView] = useState<'table' | 'list'>('table')
+  const [exposureFilter, setExposureFilter] =
+    useState<AddressExposureFilter>('all')
+
+  const exposureSummary = analyzeAccountExposure(account, {
+    taprootExposed: flagTaprootExposure
+  })
+  const activeExposureFilter = getActiveAddressExposureFilter(
+    exposureSummary,
+    exposureFilter
+  )
 
   const isUpdatingAddresses = useRef(false)
   const isMultiAddressWatchOnly = useMemo(
@@ -1337,10 +1372,14 @@ function DerivedAddresses({
   const visibleAddresses = sortAddressesByIndex(
     account.addresses.filter(
       (address) =>
-        isMultiAddressWatchOnly ||
-        (change
-          ? address.keychain === 'internal'
-          : address.keychain === 'external')
+        (isMultiAddressWatchOnly ||
+          (change
+            ? address.keychain === 'internal'
+            : address.keychain === 'external')) &&
+        matchesAddressExposureFilter(
+          exposureSummary.byAddress.get(address.address),
+          activeExposureFilter
+        )
     ),
     sortDirection
   )
@@ -1430,68 +1469,76 @@ function DerivedAddresses({
     updateAddresses()
   }, [account.id, account.keys[0]?.derivationPath]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const renderItem = ({ item }: { item: Address }) => (
-    <SSPressable
-      onPress={() =>
-        router.navigate(
-          `/signer/bitcoin/account/${account.id}/address/${item.address}`
-        )
-      }
-    >
-      <SSHStack style={addressTableStyles.row}>
-        <SSText
-          style={[addressTableStyles.indexText, addressTableStyles.columnIndex]}
-        >
-          {item.index}
-        </SSText>
-        <SSText
-          type="mono"
-          style={[
-            addressTableStyles.addressText,
-            addressTableStyles.columnAddress
-          ]}
-        >
-          {formatAddress(item.address, 'default')}
-        </SSText>
-        <SSText
-          style={[
-            addressTableStyles.columnLabel,
-            { color: item.label ? '#fff' : '#333' }
-          ]}
-        >
-          {trimLabel(item.label)}
-        </SSText>
-        <SSText
-          style={[
-            addressTableStyles.columnSats,
-            { color: item.summary.balance === 0 ? '#333' : '#fff' }
-          ]}
-        >
-          {privacyMode ? (
-            PRIVACY_MASK
-          ) : (
-            <SSStyledSatText amount={item.summary.balance} textSize="xs" />
-          )}
-        </SSText>
-        <SSText
-          style={[
-            addressTableStyles.columnTxs,
-            { color: item.summary.transactions === 0 ? '#333' : '#fff' }
-          ]}
-        >
-          {item.summary.transactions}
-        </SSText>
-        <SSText
-          style={[
-            addressTableStyles.columnUtxos,
-            { color: item.summary.utxos === 0 ? '#333' : '#fff' }
-          ]}
-        >
-          {item.summary.utxos}
-        </SSText>
-      </SSHStack>
-    </SSPressable>
-  )
+  const renderItem = ({ item }: { item: Address }) => {
+    const exposureRisk = exposureSummary.byAddress.get(item.address)?.risk
+    return (
+      <SSPressable
+        onPress={() =>
+          router.navigate(
+            `/signer/bitcoin/account/${account.id}/address/${item.address}`
+          )
+        }
+      >
+        <SSHStack style={addressTableStyles.row}>
+          <SSText
+            style={[
+              addressTableStyles.indexText,
+              addressTableStyles.columnIndex
+            ]}
+          >
+            {item.index}
+          </SSText>
+          <SSHStack
+            gap="xs"
+            style={[addressTableStyles.columnAddress, { alignItems: 'center' }]}
+          >
+            <SSText type="mono" style={addressTableStyles.addressText}>
+              {formatAddress(item.address, 'default')}
+            </SSText>
+            {exposureRisk ? (
+              <SSExposureBadge risk={exposureRisk} compact />
+            ) : null}
+          </SSHStack>
+          <SSText
+            style={[
+              addressTableStyles.columnLabel,
+              { color: item.label ? '#fff' : '#333' }
+            ]}
+          >
+            {trimLabel(item.label)}
+          </SSText>
+          <SSText
+            style={[
+              addressTableStyles.columnSats,
+              { color: item.summary.balance === 0 ? '#333' : '#fff' }
+            ]}
+          >
+            {privacyMode ? (
+              PRIVACY_MASK
+            ) : (
+              <SSStyledSatText amount={item.summary.balance} textSize="xs" />
+            )}
+          </SSText>
+          <SSText
+            style={[
+              addressTableStyles.columnTxs,
+              { color: item.summary.transactions === 0 ? '#333' : '#fff' }
+            ]}
+          >
+            {item.summary.transactions}
+          </SSText>
+          <SSText
+            style={[
+              addressTableStyles.columnUtxos,
+              { color: item.summary.utxos === 0 ? '#333' : '#fff' }
+            ]}
+          >
+            {item.summary.utxos}
+          </SSText>
+        </SSHStack>
+      </SSPressable>
+    )
+  }
 
   return (
     <View style={addressTableStyles.container}>
@@ -1552,6 +1599,13 @@ function DerivedAddresses({
           ))}
         </SSHStack>
       )}
+      <SSAddressExposureBanner
+        account={account}
+        summary={exposureSummary}
+        filter={activeExposureFilter}
+        onFilterChange={setExposureFilter}
+        privacyMode={privacyMode}
+      />
       {addressView === 'table' && (
         <SSAddressTable
           addresses={visibleAddresses}
@@ -1566,6 +1620,7 @@ function DerivedAddresses({
         <SSAddressList
           addresses={visibleAddresses}
           accountId={account.id}
+          exposureByAddress={exposureSummary.byAddress}
           isMultiAddressWatchOnly={isMultiAddressWatchOnly}
           isLoadingAddresses={isLoadingAddresses}
           onLoadMore={loadMoreAddresses}
@@ -1649,9 +1704,12 @@ function SpendableOutputs({
   const GRAPH_HEIGHT = halfHeight
   const GRAPH_WIDTH = width
 
-  const totalBalance = account.utxos.reduce((sum, u) => sum + u.value, 0)
   const excludedOutpoints = account.excludedUtxoOutpoints ?? []
+  const excludedOutpointSet = new Set(excludedOutpoints)
   const excludedCount = excludedOutpoints.length
+  const totalBalance = sumUtxoValues(
+    applyUtxoDenylist(account.utxos, excludedOutpointSet)
+  )
   const isSyncing = syncStatus === 'syncing'
   const activityLabels = activityToolbarLabels({
     lastSyncedAt: account.lastSyncedAt,
@@ -1810,6 +1868,7 @@ function SpendableOutputs({
             key={field}
             label={utxoSortFieldLabel(field)}
             active={sortField === field}
+            direction={sortField === field ? sortDirection : undefined}
             onDirectionChanged={(direction) =>
               handleOnDirectionChanged(field, direction)
             }
@@ -1857,7 +1916,7 @@ function SpendableOutputs({
                     utxo={item.utxo}
                     totalBalance={totalBalance}
                     addressIndex={addressIndex}
-                    excluded={isUtxoExcluded(item.utxo, excludedOutpoints)}
+                    excluded={isUtxoExcluded(item.utxo, excludedOutpointSet)}
                     onPress={() =>
                       router.navigate(
                         `/signer/bitcoin/account/${account.id}/transaction/${item.utxo.txid}/utxo/${item.utxo.vout}`
@@ -1988,7 +2047,79 @@ function SatsInMempool({
   )
 }
 
+function LockedAccountGate({ account }: { account: Account }) {
+  const passwordPrompt = useAccountPasswordPrompt()
+
+  function handleUnlock() {
+    void passwordPrompt.requestAccountUnlock(
+      account.id,
+      t('accountPassword.prompt.accessAccount')
+    )
+  }
+
+  return (
+    <>
+      <Stack.Screen
+        options={{
+          headerTitle: () => (
+            <SSHStack gap="sm">
+              <SSText uppercase>{account.name}</SSText>
+              <SSIconLock height={16} width={12} />
+            </SSHStack>
+          )
+        }}
+      />
+      <SSMainLayout>
+        <SSVStack
+          itemsCenter
+          gap="lg"
+          style={{ flex: 1, justifyContent: 'center' }}
+        >
+          <SSIconLock height={32} width={24} />
+          <SSText center size="lg" weight="bold">
+            {account.name}
+          </SSText>
+          <SSText center color="muted">
+            {t('accountPassword.prompt.accessAccount')}
+          </SSText>
+          <SSButton
+            label={t('accountPassword.prompt.unlock')}
+            variant="secondary"
+            onPress={handleUnlock}
+          />
+        </SSVStack>
+      </SSMainLayout>
+      <SSAccountPasswordPrompt
+        visible={passwordPrompt.prompt.visible}
+        reason={passwordPrompt.prompt.reason}
+        error={passwordPrompt.prompt.error}
+        submitting={passwordPrompt.prompt.submitting}
+        onSubmit={passwordPrompt.submit}
+        onCancel={passwordPrompt.cancel}
+      />
+    </>
+  )
+}
+
 export default function AccountView() {
+  const { id } = useLocalSearchParams<AccountSearchParams>()
+  const account = useAccountsStore((state) =>
+    state.accounts.find((a) => a.id === id)
+  )
+  const isVaultUnlocked = useAccountVaultSessionStore(
+    (state) => state.unlockedVaults[id] !== undefined
+  )
+
+  if (!account) {
+    return <Redirect href="/" />
+  }
+  if (account.passwordProtected && !isVaultUnlocked) {
+    return <LockedAccountGate account={account} />
+  }
+  return <UnlockedAccountView />
+}
+
+function UnlockedAccountView() {
   const router = useRouter()
   const { id } = useLocalSearchParams<AccountSearchParams>()
   const { width } = useWindowDimensions()
@@ -2284,7 +2415,7 @@ export default function AccountView() {
     return <Redirect href="/" />
   }
 
-  const accountTotalBalance = getAccountTotalBalance(account.summary)
+  const accountTotalBalance = getAccountBalance(account)
   const balanceTextSize =
     accountTotalBalance > 1_000_000_000 ? ('4xl' as const) : ('6xl' as const)
 
@@ -2433,7 +2564,7 @@ export default function AccountView() {
         >
           <SSVStack gap="none">
             <SSText center size="lg">
-              {account.summary.numberOfUtxos}
+              {getAccountSpendableUtxoCount(account)}
             </SSText>
             <SSText center color="muted" style={{ lineHeight: 12 }}>
               {t('accounts.spendableOutputs')}
@@ -2503,6 +2634,17 @@ export default function AccountView() {
               <SSText uppercase>{account.name}</SSText>
               {account.policyType === 'watchonly' && (
                 <SSIconEyeOn stroke="#fff" height={16} width={16} />
+              )}
+              {account.passwordProtected && (
+                <SSIconButton
+                  accessibilityLabel={t('accountPassword.lockAccount')}
+                  onPress={async () => {
+                    await lockAccountVaultFlow(account.id)
+                    router.replace('/signer/bitcoin/accountList')
+                  }}
+                >
+                  <SSIconLock height={16} width={12} />
+                </SSIconButton>
               )}
             </SSHStack>
           )
@@ -2614,7 +2756,6 @@ export default function AccountView() {
                       </SSText>
                       <SSAddressDisplay
                         variant="outline"
-                        type="sans-serif"
                         style={{ lineHeight: 14 }}
                         address={watchOnlyWalletAddress || ''}
                       />
@@ -2719,6 +2860,49 @@ export default function AccountView() {
               }
             />
           </SSHStack>
+        </SSVStack>
+      </SSModal>
+      <SSModal
+        visible={bitcoinContentHandler.scannedPrivateKeyModalVisible}
+        showLabel={false}
+        onClose={() =>
+          bitcoinContentHandler.resolveScannedPrivateKeyPrompt('cancel')
+        }
+      >
+        <SSVStack gap="md" style={{ maxWidth: 340 }}>
+          <SSText size="lg" weight="medium">
+            {t('account.sweep.keyPrompt.title')}
+          </SSText>
+          <SSText color="muted" size="sm">
+            {t('account.sweep.keyPrompt.description', {
+              account: account.name
+            })}
+          </SSText>
+          <SSVStack gap="sm">
+            <SSButton
+              label={t('account.sweep.keyPrompt.sweepToActive', {
+                account: account.name
+              })}
+              variant="secondary"
+              onPress={() =>
+                bitcoinContentHandler.resolveScannedPrivateKeyPrompt('sweep')
+              }
+            />
+            <SSButton
+              label={t('account.sweep.keyPrompt.importNew')}
+              variant="outline"
+              onPress={() =>
+                bitcoinContentHandler.resolveScannedPrivateKeyPrompt('import')
+              }
+            />
+            <SSButton
+              label={t('common.cancel')}
+              variant="ghost"
+              onPress={() =>
+                bitcoinContentHandler.resolveScannedPrivateKeyPrompt('cancel')
+              }
+            />
+          </SSVStack>
         </SSVStack>
       </SSModal>
     </>

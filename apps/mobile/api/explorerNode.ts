@@ -5,6 +5,7 @@ import BitcoinRpc from '@/api/rpc'
 import { MAINNET_P2P_PORT } from '@/constants/btc'
 import {
   BITNODES_API,
+  BITNODES_ORIGIN,
   BITNODES_SNAPSHOT_NODES_LIMIT,
   BITNODES_TOP_COUNTRIES_LIMIT,
   BITNODES_TOP_VERSIONS_LIMIT
@@ -191,6 +192,11 @@ export async function fetchBitnodesNetworkStats(): Promise<NetworkStats> {
   }
 }
 
+// Snapshot URLs come back relative to the bitnodes origin.
+function resolveBitnodesUrl(url: string) {
+  return url.startsWith('/') ? `${BITNODES_ORIGIN}${url}` : url
+}
+
 async function fetchBitnodesNetworkStatsUnsafe(): Promise<NetworkStats> {
   const snapshotRes = await fetch(`${BITNODES_API}/snapshots/?limit=1`)
   if (!snapshotRes.ok) {
@@ -204,7 +210,7 @@ async function fetchBitnodesNetworkStatsUnsafe(): Promise<NetworkStats> {
   }
 
   const nodesRes = await fetch(
-    `${latest.url}?limit=${BITNODES_SNAPSHOT_NODES_LIMIT}`
+    `${resolveBitnodesUrl(latest.url)}?limit=${BITNODES_SNAPSHOT_NODES_LIMIT}`
   )
   if (!nodesRes.ok) {
     return EMPTY_NETWORK_STATS

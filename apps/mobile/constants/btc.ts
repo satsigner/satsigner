@@ -38,6 +38,15 @@ export const P2WSH_PROGRAM_BYTES = 32
 export const P2TR_SCRIPT_BYTES = 34
 export const P2TR_PROGRAM_BYTES = 32
 
+// secp256k1 keys. A compressed public key is a 0x02 (even y) or 0x03 (odd y)
+// prefix byte followed by the 32-byte x coordinate, which is the x-only key.
+export const PRIVATE_KEY_BYTE_LENGTH = 32
+export const COMPRESSED_PUBKEY_PREFIX_BYTES = 1
+export const COMPRESSED_PUBKEY_EVEN_Y_PREFIX = 0x02
+// Order n of the secp256k1 group.
+export const SECP256K1_ORDER =
+  0xff_ff_ff_ff_ff_ff_ff_ff_ff_ff_ff_ff_ff_ff_ff_fe_ba_ae_dc_e6_af_48_a0_3b_bf_d2_5e_8c_d0_36_41_41n
+
 // OP_1..OP_16 encode small integers as opcode - OP_N_OFFSET.
 export const OP_N_OFFSET = opcodes.OP_1 - 1
 export const MIN_PARTIAL_SIGNATURE_BYTES = 64

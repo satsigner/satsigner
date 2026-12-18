@@ -4,6 +4,8 @@ import { __store as secureStore } from 'expo-secure-store'
 import QuickCrypto from 'react-native-quick-crypto'
 
 import {
+  AUTH_MODE_KEY,
+  DEFAULT_PIN_MAX_TRIES,
   DURESS_PIN_KEY,
   PIN_KDF_KEY,
   PIN_KEY,
@@ -39,13 +41,46 @@ describe('auth store PIN handling', () => {
       )
   })
 
-  it('setPin stores the digest, its KDF config, and the PIN length', async () => {
+  it('setPin stores the digest, its KDF config, the PIN length, and auth mode', async () => {
     await useAuthStore.getState().setPin('246810')
 
     expect(secureStore[sk(PIN_KEY)]).toMatch(/^[0-9a-f]{64}$/)
     expect(parseKdf(secureStore[sk(PIN_KDF_KEY)])).not.toBeNull()
     expect(secureStore[sk(PIN_LENGTH_KEY)]).toBe('6')
+    expect(secureStore[sk(AUTH_MODE_KEY)]).toBe('pin')
+    expect(useAuthStore.getState().authMode).toBe('pin')
     expect(secureStore[sk(SALT_KEY)]).toMatch(/^[0-9a-f]{32}$/)
+  })
+
+  it('setPin supports password mode and validates password credentials', async () => {
+    await useAuthStore.getState().setPin('correct-horse-battery', 'password')
+
+    expect(secureStore[sk(AUTH_MODE_KEY)]).toBe('password')
+    expect(secureStore[sk(PIN_LENGTH_KEY)]).toBeUndefined()
+    expect(useAuthStore.getState().authMode).toBe('password')
+    await expect(
+      useAuthStore.getState().validatePin('correct-horse-battery')
+    ).resolves.toBe(true)
+    await expect(
+      useAuthStore.getState().validatePin('wrong-password')
+    ).resolves.toBe(false)
+  })
+
+  it('clearPin drops the password mode with the credential', async () => {
+    await useAuthStore.getState().setPin('correct-horse-battery', 'password')
+
+    await useAuthStore.getState().clearPin()
+
+    expect(secureStore[sk(AUTH_MODE_KEY)]).toBeUndefined()
+    expect(useAuthStore.getState().authMode).toBe('pin')
+  })
+
+  it('toggles scramblePinKeyboard in store state', () => {
+    expect(useAuthStore.getState().scramblePinKeyboard).toBe(false)
+    useAuthStore.getState().setScramblePinKeyboard(true)
+    expect(useAuthStore.getState().scramblePinKeyboard).toBe(true)
+    useAuthStore.getState().setScramblePinKeyboard(false)
+    expect(useAuthStore.getState().scramblePinKeyboard).toBe(false)
   })
 
   it('validatePin accepts the PIN just set and rejects others', async () => {
@@ -160,13 +195,92 @@ describe('auth store PIN tries', () => {
   it('incrementPinTries counts down from tries persisted before a restart', () => {
     useAuthStore.setState({ pinMaxTries: 3, pinTries: 1 })
 
-    expect(useAuthStore.getState().incrementPinTries()).toBe(1)
-    expect(useAuthStore.getState().incrementPinTries()).toBe(0)
+    expect(useAuthStore.getState().incrementPinTries()).toStrictEqual({
+      left: 1,
+      status: 'counting'
+    })
+    expect(useAuthStore.getState().incrementPinTries()).toStrictEqual({
+      status: 'exhausted'
+    })
     expect(useAuthStore.getState().pinTries).toBe(3)
+  })
+
+  it('incrementPinTries normalizes invalid stored limits', () => {
+    useAuthStore.setState({ pinMaxTries: 0, pinTries: 0 })
+
+    expect(useAuthStore.getState().incrementPinTries()).toStrictEqual({
+      left: DEFAULT_PIN_MAX_TRIES - 1,
+      status: 'counting'
+    })
+  })
+
+  it('incrementPinTries never locks the pad under the wipe policy', () => {
+    useAuthStore.setState({ pinMaxTries: 10, pinTries: 8 })
+
+    useAuthStore.getState().incrementPinTries()
+
+    expect(useAuthStore.getState().pinLockedUntil).toBe(0)
+  })
+})
+
+describe('auth store - setPinTriesPolicy', () => {
+  afterEach(() => {
+    useAuthStore.setState(useAuthStore.getInitialState(), true)
+  })
+
+  it('brings failures counted while unlimited back below the wipe limit', () => {
+    useAuthStore.setState({
+      pinLockedUntil: Date.now() + 60_000,
+      pinMaxTries: 5,
+      pinTries: 12,
+      pinTriesPolicy: 'unlimited'
+    })
+
+    useAuthStore.getState().setPinTriesPolicy('wipe')
+
+    expect(useAuthStore.getState().pinTries).toBe(4)
+    expect(useAuthStore.getState().pinLockedUntil).toBe(0)
+  })
+
+  it('keeps the failures when switching to unlimited', () => {
+    useAuthStore.setState({ pinMaxTries: 5, pinTries: 3 })
+
+    useAuthStore.getState().setPinTriesPolicy('unlimited')
+
+    expect(useAuthStore.getState().pinTries).toBe(3)
+    expect(useAuthStore.getState().pinTriesPolicy).toBe('unlimited')
+  })
+})
+
+describe('auth store - account password tries', () => {
+  afterEach(() => {
+    useAuthStore.setState(useAuthStore.getInitialState(), true)
+  })
+
+  it('keeps failures and a running lockout across a policy round trip', () => {
+    const attempts = {
+      'acc-1': { failed: 9, lockedUntil: Date.now() + 60_000 }
+    }
+    useAuthStore.setState({
+      accountPasswordAttempts: attempts,
+      accountPasswordTriesPolicy: 'unlimited'
+    })
+
+    useAuthStore.getState().setAccountPasswordTriesPolicy('delete')
+    useAuthStore.getState().setAccountPasswordMaxTries(3)
+    useAuthStore.getState().setAccountPasswordTriesPolicy('unlimited')
+
+    expect(useAuthStore.getState().accountPasswordAttempts).toStrictEqual(
+      attempts
+    )
   })
 })
 
 describe('auth store - setPinMaxTries', () => {
+  afterEach(() => {
+    useAuthStore.setState(useAuthStore.getInitialState(), true)
+  })
+
   it('leaves one try when the limit drops to the failures already counted', () => {
     useAuthStore.setState({ pinMaxTries: 5, pinTries: 3 })
 
@@ -182,6 +296,18 @@ describe('auth store - setPinMaxTries', () => {
     useAuthStore.getState().setPinMaxTries(4)
 
     expect(useAuthStore.getState().pinTries).toBe(1)
+  })
+
+  it('keeps the escalating failures under the unlimited policy', () => {
+    useAuthStore.setState({
+      pinMaxTries: 5,
+      pinTries: 9,
+      pinTriesPolicy: 'unlimited'
+    })
+
+    useAuthStore.getState().setPinMaxTries(5)
+
+    expect(useAuthStore.getState().pinTries).toBe(9)
   })
 })
 

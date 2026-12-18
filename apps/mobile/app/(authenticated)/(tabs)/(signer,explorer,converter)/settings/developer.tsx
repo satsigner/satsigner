@@ -22,6 +22,7 @@ import {
   SALT_KEY
 } from '@/config/auth'
 import { APP_VERSION, BUILD_NUMBER } from '@/constants/version'
+import { getAccountLockedData } from '@/db/queries/accounts'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
@@ -38,9 +39,10 @@ import { useNostrStore } from '@/store/nostr'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
 import { useSettingsStore } from '@/store/settings'
 import { useWalletsStore } from '@/store/wallets'
-import { Colors } from '@/styles'
+import { Colors, Typography } from '@/styles'
 import { DEFAULT_WORD_LIST } from '@/types/bips/39'
 import type { Key } from '@/types/models/Account'
+import { readRawAccountSecrets } from '@/utils/accountPassword'
 import { collectArkBackup } from '@/utils/arkBackup'
 import { encryptBackup } from '@/utils/backupEncryption'
 import { getBackupFilename } from '@/utils/backupFilename'
@@ -153,21 +155,38 @@ export default function Developer() {
     }
 
     const accountsWithSeeds = await Promise.all(
-      accounts.map(async (account) => ({
-        birthdayDate: account.birthdayDate,
-        excludedUtxoOutpoints: account.excludedUtxoOutpoints ?? [],
-        id: account.id,
-        keys: await keysWithSeeds(account.id, account.keys),
-        // branta_payees stay on the device. The payee name is already in
-        // labels when that setting is on.
-        labels: account.labels,
-        name: account.name,
-        network: account.network,
-        nostr: account.nostr,
-        policyType: account.policyType,
-        rpcLastBlockHash: account.rpcLastBlockHash,
-        summary: account.summary
-      }))
+      accounts.map(async (account) => {
+        if (account.passwordProtected) {
+          const rawSecrets = await readRawAccountSecrets(account)
+          const lockedData = getAccountLockedData(account.id)
+          return {
+            id: account.id,
+            keys: rawSecrets.map((secret, index) => ({
+              index,
+              ...backupKeySecretFields(secret)
+            })),
+            ...(lockedData && { lockedData }),
+            name: account.name,
+            network: account.network,
+            policyType: 'singlesig' as const
+          }
+        }
+        return {
+          birthdayDate: account.birthdayDate,
+          excludedUtxoOutpoints: account.excludedUtxoOutpoints ?? [],
+          id: account.id,
+          keys: await keysWithSeeds(account.id, account.keys),
+          // branta_payees stay on the device. The payee name is already in
+          // labels when that setting is on.
+          labels: account.labels,
+          name: account.name,
+          network: account.network,
+          nostr: account.nostr,
+          policyType: account.policyType,
+          rpcLastBlockHash: account.rpcLastBlockHash,
+          summary: account.summary
+        }
+      })
     )
 
     const nostrState = useNostrStore.getState()
@@ -221,7 +240,9 @@ export default function Developer() {
       },
       serverSettings: await collectBlockchainBackup(blockchainState),
       settings: { currencyUnit, mnemonicWordList, useZeroPadding },
-      version: 1
+      // 2: a password-protected key carries its sealed secret as
+      // `lockedSecret` instead of seed words. Older apps refuse such a key.
+      version: 2
     }
 
     return JSON.stringify(backupData)
@@ -356,8 +377,10 @@ export default function Developer() {
         lockDeltaTime: DEFAULT_LOCK_DELTA_TIME_SECONDS,
         lockTriggered: false,
         pageHistory: [],
+        pinLockedUntil: 0,
         pinMaxTries: DEFAULT_PIN_MAX_TRIES,
         pinTries: 0,
+        pinTriesPolicy: 'wipe',
         requiresAuth: false,
         skipPin: false
       })
@@ -393,79 +416,98 @@ export default function Developer() {
         }}
       />
       <SSMainLayout>
-        <SSVStack gap="lg">
-          <SSVStack>
-            <SSButton
-              label={t('settings.developer.backupData')}
-              onPress={handleBackupData}
-              variant="secondary"
-            />
-            <SSButton
-              label={t('settings.developer.recoverData')}
-              onPress={() => router.navigate('/settings/developerRecover')}
-              variant="secondary"
-            />
-          </SSVStack>
-          <SSSeparator color="gradient" />
-          <SSVStack>
-            <SSButton
-              label={t('settings.developer.deleteAccounts')}
-              onPress={() => setSheet({ kind: 'confirmDelete' })}
-            />
-            <SSButton
-              label={t('settings.developer.clearStorage')}
-              onPress={() => setSheet({ kind: 'confirmClear' })}
-            />
-          </SSVStack>
-          {DEV_CONSOLE_AVAILABLE ? (
-            <>
-              <SSSeparator color="gradient" />
-              <SSVStack gap="xs">
-                <SSCheckbox
-                  label={t('settings.developer.devConsole')}
-                  selected={devConsoleEnabled}
-                  onPress={toggleDevConsoleEnabled}
-                />
-                <SSText color="muted" size="sm">
-                  {t('settings.developer.devConsoleDescription')}
-                </SSText>
-              </SSVStack>
-            </>
-          ) : null}
-          {__DEV__ ? (
-            <>
-              <SSSeparator color="gradient" />
-              <SSVStack>
-                <SSCheckbox
-                  label={t('settings.developer.skipPin')}
-                  selected={skipPin}
-                  onPress={() => {
-                    if (skipPin) {
-                      setSkipPin(false)
-                      return
-                    }
-                    void enableDevSkipPin()
-                  }}
-                />
-              </SSVStack>
-            </>
-          ) : null}
-          <SSSeparator color="gradient" />
-          <SSVStack>
-            <SSButton
-              label={t('settings.developer.diagnosis.title')}
-              onPress={() => router.navigate('/settings/developerDiagnosis')}
-              variant="outline"
-            />
-            {DEV_CONSOLE_AVAILABLE ? (
+        <SSScrollView>
+          <SSVStack gap="lg">
+            <SSVStack>
               <SSButton
-                label={t('settings.developer.design')}
-                onPress={() => router.navigate('/settings/design')}
+                label={t('settings.developer.backupData')}
+                onPress={handleBackupData}
+                variant="secondary"
+              />
+              <SSButton
+                label={t('settings.developer.recoverData')}
+                onPress={() => router.navigate('/settings/developerRecover')}
+                variant="secondary"
+              />
+            </SSVStack>
+            <SSSeparator color="gradient" />
+            <SSVStack>
+              <SSButton
+                label={t('settings.developer.deleteAccounts')}
+                onPress={() => setSheet({ kind: 'confirmDelete' })}
+              />
+              <SSButton
+                label={t('settings.developer.clearStorage')}
+                onPress={() => setSheet({ kind: 'confirmClear' })}
+              />
+            </SSVStack>
+            {DEV_CONSOLE_AVAILABLE ? (
+              <>
+                <SSSeparator color="gradient" />
+                <SSVStack gap="xs">
+                  <SSCheckbox
+                    label={t('settings.developer.devConsole')}
+                    selected={devConsoleEnabled}
+                    onPress={toggleDevConsoleEnabled}
+                  />
+                  <SSText color="muted" size="sm">
+                    {t('settings.developer.devConsoleDescription')}
+                  </SSText>
+                </SSVStack>
+              </>
+            ) : null}
+            {__DEV__ ? (
+              <>
+                <SSSeparator color="gradient" />
+                <SSVStack>
+                  <SSCheckbox
+                    label={t('settings.developer.skipPin')}
+                    selected={skipPin}
+                    onPress={() => {
+                      if (skipPin) {
+                        setSkipPin(false)
+                        return
+                      }
+                      void enableDevSkipPin()
+                    }}
+                  />
+                </SSVStack>
+              </>
+            ) : null}
+            <SSSeparator color="gradient" />
+            <SSVStack>
+              <SSButton
+                label={t('settings.developer.diagnosis.title')}
+                onPress={() => router.navigate('/settings/developerDiagnosis')}
                 variant="outline"
               />
-            ) : null}
+              <SSButton
+                label={t('settings.developer.nfc.title')}
+                onPress={() => router.navigate('/settings/developerNfc')}
+                variant="outline"
+              />
+              <SSButton
+                label={t('settings.developer.nfcInspector.title')}
+                onPress={() =>
+                  router.navigate('/settings/developerNfcInspector')
+                }
+                variant="outline"
+              />
+              <SSButton
+                label={t('settings.developer.qr.title')}
+                onPress={() => router.navigate('/settings/developerQr')}
+                variant="outline"
+              />
+              {DEV_CONSOLE_AVAILABLE ? (
+                <SSButton
+                  label={t('settings.developer.design')}
+                  onPress={() => router.navigate('/settings/design')}
+                  variant="outline"
+                />
+              ) : null}
+            </SSVStack>
           </SSVStack>
-        </SSVStack>
+        </SSScrollView>
       </SSMainLayout>
       <SSModal
         visible={sheet.kind === 'confirmDelete'}
@@ -538,12 +580,15 @@ export default function Developer() {
         fullOpacity
         onClose={() => setSheet(backupReturnTo)}
       >
-        <SSPinAuth
-          title={t('account.enter.pin')}
-          onSuccess={handleBackupPinSuccess}
-          onTriesOver={() => setSheet(backupReturnTo)}
-          maxTries={BACKUP_PIN_MAX_TRIES}
-        />
+        {sheet.kind === 'backupPin' && (
+          <SSPinAuth
+            passwordTitle={t('account.enter.password')}
+            title={t('account.enter.pin')}
+            onSuccess={handleBackupPinSuccess}
+            onTriesOver={() => setSheet(backupReturnTo)}
+            maxTries={BACKUP_PIN_MAX_TRIES}
+          />
+        )}
       </SSModal>
       <SSModal
         visible={sheet.kind === 'backupPreview'}
@@ -626,6 +671,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     borderWidth: 1,
     color: Colors.gray['200'],
+    fontFamily: Typography.geistRegular,
     padding: 12,
     width: '100%'
   }

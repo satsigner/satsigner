@@ -15,6 +15,7 @@ import Animated, {
 import { useMountEffect } from '@/hooks/useMountEffect'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
+import { useAuthStore } from '@/store/auth'
 import { Colors, Layout, Sizes } from '@/styles'
 import {
   deletePinDigit,
@@ -24,11 +25,13 @@ import {
   isPinFilled
 } from '@/utils/pin'
 
+import SSAuthFeedbackText from './SSAuthFeedbackText'
 import SSKeyboard from './SSKeyboard'
-import SSText from './SSText'
 
 export type SSPinInputProps = {
   belowInput?: ReactNode
+  /** Ignores key presses, e.g. while a PIN lockout runs. */
+  disabled?: boolean
   feedback?: ReactNode
   feedbackColor?: string
   feedbackBold?: boolean
@@ -45,6 +48,7 @@ function SSPinInput({
   setPin,
   onFillEnded,
   belowInput,
+  disabled = false,
   feedback,
   feedbackText,
   feedbackColor = Colors.gray[300],
@@ -52,6 +56,7 @@ function SSPinInput({
   withClear = true,
   withDelete = true
 }: SSPinInputProps) {
+  const scramblePinKeyboard = useAuthStore((state) => state.scramblePinKeyboard)
   const currentIndex = getPinCursorIndex(pin)
 
   // Cells shrink to fit the content width (which matches the keyboard below) so
@@ -78,14 +83,23 @@ function SSPinInput({
   }
 
   function handleDelete() {
+    if (disabled) {
+      return
+    }
     setPin(deletePinDigit)
   }
 
   function handleClear() {
+    if (disabled) {
+      return
+    }
     setPin(emptyPin(pin.length))
   }
 
   function handlePress(digit: string) {
+    if (disabled) {
+      return
+    }
     const submitted = { done: false }
     setPin((prev) => {
       if (isPinFilled(prev)) {
@@ -168,23 +182,13 @@ function SSPinInput({
         </View>
         {feedbackText !== undefined ? (
           <View style={styles.feedbackSlot}>
-            {feedbackText
-              ? feedbackText.split('\n').map((line, i) => (
-                  <SSText
-                    key={i}
-                    uppercase
-                    center
-                    size="sm"
-                    weight={feedbackBold && i === 0 ? 'bold' : 'regular'}
-                    style={[
-                      styles.feedbackText,
-                      { color: feedbackColor, lineHeight: 16 }
-                    ]}
-                  >
-                    {line}
-                  </SSText>
-                ))
-              : null}
+            {feedbackText ? (
+              <SSAuthFeedbackText
+                bold={feedbackBold}
+                color={feedbackColor}
+                text={feedbackText}
+              />
+            ) : null}
           </View>
         ) : null}
         {feedback ? <View style={styles.feedbackSlot}>{feedback}</View> : null}
@@ -197,6 +201,7 @@ function SSPinInput({
           onPress={handlePress}
           onClear={handleClear}
           onDelete={handleDelete}
+          random={scramblePinKeyboard}
           withClear={withClear}
           withDelete={withDelete}
         />
@@ -353,11 +358,6 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-start',
     minHeight: PIN_FEEDBACK_SLOT_MIN_HEIGHT,
     paddingTop: 30,
-    width: '100%'
-  },
-  feedbackText: {
-    alignSelf: 'stretch',
-    textAlign: 'center',
     width: '100%'
   },
   pinCellGlow: {

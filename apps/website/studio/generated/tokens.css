@@ -7,6 +7,7 @@
   --bar-red: #7B0B0B;
   --black: #000000;
   --error: #C13939;
+  --gold: #DCBB13;
   --gray-25: #F5F5F5;
   --gray-50: #F0F0F0;
   --gray-75: #CDCDCD;
@@ -35,14 +36,33 @@
   --gray-930: #0C0C0C;
   --gray-940: #0B0B0B;
   --gray-950: #0A0A0A;
+  --invalid-red: #FF6B6B;
   --main-green: #A7FFAF;
   --main-red: #FF7171;
+  --muted-cyan: #6A9AAA;
+  --muted-green: #6F9A74;
+  --muted-red: #A56B6B;
+  --server-node: #3EE65A;
+  --server-node-muted: #2E5A35;
+  --server-private: #4AA3FF;
+  --server-private-muted: #2D4866;
+  --server-public: #DCBB13;
+  --server-public-muted: #6B5D1C;
   --soft-bar-green: #547B58;
   --soft-bar-red: #7B4E4E;
   --soft-green: #A7FFAF4F;
   --soft-red: #FF71714F;
   --soft-white: #767676;
   --success: #237C3C;
+  --time-zone-map-land-highlight: #575757;
+  --time-zone-map-land-home: #8C8C8C;
+  --time-zone-map-land-tones-0: #2A2A2A;
+  --time-zone-map-land-tones-1: #323232;
+  --time-zone-map-night: rgba(0,0,0,0.5);
+  --time-zone-map-ocean-highlight: #191919;
+  --time-zone-map-ocean-home: #222222;
+  --time-zone-map-ocean-tones-0: #0D0D0D;
+  --time-zone-map-ocean-tones-1: #111111;
   --transparent: transparent;
   --warning: #DCBB13;
   --white: #FFFFFF;
@@ -56,6 +76,8 @@
   --sizes-checkbox-border-radius: 4px;
   --sizes-checkbox-border-width: 2px;
   --sizes-checkbox-height: 32px;
+  --sizes-panel-border-radius: 3px;
+  --sizes-panel-border-width: 1px;
   --sizes-pin-input-border-radius: 3px;
   --sizes-pin-input-height: 58px;
   --sizes-pin-input-width: 58px;
@@ -107,6 +129,7 @@
   --layout-main-container-padding-bottom: 32px;
   --layout-main-container-padding-horizontal: 6%;
   --layout-main-container-padding-top: 18px;
+  --layout-main-container-padding-horizontal-ratio: 0.06;
   --layout-v-stack-gap-2xl: 128px;
   --layout-v-stack-gap-lg: 32px;
   --layout-v-stack-gap-md: 16px;
@@ -117,10 +140,17 @@
   --layout-v-stack-gap-xxs: 2px;
 
   /* Typography */
-  --typography-sf-pro-mono: SF-NS-Mono;
-  --typography-sf-pro-text-bold: SF-Pro-Text-Bold;
-  --typography-sf-pro-text-light: SF-Pro-Text-Light;
-  --typography-sf-pro-text-medium: SF-Pro-Text-Medium;
-  --typography-sf-pro-text-regular: SF-Pro-Text-Regular;
-  --typography-sf-pro-text-ultralight: SF-Pro-Text-Ultralight;
+  --typography-amount-letter-spacing-card: 0.25px;
+  --typography-amount-letter-spacing-header: 0.5px;
+  --typography-geist-bold: Geist-Bold;
+  --typography-geist-extra-light: Geist-ExtraLight;
+  --typography-geist-light: Geist-Light;
+  --typography-geist-medium: Geist-Medium;
+  --typography-geist-mono-bold: GeistMono-Bold;
+  --typography-geist-mono-extra-light: GeistMono-ExtraLight;
+  --typography-geist-mono-light: GeistMono-Light;
+  --typography-geist-mono-medium: GeistMono-Medium;
+  --typography-geist-mono-regular: GeistMono-Regular;
+  --typography-geist-regular: Geist-Regular;
+  --typography-geist-skia-family: Geist;
 }

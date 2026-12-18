@@ -25,7 +25,8 @@ const TRANSFORM_PACKAGES = [
   'bip32',
   'nostr-tools',
   'immer',
-  'd3-.*'
+  'd3-.*',
+  'internmap'
 ].join('|')
 
 const config = {

@@ -1,5 +1,36 @@
+import { MNEMONIC_WORD_COUNTS } from '@/types/bips/39'
+import type { MnemonicWordCount } from '@/types/bips/39'
 import type { Secret } from '@/types/models/Account'
 import { randomNum } from '@/utils/crypto'
+
+const DECIMAL_INDEX_PATTERN = /^\d+$/
+const MAX_MNEMONIC_WORD_COUNT: MnemonicWordCount = 24
+
+function parseKeyIndex(raw: string | string[] | undefined) {
+  const value = Array.isArray(raw) ? raw[0] : raw
+  if (value === undefined || value === '') {
+    return 0
+  }
+  if (!DECIMAL_INDEX_PATTERN.test(value)) {
+    return null
+  }
+  return Number.parseInt(value, 10)
+}
+
+function normalizeSeedWord(word: string) {
+  return word.normalize('NFKD').trim().toLowerCase()
+}
+
+function splitMnemonicWords(mnemonic: string) {
+  return mnemonic.replaceAll(',', ' ').trim().split(/\s+/).filter(Boolean)
+}
+
+function toSeedLayoutCount(wordCount: number) {
+  return (
+    MNEMONIC_WORD_COUNTS.find((count) => wordCount <= count) ??
+    MAX_MNEMONIC_WORD_COUNT
+  )
+}
 
 /**
  * Returns a shuffled 3 word list that contains the correct seed word
@@ -40,4 +71,10 @@ function getConfirmWordCandidates(
   return candidates
 }
 
-export { getConfirmWordCandidates }
+export {
+  getConfirmWordCandidates,
+  normalizeSeedWord,
+  parseKeyIndex,
+  splitMnemonicWords,
+  toSeedLayoutCount
+}

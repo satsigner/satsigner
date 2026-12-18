@@ -305,6 +305,7 @@ export {
   getNostrAccountSecret,
   getNostrIdentitySecret,
   getRpcCredentialsSecret,
+  SECURE_STORE_OPTIONS,
   setItem,
   storeArkMnemonic,
   storeEcashMnemonic,

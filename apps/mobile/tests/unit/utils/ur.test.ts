@@ -53,6 +53,19 @@ describe('createURStreamDecoder', () => {
     expect(completeAt).toBeGreaterThanOrEqual(0)
   })
 
+  it('resultText() keeps the bytes text that result() cleans up', () => {
+    const payload = ` ${SAMPLE_CASHU_V3} café\n`
+    const decoder = createURStreamDecoder()
+
+    expect(decoder.resultText()).toBeNull()
+    for (const fragment of getURBytesFragments(payload, 100)) {
+      decoder.receivePart(fragment)
+    }
+
+    expect(decoder.resultText()).toBe(payload)
+    expect(decoder.result()).toBe(`${SAMPLE_CASHU_V3} caf`)
+  })
+
   it('is idempotent on duplicate fragments (dedupe-safe)', () => {
     const fragments = getURBytesFragments(SAMPLE_CASHU_V3, 100)
     const decoder = createURStreamDecoder()
@@ -87,6 +100,26 @@ describe('createURStreamDecoder', () => {
     expect(decoder.result()).toBe(SAMPLE_CASHU_V3)
   })
 
+  it('counts linear and fountain parts apart', () => {
+    const fountainParts = 2
+    const encoder = createURBytesEncoder(SAMPLE_CASHU_V3, 100)
+    const parts = Array.from(
+      { length: encoder.totalPartCount + fountainParts },
+      () => encoder.nextPart()
+    )
+    const decoder = createURStreamDecoder()
+
+    for (const part of parts.slice(1)) {
+      decoder.receivePart(part)
+    }
+
+    expect(decoder.linearPartCount()).toBe(encoder.totalPartCount - 1)
+    expect(decoder.fountainPartCount()).toBe(fountainParts)
+    expect(decoder.receivedPartCount()).toBe(
+      encoder.totalPartCount - 1 + fountainParts
+    )
+  })
+
   it('progress() approaches 1 as fragments arrive', () => {
     const fragments = getURBytesFragments(SAMPLE_CASHU_V3, 100)
     const decoder = createURStreamDecoder()
@@ -99,6 +132,29 @@ describe('createURStreamDecoder', () => {
       lastProgress = current
     }
     expect(decoder.progress()).toBeGreaterThanOrEqual(1 - 1e-6)
+  })
+
+  it('does not count a part the decoder rejects', () => {
+    const fragments = getURBytesFragments(SAMPLE_CASHU_V3, 100)
+    const decoder = createURStreamDecoder()
+    decoder.receivePart(fragments[0])
+
+    expect(decoder.receivePart('ur:bytes/999-2/notvalid')).toBe(false)
+    expect(decoder.receivedPartCount()).toBe(1)
+    expect(decoder.fountainPartCount()).toBe(0)
+    expect(decoder.expectedPartCount()).toBe(fragments.length)
+  })
+
+  it('progress() does not grow on repeated parts', () => {
+    const repeats = 20
+    const fragments = getURBytesFragments(SAMPLE_CASHU_V3, 100)
+    const decoder = createURStreamDecoder()
+
+    for (const _ of Array.from({ length: repeats })) {
+      decoder.receivePart(fragments[0])
+    }
+
+    expect(decoder.progress()).toBeCloseTo(1 / fragments.length)
   })
 
   it('ignores non-UR / malformed fragments without throwing', () => {

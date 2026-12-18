@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics'
 import { LinearGradient } from 'expo-linear-gradient'
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import type { DimensionValue } from 'react-native'
 import { StyleSheet, View } from 'react-native'
 import Animated, {
@@ -16,6 +16,7 @@ import { Colors, Sizes } from '@/styles'
 import { hStack } from '@/styles/layout'
 import type { HStackGap } from '@/styles/layout'
 import { range, shuffle } from '@/utils/array'
+import { randomNum } from '@/utils/crypto'
 
 import { SSIconDelete, SSIconTrash } from './icons'
 import SSPressable from './SSPressable'
@@ -73,7 +74,8 @@ export default function SSKeyboard({
   withDelete = true,
   random = false
 }: SSKeyboardProps) {
-  const pad = random ? shuffle(items) : [...items]
+  const [shuffledItems] = useState(() => shuffle(items, randomNum))
+  const pad = random ? [...shuffledItems] : [...items]
   const nRows = Math.ceil(pad.length / nCols)
   const cellWidth: DimensionValue = `${Math.floor(100 / nCols)}%`
 

@@ -11,6 +11,19 @@ export function isTabSegment(segment: string): segment is TabSegment {
   return TAB_SEGMENTS.some((tabSegment) => tabSegment === segment)
 }
 
+/**
+ * Whether the current router segments point to a tab's root index screen
+ * rather than a pushed child screen inside that tab's stack.
+ */
+export function isTabRootRoute(segments: readonly string[]): boolean {
+  const tabIndex = segments.findIndex(isTabSegment)
+  if (tabIndex === -1) {
+    return false
+  }
+  const rest = segments.slice(tabIndex + 1)
+  return rest.length === 0 || (rest.length === 1 && rest[0] === 'index')
+}
+
 export function toTabSegment(segment: string | undefined): TabSegment {
   if (!segment || !isTabSegment(segment)) {
     return DEFAULT_TAB_SEGMENT

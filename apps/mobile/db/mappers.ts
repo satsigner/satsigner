@@ -43,6 +43,8 @@ type AccountRow = {
   birthday_date: string | null
   rpc_last_block_hash: string | null
   excluded_utxo_outpoints: string | null
+  password_protected: number
+  locked_data?: string | null
   nostr_auto_sync: number
   nostr_common_npub: string
   nostr_common_nsec: string
@@ -293,6 +295,7 @@ function rowToAccount(
     name: row.name,
     network: row.network,
     nostr,
+    passwordProtected: row.password_protected === 1,
     policyType: row.policy_type,
     rpcLastBlockHash: row.rpc_last_block_hash ?? undefined,
     summary: {

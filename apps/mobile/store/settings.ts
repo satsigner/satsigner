@@ -64,6 +64,8 @@ type SettingsState = {
   fiatPriceApiUrl: string
   fiatPriceProvider: FiatPriceProvider
   defaultAutoSelectUtxos: AutoSelectUtxosAlgorithm
+  /** Treat Taproot (P2TR) outputs as exposed public keys under a quantum threat model. */
+  flagTaprootExposure: boolean
   tabViewMode: TabViewMode
   explorerNetwork: ExplorerNetwork
 }
@@ -109,6 +111,9 @@ type SettingsAction = {
   ) => void
   setDefaultAutoSelectUtxos: (
     algorithm: SettingsState['defaultAutoSelectUtxos']
+  ) => void
+  setFlagTaprootExposure: (
+    flagTaprootExposure: SettingsState['flagTaprootExposure']
   ) => void
   setPayjoinEnabled: (payjoinEnabled: SettingsState['payjoinEnabled']) => void
   setPayjoinCoordinationMode: (
@@ -177,6 +182,7 @@ const useSettingsStore = create<SettingsState & SettingsAction>()(
       fetchHistoricalPricesFromNetwork: false,
       fiatPriceApiUrl: '',
       fiatPriceProvider: 'mempool',
+      flagTaprootExposure: false,
       localLlmEnabled: false,
       localLlmModelId: DEFAULT_LOCAL_LLM_MODEL_ID,
       mnemonicWordList: DEFAULT_WORD_LIST,
@@ -230,6 +236,9 @@ const useSettingsStore = create<SettingsState & SettingsAction>()(
       },
       setFiatPriceProvider: (fiatPriceProvider) => {
         set({ fiatPriceProvider })
+      },
+      setFlagTaprootExposure: (flagTaprootExposure) => {
+        set({ flagTaprootExposure })
       },
       setLocalLlmEnabled: (localLlmEnabled) => {
         set({ localLlmEnabled })

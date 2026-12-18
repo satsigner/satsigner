@@ -85,6 +85,14 @@ function listMmkvKeys(prefix: string): string[] {
   return storage.getAllKeys().filter((key) => key.startsWith(prefix))
 }
 
+function removeProbeKeyQuietly() {
+  try {
+    storage.remove(MMKV_PROBE_KEY)
+  } catch {
+    /* best-effort cleanup */
+  }
+}
+
 /** Write → read → delete roundtrip on a throwaway key. */
 function probeMmkvRoundtrip(): boolean {
   const value = `probe-${Date.now()}`
@@ -94,11 +102,7 @@ function probeMmkvRoundtrip(): boolean {
     storage.remove(MMKV_PROBE_KEY)
     return roundtrip && storage.getString(MMKV_PROBE_KEY) === undefined
   } catch {
-    try {
-      storage.remove(MMKV_PROBE_KEY)
-    } catch {
-      /* best-effort cleanup */
-    }
+    removeProbeKeyQuietly()
     return false
   }
 }

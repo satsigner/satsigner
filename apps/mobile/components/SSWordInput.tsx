@@ -1,7 +1,7 @@
 import { StyleSheet, TextInput, View } from 'react-native'
 import type { TextInputInstance } from 'react-native'
 
-import { Colors, Sizes } from '@/styles'
+import { Colors, Sizes, Typography } from '@/styles'
 
 import SSText from './SSText'
 
@@ -58,6 +58,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.gray[850],
     borderRadius: Sizes.wordInput.borderRadius,
     color: Colors.white,
+    fontFamily: Typography.geistRegular,
     fontSize: Sizes.wordInput.fontSize,
     height: Sizes.wordInput.height,
     textAlign: 'center'

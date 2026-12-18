@@ -6,34 +6,42 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
+import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
 import SSAddressDisplay from '@/components/SSAddressDisplay'
+import SSAddressExposureCard from '@/components/SSAddressExposureCard'
 import SSBubbleChart from '@/components/SSBubbleChart'
 import SSButton from '@/components/SSButton'
 import SSDetailsList from '@/components/SSDetailsList'
+import SSExposureSweepConfirmModal from '@/components/SSExposureSweepConfirmModal'
 import SSLabelDetails from '@/components/SSLabelDetails'
 import SSModal from '@/components/SSModal'
 import SSPinAuth from '@/components/SSPinAuth'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
 import SSTransactionCard from '@/components/SSTransactionCard'
+import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
+import { useAddressExposureSweep } from '@/hooks/useAddressExposureSweep'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
+import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
 import type { Address, AddressKeyPair } from '@/types/models/Address'
 import type { Utxo } from '@/types/models/Utxo'
 import type { AddrSearchParams } from '@/types/navigation/searchParams'
 import { getAccountFingerprint } from '@/utils/account'
+import { resolveKeySecret } from '@/utils/accountSigning'
+import { analyzeAccountExposure } from '@/utils/addressExposure'
 import { getAutomaticTagsByTxid } from '@/utils/automaticTags'
 import {
   bitcoinjsNetwork,
   getAddressDerivationPath,
   privateKeyHexToWif
 } from '@/utils/bitcoin'
-import { decryptAccountKeySecret } from '@/utils/decryption'
+import { getSweepableUtxos } from '@/utils/exposureSweep'
 import { formatNumber } from '@/utils/format'
 import { getAddressKeyPair } from '@/utils/key'
 import { getUtxoOutpoint } from '@/utils/utxo'
@@ -53,6 +61,7 @@ function getAddressScriptAsm(address: Address) {
 
 function AddressDetails() {
   const display = useDisplayPreferences()
+  const passwordPrompt = useAccountPasswordPrompt()
   const { id: accountId, addr } = useLocalSearchParams<AddrSearchParams>()
 
   const [account, address] = useAccountsStore(
@@ -80,6 +89,11 @@ function AddressDetails() {
   const blockchainHeight = useBlockchainStore(
     (state) => state.lastKnownBlockHeight
   )
+  const flagTaprootExposure = useSettingsStore(
+    (state) => state.flagTaprootExposure
+  )
+  const { cancelSweep, confirmSweep, pendingSweep, requestSweep } =
+    useAddressExposureSweep(accountId)
 
   // TODO: move graph logic elsewhere
   const { width, height } = useWindowDimensions()
@@ -105,7 +119,16 @@ function AddressDetails() {
       return
     }
     try {
-      const secret = await decryptAccountKeySecret(account.id, key.index)
+      setShowKeyPinEntry(false)
+      const secret = await resolveKeySecret({
+        account,
+        keyIndex: key.index,
+        reason: t('accountPassword.reason.export'),
+        requestSecrets: passwordPrompt.requestAccountSecrets
+      })
+      if (!secret) {
+        return
+      }
       const addressWithDerivationPath: Address = { ...address, derivationPath }
       const pair = getAddressKeyPair(
         secret,
@@ -152,12 +175,35 @@ function AddressDetails() {
     return null
   }
 
+  const exposureAnalysis = analyzeAccountExposure(account, {
+    taprootExposed: flagTaprootExposure
+  }).byAddress.get(address.address)
+  const sweepableAddressUtxos = getSweepableUtxos(account, addressUtxos ?? [])
+  const canSweepAddress =
+    account.policyType !== 'watchonly' &&
+    sweepableAddressUtxos.length > 0 &&
+    (exposureAnalysis?.risk === 'danger' || exposureAnalysis?.risk === 'latent')
+  const sweepActionLabel =
+    exposureAnalysis?.risk === 'latent'
+      ? t('address.exposure.spendAllOnAddress')
+      : t('address.exposure.moveToFreshAddress')
+
+  function handleSweepAddress() {
+    requestSweep(sweepableAddressUtxos)
+  }
+
   return (
     <>
       <Stack.Screen
         options={{
           headerTitle: () => <SSText>{t('address.details.title')}</SSText>
         }}
+      />
+      <SSExposureSweepConfirmModal
+        confirmation={pendingSweep}
+        privacyMode={display.privacyMode}
+        onConfirm={confirmSweep}
+        onCancel={cancelSweep}
       />
       <ScrollView>
         <SSMainLayout style={{ paddingBottom: 24, paddingTop: 12 }}>
@@ -168,6 +214,13 @@ function AddressDetails() {
               </SSText>
               <SSAddressDisplay address={addr} />
             </SSVStack>
+            {exposureAnalysis ? (
+              <SSAddressExposureCard
+                analysis={exposureAnalysis}
+                onSweep={canSweepAddress ? handleSweepAddress : undefined}
+                sweepLabel={canSweepAddress ? sweepActionLabel : undefined}
+              />
+            ) : null}
             <SSSeparator />
             <SSLabelDetails
               label={address.label}
@@ -369,13 +422,24 @@ function AddressDetails() {
         visible={showKeyPinEntry}
         onClose={() => setShowKeyPinEntry(false)}
       >
-        <SSPinAuth
-          title={t('account.enter.pin')}
-          onSuccess={handleRevealKeys}
-          onTriesOver={handleKeyPinTriesOver}
-          maxTries={3}
-        />
+        {showKeyPinEntry && (
+          <SSPinAuth
+            passwordTitle={t('account.enter.password')}
+            title={t('account.enter.pin')}
+            onSuccess={handleRevealKeys}
+            onTriesOver={handleKeyPinTriesOver}
+            maxTries={3}
+          />
+        )}
       </SSModal>
+      <SSAccountPasswordPrompt
+        error={passwordPrompt.prompt.error}
+        onCancel={passwordPrompt.cancel}
+        onSubmit={passwordPrompt.submit}
+        reason={passwordPrompt.prompt.reason}
+        submitting={passwordPrompt.prompt.submitting}
+        visible={passwordPrompt.prompt.visible}
+      />
     </>
   )
 }

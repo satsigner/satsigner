@@ -5,6 +5,7 @@ import { __store as secureStore } from 'expo-secure-store'
 import QuickCrypto from 'react-native-quick-crypto'
 
 import {
+  AUTH_MODE_KEY,
   DURESS_KDF_KEY,
   DURESS_PIN_KEY,
   PIN_KDF_COMMIT_KEY,
@@ -138,6 +139,85 @@ describe('changePin', () => {
     )
   })
 
+  it('clears the duress PIN when switching from PIN to password mode', async () => {
+    await expect(
+      changePin(
+        {
+          authMode: 'password',
+          currentPin: CURRENT_PIN,
+          newPin: 'my-strong-password'
+        },
+        jest.fn().mockResolvedValue(undefined)
+      )
+    ).resolves.toBe('duressCleared')
+
+    expect(secureStore[sk(AUTH_MODE_KEY)]).toBe('password')
+    expect(useAuthStore.getState().authMode).toBe('password')
+    expect(secureStore[sk(DURESS_PIN_KEY)]).toBeUndefined()
+    expect(useAuthStore.getState().duressPinEnabled).toBe(false)
+    await expect(
+      useAuthStore.getState().validatePin('my-strong-password')
+    ).resolves.toBe(true)
+  })
+
+  it('keeps the duress password when changing password without changing auth mode', async () => {
+    await changePin(
+      {
+        authMode: 'password',
+        currentPin: CURRENT_PIN,
+        newPin: 'initial-password'
+      },
+      jest.fn().mockResolvedValue(undefined)
+    )
+    await useAuthStore.getState().setDuressPin('duress-password')
+
+    await expect(
+      changePin(
+        {
+          authMode: 'password',
+          currentPin: 'initial-password',
+          newPin: 'a-longer-new-password'
+        },
+        jest.fn().mockResolvedValue(undefined)
+      )
+    ).resolves.toBe('changed')
+
+    expect(secureStore[sk(AUTH_MODE_KEY)]).toBe('password')
+    expect(secureStore[sk(DURESS_PIN_KEY)]).toBeDefined()
+    expect(useAuthStore.getState().duressPinEnabled).toBe(true)
+  })
+
+  it('clears the duress password when switching from password back to PIN mode', async () => {
+    await changePin(
+      {
+        authMode: 'password',
+        currentPin: CURRENT_PIN,
+        newPin: 'initial-password'
+      },
+      jest.fn().mockResolvedValue(undefined)
+    )
+    await useAuthStore.getState().setDuressPin('duress-password')
+
+    await expect(
+      changePin(
+        {
+          authMode: 'pin',
+          currentPin: 'initial-password',
+          newPin: '1357'
+        },
+        jest.fn().mockResolvedValue(undefined)
+      )
+    ).resolves.toBe('duressCleared')
+
+    expect(secureStore[sk(AUTH_MODE_KEY)]).toBe('pin')
+    expect(useAuthStore.getState().authMode).toBe('pin')
+    expect(secureStore[sk(DURESS_PIN_KEY)]).toBeUndefined()
+    expect(useAuthStore.getState().duressPinEnabled).toBe(false)
+    await expect(useAuthStore.getState().validatePin('1357')).resolves.toBe(
+      true
+    )
+  })
+
   it('clears the duress PIN when the PIN length changes', async () => {
     await expect(
       changePin(request('135791'), jest.fn().mockResolvedValue(undefined))
@@ -173,15 +253,57 @@ describe('changePin', () => {
     )
   })
 
-  it('keeps the duress PIN when the stored length is missing', async () => {
+  it('clears the duress PIN on a length change even when stored length is missing', async () => {
     delete secureStore[sk(PIN_LENGTH_KEY)]
 
     await expect(
       changePin(request('135791'), jest.fn().mockResolvedValue(undefined))
+    ).resolves.toBe('duressCleared')
+
+    expect(secureStore[sk(DURESS_PIN_KEY)]).toBeUndefined()
+    expect(useAuthStore.getState().duressPinEnabled).toBe(false)
+  })
+
+  it('keeps the duress PIN on an equal-length change when stored length is missing', async () => {
+    delete secureStore[sk(PIN_LENGTH_KEY)]
+
+    await expect(
+      changePin(request('1357'), jest.fn().mockResolvedValue(undefined))
     ).resolves.toBe('changed')
 
     expect(secureStore[sk(DURESS_PIN_KEY)]).toBeDefined()
     expect(useAuthStore.getState().duressPinEnabled).toBe(true)
+  })
+
+  it('fails instead of skipping re-encryption when reading PIN_KEY throws', async () => {
+    const pinDigest = secureStore[sk(PIN_KEY)]
+    setSessionPinDigest(null)
+    let pinReads = 0
+    const mockGet = jest.mocked(SecureStore.getItemAsync)
+    mockGet.mockImplementation((key: string) => {
+      if (key === sk(PIN_KEY)) {
+        pinReads += 1
+        // First read is during validatePin; fail the subsequent read in getCurrentPinDigest.
+        if (pinReads >= 2) {
+          return Promise.reject(new Error('keychain locked'))
+        }
+      }
+      return Promise.resolve(secureStore[key] ?? null)
+    })
+    const reEncrypt = jest.fn().mockResolvedValue(undefined)
+
+    try {
+      await expect(changePinOrFail(request('1357'), reEncrypt)).resolves.toBe(
+        'reEncryptFailed'
+      )
+
+      expect(reEncrypt).not.toHaveBeenCalled()
+      expect(secureStore[sk(PIN_KEY)]).toBe(pinDigest)
+    } finally {
+      mockGet.mockImplementation((key: string) =>
+        Promise.resolve(secureStore[key] ?? null)
+      )
+    }
   })
 
   it('keeps the current PIN when re-encryption fails', async () => {

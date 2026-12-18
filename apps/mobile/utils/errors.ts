@@ -6,6 +6,11 @@ class AppError extends Error {
   override name = 'AppError'
 }
 
+/** User input failed a check. Its message is translated and safe to show. */
+class InvalidInputError extends AppError {
+  override name = 'InvalidInputError'
+}
+
 /** A server answered with a non-success HTTP status. */
 class HttpStatusError extends AppError {
   override name = 'HttpStatusError'
@@ -96,15 +101,25 @@ class NostrPartialSendError extends AppError {
   }
 }
 
+/**
+ * The user closed the account password prompt. Payjoin treats it as a
+ * fallback to the original transaction instead of a relay failure to retry.
+ */
+class SigningCancelledError extends AppError {
+  override name = 'SigningCancelledError'
+}
+
 export {
   AppError,
   HttpStatusError,
+  InvalidInputError,
   LndApiError,
   NostrNoRelaysError,
   NostrPartialSendError,
   NostrPublishError,
   NostrRelayTimeoutError,
   RpcError,
-  RequestTimeoutError
+  RequestTimeoutError,
+  SigningCancelledError
 }
 export type { NostrPublishFailure }

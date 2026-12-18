@@ -51,12 +51,7 @@ export default function EcashProofDetailPage() {
   const { width } = useWindowDimensions()
   const { proofIndex } = useLocalSearchParams<{ proofIndex: string }>()
   const { proofs, mints, counters } = useEcashAccountState()
-  const {
-    isEmitting,
-    isHardwareSupported: nfcHardwareSupported,
-    emitNFCTag,
-    cancelNFCScan
-  } = useNFCEmitter()
+  const { isHardwareSupported: nfcHardwareSupported } = useNFCEmitter()
 
   const [tokenVersion, setTokenVersion] = useState<'v3' | 'v4'>('v4')
   const [token, setToken] = useState<string | null>(null)
@@ -167,23 +162,14 @@ export default function EcashProofDetailPage() {
     }
   }
 
-  async function handleEmitNFC() {
+  function handleEmitNFC() {
     if (!token) {
       return
     }
     setNfcModalVisible(true)
-    try {
-      await emitNFCTag(token)
-      toast.success(t('ecash.proofDetail.tokenCreated'))
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : 'unknown'
-      toast.error(`Failed to emit NFC: ${reason}`)
-    }
-    setNfcModalVisible(false)
   }
 
   function handleCloseNFCModal() {
-    cancelNFCScan()
     setNfcModalVisible(false)
   }
 
@@ -500,7 +486,6 @@ export default function EcashProofDetailPage() {
                     label={t('common.emitNFC')}
                     onPress={handleEmitNFC}
                     variant="subtle"
-                    loading={isEmitting}
                     disabled={!nfcHardwareSupported}
                     style={{ flex: 1 }}
                   />
@@ -519,6 +504,7 @@ export default function EcashProofDetailPage() {
         onContentRead={() => undefined}
         mode="write"
         dataToWrite={token ?? ''}
+        payloadKind="cashu"
       />
     </SSMainLayout>
   )

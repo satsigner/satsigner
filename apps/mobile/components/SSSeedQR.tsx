@@ -17,33 +17,6 @@ const SEED_QR_24_MAX_SIZE = 300
 const SEED_QR_HORIZONTAL_MARGIN = 96
 const SEED_QR_MIN_SIZE = 180
 const SEED_QR_QUIET_ZONE = 24
-const VALID_STANDARD_SEED_QR_RE = /^(?:\d{48}|\d{60}|\d{72}|\d{84}|\d{96})$/
-
-function encodeSeedQrValue(
-  mnemonic: string,
-  mnemonicWordList: WordListName
-): { qrValue: string; wordCount: number } | null {
-  const formattedMnemonic = mnemonic
-    .normalize('NFKD')
-    .trim()
-    .replaceAll(/\s+/g, ' ')
-  if (!formattedMnemonic) {
-    return null
-  }
-  const wordList = getWordList(mnemonicWordList)
-  try {
-    const qrValue = encodeStandardSeedQR(formattedMnemonic, wordList)
-    if (!VALID_STANDARD_SEED_QR_RE.test(qrValue)) {
-      return null
-    }
-    return {
-      qrValue,
-      wordCount: formattedMnemonic.split(' ').length
-    }
-  } catch {
-    return null
-  }
-}
 
 type SSSeedQRProps = {
   mnemonic: string
@@ -61,7 +34,10 @@ export default function SSSeedQR({
   title
 }: SSSeedQRProps) {
   const { width: windowWidth } = useWindowDimensions()
-  const encoded = visible ? encodeSeedQrValue(mnemonic, mnemonicWordList) : null
+  const encoded = visible
+    ? encodeStandardSeedQR(mnemonic, getWordList(mnemonicWordList))
+    : null
+  const encodeFailed = visible && !encoded
 
   const maxQrSize =
     encoded?.wordCount === SEED_QR_12_WORDS
@@ -73,7 +49,7 @@ export default function SSSeedQR({
   )
 
   const formattedQRValue = encoded
-    ? (encoded.qrValue.match(/.{1,4}/g)?.join(' ') ?? encoded.qrValue)
+    ? (encoded.value.match(/.{1,4}/g)?.join(' ') ?? encoded.value)
     : ''
 
   return (
@@ -98,7 +74,7 @@ export default function SSSeedQR({
           <>
             <View style={styles.qrContainer}>
               <SSQRCode
-                value={encoded.qrValue}
+                value={encoded.value}
                 size={qrSize}
                 color={Colors.black}
                 backgroundColor={Colors.white}
@@ -113,6 +89,11 @@ export default function SSSeedQR({
               {t('account.seed.qr.description')}
             </SSText>
           </>
+        ) : null}
+        {encodeFailed ? (
+          <SSText center color="muted">
+            {t('account.seed.qr.encodeFailed')}
+          </SSText>
         ) : null}
       </SSVStack>
     </SSModal>

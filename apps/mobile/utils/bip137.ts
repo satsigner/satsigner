@@ -1,3 +1,5 @@
+// BIP137 signatures of messages using private keys:
+// https://github.com/bitcoin/bips/blob/master/bip-0137.mediawiki
 import ecc from '@bitcoinerlab/secp256k1'
 import type { RecoveryIdType } from '@bitcoinerlab/secp256k1'
 import {

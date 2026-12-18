@@ -140,6 +140,8 @@ function SSPsbtTransport({
           visible={nfcVisible}
           mode="write"
           dataToWrite={psbtBase64}
+          payloadKind="psbt"
+          defaultWriteTarget="tag"
           onClose={() => setNfcVisible(false)}
           onContentRead={() => undefined}
         />

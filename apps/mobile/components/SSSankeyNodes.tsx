@@ -16,12 +16,7 @@ import type { SkTypefaceFontProvider } from '@shopify/react-native-skia'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 
 import { DUST_LIMIT } from '@/constants/btc'
-import {
-  BLOCK_WIDTH,
-  SANKEY_BAND_HEIGHT_MIN_PX,
-  SANKEY_BLOCK_TX_STRIP_MAX_PX,
-  SANKEY_BLOCK_TX_STRIP_PX_PER_BYTE
-} from '@/constants/sankey'
+import { BLOCK_WIDTH } from '@/constants/sankey'
 import { useGeistFonts } from '@/hooks/useGeistFonts'
 import type { TxNode } from '@/hooks/useNodesAndLinks'
 import { t } from '@/locales'
@@ -29,7 +24,10 @@ import { Colors, Typography } from '@/styles'
 import { gray, mainGreen, mainRed, warning, white } from '@/styles/colors'
 import type { Node, SankeyOutputRole } from '@/types/ui/sankey'
 import { formatFeeRateSatPerVb, formatNumber } from '@/utils/format'
-import { totalThroughputToBandHeight } from '@/utils/sankeyFlowWidths'
+import {
+  totalThroughputToBandHeight,
+  txSizeToBlockStripHeight
+} from '@/utils/sankeyFlowWidths'
 import type { SankeyRibbonPlan } from '@/utils/sankeyFlowWidths'
 import {
   getInputOwnershipTag,
@@ -146,6 +144,13 @@ function appendDirectionTarget(
     .addText(target)
 }
 
+function fiatLine(fiatValue?: string, fiatCurrency?: string) {
+  if (!fiatValue || !fiatCurrency) {
+    return ''
+  }
+  return `${fiatValue} ${fiatCurrency}\n`
+}
+
 function SSSankeyNodes({
   nodes,
   ribbonPlan,
@@ -208,17 +213,7 @@ function SSSankeyNodes({
       !isSelectedOutput &&
       node.depthH === 2
 
-    const getBlockNodeHeight = () => {
-      if (node?.ioData?.txSize && node?.type === 'block') {
-        return node?.ioData?.txSize * SANKEY_BLOCK_TX_STRIP_PX_PER_BYTE
-      }
-      return 0
-    }
-
-    const txSizeHeight = Math.min(
-      Math.max(getBlockNodeHeight(), SANKEY_BAND_HEIGHT_MIN_PX),
-      SANKEY_BLOCK_TX_STRIP_MAX_PX
-    )
+    const txSizeHeight = txSizeToBlockStripHeight(node.ioData?.txSize)
 
     const bandFromPlan = ribbonPlan.bandHeightByBlockId.get(node.id)
     const heightBasedOnFlow =
@@ -520,7 +515,7 @@ function NodeText({
           fontSize: XS_FONT_SIZE
         })
         .addText(`${SATS_UNIT}\n`)
-        .addText(`${ioData.fiatValue} ${ioData.fiatCurrency}\n`)
+        .addText(fiatLine(ioData.fiatValue, ioData.fiatCurrency))
         .pushStyle({
           ...baseTextStyle,
           color: Skia.Color(mainRed),
@@ -597,7 +592,7 @@ function NodeText({
           color: Skia.Color(gray[300]),
           fontSize: XS_FONT_SIZE
         })
-        .addText(`${ioData.fiatValue} ${ioData.fiatCurrency}\n`)
+        .addText(fiatLine(ioData.fiatValue, ioData.fiatCurrency))
       if (ioData?.address) {
         appendDirectionTarget(para, baseTextStyle, 'to', ioData.address)
         para.addText('\n')
@@ -776,7 +771,7 @@ function NodeText({
           color: Skia.Color(gray[300]),
           fontSize: XS_FONT_SIZE
         })
-        .addText(`${ioData.fiatValue} ${ioData.fiatCurrency}\n`)
+        .addText(fiatLine(ioData.fiatValue, ioData.fiatCurrency))
       if (ioData?.address) {
         appendDirectionTarget(para, baseTextStyle, 'to', ioData.address)
         para.addText('\n')

@@ -14,10 +14,12 @@ import { useAnimatedQrFrameCycle } from '@/hooks/useAnimatedQrFrameCycle'
 import type { PsbtQrChunks } from '@/types/models/Psbt'
 import {
   createPsbtQrChunks,
+  createUrPsbtFountainEmitter,
   getQrAnimationIntervalMs,
   getQrDisplayModeDescription,
   getQrValue
 } from '@/utils/qrExport'
+import type { URFragmentEmitter } from '@/utils/ur'
 
 const EMPTY_CHUNKS: PsbtQrChunks = {
   [QRDisplayMode.BBQR]: [],
@@ -49,6 +51,9 @@ export function usePsbtQrExport(
 ) {
   const [displayMode, setDisplayModeState] = useState(initialDisplayMode)
   const [frameIndex, setFrameIndex] = useState(0)
+  const [urFountainFrame, setUrFountainFrame] = useState<string | undefined>(
+    undefined
+  )
   const [qrComplexity, setQrComplexityState] = useState(QR_COMPLEXITY_DEFAULT)
   const [animationSpeed, setAnimationSpeed] = useState(ANIMATION_SPEED_DEFAULT)
   const [hasExportBeenVisible, setHasExportBeenVisible] =
@@ -59,8 +64,19 @@ export function usePsbtQrExport(
   }
 
   const qrRef = useRef<ViewInstance>(null)
+  const urEmitterRef = useRef<URFragmentEmitter | null>(null)
 
   const psbtToEncodeOnceVisible = hasExportBeenVisible ? psbtBase64 : undefined
+  const [framedPsbt, setFramedPsbt] = useState(psbtToEncodeOnceVisible)
+
+  // A new PSBT restarts at its first part. A fountain frame of the replaced
+  // PSBT would lock the receiver's UR decoder onto that PSBT's checksum.
+  if (framedPsbt !== psbtToEncodeOnceVisible) {
+    setFramedPsbt(psbtToEncodeOnceVisible)
+    setFrameIndex(0)
+    setUrFountainFrame(undefined)
+  }
+
   const { chunks, errorKey } = useMemo(
     () => encodePsbtInEveryQrFormat(psbtToEncodeOnceVisible, qrComplexity),
     [psbtToEncodeOnceVisible, qrComplexity]
@@ -69,9 +85,35 @@ export function usePsbtQrExport(
   const isMultiPartQR = modeChunks.length > 1
   const currentChunk =
     modeChunks.length > 0 ? frameIndex % modeChunks.length : 0
+  const isUrFountainActive = displayMode === QRDisplayMode.UR && isMultiPartQR
+
+  // Frame 0 shows the first linear part, and every reset (PSBT, mode or
+  // density) goes back to it, so a fresh emitter starts there and skips that
+  // part. Later calls give parts 2..N, then fountain parity parts.
+  function nextUrFountainFrame(psbt: string) {
+    if (frameIndex === 0 || !urEmitterRef.current) {
+      const emitter = createUrPsbtFountainEmitter(psbt, qrComplexity)
+      emitter.nextPart()
+      urEmitterRef.current = emitter
+    }
+    return urEmitterRef.current.nextPart()
+  }
+
+  function advanceFrame() {
+    setFrameIndex(frameIndex + 1)
+    if (!isUrFountainActive || !psbtToEncodeOnceVisible) {
+      return
+    }
+    try {
+      setUrFountainFrame(nextUrFountainFrame(psbtToEncodeOnceVisible))
+    } catch {
+      urEmitterRef.current = null
+      setUrFountainFrame(undefined)
+    }
+  }
 
   useAnimatedQrFrameCycle(
-    () => setFrameIndex((prev) => prev + 1),
+    advanceFrame,
     getQrAnimationIntervalMs(animationSpeed),
     isExportVisible && isMultiPartQR
   )
@@ -79,14 +121,20 @@ export function usePsbtQrExport(
   function setDisplayMode(mode: QRDisplayMode) {
     setDisplayModeState(mode)
     setFrameIndex(0)
+    setUrFountainFrame(undefined)
   }
 
   function setQrComplexity(complexity: number) {
     setQrComplexityState(complexity)
     setFrameIndex(0)
+    setUrFountainFrame(undefined)
   }
 
-  const qrValue = getQrValue(modeChunks[currentChunk])
+  const activeChunk =
+    isUrFountainActive && urFountainFrame
+      ? urFountainFrame
+      : modeChunks[currentChunk]
+  const qrValue = getQrValue(activeChunk)
   const displayModeDescription = getQrDisplayModeDescription({
     chunkCount: modeChunks.length,
     currentChunk,

@@ -129,7 +129,7 @@
         </button>
         <div class="nav-links" id="nav-links">
           <a href="#features">Features</a>
-          <a href="#studio">Studio</a>
+          <a href="/studio/">Studio</a>
           <a href="#contribute">Contribute</a>
           <a href="/stack/">Stack</a>
           <div class="nav-drop">
@@ -158,7 +158,7 @@
           <img src="imgs/get-it-on-zapstore.svg" alt="Get it on Zapstore" height="36">
         </a>
         <div class="hero-meta">
-          <a class="hero-version" href="https://github.com/satsigner/satsigner/releases/tag/v0.3.6" target="_blank" rel="noopener">v0.3.6</a>
+          <a class="hero-version" href="https://github.com/satsigner/satsigner/releases/tag/v0.3.15" target="_blank" rel="noopener">v0.3.15</a>
           <div class="hero-demo">
             <button type="button" class="hero-demo-link" aria-expanded="false" aria-haspopup="menu" aria-controls="hero-demo-menu">Demo<span class="hero-demo-caret" aria-hidden="true"></span></button>
             <span class="hero-demo-now" aria-live="polite"></span>
@@ -191,7 +191,7 @@
             </div>
             <div class="phone-screen">
               <!-- The live Studio prototype (bare embed: screen only, the hero draws the frame and status bar) -->
-              <iframe class="hero-studio" src="/studio/?embed=1&amp;bare=1&amp;screen=intro" title="SatSigner prototype" tabindex="-1"></iframe>
+              <iframe class="hero-studio" src="/studio/?embed=1&amp;bare=1&amp;persist=1&amp;screen=intro" title="SatSigner prototype" tabindex="-1"></iframe>
             </div>
           </div>
         </div>
@@ -323,6 +323,26 @@
         <h3>Payjoin</h3>
         <p>BIP77 and BIP78 send and receive, with a normal transaction when Payjoin is unavailable.</p>
       </article>
+      <article class="feature-grid-card is-span-2" data-screen="settings-design-dashboards">
+        <h3>Dynamic dashboards</h3>
+        <p>Switch between list and bento/masonry dashboards across Signer, Explorer, and Converter.</p>
+      </article>
+      <article class="feature-grid-card" data-screen="converter-time">
+        <h3>Bitcoin time</h3>
+        <p>Convert block heights to dates, track chain tip time, and compare cities on a world clock and time zone map.</p>
+      </article>
+      <article class="feature-grid-card" data-screen="nostr-calendar">
+        <h3>Nostr calendar</h3>
+        <p>NIP-52 month and agenda views, timed and all-day events, RSVPs, and shared calendars.</p>
+      </article>
+      <article class="feature-grid-card" data-screen="nostr-chat-peer">
+        <h3>Chat signing</h3>
+        <p>Parallel NIP-17 chat sessions, PSBT signing cards, payment requests, and one-time bunker signers.</p>
+      </article>
+      <article class="feature-grid-card" data-screen="settings-features-branta">
+        <h3>Branta Guardrail</h3>
+        <p>Opt-in merchant and payee verification before you send on Bitcoin, Lightning, or Ark.</p>
+      </article>
     </div>
   </section>
 
@@ -419,19 +439,19 @@
         </thead>
         <tbody>
           <tr>
-            <td><a href="https://github.com/satsigner/satsigner/releases/tag/v0.3.6" target="_blank" rel="noopener">v0.3.6</a></td>
-            <td><time datetime="2026-06-10">Jun 10, 2026</time></td>
-            <td>Expo SDK 56, Ark updates, and a round of refactors and fixes.</td>
+            <td><a href="https://github.com/satsigner/satsigner/releases/tag/v0.3.15" target="_blank" rel="noopener">v0.3.15</a></td>
+            <td><time datetime="2026-12-04">Dec 4, 2026</time></td>
+            <td>Dynamic dashboards, Time converter with world clock, Nostr Calendar (NIP-52), chat PSBT/signature signing, and Branta Guardrail.</td>
           </tr>
           <tr>
-            <td><a href="https://github.com/satsigner/satsigner/releases/tag/v0.3.5" target="_blank" rel="noopener">v0.3.5</a></td>
-            <td><time datetime="2026-05-15">May 15, 2026</time></td>
-            <td>Import an xpub, block duplicate account names, and miscellaneous fixes.</td>
+            <td><a href="https://github.com/satsigner/satsigner/releases/tag/v0.3.9" target="_blank" rel="noopener">v0.3.9</a></td>
+            <td><time datetime="2026-11-17">Nov 17, 2026</time></td>
+            <td>Markdown and payment request cards in Nostr DMs, invoice expiry states, and NIP-17 message reactions.</td>
           </tr>
           <tr>
-            <td><a href="https://github.com/satsigner/satsigner/releases/tag/v0.3.4" target="_blank" rel="noopener">v0.3.4</a></td>
-            <td><time datetime="2026-04-29">Apr 29, 2026</time></td>
-            <td>LNURL pay uses minSendable, export the bark database, and pay zaps with Ark.</td>
+            <td><a href="https://github.com/satsigner/satsigner/releases/tag/v0.3.8" target="_blank" rel="noopener">v0.3.8</a></td>
+            <td><time datetime="2026-11-16">Nov 16, 2026</time></td>
+            <td>Payjoin (BIP77/BIP78), RBF/CPFP fee bumping, and Bitcoin Core RPC backend support.</td>
           </tr>
         </tbody>
       </table>
@@ -444,7 +464,7 @@
   <footer class="site-footer">
     <div class="footer-links">
       <a href="#features">Features</a>
-      <a href="#studio">Studio</a>
+      <a href="/studio/">Studio</a>
       <a href="#contribute">Contribute</a>
       <a href="/stack/">Stack</a>
       <a href="https://github.com/satsigner/satsigner" target="_blank" rel="noopener">GitHub</a>

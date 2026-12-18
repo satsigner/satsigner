@@ -8,6 +8,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { SSIconBubbles, SSIconExclude, SSIconFilter } from '@/components/icons'
 import SSButton from '@/components/SSButton'
 import SSIconButton from '@/components/SSIconButton'
+import SSPartialSpendReuseBanner from '@/components/SSPartialSpendReuseBanner'
 import SSSeparator from '@/components/SSSeparator'
 import SSSortDirectionToggle from '@/components/SSSortDirectionToggle'
 import SSStyledSatText from '@/components/SSStyledSatText'
@@ -19,12 +20,18 @@ import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
+import { useSettingsStore } from '@/store/settings'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import { useUtxoListControlsStore } from '@/store/utxoListControls'
 import { Colors, Layout, Typography } from '@/styles'
 import type { Direction } from '@/types/logic/sort'
 import type { Utxo } from '@/types/models/Utxo'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
+import {
+  analyzeAccountExposure,
+  findPartialSpendReuseWarnings,
+  getSelectableReuseUtxos
+} from '@/utils/addressExposure'
 import { toggleUtxoExcluded } from '@/utils/excludeUtxo'
 import { satsToFiat } from '@/utils/fiat'
 import { formatNumber } from '@/utils/format'
@@ -60,6 +67,12 @@ export default function SelectUtxoList() {
   const account = useAccountsStore(
     (state) => state.accounts.find((entry) => entry.id === id)!
   )
+  const flagTaprootExposure = useSettingsStore(
+    (state) => state.flagTaprootExposure
+  )
+  const exposureSummary = analyzeAccountExposure(account, {
+    taprootExposed: flagTaprootExposure
+  })
   const display = useDisplayPreferences()
   const { btcPrice, currencyUnit, fiatCurrency, fiatEnabled, useZeroPadding } =
     display
@@ -88,6 +101,14 @@ export default function SelectUtxoList() {
   const utxoOutpointSet = new Set(account.utxos.map(getUtxoOutpoint))
   const orphanedInputs = [...inputs.values()].filter(
     (utxo) => !utxoOutpointSet.has(getUtxoOutpoint(utxo))
+  )
+  const partialSpendWarnings = findPartialSpendReuseWarnings(
+    account.utxos,
+    inputs.keys()
+  )
+  const selectableReuseUtxos = getSelectableReuseUtxos(
+    partialSpendWarnings,
+    excludedOutpoints ?? []
   )
 
   const [filter, setFilter] = useState<UtxoListFilter>(DEFAULT_UTXO_LIST_FILTER)
@@ -161,6 +182,12 @@ export default function SelectUtxoList() {
   function handleDeselectAllUtxos() {
     for (const utxo of selectableUtxos) {
       removeInput(utxo)
+    }
+  }
+
+  function handleSelectAllOnReusedAddresses() {
+    for (const utxo of selectableReuseUtxos) {
+      addInput(utxo)
     }
   }
 
@@ -360,6 +387,7 @@ export default function SelectUtxoList() {
               key={field}
               label={utxoSortFieldLabel(field)}
               active={sortField === field}
+              direction={sortField === field ? sortDirection : undefined}
               onDirectionChanged={(direction) =>
                 handleOnDirectionChanged(field, direction)
               }
@@ -367,6 +395,14 @@ export default function SelectUtxoList() {
           ))}
         </SSHStack>
       </SSHStack>
+      <SSPartialSpendReuseBanner
+        warnings={partialSpendWarnings}
+        onSelectAllOnAddresses={
+          selectableReuseUtxos.length > 0
+            ? handleSelectAllOnReusedAddresses
+            : undefined
+        }
+      />
       {orphanedInputs.length > 0 && (
         <View>
           <SSHStack
@@ -415,6 +451,9 @@ export default function SelectUtxoList() {
             const addressEntry = idx !== -1 ? account.addresses[idx] : null
             const addressIndex =
               addressEntry !== null ? (addressEntry.index ?? idx) : undefined
+            const exposureRisk = item.utxo.addressTo
+              ? exposureSummary.byAddress.get(item.utxo.addressTo)?.risk
+              : undefined
             return (
               <SSUtxoItem
                 {...display}
@@ -425,6 +464,7 @@ export default function SelectUtxoList() {
                 excluded={isUtxoExcluded(item.utxo, excludedOutpoints ?? [])}
                 largestValue={largestValue}
                 addressIndex={addressIndex}
+                exposureRisk={exposureRisk}
               />
             )
           }}

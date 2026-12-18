@@ -45,8 +45,14 @@ function ImportDescriptorFromAccount() {
   )
   const network = useBlockchainStore((state) => state.selectedNetwork)
 
+  // A protected account's seed stays behind its password, so it cannot be
+  // copied into another account's key.
   const singleSignatureAccounts = useMemo(
-    () => accounts.filter((account) => account.policyType === 'singlesig'),
+    () =>
+      accounts.filter(
+        (account) =>
+          account.policyType === 'singlesig' && !account.passwordProtected
+      ),
     [accounts]
   )
 

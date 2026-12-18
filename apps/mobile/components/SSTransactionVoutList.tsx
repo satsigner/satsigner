@@ -131,7 +131,6 @@ function SSTransactionVoutList({
                       address={output.address}
                       copyToClipboard={false}
                       variant="bare"
-                      color="muted"
                       size="sm"
                     />
                   </SSVStack>
@@ -144,9 +143,7 @@ function SSTransactionVoutList({
                 </SSVStack>
               ) : null}
               <SSVStack>
-                <SSText color="muted">
-                  {t('transaction.unlockingScript')}
-                </SSText>
+                <SSText color="muted">{t('transaction.lockingScript')}</SSText>
                 <SSScriptDecoded script={output.script || []} />
               </SSVStack>
             </SSVStack>

@@ -10,12 +10,14 @@ import type { BdkWallet } from 'react-native-bdk-sdk'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
-import { signTransaction } from '@/api/bdk'
 import { processManualOriginalPsbt } from '@/api/payjoin'
 import { SSIconSuccess } from '@/components/icons'
+import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
+import SSAddressDisplay from '@/components/SSAddressDisplay'
 import SSButton from '@/components/SSButton'
 import SSEllipsisAnimation from '@/components/SSEllipsisAnimation'
 import SSLoader from '@/components/SSLoader'
+import SSNFCModal from '@/components/SSNFCModal'
 import SSNumberInput from '@/components/SSNumberInput'
 import SSPriceDateSheet from '@/components/SSPriceDateSheet'
 import SSPsbtTransport from '@/components/SSPsbtTransport'
@@ -31,6 +33,7 @@ import {
   PAYJOIN_MIN_RECEIVE_SATS
 } from '@/constants/payjoin'
 import { FIAT_DATA_SETTINGS_ROUTE } from '@/constants/routes'
+import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import useGetAccountWallet from '@/hooks/useGetAccountWallet'
 import useGetFirstUnusedAddress from '@/hooks/useGetFirstUnusedAddress'
@@ -56,15 +59,17 @@ import type { Label } from '@/types/bips/329'
 import type { Account } from '@/types/models/Account'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import type { PayjoinSession } from '@/types/payjoin'
+import { signAccountPsbt } from '@/utils/accountSigning'
 import { isAddressUsed } from '@/utils/address'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
+import { SigningCancelledError } from '@/utils/errors'
 import {
   findExternalAddressIndex,
   hasSingleExternalAddress,
   receiveAddressPath,
   resolveReceiveAddressSelection
 } from '@/utils/externalAddress'
-import { fiatToSats, satsToFiat } from '@/utils/fiat'
+import { fiatToSats, resolveFiatModeSats, satsToFiat } from '@/utils/fiat'
 import { formatDate, formatNumber } from '@/utils/format'
 import { formatPayjoinExpiringLabel } from '@/utils/payjoinExpiry'
 import { isPayjoinSuccess } from '@/utils/payjoinSessionStatus'
@@ -72,6 +77,7 @@ import { preparePayjoinPsbtForWalletSign } from '@/utils/payjoinSign'
 import { parsePayjoinUri } from '@/utils/payjoinUri'
 import { buildPayjoinWalletCallbacks } from '@/utils/payjoinWallet'
 import { isSamePriceDay } from '@/utils/priceAtDate'
+import { shouldSaveReceiveLabel } from '@/utils/receiveAddressLabel'
 import { appendLabelNote, buildPriceLabelNote } from '@/utils/receivePriceLabel'
 import {
   buildReceiveQrUri,
@@ -164,8 +170,13 @@ function findAddressLabel(addresses: Account['addresses'], address: string) {
   return addresses.find((addr) => addr.address === address)?.label || ''
 }
 
-function formatAddressInGroups(address: string): string {
-  return (address.match(/(.{1,4})/g) || []).join(' ')
+// Addresses past the derived window keep their label only in account.labels.
+function findSavedLabel(account: Account, address: string) {
+  return (
+    findAddressLabel(account.addresses, address) ||
+    account.labels[address]?.label ||
+    ''
+  )
 }
 
 export default function Receive() {
@@ -179,6 +190,7 @@ export default function Receive() {
     ])
   )
   const wallet = useGetAccountWallet(id)
+  const passwordPrompt = useAccountPasswordPrompt()
   const { sendLabelsToNostr } = useNostrSync()
   const existingPayjoinSession = getActiveReceiverSession(id)
 
@@ -256,12 +268,8 @@ export default function Receive() {
   )
   const [manualBusy, setManualBusy] = useState(false)
 
-  const {
-    isHardwareSupported: nfcHardwareSupported,
-    isEmitting,
-    emitNFCTag,
-    cancelNFCScan
-  } = useNFCEmitter()
+  const { isHardwareSupported: nfcHardwareSupported } = useNFCEmitter()
+  const [nfcModalVisible, setNfcModalVisible] = useState(false)
 
   const { btcPrice, fiatCurrency, fiatEnabled } = useDisplayPreferences()
   const priceDateSheetRef = useRef<BottomSheetMethods>(null)
@@ -271,26 +279,47 @@ export default function Receive() {
   const datedPrice = usePriceAtDate(priceDate, fiatCurrency)
   const pendingPrice = usePriceAtDate(pendingPriceDate, fiatCurrency)
   const conversionPrice = priceDate ? (datedPrice.price ?? 0) : btcPrice
+  const conversionEnabled = Boolean(priceDate) || fiatEnabled
 
   const saveLabelTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined
   )
 
+  const effectiveCustomAmount =
+    amountMode === 'fiat'
+      ? resolveFiatModeSats(
+          localCustomAmount,
+          localFiatAmount ?? '',
+          conversionPrice
+        )
+      : localCustomAmount
+
   const amountSatsForPayjoin = includeAmount
-    ? parseReceiveAmountSats(localCustomAmount)
+    ? parseReceiveAmountSats(effectiveCustomAmount)
     : undefined
 
-  function signPayjoinPsbt(psbtBase64: string) {
-    if (!wallet) {
+  // A protected account asks for its password when the sender's proposal
+  // arrives; the screen is open and in the foreground while it polls.
+  async function signPayjoinPsbt(psbtBase64: string) {
+    if (!wallet || !account) {
       return psbtBase64
     }
     const prepared = preparePayjoinPsbtForWalletSign({
       getPrevTxHex: (txid) => wallet.getTx(txid),
       psbtBase64,
-      utxos: account?.utxos ?? []
+      utxos: account.utxos ?? []
     })
     const proposal = new Psbt(prepared)
-    signTransaction(proposal, wallet)
+    const signed = await signAccountPsbt({
+      account,
+      psbt: proposal,
+      reason: t('accountPassword.reason.payjoinReceive'),
+      requestSecrets: passwordPrompt.requestAccountSecrets,
+      wallet
+    })
+    if (!signed) {
+      throw new SigningCancelledError('payjoin receive signing cancelled')
+    }
     return proposal.toBase64()
   }
 
@@ -535,34 +564,32 @@ export default function Receive() {
       clearTimeout(saveLabelTimeoutRef.current)
     }
 
+    const label = text.trim()
+    const savedLabel =
+      account && localAddress ? findSavedLabel(account, localAddress) : ''
+
     saveLabelTimeoutRef.current = setTimeout(() => {
-      if (localAddress && text.trim()) {
-        const updatedAccount = setAddrLabel(id, localAddress, text.trim())
-        if (updatedAccount?.nostr?.autoSync) {
-          const singleLabelData: Label = {
-            label: text.trim(),
-            ref: localAddress,
-            spendable: true,
-            type: 'addr'
-          }
-          sendLabelsToNostr(updatedAccount, singleLabelData)
+      if (!localAddress || !shouldSaveReceiveLabel(label, savedLabel)) {
+        return
+      }
+      const updatedAccount = setAddrLabel(id, localAddress, label)
+      if (updatedAccount?.nostr?.autoSync) {
+        const singleLabelData: Label = {
+          label,
+          ref: localAddress,
+          spendable: true,
+          type: 'addr'
         }
+        sendLabelsToNostr(updatedAccount, singleLabelData)
       }
     }, 1000)
   }
 
-  async function handleNFCExport() {
+  function handleNFCExport() {
     if (!localFinalAddressQR) {
       return
     }
-
-    try {
-      await emitNFCTag(localFinalAddressQR)
-      toast.success(t('receive.success.exportNFC'))
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : 'unknown'
-      toast.error(`${t('receive.error.exportNFC')}: ${reason}`)
-    }
+    setNfcModalVisible(true)
   }
 
   async function copyToClipboard(text: string) {
@@ -574,7 +601,11 @@ export default function Receive() {
     if (!sats || Number.isNaN(Number(sats)) || Number(sats) <= 0) {
       return ''
     }
-    const fiatAmount = satsToFiat(Number(sats), conversionPrice, fiatEnabled)
+    const fiatAmount = satsToFiat(
+      Number(sats),
+      conversionPrice,
+      conversionEnabled
+    )
     return fiatAmount > 0 ? `≈ ${fiatAmount.toFixed(2)} ${fiatCurrency}` : ''
   }
 
@@ -604,7 +635,11 @@ export default function Receive() {
     const fiatAmount =
       amountMode === 'fiat'
         ? Number(localFiatAmount)
-        : satsToFiat(Number(localCustomAmount), conversionPrice, fiatEnabled)
+        : satsToFiat(
+            Number(localCustomAmount),
+            conversionPrice,
+            conversionEnabled
+          )
     const note = buildPriceLabelNote({
       currency: fiatCurrency,
       date: priceDate ?? new Date(),
@@ -652,14 +687,14 @@ export default function Receive() {
   }
 
   function handleSwitchToFiat() {
-    if (!conversionPrice || conversionPrice <= 0) {
+    if (!conversionEnabled || !conversionPrice || conversionPrice <= 0) {
       return
     }
     if (localCustomAmount && Number(localCustomAmount) > 0) {
       const fiat = satsToFiat(
         Number(localCustomAmount),
         conversionPrice,
-        fiatEnabled
+        conversionEnabled
       )
       setLocalFiatAmount(fiat > 0 ? fiat.toFixed(2) : '')
     }
@@ -667,12 +702,13 @@ export default function Receive() {
   }
 
   function handleSwitchToSats() {
-    if (localFiatAmount) {
-      const sats = getSatsFromFiat(localFiatAmount)
-      if (sats !== null) {
-        setLocalCustomAmount(sats.toString())
-      }
-    }
+    setLocalCustomAmount(
+      resolveFiatModeSats(
+        localCustomAmount,
+        localFiatAmount ?? '',
+        conversionPrice
+      )
+    )
     setAmountMode('sats')
   }
 
@@ -799,14 +835,10 @@ export default function Receive() {
                   <SSHStack>
                     {nfcHardwareSupported && (
                       <SSButton
-                        label={
-                          isEmitting
-                            ? t('receive.stopNFC')
-                            : t('receive.exportViaNFC')
-                        }
+                        label={t('receive.exportViaNFC')}
                         variant="outline"
                         disabled={!localFinalAddressQR}
-                        onPress={isEmitting ? cancelNFCScan : handleNFCExport}
+                        onPress={handleNFCExport}
                       />
                     )}
                   </SSHStack>
@@ -970,6 +1002,11 @@ export default function Receive() {
                               {t(statusLabelKey)}
                             </SSText>
                           </SSHStack>
+                          {account?.passwordProtected ? (
+                            <SSText color="muted" size="xs" center>
+                              {t('accountPassword.receive.payjoinNote')}
+                            </SSText>
+                          ) : null}
                           {payjoinHintKey ? (
                             <SSText
                               testID="receive-payjoin-status-hint"
@@ -1032,7 +1069,7 @@ export default function Receive() {
                         alwaysTriggerOnChange
                         style={styles.amountTextInput}
                       />
-                      {conversionPrice > 0 && (
+                      {conversionEnabled && conversionPrice > 0 && (
                         <SSText
                           color="muted"
                           size="sm"
@@ -1133,15 +1170,7 @@ export default function Receive() {
                   ) : (
                     localAddress && (
                       <SSVStack itemsCenter gap="sm" widthFull>
-                        <TextInput
-                          value={formatAddressInGroups(localAddress)}
-                          editable={false}
-                          selectTextOnFocus
-                          showSoftInputOnFocus={false}
-                          multiline
-                          scrollEnabled={false}
-                          style={styles.addressTextInput}
-                        />
+                        <SSAddressDisplay address={localAddress} />
                         <SSButton
                           label={t('common.copy')}
                           variant="subtle"
@@ -1194,6 +1223,14 @@ export default function Receive() {
           </SSVStack>
         </SSVStack>
       </SSScrollView>
+      <SSNFCModal
+        visible={nfcModalVisible}
+        mode="write"
+        dataToWrite={localFinalAddressQR}
+        payloadKind="address"
+        onClose={() => setNfcModalVisible(false)}
+        onContentRead={() => undefined}
+      />
       <SSPriceDateSheet
         ref={priceDateSheetRef}
         date={pendingPriceDate}
@@ -1207,24 +1244,19 @@ export default function Receive() {
         onUseCurrentPrice={handleUseCurrentPrice}
         onOpenPriceSettings={handleOpenPriceSettings}
       />
+      <SSAccountPasswordPrompt
+        error={passwordPrompt.prompt.error}
+        onCancel={passwordPrompt.cancel}
+        onSubmit={passwordPrompt.submit}
+        reason={passwordPrompt.prompt.reason}
+        submitting={passwordPrompt.prompt.submitting}
+        visible={passwordPrompt.prompt.visible}
+      />
     </SSMainLayout>
   )
 }
 
 const styles = StyleSheet.create({
-  addressTextInput: {
-    backgroundColor: Colors.gray[800],
-    borderRadius: 4,
-    color: Colors.white,
-    fontFamily: Typography.geistMonoRegular,
-    fontSize: 16,
-    letterSpacing: 1.5,
-    lineHeight: 30,
-    padding: 16,
-    paddingBottom: 22,
-    textAlign: 'left',
-    width: '100%'
-  },
   amountActionButton: { flex: 1 },
   amountTextInput: {
     fontSize: 21
@@ -1233,6 +1265,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.gray[850],
     borderRadius: 3,
     color: Colors.white,
+    fontFamily: Typography.geistRegular,
     height: 58,
     paddingHorizontal: 12,
     textAlign: 'center',

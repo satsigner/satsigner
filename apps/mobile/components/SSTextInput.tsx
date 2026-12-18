@@ -2,7 +2,7 @@ import { StyleSheet, TextInput, View } from 'react-native'
 import type { TextInputInstance } from 'react-native'
 
 import SSVStack from '@/layouts/SSVStack'
-import { Colors, Sizes } from '@/styles'
+import { Colors, Sizes, Typography } from '@/styles'
 import { isAutoDimension } from '@/utils/buttonLayout'
 
 import SSText from './SSText'
@@ -129,6 +129,7 @@ const styles = StyleSheet.create({
   textInputBase: {
     borderRadius: Sizes.textInput.borderRadius,
     color: Colors.white,
+    fontFamily: Typography.geistRegular,
     textAlign: 'center',
     width: '100%'
   },

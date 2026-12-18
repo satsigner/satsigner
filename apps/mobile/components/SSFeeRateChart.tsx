@@ -3,8 +3,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { CartesianChart, StackedArea } from 'victory-native'
 
+import SSText from '@/components/SSText'
 import { MS_PER_SECOND } from '@/constants/time'
-import { Colors } from '@/styles'
+import { t } from '@/locales'
+import { Colors, Typography } from '@/styles'
 import type { MempoolStatistics } from '@/types/models/Blockchain'
 import { bytes } from '@/utils/bytes'
 
@@ -56,6 +58,7 @@ type YKey = (typeof Y_KEYS)[number]
 
 export type SSFeeRateChartProps = {
   mempoolStatistics: MempoolStatistics[] | undefined
+  loadFailed?: boolean
   timeRange: 'week' | 'day' | '2hours'
 }
 
@@ -64,7 +67,11 @@ const LABEL_LINE_HEIGHT = LABEL_FONT_SIZE + 4
 const CHART_HEIGHT = 300
 const MIN_KEY_SHARE = 0.02 // Only show key if its band is at least 2% of total at latest point
 
-function SSFeeRateChart({ mempoolStatistics, timeRange }: SSFeeRateChartProps) {
+function SSFeeRateChart({
+  mempoolStatistics,
+  loadFailed = false,
+  timeRange
+}: SSFeeRateChartProps) {
   const font = useFont(sansSerif, 12)
   const labelFont = useFont(sansSerif, LABEL_FONT_SIZE)
   const [chartBounds, setChartBounds] = useState<{
@@ -194,7 +201,11 @@ function SSFeeRateChart({ mempoolStatistics, timeRange }: SSFeeRateChartProps) {
   if (!mempoolStatistics) {
     return (
       <View style={{ flex: 1 }}>
-        <Text style={{ color: '#fff', padding: 16 }}>Loading chart...</Text>
+        <SSText style={{ padding: 16 }}>
+          {loadFailed
+            ? t('common.feeChartFailed')
+            : t('common.feeChartLoading')}
+        </SSText>
       </View>
     )
   }
@@ -304,6 +315,11 @@ function SSFeeRateChart({ mempoolStatistics, timeRange }: SSFeeRateChartProps) {
                 )
               }}
             </CartesianChart>
+            {loadFailed && (
+              <SSText style={styles.staleText}>
+                {t('common.feeChartStale')}
+              </SSText>
+            )}
           </View>
           {labelTopsFromChart.length > 0 && (
             <View style={styles.keyLabels}>
@@ -359,6 +375,7 @@ const styles = StyleSheet.create({
   },
   keyLabelText: {
     color: '#B0B0B0',
+    fontFamily: Typography.geistRegular,
     fontSize: LABEL_FONT_SIZE
   },
   keyLabels: {
@@ -368,6 +385,13 @@ const styles = StyleSheet.create({
     paddingLeft: 8,
     paddingVertical: 2,
     position: 'relative'
+  },
+  staleText: {
+    color: Colors.mainRed,
+    fontSize: LABEL_FONT_SIZE,
+    left: 8,
+    position: 'absolute',
+    top: 4
   }
 })
 

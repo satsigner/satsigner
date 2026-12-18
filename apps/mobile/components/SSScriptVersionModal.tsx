@@ -58,6 +58,12 @@ function SSScriptVersionModal({
     onSelect(localScriptVersion)
   }
 
+  // The modal stays mounted, so a cancelled pick must not survive to the next open.
+  function handleOnCancel() {
+    setLocalScriptVersion(scriptVersion)
+    onCancel()
+  }
+
   return (
     <SSSelectModal
       visible={visible}
@@ -76,7 +82,7 @@ function SSScriptVersionModal({
         </SSCollapsible>
       }
       onSelect={() => handleOnSelectScriptVersion()}
-      onCancel={onCancel}
+      onCancel={handleOnCancel}
     >
       {scriptVersions.map((script) => {
         const disabled = disabledScripts.find((item) => item.script === script)

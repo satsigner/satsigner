@@ -2,6 +2,7 @@ import { BdkWallet, KeychainKind, Network } from 'react-native-bdk-sdk'
 
 import { syncWallet } from '@/api/bdk'
 import { BDK_PROGRESS_THROTTLE_MS } from '@/constants/bdk'
+import type { PartialSyncTarget } from '@/utils/quickCheck'
 
 type SyncInspector = { inspect: (consumed: bigint, total: bigint) => void }
 type FullScanInspector = {
@@ -210,5 +211,70 @@ describe('syncWallet progress throttle', () => {
       [1, 3],
       [3, 3]
     ])
+  })
+})
+
+describe('syncWallet partial script sync (BDK SDK PR #24)', () => {
+  const partialTarget: PartialSyncTarget = {
+    outpoints: [{ txid: 'utxo-tx', vout: 1 }],
+    scripts: [
+      { index: 10, keychain: 'external' },
+      { index: 2, keychain: 'internal' }
+    ],
+    txids: ['unconfirmed-tx']
+  }
+
+  it.each([
+    ['electrum', ELECTRUM_URL, 'syncScriptsWithElectrum', 'syncWithElectrum'],
+    ['esplora', ESPLORA_URL, 'syncScriptsWithEsplora', 'syncWithEsplora']
+  ] as const)(
+    'uses %s partial script sync when available on wallet.raw',
+    async (backend, url, partialMethod, fullMethod) => {
+      const { raw, wallet } = makeWallet()
+      const partialFn = jest.fn(() => Promise.resolve())
+      Object.assign(raw, { [partialMethod]: partialFn })
+      const { signal } = new AbortController()
+
+      await runSync(wallet, backend, url, false, {
+        onProgress: jest.fn(),
+        partialTarget,
+        signal
+      })
+
+      expect(partialFn).toHaveBeenCalledWith(
+        expect.anything(),
+        {
+          outpoints: [{ txid: 'utxo-tx', vout: 1 }],
+          scripts: [
+            { index: 10, keychain: KeychainKind.External },
+            { index: 2, keychain: KeychainKind.Internal }
+          ],
+          txids: ['unconfirmed-tx']
+        },
+        { inspect: expect.any(Function) },
+        { signal }
+      )
+      expect(raw[fullMethod]).not.toHaveBeenCalled()
+      expect(wallet.persist).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  it('falls back to full syncWithElectrum when SDK does not expose syncScriptsWithElectrum yet', async () => {
+    const { raw, wallet } = makeWallet()
+
+    await runSync(wallet, 'electrum', ELECTRUM_URL, false, { partialTarget })
+
+    expect(raw.syncWithElectrum).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores partialTarget when isFullScan is true', async () => {
+    const { raw, wallet } = makeWallet()
+    const syncScriptsWithElectrum = jest.fn(() => Promise.resolve())
+    Object.assign(raw, { syncScriptsWithElectrum })
+
+    await runSync(wallet, 'electrum', ELECTRUM_URL, true, { partialTarget })
+
+    expect(syncScriptsWithElectrum).not.toHaveBeenCalled()
+    expect(raw.fullScanWithElectrum).toHaveBeenCalledTimes(1)
   })
 })

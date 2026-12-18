@@ -18,6 +18,7 @@ const SAMPLE_PRICES: Prices = {
 describe('price store fetchPrices', () => {
   beforeEach(() => {
     useSettingsStore.setState({ fetchCurrentPrices: true })
+    usePriceStore.setState({ fiatCurrency: 'USD' })
     usePriceStore.getState().resetCurrentPrices()
   })
 
@@ -64,5 +65,65 @@ describe('price store fetchPrices', () => {
     await usePriceStore.getState().fetchPrices(MEMPOOL_URL)
 
     expect(usePriceStore.getState().btcPrice).toBeGreaterThan(0)
+    expect(usePriceStore.getState().priceSource).toBe('local')
+  })
+
+  it('preserves map source across currency switches including missing currency', async () => {
+    jest.spyOn(MempoolOracle.prototype, 'getPrices').mockResolvedValue({
+      ...SAMPLE_PRICES,
+      CHF: 0
+    })
+
+    await usePriceStore.getState().fetchPrices(MEMPOOL_URL)
+    expect(usePriceStore.getState().priceSource).toBe('remote')
+    expect(usePriceStore.getState().priceProviderUrl).toBe(MEMPOOL_URL)
+
+    usePriceStore.getState().setFiatCurrency('CHF')
+    expect(usePriceStore.getState().btcPrice).toBe(0)
+    expect(usePriceStore.getState().priceSource).toBe('none')
+
+    usePriceStore.getState().setFiatCurrency('EUR')
+    expect(usePriceStore.getState().btcPrice).toBe(95_000)
+    expect(usePriceStore.getState().priceSource).toBe('remote')
+    expect(usePriceStore.getState().priceProviderUrl).toBe(MEMPOOL_URL)
+  })
+
+  it('keeps the original provider url when a subsequent fetch fails', async () => {
+    const getPrices = jest
+      .spyOn(MempoolOracle.prototype, 'getPrices')
+      .mockResolvedValue({ ...SAMPLE_PRICES })
+
+    await usePriceStore.getState().fetchPrices(MEMPOOL_URL)
+    expect(usePriceStore.getState().priceProviderUrl).toBe(MEMPOOL_URL)
+
+    getPrices.mockRejectedValue(new Error('timeout'))
+    await usePriceStore.getState().fetchPrices('https://custom.example.com/api')
+
+    expect(usePriceStore.getState().btcPrice).toBe(100_000)
+    expect(usePriceStore.getState().priceProviderUrl).toBe(MEMPOOL_URL)
+  })
+
+  it('keeps the fetch time with the price table a late fetch stored after prices were turned off', async () => {
+    const getPrices = jest
+      .spyOn(MempoolOracle.prototype, 'getPrices')
+      .mockResolvedValue({ ...SAMPLE_PRICES })
+    getPrices.mockImplementationOnce(() => {
+      useSettingsStore.setState({ fetchCurrentPrices: false })
+      return Promise.resolve({ ...SAMPLE_PRICES })
+    })
+
+    await usePriceStore.getState().fetchPrices(MEMPOOL_URL)
+    const { priceFetchedAtSec } = usePriceStore.getState()
+    expect(priceFetchedAtSec).not.toBeNull()
+
+    usePriceStore.getState().setFiatCurrency('EUR')
+
+    expect(usePriceStore.getState().btcPrice).toBe(0)
+    expect(usePriceStore.getState().priceSource).toBe('none')
+    expect(usePriceStore.getState().prices.EUR).toBe(95_000)
+    expect(usePriceStore.getState().priceFetchedAtSec).toBe(priceFetchedAtSec)
+
+    useSettingsStore.setState({ fetchCurrentPrices: true })
+    await Promise.resolve()
   })
 })

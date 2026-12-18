@@ -39,7 +39,7 @@ import type {
   ZapSortField
 } from '@/types/models/Nostr'
 import { formatNpub } from '@/utils/format'
-import { fetchLNURLPayDetails } from '@/utils/lnurl'
+import { assertHttpsUrl, fetchLNURLPayDetails } from '@/utils/lnurl'
 import { getSecretFromNsec } from '@/utils/nostr'
 import { getNostrErrorCode } from '@/utils/nostrErrorMessage'
 import { getNostrTagValue } from '@/utils/nostrEvent'
@@ -335,6 +335,7 @@ export async function requestZapInvoice(
   comment?: string,
   lnurlDetails?: LNURLPayResponse
 ): Promise<string> {
+  assertHttpsUrl(callback)
   const amountMsats = amountSats * MILLISATS_PER_SAT
 
   const url = new URL(callback)
