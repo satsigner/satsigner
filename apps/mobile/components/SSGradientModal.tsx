@@ -22,7 +22,12 @@ function SSGradientModal({
   children
 }: SSGradientModalProps) {
   return (
-    <Modal visible={visible} transparent animationType="fade">
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
       <SSMainLayout style={styles.containerBase}>
         <Toaster />
         <LinearGradient
