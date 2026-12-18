@@ -257,18 +257,18 @@ function SeedWordsContent({
 
               <SSVStack gap="sm" style={{ paddingTop: 32 }}>
                 <SSHStack gap="sm">
-                  <SSButton
-                    label={t('account.seed.seedqr.title')}
-                    variant="outline"
-                    style={{ flex: 0.5 }}
-                    onPress={() => setSeedQRModalVisible(true)}
-                  />
                   <SSClipboardCopy
                     text={normalizedMnemonic}
                     style={{ flex: 0.5 }}
                   >
                     <SSButton label={t('common.copy')} variant="outline" />
                   </SSClipboardCopy>
+                  <SSButton
+                    label={t('account.seed.seedqr.title')}
+                    variant="outline"
+                    style={{ flex: 0.5 }}
+                    onPress={() => setSeedQRModalVisible(true)}
+                  />
                 </SSHStack>
                 <SSButton
                   label={t('common.back')}

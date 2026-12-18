@@ -724,11 +724,12 @@ function NostrKeys() {
               </SSVStack>
             </SSVStack>
             <SSButton
-              variant="secondary"
+              variant="outline"
               label={t('account.nostrSync.newNsec')}
               onPress={generateNewNsec}
             />
             <SSButton
+              variant="secondary"
               label={t('account.nostrSync.save')}
               onPress={saveChanges}
               disabled={!derivedNpub}

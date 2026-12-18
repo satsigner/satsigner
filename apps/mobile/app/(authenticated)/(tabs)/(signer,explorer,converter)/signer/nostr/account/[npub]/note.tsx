@@ -1135,11 +1135,11 @@ export default function NostrNotePage() {
                 ) : (
                   <>
                     {isRequestComplete && (
-                      <SSButton
-                        label={t('nostrIdentity.note.requestComplete')}
-                        variant="default"
-                        style={{ opacity: 0.6 }}
-                      />
+                      <View style={styles.completeBadge}>
+                        <SSText center color="muted" size="sm" uppercase>
+                          {t('nostrIdentity.note.requestComplete')}
+                        </SSText>
+                      </View>
                     )}
 
                     {enhancedZap.zapGoal !== undefined && (

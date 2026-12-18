@@ -143,7 +143,7 @@ export default function PublicKeyPage() {
                   label={t(
                     `account.seed.formatButtons.${getNetworkKeyFormatName(format, network)}`
                   )}
-                  variant={selectedFormat === format ? 'gradient' : 'secondary'}
+                  variant={selectedFormat === format ? 'secondary' : 'default'}
                   onPress={() => setSelectedFormat(format)}
                   style={{ flex: 1 }}
                 />

@@ -122,7 +122,7 @@ function SSNostrRelaysSelection() {
               </SSHStack>
               <SSButton
                 label={tl('addCustomRelay')}
-                variant="secondary"
+                variant="outline"
                 onPress={handleAddCustomRelay}
                 disabled={!/^[a-z0-9-]+\.[a-z0-9.-]+$/i.test(customRelayUrl)}
               />

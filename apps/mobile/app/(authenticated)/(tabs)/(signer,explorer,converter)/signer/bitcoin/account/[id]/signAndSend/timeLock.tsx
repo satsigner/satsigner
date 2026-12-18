@@ -54,16 +54,12 @@ function TimeLock() {
         <SSButton
           key={type}
           label={tabLabels[type]}
-          variant="outline"
+          variant={type === timeLockType ? 'secondary' : 'outline'}
           onPress={() => {
             setTimeLockType(type)
             setTabIndex(index)
           }}
-          style={{
-            borderColor: type === timeLockType ? 'white' : 'gray',
-            flexGrow: 1,
-            width: '45%'
-          }}
+          style={{ flex: 1 }}
         />
       ))}
     </SSHStack>
@@ -181,11 +177,6 @@ function TimeLock() {
         </SSVStack>
         <SSVStack>
           <SSButton
-            uppercase
-            label={t('common.remove')}
-            onPress={removeTimeLock}
-          />
-          <SSButton
             variant="secondary"
             label={t('common.save')}
             onPress={saveChanges}
@@ -198,6 +189,12 @@ function TimeLock() {
                   !validHour ||
                   !validMinute))
             }
+          />
+          <SSButton
+            variant="outline"
+            uppercase
+            label={t('common.remove')}
+            onPress={removeTimeLock}
           />
           <SSButton
             variant="ghost"

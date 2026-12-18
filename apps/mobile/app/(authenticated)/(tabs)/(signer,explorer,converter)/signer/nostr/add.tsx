@@ -32,13 +32,12 @@ export default function NostrAddIdentity() {
           <SSButton
             label={t('nostrIdentity.createNew')}
             onPress={() => router.navigate('/signer/nostr/create')}
-            variant="gradient"
-            gradientType="special"
+            variant="secondary"
           />
           <SSButton
             label={t('nostrIdentity.importExisting')}
             onPress={() => router.navigate('/signer/nostr/import')}
-            variant="secondary"
+            variant="outline"
           />
         </SSVStack>
       </SSVStack>

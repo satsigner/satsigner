@@ -132,7 +132,7 @@ export default function NostrRelays() {
               </SSHStack>
               <SSButton
                 label={t('nostrIdentity.relays.addCustom')}
-                variant="secondary"
+                variant="outline"
                 onPress={handleAddCustomRelay}
                 disabled={!/^[a-z0-9-]+\.[a-z0-9.-]+/i.test(customRelayUrl)}
               />

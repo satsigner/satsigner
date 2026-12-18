@@ -210,18 +210,18 @@ export default function CoinEntropy() {
               <SSText size="xs" color="muted">
                 {t('account.entropy.mixWithDeviceDescription')}
               </SSText>
-              {flips.length > 0 ? (
-                <SSButton
-                  variant="ghost"
-                  label={t('common.undo')}
-                  onPress={handleUndo}
-                />
-              ) : null}
               {complete ? (
                 <SSButton
                   variant="secondary"
                   label={t('common.continue')}
                   onPress={handleContinue}
+                />
+              ) : null}
+              {flips.length > 0 ? (
+                <SSButton
+                  variant="ghost"
+                  label={t('common.undo')}
+                  onPress={handleUndo}
                 />
               ) : null}
             </SSVStack>

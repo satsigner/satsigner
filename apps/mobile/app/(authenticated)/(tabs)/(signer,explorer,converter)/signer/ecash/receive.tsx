@@ -307,7 +307,7 @@ export default function EcashReceivePage() {
                   showTokenAlreadyClaimedWarning ||
                   showTokenStatusCheckingNote
                 }
-                variant="secondary"
+                variant="gradient"
                 gradientType="special"
               />
             </SSVStack>

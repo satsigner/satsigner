@@ -479,7 +479,7 @@ export default function SelectUtxoList() {
           variant="secondary"
           disabled={!hasSelectedUtxos}
           style={[
-            { opacity: 100, width: '92%' },
+            { opacity: 1, width: '92%' },
             !hasSelectedUtxos && {
               backgroundColor: Colors.gray[700]
             }
