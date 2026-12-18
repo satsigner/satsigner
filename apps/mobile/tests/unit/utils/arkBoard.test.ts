@@ -1,5 +1,8 @@
 import {
+  formatArkBoardConfirmationsTime,
+  formatArkBoardEta,
   getArkAutoBoardStatus,
+  getArkBoardEta,
   getArkMinBoardAmount,
   validateBoardAmount
 } from '@/utils/arkBoard'
@@ -172,5 +175,55 @@ describe('getArkAutoBoardStatus', () => {
   it('reports waitingForFunds when there is no balance', () => {
     const status = getArkAutoBoardStatus(baseState)
     expect(status).toBe('waitingForFunds')
+  })
+})
+
+describe('getArkBoardEta', () => {
+  it('returns undefined for zero, negative, or non-finite confirmations', () => {
+    expect(getArkBoardEta(0)).toBeUndefined()
+    expect(getArkBoardEta(-2)).toBeUndefined()
+    expect(getArkBoardEta(Number.NaN)).toBeUndefined()
+  })
+
+  it('returns minutes below one hour', () => {
+    expect(getArkBoardEta(1)).toStrictEqual({ count: 10, unit: 'minutes' })
+    expect(getArkBoardEta(2)).toStrictEqual({ count: 20, unit: 'minutes' })
+    expect(getArkBoardEta(5)).toStrictEqual({ count: 50, unit: 'minutes' })
+  })
+
+  it('returns whole hours when confirmations align on the hour', () => {
+    expect(getArkBoardEta(6)).toStrictEqual({ count: 1, unit: 'hours' })
+    expect(getArkBoardEta(12)).toStrictEqual({ count: 2, unit: 'hours' })
+  })
+
+  it('returns hours and minutes for mixed durations under a day', () => {
+    expect(getArkBoardEta(9)).toStrictEqual({
+      hours: 1,
+      minutes: 30,
+      unit: 'hoursMinutes'
+    })
+  })
+
+  it('returns days at or above 144 blocks', () => {
+    expect(getArkBoardEta(144)).toStrictEqual({ count: 1, unit: 'days' })
+    expect(getArkBoardEta(288)).toStrictEqual({ count: 2, unit: 'days' })
+  })
+})
+
+describe('formatArkBoardEta and formatArkBoardConfirmationsTime', () => {
+  it('formats minutes, hours, mixed hours+minutes, and days', () => {
+    expect(formatArkBoardEta(2)).toBe('~20 min')
+    expect(formatArkBoardEta(6)).toBe('~1h')
+    expect(formatArkBoardEta(9)).toBe('~1h 30m')
+    expect(formatArkBoardEta(144)).toBe('~1d')
+    expect(formatArkBoardEta(0)).toBeUndefined()
+  })
+
+  it('formats singular and plural confirmation labels with ETA', () => {
+    expect(formatArkBoardConfirmationsTime(1)).toBe('1 confirmation (~10 min)')
+    expect(formatArkBoardConfirmationsTime(6)).toBe('6 confirmations (~1h)')
+    expect(formatArkBoardConfirmationsTime(12)).toBe('12 confirmations (~2h)')
+    expect(formatArkBoardConfirmationsTime(undefined)).toBeUndefined()
+    expect(formatArkBoardConfirmationsTime(0)).toBeUndefined()
   })
 })

@@ -119,7 +119,11 @@ import type { Address } from '@/types/models/Address'
 import type { Utxo } from '@/types/models/Utxo'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import type { PayjoinSession } from '@/types/payjoin'
-import { getAccountTotalBalance, isAutoSyncDue } from '@/utils/account'
+import {
+  getAccountBalance,
+  getAccountSpendableUtxoCount,
+  isAutoSyncDue
+} from '@/utils/account'
 import { lockAccountVaultFlow } from '@/utils/accountPasswordFlow'
 import { isTransactionHistoryLoading } from '@/utils/accountSync'
 import {
@@ -166,8 +170,9 @@ import {
   lastSyncedLabel,
   syncTickerLabels
 } from '@/utils/syncLabels'
-import { getUtxoOutpoint } from '@/utils/utxo'
+import { getUtxoOutpoint, sumUtxoValues } from '@/utils/utxo'
 import {
+  applyUtxoDenylist,
   DEFAULT_UTXO_LIST_FILTER,
   isUtxoExcluded,
   prepareUtxoList
@@ -1708,9 +1713,12 @@ function SpendableOutputs({
   const GRAPH_HEIGHT = halfHeight
   const GRAPH_WIDTH = width
 
-  const totalBalance = account.utxos.reduce((sum, u) => sum + u.value, 0)
   const excludedOutpoints = account.excludedUtxoOutpoints ?? []
+  const excludedOutpointSet = new Set(excludedOutpoints)
   const excludedCount = excludedOutpoints.length
+  const totalBalance = sumUtxoValues(
+    applyUtxoDenylist(account.utxos, excludedOutpointSet)
+  )
   const isSyncing = syncStatus === 'syncing'
   const activityLabels = activityToolbarLabels({
     lastSyncedAt: account.lastSyncedAt,
@@ -1917,7 +1925,7 @@ function SpendableOutputs({
                     utxo={item.utxo}
                     totalBalance={totalBalance}
                     addressIndex={addressIndex}
-                    excluded={isUtxoExcluded(item.utxo, excludedOutpoints)}
+                    excluded={isUtxoExcluded(item.utxo, excludedOutpointSet)}
                     onPress={() =>
                       router.navigate(
                         `/signer/bitcoin/account/${account.id}/transaction/${item.utxo.txid}/utxo/${item.utxo.vout}`
@@ -2416,7 +2424,7 @@ function UnlockedAccountView() {
     return <Redirect href="/" />
   }
 
-  const accountTotalBalance = getAccountTotalBalance(account.summary)
+  const accountTotalBalance = getAccountBalance(account)
   const balanceTextSize =
     accountTotalBalance > 1_000_000_000 ? ('4xl' as const) : ('6xl' as const)
 
@@ -2565,7 +2573,7 @@ function UnlockedAccountView() {
         >
           <SSVStack gap="none">
             <SSText center size="lg">
-              {account.summary.numberOfUtxos}
+              {getAccountSpendableUtxoCount(account)}
             </SSText>
             <SSText center color="muted" style={{ lineHeight: 12 }}>
               {t('accounts.spendableOutputs')}
@@ -2757,7 +2765,6 @@ function UnlockedAccountView() {
                       </SSText>
                       <SSAddressDisplay
                         variant="outline"
-                        type="sans-serif"
                         style={{ lineHeight: 14 }}
                         address={watchOnlyWalletAddress || ''}
                       />

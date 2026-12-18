@@ -67,7 +67,7 @@ import { useNostrIdentityStore } from '@/store/nostrIdentity'
 import { useNostrProfilesStore } from '@/store/nostrProfiles'
 import { usePriceStore } from '@/store/price'
 import { useSettingsStore } from '@/store/settings'
-import { Colors } from '@/styles'
+import { Colors, Typography } from '@/styles'
 import type {
   NostrDecodedContent,
   NostrFetchedNoteData,
@@ -1879,6 +1879,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#242424',
     borderRadius: 3,
     color: Colors.white,
+    fontFamily: Typography.geistRegular,
     fontSize: 16,
     padding: 12
   },

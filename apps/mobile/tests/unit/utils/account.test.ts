@@ -4,9 +4,12 @@ import type { Account, Key, Secret } from '@/types/models/Account'
 import {
   createResetKey,
   dropSeedFromKeyInMemory,
+  getAccountBalance,
   getAccountFingerprint,
   getAccountLabelCounts,
+  getAccountSpendableUtxoCount,
   getAccountTotalBalance,
+  getExcludedUtxosValue,
   getNextDisplayIndex,
   hasStoredMnemonic,
   isAutoSyncDue,
@@ -85,6 +88,78 @@ describe('getAccountTotalBalance', () => {
         satsInMempool: 10_000
       })
     ).toBe(60_000)
+  })
+})
+
+describe('excluded UTXO accounting', () => {
+  const utxos = [
+    {
+      keychain: 'external' as const,
+      label: '',
+      txid: 'tx-1',
+      value: 50_000,
+      vout: 0
+    },
+    {
+      keychain: 'external' as const,
+      label: '',
+      txid: 'tx-2',
+      value: 10_000,
+      vout: 1
+    }
+  ]
+
+  it('subtracts excluded UTXOs from balance and spendable UTXO count', () => {
+    const account = makeAccount({
+      excludedUtxoOutpoints: ['tx-1:0'],
+      summary: {
+        balance: 50_000,
+        numberOfAddresses: 2,
+        numberOfTransactions: 2,
+        numberOfUtxos: 2,
+        satsInMempool: 10_000
+      },
+      utxos
+    })
+
+    expect(getExcludedUtxosValue(account)).toBe(50_000)
+    expect(getAccountBalance(account)).toBe(10_000)
+    expect(getAccountSpendableUtxoCount(account)).toBe(1)
+  })
+
+  it('ignores stale excluded outpoints that are no longer in utxos', () => {
+    const account = makeAccount({
+      excludedUtxoOutpoints: ['tx-spent:0'],
+      summary: {
+        balance: 60_000,
+        numberOfAddresses: 2,
+        numberOfTransactions: 2,
+        numberOfUtxos: 2,
+        satsInMempool: 0
+      },
+      utxos
+    })
+
+    expect(getExcludedUtxosValue(account)).toBe(0)
+    expect(getAccountBalance(account)).toBe(60_000)
+    expect(getAccountSpendableUtxoCount(account)).toBe(2)
+  })
+
+  it('clamps balance and UTXO count at zero', () => {
+    const account = makeAccount({
+      excludedUtxoOutpoints: ['tx-1:0', 'tx-2:1'],
+      summary: {
+        balance: 40_000,
+        numberOfAddresses: 2,
+        numberOfTransactions: 2,
+        numberOfUtxos: 1,
+        satsInMempool: 0
+      },
+      utxos
+    })
+
+    expect(getAccountBalance(account)).toBe(0)
+    expect(getAccountSpendableUtxoCount(account)).toBe(0)
   })
 })
 
@@ -385,6 +460,32 @@ describe('updateAccountObjectLabels', () => {
     })
     const result = updateAccountObjectLabels(account)
     expect(result.utxos[0].label).toBe('savings')
+  })
+
+  it('joins multiple output address labels with comma and space', () => {
+    const account = makeAccount({
+      labels: {
+        bc1qa: { label: 'Alice', ref: 'bc1qa', type: 'addr' },
+        bc1qb: { label: 'Bob', ref: 'bc1qb', type: 'addr' }
+      },
+      transactions: [
+        {
+          id: 'tx-multi',
+          label: '',
+          received: 20_000,
+          sent: 0,
+          type: 'receive',
+          vin: [],
+          vout: [
+            { address: 'bc1qa', script: [], value: 10_000 },
+            { address: 'bc1qb', script: [], value: 10_000 }
+          ]
+        }
+      ]
+    })
+    const result = updateAccountObjectLabels(account)
+    expect(result.transactions[0].label).toBe('Alice, Bob')
+    expect(result.labels['tx-multi'].label).toBe('Alice, Bob')
   })
 
   it('tags self-sends and keeps the existing label', () => {
