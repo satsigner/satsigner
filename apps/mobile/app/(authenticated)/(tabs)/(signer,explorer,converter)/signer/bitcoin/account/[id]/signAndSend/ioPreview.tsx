@@ -232,8 +232,13 @@ export default function IOPreview() {
     ])
   )
 
-  // Kept stable so the fee sizes below only change with the account.
-  const multisig = useMemo(() => getMultisigSpendPolicy(account), [account])
+  const { keyCount, keys, keysRequired, policyType } = account
+  // Kept stable through sync progress updates, which replace the account:
+  // the fee sizes and the draft write below depend on it.
+  const multisig = useMemo(
+    () => getMultisigSpendPolicy({ keyCount, keys, keysRequired, policyType }),
+    [keyCount, keys, keysRequired, policyType]
+  )
   const mempoolOracle = useMempoolOracle(account?.network || 'bitcoin')
   const wallet = useGetAccountWallet(id)
   const { changeAddress, secondChangeAddress, decoyAddress } =
