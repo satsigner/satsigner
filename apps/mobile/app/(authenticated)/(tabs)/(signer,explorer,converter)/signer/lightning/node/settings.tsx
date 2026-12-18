@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Alert, Platform, ScrollView, StyleSheet, View } from 'react-native'
+import { Platform, ScrollView, StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -105,6 +105,7 @@ export default function NodeSettingsPage() {
   const [isLoading, setIsLoading] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [backupLoading, setBackupLoading] = useState(false)
+  const [backupModalVisible, setBackupModalVisible] = useState(false)
   const [clearConfigVisible, setClearConfigVisible] = useState(false)
 
   const peersQuery = useQuery({
@@ -199,19 +200,12 @@ export default function NodeSettingsPage() {
   }
 
   function handleExportChannelBackup() {
-    Alert.alert(
-      t('lightning.nodeSettings.channelBackupTitle'),
-      t('lightning.nodeSettings.channelBackupBlurb'),
-      [
-        { style: 'cancel', text: t('common.cancel') },
-        {
-          onPress: () => {
-            void handleExportChannelBackupConfirm()
-          },
-          text: t('lightning.nodeSettings.exportChannelBackup')
-        }
-      ]
-    )
+    setBackupModalVisible(true)
+  }
+
+  function handleConfirmExportChannelBackup() {
+    setBackupModalVisible(false)
+    void handleExportChannelBackupConfirm()
   }
 
   const peerRows = peers?.peers ?? []
@@ -614,6 +608,19 @@ export default function NodeSettingsPage() {
             loading={isDeleting}
           />
         </SSVStack>
+      </SSModal>
+      <SSModal
+        visible={backupModalVisible}
+        fullOpacity
+        title={t('lightning.nodeSettings.channelBackupTitle')}
+        confirmLabel={t('lightning.nodeSettings.exportChannelBackup')}
+        confirmVariant="secondary"
+        onConfirm={handleConfirmExportChannelBackup}
+        onClose={() => setBackupModalVisible(false)}
+      >
+        <SSText center color="muted">
+          {t('lightning.nodeSettings.channelBackupBlurb')}
+        </SSText>
       </SSModal>
     </>
   )

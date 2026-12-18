@@ -1,7 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
 import {
-  Alert,
   ScrollView,
   StyleSheet,
   useWindowDimensions,
@@ -13,6 +12,7 @@ import { useShallow } from 'zustand/react/shallow'
 import SSBinaryDisplay from '@/components/SSBinaryDisplay'
 import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
+import SSModal from '@/components/SSModal'
 import SSPressable from '@/components/SSPressable'
 import SSText from '@/components/SSText'
 import SSHStack from '@/layouts/SSHStack'
@@ -55,6 +55,7 @@ export default function CoinEntropy() {
 
   const [flips, setFlips] = useState<string[]>([])
   const [mixEntropy, setMixEntropy] = useState(true)
+  const [weakWarningVisible, setWeakWarningVisible] = useState(false)
 
   const complete = flips.length >= totalFlips
   const weak = isSequenceWeak(flips, COIN_SIDES)
@@ -87,27 +88,19 @@ export default function CoinEntropy() {
     return mixEntropy ? mixWithSystemEntropy(userEntropy, bits) : userEntropy
   }
 
+  function handleConfirmWeakContinue() {
+    setWeakWarningVisible(false)
+    try {
+      finishWithEntropy(buildEntropy())
+    } catch {
+      toast.error(t('account.entropy.generateError'))
+    }
+  }
+
   function handleContinue() {
     try {
       if (weakUnmixed) {
-        Alert.alert(
-          t('account.entropy.weakInputTitle'),
-          t('account.entropy.weakInputUnmixed'),
-          [
-            { style: 'cancel', text: t('common.cancel') },
-            {
-              onPress: () => {
-                try {
-                  finishWithEntropy(buildEntropy())
-                } catch {
-                  toast.error(t('account.entropy.generateError'))
-                }
-              },
-              style: 'destructive',
-              text: t('account.entropy.continueAnyway')
-            }
-          ]
-        )
+        setWeakWarningVisible(true)
         return
       }
       finishWithEntropy(buildEntropy())
@@ -228,6 +221,19 @@ export default function CoinEntropy() {
           </SSVStack>
         </ScrollView>
       </SSVStack>
+      <SSModal
+        visible={weakWarningVisible}
+        fullOpacity
+        title={t('account.entropy.weakInputTitle')}
+        confirmLabel={t('account.entropy.continueAnyway')}
+        confirmVariant="danger"
+        onConfirm={handleConfirmWeakContinue}
+        onClose={() => setWeakWarningVisible(false)}
+      >
+        <SSText center color="muted">
+          {t('account.entropy.weakInputUnmixed')}
+        </SSText>
+      </SSModal>
     </SSMainLayout>
   )
 }
