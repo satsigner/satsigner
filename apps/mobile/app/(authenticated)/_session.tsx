@@ -10,6 +10,7 @@ import { useShallow } from 'zustand/react/shallow'
 
 import { initRpcUrlAdjustments } from '@/api/rpc'
 import SSArkReceiveOverlay from '@/components/SSArkReceiveOverlay'
+import SSIntelligenceFloatingButton from '@/components/SSIntelligenceFloatingButton'
 import SSNavMenu from '@/components/SSNavMenu'
 import SSPublicServerWarningModal from '@/components/SSPublicServerWarningModal'
 import { pruneCache } from '@/db/nostrCache'
@@ -269,6 +270,7 @@ function AuthenticatedSession() {
       >
         <Drawer.Screen name="(tabs)" />
       </Drawer>
+      <SSIntelligenceFloatingButton />
       <SSArkReceiveOverlay />
       <SSPublicServerWarningModal
         visible={restoredPublicServerName !== null}
