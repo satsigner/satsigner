@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
 import { DEFAULT_FIAT_PRICE_API_URL } from '@/constants/fiatPriceApi'
+import { DEFAULT_LOCAL_LLM_MODEL_ID } from '@/constants/localLlm'
 import {
   PAYJOIN_DEFAULT_COORDINATION_MODE,
   PAYJOIN_SESSION_TTL_MS
@@ -47,6 +48,8 @@ type SettingsState = {
   reopenLastScreen: boolean
   /** When true, on-device Bitcoin LLM runtime (llama.rn) is opt-in enabled. Off by default. */
   localLlmEnabled: boolean
+  /** Selected catalog model ID for on-device Bitcoin intelligence. */
+  localLlmModelId: string
   /** When true, Payjoin coordination is available at all (master kill switch). */
   payjoinEnabled: boolean
   /** Directory (network) vs Manual (offline out-of-band) coordination. */
@@ -80,6 +83,9 @@ type SettingsAction = {
   ) => void
   setLocalLlmEnabled: (
     localLlmEnabled: SettingsState['localLlmEnabled']
+  ) => void
+  setLocalLlmModelId: (
+    localLlmModelId: SettingsState['localLlmModelId']
   ) => void
   setCurrencyUnit: (currencyUnit: SettingsState['currencyUnit']) => void
   setUseZeroPadding: (useZeroPadding: SettingsState['useZeroPadding']) => void
@@ -172,6 +178,7 @@ const useSettingsStore = create<SettingsState & SettingsAction>()(
       fiatPriceApiUrl: '',
       fiatPriceProvider: 'mempool',
       localLlmEnabled: false,
+      localLlmModelId: DEFAULT_LOCAL_LLM_MODEL_ID,
       mnemonicWordList: DEFAULT_WORD_LIST,
       payjoinCoordinationMode: PAYJOIN_DEFAULT_COORDINATION_MODE,
       payjoinDirectoryUrl: '',
@@ -226,6 +233,9 @@ const useSettingsStore = create<SettingsState & SettingsAction>()(
       },
       setLocalLlmEnabled: (localLlmEnabled) => {
         set({ localLlmEnabled })
+      },
+      setLocalLlmModelId: (localLlmModelId) => {
+        set({ localLlmModelId })
       },
       setMnemonicWordList: (mnemonicWordList) => {
         set({ mnemonicWordList })
