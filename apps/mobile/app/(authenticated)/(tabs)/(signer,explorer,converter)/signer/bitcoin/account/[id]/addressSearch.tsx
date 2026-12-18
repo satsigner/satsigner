@@ -25,6 +25,7 @@ import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
 import type { Address } from '@/types/models/Address'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
+import { isImportedAddressAccount } from '@/utils/account'
 import {
   analyzeAccountExposure,
   getActiveAddressExposureFilter,
@@ -106,8 +107,7 @@ export default function AccountAddressSearchPage() {
     return <Redirect href="/" />
   }
 
-  const isMultiAddressWatchOnly =
-    account.keys.length > 1 && account.keys[0].creationType === 'importAddress'
+  const isImportedAddress = isImportedAddressAccount(account)
   const exposureSummary = analyzeAccountExposure(account, {
     taprootExposed: flagTaprootExposure
   })
@@ -119,7 +119,7 @@ export default function AccountAddressSearchPage() {
   const availableTags = getAddressTags(account.addresses)
   const activeFilters = {
     exposure: activeExposure,
-    keychain: isMultiAddressWatchOnly ? undefined : keychain,
+    keychain: isImportedAddress ? undefined : keychain,
     query,
     status,
     tags: selectedTags
@@ -181,7 +181,7 @@ export default function AccountAddressSearchPage() {
           autoCorrect={false}
         />
 
-        {isMultiAddressWatchOnly ? null : (
+        {isImportedAddress ? null : (
           <SSHStack gap="xs">
             {KEYCHAIN_OPTIONS.map((option) => (
               <SSRadioButton
