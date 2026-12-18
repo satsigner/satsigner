@@ -1,18 +1,13 @@
-import { FlashList } from '@shopify/flash-list'
-import type { FlashListRef } from '@shopify/flash-list'
 import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router'
-import { useRef, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
-import type {
-  LayoutChangeEvent,
-  NativeScrollEvent,
-  NativeSyntheticEvent
-} from 'react-native'
+import { useState } from 'react'
+import { StyleSheet } from 'react-native'
 import { useShallow } from 'zustand/react/shallow'
 
 import { AddressCard } from '@/components/SSAddressCard'
 import SSPressable from '@/components/SSPressable'
 import SSRadioButton from '@/components/SSRadioButton'
+import SSSearchResultsList from '@/components/SSSearchResultsList'
+import SSSearchTagFilter from '@/components/SSSearchTagFilter'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
@@ -22,7 +17,6 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import { useSettingsStore } from '@/store/settings'
-import { Colors } from '@/styles'
 import type { Address } from '@/types/models/Address'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import { isImportedAddressAccount } from '@/utils/account'
@@ -42,11 +36,6 @@ import type {
   AddressStatusFilter
 } from '@/utils/addressSearch'
 import { toggleTag } from '@/utils/searchFilters'
-
-// FlashList keeps the on-screen item anchored when results change, which
-// pushes the list mid-scroll as filters widen. Results should start at the top.
-const DISABLED_CONTENT_POSITION = { disabled: true }
-const SCROLL_EVENT_THROTTLE_MS = 16
 
 const KEYCHAIN_OPTIONS = [
   { keychain: undefined, labelKey: 'account.addressSearch.keychainAll' },
@@ -99,9 +88,6 @@ export default function AccountAddressSearchPage() {
   const [status, setStatus] = useState<AddressStatusFilter>()
   const [exposure, setExposure] = useState<AddressExposureFilter>('all')
   const [selectedTags, setSelectedTags] = useState<string[]>([])
-  const resultsListRef = useRef<FlashListRef<Address>>(null)
-  const [filtersHeight, setFiltersHeight] = useState(0)
-  const [isPastFilters, setIsPastFilters] = useState(false)
 
   if (!account || !id) {
     return <Redirect href="/" />
@@ -130,15 +116,9 @@ export default function AccountAddressSearchPage() {
     exposureSummary.byAddress
   )
   const filterSummary = describeActiveAddressFilters(activeFilters)
-  const hasFilters = filterSummary.length > 0
-  const showPinnedFilters = hasFilters && isPastFilters
 
-  function handleFiltersLayout(event: LayoutChangeEvent) {
-    setFiltersHeight(event.nativeEvent.layout.height)
-  }
-
-  function handleScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
-    setIsPastFilters(event.nativeEvent.contentOffset.y > filtersHeight)
+  function handleToggleTag(tag: string) {
+    setSelectedTags((tags) => toggleTag(tags, tag))
   }
 
   function handleClearAll() {
@@ -147,8 +127,6 @@ export default function AccountAddressSearchPage() {
     setStatus(undefined)
     setExposure('all')
     setSelectedTags([])
-    setIsPastFilters(false)
-    resultsListRef.current?.scrollToOffset({ animated: false, offset: 0 })
   }
 
   function handleOpenAddress(address: string) {
@@ -171,106 +149,69 @@ export default function AccountAddressSearchPage() {
   }
 
   const filters = (
-    <View onLayout={handleFiltersLayout}>
-      <SSVStack gap="md" style={styles.filters}>
-        <SSTextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder={t('account.addressSearch.placeholder')}
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
+    <>
+      <SSTextInput
+        value={query}
+        onChangeText={setQuery}
+        placeholder={t('account.addressSearch.placeholder')}
+        autoCapitalize="none"
+        autoCorrect={false}
+      />
 
-        {isImportedAddress ? null : (
-          <SSHStack gap="xs">
-            {KEYCHAIN_OPTIONS.map((option) => (
-              <SSRadioButton
-                key={option.labelKey}
-                variant="outline"
-                label={t(option.labelKey)}
-                selected={keychain === option.keychain}
-                onPress={() => setKeychain(option.keychain)}
-                style={styles.filterButton}
-              />
-            ))}
-          </SSHStack>
-        )}
-
+      {isImportedAddress ? null : (
         <SSHStack gap="xs">
-          {STATUS_OPTIONS.map((option) => (
+          {KEYCHAIN_OPTIONS.map((option) => (
             <SSRadioButton
               key={option.labelKey}
               variant="outline"
               label={t(option.labelKey)}
-              selected={status === option.status}
-              onPress={() => setStatus(option.status)}
+              selected={keychain === option.keychain}
+              onPress={() => setKeychain(option.keychain)}
               style={styles.filterButton}
             />
           ))}
         </SSHStack>
+      )}
 
-        {showExposureFilter ? (
-          <SSVStack gap="xs">
-            <SSText color="muted" size="xs" uppercase>
-              {t('account.addressSearch.exposureTitle')}
-            </SSText>
-            <SSHStack gap="xs">
-              {EXPOSURE_OPTIONS.map((option) => (
-                <SSRadioButton
-                  key={option.labelKey}
-                  variant="outline"
-                  label={t(option.labelKey)}
-                  selected={activeExposure === option.exposure}
-                  onPress={() => setExposure(option.exposure)}
-                  style={styles.filterButton}
-                />
-              ))}
-            </SSHStack>
-          </SSVStack>
-        ) : null}
+      <SSHStack gap="xs">
+        {STATUS_OPTIONS.map((option) => (
+          <SSRadioButton
+            key={option.labelKey}
+            variant="outline"
+            label={t(option.labelKey)}
+            selected={status === option.status}
+            onPress={() => setStatus(option.status)}
+            style={styles.filterButton}
+          />
+        ))}
+      </SSHStack>
 
-        {availableTags.length > 0 ? (
-          <SSVStack gap="xs">
-            <SSText color="muted" size="xs" uppercase>
-              {t('account.addressSearch.tags')}
-            </SSText>
-            <SSHStack gap="xs" style={styles.wrap}>
-              {availableTags.map((tag) => (
-                <SSPressable
-                  key={tag}
-                  onPress={() =>
-                    setSelectedTags((tags) => toggleTag(tags, tag))
-                  }
-                  style={[
-                    styles.tagChip,
-                    selectedTags.includes(tag) && styles.tagChipSelected
-                  ]}
-                >
-                  <SSText
-                    size="xs"
-                    uppercase
-                    color={selectedTags.includes(tag) ? 'white' : 'muted'}
-                  >
-                    {`#${tag}`}
-                  </SSText>
-                </SSPressable>
-              ))}
-            </SSHStack>
-          </SSVStack>
-        ) : null}
-
-        <SSHStack justifyBetween style={styles.summary}>
-          <SSText color="muted" size="sm">
-            {t('account.addressSearch.results', { count: results.length })}
+      {showExposureFilter ? (
+        <SSVStack gap="xs">
+          <SSText color="muted" size="xs" uppercase>
+            {t('account.addressSearch.exposureTitle')}
           </SSText>
-          {hasFilters ? (
-            <SSText size="sm" onPress={handleClearAll}>
-              {t('account.addressSearch.clearAll')}
-            </SSText>
-          ) : null}
-        </SSHStack>
-      </SSVStack>
-    </View>
+          <SSHStack gap="xs">
+            {EXPOSURE_OPTIONS.map((option) => (
+              <SSRadioButton
+                key={option.labelKey}
+                variant="outline"
+                label={t(option.labelKey)}
+                selected={activeExposure === option.exposure}
+                onPress={() => setExposure(option.exposure)}
+                style={styles.filterButton}
+              />
+            ))}
+          </SSHStack>
+        </SSVStack>
+      ) : null}
+
+      <SSSearchTagFilter
+        tags={availableTags}
+        selectedTags={selectedTags}
+        onToggle={handleToggleTag}
+      />
+    </>
   )
 
   return (
@@ -282,74 +223,26 @@ export default function AccountAddressSearchPage() {
           )
         }}
       />
-      <View style={styles.listWrap}>
-        <FlashList
-          ref={resultsListRef}
-          onScroll={handleScroll}
-          scrollEventThrottle={SCROLL_EVENT_THROTTLE_MS}
-          data={results}
-          renderItem={renderAddress}
-          keyExtractor={getAddressKey}
-          ItemSeparatorComponent={AddressSeparator}
-          ListHeaderComponent={filters}
-          maintainVisibleContentPosition={DISABLED_CONTENT_POSITION}
-          ListEmptyComponent={
-            <SSText color="muted" center style={styles.empty}>
-              {t('account.addressSearch.empty')}
-            </SSText>
-          }
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        />
-        {showPinnedFilters ? (
-          <SSHStack gap="sm" justifyBetween style={styles.pinnedFilters}>
-            <SSText size="sm" numberOfLines={1} style={styles.pinnedSummary}>
-              {filterSummary.join(' · ')}
-            </SSText>
-            <SSText size="sm" onPress={handleClearAll}>
-              {t('account.addressSearch.clear')}
-            </SSText>
-          </SSHStack>
-        ) : null}
-      </View>
+      <SSSearchResultsList
+        data={results}
+        renderItem={renderAddress}
+        keyExtractor={getAddressKey}
+        ItemSeparatorComponent={AddressSeparator}
+        filters={filters}
+        filterSummary={filterSummary}
+        resultsLabel={t('account.addressSearch.results', {
+          count: results.length
+        })}
+        emptyLabel={t('account.addressSearch.empty')}
+        onClearAll={handleClearAll}
+      />
     </SSMainLayout>
   )
 }
 
 const styles = StyleSheet.create({
   cardWrap: { paddingVertical: 10 },
-  empty: { paddingTop: 40 },
   filterButton: { flex: 1 },
-  filters: { paddingBottom: 12 },
   layout: { paddingBottom: 0 },
-  listWrap: { flex: 1 },
-  pinnedFilters: {
-    alignItems: 'center',
-    backgroundColor: Colors.gray[950],
-    borderBottomColor: Colors.gray[800],
-    borderBottomWidth: 1,
-    left: 0,
-    paddingVertical: 10,
-    position: 'absolute',
-    right: 0,
-    top: 0
-  },
-  pinnedSummary: { flex: 1 },
-  separator: { marginVertical: 2 },
-  summary: {
-    borderBottomColor: Colors.gray[900],
-    borderBottomWidth: 1,
-    paddingBottom: 8
-  },
-  tagChip: {
-    borderColor: Colors.gray[700],
-    borderRadius: 4,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 6
-  },
-  tagChipSelected: {
-    backgroundColor: Colors.gray[700]
-  },
-  wrap: { flexWrap: 'wrap' }
+  separator: { marginVertical: 2 }
 })

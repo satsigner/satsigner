@@ -1,19 +1,13 @@
 import { Slider } from '@miblanchard/react-native-slider'
-import { FlashList } from '@shopify/flash-list'
-import type { FlashListRef } from '@shopify/flash-list'
 import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import type {
-  LayoutChangeEvent,
-  NativeScrollEvent,
-  NativeSyntheticEvent
-} from 'react-native'
 
 import SSButton from '@/components/SSButton'
 import SSDatePicker from '@/components/SSDatePicker'
-import SSPressable from '@/components/SSPressable'
 import SSRadioButton from '@/components/SSRadioButton'
+import SSSearchResultsList from '@/components/SSSearchResultsList'
+import SSSearchTagFilter from '@/components/SSSearchTagFilter'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
 import SSTransactionCard from '@/components/SSTransactionCard'
@@ -47,10 +41,6 @@ const BITCOIN_GENESIS_YEAR = 2009
 const DATE_PICKER_HEIGHT = 160
 const DATE_PICKER_MARK_HEIGHT = 40
 const SLIDER_STEP_DAYS = 1
-// FlashList keeps the on-screen item anchored when results change, which
-// pushes the list mid-scroll as filters widen. Results should start at the top.
-const DISABLED_CONTENT_POSITION = { disabled: true }
-const SCROLL_EVENT_THROTTLE_MS = 16
 const DIRECTION_OPTIONS = [
   { direction: undefined, labelKey: 'account.search.directionAll' },
   { direction: 'send', labelKey: 'account.search.directionSent' },
@@ -81,9 +71,6 @@ export default function AccountTransactionSearchPage() {
   >({ from: undefined, to: undefined })
   const [editingEdge, setEditingEdge] = useState<DateEdge>()
   const [dateInputMode, setDateInputMode] = useState<DateInputMode>('slider')
-  const resultsListRef = useRef<FlashListRef<Transaction>>(null)
-  const [filtersHeight, setFiltersHeight] = useState(0)
-  const [isPastFilters, setIsPastFilters] = useState(false)
 
   if (!account || !id) {
     return <Redirect href="/" />
@@ -109,15 +96,9 @@ export default function AccountTransactionSearchPage() {
     automaticTagsByTxid
   )
   const filterSummary = describeActiveFilters(activeFilters)
-  const hasFilters = filterSummary.length > 0
-  const showPinnedFilters = hasFilters && isPastFilters
 
-  function handleFiltersLayout(event: LayoutChangeEvent) {
-    setFiltersHeight(event.nativeEvent.layout.height)
-  }
-
-  function handleScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
-    setIsPastFilters(event.nativeEvent.contentOffset.y > filtersHeight)
+  function handleToggleTag(tag: string) {
+    setSelectedTags((tags) => toggleTag(tags, tag))
   }
 
   function handleToggleEdge(edge: DateEdge) {
@@ -172,8 +153,6 @@ export default function AccountTransactionSearchPage() {
     setSelectedTags([])
     setDateRange({ from: undefined, to: undefined })
     setEditingEdge(undefined)
-    setIsPastFilters(false)
-    resultsListRef.current?.scrollToOffset({ animated: false, offset: 0 })
   }
 
   function handleOpenTransaction(txid: string) {
@@ -205,157 +184,120 @@ export default function AccountTransactionSearchPage() {
   }
 
   const filters = (
-    <View onLayout={handleFiltersLayout}>
-      <SSVStack gap="md" style={styles.filters}>
-        <SSTextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder={t('account.search.placeholder')}
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
+    <>
+      <SSTextInput
+        value={query}
+        onChangeText={setQuery}
+        placeholder={t('account.search.placeholder')}
+        autoCapitalize="none"
+        autoCorrect={false}
+      />
 
-        <SSHStack gap="xs">
-          {DIRECTION_OPTIONS.map((option) => (
-            <SSRadioButton
-              key={option.labelKey}
-              variant="outline"
-              label={t(option.labelKey)}
-              selected={direction === option.direction}
-              onPress={() => setDirection(option.direction)}
-              style={styles.edgeButton}
-            />
-          ))}
-        </SSHStack>
+      <SSHStack gap="xs">
+        {DIRECTION_OPTIONS.map((option) => (
+          <SSRadioButton
+            key={option.labelKey}
+            variant="outline"
+            label={t(option.labelKey)}
+            selected={direction === option.direction}
+            onPress={() => setDirection(option.direction)}
+            style={styles.edgeButton}
+          />
+        ))}
+      </SSHStack>
 
-        {availableTags.length > 0 ? (
-          <SSVStack gap="xs">
-            <SSText color="muted" size="xs" uppercase>
-              {t('account.search.tags')}
-            </SSText>
-            <SSHStack gap="xs" style={styles.wrap}>
-              {availableTags.map((tag) => (
-                <SSPressable
-                  key={tag}
-                  onPress={() =>
-                    setSelectedTags((tags) => toggleTag(tags, tag))
-                  }
-                  style={[
-                    styles.tagChip,
-                    selectedTags.includes(tag) && styles.tagChipSelected
-                  ]}
-                >
-                  <SSText
-                    size="xs"
-                    uppercase
-                    color={selectedTags.includes(tag) ? 'white' : 'muted'}
-                  >
-                    {`#${tag}`}
-                  </SSText>
-                </SSPressable>
-              ))}
-            </SSHStack>
-          </SSVStack>
-        ) : null}
+      <SSSearchTagFilter
+        tags={availableTags}
+        selectedTags={selectedTags}
+        onToggle={handleToggleTag}
+      />
 
-        <SSVStack gap="xs">
-          <SSHStack justifyBetween>
-            <SSText color="muted" size="xs" uppercase>
-              {t('account.search.dateRange')}
-            </SSText>
-            {dateBounds ? (
-              <SSText size="xs" uppercase onPress={handleToggleDateInputMode}>
-                {isSliderMode
-                  ? t('account.search.useCalendar')
-                  : t('account.search.useSlider')}
-              </SSText>
-            ) : null}
-          </SSHStack>
-          {isSliderMode ? (
-            <SSVStack gap="none">
-              <Slider
-                minimumValue={0}
-                maximumValue={dateBounds.dayCount}
-                step={SLIDER_STEP_DAYS}
-                value={sliderValue(dateBounds)}
-                onValueChange={handleSliderChange}
-                containerStyle={styles.slider}
-                minimumTrackTintColor={Colors.gray[400]}
-                maximumTrackTintColor={Colors.gray[800]}
-                trackStyle={styles.sliderTrack}
-                thumbTintColor={Colors.white}
-                thumbStyle={styles.sliderThumb}
-              />
-              <SSHStack justifyBetween>
-                <SSText size="sm">
-                  {formatDate(dateRange.from ?? dateBounds.first)}
-                </SSText>
-                <SSText size="sm">
-                  {formatDate(
-                    dateRange.to ??
-                      dayIndexToDate(dateBounds.first, dateBounds.dayCount)
-                  )}
-                </SSText>
-              </SSHStack>
-            </SSVStack>
-          ) : (
-            <>
-              <SSHStack gap="xs">
-                <SSRadioButton
-                  variant="outline"
-                  label={edgeLabel('from')}
-                  selected={editingEdge === 'from'}
-                  onPress={() => handleToggleEdge('from')}
-                  style={styles.edgeButton}
-                />
-                <SSRadioButton
-                  variant="outline"
-                  label={edgeLabel('to')}
-                  selected={editingEdge === 'to'}
-                  onPress={() => handleToggleEdge('to')}
-                  style={styles.edgeButton}
-                />
-              </SSHStack>
-              {editingEdge ? (
-                <SSVStack gap="xs">
-                  <View style={styles.pickerWrap}>
-                    <SSDatePicker
-                      key={editingEdge}
-                      value={dateRange[editingEdge]}
-                      onChange={handleDateChange}
-                      width="90%"
-                      height={DATE_PICKER_HEIGHT}
-                      fontSize={Sizes.text.fontSize.xl}
-                      textColor={Colors.white}
-                      fadeColor={Colors.gray[950]}
-                      markColor={Colors.gray[950]}
-                      markHeight={DATE_PICKER_MARK_HEIGHT}
-                      startYear={BITCOIN_GENESIS_YEAR}
-                    />
-                  </View>
-                  <SSButton
-                    label={t('account.search.clearDate')}
-                    variant="ghost"
-                    onPress={handleClearEdge}
-                  />
-                </SSVStack>
-              ) : null}
-            </>
-          )}
-        </SSVStack>
-
-        <SSHStack justifyBetween style={styles.summary}>
-          <SSText color="muted" size="sm">
-            {t('account.search.results', { count: results.length })}
+      <SSVStack gap="xs">
+        <SSHStack justifyBetween>
+          <SSText color="muted" size="xs" uppercase>
+            {t('account.search.dateRange')}
           </SSText>
-          {hasFilters ? (
-            <SSText size="sm" onPress={handleClearAll}>
-              {t('account.search.clearAll')}
+          {dateBounds ? (
+            <SSText size="xs" uppercase onPress={handleToggleDateInputMode}>
+              {isSliderMode
+                ? t('account.search.useCalendar')
+                : t('account.search.useSlider')}
             </SSText>
           ) : null}
         </SSHStack>
+        {isSliderMode ? (
+          <SSVStack gap="none">
+            <Slider
+              minimumValue={0}
+              maximumValue={dateBounds.dayCount}
+              step={SLIDER_STEP_DAYS}
+              value={sliderValue(dateBounds)}
+              onValueChange={handleSliderChange}
+              containerStyle={styles.slider}
+              minimumTrackTintColor={Colors.gray[400]}
+              maximumTrackTintColor={Colors.gray[800]}
+              trackStyle={styles.sliderTrack}
+              thumbTintColor={Colors.white}
+              thumbStyle={styles.sliderThumb}
+            />
+            <SSHStack justifyBetween>
+              <SSText size="sm">
+                {formatDate(dateRange.from ?? dateBounds.first)}
+              </SSText>
+              <SSText size="sm">
+                {formatDate(
+                  dateRange.to ??
+                    dayIndexToDate(dateBounds.first, dateBounds.dayCount)
+                )}
+              </SSText>
+            </SSHStack>
+          </SSVStack>
+        ) : (
+          <>
+            <SSHStack gap="xs">
+              <SSRadioButton
+                variant="outline"
+                label={edgeLabel('from')}
+                selected={editingEdge === 'from'}
+                onPress={() => handleToggleEdge('from')}
+                style={styles.edgeButton}
+              />
+              <SSRadioButton
+                variant="outline"
+                label={edgeLabel('to')}
+                selected={editingEdge === 'to'}
+                onPress={() => handleToggleEdge('to')}
+                style={styles.edgeButton}
+              />
+            </SSHStack>
+            {editingEdge ? (
+              <SSVStack gap="xs">
+                <View style={styles.pickerWrap}>
+                  <SSDatePicker
+                    key={editingEdge}
+                    value={dateRange[editingEdge]}
+                    onChange={handleDateChange}
+                    width="90%"
+                    height={DATE_PICKER_HEIGHT}
+                    fontSize={Sizes.text.fontSize.xl}
+                    textColor={Colors.white}
+                    fadeColor={Colors.gray[950]}
+                    markColor={Colors.gray[950]}
+                    markHeight={DATE_PICKER_MARK_HEIGHT}
+                    startYear={BITCOIN_GENESIS_YEAR}
+                  />
+                </View>
+                <SSButton
+                  label={t('account.search.clearDate')}
+                  variant="ghost"
+                  onPress={handleClearEdge}
+                />
+              </SSVStack>
+            ) : null}
+          </>
+        )}
       </SSVStack>
-    </View>
+    </>
   )
 
   return (
@@ -367,75 +309,25 @@ export default function AccountTransactionSearchPage() {
           )
         }}
       />
-      <View style={styles.listWrap}>
-        <FlashList
-          ref={resultsListRef}
-          onScroll={handleScroll}
-          scrollEventThrottle={SCROLL_EVENT_THROTTLE_MS}
-          data={results}
-          renderItem={renderTransaction}
-          keyExtractor={getTransactionKey}
-          ListHeaderComponent={filters}
-          maintainVisibleContentPosition={DISABLED_CONTENT_POSITION}
-          ListEmptyComponent={
-            <SSText color="muted" center style={styles.empty}>
-              {t('account.search.empty')}
-            </SSText>
-          }
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        />
-        {showPinnedFilters ? (
-          <SSHStack gap="sm" justifyBetween style={styles.pinnedFilters}>
-            <SSText size="sm" numberOfLines={1} style={styles.pinnedSummary}>
-              {filterSummary.join(' · ')}
-            </SSText>
-            <SSText size="sm" onPress={handleClearAll}>
-              {t('account.search.clear')}
-            </SSText>
-          </SSHStack>
-        ) : null}
-      </View>
+      <SSSearchResultsList
+        data={results}
+        renderItem={renderTransaction}
+        keyExtractor={getTransactionKey}
+        filters={filters}
+        filterSummary={filterSummary}
+        resultsLabel={t('account.search.results', { count: results.length })}
+        emptyLabel={t('account.search.empty')}
+        onClearAll={handleClearAll}
+      />
     </SSMainLayout>
   )
 }
 
 const styles = StyleSheet.create({
   edgeButton: { flex: 1 },
-  empty: { paddingTop: 40 },
-  filters: { paddingBottom: 12 },
   layout: { paddingBottom: 0 },
-  listWrap: { flex: 1 },
   pickerWrap: { alignItems: 'center' },
-  pinnedFilters: {
-    alignItems: 'center',
-    backgroundColor: Colors.gray[950],
-    borderBottomColor: Colors.gray[800],
-    borderBottomWidth: 1,
-    left: 0,
-    paddingVertical: 10,
-    position: 'absolute',
-    right: 0,
-    top: 0
-  },
-  pinnedSummary: { flex: 1 },
   slider: { width: '100%' },
   sliderThumb: { borderRadius: 11, height: 22, width: 22 },
-  sliderTrack: { borderRadius: 6, height: 6 },
-  summary: {
-    borderBottomColor: Colors.gray[900],
-    borderBottomWidth: 1,
-    paddingBottom: 8
-  },
-  tagChip: {
-    borderColor: Colors.gray[700],
-    borderRadius: 4,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 6
-  },
-  tagChipSelected: {
-    backgroundColor: Colors.gray[700]
-  },
-  wrap: { flexWrap: 'wrap' }
+  sliderTrack: { borderRadius: 6, height: 6 }
 })
