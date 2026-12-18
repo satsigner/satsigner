@@ -223,11 +223,7 @@ export default function RootLayout() {
               />
             ) : null}
             <SSImageActionsSheet />
-            <Toaster
-              theme="dark"
-              position="top-center"
-              style={TOASTER_STYLE}
-            />
+            <Toaster theme="dark" position="top-center" style={TOASTER_STYLE} />
             {DEV_CONSOLE_AVAILABLE && devConsoleEnabled ? (
               <SSDevConsole />
             ) : null}

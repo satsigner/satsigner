@@ -171,7 +171,7 @@ function AddressDetails() {
   const automaticTagsByTxid = getAutomaticTagsByTxid(account)
 
   if (!address) {
-    return <Redirect href={`/signer/bitcoin/account/${id}`} />
+    return <Redirect href={`/signer/bitcoin/account/${accountId}`} />
   }
 
   const exposureAnalysis = analyzeAccountExposure(account, {

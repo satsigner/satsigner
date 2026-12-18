@@ -72,150 +72,150 @@ export default function ExplorerMempool() {
         </View>
       ) : (
         <ScrollView showsVerticalScrollIndicator={false}>
-        <SSVStack gap="xl" style={{ paddingBottom: 32, paddingTop: 20 }}>
-          <SSVStack gap="sm">
-            <SSExplorerSectionHeader
-              title={tn('mempoolStats')}
-              source={basicData?.source ?? null}
-              sourceLabel={
-                basicData?.source ? sourceLabel(basicData.source) : null
-              }
-            />
-            {isBasicError ? (
-              <SSText size="sm" color="muted">
-                {tn('loadError')}
-              </SSText>
-            ) : null}
-            <SSVStack gap="xs">
-              {basicData?.count !== null && basicData?.count !== undefined ? (
-                <SSExplorerRow
-                  label={tn('pendingTxs')}
-                  value={basicData.count.toLocaleString()}
-                  loading={isLoadingBasic}
-                />
-              ) : null}
-              <SSExplorerRow
-                label={tn('mempoolSize')}
-                value={
-                  backendVsize && backendVsize > 0
-                    ? formatBytes(backendVsize)
-                    : '--'
-                }
-                loading={isLoadingBasic}
-              />
-              {basicData?.totalFee !== null &&
-              basicData?.totalFee !== undefined ? (
-                <SSExplorerRow
-                  label={tn('totalFees')}
-                  value={`${basicData.totalFee.toLocaleString()} sats`}
-                  loading={isLoadingBasic}
-                />
-              ) : null}
-              <SSExplorerRow
-                label={tn('minFeeRate')}
-                value={
-                  minFeeRate !== null
-                    ? `${Math.round(minFeeRate)} sat/vB`
-                    : '--'
-                }
-                loading={isLoadingBasic}
-              />
-              <SSExplorerRow
-                label={tn('maxFeeRate')}
-                value={
-                  maxFeeRate !== null
-                    ? `${Math.round(maxFeeRate)} sat/vB`
-                    : '--'
-                }
-                loading={isLoadingBasic}
-              />
-              <SSExplorerRow
-                label={tn('feeBands')}
-                value={
-                  feeHistogram.length > 0
-                    ? feeHistogram.length.toString()
-                    : '--'
-                }
-                loading={isLoadingBasic}
-              />
-            </SSVStack>
-          </SSVStack>
-
-          {backendFees ? (
+          <SSVStack gap="xl" style={{ paddingBottom: 32, paddingTop: 20 }}>
             <SSVStack gap="sm">
               <SSExplorerSectionHeader
-                title={tn('feeRecommendations')}
-                source="backend"
-                sourceLabel={sourceLabel('backend')}
+                title={tn('mempoolStats')}
+                source={basicData?.source ?? null}
+                sourceLabel={
+                  basicData?.source ? sourceLabel(basicData.source) : null
+                }
               />
-              <FeeRows fees={backendFees} loading={isLoadingBasic} />
+              {isBasicError ? (
+                <SSText size="sm" color="muted">
+                  {tn('loadError')}
+                </SSText>
+              ) : null}
+              <SSVStack gap="xs">
+                {basicData?.count !== null && basicData?.count !== undefined ? (
+                  <SSExplorerRow
+                    label={tn('pendingTxs')}
+                    value={basicData.count.toLocaleString()}
+                    loading={isLoadingBasic}
+                  />
+                ) : null}
+                <SSExplorerRow
+                  label={tn('mempoolSize')}
+                  value={
+                    backendVsize && backendVsize > 0
+                      ? formatBytes(backendVsize)
+                      : '--'
+                  }
+                  loading={isLoadingBasic}
+                />
+                {basicData?.totalFee !== null &&
+                basicData?.totalFee !== undefined ? (
+                  <SSExplorerRow
+                    label={tn('totalFees')}
+                    value={`${basicData.totalFee.toLocaleString()} sats`}
+                    loading={isLoadingBasic}
+                  />
+                ) : null}
+                <SSExplorerRow
+                  label={tn('minFeeRate')}
+                  value={
+                    minFeeRate !== null
+                      ? `${Math.round(minFeeRate)} sat/vB`
+                      : '--'
+                  }
+                  loading={isLoadingBasic}
+                />
+                <SSExplorerRow
+                  label={tn('maxFeeRate')}
+                  value={
+                    maxFeeRate !== null
+                      ? `${Math.round(maxFeeRate)} sat/vB`
+                      : '--'
+                  }
+                  loading={isLoadingBasic}
+                />
+                <SSExplorerRow
+                  label={tn('feeBands')}
+                  value={
+                    feeHistogram.length > 0
+                      ? feeHistogram.length.toString()
+                      : '--'
+                  }
+                  loading={isLoadingBasic}
+                />
+              </SSVStack>
             </SSVStack>
-          ) : null}
 
-          {!showExternal && backendProjectedBlocks.length > 0 ? (
-            <SSVStack gap="sm">
-              <SSExplorerSectionHeader
-                title={tn('pendingBlocks')}
-                source="backend"
-                sourceLabel={sourceLabel('backend')}
-              />
-              <SSMempoolBlocks blocks={backendProjectedBlocks} approximate />
-            </SSVStack>
-          ) : null}
-
-          {!showExternal ? (
-            <SSExplorerCapabilityBanner
-              why={tn('externalWhy')}
-              fix={tn('externalNote')}
-              onLoad={enableExternal}
-              loadLabel={tn('loadExternal')}
-              loading={isLoadingExtended}
-            />
-          ) : null}
-
-          {showExternal ? (
-            <>
+            {backendFees ? (
               <SSVStack gap="sm">
                 <SSExplorerSectionHeader
                   title={tn('feeRecommendations')}
-                  source="mempool"
-                  sourceLabel="mempool.space"
+                  source="backend"
+                  sourceLabel={sourceLabel('backend')}
                 />
-                {isLoadingExtended ? (
-                  <View style={styles.sectionLoading}>
-                    <SSLoader size={48} />
-                  </View>
-                ) : extendedData?.fees ? (
-                  <FeeRows fees={extendedData.fees} loading={false} />
-                ) : (
-                  <SSText size="sm" color="muted">
-                    {tn('feeRecommendationsEmpty')}
-                  </SSText>
-                )}
+                <FeeRows fees={backendFees} loading={isLoadingBasic} />
               </SSVStack>
+            ) : null}
 
+            {!showExternal && backendProjectedBlocks.length > 0 ? (
               <SSVStack gap="sm">
                 <SSExplorerSectionHeader
                   title={tn('pendingBlocks')}
-                  source="mempool"
-                  sourceLabel="mempool.space"
+                  source="backend"
+                  sourceLabel={sourceLabel('backend')}
                 />
-                {isLoadingExtended ? (
-                  <View style={styles.sectionLoading}>
-                    <SSLoader size={48} />
-                  </View>
-                ) : extendedData?.pendingBlocks?.length ? (
-                  <SSMempoolBlocks blocks={extendedData.pendingBlocks} />
-                ) : (
-                  <SSText size="sm" color="muted">
-                    {tn('pendingBlocksEmpty')}
-                  </SSText>
-                )}
+                <SSMempoolBlocks blocks={backendProjectedBlocks} approximate />
               </SSVStack>
-            </>
-          ) : null}
-        </SSVStack>
-      </ScrollView>
+            ) : null}
+
+            {!showExternal ? (
+              <SSExplorerCapabilityBanner
+                why={tn('externalWhy')}
+                fix={tn('externalNote')}
+                onLoad={enableExternal}
+                loadLabel={tn('loadExternal')}
+                loading={isLoadingExtended}
+              />
+            ) : null}
+
+            {showExternal ? (
+              <>
+                <SSVStack gap="sm">
+                  <SSExplorerSectionHeader
+                    title={tn('feeRecommendations')}
+                    source="mempool"
+                    sourceLabel="mempool.space"
+                  />
+                  {isLoadingExtended ? (
+                    <View style={styles.sectionLoading}>
+                      <SSLoader size={48} />
+                    </View>
+                  ) : extendedData?.fees ? (
+                    <FeeRows fees={extendedData.fees} loading={false} />
+                  ) : (
+                    <SSText size="sm" color="muted">
+                      {tn('feeRecommendationsEmpty')}
+                    </SSText>
+                  )}
+                </SSVStack>
+
+                <SSVStack gap="sm">
+                  <SSExplorerSectionHeader
+                    title={tn('pendingBlocks')}
+                    source="mempool"
+                    sourceLabel="mempool.space"
+                  />
+                  {isLoadingExtended ? (
+                    <View style={styles.sectionLoading}>
+                      <SSLoader size={48} />
+                    </View>
+                  ) : extendedData?.pendingBlocks?.length ? (
+                    <SSMempoolBlocks blocks={extendedData.pendingBlocks} />
+                  ) : (
+                    <SSText size="sm" color="muted">
+                      {tn('pendingBlocksEmpty')}
+                    </SSText>
+                  )}
+                </SSVStack>
+              </>
+            ) : null}
+          </SSVStack>
+        </ScrollView>
       )}
     </SSMainLayout>
   )

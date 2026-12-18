@@ -45,150 +45,150 @@ export default function ExplorerNetwork() {
         </View>
       ) : (
         <ScrollView showsVerticalScrollIndicator={false}>
-        <SSVStack gap="xl" style={{ paddingBottom: 32, paddingTop: 20 }}>
-          {/* Local node view — from backend */}
-          <SSVStack gap="sm">
-            <SSText uppercase size="md" style={styles.sectionTitle}>
-              {tn('localView')}
-            </SSText>
-            {isChainError ? (
-              <SSText size="sm" color="muted">
-                {t('explorer.tipLoadError')}
+          <SSVStack gap="xl" style={{ paddingBottom: 32, paddingTop: 20 }}>
+            {/* Local node view — from backend */}
+            <SSVStack gap="sm">
+              <SSText uppercase size="md" style={styles.sectionTitle}>
+                {tn('localView')}
               </SSText>
-            ) : null}
-            <SSVStack gap="xs">
-              <SSExplorerRow
-                label={tn('network')}
-                value={selectedNetwork}
-                loading={false}
-              />
-              <SSExplorerRow
-                label={tn('height')}
-                value={chainData?.height?.toLocaleString() ?? '--'}
-                loading={isLoadingChain}
-              />
-            </SSVStack>
-          </SSVStack>
-
-          {/* External data opt-in */}
-          {!showExternal && (
-            <SSVStack style={{ alignItems: 'center' }}>
-              <SSButton
-                label={tn('loadExternal')}
-                variant="outline"
-                onPress={() => setShowExternal(true)}
-              />
-              <SSText size="xs" style={styles.privacyNote}>
-                {tn('externalNote')}
-              </SSText>
-            </SSVStack>
-          )}
-
-          {showExternal && (
-            <>
-              {/* Network overview — Bitnodes */}
-              <SSVStack gap="sm">
-                <SSExplorerSectionHeader
-                  title={tn('networkOverview')}
-                  source="mempool"
-                  sourceLabel="bitnodes.io"
+              {isChainError ? (
+                <SSText size="sm" color="muted">
+                  {t('explorer.tipLoadError')}
+                </SSText>
+              ) : null}
+              <SSVStack gap="xs">
+                <SSExplorerRow
+                  label={tn('network')}
+                  value={selectedNetwork}
+                  loading={false}
                 />
-                <SSVStack gap="xs">
-                  <SSExplorerRow
-                    label={tn('totalNodes')}
-                    value={networkStats?.totalNodes?.toLocaleString() ?? '--'}
-                    loading={isLoadingStats}
-                  />
-                </SSVStack>
+                <SSExplorerRow
+                  label={tn('height')}
+                  value={chainData?.height?.toLocaleString() ?? '--'}
+                  loading={isLoadingChain}
+                />
               </SSVStack>
+            </SSVStack>
 
-              {/* Version distribution */}
-              {networkStats?.versionDistribution &&
-                networkStats.versionDistribution.length > 0 && (
-                  <SSVStack gap="sm">
-                    <SSExplorerSectionHeader
-                      title={tn('clientVersions')}
-                      source="mempool"
-                      sourceLabel="bitnodes.io"
-                    />
-                    <SSVStack gap="xs">
-                      {networkStats.versionDistribution.map((entry) => (
-                        <SSHStack
-                          key={entry.version}
-                          justifyBetween
-                          style={styles.row}
-                        >
-                          <SSText
-                            size="sm"
-                            style={styles.labelText}
-                            numberOfLines={1}
-                          >
-                            {entry.version}
-                          </SSText>
-                          <SSText size="sm" style={styles.valueText}>
-                            {entry.count.toLocaleString()}
-                          </SSText>
-                        </SSHStack>
-                      ))}
-                    </SSVStack>
-                  </SSVStack>
-                )}
+            {/* External data opt-in */}
+            {!showExternal && (
+              <SSVStack style={{ alignItems: 'center' }}>
+                <SSButton
+                  label={tn('loadExternal')}
+                  variant="outline"
+                  onPress={() => setShowExternal(true)}
+                />
+                <SSText size="xs" style={styles.privacyNote}>
+                  {tn('externalNote')}
+                </SSText>
+              </SSVStack>
+            )}
 
-              {/* Country distribution */}
-              {networkStats?.countryDistribution &&
-                networkStats.countryDistribution.length > 0 && (
-                  <SSVStack gap="sm">
-                    <SSExplorerSectionHeader
-                      title={tn('countryDistribution')}
-                      source="mempool"
-                      sourceLabel="bitnodes.io"
-                    />
-                    <SSVStack gap="xs">
-                      {networkStats.countryDistribution.map((entry) => (
-                        <SSHStack
-                          key={entry.country}
-                          justifyBetween
-                          style={styles.row}
-                        >
-                          <SSText size="sm" style={styles.labelText}>
-                            {entry.country}
-                          </SSText>
-                          <SSText size="sm" style={styles.valueText}>
-                            {entry.count.toLocaleString()}
-                          </SSText>
-                        </SSHStack>
-                      ))}
-                    </SSVStack>
-                  </SSVStack>
-                )}
-
-              {/* Visualization opt-in */}
-              {!showVisualization &&
-              networkStats?.countryDistribution?.length ? (
-                <SSVStack style={{ alignItems: 'center' }}>
-                  <SSButton
-                    label={tn('showVisualization')}
-                    variant="outline"
-                    onPress={() => setShowVisualization(true)}
-                  />
-                </SSVStack>
-              ) : null}
-
-              {showVisualization &&
-              networkStats?.countryDistribution?.length ? (
+            {showExternal && (
+              <>
+                {/* Network overview — Bitnodes */}
                 <SSVStack gap="sm">
-                  <SSText uppercase size="md" style={styles.sectionTitle}>
-                    {tn('nodeDistribution')}
-                  </SSText>
-                  <SSNetworkDots
-                    distribution={networkStats.countryDistribution}
+                  <SSExplorerSectionHeader
+                    title={tn('networkOverview')}
+                    source="mempool"
+                    sourceLabel="bitnodes.io"
                   />
+                  <SSVStack gap="xs">
+                    <SSExplorerRow
+                      label={tn('totalNodes')}
+                      value={networkStats?.totalNodes?.toLocaleString() ?? '--'}
+                      loading={isLoadingStats}
+                    />
+                  </SSVStack>
                 </SSVStack>
-              ) : null}
-            </>
-          )}
-        </SSVStack>
-      </ScrollView>
+
+                {/* Version distribution */}
+                {networkStats?.versionDistribution &&
+                  networkStats.versionDistribution.length > 0 && (
+                    <SSVStack gap="sm">
+                      <SSExplorerSectionHeader
+                        title={tn('clientVersions')}
+                        source="mempool"
+                        sourceLabel="bitnodes.io"
+                      />
+                      <SSVStack gap="xs">
+                        {networkStats.versionDistribution.map((entry) => (
+                          <SSHStack
+                            key={entry.version}
+                            justifyBetween
+                            style={styles.row}
+                          >
+                            <SSText
+                              size="sm"
+                              style={styles.labelText}
+                              numberOfLines={1}
+                            >
+                              {entry.version}
+                            </SSText>
+                            <SSText size="sm" style={styles.valueText}>
+                              {entry.count.toLocaleString()}
+                            </SSText>
+                          </SSHStack>
+                        ))}
+                      </SSVStack>
+                    </SSVStack>
+                  )}
+
+                {/* Country distribution */}
+                {networkStats?.countryDistribution &&
+                  networkStats.countryDistribution.length > 0 && (
+                    <SSVStack gap="sm">
+                      <SSExplorerSectionHeader
+                        title={tn('countryDistribution')}
+                        source="mempool"
+                        sourceLabel="bitnodes.io"
+                      />
+                      <SSVStack gap="xs">
+                        {networkStats.countryDistribution.map((entry) => (
+                          <SSHStack
+                            key={entry.country}
+                            justifyBetween
+                            style={styles.row}
+                          >
+                            <SSText size="sm" style={styles.labelText}>
+                              {entry.country}
+                            </SSText>
+                            <SSText size="sm" style={styles.valueText}>
+                              {entry.count.toLocaleString()}
+                            </SSText>
+                          </SSHStack>
+                        ))}
+                      </SSVStack>
+                    </SSVStack>
+                  )}
+
+                {/* Visualization opt-in */}
+                {!showVisualization &&
+                networkStats?.countryDistribution?.length ? (
+                  <SSVStack style={{ alignItems: 'center' }}>
+                    <SSButton
+                      label={tn('showVisualization')}
+                      variant="outline"
+                      onPress={() => setShowVisualization(true)}
+                    />
+                  </SSVStack>
+                ) : null}
+
+                {showVisualization &&
+                networkStats?.countryDistribution?.length ? (
+                  <SSVStack gap="sm">
+                    <SSText uppercase size="md" style={styles.sectionTitle}>
+                      {tn('nodeDistribution')}
+                    </SSText>
+                    <SSNetworkDots
+                      distribution={networkStats.countryDistribution}
+                    />
+                  </SSVStack>
+                ) : null}
+              </>
+            )}
+          </SSVStack>
+        </ScrollView>
       )}
     </SSMainLayout>
   )

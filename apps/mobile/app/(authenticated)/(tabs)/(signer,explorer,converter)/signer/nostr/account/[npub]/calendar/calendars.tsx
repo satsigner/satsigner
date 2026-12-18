@@ -164,12 +164,12 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center'
   },
-  editorBody: {
-    flex: 1
-  },
   content: {
     gap: 16,
     paddingBottom: 64,
     paddingTop: 8
+  },
+  editorBody: {
+    flex: 1
   }
 })
