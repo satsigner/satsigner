@@ -1876,7 +1876,7 @@ const styles = StyleSheet.create({
     paddingBottom: 40
   },
   customInput: {
-    backgroundColor: '#242424',
+    backgroundColor: Colors.gray[850],
     borderRadius: 3,
     color: Colors.white,
     fontFamily: Typography.geistRegular,

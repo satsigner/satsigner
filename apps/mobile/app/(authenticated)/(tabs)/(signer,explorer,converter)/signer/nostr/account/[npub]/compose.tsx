@@ -754,7 +754,7 @@ export default function NostrComposePage() {
 
 const styles = StyleSheet.create({
   amountInput: {
-    backgroundColor: '#242424',
+    backgroundColor: Colors.gray[850],
     borderRadius: 3,
     color: Colors.white,
     fontSize: 14,
@@ -796,7 +796,7 @@ const styles = StyleSheet.create({
   },
   input: {
     alignSelf: 'stretch',
-    backgroundColor: '#242424',
+    backgroundColor: Colors.gray[850],
     borderRadius: 3,
     color: Colors.white,
     fontFamily: Typography.geistRegular,
@@ -809,7 +809,7 @@ const styles = StyleSheet.create({
     width: '100%'
   },
   jsonPreview: {
-    backgroundColor: '#242424',
+    backgroundColor: Colors.gray[850],
     borderRadius: 3,
     color: Colors.white,
     fontFamily: Typography.geistMonoRegular,

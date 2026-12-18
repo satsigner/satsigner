@@ -503,7 +503,7 @@ function OnchainDetail({
     ]
   ]
   if (onchain.label) {
-    metaItems.push([t('lightning.node.txDetail.txHash'), onchain.label])
+    metaItems.push([t('common.label'), onchain.label])
   }
 
   return (

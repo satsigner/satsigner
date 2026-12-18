@@ -410,7 +410,7 @@ function PreviewTransaction() {
       return
     }
     Clipboard.setStringAsync(psbtBase64)
-    toast(t('common.copiedToClipboard'))
+    toast.success(t('common.copiedToClipboard'))
   }
 
   const propsSignActions = {
