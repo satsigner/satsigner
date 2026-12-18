@@ -1,19 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { Stack, router, useLocalSearchParams } from 'expo-router'
+import { Stack, useLocalSearchParams } from 'expo-router'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { useShallow } from 'zustand/react/shallow'
 
 import { MempoolOracle } from '@/api/blockchain'
 import { getLocalPriceAt } from '@/api/localPrices'
-import SSIconBackArrow from '@/components/icons/SSIconBackArrow'
 import SSDetailsList from '@/components/SSDetailsList'
-import SSIconButton from '@/components/SSIconButton'
 import SSText from '@/components/SSText'
-import {
-  HEADER_CHROME_EDGE_NUDGE,
-  HEADER_CHROME_HIT_BOX,
-  HEADER_CHROME_ICON_SIZE
-} from '@/constants/headerChrome'
 import { PRIVACY_MASK } from '@/constants/privacy'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useFiatData } from '@/hooks/useFiatData'
@@ -683,26 +676,6 @@ export default function LndTransactionDetailPage() {
     <>
       <Stack.Screen
         options={{
-          headerLeft: () => (
-            <SSHStack
-              gap="none"
-              style={{
-                alignItems: 'center',
-                marginLeft: -HEADER_CHROME_EDGE_NUDGE
-              }}
-            >
-              <SSIconButton
-                style={HEADER_CHROME_HIT_BOX}
-                onPress={() => router.back()}
-              >
-                <SSIconBackArrow
-                  height={HEADER_CHROME_ICON_SIZE}
-                  stroke="#828282"
-                  width={HEADER_CHROME_ICON_SIZE}
-                />
-              </SSIconButton>
-            </SSHStack>
-          ),
           headerTitle: () => (
             <SSText uppercase style={{ letterSpacing: 1 }}>
               {typeLabel}

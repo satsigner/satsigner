@@ -297,6 +297,7 @@ function DesignComponentsScreen() {
     <>
       <Stack.Screen
         options={{
+          headerRight: undefined,
           headerTitle: () => <SSText uppercase>{tn('title')}</SSText>
         }}
       />

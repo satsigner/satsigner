@@ -37,6 +37,11 @@ import SSStyledSatText from '@/components/SSStyledSatText'
 import SSText from '@/components/SSText'
 import SSTransactionTypeIcon from '@/components/SSTransactionTypeIcon'
 import {
+  HEADER_CHROME_EDGE_NUDGE,
+  HEADER_CHROME_HIT_BOX,
+  HEADER_ICON_STROKE
+} from '@/constants/headerChrome'
+import {
   LIGHTNING_BUBBLE_CHART_BLEED_MARGIN_FRAC,
   LIGHTNING_BUBBLE_CHART_LAYOUT_MAX_SIZE_PX,
   LIGHTNING_BUBBLE_CHART_LAYOUT_MIN_SIZE_PX,
@@ -1143,7 +1148,10 @@ export default function NodeDetailPage() {
         options={{
           headerRight: () => (
             <SSIconButton
-              style={{ marginRight: 16 }}
+              style={[
+                HEADER_CHROME_HIT_BOX,
+                { marginRight: -HEADER_CHROME_EDGE_NUDGE }
+              ]}
               onPress={() =>
                 router.push({
                   params: { alias: params.alias },
@@ -1153,7 +1161,7 @@ export default function NodeDetailPage() {
             >
               <SSIconLightning
                 height={17}
-                stroke="#828282"
+                stroke={HEADER_ICON_STROKE}
                 strokeWidth={1}
                 width={12}
               />

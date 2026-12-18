@@ -5,7 +5,6 @@ import { Alert, Platform, ScrollView, StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
-import SSIconBackArrow from '@/components/icons/SSIconBackArrow'
 import SSIconRefresh from '@/components/icons/SSIconRefresh'
 import SSIconWarning from '@/components/icons/SSIconWarning'
 import SSButton from '@/components/SSButton'
@@ -15,8 +14,7 @@ import SSModal from '@/components/SSModal'
 import SSText from '@/components/SSText'
 import {
   HEADER_CHROME_EDGE_NUDGE,
-  HEADER_CHROME_HIT_BOX,
-  HEADER_CHROME_ICON_SIZE
+  HEADER_CHROME_HIT_BOX
 } from '@/constants/headerChrome'
 import { LND_SETTINGS_PEERS_MAX } from '@/constants/lightning'
 import { useLND } from '@/hooks/useLND'
@@ -137,10 +135,6 @@ export default function NodeSettingsPage() {
     setIsLoading(false)
   }
 
-  function handleBack() {
-    router.back()
-  }
-
   function handleOpenChannelWithPeer(pubkey: string) {
     router.push(lightningOpenChannelHref(pubkey))
   }
@@ -227,21 +221,6 @@ export default function NodeSettingsPage() {
     <>
       <Stack.Screen
         options={{
-          headerLeft: () => (
-            <SSIconButton
-              style={[
-                HEADER_CHROME_HIT_BOX,
-                { marginLeft: -HEADER_CHROME_EDGE_NUDGE }
-              ]}
-              onPress={handleBack}
-            >
-              <SSIconBackArrow
-                height={HEADER_CHROME_ICON_SIZE}
-                stroke={Colors.gray[200]}
-                width={HEADER_CHROME_ICON_SIZE}
-              />
-            </SSIconButton>
-          ),
           headerRight: () => (
             <SSIconButton
               style={

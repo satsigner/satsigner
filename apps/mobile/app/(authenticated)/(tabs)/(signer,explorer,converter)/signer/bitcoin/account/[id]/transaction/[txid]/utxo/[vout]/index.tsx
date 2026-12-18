@@ -342,7 +342,9 @@ function UtxoDetailsPage() {
     <>
       <Stack.Screen
         options={{
-          headerTitle: () => <SSText>{t('utxo.details.title')}</SSText>
+          headerTitle: () => (
+            <SSText uppercase>{t('utxo.details.title')}</SSText>
+          )
         }}
       />
       <View style={{ flex: 1 }}>

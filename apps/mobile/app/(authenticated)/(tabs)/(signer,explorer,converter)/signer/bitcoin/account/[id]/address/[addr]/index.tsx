@@ -195,7 +195,9 @@ function AddressDetails() {
     <>
       <Stack.Screen
         options={{
-          headerTitle: () => <SSText>{t('address.details.title')}</SSText>
+          headerTitle: () => (
+            <SSText uppercase>{t('address.details.title')}</SSText>
+          )
         }}
       />
       <SSExposureSweepConfirmModal

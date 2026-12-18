@@ -398,6 +398,7 @@ export default function NostrContactProfile() {
         amountSats={payAmount}
         btcPrice={btcPrice}
         fiatCurrency={fiatCurrency}
+        privacyMode={privacyMode}
       />
 
       {qrOverlayVisible ? (
