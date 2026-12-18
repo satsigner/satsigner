@@ -25,6 +25,8 @@ function SSNostrKind0FetchWarningModal({
       visible={visible}
       fullOpacity
       showLabel={false}
+      // Closing saves the profile, so back must not pick that for the user.
+      dismissible={false}
       onClose={onSaveWithoutFetching}
     >
       <SSVStack gap="xl" style={styles.content}>

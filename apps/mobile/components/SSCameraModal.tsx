@@ -612,6 +612,7 @@ function SSCameraModal({
       fullOpacity
       onClose={handleModalClose}
       showLabel={!isFinalizing}
+      dismissible={!isFinalizing}
     >
       <SSVStack itemsCenter widthFull gap="md">
         <SSText color="muted" uppercase>

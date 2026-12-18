@@ -2102,6 +2102,7 @@ function LockedAccountGate({ account }: { account: Account }) {
         visible={passwordPrompt.prompt.visible}
         reason={passwordPrompt.prompt.reason}
         error={passwordPrompt.prompt.error}
+        locked={passwordPrompt.prompt.locked}
         submitting={passwordPrompt.prompt.submitting}
         onSubmit={passwordPrompt.submit}
         onCancel={passwordPrompt.cancel}
