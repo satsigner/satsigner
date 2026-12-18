@@ -287,9 +287,18 @@ function DateBlock({
   const fadeTransparent: string = hex2rgba(fadeColor || '#ffffff', 0)
 
   const scrollRef = useRef<ScrollViewInstance>(null)
+  // Programmatic scrolls also end in onMomentumScrollEnd, and the one that
+  // shows `value` after mount must not report a date the user never picked.
+  const isUserScrollRef = useRef(false)
 
   const snapScrollToIndex = (index: number) => {
+    isUserScrollRef.current = false
     scrollRef?.current?.scrollTo({ animated: true, y: dHeight * index })
+  }
+
+  const handleScrollBeginDrag = () => {
+    isUserScrollRef.current = true
+    onDragStart?.()
   }
 
   const [firstDigit] = digits
@@ -307,6 +316,10 @@ function DateBlock({
   }: {
     nativeEvent: { contentOffset: { y: number } }
   }) => {
+    if (!isUserScrollRef.current) {
+      return
+    }
+    isUserScrollRef.current = false
     const digit = Math.round(nativeEvent.contentOffset.y / dHeight + digits[0])
     onChange(type, digit)
   }
@@ -331,7 +344,7 @@ function DateBlock({
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={0}
         nestedScrollEnabled
-        onScrollBeginDrag={onDragStart}
+        onScrollBeginDrag={handleScrollBeginDrag}
         onMomentumScrollEnd={handleMomentumScrollEnd}
       >
         {digits.map((value: number, index: number) => {
