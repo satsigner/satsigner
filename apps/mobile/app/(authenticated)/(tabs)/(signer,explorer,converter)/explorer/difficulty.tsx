@@ -357,15 +357,14 @@ function ExplorerDifficulty() {
           />
         </SSVStack>
       </SSVStack>
-      <SSModal visible={modalVisible} onClose={closeModal}>
+      <SSModal
+        visible={modalVisible}
+        fullOpacity
+        label={t('common.close')}
+        onClose={closeModal}
+      >
         <SSVStack style={styles.modalContainer}>
           <BlockDetails block={selectedBlock} onClose={closeModal} />
-          <SSButton
-            label={t('common.close')}
-            onPress={closeModal}
-            variant="secondary"
-            style={{ width: width - 40 }}
-          />
         </SSVStack>
       </SSModal>
     </SSMainLayout>
@@ -378,16 +377,11 @@ type BlockDetailsProps = {
 }
 
 function BlockDetails({ block, onClose }: BlockDetailsProps) {
-  const { width } = useWindowDimensions()
-
   if (block === null) {
     return null
   }
 
-  const horizontalPadding = 20 * 2
-  const columnStyle = {
-    width: (width - horizontalPadding) / 3
-  }
+  const columnStyle = styles.blockDetailsColumn
 
   const tn = _tn('explorer.difficulty.blockDetails')
 
@@ -454,17 +448,20 @@ function BlockDetails({ block, onClose }: BlockDetailsProps) {
       <SSButton
         label={t('explorer.difficulty.viewBlock')}
         onPress={openBlock}
-        variant="outline"
-        style={{ width: width - 40 }}
+        variant="secondary"
       />
     </>
   )
 }
 
 const styles = StyleSheet.create({
+  blockDetailsColumn: {
+    flex: 1
+  },
   blockDetailsSectionGroup: {
     alignItems: 'flex-start',
-    gap: 0
+    gap: 0,
+    width: '100%'
   },
   canvasContainer: {
     flex: 1,
@@ -501,12 +498,9 @@ const styles = StyleSheet.create({
   },
   modalContainer: {
     alignItems: 'center',
-    backgroundColor: Colors.gray[950],
-    height: '100%',
+    flex: 1,
     justifyContent: 'center',
-    paddingHorizontal: 20,
-    width: '100%',
-    zIndex: 120
+    width: '100%'
   },
   navButton: {
     alignItems: 'center',

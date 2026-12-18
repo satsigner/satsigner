@@ -14,7 +14,10 @@ import { SSIconEllipsis } from '@/components/icons'
 import SSIconButton from '@/components/SSIconButton'
 import SSNip46ApprovalModal from '@/components/SSNip46ApprovalModal'
 import SSText from '@/components/SSText'
-import { HEADER_CHROME_HIT_BOX } from '@/constants/headerChrome'
+import {
+  HEADER_CHROME_EDGE_NUDGE,
+  HEADER_CHROME_HIT_BOX
+} from '@/constants/headerChrome'
 import {
   NOSTR_CHAT_DEFAULT_SESSION_ID,
   NOSTR_PRIVACY_MASK
@@ -271,7 +274,10 @@ export default function NostrChatThread() {
           headerRight: session.canManage
             ? () => (
                 <SSIconButton
-                  style={HEADER_CHROME_HIT_BOX}
+                  style={[
+                    HEADER_CHROME_HIT_BOX,
+                    { marginRight: -HEADER_CHROME_EDGE_NUDGE }
+                  ]}
                   onPress={openSessionMenu}
                   accessibilityLabel={t('nostrIdentity.chat.sessions.menu')}
                 >

@@ -85,156 +85,161 @@ export default function ExplorerChain() {
           headerTitle: () => <SSText uppercase>{tn('title')}</SSText>
         }}
       />
-      {isLoading && (
+      {isLoading ? (
         <View style={styles.loadingContainer}>
           <SSLoader size={80} />
         </View>
-      )}
-      <ScrollView showsVerticalScrollIndicator={false}>
-        <SSVStack gap="xl" style={{ paddingBottom: 32, paddingTop: 20 }}>
-          {/* Latest Block — from backend */}
-          <SSVStack gap="sm">
-            <SSExplorerSectionHeader
-              title={tn('latestBlock')}
-              source={chainData?.source ?? null}
-              sourceLabel={
-                chainData?.source ? sourceLabel(chainData.source) : null
-              }
-            />
-            {isError ? (
-              <SSText size="sm" color="muted">
-                {t('explorer.tipLoadError')}
-              </SSText>
-            ) : null}
-            <SSVStack gap="xs">
-              <Pressable
-                onPress={openTipBlock}
-                disabled={typeof height !== 'number'}
-              >
-                <SSExplorerRow
-                  label={tn('height')}
-                  value={height?.toLocaleString() ?? '--'}
-                  loading={isLoading}
-                />
-              </Pressable>
-              <SSExplorerRow
-                label={tn('timestamp')}
-                value={
-                  chainData?.timestamp
-                    ? formatDate(chainData.timestamp * MS_PER_SECOND)
-                    : '--'
-                }
-                loading={isLoading}
-              />
-              <SSExplorerRow
-                label={tn('difficulty')}
-                value={
-                  difficulty === null ? '--' : formatDifficulty(difficulty)
-                }
-                loading={isLoading}
-              />
-              <SSVStack gap="none">
-                <SSText size="xs" style={styles.labelText}>
-                  {tn('hash')}
-                </SSText>
-                <SSText size="xs" style={styles.hashText} numberOfLines={2}>
-                  {isLoading ? '--' : (chainData?.hash ?? '--')}
-                </SSText>
-              </SSVStack>
-              {typeof height === 'number' ? (
-                <Pressable onPress={openTipBlock}>
-                  <SSText size="xs" style={styles.linkText}>
-                    {tn('viewBlock')}
-                  </SSText>
-                </Pressable>
-              ) : null}
-            </SSVStack>
-          </SSVStack>
-
-          {/* Consensus calculations — no network needed */}
-          <SSVStack gap="sm">
-            <SSText uppercase size="md" style={styles.sectionTitle}>
-              {tn('consensus')}
-            </SSText>
-            <SSVStack gap="xs">
-              <SSExplorerRow
-                label={tn('difficultyEpoch')}
-                value={epoch?.toLocaleString() ?? '--'}
-                loading={isLoading}
-              />
-              <SSExplorerRow
-                label={tn('blocksInEpoch')}
-                value={blocksInEpoch?.toLocaleString() ?? '--'}
-                loading={isLoading}
-              />
-              <SSExplorerRow
-                label={tn('blocksUntilAdjustment')}
-                value={blocksUntilAdj?.toLocaleString() ?? '--'}
-                loading={isLoading}
-              />
-              <SSExplorerRow
-                label={tn('estNextAdjustment')}
-                value={estAdjDate ? formatDate(estAdjDate.getTime()) : '--'}
-                loading={isLoading}
-              />
-              <SSExplorerRow
-                label={tn('estHashRate')}
-                value={
-                  estHashRate !== null ? `${estHashRate.toFixed(2)} EH/s` : '--'
-                }
-                loading={isLoading}
-              />
-            </SSVStack>
-          </SSVStack>
-
-          {!showExternal ? (
-            <SSExplorerCapabilityBanner
-              why={tn('externalWhy')}
-              fix={tn('externalNote')}
-              onLoad={enableExternal}
-              loadLabel={tn('loadExternal')}
-              loading={isLoadingAdj}
-            />
-          ) : null}
-
-          {showExternal && difficultyAdjustment ? (
+      ) : (
+        <ScrollView showsVerticalScrollIndicator={false}>
+          <SSVStack gap="xl" style={{ paddingBottom: 32, paddingTop: 20 }}>
+            {/* Latest Block — from backend */}
             <SSVStack gap="sm">
               <SSExplorerSectionHeader
-                title={tn('preciseAdjustment')}
-                source="mempool"
-                sourceLabel="mempool.space"
+                title={tn('latestBlock')}
+                source={chainData?.source ?? null}
+                sourceLabel={
+                  chainData?.source ? sourceLabel(chainData.source) : null
+                }
               />
+              {isError ? (
+                <SSText size="sm" color="muted">
+                  {t('explorer.tipLoadError')}
+                </SSText>
+              ) : null}
+              <SSVStack gap="xs">
+                <Pressable
+                  onPress={openTipBlock}
+                  disabled={typeof height !== 'number'}
+                >
+                  <SSExplorerRow
+                    label={tn('height')}
+                    value={height?.toLocaleString() ?? '--'}
+                    loading={isLoading}
+                  />
+                </Pressable>
+                <SSExplorerRow
+                  label={tn('timestamp')}
+                  value={
+                    chainData?.timestamp
+                      ? formatDate(chainData.timestamp * MS_PER_SECOND)
+                      : '--'
+                  }
+                  loading={isLoading}
+                />
+                <SSExplorerRow
+                  label={tn('difficulty')}
+                  value={
+                    difficulty === null ? '--' : formatDifficulty(difficulty)
+                  }
+                  loading={isLoading}
+                />
+                <SSVStack gap="none">
+                  <SSText size="xs" style={styles.labelText}>
+                    {tn('hash')}
+                  </SSText>
+                  <SSText size="xs" style={styles.hashText} numberOfLines={2}>
+                    {isLoading ? '--' : (chainData?.hash ?? '--')}
+                  </SSText>
+                </SSVStack>
+                {typeof height === 'number' ? (
+                  <Pressable onPress={openTipBlock}>
+                    <SSText size="xs" style={styles.linkText}>
+                      {tn('viewBlock')}
+                    </SSText>
+                  </Pressable>
+                ) : null}
+              </SSVStack>
+            </SSVStack>
+
+            {/* Consensus calculations — no network needed */}
+            <SSVStack gap="sm">
+              <SSText uppercase size="md" style={styles.sectionTitle}>
+                {tn('consensus')}
+              </SSText>
               <SSVStack gap="xs">
                 <SSExplorerRow
-                  label={tn('difficultyChange')}
-                  value={`${difficultyAdjustment.difficultyChange >= 0 ? '+' : ''}${difficultyAdjustment.difficultyChange.toFixed(2)}%`}
-                  loading={isLoadingAdj}
+                  label={tn('difficultyEpoch')}
+                  value={epoch?.toLocaleString() ?? '--'}
+                  loading={isLoading}
                 />
                 <SSExplorerRow
-                  label={tn('avgBlockTime')}
-                  value={`${(difficultyAdjustment.timeAvg / 60_000).toFixed(1)} min`}
-                  loading={isLoadingAdj}
+                  label={tn('blocksInEpoch')}
+                  value={blocksInEpoch?.toLocaleString() ?? '--'}
+                  loading={isLoading}
                 />
                 <SSExplorerRow
-                  label={tn('remainingBlocks')}
-                  value={difficultyAdjustment.remainingBlocks.toLocaleString()}
-                  loading={isLoadingAdj}
+                  label={tn('blocksUntilAdjustment')}
+                  value={blocksUntilAdj?.toLocaleString() ?? '--'}
+                  loading={isLoading}
                 />
                 <SSExplorerRow
-                  label={tn('progressPercent')}
-                  value={`${difficultyAdjustment.progressPercent.toFixed(1)}%`}
-                  loading={isLoadingAdj}
+                  label={tn('estNextAdjustment')}
+                  value={estAdjDate ? formatDate(estAdjDate.getTime()) : '--'}
+                  loading={isLoading}
                 />
                 <SSExplorerRow
-                  label={tn('estRetargetDate')}
-                  value={formatDate(difficultyAdjustment.estimatedRetargetDate)}
-                  loading={isLoadingAdj}
+                  label={tn('estHashRate')}
+                  value={
+                    estHashRate !== null
+                      ? `${estHashRate.toFixed(2)} EH/s`
+                      : '--'
+                  }
+                  loading={isLoading}
                 />
               </SSVStack>
             </SSVStack>
-          ) : null}
-        </SSVStack>
-      </ScrollView>
+
+            {!showExternal ? (
+              <SSExplorerCapabilityBanner
+                why={tn('externalWhy')}
+                fix={tn('externalNote')}
+                onLoad={enableExternal}
+                loadLabel={tn('loadExternal')}
+                loading={isLoadingAdj}
+              />
+            ) : null}
+
+            {showExternal && difficultyAdjustment ? (
+              <SSVStack gap="sm">
+                <SSExplorerSectionHeader
+                  title={tn('preciseAdjustment')}
+                  source="mempool"
+                  sourceLabel="mempool.space"
+                />
+                <SSVStack gap="xs">
+                  <SSExplorerRow
+                    label={tn('difficultyChange')}
+                    value={`${difficultyAdjustment.difficultyChange >= 0 ? '+' : ''}${difficultyAdjustment.difficultyChange.toFixed(2)}%`}
+                    loading={isLoadingAdj}
+                  />
+                  <SSExplorerRow
+                    label={tn('avgBlockTime')}
+                    value={`${(difficultyAdjustment.timeAvg / 60_000).toFixed(1)} min`}
+                    loading={isLoadingAdj}
+                  />
+                  <SSExplorerRow
+                    label={tn('remainingBlocks')}
+                    value={difficultyAdjustment.remainingBlocks.toLocaleString()}
+                    loading={isLoadingAdj}
+                  />
+                  <SSExplorerRow
+                    label={tn('progressPercent')}
+                    value={`${difficultyAdjustment.progressPercent.toFixed(1)}%`}
+                    loading={isLoadingAdj}
+                  />
+                  <SSExplorerRow
+                    label={tn('estRetargetDate')}
+                    value={formatDate(
+                      difficultyAdjustment.estimatedRetargetDate
+                    )}
+                    loading={isLoadingAdj}
+                  />
+                </SSVStack>
+              </SSVStack>
+            ) : null}
+          </SSVStack>
+        </ScrollView>
+      )}
     </SSMainLayout>
   )
 }

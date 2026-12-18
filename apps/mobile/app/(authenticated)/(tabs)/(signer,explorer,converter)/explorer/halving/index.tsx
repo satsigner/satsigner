@@ -79,193 +79,200 @@ export default function ExplorerHalving() {
           headerTitle: () => <SSText uppercase>{tn('title')}</SSText>
         }}
       />
-      {isLoading && (
+      {isLoading ? (
         <View style={styles.loadingContainer}>
           <SSLoader size={80} />
         </View>
-      )}
-      <ScrollView showsVerticalScrollIndicator={false}>
-        <SSVStack gap="xl" style={{ paddingBottom: 32, paddingTop: 20 }}>
-          {/* Epoch progress visualization — shown at top by default */}
-          {height !== null && (
-            <SSVStack
-              gap="none"
-              style={{ alignItems: 'center', marginBottom: -24 }}
-            >
-              <SSHalvingProgress height={height} />
-            </SSVStack>
-          )}
+      ) : (
+        <ScrollView showsVerticalScrollIndicator={false}>
+          <SSVStack gap="xl" style={{ paddingBottom: 32, paddingTop: 20 }}>
+            {/* Epoch progress visualization — shown at top by default */}
+            {height !== null && (
+              <SSVStack
+                gap="none"
+                style={{ alignItems: 'center', marginBottom: -24 }}
+              >
+                <SSHalvingProgress height={height} />
+              </SSVStack>
+            )}
 
-          {/* Current epoch info — from backend */}
-          <SSVStack gap="sm">
-            <SSExplorerSectionHeader
-              title={tn('currentEpoch')}
-              source={chainData?.source ?? null}
-              sourceLabel={chainData?.source ? sourceLabel() : null}
-            />
-            {isError ? (
-              <SSText size="sm" color="muted">
-                {t('explorer.tipLoadError')}
-              </SSText>
-            ) : null}
-            <SSVStack gap="xs">
-              <SSExplorerRow
-                label={tn('height')}
-                value={height?.toLocaleString() ?? '--'}
-                loading={isLoading}
+            {/* Current epoch info — from backend */}
+            <SSVStack gap="sm">
+              <SSExplorerSectionHeader
+                title={tn('currentEpoch')}
+                source={chainData?.source ?? null}
+                sourceLabel={chainData?.source ? sourceLabel() : null}
               />
-              <SSExplorerRow
-                label={tn('epoch')}
-                value={epoch?.toLocaleString() ?? '--'}
-                loading={isLoading}
-              />
-              <SSExplorerRow
-                label={tn('subsidy')}
-                value={subsidyBtc !== null ? `${subsidyBtc} BTC` : '--'}
-                loading={isLoading}
-              />
-              <SSExplorerRow
-                label={tn('blocksMinedThisEpoch')}
-                value={blocksThisEpoch?.toLocaleString() ?? '--'}
-                loading={isLoading}
-              />
-              <SSExplorerRow
-                label={tn('blocksUntilHalving')}
-                value={blocksRemaining?.toLocaleString() ?? '--'}
-                loading={isLoading}
-              />
-              <SSExplorerRow
-                label={tn('nextHalvingHeight')}
-                value={nextHalving?.toLocaleString() ?? '--'}
-                loading={isLoading}
-              />
-              <SSExplorerRow
-                label={tn('estHalvingDate')}
-                value={halvingDate ? formatDate(halvingDate.getTime()) : '--'}
-                loading={isLoading}
-              />
+              {isError ? (
+                <SSText size="sm" color="muted">
+                  {t('explorer.tipLoadError')}
+                </SSText>
+              ) : null}
+              <SSVStack gap="xs">
+                <SSExplorerRow
+                  label={tn('height')}
+                  value={height?.toLocaleString() ?? '--'}
+                  loading={isLoading}
+                />
+                <SSExplorerRow
+                  label={tn('epoch')}
+                  value={epoch?.toLocaleString() ?? '--'}
+                  loading={isLoading}
+                />
+                <SSExplorerRow
+                  label={tn('subsidy')}
+                  value={subsidyBtc !== null ? `${subsidyBtc} BTC` : '--'}
+                  loading={isLoading}
+                />
+                <SSExplorerRow
+                  label={tn('blocksMinedThisEpoch')}
+                  value={blocksThisEpoch?.toLocaleString() ?? '--'}
+                  loading={isLoading}
+                />
+                <SSExplorerRow
+                  label={tn('blocksUntilHalving')}
+                  value={blocksRemaining?.toLocaleString() ?? '--'}
+                  loading={isLoading}
+                />
+                <SSExplorerRow
+                  label={tn('nextHalvingHeight')}
+                  value={nextHalving?.toLocaleString() ?? '--'}
+                  loading={isLoading}
+                />
+                <SSExplorerRow
+                  label={tn('estHalvingDate')}
+                  value={halvingDate ? formatDate(halvingDate.getTime()) : '--'}
+                  loading={isLoading}
+                />
+              </SSVStack>
             </SSVStack>
-          </SSVStack>
 
-          {/* Supply — pure consensus calculations */}
-          <SSVStack gap="sm">
-            <SSText uppercase size="md" style={styles.sectionTitle}>
-              {tn('supply')}
-            </SSText>
-            <SSVStack gap="xs">
-              <SSExplorerRow
-                label={tn('totalMined')}
-                value={
-                  minedBtc !== null
-                    ? `${minedBtc.toLocaleString(undefined, { maximumFractionDigits: 2 })} BTC`
-                    : '--'
-                }
-                loading={isLoading}
-              />
-              <SSExplorerRow
-                label={tn('percentIssued')}
-                value={issued !== null ? `${issued.toFixed(4)}%` : '--'}
-                loading={isLoading}
-              />
-              <SSExplorerRow
-                label={tn('maxSupply')}
-                value="21,000,000 BTC"
-                loading={false}
-              />
-            </SSVStack>
-          </SSVStack>
-
-          {/* Halving schedule — past confirmed + future projected */}
-          <SSVStack gap="sm">
-            <SSText uppercase size="md" style={styles.sectionTitle}>
-              {tn('halvingSchedule')}
-            </SSText>
-            {/* Header row */}
-            <SSHStack gap="none" style={styles.halvingHeaderRow}>
-              <SSText size="xxs" style={[styles.colEpoch, styles.colHeader]}>
-                #
+            {/* Supply — pure consensus calculations */}
+            <SSVStack gap="sm">
+              <SSText uppercase size="md" style={styles.sectionTitle}>
+                {tn('supply')}
               </SSText>
-              <SSText size="xxs" style={[styles.colHeight, styles.colHeader]}>
-                {tn('height').replace(' ', '\n')}
-              </SSText>
-              <SSText size="xxs" style={[styles.colSubsidy, styles.colHeader]}>
-                {tn('subsidy').replace(' ', '\n')}
-              </SSText>
-              <View style={styles.colCircle} />
-              <SSText size="xxs" style={[styles.colDate, styles.colHeader]}>
-                {tn('date')}
-              </SSText>
-            </SSHStack>
-            <SSVStack gap="xs">
-              {halvings.map((h) => {
-                const halvingHeight = h.epoch * HALVING_INTERVAL
-                const isPast = height !== null && halvingHeight < height
-                const isCurrent = epoch !== null && h.epoch === epoch
-                const date = (() => {
-                  if (HISTORICAL_HALVING_DATES[h.epoch]) {
-                    return formatDate(HISTORICAL_HALVING_DATES[h.epoch])
+              <SSVStack gap="xs">
+                <SSExplorerRow
+                  label={tn('totalMined')}
+                  value={
+                    minedBtc !== null
+                      ? `${minedBtc.toLocaleString(undefined, { maximumFractionDigits: 2 })} BTC`
+                      : '--'
                   }
-                  if (height !== null) {
-                    const blocksUntil = halvingHeight - height
-                    const ms =
-                      Date.now() +
-                      blocksUntil * TARGET_BLOCK_TIME_SECONDS * MS_PER_SECOND
-                    return `~${formatDate(ms)}`
-                  }
-                  return '--'
-                })()
-                const textStyle = isCurrent
-                  ? styles.halvingCurrent
-                  : isPast
-                    ? styles.halvingPast
-                    : styles.halvingFuture
-                const circleRadius = Math.max(
-                  0.5,
-                  MAX_CIRCLE_RADIUS * (h.subsidySats / INITIAL_SUBSIDY_SATS)
-                )
-                const circleOpacity = isCurrent ? 0.9 : isPast ? 0.5 : 0.2
-                const circleColor = `rgba(255,255,255,${circleOpacity})`
-                return (
-                  <Pressable
-                    key={h.epoch}
-                    disabled={!isPast}
-                    onPress={() =>
-                      router.push(`/explorer/block/${halvingHeight}`)
+                  loading={isLoading}
+                />
+                <SSExplorerRow
+                  label={tn('percentIssued')}
+                  value={issued !== null ? `${issued.toFixed(4)}%` : '--'}
+                  loading={isLoading}
+                />
+                <SSExplorerRow
+                  label={tn('maxSupply')}
+                  value="21,000,000 BTC"
+                  loading={false}
+                />
+              </SSVStack>
+            </SSVStack>
+
+            {/* Halving schedule — past confirmed + future projected */}
+            <SSVStack gap="sm">
+              <SSText uppercase size="md" style={styles.sectionTitle}>
+                {tn('halvingSchedule')}
+              </SSText>
+              {/* Header row */}
+              <SSHStack gap="none" style={styles.halvingHeaderRow}>
+                <SSText size="xxs" style={[styles.colEpoch, styles.colHeader]}>
+                  #
+                </SSText>
+                <SSText size="xxs" style={[styles.colHeight, styles.colHeader]}>
+                  {tn('height').replace(' ', '\n')}
+                </SSText>
+                <SSText
+                  size="xxs"
+                  style={[styles.colSubsidy, styles.colHeader]}
+                >
+                  {tn('subsidy').replace(' ', '\n')}
+                </SSText>
+                <View style={styles.colCircle} />
+                <SSText size="xxs" style={[styles.colDate, styles.colHeader]}>
+                  {tn('date')}
+                </SSText>
+              </SSHStack>
+              <SSVStack gap="xs">
+                {halvings.map((h) => {
+                  const halvingHeight = h.epoch * HALVING_INTERVAL
+                  const isPast = height !== null && halvingHeight < height
+                  const isCurrent = epoch !== null && h.epoch === epoch
+                  const date = (() => {
+                    if (HISTORICAL_HALVING_DATES[h.epoch]) {
+                      return formatDate(HISTORICAL_HALVING_DATES[h.epoch])
                     }
-                  >
-                    <SSHStack gap="none" style={styles.halvingRow}>
-                      <SSText size="xs" style={[styles.colEpoch, textStyle]}>
-                        {h.epoch}
-                      </SSText>
-                      <SSText size="xs" style={[styles.colHeight, textStyle]}>
-                        {halvingHeight.toLocaleString()}
-                      </SSText>
-                      <SSText size="xs" style={[styles.colSubsidy, textStyle]}>
-                        {h.subsidySats === 0
-                          ? ZERO_BTC_LABEL
-                          : formatSatsAsBtc(h.subsidySats)}
-                      </SSText>
-                      <View style={styles.colCircle}>
-                        <View
-                          style={{
-                            backgroundColor: circleColor,
-                            borderRadius: circleRadius,
-                            height: circleRadius * 2,
-                            width: circleRadius * 2
-                          }}
-                        />
-                      </View>
-                      <SSText size="xs" style={[styles.colDate, textStyle]}>
-                        {date}
-                      </SSText>
-                    </SSHStack>
-                  </Pressable>
-                )
-              })}
+                    if (height !== null) {
+                      const blocksUntil = halvingHeight - height
+                      const ms =
+                        Date.now() +
+                        blocksUntil * TARGET_BLOCK_TIME_SECONDS * MS_PER_SECOND
+                      return `~${formatDate(ms)}`
+                    }
+                    return '--'
+                  })()
+                  const textStyle = isCurrent
+                    ? styles.halvingCurrent
+                    : isPast
+                      ? styles.halvingPast
+                      : styles.halvingFuture
+                  const circleRadius = Math.max(
+                    0.5,
+                    MAX_CIRCLE_RADIUS * (h.subsidySats / INITIAL_SUBSIDY_SATS)
+                  )
+                  const circleOpacity = isCurrent ? 0.9 : isPast ? 0.5 : 0.2
+                  const circleColor = `rgba(255,255,255,${circleOpacity})`
+                  return (
+                    <Pressable
+                      key={h.epoch}
+                      disabled={!isPast}
+                      onPress={() =>
+                        router.push(`/explorer/block/${halvingHeight}`)
+                      }
+                    >
+                      <SSHStack gap="none" style={styles.halvingRow}>
+                        <SSText size="xs" style={[styles.colEpoch, textStyle]}>
+                          {h.epoch}
+                        </SSText>
+                        <SSText size="xs" style={[styles.colHeight, textStyle]}>
+                          {halvingHeight.toLocaleString()}
+                        </SSText>
+                        <SSText
+                          size="xs"
+                          style={[styles.colSubsidy, textStyle]}
+                        >
+                          {h.subsidySats === 0
+                            ? ZERO_BTC_LABEL
+                            : formatSatsAsBtc(h.subsidySats)}
+                        </SSText>
+                        <View style={styles.colCircle}>
+                          <View
+                            style={{
+                              backgroundColor: circleColor,
+                              borderRadius: circleRadius,
+                              height: circleRadius * 2,
+                              width: circleRadius * 2
+                            }}
+                          />
+                        </View>
+                        <SSText size="xs" style={[styles.colDate, textStyle]}>
+                          {date}
+                        </SSText>
+                      </SSHStack>
+                    </Pressable>
+                  )
+                })}
+              </SSVStack>
             </SSVStack>
           </SSVStack>
-        </SSVStack>
-      </ScrollView>
+        </ScrollView>
+      )}
     </SSMainLayout>
   )
 }

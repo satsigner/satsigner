@@ -2847,20 +2847,11 @@ function UnlockedAccountView() {
                   ?.requestedAmountSats ?? 0
             })}
           </SSText>
-          <SSHStack gap="sm" justifyBetween>
-            <SSButton
-              label={t('transaction.bitcoin.uri.exceedsBalance.cancel')}
-              style={{ flex: 1 }}
-              variant="outline"
-              onPress={() =>
-                bitcoinContentHandler.resolveUriExceedsBalancePrompt('cancel')
-              }
-            />
+          <SSVStack gap="sm">
             <SSButton
               label={t(
                 'transaction.bitcoin.uri.exceedsBalance.sendWithoutAmount'
               )}
-              style={{ flex: 1 }}
               variant="secondary"
               onPress={() =>
                 bitcoinContentHandler.resolveUriExceedsBalancePrompt(
@@ -2868,7 +2859,14 @@ function UnlockedAccountView() {
                 )
               }
             />
-          </SSHStack>
+            <SSButton
+              label={t('transaction.bitcoin.uri.exceedsBalance.cancel')}
+              variant="ghost"
+              onPress={() =>
+                bitcoinContentHandler.resolveUriExceedsBalancePrompt('cancel')
+              }
+            />
+          </SSVStack>
         </SSVStack>
       </SSModal>
       <SSModal

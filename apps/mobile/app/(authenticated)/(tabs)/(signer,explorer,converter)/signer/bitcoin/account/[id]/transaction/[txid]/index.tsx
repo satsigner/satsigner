@@ -235,7 +235,9 @@ export default function TxDetails() {
     <ScrollView>
       <Stack.Screen
         options={{
-          headerTitle: () => <SSText>{t('transaction.details.title')}</SSText>
+          headerTitle: () => (
+            <SSText uppercase>{t('transaction.details.title')}</SSText>
+          )
         }}
       />
       <SSVStack style={styles.container}>
