@@ -29,7 +29,8 @@ import type { AddressExposureFilter } from '@/utils/addressExposure'
 import {
   describeActiveAddressFilters,
   filterAddresses,
-  getAddressTags
+  getAddressTags,
+  getSearchableAddresses
 } from '@/utils/addressSearch'
 import type {
   AddressKeychainFilter,
@@ -111,7 +112,7 @@ export default function AccountAddressSearchPage() {
     tags: selectedTags
   }
   const results = filterAddresses(
-    account.addresses,
+    getSearchableAddresses(account),
     activeFilters,
     exposureSummary.byAddress
   )

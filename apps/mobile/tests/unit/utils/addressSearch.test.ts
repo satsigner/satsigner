@@ -1,10 +1,56 @@
+import type { Account } from '@/types/models/Account'
 import type { Address } from '@/types/models/Address'
 import type { AddressExposureAnalysis } from '@/utils/addressExposure'
 import {
   describeActiveAddressFilters,
   filterAddresses,
-  getAddressTags
+  getAddressTags,
+  getSearchableAddresses
 } from '@/utils/addressSearch'
+
+function makeAccount(addresses: Address[]): Account {
+  return {
+    addresses,
+    createdAt: new Date('2024-01-01'),
+    displayIndex: 0,
+    id: 'acc-1',
+    keyCount: 1,
+    keys: [
+      {
+        creationType: 'generateMnemonic',
+        index: 0,
+        iv: '',
+        scriptVersion: 'P2WPKH',
+        secret: ''
+      }
+    ],
+    keysRequired: 1,
+    labels: {},
+    name: 'Test',
+    network: 'bitcoin',
+    nostr: {
+      autoSync: false,
+      commonNpub: '',
+      commonNsec: '',
+      dms: [],
+      lastUpdated: new Date(),
+      relays: [],
+      syncStart: new Date(),
+      trustedMemberDevices: []
+    },
+    policyType: 'singlesig',
+    summary: {
+      balance: 0,
+      numberOfAddresses: 0,
+      numberOfTransactions: 0,
+      numberOfUtxos: 0,
+      satsInMempool: 0
+    },
+    syncStatus: 'synced',
+    transactions: [],
+    utxos: []
+  }
+}
 
 function makeAddress(overrides: Partial<Address>): Address {
   return {
@@ -200,6 +246,38 @@ describe('filterAddresses', () => {
         )
       )
     ).toStrictEqual(['bc1qsalary000', 'bc1qcoffee111'])
+  })
+})
+
+describe('getSearchableAddresses', () => {
+  it('lets the query match derivation paths of wallet-derived addresses', () => {
+    const receive = makeAddress({
+      address: 'bc1qreceive',
+      index: 4,
+      keychain: 'external'
+    })
+    const change = makeAddress({
+      address: 'bc1qchange',
+      index: 4,
+      keychain: 'internal'
+    })
+    const searchable = getSearchableAddresses(makeAccount([receive, change]))
+
+    expect(
+      addrs(filterAddresses([receive, change], { ...noFilters, query: '/1/4' }))
+    ).toStrictEqual([])
+    expect(
+      addrs(filterAddresses(searchable, { ...noFilters, query: '/1/4' }))
+    ).toStrictEqual(['bc1qchange'])
+  })
+
+  it('leaves imported addresses without a path', () => {
+    const imported = makeAddress({
+      address: 'bc1qimported',
+      keychain: undefined
+    })
+    const [searchable] = getSearchableAddresses(makeAccount([imported]))
+    expect(searchable.derivationPath).toBe('')
   })
 })
 

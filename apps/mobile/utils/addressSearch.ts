@@ -1,10 +1,12 @@
 import { t } from '@/locales'
+import type { Account } from '@/types/models/Account'
 import type { Address } from '@/types/models/Address'
 import { matchesAddressExposureFilter } from '@/utils/addressExposure'
 import type {
   AddressExposureAnalysis,
   AddressExposureFilter
 } from '@/utils/addressExposure'
+import { getAddressDerivationPath } from '@/utils/bitcoin'
 import { parseLabel } from '@/utils/parse'
 import {
   describeQueryAndTags,
@@ -33,6 +35,13 @@ function getTagsOf(address: Address) {
 
 function getAddressTags(addresses: Address[]) {
   return getSortedUniqueTags(addresses.flatMap((address) => getTagsOf(address)))
+}
+
+function getSearchableAddresses(account: Account) {
+  return account.addresses.map((address) => ({
+    ...address,
+    derivationPath: getAddressDerivationPath(account, address)
+  }))
 }
 
 function isAddressFunded(address: Address) {
@@ -149,5 +158,10 @@ function describeActiveAddressFilters({
   ].filter((part) => part !== undefined)
 }
 
-export { describeActiveAddressFilters, filterAddresses, getAddressTags }
+export {
+  describeActiveAddressFilters,
+  filterAddresses,
+  getAddressTags,
+  getSearchableAddresses
+}
 export type { AddressKeychainFilter, AddressSearchFilters, AddressStatusFilter }
