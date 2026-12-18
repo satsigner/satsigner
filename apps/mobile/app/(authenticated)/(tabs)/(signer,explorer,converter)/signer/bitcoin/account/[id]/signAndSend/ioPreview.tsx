@@ -84,6 +84,7 @@ import {
   bitcoinAmountBtcToSats,
   rememberUserSelection,
   resolveUriAutoSelectAlgorithm,
+  shouldApplyUtxoSelection,
   shouldAutoSelectUtxosFromBitcoinUri,
   shouldAutoSelectUtxosFromParsedAmount
 } from '@/utils/autoSelectUtxos'
@@ -350,7 +351,7 @@ export default function IOPreview() {
   function handleOnChangeUtxoSelection(
     type: AutoSelectUtxosAlgorithm
   ): boolean {
-    if (type === selectedAutoSelectUtxos) {
+    if (!shouldApplyUtxoSelection(type, selectedAutoSelectUtxos)) {
       return true
     }
 
