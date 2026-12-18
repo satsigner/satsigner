@@ -379,7 +379,9 @@ async function syncWalletAccount({
       isFullScan ||
       isOnOtherChain ||
       (hasLostHistory && server.backend === 'rpc')
-    if (!isScanFull) {
+    // An RPC block scan only matches revealed scripts, so a recovery scan
+    // needs the stored addresses revealed first.
+    if (!isScanFull || hasLostHistory) {
       revealKnownAddresses(scanWallet, latest, config.stopGap)
     }
     const partialTarget = pickPartialSyncTarget({
