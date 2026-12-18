@@ -1,4 +1,4 @@
-import { ensureBitcoinPrefix } from '@/utils/parse'
+import { hasBitcoinPrefix } from '@/utils/parse'
 import { hasPayjoinParam } from '@/utils/payjoinUri'
 
 type ReceiveShareDetailsParams = {
@@ -21,11 +21,16 @@ function getReceiveShareDetails({
   includeLabel,
   amountSats
 }: ReceiveShareDetailsParams): ReceiveShareDetails {
+  // Without the bitcoin: scheme the QR is the bare address: no amount, label
+  // or payjoin travels with it.
+  if (!hasBitcoinPrefix(uri)) {
+    return { payjoin: false, uri }
+  }
   const trimmedLabel = label?.trim()
   return {
     amountSats,
     label: includeLabel && trimmedLabel ? trimmedLabel : undefined,
-    payjoin: hasPayjoinParam(ensureBitcoinPrefix(uri)),
+    payjoin: hasPayjoinParam(uri),
     uri
   }
 }

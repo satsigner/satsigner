@@ -887,16 +887,18 @@ export default function Receive() {
                     style={styles.toggleButton}
                     onPress={handleToggleBitcoinPrefix}
                   />
-                  <SSButton
-                    label={
-                      includeLabel
-                        ? t('receive.excludeLabel')
-                        : t('receive.includeLabel')
-                    }
-                    variant="outline"
-                    style={styles.toggleButton}
-                    onPress={handleToggleLabel}
-                  />
+                  {includeBitcoinPrefix ? (
+                    <SSButton
+                      label={
+                        includeLabel
+                          ? t('receive.excludeLabel')
+                          : t('receive.includeLabel')
+                      }
+                      variant="outline"
+                      style={styles.toggleButton}
+                      onPress={handleToggleLabel}
+                    />
+                  ) : null}
                   {showPayjoinControls ? (
                     <SSButton
                       testID="receive-payjoin-toggle"
