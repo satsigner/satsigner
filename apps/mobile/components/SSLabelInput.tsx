@@ -64,7 +64,10 @@ function SSLabelInput({
   function saveLabel() {
     const newLabel = parseLabelTags(label, selectedTags)
     const savedTags = getTags()
-    const newTags = getNewLabelTags(newLabel, savedTags)
+    const newTags = getNewLabelTags(
+      { labelText: label, selectedTags },
+      savedTags
+    )
     if (newTags.length > 0) {
       setTags([...savedTags, ...newTags])
     }

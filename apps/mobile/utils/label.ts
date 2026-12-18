@@ -22,9 +22,22 @@ function getLabelTextSize(label: string): TextFontSize {
   return 'xl'
 }
 
-/** Tags of a saved label that the app-wide tag list does not hold yet. */
-function getNewLabelTags(savedLabel: string, knownTags: string[]): string[] {
-  return parseLabel(savedLabel).tags.filter((tag) => !knownTags.includes(tag))
+type LabelDraft = {
+  labelText: string
+  selectedTags: string[]
+}
+
+/**
+ * Tags of a label being saved that the app-wide tag list does not hold yet.
+ * Selected tags are taken as they are: re-parsing them from the saved label
+ * would cut a tag like `road-trip` down to `road`.
+ */
+function getNewLabelTags(
+  { labelText, selectedTags }: LabelDraft,
+  knownTags: string[]
+): string[] {
+  const labelTags = new Set([...selectedTags, ...parseLabel(labelText).tags])
+  return [...labelTags].filter((tag) => !knownTags.includes(tag))
 }
 
 export { getLabelTextSize, getNewLabelTags }
