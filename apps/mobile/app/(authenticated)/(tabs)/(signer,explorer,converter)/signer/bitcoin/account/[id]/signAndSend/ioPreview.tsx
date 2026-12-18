@@ -278,7 +278,9 @@ export default function IOPreview() {
   const [loadingOptimizeAlgorithm, setLoadingOptimizeAlgorithm] =
     useState<LoadingAutoSelectUtxosAlgorithm>(false)
 
-  function setAccountUtxos(utxos: Utxo[]) {
+  // Each input added or removed marks the selection as the user's, so the
+  // method that picked them is set after.
+  function setAccountUtxos(utxos: Utxo[], selection: AutoSelectUtxosAlgorithm) {
     for (const utxo of account.utxos) {
       removeInput(utxo)
     }
@@ -286,6 +288,7 @@ export default function IOPreview() {
     for (const utxo of utxos) {
       addInput(utxo)
     }
+    setSelectedAutoSelectUtxos(selection)
   }
 
   function applyStonewallSelection(excluded: Set<string>): boolean {
@@ -337,7 +340,7 @@ export default function IOPreview() {
       stonewallResult.outputs
     )
 
-    setAccountUtxos(stonewallResult.inputs)
+    setAccountUtxos(stonewallResult.inputs, 'privacy')
     setStonewallPreview({
       changeValues,
       excludedUtxoOutpoints: [...excluded],
@@ -399,7 +402,7 @@ export default function IOPreview() {
     switch (type) {
       case 'user': {
         if (previousUserSelectedUtxos) {
-          setAccountUtxos(previousUserSelectedUtxos)
+          setAccountUtxos(previousUserSelectedUtxos, 'user')
         } else {
           router.back()
           return false
@@ -452,7 +455,7 @@ export default function IOPreview() {
           break
         }
 
-        setAccountUtxos(optimizationResult.inputs)
+        setAccountUtxos(optimizationResult.inputs, 'efficiency')
 
         if (effectiveFeeRate !== localFeeRate) {
           setLocalFeeRate(effectiveFeeRate)
@@ -466,9 +469,6 @@ export default function IOPreview() {
       }
     }
 
-    if (selectionSucceeded) {
-      setSelectedAutoSelectUtxos(type)
-    }
     setLoadingOptimizeAlgorithm(false)
     return selectionSucceeded
   }
