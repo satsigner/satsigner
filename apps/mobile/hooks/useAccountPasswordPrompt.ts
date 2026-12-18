@@ -8,6 +8,10 @@ import { useNow } from '@/hooks/useNow'
 import { t } from '@/locales'
 import { useAuthStore } from '@/store/auth'
 import type { Account, UnlockedSecret } from '@/types/models/Account'
+import {
+  getAccountPasswordGate,
+  NO_ATTEMPT
+} from '@/utils/accountPasswordAttempts'
 import { getAccountPasswordLockedMessage } from '@/utils/accountPasswordLockout'
 import {
   submitAccountPassword,
@@ -85,6 +89,23 @@ function failureMessage(failure: PromptFailure | null, nowMs: number) {
   }
 }
 
+// A prompt opened during a running lockout shows it from the start, so a
+// reopened prompt never offers a try the lockout would refuse.
+function openPromptState(accountId: string, reason: string): PromptState {
+  const opened = { ...CLOSED, reason, visible: true }
+  const nowMs = Date.now()
+  const attempt =
+    useAuthStore.getState().accountPasswordAttempts[accountId] ?? NO_ATTEMPT
+  if (getAccountPasswordGate(attempt, nowMs) !== 'locked') {
+    return opened
+  }
+  return {
+    ...opened,
+    failedAtMs: nowMs,
+    failure: { kind: 'locked', lockedUntil: attempt.lockedUntil }
+  }
+}
+
 /**
  * One password prompt per request:
  * - `requestAccountSecrets`: unlocks key secrets for a single signing/export op.
@@ -137,7 +158,7 @@ function useAccountPasswordPrompt() {
     cancelPending()
     return new Promise((resolve) => {
       pending.current = { account, kind: 'secrets', reason, resolve }
-      setState({ ...CLOSED, reason, visible: true })
+      setState(openPromptState(account.id, reason))
     })
   }
 
@@ -148,7 +169,7 @@ function useAccountPasswordPrompt() {
     cancelPending()
     return new Promise((resolve) => {
       pending.current = { accountId, kind: 'vault', reason, resolve }
-      setState({ ...CLOSED, reason, visible: true })
+      setState(openPromptState(accountId, reason))
     })
   }
 

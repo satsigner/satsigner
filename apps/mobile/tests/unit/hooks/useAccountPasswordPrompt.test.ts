@@ -251,5 +251,36 @@ describe('useAccountPasswordPrompt', () => {
       expect(hook.current?.prompt.locked).toBe(false)
       expect(jest.getTimerCount()).toBe(0)
     })
+
+    it('shows a running lockout when the prompt is reopened', () => {
+      useAuthStore.getState().setAccountPasswordAttempt(account.id, {
+        failed: 3,
+        lockedUntil: Date.now() + LOCKOUT_MS
+      })
+      const hook = renderPrompt()
+      request(hook)
+
+      expect(hook.current?.prompt.locked).toBe(true)
+      expect(hook.current?.prompt.error).toContain('0:30')
+
+      act(() => {
+        jest.advanceTimersByTime(LOCKOUT_MS)
+      })
+
+      expect(hook.current?.prompt.locked).toBe(false)
+      expect(hook.current?.prompt.error).toBe('')
+    })
+
+    it('opens without a lockout once the last one has run out', () => {
+      useAuthStore.getState().setAccountPasswordAttempt(account.id, {
+        failed: 3,
+        lockedUntil: Date.now() - 1
+      })
+      const hook = renderPrompt()
+      request(hook)
+
+      expect(hook.current?.prompt.locked).toBe(false)
+      expect(hook.current?.prompt.error).toBe('')
+    })
   })
 })
