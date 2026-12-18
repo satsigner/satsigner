@@ -289,15 +289,16 @@ function DateBlock({
   const scrollRef = useRef<ScrollViewInstance>(null)
   // Programmatic scrolls also end in onMomentumScrollEnd, and the one that
   // shows `value` after mount must not report a date the user never picked.
-  const isUserScrollRef = useRef(false)
+  // Only that landing is skipped: a mouse wheel scrolls without any drag.
+  const snapTargetIndexRef = useRef<number | null>(null)
 
   const snapScrollToIndex = (index: number) => {
-    isUserScrollRef.current = false
+    snapTargetIndexRef.current = index
     scrollRef?.current?.scrollTo({ animated: true, y: dHeight * index })
   }
 
   const handleScrollBeginDrag = () => {
-    isUserScrollRef.current = true
+    snapTargetIndexRef.current = null
     onDragStart?.()
   }
 
@@ -316,12 +317,12 @@ function DateBlock({
   }: {
     nativeEvent: { contentOffset: { y: number } }
   }) => {
-    if (!isUserScrollRef.current) {
+    const index = Math.round(nativeEvent.contentOffset.y / dHeight)
+    if (index === snapTargetIndexRef.current) {
       return
     }
-    isUserScrollRef.current = false
-    const digit = Math.round(nativeEvent.contentOffset.y / dHeight + digits[0])
-    onChange(type, digit)
+    snapTargetIndexRef.current = null
+    onChange(type, firstDigit + index)
   }
 
   return (
