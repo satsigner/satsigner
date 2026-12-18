@@ -1,5 +1,6 @@
 import { Stack, useRouter } from 'expo-router'
 import { ScrollView } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import {
   SSIconMempool,
@@ -15,6 +16,7 @@ const tn = _tn('settings.network')
 
 export default function Features() {
   const router = useRouter()
+  const insets = useSafeAreaInsets()
 
   return (
     <>
@@ -24,9 +26,8 @@ export default function Features() {
           headerTitle: () => <SSText uppercase>{tn('title')}</SSText>
         }}
       />
-      <ScrollView>
-        <SSVStack gap="lg">
-          <SSVStack>
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom }}>
+        <SSVStack gap="none">
             <SSSettingsCards
               title={tn('server.title')}
               description={tn('server.descriptionLabel')}
@@ -51,7 +52,6 @@ export default function Features() {
                 router.navigate('/settings/network/params')
               }}
             />
-          </SSVStack>
         </SSVStack>
       </ScrollView>
     </>

@@ -1,5 +1,6 @@
 import { Stack, useRouter } from 'expo-router'
 import { ScrollView } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import {
   SSIconBubbles,
@@ -18,6 +19,7 @@ import { Colors } from '@/styles'
 
 export default function Features() {
   const router = useRouter()
+  const insets = useSafeAreaInsets()
 
   return (
     <>
@@ -29,10 +31,8 @@ export default function Features() {
           )
         }}
       />
-      <SSVStack justifyBetween>
-        <ScrollView>
-          <SSVStack gap="lg">
-            <SSVStack>
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom }}>
+        <SSVStack gap="none">
               <SSSettingsCards
                 title={t('settings.features.charts.title')}
                 description={t('settings.features.charts.description')}
@@ -92,15 +92,13 @@ export default function Features() {
               <SSSettingsCards
                 title={t('settings.branta.title')}
                 description={t('settings.branta.description')}
-                icon={<SSIconLock width={24} height={24} />}
+                icon={<SSIconLock width={24} height={32} />}
                 onPress={() => {
                   router.navigate('/settings/features/branta')
                 }}
               />
-            </SSVStack>
-          </SSVStack>
-        </ScrollView>
-      </SSVStack>
+        </SSVStack>
+      </ScrollView>
     </>
   )
 }

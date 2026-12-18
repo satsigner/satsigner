@@ -84,10 +84,7 @@ export default function ExportLabels() {
             </SSText>
             <SSHStack gap="sm" style={{ paddingHorizontal: 20 }}>
               {bip329FileTypes.map((ext) => (
-                <View
-                  key={ext}
-                  style={{ width: `${100 / bip329FileTypes.length}%` }}
-                >
+                <View key={ext} style={{ flex: 1 }}>
                   <SSCheckbox
                     label={ext}
                     selected={exportType === ext}
@@ -117,13 +114,13 @@ export default function ExportLabels() {
               variant="secondary"
               onPress={exportLabels}
             />
-            <SSButton
-              label={t('common.cancel')}
-              variant="ghost"
-              onPress={() => router.back()}
-            />
           </>
         )}
+        <SSButton
+          label={t('common.cancel')}
+          variant="ghost"
+          onPress={() => router.back()}
+        />
       </SSVStack>
     </ScrollView>
   )

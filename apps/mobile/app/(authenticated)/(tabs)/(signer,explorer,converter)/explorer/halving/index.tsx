@@ -79,12 +79,12 @@ export default function ExplorerHalving() {
           headerTitle: () => <SSText uppercase>{tn('title')}</SSText>
         }}
       />
-      {isLoading && (
+      {isLoading ? (
         <View style={styles.loadingContainer}>
           <SSLoader size={80} />
         </View>
-      )}
-      <ScrollView showsVerticalScrollIndicator={false}>
+      ) : (
+        <ScrollView showsVerticalScrollIndicator={false}>
         <SSVStack gap="xl" style={{ paddingBottom: 32, paddingTop: 20 }}>
           {/* Epoch progress visualization — shown at top by default */}
           {height !== null && (
@@ -266,6 +266,7 @@ export default function ExplorerHalving() {
           </SSVStack>
         </SSVStack>
       </ScrollView>
+      )}
     </SSMainLayout>
   )
 }

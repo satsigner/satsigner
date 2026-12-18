@@ -39,12 +39,12 @@ export default function ExplorerNetwork() {
           headerTitle: () => <SSText uppercase>{tn('title')}</SSText>
         }}
       />
-      {isLoadingChain && (
+      {isLoadingChain ? (
         <View style={styles.loadingContainer}>
           <SSLoader size={80} />
         </View>
-      )}
-      <ScrollView showsVerticalScrollIndicator={false}>
+      ) : (
+        <ScrollView showsVerticalScrollIndicator={false}>
         <SSVStack gap="xl" style={{ paddingBottom: 32, paddingTop: 20 }}>
           {/* Local node view — from backend */}
           <SSVStack gap="sm">
@@ -189,6 +189,7 @@ export default function ExplorerNetwork() {
           )}
         </SSVStack>
       </ScrollView>
+      )}
     </SSMainLayout>
   )
 }

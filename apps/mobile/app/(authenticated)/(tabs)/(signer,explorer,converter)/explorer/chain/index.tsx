@@ -85,12 +85,12 @@ export default function ExplorerChain() {
           headerTitle: () => <SSText uppercase>{tn('title')}</SSText>
         }}
       />
-      {isLoading && (
+      {isLoading ? (
         <View style={styles.loadingContainer}>
           <SSLoader size={80} />
         </View>
-      )}
-      <ScrollView showsVerticalScrollIndicator={false}>
+      ) : (
+        <ScrollView showsVerticalScrollIndicator={false}>
         <SSVStack gap="xl" style={{ paddingBottom: 32, paddingTop: 20 }}>
           {/* Latest Block — from backend */}
           <SSVStack gap="sm">
@@ -235,6 +235,7 @@ export default function ExplorerChain() {
           ) : null}
         </SSVStack>
       </ScrollView>
+      )}
     </SSMainLayout>
   )
 }

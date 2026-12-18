@@ -676,22 +676,16 @@ export default function NodeDetailPage() {
 
     return (
       <SSVStack style={styles.section}>
-        <ScrollView
-          style={styles.scrollView}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {displayedTxs.map((tx) => renderTxRow(tx))}
+        {displayedTxs.map((tx) => renderTxRow(tx))}
 
-          {transactions.length > end ? (
-            <SSButton
-              label={t('lightning.node.loadMore')}
-              onPress={handleLoadMore}
-              variant="outline"
-              style={styles.loadMoreButton}
-            />
-          ) : null}
-        </ScrollView>
+        {transactions.length > end ? (
+          <SSButton
+            label={t('lightning.node.loadMore')}
+            onPress={handleLoadMore}
+            variant="outline"
+            style={styles.loadMoreButton}
+          />
+        ) : null}
       </SSVStack>
     )
   }
@@ -732,22 +726,16 @@ export default function NodeDetailPage() {
 
     return (
       <SSVStack style={styles.section}>
-        <ScrollView
-          style={styles.scrollView}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {displayedOnchain.map((tx) => renderTxRow(tx))}
+        {displayedOnchain.map((tx) => renderTxRow(tx))}
 
-          {onchainTxs.length > end ? (
-            <SSButton
-              label={t('lightning.node.loadMore')}
-              onPress={handleLoadMoreOnchain}
-              variant="outline"
-              style={styles.loadMoreButton}
-            />
-          ) : null}
-        </ScrollView>
+        {onchainTxs.length > end ? (
+          <SSButton
+            label={t('lightning.node.loadMore')}
+            onPress={handleLoadMoreOnchain}
+            variant="outline"
+            style={styles.loadMoreButton}
+          />
+        ) : null}
       </SSVStack>
     )
   }

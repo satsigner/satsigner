@@ -184,10 +184,7 @@ export default function ImportLabels() {
         </SSText>
         <SSHStack gap="sm" style={{ paddingHorizontal: 20 }}>
           {bip329FileTypes.map((type) => (
-            <View
-              key={type}
-              style={{ width: `${100 / bip329FileTypes.length}%` }}
-            >
+            <View key={type} style={{ flex: 1 }}>
               <SSCheckbox
                 label={type}
                 selected={importType === type}

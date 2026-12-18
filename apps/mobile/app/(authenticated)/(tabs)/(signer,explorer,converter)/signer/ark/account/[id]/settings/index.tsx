@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
-import { StyleSheet } from 'react-native'
+import { ScrollView, StyleSheet } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -219,7 +219,8 @@ export default function ArkAccountSettingsPage() {
           )
         }}
       />
-      <SSVStack gap="none">
+      <ScrollView showsVerticalScrollIndicator={false}>
+        <SSVStack gap="none">
         <SSSettingsCards
           title={t('ark.refresh.allTitle')}
           description={t('ark.refresh.allDescription')}
@@ -313,6 +314,7 @@ export default function ArkAccountSettingsPage() {
           variant="danger"
         />
       </SSVStack>
+      </ScrollView>
       <SSModal
         visible={refreshModalVisible}
         onClose={() => setRefreshModalVisible(false)}

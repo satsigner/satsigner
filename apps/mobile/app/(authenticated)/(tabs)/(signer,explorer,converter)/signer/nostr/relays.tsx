@@ -70,7 +70,7 @@ export default function NostrRelays() {
   }
 
   return (
-    <SSScrollView>
+    <SSMainLayout style={styles.mainLayout}>
       <Stack.Screen
         options={{
           headerTitle: () => (
@@ -78,7 +78,7 @@ export default function NostrRelays() {
           )
         }}
       />
-      <SSMainLayout style={styles.mainLayout}>
+      <SSScrollView showsVerticalScrollIndicator={false}>
         <SSVStack gap="lg">
           <SSVStack gap="sm">
             <SSText uppercase>{t('nostrIdentity.relays.public')}</SSText>
@@ -144,8 +144,8 @@ export default function NostrRelays() {
             onPress={handleSave}
           />
         </SSVStack>
-      </SSMainLayout>
-    </SSScrollView>
+      </SSScrollView>
+    </SSMainLayout>
   )
 }
 

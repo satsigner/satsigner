@@ -661,29 +661,28 @@ export default function CustomNetwork() {
                 ) : null}
               </SSVStack>
             </SSVStack>
-
-            <SSVStack>
-              <SSButton
-                label={t('settings.network.server.test')}
-                loading={connectionTesting}
-                disabled={connectionTesting}
-                onPress={() => {
-                  void handleTest()
-                }}
-              />
-              <SSButton
-                variant="secondary"
-                label={editingServer ? t('common.save') : t('common.add')}
-                onPress={() => handleSave()}
-              />
-              <SSButton
-                variant="ghost"
-                label={t('common.cancel')}
-                onPress={() => handleCancel()}
-              />
-            </SSVStack>
           </SSVStack>
         </SSScrollView>
+        <SSVStack gap="sm">
+          <SSButton
+            label={t('settings.network.server.test')}
+            loading={connectionTesting}
+            disabled={connectionTesting}
+            onPress={() => {
+              void handleTest()
+            }}
+          />
+          <SSButton
+            variant="secondary"
+            label={editingServer ? t('common.save') : t('common.add')}
+            onPress={() => handleSave()}
+          />
+          <SSButton
+            variant="ghost"
+            label={t('common.cancel')}
+            onPress={() => handleCancel()}
+          />
+        </SSVStack>
       </SSVStack>
 
       <SSPublicServerWarningModal

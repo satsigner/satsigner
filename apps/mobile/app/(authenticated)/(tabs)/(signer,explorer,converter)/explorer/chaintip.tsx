@@ -141,15 +141,15 @@ export default function ChainTip() {
           headerTitle: () => <SSText uppercase>{tn('title')}</SSText>
         }}
       />
-      {isLoading && (
+      {isLoading ? (
         <View style={styles.loadingContainer}>
           <SSLoader size={80} />
         </View>
-      )}
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
+      ) : (
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+        >
         <SSVStack gap="xl" widthFull style={styles.scrollStack}>
           {/* Latest Block */}
           <SSVStack gap="sm">
@@ -314,6 +314,7 @@ export default function ChainTip() {
           )}
         </SSVStack>
       </ScrollView>
+      )}
     </SSMainLayout>
   )
 }

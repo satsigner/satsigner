@@ -66,12 +66,12 @@ export default function ExplorerMempool() {
           headerTitle: () => <SSText uppercase>{tn('title')}</SSText>
         }}
       />
-      {isLoadingBasic && (
+      {isLoadingBasic ? (
         <View style={styles.loadingContainer}>
           <SSLoader size={80} />
         </View>
-      )}
-      <ScrollView showsVerticalScrollIndicator={false}>
+      ) : (
+        <ScrollView showsVerticalScrollIndicator={false}>
         <SSVStack gap="xl" style={{ paddingBottom: 32, paddingTop: 20 }}>
           <SSVStack gap="sm">
             <SSExplorerSectionHeader
@@ -216,6 +216,7 @@ export default function ExplorerMempool() {
           ) : null}
         </SSVStack>
       </ScrollView>
+      )}
     </SSMainLayout>
   )
 }

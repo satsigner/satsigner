@@ -171,8 +171,7 @@ function AddressDetails() {
   const automaticTagsByTxid = getAutomaticTagsByTxid(account)
 
   if (!address) {
-    router.back()
-    return null
+    return <Redirect href={`/signer/bitcoin/account/${id}`} />
   }
 
   const exposureAnalysis = analyzeAccountExposure(account, {
@@ -205,8 +204,8 @@ function AddressDetails() {
         onConfirm={confirmSweep}
         onCancel={cancelSweep}
       />
-      <ScrollView>
-        <SSMainLayout style={{ paddingBottom: 24, paddingTop: 12 }}>
+      <SSMainLayout style={{ paddingBottom: 24, paddingTop: 12 }}>
+        <ScrollView showsVerticalScrollIndicator={false}>
           <SSVStack>
             <SSVStack>
               <SSText weight="bold" uppercase size="md">
@@ -416,8 +415,8 @@ function AddressDetails() {
               />
             </SSVStack>
           </SSVStack>
-        </SSMainLayout>
-      </ScrollView>
+        </ScrollView>
+      </SSMainLayout>
       <SSModal
         visible={showKeyPinEntry}
         onClose={() => setShowKeyPinEntry(false)}

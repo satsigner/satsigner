@@ -1,11 +1,10 @@
-import { Redirect, router, useLocalSearchParams } from 'expo-router'
+import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { StyleSheet } from 'react-native'
 import DraggableFlatList, {
   ScaleDecorator
 } from 'react-native-draggable-flatlist'
 import type { RenderItemParams } from 'react-native-draggable-flatlist'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -21,6 +20,7 @@ import SSVStack from '@/layouts/SSVStack'
 import { t, tn } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import { useSettingsStore } from '@/store/settings'
+import { Colors } from '@/styles'
 import type { Account, Key, Secret } from '@/types/models/Account'
 import type { Address, WatchedAddress } from '@/types/models/Address'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
@@ -222,41 +222,42 @@ export function ManageAccountAddresses({
 
   return (
     <SSMainLayout style={[styles.container, styles.mainContainer]}>
-      <SafeAreaView style={styles.container}>
-        <SSVStack style={styles.container}>
-          <SSText uppercase size="lg" weight="bold" center>
-            {tl('title')}
-          </SSText>
-          <SSVStack gap="lg" style={styles.container}>
-            <DraggableFlatList
-              data={addresses}
-              onDragEnd={({ data }: { data: WatchedAddress[] }) =>
-                setAddresses(data)
-              }
-              keyExtractor={(item: WatchedAddress) => item.address}
-              renderItem={renderItem}
-              style={{ flex: 1 }}
-              dragItemOverflow
-              containerStyle={styles.container}
-            />
-          </SSVStack>
-          <SSVStack gap="sm">
-            <SSButton
-              label={tl('addBtn')}
-              variant="outline"
-              uppercase
-              onPress={handleShowAddAddress}
-            />
-            <SSButton
-              label={t('common.save')}
-              variant="secondary"
-              uppercase
-              disabled={addresses.length < 2}
-              onPress={handleSaveChanges}
-            />
-          </SSVStack>
+      <Stack.Screen
+        options={{
+          headerRight: undefined,
+          headerTitle: () => <SSText uppercase>{tl('title')}</SSText>
+        }}
+      />
+      <SSVStack style={styles.container}>
+        <SSVStack gap="lg" style={styles.container}>
+          <DraggableFlatList
+            data={addresses}
+            onDragEnd={({ data }: { data: WatchedAddress[] }) =>
+              setAddresses(data)
+            }
+            keyExtractor={(item: WatchedAddress) => item.address}
+            renderItem={renderItem}
+            style={{ flex: 1 }}
+            dragItemOverflow
+            containerStyle={styles.container}
+          />
         </SSVStack>
-      </SafeAreaView>
+        <SSVStack gap="sm">
+          <SSButton
+            label={tl('addBtn')}
+            variant="outline"
+            uppercase
+            onPress={handleShowAddAddress}
+          />
+          <SSButton
+            label={t('common.save')}
+            variant="secondary"
+            uppercase
+            disabled={addresses.length < 2}
+            onPress={handleSaveChanges}
+          />
+        </SSVStack>
+      </SSVStack>
       <SSModal
         visible={showDeleteAddressModal}
         onClose={() => setShowDeleteAddressModal(false)}
@@ -325,7 +326,7 @@ const styles = StyleSheet.create({
     marginVertical: 10
   },
   addressItemActive: {
-    backgroundColor: '#333',
+    backgroundColor: Colors.gray[700],
     borderRadius: 16,
     paddingHorizontal: 16,
     paddingVertical: 12

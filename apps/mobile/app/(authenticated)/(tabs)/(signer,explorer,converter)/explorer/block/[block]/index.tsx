@@ -168,7 +168,7 @@ export default function ExplorerBlockDetail() {
   }
 
   return (
-    <ScrollView>
+    <SSMainLayout style={styles.container}>
       <Stack.Screen
         options={{
           headerTitle: () => (
@@ -190,7 +190,7 @@ export default function ExplorerBlockDetail() {
           )
         }}
       />
-      <SSMainLayout style={styles.container}>
+      <ScrollView showsVerticalScrollIndicator={false}>
         {height === null ? (
           <SSText color="muted" center>
             {tn('invalid')}
@@ -382,8 +382,8 @@ export default function ExplorerBlockDetail() {
             </SSVStack>
           </SSVStack>
         ) : null}
-      </SSMainLayout>
-    </ScrollView>
+      </ScrollView>
+    </SSMainLayout>
   )
 }
 

@@ -72,13 +72,13 @@ function SSNostrRelaysSelection() {
   }
 
   return (
-    <SSScrollView>
+    <SSMainLayout style={styles.mainLayout}>
       <Stack.Screen
         options={{
           headerTitle: () => <SSText uppercase>{tl('title')}</SSText>
         }}
       />
-      <SSMainLayout style={styles.mainLayout}>
+      <SSScrollView showsVerticalScrollIndicator={false}>
         <SSVStack gap="lg">
           <SSVStack gap="sm">
             <SSText uppercase>{tl('public')}</SSText>
@@ -134,8 +134,8 @@ function SSNostrRelaysSelection() {
             onPress={saveChanges}
           />
         </SSVStack>
-      </SSMainLayout>
-    </SSScrollView>
+      </SSScrollView>
+    </SSMainLayout>
   )
 }
 
