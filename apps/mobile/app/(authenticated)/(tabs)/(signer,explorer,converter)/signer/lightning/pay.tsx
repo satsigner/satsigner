@@ -30,6 +30,7 @@ import { useBrantaPayeeLookup } from '@/hooks/useBrantaPayeeLookup'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import { useFetchBitcoinPrice } from '@/hooks/useFetchBitcoinPrice'
 import { useLND } from '@/hooks/useLND'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import { useStateMachine } from '@/hooks/useStateMachine'
 import SSFormLayout from '@/layouts/SSFormLayout'
 import SSHStack from '@/layouts/SSHStack'
@@ -157,8 +158,9 @@ export default function PayPage() {
   const [onchainAmountSat, setOnchainAmountSat] = useState(0)
   const [satPerVbyteText, setSatPerVbyteText] = useState('')
 
+  const isAllowed = useServiceAccess('lightning')
   const balanceQuery = useQuery({
-    enabled: Boolean(config) && activeTab === 'onchain',
+    enabled: isAllowed && Boolean(config) && activeTab === 'onchain',
     queryFn: getBalance,
     queryKey: ['lnd', 'onchain-balance', config?.url]
   })

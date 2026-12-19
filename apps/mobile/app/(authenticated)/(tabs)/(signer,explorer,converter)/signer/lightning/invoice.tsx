@@ -23,6 +23,7 @@ import { LND_INVOICE_POLL_MS } from '@/constants/lightning'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import { useFetchBitcoinPrice } from '@/hooks/useFetchBitcoinPrice'
 import { useLND } from '@/hooks/useLND'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
@@ -92,8 +93,9 @@ export default function InvoicePage() {
   const [isGeneratingAddress, setIsGeneratingAddress] = useState(false)
 
   const newAddressQueryKey = ['lnd', 'new-address', config?.url]
+  const isAllowed = useServiceAccess('lightning')
   const addressQuery = useQuery({
-    enabled: Boolean(config) && activeTab === 'onchain',
+    enabled: isAllowed && Boolean(config) && activeTab === 'onchain',
     queryFn: () => getNewAddress(false),
     queryKey: newAddressQueryKey
   })
