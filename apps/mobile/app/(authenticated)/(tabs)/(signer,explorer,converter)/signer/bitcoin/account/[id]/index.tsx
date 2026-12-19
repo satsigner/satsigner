@@ -86,6 +86,7 @@ import {
 import { PRIVACY_MASK } from '@/constants/privacy'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
+import { useAutoConnection } from '@/hooks/useAutoConnection'
 import { useBitcoinContentHandler } from '@/hooks/useBitcoinContentHandler'
 import { useContentHandler } from '@/hooks/useContentHandler'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
@@ -2215,8 +2216,10 @@ function UnlockedAccountView() {
   const {
     blockHeight: networkBlockHeight,
     nextBlockFee,
-    blockHeightSource
+    blockHeightSource,
+    refetchNetworkInfo
   } = useNetworkInfo()
+  const isNostrAuto = useAutoConnection(account?.network)
 
   const closePasteModalRef = useRef<() => void>(() => {
     // set after useContentHandler; avoids circular hook order
@@ -2276,7 +2279,7 @@ function UnlockedAccountView() {
   // Only id and readiness restart it: the service reads the latest account
   // from the store, so label or DM updates must not resubscribe.
   useEffect(() => {
-    if (hasNostrReady && id) {
+    if (isNostrAuto && hasNostrReady && id) {
       void nostrSyncService.startSync(id)
     }
 
@@ -2285,7 +2288,7 @@ function UnlockedAccountView() {
         void nostrSyncService.stopSync(id)
       }
     }
-  }, [id, hasNostrReady])
+  }, [id, hasNostrReady, isNostrAuto])
 
   // Memoize headerRight so React Navigation doesn't receive a new function
   // reference on every DM update, which would interrupt in-progress tap gestures.
@@ -2381,7 +2384,11 @@ function UnlockedAccountView() {
 
   async function refreshWithDepth(depth: RefreshDepth) {
     setRefreshing(true)
-    await Promise.all([fetchPrices(fiatPriceApiUrl), refreshAccount(depth)])
+    await Promise.all([
+      fetchPrices(fiatPriceApiUrl),
+      refetchNetworkInfo(),
+      refreshAccount(depth)
+    ])
     refreshAccountLabels()
     setRefreshing(false)
   }

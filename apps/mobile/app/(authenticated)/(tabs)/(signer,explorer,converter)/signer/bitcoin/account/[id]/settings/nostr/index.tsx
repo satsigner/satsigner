@@ -30,6 +30,7 @@ import {
   NOSTR_SYNCING_MESSAGE_ROTATE_MS,
   NOSTR_TRUST_SYNC_RESTART_DELAY_MS
 } from '@/constants/nostr'
+import { useAutoConnection } from '@/hooks/useAutoConnection'
 import useNostrSync from '@/hooks/useNostrSync'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
@@ -820,6 +821,8 @@ export default function NostrSync() {
     }
   }, [accountId, hasNostr, relayCount]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const isAuto = useAutoConnection(account?.network)
+
   // startSync is idempotent: it only resubscribes when relays or keys
   // differ from the running sync, so revisiting this screen costs nothing.
   const syncConfigKey = [
@@ -829,11 +832,11 @@ export default function NostrSync() {
     ...(account?.nostr?.relays ?? []).toSorted()
   ].join('|')
   useEffect(() => {
-    if (!accountId) {
+    if (!accountId || !isAuto) {
       return
     }
     void nostrSyncService.startSync(accountId)
-  }, [accountId, syncConfigKey])
+  }, [accountId, isAuto, syncConfigKey])
 
   if (!accountId || !account) {
     return <Redirect href="/" />

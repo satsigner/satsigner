@@ -18,6 +18,7 @@ import SSAmountDisplay from '@/components/SSAmountDisplay'
 import SSBlockFeePriceRow from '@/components/SSBlockFeePriceRow'
 import SSButton from '@/components/SSButton'
 import SSConnectionStatusIndicator from '@/components/SSConnectionStatusIndicator'
+import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSPressable from '@/components/SSPressable'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
@@ -39,6 +40,7 @@ import useAccountBuilderFinish from '@/hooks/useAccountBuilderFinish'
 import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import useAccountsFingerprints from '@/hooks/useAccountsFingerprints'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
+import { useFetchBitcoinPrice } from '@/hooks/useFetchBitcoinPrice'
 import { useFiatData } from '@/hooks/useFiatData'
 import { useNetworkInfo } from '@/hooks/useNetworkInfo'
 import useSyncAccountWithAddress from '@/hooks/useSyncAccountWithAddress'
@@ -129,7 +131,8 @@ export default function AccountList() {
       state.importLabels
     ])
   )
-  const { fiatPriceApiUrl, showCurrentFiat } = useFiatData()
+  const { fiatPriceApiUrl } = useFiatData()
+  useFetchBitcoinPrice()
   const [
     clearAccount,
     getAccountData,
@@ -213,7 +216,13 @@ export default function AccountList() {
 
   const [connectionStatus, , serverPrivacy, connectionParts] =
     useVerifyConnection()
-  const { blockHeight, nextBlockFee, blockHeightSource } = useNetworkInfo()
+  const {
+    blockHeight,
+    blockHeightSource,
+    isFetchingNetworkInfo,
+    nextBlockFee,
+    refetchNetworkInfo
+  } = useNetworkInfo()
 
   async function syncAccounts() {
     if (connectionMode !== 'auto') {
@@ -275,12 +284,9 @@ export default function AccountList() {
     syncAccounts()
   }, [network]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    if (!showCurrentFiat) {
-      return
-    }
-    fetchPrices(fiatPriceApiUrl)
-  }, [fetchPrices, fiatPriceApiUrl, showCurrentFiat])
+  async function fetchNetworkData() {
+    await Promise.all([refetchNetworkInfo(), fetchPrices(fiatPriceApiUrl)])
+  }
 
   function handleOnNavigateToAddAccount() {
     clearAccount()
@@ -787,6 +793,11 @@ export default function AccountList() {
               nextBlockFee={nextBlockFee}
               blockHeightSource={blockHeightSource}
               onPress={() => router.navigate('/explorer/chaintip')}
+            />
+            <SSManualFetchButton
+              loading={isFetchingNetworkInfo}
+              onPress={fetchNetworkData}
+              style={{ height: 36, marginVertical: 8 }}
             />
             <SSHStack
               gap="xxs"
