@@ -7,6 +7,7 @@ import {
 import { NostrAPI } from '@/api/nostr'
 import { NOSTR_FEED_STALE_TIME_MS } from '@/constants/nostr'
 import { nostrKeys } from '@/db/keys'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import { getPubKeyHexFromNpub } from '@/utils/nostr'
 import { getNostrContactsRelaysKey } from '@/utils/nostrContacts'
 import {
@@ -54,8 +55,10 @@ function useNostrFeedFetch({
     void queryClient.resetQueries({ queryKey })
   }
 
+  const isNostrAllowed = useServiceAccess('nostr')
   const query = useInfiniteQuery({
-    enabled: enabled && relays.length > 0 && authors.length > 0,
+    enabled:
+      isNostrAllowed && enabled && relays.length > 0 && authors.length > 0,
     getNextPageParam: (
       _lastPage,
       pages: NostrFeedNotesPage[],

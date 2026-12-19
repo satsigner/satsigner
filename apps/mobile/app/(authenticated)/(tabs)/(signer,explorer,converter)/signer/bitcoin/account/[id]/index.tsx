@@ -86,7 +86,6 @@ import {
 import { PRIVACY_MASK } from '@/constants/privacy'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
-import { useAutoConnection } from '@/hooks/useAutoConnection'
 import { useBitcoinContentHandler } from '@/hooks/useBitcoinContentHandler'
 import { useContentHandler } from '@/hooks/useContentHandler'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
@@ -97,6 +96,7 @@ import useGetAccountWallet, {
 } from '@/hooks/useGetAccountWallet'
 import { useNetworkInfo } from '@/hooks/useNetworkInfo'
 import { useNow } from '@/hooks/useNow'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import useSyncAccountWithAddress from '@/hooks/useSyncAccountWithAddress'
 import useSyncAccountWithWallet from '@/hooks/useSyncAccountWithWallet'
 import useVerifyConnection from '@/hooks/useVerifyConnection'
@@ -2219,7 +2219,7 @@ function UnlockedAccountView() {
     blockHeightSource,
     refetchNetworkInfo
   } = useNetworkInfo()
-  const isNostrAuto = useAutoConnection(account?.network)
+  const isNostrAllowed = useServiceAccess('nostr', account?.network)
 
   const closePasteModalRef = useRef<() => void>(() => {
     // set after useContentHandler; avoids circular hook order
@@ -2279,7 +2279,7 @@ function UnlockedAccountView() {
   // Only id and readiness restart it: the service reads the latest account
   // from the store, so label or DM updates must not resubscribe.
   useEffect(() => {
-    if (isNostrAuto && hasNostrReady && id) {
+    if (isNostrAllowed && hasNostrReady && id) {
       void nostrSyncService.startSync(id)
     }
 
@@ -2288,7 +2288,7 @@ function UnlockedAccountView() {
         void nostrSyncService.stopSync(id)
       }
     }
-  }, [id, hasNostrReady, isNostrAuto])
+  }, [id, hasNostrReady, isNostrAllowed])
 
   // Memoize headerRight so React Navigation doesn't receive a new function
   // reference on every DM update, which would interrupt in-progress tap gestures.

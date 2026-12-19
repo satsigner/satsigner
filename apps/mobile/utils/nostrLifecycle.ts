@@ -6,8 +6,8 @@ import type { AppStateStatus, NativeEventSubscription } from 'react-native'
 import { reconnectNdkForRelays } from '@/api/nostr'
 import { queryClient } from '@/lib/queryClient'
 import { useAccountsStore } from '@/store/accounts'
-import { isAutoConnection } from '@/store/blockchain'
 import { useNostrStore } from '@/store/nostr'
+import { isServiceAllowed } from '@/store/serviceAccess'
 import { isReadyForSync, nostrSyncService } from '@/utils/nostrSyncService'
 
 type NostrLifecycleHandler = {
@@ -67,7 +67,7 @@ async function resumeAccountSync(accountId: string): Promise<boolean> {
   const account = useAccountsStore
     .getState()
     .accounts.find((a) => a.id === accountId)
-  if (!isReadyForSync(account) || !isAutoConnection(account.network)) {
+  if (!isReadyForSync(account) || !isServiceAllowed('nostr', account.network)) {
     return false
   }
   await reconnectNdkForRelays(account.nostr.relays).catch(() => undefined)

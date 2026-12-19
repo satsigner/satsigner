@@ -30,8 +30,8 @@ import {
   NOSTR_SYNCING_MESSAGE_ROTATE_MS,
   NOSTR_TRUST_SYNC_RESTART_DELAY_MS
 } from '@/constants/nostr'
-import { useAutoConnection } from '@/hooks/useAutoConnection'
 import useNostrSync from '@/hooks/useNostrSync'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
@@ -821,7 +821,7 @@ export default function NostrSync() {
     }
   }, [accountId, hasNostr, relayCount]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const isAuto = useAutoConnection(account?.network)
+  const isNostrAllowed = useServiceAccess('nostr', account?.network)
 
   // startSync is idempotent: it only resubscribes when relays or keys
   // differ from the running sync, so revisiting this screen costs nothing.
@@ -832,11 +832,11 @@ export default function NostrSync() {
     ...(account?.nostr?.relays ?? []).toSorted()
   ].join('|')
   useEffect(() => {
-    if (!accountId || !isAuto) {
+    if (!accountId || !isNostrAllowed) {
       return
     }
     void nostrSyncService.startSync(accountId)
-  }, [accountId, isAuto, syncConfigKey])
+  }, [accountId, isNostrAllowed, syncConfigKey])
 
   if (!accountId || !account) {
     return <Redirect href="/" />
@@ -924,7 +924,7 @@ export default function NostrSync() {
                   <SSVStack gap="xxs">
                     {showDeviceKind0 && (
                       <SSVStack gap="xs" style={styles.deviceProfileRow}>
-                        {deviceKind0Picture && (
+                        {isNostrAllowed && deviceKind0Picture && (
                           <Image
                             source={{ uri: deviceKind0Picture }}
                             style={styles.deviceProfilePicture}
@@ -1023,7 +1023,8 @@ export default function NostrSync() {
                                 style={{ opacity: isSyncing ? 0.5 : 1 }}
                               >
                                 <SSHStack gap="sm" style={styles.memberRow}>
-                                  {account?.nostr?.npubProfiles?.[member.npub]
+                                  {isNostrAllowed &&
+                                  account?.nostr?.npubProfiles?.[member.npub]
                                     ?.picture ? (
                                     <Image
                                       source={{
