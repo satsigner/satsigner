@@ -1460,6 +1460,8 @@
     "feeChartLoading": "Loading chart...",
     "feeChartStale": "Could not refresh fee data. Showing the last loaded chart.",
     "fetchNetworkData": "Fetch network data",
+    "connectService": "Connect",
+    "manualServiceNotice": "Manual connection mode: nothing loads until you connect. Stays connected until the app locks.",
     "loading": "Loading",
     "loadingX": "Loading %{x}...",
     "loadMore": "Load more",
