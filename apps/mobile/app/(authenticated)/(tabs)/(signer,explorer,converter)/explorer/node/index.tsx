@@ -7,6 +7,7 @@ import SSButton from '@/components/SSButton'
 import SSExplorerRow from '@/components/SSExplorerRow'
 import SSExplorerSectionHeader from '@/components/SSExplorerSectionHeader'
 import SSLoader from '@/components/SSLoader'
+import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSText from '@/components/SSText'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useChainData } from '@/hooks/useChainData'
@@ -32,12 +33,16 @@ export default function ExplorerNode() {
   const {
     data: chainData,
     isError: isChainError,
-    isLoading: isLoadingChain
+    isFetching: isFetchingChain,
+    isLoading: isLoadingChain,
+    refetch: refetchChain
   } = useChainData()
   const {
     data: serverInfo,
     isError: isServerInfoError,
-    isLoading: isLoadingInfo
+    isFetching: isFetchingInfo,
+    isLoading: isLoadingInfo,
+    refetch: refetchInfo
   } = useBackendServerInfo()
   const { data: bitnodesInfo, isLoading: isLoadingBitnodes } =
     useBitnodesNodeInfo(showExternal)
@@ -59,6 +64,13 @@ export default function ExplorerNode() {
     return tnTime(`${unit}sAgo`, { value: floored.toString() })
   }
 
+  function fetchData() {
+    void refetchChain()
+    if (showServerInfo) {
+      void refetchInfo()
+    }
+  }
+
   return (
     <SSMainLayout style={styles.container}>
       <Stack.Screen
@@ -73,6 +85,10 @@ export default function ExplorerNode() {
       )}
       <ScrollView showsVerticalScrollIndicator={false}>
         <SSVStack gap="xl" style={{ paddingBottom: 32, paddingTop: 20 }}>
+          <SSManualFetchButton
+            loading={isFetchingChain || isFetchingInfo}
+            onPress={fetchData}
+          />
           {/* Server configuration — from local config, no network needed */}
           <SSVStack gap="sm">
             <SSText uppercase size="md" style={styles.sectionTitle}>

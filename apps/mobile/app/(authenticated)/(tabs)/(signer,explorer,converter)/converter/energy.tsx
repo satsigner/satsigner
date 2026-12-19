@@ -7,6 +7,7 @@ import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
 import SSButton from '@/components/SSButton'
+import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
 import {
@@ -439,7 +440,14 @@ export default function Energy() {
 
   const [blockchainInfo, setBlockchainInfo] =
     useState<EnergyBlockchainInfo | null>(null)
-  const { data: latestHashRate } = useNetworkHashRate(blockchainInfo?.chain)
+  const {
+    data: latestHashRate,
+    isFetching: isFetchingHashRate,
+    refetch: refetchHashRate
+  } = useNetworkHashRate(blockchainInfo?.chain)
+  function fetchHashRate() {
+    void refetchHashRate()
+  }
   const networkHashRate = formatNetworkHashRate(
     blockchainInfo?.chain,
     latestHashRate
@@ -1583,6 +1591,12 @@ export default function Energy() {
                   <SSText size="xs" color="muted">
                     {tn('hashRate')}
                   </SSText>
+                  {blockchainInfo ? (
+                    <SSManualFetchButton
+                      loading={isFetchingHashRate}
+                      onPress={fetchHashRate}
+                    />
+                  ) : null}
                 </SSVStack>
               </SSHStack>
             </SSVStack>

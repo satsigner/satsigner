@@ -6,6 +6,7 @@ import SSExplorerRow from '@/components/SSExplorerRow'
 import SSExplorerSectionHeader from '@/components/SSExplorerSectionHeader'
 import SSHalvingProgress from '@/components/SSHalvingProgress'
 import SSLoader from '@/components/SSLoader'
+import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSText from '@/components/SSText'
 import { SATS_PER_BITCOIN, ZERO_BTC_LABEL } from '@/constants/btc'
 import {
@@ -52,7 +53,13 @@ export default function ExplorerHalving() {
   )
   const { server } = configs[selectedNetwork]
 
-  const { data: chainData, isError, isLoading } = useChainData()
+  const {
+    data: chainData,
+    isError,
+    isFetching,
+    isLoading,
+    refetch
+  } = useChainData()
 
   const height = chainData?.height ?? null
   const epoch = height !== null ? halvingEpoch(height) : null
@@ -72,6 +79,10 @@ export default function ExplorerHalving() {
     return `${server.name} (${server.backend})`
   }
 
+  function fetchData() {
+    void refetch()
+  }
+
   return (
     <SSMainLayout style={styles.container}>
       <Stack.Screen
@@ -86,6 +97,7 @@ export default function ExplorerHalving() {
       )}
       <ScrollView showsVerticalScrollIndicator={false}>
         <SSVStack gap="xl" style={{ paddingBottom: 32, paddingTop: 20 }}>
+          <SSManualFetchButton loading={isFetching} onPress={fetchData} />
           {/* Epoch progress visualization — shown at top by default */}
           {height !== null && (
             <SSVStack
