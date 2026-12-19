@@ -122,7 +122,8 @@ function useVerifyConnection() {
     await readDeviceConnectivity()
     refetch({ cancelRefetch: false })
 
-    return addNetInfoListener((netInfoState) => {
+    let reconnectTimer: ReturnType<typeof setTimeout> | undefined
+    const removeListener = addNetInfoListener((netInfoState) => {
       const next = netInfoState.isConnected
       if (deviceConnectivity.isConnected === next) {
         return
@@ -132,16 +133,25 @@ function useVerifyConnection() {
         refetch()
         return
       }
-      setTimeout(() => {
+      clearTimeout(reconnectTimer)
+      reconnectTimer = setTimeout(() => {
         refetch()
       }, NETINFO_RECONNECT_DELAY_MS)
     })
+    return () => {
+      clearTimeout(reconnectTimer)
+      removeListener()
+    }
   }, [config.connectionMode, refetch])
 
+  // `refetch` ignores `enabled`, so manual mode has to be checked here too.
   useAsyncEffect(async () => {
+    if (config.connectionMode === 'manual') {
+      return
+    }
     await readDeviceConnectivity()
     refetch({ cancelRefetch: false })
-  }, [server.url, refetch])
+  }, [server.url, config.connectionMode, refetch])
 
   const trimmedUrl = trimOnionAddress(server.url)
   const connectionString =
