@@ -89,6 +89,56 @@ describe('ensureArkWalletOpen', () => {
 
     expect(open).not.toHaveBeenCalled()
   })
+
+  describe('with two wallets on one seed', () => {
+    const LATER_ACCOUNT: ArkAccount = {
+      ...ARK_ACCOUNT,
+      id: 'ark-2',
+      name: 'Ark backup'
+    }
+
+    beforeEach(() => {
+      useArkStore.getState().addAccount(LATER_ACCOUNT)
+      jest.spyOn(encrypted, 'getArkMnemonic').mockResolvedValue(MNEMONIC)
+    })
+
+    it('keeps the later wallet closed and names the one that runs', async () => {
+      const open = jest.spyOn(arkApi, 'openArkWallet').mockResolvedValue()
+
+      await expect(ensureArkWalletOpen(LATER_ACCOUNT.id)).rejects.toThrow(
+        t('ark.error.seedInUseBy', { name: ARK_ACCOUNT.name })
+      )
+
+      expect(open).not.toHaveBeenCalled()
+    })
+
+    it('opens the first wallet in the list', async () => {
+      const open = jest.spyOn(arkApi, 'openArkWallet').mockResolvedValue()
+
+      await expect(ensureArkWalletOpen(ARK_ACCOUNT.id)).resolves.toBe(true)
+
+      expect(open).toHaveBeenCalledWith(
+        expect.objectContaining({ accountId: ARK_ACCOUNT.id })
+      )
+    })
+
+    it('opens the later wallet when the seeds differ', async () => {
+      jest
+        .spyOn(encrypted, 'getArkMnemonic')
+        .mockImplementation((accountId) =>
+          Promise.resolve(
+            accountId === LATER_ACCOUNT.id ? MNEMONIC : `${MNEMONIC} extra`
+          )
+        )
+      const open = jest.spyOn(arkApi, 'openArkWallet').mockResolvedValue()
+
+      await expect(ensureArkWalletOpen(LATER_ACCOUNT.id)).resolves.toBe(true)
+
+      expect(open).toHaveBeenCalledWith(
+        expect.objectContaining({ accountId: LATER_ACCOUNT.id })
+      )
+    })
+  })
 })
 
 describe('createArkWalletWhileUnlocked', () => {

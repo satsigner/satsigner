@@ -11,6 +11,12 @@ describe('getArkWalletLoadErrorMessage', () => {
     )
   })
 
+  it('names the wallet that runs on the shared seed', () => {
+    expect(getArkWalletLoadErrorMessage(new ArkSeedInUseError('Berlin'))).toBe(
+      t('ark.error.seedInUseBy', { name: 'Berlin' })
+    )
+  })
+
   it('keeps other load errors generic', () => {
     expect(getArkWalletLoadErrorMessage(new Error('esplora timeout'))).toBe(
       t('ark.error.walletLoad')

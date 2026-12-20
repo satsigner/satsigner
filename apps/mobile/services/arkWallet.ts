@@ -15,6 +15,7 @@ import { useAuthStore } from '@/store/auth'
 import type { ArkAccount, ArkWalletArgs } from '@/types/models/Ark'
 import { isAppLocked } from '@/utils/appLifecycle'
 import { getArkServer } from '@/utils/ark'
+import { ArkSeedInUseError } from '@/utils/arkError'
 import { devLog, devStep } from '@/utils/devConsole'
 import { normalizeMnemonic } from '@/utils/seed'
 
@@ -25,6 +26,49 @@ function throwIfAppLocked(): void {
   if (isAppLocked(useAuthStore.getState())) {
     throw new Error(ARK_WALLET_LOCKED)
   }
+}
+
+type ArkSeedOwner = Pick<ArkAccount, 'network' | 'serverId'> & {
+  mnemonic: string
+}
+
+function getSameServerArkAccounts({
+  network,
+  serverId
+}: Pick<ArkAccount, 'network' | 'serverId'>): ArkAccount[] {
+  return useArkStore
+    .getState()
+    .accounts.filter(
+      (account) => account.network === network && account.serverId === serverId
+    )
+}
+
+async function findArkSeedHolder(
+  candidates: ArkAccount[],
+  mnemonic: string
+): Promise<ArkAccount | undefined> {
+  const storedMnemonics = await Promise.all(
+    candidates.map((account) => getArkMnemonic(account.id))
+  )
+  const seed = normalizeMnemonic(mnemonic)
+  return candidates.find((_account, index) => {
+    const stored = storedMnemonics[index]
+    return !!stored && normalizeMnemonic(stored) === seed
+  })
+}
+
+// Wallets made before same-seed wallets were refused may share a seed. The
+// first one in the list always runs, so the same one opens on every start.
+function findEarlierArkSeedHolder(
+  account: ArkAccount,
+  mnemonic: string
+): Promise<ArkAccount | undefined> {
+  const sameServerAccounts = getSameServerArkAccounts(account)
+  const position = sameServerAccounts.findIndex(({ id }) => id === account.id)
+  if (position <= 0) {
+    return Promise.resolve(undefined)
+  }
+  return findArkSeedHolder(sameServerAccounts.slice(0, position), mnemonic)
 }
 
 export async function ensureArkWalletOpen(accountId: string): Promise<true> {
@@ -40,6 +84,11 @@ export async function ensureArkWalletOpen(accountId: string): Promise<true> {
     throw new Error('Ark mnemonic not found in secure storage')
   }
 
+  const seedHolder = await findEarlierArkSeedHolder(account, mnemonic)
+  if (seedHolder) {
+    throw new ArkSeedInUseError(seedHolder.name)
+  }
+
   const datadir = await ensureArkDatadir(accountId)
   await devStep('ark', `open wallet ${account.name}`)
   throwIfAppLocked()
@@ -53,10 +102,6 @@ export async function ensureArkWalletOpen(accountId: string): Promise<true> {
   return true
 }
 
-type ArkSeedOwner = Pick<ArkAccount, 'network' | 'serverId'> & {
-  mnemonic: string
-}
-
 /**
  * Refuses a new Ark wallet on a seed that an existing one already uses on the
  * same Ark server. Both would act on the same VTXOs.
@@ -66,19 +111,10 @@ export async function assertArkSeedUnused({
   network,
   serverId
 }: ArkSeedOwner): Promise<void> {
-  const sameServerAccounts = useArkStore
-    .getState()
-    .accounts.filter(
-      (account) => account.network === network && account.serverId === serverId
-    )
-  const storedMnemonics = await Promise.all(
-    sameServerAccounts.map((account) => getArkMnemonic(account.id))
+  const holder = await findArkSeedHolder(
+    getSameServerArkAccounts({ network, serverId }),
+    mnemonic
   )
-  const seed = normalizeMnemonic(mnemonic)
-  const holder = sameServerAccounts.find((_account, index) => {
-    const stored = storedMnemonics[index]
-    return !!stored && normalizeMnemonic(stored) === seed
-  })
   if (holder) {
     throw new Error(t('ark.account.error.seedInUse', { name: holder.name }))
   }

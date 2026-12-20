@@ -10,13 +10,17 @@ export class ArkOperationBusyError extends Error {
   }
 }
 
-// Thrown before opening an Ark wallet whose seed another open wallet already
-// uses on the same Ark server. Both would act on the same VTXOs.
+// Thrown before opening an Ark wallet whose seed another wallet already uses on
+// the same Ark server. Both would act on the same VTXOs.
 export class ArkSeedInUseError extends Error {
   name = 'ArkSeedInUseError'
 
-  constructor() {
-    super(t('ark.error.seedInUse'))
+  constructor(holderName?: string) {
+    super(
+      holderName
+        ? t('ark.error.seedInUseBy', { name: holderName })
+        : t('ark.error.seedInUse')
+    )
   }
 }
 
