@@ -216,7 +216,9 @@ export function useArkNotifications() {
     // iOS may come back through inactive, so remember the background stay.
     let backgroundedSinceActive = AppState.currentState === 'background'
     const subscription = AppState.addEventListener('change', (next) => {
-      backgroundedSinceActive ||= next === 'background'
+      if (next === 'background') {
+        backgroundedSinceActive = true
+      }
       if (next === 'active' && lastState?.match(/background|inactive/)) {
         handleAppForeground(queryClient, backgroundedSinceActive)
       }
