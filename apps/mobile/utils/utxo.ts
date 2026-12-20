@@ -13,6 +13,7 @@ import {
   isSegwitInput,
   SEGWIT_OVERHEAD_VBYTES
 } from '@/utils/transaction'
+import type { MultisigSpendPolicy } from '@/utils/transaction'
 
 import { getUtxoOutpoint } from './outpoint'
 
@@ -46,6 +47,7 @@ type UtxoSelectionOptions = {
   seed: number
   inputShuffleSeed?: number
   feeFn?: (inputCount: number, hasChange: boolean) => number
+  multisig?: MultisigSpendPolicy
 }
 
 type StonewallChangeOutput = {
@@ -225,13 +227,14 @@ function sortUtxosForSparrowSelection(
 function buildOutputGroups(
   utxos: Utxo[],
   feeRate: number,
-  longTermFeeRate: number
+  longTermFeeRate: number,
+  multisig?: MultisigSpendPolicy
 ): OutputGroup[] {
   const groups = new Map<string, OutputGroup>()
 
   for (const utxo of utxos) {
     const scriptType = getUtxoScriptType(utxo)
-    const inputVbytes = getInputVbytes(scriptType)
+    const inputVbytes = getInputVbytes(scriptType, multisig)
     // Sparrow truncates (long cast) rather than rounds: floor(WU * rate / 4)
     const fee = Math.floor(inputVbytes * feeRate)
     const longTermFee = Math.floor(inputVbytes * longTermFeeRate)
@@ -282,11 +285,12 @@ function getNoInputsFee(
   outputs: Output[],
   feeRate: number,
   recipientScriptType: ScriptVersionType,
-  walletScriptType: ScriptVersionType
+  walletScriptType: ScriptVersionType,
+  multisig?: MultisigSpendPolicy
 ): number {
   const recipientVbytes = getRecipientVbytes(outputs, recipientScriptType)
   // Sparrow sets the segwit flag (0.5 vbyte) when the wallet spends witness inputs.
-  const segwitOverhead = isSegwitInput(walletScriptType)
+  const segwitOverhead = isSegwitInput(walletScriptType, multisig)
     ? SEGWIT_OVERHEAD_VBYTES
     : 0
   // Sparrow ceils the no-inputs weight: ceil(noInputsWU * rate / 4)
@@ -303,11 +307,14 @@ function getNoInputsFee(
 function getCostOfChange(
   feeRate: number,
   longTermFeeRate: number,
-  changeScriptType: ScriptVersionType
+  changeScriptType: ScriptVersionType,
+  multisig?: MultisigSpendPolicy
 ): number {
   const changeOutputVbytes = getOutputVbytes(changeScriptType)
   // Sparrow's getInputVbytes ceils WU/4, and getFee truncates the final sum
-  const changeInputVbytes = Math.ceil(getInputVbytes(changeScriptType))
+  const changeInputVbytes = Math.ceil(
+    getInputVbytes(changeScriptType, multisig)
+  )
   return Math.floor(
     changeOutputVbytes * feeRate + changeInputVbytes * longTermFeeRate
   )
@@ -656,14 +663,15 @@ function isMinRelayFeeRate(feeRate: number): boolean {
 function estimateFee(
   inputs: Utxo[],
   outputVbytes: number,
-  feeRate: number
+  feeRate: number,
+  multisig?: MultisigSpendPolicy
 ): number {
   const inputVbytes = inputs.reduce(
-    (sum, utxo) => sum + getInputVbytes(getUtxoScriptType(utxo)),
+    (sum, utxo) => sum + getInputVbytes(getUtxoScriptType(utxo), multisig),
     0
   )
   const segwitOverhead = inputs.some((utxo) =>
-    isSegwitInput(getUtxoScriptType(utxo))
+    isSegwitInput(getUtxoScriptType(utxo), multisig)
   )
     ? SEGWIT_OVERHEAD_VBYTES
     : 0
@@ -692,10 +700,15 @@ function buildSingleSetResult(
 
   const feeWithChange = options.feeFn
     ? options.feeFn(inputs.length, true)
-    : estimateFee(inputs, recipientVbytes + changeVbytes, feeRate)
+    : estimateFee(
+        inputs,
+        recipientVbytes + changeVbytes,
+        feeRate,
+        options.multisig
+      )
   const feeWithoutChange = options.feeFn
     ? options.feeFn(inputs.length, false)
-    : estimateFee(inputs, recipientVbytes, feeRate)
+    : estimateFee(inputs, recipientVbytes, feeRate, options.multisig)
 
   if (totalValue < target + feeWithoutChange) {
     return { change: 0, error: 'Insufficient funds', fee: 0, inputs: [] }
@@ -734,7 +747,8 @@ function buildStonewallResult(
   const rawFee = estimateFee(
     allInputs,
     recipientVbytes + fakeMixVbytes + changeVbytes,
-    feeRate
+    feeRate,
+    options.multisig
   )
   // Sparrow adds 1 sat at min relay fee for maximum relayability before
   // rounding the STONEWALL fee to a multiple of the set count.
@@ -746,7 +760,12 @@ function buildStonewallResult(
   const fee = adjustedFee + ((numSets - (adjustedFee % numSets)) % numSets)
   const feePerSet = fee / numSets
   const minChange = Math.max(
-    getCostOfChange(feeRate, options.longTermFeeRate, options.changeScriptType),
+    getCostOfChange(
+      feeRate,
+      options.longTermFeeRate,
+      options.changeScriptType,
+      options.multisig
+    ),
     options.dustThreshold
   )
 
@@ -817,6 +836,7 @@ function resolveOptions(
     dustThreshold: options?.dustThreshold ?? DUST_LIMIT,
     feeFn: options?.feeFn,
     longTermFeeRate,
+    multisig: options?.multisig,
     outputs: options?.outputs ?? [],
     recipientScriptType:
       options?.recipientScriptType ?? DEFAULT_RECIPIENT_SCRIPT_TYPE,
@@ -865,17 +885,24 @@ function selectUtxos(
     return { change: 0, error: 'Insufficient funds', fee: 0, inputs: [] }
   }
 
-  const groups = buildOutputGroups(utxos, feeRate, opts.longTermFeeRate)
+  const groups = buildOutputGroups(
+    utxos,
+    feeRate,
+    opts.longTermFeeRate,
+    opts.multisig
+  )
   const noInputsFee = getNoInputsFee(
     opts.outputs,
     feeRate,
     opts.recipientScriptType,
-    opts.changeScriptType
+    opts.changeScriptType,
+    opts.multisig
   )
   const costOfChange = getCostOfChange(
     feeRate,
     opts.longTermFeeRate,
-    opts.changeScriptType
+    opts.changeScriptType,
+    opts.multisig
   )
   const random = seededRandom(opts.seed)
 
@@ -934,12 +961,18 @@ function selectStonewallUtxos(
     return { error: 'Insufficient funds', fee: 0, inputs: [], outputs: [] }
   }
 
-  const groups = buildOutputGroups(orderedUtxos, feeRate, opts.longTermFeeRate)
+  const groups = buildOutputGroups(
+    orderedUtxos,
+    feeRate,
+    opts.longTermFeeRate,
+    opts.multisig
+  )
   const noInputsFee = getNoInputsFee(
     opts.outputs,
     feeRate,
     opts.recipientScriptType,
-    opts.changeScriptType
+    opts.changeScriptType,
+    opts.multisig
   )
   const random = javaSeededRandom(opts.seed)
 

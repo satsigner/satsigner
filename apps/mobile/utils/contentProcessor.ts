@@ -43,6 +43,7 @@ import {
   getCollectedSignerPubkeys
 } from '@/utils/psbt'
 import type { KeyFingerprintsByAccount } from '@/utils/psbt'
+import { getMultisigSpendPolicy } from '@/utils/transaction'
 import { selectEfficientUtxos } from '@/utils/utxo'
 import { applyUtxoDenylist } from '@/utils/utxoList'
 
@@ -141,7 +142,8 @@ export function autoSelectUtxos(
   }
 
   const result = selectEfficientUtxos(selectableUtxos, targetAmount, feeRate, {
-    dustThreshold: DUST_LIMIT
+    dustThreshold: DUST_LIMIT,
+    multisig: getMultisigSpendPolicy(account)
   })
   const inputs = result.error
     ? [highestValueUtxo(selectableUtxos)]

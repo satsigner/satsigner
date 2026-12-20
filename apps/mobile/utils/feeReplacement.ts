@@ -19,6 +19,7 @@ import type { Backend } from '@/types/settings/blockchain'
 import { getAccountAddressSets } from '@/utils/address'
 import type { ExtractedTransactionData } from '@/utils/psbt'
 import { estimateTransactionSize } from '@/utils/transaction'
+import type { MultisigSpendPolicy } from '@/utils/transaction'
 import { filterUtxosByExcludedOutpoints, getUtxoOutpoint } from '@/utils/utxo'
 
 type ReplaceableTransaction = Pick<
@@ -237,6 +238,7 @@ function minimumChildFee(input: {
 function buildCpfpDraft(input: {
   destination: string
   destinationLabel: string
+  multisig?: MultisigSpendPolicy
   parentFee: number
   parentVsize: number
   targetFeeRate: number
@@ -252,7 +254,8 @@ function buildCpfpDraft(input: {
   }
   const childVsize = estimateTransactionSize(
     [input.utxo],
-    [{ ...output, localId: '0' }]
+    [{ ...output, localId: '0' }],
+    { multisig: input.multisig }
   ).vsize
   const fee = minimumChildFee({
     childVsize,

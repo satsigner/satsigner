@@ -68,7 +68,7 @@ function SSArkSwapJobCard({
   onPaste
 }: SSArkSwapJobCardProps) {
   const [invoice, setInvoice] = useState('')
-  const nowMs = useNow(ARK_SWAP_DISMISS_CHECK_INTERVAL_MS)
+  const nowMs = useNow({ intervalMs: ARK_SWAP_DISMISS_CHECK_INTERVAL_MS })
   const amount = privacyMode ? PRIVACY_MASK : formatNumber(job.amountSats)
   const showInvoiceQr =
     job.kind === 'lightningToOnchain' && job.status === 'awaitingPayment'

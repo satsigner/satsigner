@@ -2,6 +2,7 @@ import type { AutoSelectUtxosAlgorithm } from '@/types/models/AutoSelectUtxos'
 import type { Output } from '@/types/models/Output'
 import type { Utxo } from '@/types/models/Utxo'
 import { estimateTransactionSize } from '@/utils/transaction'
+import type { MultisigSpendPolicy } from '@/utils/transaction'
 
 export function getTransactionRemainingBalance(
   totalInputSats: number,
@@ -68,6 +69,7 @@ export function getProjectedMinerFeeSats(params: {
   feeRate: number
   fundingOutputs: Output[]
   inputs: Utxo[]
+  multisig?: MultisigSpendPolicy
   totalInputSats: number
 }): number {
   if (params.inputs.length === 0) {
@@ -76,7 +78,8 @@ export function getProjectedMinerFeeSats(params: {
 
   const { vsize: baseVsize } = estimateTransactionSize(
     params.inputs,
-    params.fundingOutputs
+    params.fundingOutputs,
+    { multisig: params.multisig }
   )
   const baseFee = Math.round(params.feeRate * baseVsize)
   const hasFundingChange =
@@ -84,7 +87,7 @@ export function getProjectedMinerFeeSats(params: {
   const { vsize } = estimateTransactionSize(
     params.inputs,
     params.fundingOutputs,
-    hasFundingChange
+    { hasChange: hasFundingChange, multisig: params.multisig }
   )
 
   return Math.round(params.feeRate * vsize)

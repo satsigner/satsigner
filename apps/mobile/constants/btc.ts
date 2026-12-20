@@ -42,6 +42,7 @@ export const P2TR_PROGRAM_BYTES = 32
 // prefix byte followed by the 32-byte x coordinate, which is the x-only key.
 export const PRIVATE_KEY_BYTE_LENGTH = 32
 export const COMPRESSED_PUBKEY_PREFIX_BYTES = 1
+export const COMPRESSED_PUBKEY_BYTES = 33
 export const COMPRESSED_PUBKEY_EVEN_Y_PREFIX = 0x02
 // Order n of the secp256k1 group.
 export const SECP256K1_ORDER =
