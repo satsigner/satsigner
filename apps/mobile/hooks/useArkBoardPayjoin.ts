@@ -111,7 +111,8 @@ export function useArkBoardPayjoin(
   const { session } = receiver
   const accountId = account?.id
   const completed = !!session && isPayjoinSuccess(session.status)
-  const expired = session?.status === 'expired'
+  // When New QR cannot get a new address, its error replaces the expired QR.
+  const expired = session?.status === 'expired' && !fundingInfoQuery.error
   const sessionError = session?.status === 'error' ? session.error : undefined
   const error = displayBoardPayjoinError(
     fundingInfoQuery.error?.message ?? sessionError
