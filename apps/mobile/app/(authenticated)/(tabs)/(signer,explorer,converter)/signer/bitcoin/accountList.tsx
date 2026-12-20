@@ -291,14 +291,11 @@ export default function AccountList() {
       return
     }
     setIsManualFetching(true)
-    try {
-      await Promise.all([
-        refetchNetworkInfo(),
-        showCurrentFiat ? fetchPrices(fiatPriceApiUrl) : Promise.resolve()
-      ])
-    } finally {
-      setIsManualFetching(false)
-    }
+    await Promise.allSettled([
+      refetchNetworkInfo(),
+      showCurrentFiat ? fetchPrices(fiatPriceApiUrl) : Promise.resolve()
+    ])
+    setIsManualFetching(false)
   }
 
   function handleOnNavigateToAddAccount() {
