@@ -97,7 +97,8 @@ export default function ArkBoardPage() {
   const onchainSpendInFlight = useArkOnchainSpendInFlight(id)
   const boardFromAccount = useArkBoardFromAccount(id)
   const { linkedAccount, resumeLinkedBroadcast } = useArkBoardDeposit(account)
-  const boardPayjoin = useArkBoardPayjoin(account)
+  const [tab, setTab] = useState<BoardTab>('wallet')
+  const boardPayjoin = useArkBoardPayjoin(account, tab === 'payjoin')
   const [
     builderAccountId,
     builderBroadcasted,
@@ -115,7 +116,6 @@ export default function ArkBoardPage() {
   )
 
   const [amountSats, setAmountSats] = useState(0)
-  const [tab, setTab] = useState<BoardTab>('wallet')
   const [pickedSourceId, setPickedSourceId] = useState<string>()
   const qrRef = useRef<ViewInstance>(null)
 

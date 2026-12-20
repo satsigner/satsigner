@@ -54,7 +54,10 @@ export function displayBoardPayjoinError(error: string | undefined) {
  * this hook only ever exposes the live payjoin URI, never the bare address:
  * paying it with a plain (non-payjoin) send would strand the funds.
  */
-export function useArkBoardPayjoin(account: ArkAccount | undefined) {
+export function useArkBoardPayjoin(
+  account: ArkAccount | undefined,
+  selected: boolean
+) {
   const queryClient = useQueryClient()
   const payjoinEnabled = useSettingsStore((s) => s.payjoinEnabled)
   const payjoinCoordinationMode = useSettingsStore(
@@ -63,7 +66,12 @@ export function useArkBoardPayjoin(account: ArkAccount | undefined) {
   const payjoinArmed =
     payjoinEnabled && payjoinCoordinationMode === 'directory' && !!account
 
-  const fundingInfoQuery = useArkBoardFundingInfo(account?.id, payjoinArmed)
+  // A funding address starts its cosign session clock, so the screen asks for
+  // one only once the user opens the Payjoin tab.
+  const fundingInfoQuery = useArkBoardFundingInfo(
+    account?.id,
+    payjoinArmed && selected
+  )
   const fundingInfo = fundingInfoQuery.data
 
   const receiver = usePayjoinReceiver({
