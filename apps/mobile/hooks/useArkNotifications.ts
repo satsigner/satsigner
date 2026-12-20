@@ -177,13 +177,21 @@ async function resyncAccount(
 // On a return past the lock timeout, the root layout's listener (registered
 // before this one) has already locked the app, and the session teardown is
 // about to release every wallet.
-function handleAppForeground(queryClient: QueryClient) {
+function handleAppForeground(
+  queryClient: QueryClient,
+  fromBackground: boolean
+) {
   if (isAppLocked(useAuthStore.getState())) {
     return
   }
   const { accounts } = useArkStore.getState()
-  devLog('ark', 'app foreground: wake daemons, resubscribe and resync')
-  void wakeAllArkWallets()
+  devLog('ark', 'app foreground: resubscribe and resync')
+  // Waking restarts each daemon and can cut short the work it is doing. Only a
+  // stay in the background can have left it on a dead connection; a system
+  // prompt over the app (inactive, as during Face ID) cannot.
+  if (fromBackground) {
+    void wakeAllArkWallets()
+  }
   forgetAllArkNotificationSubscriptions()
   syncSubscriptions(accounts, queryClient)
   for (const account of accounts) {
@@ -205,9 +213,15 @@ export function useArkNotifications() {
 
   useEffect(() => {
     let lastState = AppState.currentState
+    // iOS may come back through inactive, so remember the background stay.
+    let backgroundedSinceActive = false
     const subscription = AppState.addEventListener('change', (next) => {
+      backgroundedSinceActive ||= next === 'background'
       if (next === 'active' && lastState?.match(/background|inactive/)) {
-        handleAppForeground(queryClient)
+        handleAppForeground(queryClient, backgroundedSinceActive)
+      }
+      if (next === 'active') {
+        backgroundedSinceActive = false
       }
       lastState = next
     })
