@@ -56,6 +56,13 @@ export async function releaseAllArkWallets(): Promise<void> {
   )
 }
 
+/** Reconnects every open wallet's daemon to its Ark server. */
+export async function wakeAllArkWallets(): Promise<void> {
+  await Promise.all(
+    listArkProviders().map((provider) => provider.wakeWallets())
+  )
+}
+
 export function fetchArkBalance(
   serverId: ArkServerId,
   accountId: string

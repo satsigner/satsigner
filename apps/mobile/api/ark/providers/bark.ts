@@ -456,6 +456,14 @@ async function releaseAllWallets(): Promise<void> {
   }
 }
 
+// A daemon's connection to the Ark server can die unnoticed while the app is
+// in the background. A woken daemon reconnects and syncs right away.
+async function wakeWallets(): Promise<void> {
+  await Promise.allSettled(
+    [...walletCache.values()].map((wallet) => wallet.wakeDaemon())
+  )
+}
+
 function newAddress(accountId: string): Promise<string> {
   const wallet = getCachedWallet(accountId)
   return wallet.newAddress()
@@ -1428,7 +1436,8 @@ const barkProvider: ArkWalletProvider = {
   startExit,
   subscribeNotifications,
   syncExits,
-  syncWallet
+  syncWallet,
+  wakeWallets
 }
 
 registerArkProvider(barkProvider)

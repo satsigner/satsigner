@@ -3,7 +3,11 @@ import type { QueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { AppState } from 'react-native'
 
-import { subscribeArkNotifications, syncArkWallet } from '@/api/ark'
+import {
+  subscribeArkNotifications,
+  syncArkWallet,
+  wakeAllArkWallets
+} from '@/api/ark'
 import { ARK_SWAP_RUNNER_QUERY_KEY } from '@/constants/ark'
 import {
   forgetAllArkNotificationSubscriptions,
@@ -178,7 +182,8 @@ function handleAppForeground(queryClient: QueryClient) {
     return
   }
   const { accounts } = useArkStore.getState()
-  devLog('ark', 'app foreground: resubscribe and resync')
+  devLog('ark', 'app foreground: wake daemons, resubscribe and resync')
+  void wakeAllArkWallets()
   forgetAllArkNotificationSubscriptions()
   syncSubscriptions(accounts, queryClient)
   for (const account of accounts) {

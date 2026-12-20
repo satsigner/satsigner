@@ -334,6 +334,7 @@ export interface ArkWalletProvider {
   syncWallet: (accountId: string) => Promise<void>
   releaseAllWallets: () => Promise<void>
   releaseWallet: (accountId: string) => void
+  wakeWallets: () => Promise<void>
   fetchBalance: (accountId: string) => Promise<ArkBalance>
   newAddress: (accountId: string) => Promise<string>
   createBolt11Invoice: (

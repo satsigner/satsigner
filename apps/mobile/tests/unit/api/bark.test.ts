@@ -230,6 +230,28 @@ describe('bark provider', () => {
     await expect(provider.syncWallet('roundCancel3')).resolves.toBeUndefined()
   })
 
+  it('wakeWallets wakes the daemon of every open wallet, not released ones', async () => {
+    await provider.releaseAllWallets()
+    const failing = buildFakeWallet({
+      wakeDaemon: jest.fn().mockRejectedValue(new Error('no server'))
+    })
+    const healthy = buildFakeWallet({
+      wakeDaemon: jest.fn().mockResolvedValue(undefined)
+    })
+    const released = buildFakeWallet({
+      wakeDaemon: jest.fn().mockResolvedValue(undefined)
+    })
+    await openWallet('wake1', failing)
+    await openWallet('wake2', healthy)
+    await openWallet('wake3', released)
+    provider.releaseWallet('wake3')
+
+    await expect(provider.wakeWallets()).resolves.toBeUndefined()
+    expect(failing.wakeDaemon).toHaveBeenCalledTimes(1)
+    expect(healthy.wakeDaemon).toHaveBeenCalledTimes(1)
+    expect(released.wakeDaemon).not.toHaveBeenCalled()
+  })
+
   it('fetchBalance converts bigint fields to numbers', async () => {
     const wallet = buildFakeWallet({
       balance: jest.fn().mockResolvedValue({
