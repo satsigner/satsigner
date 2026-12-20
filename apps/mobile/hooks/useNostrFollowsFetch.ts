@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { NostrAPI } from '@/api/nostr'
 import { NOSTR_FOLLOWS_STALE_TIME_MS } from '@/constants/nostr'
 import { nostrKeys } from '@/db/keys'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import { getNostrContactsRelaysKey } from '@/utils/nostrContacts'
 
 type UseNostrFollowsFetchOptions = {
@@ -17,8 +18,9 @@ function useNostrFollowsFetch({
   npub,
   relays
 }: UseNostrFollowsFetchOptions) {
+  const isNostrAllowed = useServiceAccess('nostr')
   return useQuery({
-    enabled: enabled && relays.length > 0,
+    enabled: isNostrAllowed && enabled && relays.length > 0,
     queryFn: () => new NostrAPI(relays).fetchKind3FollowingPubkeys(npub),
     queryKey: nostrKeys.identityFollows(
       npub,

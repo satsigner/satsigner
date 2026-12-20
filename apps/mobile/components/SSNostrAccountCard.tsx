@@ -6,6 +6,7 @@ import SSIconCheckCircleThin from '@/components/icons/SSIconCheckCircleThin'
 import SSIconCircleXThin from '@/components/icons/SSIconCircleXThin'
 import SSText from '@/components/SSText'
 import { NOSTR_PRIVACY_MASK } from '@/constants/nostr'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
@@ -83,8 +84,9 @@ function SSNostrAccountCard({
   const npubColor = generateColorFromNpub(identity.npub)
   const pubkeyHex = getPubKeyHexFromNpub(identity.npub)
 
+  const isNostrAllowed = useServiceAccess('nostr')
   const { data: nip05Valid } = useQuery({
-    enabled: !!pubkeyHex && !!nip05Value,
+    enabled: isNostrAllowed && !!pubkeyHex && !!nip05Value,
     queryFn: () => validateNip05(pubkeyHex!, nip05Value!),
     queryKey: ['nostr', 'nip05-valid', identity.npub, nip05Value],
     staleTime: 5 * 60_000
@@ -171,7 +173,7 @@ function SSNostrAccountCard({
                   isActive && styles.avatarActiveRing
                 ]}
               />
-            ) : identity.picture ? (
+            ) : isNostrAllowed && identity.picture ? (
               <Image
                 source={{ uri: identity.picture }}
                 style={[styles.avatar, isActive && styles.avatarActiveRing]}

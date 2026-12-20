@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { nostrKeys } from '@/db/keys'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import type {
   NostrContactItem,
   NostrDataSource,
@@ -34,7 +35,8 @@ export function useNostrContacts(
   const relaysKey = getNostrContactsRelaysKey(contactsRelays)
   const queryKey = nostrKeys.contacts(npub ?? '', relaysKey)
 
-  const enabled = Boolean(npub && contactsRelays.length > 0)
+  const isNostrAllowed = useServiceAccess('nostr')
+  const enabled = Boolean(isNostrAllowed && npub && contactsRelays.length > 0)
 
   const query = useQuery({
     enabled,

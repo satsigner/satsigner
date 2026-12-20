@@ -4,6 +4,7 @@ import {
   NOSTR_BLOSSOM_FILES_STALE_TIME_MS,
   NOSTR_BLOSSOM_SERVERS_STALE_TIME_MS
 } from '@/constants/nostr'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
 import {
   blossomFilesQueryKey,
@@ -24,8 +25,9 @@ export function useNostrBlossomFiles(npub: string | undefined) {
   const configuredServers = identity?.blossomServers ?? []
   const relays = getBlossomRelays(identity?.relays, globalRelays)
 
+  const isNostrAllowed = useServiceAccess('nostr')
   const serversQuery = useQuery({
-    enabled: !!pubkeyHex && configuredServers.length === 0,
+    enabled: isNostrAllowed && !!pubkeyHex && configuredServers.length === 0,
     queryFn: () => resolveBlossomServers(pubkeyHex, configuredServers, relays),
     queryKey: ['nostr', 'kind10063', pubkeyHex],
     retry: 1,
@@ -36,7 +38,7 @@ export function useNostrBlossomFiles(npub: string | undefined) {
     configuredServers.length > 0 ? configuredServers : (serversQuery.data ?? [])
 
   const filesQuery = useQuery({
-    enabled: !!pubkeyHex && servers.length > 0,
+    enabled: isNostrAllowed && !!pubkeyHex && servers.length > 0,
     queryFn: () => fetchAllBlossomFiles(servers, pubkeyHex, nsec),
     queryKey: blossomFilesQueryKey(pubkeyHex, servers),
     retry: 1,

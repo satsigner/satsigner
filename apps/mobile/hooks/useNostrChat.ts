@@ -11,6 +11,7 @@ import {
   NOSTR_PROFILE_CACHE_TTL_SECS
 } from '@/constants/nostr'
 import { MS_PER_SECOND } from '@/constants/time'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import { identityChatKey, useNostrChatReplyStore } from '@/store/nostrChatReply'
 import type {
   NostrChatConversationItem,
@@ -56,13 +57,19 @@ export function useNostrChatSubscription(identity: ChatIdentity | undefined) {
   const nsec = identity?.nsec
   const relays = identity?.relays
 
+  const isNostrAllowed = useServiceAccess('nostr')
+
   useFocusEffect(
     useCallback(() => {
-      if (!isNonEmptyString(npub) || !isNonEmptyString(nsec)) {
+      if (
+        !isNostrAllowed ||
+        !isNonEmptyString(npub) ||
+        !isNonEmptyString(nsec)
+      ) {
         return
       }
       return acquireChatPipeline({ npub, nsec, relays }).release
-    }, [npub, nsec, relays])
+    }, [isNostrAllowed, npub, nsec, relays])
   )
 
   const status = useSyncExternalStore(subscribeChatPipelineStatus, () =>
@@ -94,9 +101,10 @@ export function useNostrChatProfiles(
   identityRelays: string[] | undefined,
   peerNpubs: string[]
 ) {
+  const isNostrAllowed = useServiceAccess('nostr')
   const peersKey = peerNpubs.toSorted().join(',')
   useQuery({
-    enabled: peerNpubs.length > 0,
+    enabled: isNostrAllowed && peerNpubs.length > 0,
     queryFn: async () => {
       const loaded = await loadChatPeerProfiles(identityRelays, peerNpubs)
       return loaded
