@@ -89,6 +89,18 @@ export function resolveUriAutoSelectAlgorithm({
 }
 
 /**
+ * Whether choosing a selection method has anything to do. An automatic
+ * method runs again even when it is already active: the outputs or the fee
+ * rate may have changed since it picked the inputs.
+ */
+export function shouldApplyUtxoSelection(
+  requested: AutoSelectUtxosAlgorithm,
+  active: AutoSelectUtxosAlgorithm
+): boolean {
+  return requested !== 'user' || active !== 'user'
+}
+
+/**
  * The inputs "User" restores. They are captured only while the user's own
  * selection is active, so moving between automatic methods keeps them. An
  * empty selection is not kept, so "User" goes back to pick inputs instead.

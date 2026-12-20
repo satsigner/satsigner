@@ -18,6 +18,8 @@ type SSModalProps = {
   closeButtonVariant?: SSButtonProps['variant']
   label?: string
   showLabel?: boolean
+  /** Whether Android back closes the modal through `onClose`. */
+  dismissible?: boolean
   title?: string
   confirmLabel?: string
   onConfirm?: () => void
@@ -31,6 +33,7 @@ function SSModal({
   closeButtonVariant = 'ghost',
   label = t('common.cancel'),
   showLabel = true,
+  dismissible = true,
   title,
   confirmLabel = t('common.confirm'),
   onConfirm,
@@ -46,7 +49,7 @@ function SSModal({
       visible={visible}
       transparent
       animationType="fade"
-      onRequestClose={showCancel ? onClose : undefined}
+      onRequestClose={dismissible ? onClose : undefined}
     >
       <View
         style={[

@@ -134,6 +134,10 @@ function formatMaskedNumber(n: number, privacyMode: boolean) {
   return privacyMode ? PRIVACY_MASK : formatNumber(Math.round(n))
 }
 
+function formatMaskedFiat(fiat: number, privacyMode: boolean) {
+  return privacyMode ? PRIVACY_MASK : formatNumber(fiat, 2)
+}
+
 function formatMaskedSats(sats: number, privacyMode: boolean) {
   return `${formatMaskedNumber(sats, privacyMode)} ${t('bitcoin.sats')}`
 }
@@ -578,6 +582,7 @@ export {
   formatFiatPrice,
   formatLargeNumber,
   formatLnKey,
+  formatMaskedFiat,
   formatMaskedNumber,
   formatMaskedSats,
   formatNostrCardDate,

@@ -6,7 +6,7 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import { Sizes } from '@/styles'
-import { getLabelTextSize } from '@/utils/label'
+import { getLabelTextSize, getNewLabelTags } from '@/utils/label'
 import { parseLabel, parseLabelTags } from '@/utils/parse'
 
 import SSButton from './SSButton'
@@ -59,8 +59,18 @@ function SSLabelInput({
   }
   const labelFontSize = Sizes.text.fontSize[getLabelTextSize(label)]
 
+  // Tags created while editing only join the app-wide list on save, so a
+  // cancelled edit leaves no trace.
   function saveLabel() {
     const newLabel = parseLabelTags(label, selectedTags)
+    const savedTags = getTags()
+    const newTags = getNewLabelTags(
+      { labelText: label, selectedTags },
+      savedTags
+    )
+    if (newTags.length > 0) {
+      setTags([...savedTags, ...newTags])
+    }
     if (newLabel !== originalLabel) {
       onUpdateLabel(newLabel)
       return
@@ -70,9 +80,7 @@ function SSLabelInput({
 
   function onAddTag(tag: string) {
     if (!tags.includes(tag)) {
-      const allTags = [...tags, tag]
-      setTags(allTags)
-      setLocalTags(allTags)
+      setLocalTags([...tags, tag])
     }
     const selected = [...selectedTags, tag]
     setSelectedTags(selected)
@@ -103,9 +111,7 @@ function SSLabelInput({
     }
 
     if (newTags.length > 0) {
-      const allTags = [...tags, ...newTags]
-      setTags(allTags)
-      setLocalTags(allTags)
+      setLocalTags([...tags, ...newTags])
     }
 
     if (newSelectedTags.length > 0) {

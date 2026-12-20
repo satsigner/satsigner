@@ -1,5 +1,6 @@
 import { useShallow } from 'zustand/react/shallow'
 
+import { COUNTDOWN_TICK_MS } from '@/constants/time'
 import { useNow } from '@/hooks/useNow'
 import { t } from '@/locales'
 import { useAuthStore } from '@/store/auth'
@@ -13,7 +14,6 @@ import {
 import type { PinAttempts } from '@/utils/pinAttempts'
 
 const ERASE_WARNING_TRIES_LEFT = 2
-const LOCKOUT_TICK_MS = 1000
 
 type PinTriesFeedback = {
   feedbackBold: boolean
@@ -77,7 +77,7 @@ export function usePinTriesFeedback() {
       state.pinLockedUntil
     ])
   )
-  const nowMs = useNow(LOCKOUT_TICK_MS)
+  const nowMs = useNow({ intervalMs: COUNTDOWN_TICK_MS })
   const remainingMs = getPinLockoutRemainingMs(pinLockedUntil, nowMs)
   if (remainingMs > 0) {
     return { ...getLockoutFeedback(remainingMs), disabled: true }
