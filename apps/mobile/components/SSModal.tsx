@@ -16,7 +16,6 @@ type SSModalProps = {
   closeButtonVariant?: SSButtonProps['variant']
   confirmVariant?: SSButtonProps['variant']
   confirmLoading?: boolean
-  dismissible?: boolean
   label?: string
   showLabel?: boolean
   /** Whether Android back closes the modal through `onClose`. */
@@ -34,7 +33,6 @@ function SSModal({
   closeButtonVariant = 'ghost',
   confirmVariant = 'gradient',
   confirmLoading = false,
-  dismissible = true,
   label = t('common.cancel'),
   showLabel = true,
   dismissible = true,

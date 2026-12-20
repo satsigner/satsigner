@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.23] - 2026-12-20
+
 ### Added
 
 - **Account passwords**: encrypt an entire Bitcoin account — keys, xpubs,
@@ -19,11 +21,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   longer each time; deleting the account after too many is an opt-in setting.
 - Option to keep the wallet after wrong PINs: instead of erasing everything,
   the pin pad locks for a longer delay after each wrong attempt.
+- Scrambled PIN keyboard and PIN/password authentication switching.
+- Search and filter screen for used addresses.
+- WIF & BIP38 private key sweep, key exposure hygiene, Android HCE NFC
+  transfer diagnostics, and upgraded animated QR encoder/scanner.
+- Ark boarding balance clarity and confirmation time estimates.
 
 ### Fixed
 
 - Deleting a Bitcoin account left its wallet database file and payjoin
   sessions on the device.
+- Stop automatic network requests in manual connection mode.
+- Refresh Ark VTXOs through delegated rounds and wait for fee/balance
+  estimates before showing insufficient balance on Ark payments.
+- Improve Sankey load history layout, UTXO cards, excluded UTXO accounting,
+  fonts, labels, and addresses.
+- Resolve QA round-two bugs (multisig fee, password-locked spending, privacy,
+  and back handling) and UI, modal, layout, and navigation inconsistencies.
 
 ## [0.3.15] - 2026-12-04
 

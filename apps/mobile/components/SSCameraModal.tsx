@@ -610,7 +610,6 @@ function SSCameraModal({
     <SSModal
       visible={visible}
       fullOpacity
-      dismissible={!isFinalizing}
       onClose={handleModalClose}
       showLabel={!isFinalizing}
       dismissible={!isFinalizing}
