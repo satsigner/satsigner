@@ -365,7 +365,7 @@ export interface ArkWalletProvider {
   ) => Promise<ArkFeeEstimate>
   listSpendableVtxos: (accountId: string) => Promise<ArkVtxo[]>
   listAllVtxos: (accountId: string) => Promise<ArkVtxo[]>
-  refreshVtxos: (accountId: string, vtxoIds: string[]) => Promise<string>
+  refreshVtxos: (accountId: string, vtxoIds: string[]) => Promise<void>
   startExit: (accountId: string, vtxoIds?: string[]) => Promise<void>
   listExits: (accountId: string) => Promise<ArkExit[]>
   syncExits: (accountId: string) => Promise<void>

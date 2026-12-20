@@ -1,4 +1,5 @@
 import {
+  AutoRefreshStrategy,
   Config,
   ExitState_Tags,
   ExitTxStatus_Tags,
@@ -76,10 +77,7 @@ import type {
 } from '@/types/models/Ark'
 import type { Network } from '@/types/settings/blockchain'
 import { ArkOperationBusyError } from '@/utils/arkError'
-import {
-  getQueuedRefreshInputVtxoIds,
-  isArkRefreshMovement
-} from '@/utils/arkMovement'
+import { getQueuedRefreshInputVtxoIds } from '@/utils/arkMovement'
 import {
   filterCurrentArkVtxos,
   isArkVtxoBusy,
@@ -125,8 +123,11 @@ function appNetworkToBarkNetwork(network: Network): BarkNetwork {
   }
 }
 
+// A self-signed refresh only lands if the app is open for a whole round, which
+// a phone rarely is. A delegated one is run by the Ark server.
 function buildConfig(server: ArkServer): Config {
   return Config.create({
+    autoRefreshStrategy: AutoRefreshStrategy.Delegated,
     esploraAddress: server.esploraUrl,
     roundTxRequiredConfirmations: ARK_ROUND_TX_REQUIRED_CONFIRMATIONS,
     serverAddress: server.arkUrl
@@ -993,24 +994,10 @@ async function estimateOffboardFee(
   return mapFeeEstimate(estimate)
 }
 
-async function refreshWalletVtxos(
-  wallet: WalletLike,
-  vtxoIds: string[]
-): Promise<string> {
-  const txid = await wallet.refreshVtxos(vtxoIds)
-  return txid ?? ''
-}
-
-// Refreshing joins the next Ark round, which can take minutes; resolve as
-// soon as the wallet records the refresh movement instead of awaiting it.
-function refreshVtxos(accountId: string, vtxoIds: string[]): Promise<string> {
-  const wallet = getCachedWallet(accountId)
-  return raceMovementCreated(
-    'ark-refresh',
-    accountId,
-    isArkRefreshMovement,
-    () => refreshWalletVtxos(wallet, vtxoIds)
-  )
+// Returns once the Ark server holds the refresh. The server runs it in its
+// next round, so the app does not have to be open when that round starts.
+async function refreshVtxos(accountId: string, vtxoIds: string[]) {
+  await getCachedWallet(accountId).refreshVtxosDelegated(vtxoIds)
 }
 
 async function estimateRefreshFee(

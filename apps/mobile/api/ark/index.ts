@@ -251,7 +251,7 @@ export function refreshArkVtxos(
   serverId: ArkServerId,
   accountId: string,
   vtxoIds: string[]
-): Promise<string> {
+): Promise<void> {
   return getArkProvider(serverId).refreshVtxos(accountId, vtxoIds)
 }
 

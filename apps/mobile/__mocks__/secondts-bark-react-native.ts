@@ -42,6 +42,12 @@ export const ExitTxStatus_Tags = {
   VerifyInputs: 'VerifyInputs'
 } as const
 
+export const AutoRefreshStrategy = {
+  Delegated: 0,
+  Disabled: 2,
+  SelfSigned: 1
+} as const
+
 export const extractTxFromPsbt = jest.fn()
 
 export const Config = {

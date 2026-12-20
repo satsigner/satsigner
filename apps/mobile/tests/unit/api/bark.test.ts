@@ -15,6 +15,7 @@ import { ArkOperationBusyError } from '@/utils/arkError'
 type BarkTestHelpers = {
   __countWalletNotificationListeners: () => number
   __emitWalletNotification: (event: unknown) => void
+  AutoRefreshStrategy: { Delegated: number }
   extractTxFromPsbt: jest.Mock
   OnchainWallet: { default_: jest.Mock }
   Wallet: { open: jest.Mock }
@@ -23,6 +24,7 @@ type BarkTestHelpers = {
 const {
   __countWalletNotificationListeners,
   __emitWalletNotification,
+  AutoRefreshStrategy,
   extractTxFromPsbt,
   OnchainWallet,
   Wallet
@@ -1089,66 +1091,44 @@ describe('bark provider', () => {
     expect(__countWalletNotificationListeners()).toBe(0)
   })
 
-  it('refreshVtxos resolves with the txid when the wallet finishes first', async () => {
+  it('opens wallets with the delegated auto refresh strategy', async () => {
+    await openWallet('refConfig1', buildFakeWallet())
+    expect(Wallet.open).toHaveBeenCalledWith(
+      expect.anything(),
+      MNEMONIC,
+      expect.objectContaining({
+        autoRefreshStrategy: AutoRefreshStrategy.Delegated
+      }),
+      expect.anything()
+    )
+  })
+
+  it('refreshVtxos submits a delegated refresh to the server', async () => {
     const wallet = buildFakeWallet({
-      refreshVtxos: jest.fn().mockResolvedValue('txid-refresh')
+      refreshVtxos: jest.fn(),
+      refreshVtxosDelegated: jest.fn().mockResolvedValue({ id: 3 })
     })
     await openWallet('ref1', wallet)
-    await expect(provider.refreshVtxos('ref1', ['vtxo1'])).resolves.toBe(
-      'txid-refresh'
-    )
-    expect(__countWalletNotificationListeners()).toBe(0)
+    await expect(
+      provider.refreshVtxos('ref1', ['vtxo1', 'vtxo2'])
+    ).resolves.toBeUndefined()
+    expect(wallet.refreshVtxosDelegated).toHaveBeenCalledWith([
+      'vtxo1',
+      'vtxo2'
+    ])
+    expect(wallet.refreshVtxos).not.toHaveBeenCalled()
   })
 
-  it('refreshVtxos resolves pending when the refresh movement notification wins', async () => {
+  it('refreshVtxos rejects when the server refuses the refresh', async () => {
     const wallet = buildFakeWallet({
-      refreshVtxos: jest.fn().mockReturnValue(new Promise(() => {}))
+      refreshVtxosDelegated: jest
+        .fn()
+        .mockRejectedValue(new Error('rounds disabled'))
     })
     await openWallet('ref2', wallet)
-    const pending = provider.refreshVtxos('ref2', ['vtxo1'])
-    __emitWalletNotification(movementCreatedEvent('round', 'bark.refresh'))
-    await expect(pending).resolves.toBe('pending')
-    expect(__countWalletNotificationListeners()).toBe(0)
-  })
-
-  it('refreshVtxos resolves pending on a round movement with the refresh kind', async () => {
-    const wallet = buildFakeWallet({
-      refreshVtxos: jest.fn().mockReturnValue(new Promise(() => {}))
-    })
-    await openWallet('ref6', wallet)
-    const pending = provider.refreshVtxos('ref6', ['vtxo1'])
-    __emitWalletNotification(movementCreatedEvent('refresh', 'bark.round'))
-    await expect(pending).resolves.toBe('pending')
-    expect(__countWalletNotificationListeners()).toBe(0)
-  })
-
-  it('refreshVtxos ignores movement notifications of other subsystems', async () => {
-    const wallet = buildFakeWallet({
-      refreshVtxos: jest.fn().mockResolvedValue('txid-late')
-    })
-    await openWallet('ref3', wallet)
-    const pending = provider.refreshVtxos('ref3', ['vtxo1'])
-    __emitWalletNotification(movementCreatedEvent('arkoor', 'bark.send'))
-    await expect(pending).resolves.toBe('txid-late')
-  })
-
-  it('refreshVtxos rejects when the wallet operation fails first', async () => {
-    const wallet = buildFakeWallet({
-      refreshVtxos: jest.fn().mockRejectedValue(new Error('round failed'))
-    })
-    await openWallet('ref4', wallet)
-    await expect(provider.refreshVtxos('ref4', ['vtxo1'])).rejects.toThrow(
-      'round failed'
+    await expect(provider.refreshVtxos('ref2', ['vtxo1'])).rejects.toThrow(
+      'rounds disabled'
     )
-    expect(__countWalletNotificationListeners()).toBe(0)
-  })
-
-  it('refreshVtxos maps an undefined txid to an empty string', async () => {
-    const wallet = buildFakeWallet({
-      refreshVtxos: jest.fn().mockResolvedValue(undefined)
-    })
-    await openWallet('ref5', wallet)
-    await expect(provider.refreshVtxos('ref5', ['vtxo1'])).resolves.toBe('')
   })
 
   it('sendOnchain resolves with the offboard txid', async () => {
@@ -1202,34 +1182,34 @@ describe('bark provider', () => {
     ).resolves.toBe('second-txid')
   })
 
-  it('a finishing refresh keeps the guard of another one that timed out', async () => {
+  it('a finishing offboard keeps the guard of another one that timed out', async () => {
     jest.useFakeTimers()
-    const firstRefresh = createDeferred<string>()
-    const secondRefresh = createDeferred<string>()
+    const firstOffboard = createDeferred<{ txid: string }>()
+    const secondOffboard = createDeferred<{ txid: string }>()
     const wallet = buildFakeWallet({
-      refreshVtxos: jest
+      offboardVtxos: jest
         .fn()
-        .mockReturnValueOnce(firstRefresh.promise)
-        .mockReturnValueOnce(secondRefresh.promise)
+        .mockReturnValueOnce(firstOffboard.promise)
+        .mockReturnValueOnce(secondOffboard.promise)
     })
-    await openWallet('refGuard1', wallet)
-    const timedOut = provider.refreshVtxos('refGuard1', ['vtxo1'])
+    await openWallet('offGuard1', wallet)
+    const timedOut = provider.offboardVtxos('offGuard1', ['vtxo1'], 'tb1qdest')
     await jest.advanceTimersByTimeAsync(10_000)
-    const finishing = provider.refreshVtxos('refGuard1', ['vtxo2'])
+    const finishing = provider.offboardVtxos('offGuard1', ['vtxo2'], 'tb1qdest')
     await Promise.all([
       expect(timedOut).rejects.toThrow('no movement created within timeout'),
       jest.advanceTimersByTimeAsync(20_001)
     ])
-    secondRefresh.resolve('second-txid')
+    secondOffboard.resolve({ txid: 'second-txid' })
     await expect(finishing).resolves.toBe('second-txid')
     jest.useRealTimers()
 
     await expect(
-      provider.refreshVtxos('refGuard1', ['vtxo3'])
+      provider.offboardVtxos('offGuard1', ['vtxo3'], 'tb1qdest')
     ).rejects.toBeInstanceOf(ArkOperationBusyError)
 
-    firstRefresh.resolve('first-txid')
-    await firstRefresh.promise
+    firstOffboard.resolve({ txid: 'first-txid' })
+    await firstOffboard.promise
   })
 
   it('sendOnchain refuses a retry while a timed-out send still runs', async () => {
