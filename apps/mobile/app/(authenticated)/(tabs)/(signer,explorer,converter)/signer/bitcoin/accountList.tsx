@@ -131,7 +131,7 @@ export default function AccountList() {
       state.importLabels
     ])
   )
-  const { fiatPriceApiUrl } = useFiatData()
+  const { fiatPriceApiUrl, showCurrentFiat } = useFiatData()
   useFetchBitcoinPrice()
   const [
     clearAccount,
@@ -284,8 +284,21 @@ export default function AccountList() {
     syncAccounts()
   }, [network]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [isManualFetching, setIsManualFetching] = useState(false)
+
   async function fetchNetworkData() {
-    await Promise.all([refetchNetworkInfo(), fetchPrices(fiatPriceApiUrl)])
+    if (isManualFetching) {
+      return
+    }
+    setIsManualFetching(true)
+    try {
+      await Promise.all([
+        refetchNetworkInfo(),
+        showCurrentFiat ? fetchPrices(fiatPriceApiUrl) : Promise.resolve()
+      ])
+    } finally {
+      setIsManualFetching(false)
+    }
   }
 
   function handleOnNavigateToAddAccount() {
@@ -795,7 +808,7 @@ export default function AccountList() {
               onPress={() => router.navigate('/explorer/chaintip')}
             />
             <SSManualFetchButton
-              loading={isFetchingNetworkInfo}
+              loading={isManualFetching || isFetchingNetworkInfo}
               onPress={fetchNetworkData}
               style={{ height: 36, marginVertical: 8 }}
             />

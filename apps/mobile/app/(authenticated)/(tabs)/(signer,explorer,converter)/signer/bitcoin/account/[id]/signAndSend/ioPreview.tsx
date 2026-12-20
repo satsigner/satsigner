@@ -260,7 +260,7 @@ export default function IOPreview() {
     nextBlockFee,
     refetchNetworkInfo
   } = useNetworkInfo()
-  const isAuto = useAutoConnection()
+  const isAccountAutoConnection = useAutoConnection(account.network)
 
   const [loadHistory, setLoadHistory] = useState(false)
   const [cameraModalVisible, setCameraModalVisible] = useState(false)
@@ -789,7 +789,7 @@ export default function IOPreview() {
     isFetching: isFetchingMempoolStatistics,
     refetch: refetchMempoolStatistics
   } = useQuery<MempoolStatistics[]>({
-    enabled: isAuto && isFocused,
+    enabled: isAccountAutoConnection && isFocused,
     queryFn: () =>
       mempoolOracle.getMempoolStatistics(
         selectedPeriod === '2hours'
@@ -2121,9 +2121,12 @@ export default function IOPreview() {
         >
           <SSManualFetchButton
             loading={isFetchingNetworkInfo || isFetchingMempoolStatistics}
+            network={account.network}
             onPress={fetchFeeData}
           />
-          {isAuto || mempoolStatistics || mempoolStatisticsFailed ? (
+          {isAccountAutoConnection ||
+          mempoolStatistics ||
+          mempoolStatisticsFailed ? (
             <SSFeeRateChart
               mempoolStatistics={mempoolStatistics}
               loadFailed={mempoolStatisticsFailed}

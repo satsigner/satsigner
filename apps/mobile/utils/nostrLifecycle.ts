@@ -71,6 +71,15 @@ async function resumeAccountSync(accountId: string): Promise<boolean> {
     return false
   }
   await reconnectNdkForRelays(account.nostr.relays).catch(() => undefined)
+  const latestAccount = useAccountsStore
+    .getState()
+    .accounts.find((a) => a.id === accountId)
+  if (
+    !isReadyForSync(latestAccount) ||
+    !isServiceAllowed('nostr', latestAccount.network)
+  ) {
+    return false
+  }
   await nostrSyncService.restartSync(accountId)
   return nostrSyncService.hasActiveSubscription(accountId)
 }

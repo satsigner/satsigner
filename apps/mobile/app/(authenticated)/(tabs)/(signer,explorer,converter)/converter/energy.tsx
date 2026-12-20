@@ -17,6 +17,7 @@ import {
   SEQUENCE_FINAL
 } from '@/constants/btc'
 import { DIFFICULTY_ADJUSTMENT_INTERVAL } from '@/constants/consensus'
+import { REGTEST_CORE_CHAIN } from '@/constants/energy'
 import { HTTP_STATUS } from '@/constants/http'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useNetworkHashRate } from '@/hooks/useNetworkHashRate'
@@ -1591,7 +1592,8 @@ export default function Energy() {
                   <SSText size="xs" color="muted">
                     {tn('hashRate')}
                   </SSText>
-                  {blockchainInfo ? (
+                  {blockchainInfo &&
+                  blockchainInfo.chain !== REGTEST_CORE_CHAIN ? (
                     <SSManualFetchButton
                       loading={isFetchingHashRate}
                       onPress={fetchHashRate}

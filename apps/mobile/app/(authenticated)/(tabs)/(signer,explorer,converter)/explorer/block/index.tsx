@@ -10,6 +10,7 @@ import { fetchExplorerTipHeight } from '@/api/explorerBlock'
 import { SSIconChevronLeft, SSIconChevronRight } from '@/components/icons'
 import SSButton from '@/components/SSButton'
 import SSIconButton from '@/components/SSIconButton'
+import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSNumberInput from '@/components/SSNumberInput'
 import SSPressable from '@/components/SSPressable'
 import SSText from '@/components/SSText'
@@ -154,6 +155,10 @@ export default function ExplorerBlockSearch() {
     navigate(height)
   }
 
+  function fetchTip() {
+    void tipQuery.refetch()
+  }
+
   function handleLatest() {
     if (tipQuery.data === undefined) {
       return
@@ -234,6 +239,10 @@ export default function ExplorerBlockSearch() {
             onPress={handleLatest}
             loading={tipQuery.isLoading || tipQuery.isFetching}
             disabled={tipQuery.data === undefined}
+          />
+          <SSManualFetchButton
+            loading={tipQuery.isFetching}
+            onPress={fetchTip}
           />
           {tipQuery.isError ? (
             <SSText size="sm" color="muted" center>

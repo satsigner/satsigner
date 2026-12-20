@@ -120,6 +120,12 @@ function useVerifyConnection() {
     }
 
     await readDeviceConnectivity()
+    if (
+      useBlockchainStore.getState().configs[selectedNetwork].config
+        .connectionMode === 'manual'
+    ) {
+      return
+    }
     refetch({ cancelRefetch: false })
 
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined
@@ -142,7 +148,7 @@ function useVerifyConnection() {
       clearTimeout(reconnectTimer)
       removeListener()
     }
-  }, [config.connectionMode, refetch])
+  }, [config.connectionMode, refetch, selectedNetwork])
 
   // `refetch` ignores `enabled`, so manual mode has to be checked here too.
   useAsyncEffect(async () => {
@@ -150,8 +156,14 @@ function useVerifyConnection() {
       return
     }
     await readDeviceConnectivity()
+    if (
+      useBlockchainStore.getState().configs[selectedNetwork].config
+        .connectionMode === 'manual'
+    ) {
+      return
+    }
     refetch({ cancelRefetch: false })
-  }, [server.url, config.connectionMode, refetch])
+  }, [server.url, config.connectionMode, refetch, selectedNetwork])
 
   const trimmedUrl = trimOnionAddress(server.url)
   const connectionString =

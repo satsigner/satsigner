@@ -207,11 +207,11 @@ export default function TxDetails() {
   const [hasRequestedNetworkData, setHasRequestedNetworkData] = useState(false)
   const loadsNetworkData = isAuto || hasRequestedNetworkData
 
-  function requestNetworkData() {
-    setHasRequestedNetworkData(true)
-  }
-
-  const { isFetching: isFetchingInputValues } = useQuery({
+  const {
+    isError: isInputValuesError,
+    isFetching: isFetchingInputValues,
+    refetch: refetchInputValues
+  } = useQuery({
     enabled:
       loadsNetworkData &&
       (tx?.vin.some((input) => input.value === undefined) ?? false),
@@ -220,6 +220,14 @@ export default function TxDetails() {
     retry: false,
     staleTime: Infinity
   })
+
+  function requestNetworkData() {
+    if (hasRequestedNetworkData) {
+      void refetchInputValues()
+      return
+    }
+    setHasRequestedNetworkData(true)
+  }
 
   function openFeeReplacement(kind: FeeReplacementKind) {
     router.navigate(
@@ -324,7 +332,9 @@ export default function TxDetails() {
                 {t('transaction.details.possiblePayjoin')}
               </SSText>
             ) : null}
-            {hasRequestedNetworkData && !isFetchingInputValues ? null : (
+            {hasRequestedNetworkData &&
+            !isFetchingInputValues &&
+            !isInputValuesError ? null : (
               <SSManualFetchButton
                 loading={isFetchingInputValues}
                 onPress={requestNetworkData}

@@ -160,13 +160,14 @@ function selectReachableAccounts(accounts: ArkAccount[]) {
 }
 
 function syncSubscriptions(accounts: ArkAccount[], queryClient: QueryClient) {
-  const desiredIds = new Set(accounts.map((a) => a.id))
+  const reachableAccounts = selectReachableAccounts(accounts)
+  const desiredIds = new Set(reachableAccounts.map((a) => a.id))
   for (const id of listArkNotificationSubscriptionIds()) {
     if (!desiredIds.has(id)) {
       forgetArkNotificationSubscription(id)
     }
   }
-  for (const account of selectReachableAccounts(accounts)) {
+  for (const account of reachableAccounts) {
     void subscribeAccountSafe(account, queryClient)
   }
 }
