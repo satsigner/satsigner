@@ -1100,6 +1100,7 @@ async function boardFundingAddress(
   return {
     address: info.address,
     expiryHeight: info.expiryHeight,
+    session: info.session,
     userPubkey: info.userPubkey
   }
 }
@@ -1112,6 +1113,7 @@ async function resolveBoardFundingInfo(
     return {
       address: funding.address,
       expiryHeight: funding.expiryHeight,
+      session: funding.session,
       userPubkey: funding.userPubkey
     }
   }

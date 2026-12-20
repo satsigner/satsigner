@@ -70,10 +70,18 @@ const SERVER: ArkServer = {
 
 const MNEMONIC = 'test test test test test test test test test test test junk'
 
-const BOARD_FUNDING = {
+const LEGACY_BOARD_FUNDING = {
   address: 'bc1pboard',
   expiryHeight: 900_000,
   userPubkey: `02${'11'.repeat(32)}`
+}
+
+const BOARD_FUNDING = {
+  ...LEGACY_BOARD_FUNDING,
+  session: {
+    ephemeralServerPubkey: `03${'22'.repeat(32)}`,
+    serverPubNonce: '33'.repeat(66)
+  }
 }
 
 type FakeWallet = Record<string, jest.Mock>
@@ -333,7 +341,7 @@ describe('bark provider', () => {
     expect(wallet.boardFundingAddress).not.toHaveBeenCalled()
   })
 
-  it('boardPsbt passes the funding info through unchanged', async () => {
+  it('boardPsbt passes the funding info and cosign session through unchanged', async () => {
     const wallet = buildFakeWallet({
       boardFundingAddress: jest.fn(),
       boardPsbt: jest.fn().mockResolvedValue({
@@ -355,6 +363,28 @@ describe('bark provider', () => {
     expect(wallet.legacyBoardFundingAddress).not.toHaveBeenCalled()
   })
 
+  it('boardPsbt passes funding made before the cosign session existed without one', async () => {
+    const wallet = buildFakeWallet({
+      boardFundingAddress: jest.fn(),
+      boardPsbt: jest.fn().mockResolvedValue({
+        amountSats: 50_000n,
+        txid: 'txid-board-sessionless',
+        vtxoId: 'vtxo-board'
+      }),
+      legacyBoardFundingAddress: jest.fn()
+    })
+    await openWallet('boardpsbt-sessionless', wallet)
+    await provider.boardPsbt(
+      'boardpsbt-sessionless',
+      'psbt-base64',
+      LEGACY_BOARD_FUNDING
+    )
+    expect(wallet.boardPsbt).toHaveBeenCalledWith(
+      'psbt-base64',
+      LEGACY_BOARD_FUNDING
+    )
+  })
+
   it('boardPsbt rebuilds funding info saved with a keypair index', async () => {
     const wallet = buildFakeWallet({
       boardFundingAddress: jest.fn(),
@@ -363,19 +393,24 @@ describe('bark provider', () => {
         txid: 'txid-board-legacy',
         vtxoId: 'vtxo-board'
       }),
-      legacyBoardFundingAddress: jest.fn().mockResolvedValue(BOARD_FUNDING)
+      legacyBoardFundingAddress: jest
+        .fn()
+        .mockResolvedValue(LEGACY_BOARD_FUNDING)
     })
     await openWallet('boardpsbt-legacy', wallet)
     await provider.boardPsbt('boardpsbt-legacy', 'psbt-base64', {
-      address: BOARD_FUNDING.address,
-      expiryHeight: BOARD_FUNDING.expiryHeight,
+      address: LEGACY_BOARD_FUNDING.address,
+      expiryHeight: LEGACY_BOARD_FUNDING.expiryHeight,
       keypairIndex: 3
     })
     expect(wallet.legacyBoardFundingAddress).toHaveBeenCalledWith(
       3,
-      BOARD_FUNDING.expiryHeight
+      LEGACY_BOARD_FUNDING.expiryHeight
     )
-    expect(wallet.boardPsbt).toHaveBeenCalledWith('psbt-base64', BOARD_FUNDING)
+    expect(wallet.boardPsbt).toHaveBeenCalledWith(
+      'psbt-base64',
+      LEGACY_BOARD_FUNDING
+    )
   })
 
   it('boardPsbt refuses a keypair index that rebuilds to another address', async () => {
@@ -384,13 +419,13 @@ describe('bark provider', () => {
       boardPsbt: jest.fn(),
       legacyBoardFundingAddress: jest
         .fn()
-        .mockResolvedValue({ ...BOARD_FUNDING, address: 'bc1pother' })
+        .mockResolvedValue({ ...LEGACY_BOARD_FUNDING, address: 'bc1pother' })
     })
     await openWallet('boardpsbt-mismatch', wallet)
     await expect(
       provider.boardPsbt('boardpsbt-mismatch', 'psbt-base64', {
-        address: BOARD_FUNDING.address,
-        expiryHeight: BOARD_FUNDING.expiryHeight,
+        address: LEGACY_BOARD_FUNDING.address,
+        expiryHeight: LEGACY_BOARD_FUNDING.expiryHeight,
         keypairIndex: 3
       })
     ).rejects.toThrow(ARK_LEGACY_BOARD_FUNDING_MISMATCH)

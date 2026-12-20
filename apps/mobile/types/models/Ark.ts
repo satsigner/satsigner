@@ -81,13 +81,22 @@ export type ArkPendingBoard = {
   txid: string
 }
 
+export type ArkBoardCosignSession = {
+  ephemeralServerPubkey: string
+  serverPubNonce: string
+}
+
 // Destination for an externally funded board (e.g. a payjoin receive). The
-// funding script commits to userPubkey and expiryHeight, so both must be
-// passed back unchanged to boardPsbt once the funding PSBT is available.
+// funding script commits to userPubkey, expiryHeight and the session's server
+// key, so all of them must be passed back unchanged to boardPsbt once the
+// funding PSBT is available.
 export type ArkBoardFundingInfo = {
   address: string
   expiryHeight: number
   userPubkey: string
+  // Missing on funding made before bark 0.9.1, which boards through the
+  // server's legacy cosign protocol.
+  session?: ArkBoardCosignSession
 }
 
 // Funding saved before bark 0.9 identified the board key by its derivation

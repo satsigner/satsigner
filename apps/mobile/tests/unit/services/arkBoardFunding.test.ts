@@ -54,6 +54,10 @@ const BOARD_LIFETIME_BLOCKS = 432
 const BOARD_TXID = 'b'.repeat(64)
 const SERVER_VTXO_LIFETIME = 4320
 const USER_PUBKEY = `02${'11'.repeat(32)}`
+const BOARD_SESSION = {
+  ephemeralServerPubkey: `03${'22'.repeat(32)}`,
+  serverPubNonce: '33'.repeat(66)
+}
 
 const SERVER_INFO = {
   maxVtxoExitDepth: 12,
@@ -106,6 +110,7 @@ function boardIntent(overrides: Partial<ArkBoardIntent> = {}): ArkBoardIntent {
     expiryHeight: 1000 + BOARD_LIFETIME_BLOCKS,
     lifetimeBlocks: BOARD_LIFETIME_BLOCKS,
     serverId: 'second',
+    session: BOARD_SESSION,
     userPubkey: USER_PUBKEY,
     ...overrides
   }
@@ -152,6 +157,7 @@ describe('arkBoardFunding service', () => {
     jest.mocked(getArkBoardFundingAddress).mockResolvedValue({
       address: BOARD_ADDRESS,
       expiryHeight: 1000 + BOARD_LIFETIME_BLOCKS,
+      session: BOARD_SESSION,
       userPubkey: USER_PUBKEY
     })
 
@@ -162,6 +168,7 @@ describe('arkBoardFunding service', () => {
     })
 
     expect(intent.lifetimeBlocks).toBe(BOARD_LIFETIME_BLOCKS)
+    expect(intent.session).toStrictEqual(BOARD_SESSION)
     expect(useArkStore.getState().boardIntents[BOARD_ADDRESS]).toStrictEqual(
       intent
     )

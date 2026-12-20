@@ -28,6 +28,10 @@ const BOARD_ADDRESS = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'
 const BOARD_DESTINATION = {
   expiryHeight: 900_000,
   serverId: 'second' as const,
+  session: {
+    ephemeralServerPubkey: `03${'22'.repeat(32)}`,
+    serverPubNonce: '33'.repeat(66)
+  },
   userPubkey: `02${'11'.repeat(32)}`
 }
 const PENDING_BOARD = {

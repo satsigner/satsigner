@@ -76,6 +76,7 @@ export function useArkBoardPayjoin(account: ArkAccount | undefined) {
         ? {
             expiryHeight: fundingInfo.expiryHeight,
             serverId: account.serverId,
+            session: fundingInfo.session,
             userPubkey: fundingInfo.userPubkey
           }
         : undefined,
