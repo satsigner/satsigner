@@ -14,8 +14,8 @@ function executeArkRefresh(
 
 export function useArkRefresh(accountId: string | null | undefined) {
   const queryClient = useQueryClient()
-  return useMutation<void, Error, string[]>({
-    mutationFn: (vtxoIds) => {
+  return useMutation({
+    mutationFn: (vtxoIds: string[]) => {
       if (!accountId) {
         throw new Error('Ark account is required')
       }
