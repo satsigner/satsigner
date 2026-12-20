@@ -6,6 +6,7 @@ import {
   listArkPendingBoards
 } from '@/api/ark'
 import {
+  ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
   ARK_BOARD_PAYJOIN_NATIVE_MISSING,
   ARK_LEGACY_BOARD_FUNDING_MISMATCH
 } from '@/constants/ark'
@@ -56,6 +57,7 @@ const SERVER_VTXO_LIFETIME = 4320
 const USER_PUBKEY = `02${'11'.repeat(32)}`
 const BOARD_SESSION = {
   ephemeralServerPubkey: `03${'22'.repeat(32)}`,
+  expiresAt: Date.now() + ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
   serverPubNonce: '33'.repeat(66)
 }
 
@@ -185,6 +187,33 @@ describe('arkBoardFunding service', () => {
       'cosign-psbt-base64',
       boardIntent()
     )
+  })
+
+  it('refuses to cosign once the server cosign session has closed', async () => {
+    jest.mocked(fetchArkTipHeight).mockResolvedValue(1100)
+    const intent = boardIntent({
+      session: { ...BOARD_SESSION, expiresAt: Date.now() - 1 }
+    })
+
+    await expect(cosign(intent)).rejects.toThrow(
+      t('ark.board.cosign.error.sessionExpired')
+    )
+    expect(boardArkPsbt).not.toHaveBeenCalled()
+  })
+
+  it('cosigns a board already registered even after its session closed', async () => {
+    jest.mocked(fetchArkTipHeight).mockResolvedValue(1100)
+    jest
+      .mocked(listArkPendingBoards)
+      .mockResolvedValue([
+        { amountSats: 50_000, txid: BOARD_TXID, vtxoId: 'vtxo-board' }
+      ])
+    const intent = boardIntent({
+      session: { ...BOARD_SESSION, expiresAt: Date.now() - 1 }
+    })
+
+    await expect(cosign(intent)).resolves.toBe(BOARD_TXID)
+    expect(boardArkPsbt).not.toHaveBeenCalled()
   })
 
   it('refuses to cosign once less than half the intent lifetime is left', async () => {

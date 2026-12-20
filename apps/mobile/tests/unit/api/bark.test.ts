@@ -3,6 +3,7 @@ import * as barkModule from '@secondts/bark-react-native'
 import '@/api/ark/providers/bark'
 import { getArkProvider } from '@/api/ark/registry'
 import {
+  ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
   ARK_BOARD_PAYJOIN_NATIVE_MISSING,
   ARK_DAEMON_STOP_TIMEOUT_MS,
   ARK_LEGACY_BOARD_FUNDING_MISMATCH
@@ -81,6 +82,16 @@ const BOARD_FUNDING = {
   session: {
     ephemeralServerPubkey: `03${'22'.repeat(32)}`,
     serverPubNonce: '33'.repeat(66)
+  }
+}
+
+const BOARD_SESSION_OPENED_AT = 1_700_000_000_000
+
+const APP_BOARD_FUNDING = {
+  ...LEGACY_BOARD_FUNDING,
+  session: {
+    ...BOARD_FUNDING.session,
+    expiresAt: BOARD_SESSION_OPENED_AT + ARK_BOARD_COSIGN_SESSION_WINDOW_MS
   }
 }
 
@@ -309,16 +320,21 @@ describe('bark provider', () => {
     expect(wallet.estimateArkoorPaymentFee).toHaveBeenCalledWith(1000n)
   })
 
-  it('boardFundingAddress maps the native funding info', async () => {
+  it('boardFundingAddress maps the native funding info and dates its cosign session', async () => {
     const wallet = buildFakeWallet({
       boardFundingAddress: jest.fn().mockResolvedValue(BOARD_FUNDING),
       boardPsbt: jest.fn(),
       legacyBoardFundingAddress: jest.fn()
     })
     await openWallet('boardaddr1', wallet)
-    await expect(
-      provider.boardFundingAddress('boardaddr1')
-    ).resolves.toStrictEqual(BOARD_FUNDING)
+    const now = jest.spyOn(Date, 'now').mockReturnValue(BOARD_SESSION_OPENED_AT)
+    try {
+      await expect(
+        provider.boardFundingAddress('boardaddr1')
+      ).resolves.toStrictEqual(APP_BOARD_FUNDING)
+    } finally {
+      now.mockRestore()
+    }
   })
 
   it('boardFundingAddress errors when the native method is missing', async () => {
@@ -353,7 +369,7 @@ describe('bark provider', () => {
     })
     await openWallet('boardpsbt1', wallet)
     await expect(
-      provider.boardPsbt('boardpsbt1', 'psbt-base64', BOARD_FUNDING)
+      provider.boardPsbt('boardpsbt1', 'psbt-base64', APP_BOARD_FUNDING)
     ).resolves.toStrictEqual({
       amountSats: 50_000,
       txid: 'txid-board-psbt',

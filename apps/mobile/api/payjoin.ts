@@ -15,6 +15,7 @@ import {
   senderExtractRequest,
   senderProcessResponse
 } from '@/api/payjoinNative'
+import { ARK_BOARD_COSIGN_SESSION_EXPIRED } from '@/constants/ark'
 import { PSBT_MAGIC_BASE64 } from '@/constants/btc'
 import {
   PAYJOIN_BIP77_SEND_TIMEOUT_MS,
@@ -41,6 +42,10 @@ import type {
   PayjoinWalletCallbacks
 } from '@/types/payjoin'
 import type { Network as AppNetwork } from '@/types/settings/blockchain'
+import {
+  capTtlToArkBoardCosignSession,
+  hasArkBoardCosignSessionExpired
+} from '@/utils/arkBoardFunding'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import { SigningCancelledError } from '@/utils/errors'
 import { isSuccessfulHttpStatus } from '@/utils/http'
@@ -1252,6 +1257,22 @@ async function resumePersistedReceiverSession(
   }
 }
 
+// Read at each use, not once up front: relay attempts take time, and a board
+// mailbox must still close before its cosign session.
+function resolveReceiverTtlMs(
+  requestedTtlMs: number,
+  board: PayjoinBoardDestination | undefined
+): number {
+  if (!board) {
+    return requestedTtlMs
+  }
+  const now = Date.now()
+  if (hasArkBoardCosignSessionExpired(board, now)) {
+    throw new Error(ARK_BOARD_COSIGN_SESSION_EXPIRED)
+  }
+  return capTtlToArkBoardCosignSession(requestedTtlMs, board, now)
+}
+
 async function createReceivePayjoinSession(params: {
   accountId: string
   address: string
@@ -1275,8 +1296,7 @@ async function createReceivePayjoinSession(params: {
 
   const relays = getShuffledOhttpRelays()
   const { directoryUrl, hasCustomDirectory } = params.deps.settings
-  const ttlMs = params.ttlMs ?? params.deps.settings.sessionTtlMs
-  const expireSeconds = Math.floor(ttlMs / MS_PER_SECOND)
+  const requestedTtlMs = params.ttlMs ?? params.deps.settings.sessionTtlMs
 
   let pjUri: string
   let nativeState: string | undefined
@@ -1295,7 +1315,9 @@ async function createReceivePayjoinSession(params: {
         const handle = await createReceiverSession({
           address: params.address,
           directoryUrl,
-          expireSeconds,
+          expireSeconds: Math.floor(
+            resolveReceiverTtlMs(requestedTtlMs, params.board) / MS_PER_SECOND
+          ),
           ohttpRelayUrl: relay,
           receiveScriptHex
         })
@@ -1377,7 +1399,7 @@ async function createReceivePayjoinSession(params: {
     role: 'receiver',
     // 'ready' = mailbox created (URI has pj=); poll moves it to 'waiting'.
     status: nativeState ? 'ready' : 'error',
-    ttlMs,
+    ttlMs: resolveReceiverTtlMs(requestedTtlMs, params.board),
     uri: pjUri!
   })
 

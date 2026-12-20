@@ -13,6 +13,7 @@ import {
   WalletNotifications
 } from '@secondts/bark-react-native'
 import type {
+  BoardCosignSession,
   BoardFundingInfo,
   EmergencyExitFeeEstimate,
   ExitState,
@@ -31,6 +32,7 @@ import type {
 
 import { registerArkProvider } from '@/api/ark/registry'
 import {
+  ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
   ARK_BOARD_EXPIRY_HEIGHT,
   ARK_BOARD_PAYJOIN_NATIVE_MISSING,
   ARK_DAEMON_STOP_TIMEOUT_MS,
@@ -50,6 +52,7 @@ import {
 } from '@/constants/ark'
 import type {
   ArkBalance,
+  ArkBoardCosignSession,
   ArkBoardFunding,
   ArkBoardFundingInfo,
   ArkBolt11Invoice,
@@ -1092,15 +1095,42 @@ async function board(
   return mapPendingBoard(pendingBoard)
 }
 
+function mapBoardCosignSession(
+  session: BoardCosignSession | undefined,
+  openedAt: number
+): ArkBoardCosignSession | undefined {
+  if (!session) {
+    return undefined
+  }
+  return {
+    ephemeralServerPubkey: session.ephemeralServerPubkey,
+    expiresAt: openedAt + ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
+    serverPubNonce: session.serverPubNonce
+  }
+}
+
+function toBarkBoardCosignSession(
+  session: ArkBoardCosignSession | undefined
+): BoardCosignSession | undefined {
+  if (!session) {
+    return undefined
+  }
+  return {
+    ephemeralServerPubkey: session.ephemeralServerPubkey,
+    serverPubNonce: session.serverPubNonce
+  }
+}
+
 async function boardFundingAddress(
   accountId: string
 ): Promise<ArkBoardFundingInfo> {
   const wallet = getBoardPayjoinWallet(accountId)
+  const openedAt = Date.now()
   const info = await wallet.boardFundingAddress(ARK_BOARD_EXPIRY_HEIGHT)
   return {
     address: info.address,
     expiryHeight: info.expiryHeight,
-    session: info.session,
+    session: mapBoardCosignSession(info.session, openedAt),
     userPubkey: info.userPubkey
   }
 }
@@ -1113,7 +1143,7 @@ async function resolveBoardFundingInfo(
     return {
       address: funding.address,
       expiryHeight: funding.expiryHeight,
-      session: funding.session,
+      session: toBarkBoardCosignSession(funding.session),
       userPubkey: funding.userPubkey
     }
   }

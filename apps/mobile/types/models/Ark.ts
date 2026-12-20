@@ -84,6 +84,8 @@ export type ArkPendingBoard = {
 export type ArkBoardCosignSession = {
   ephemeralServerPubkey: string
   serverPubNonce: string
+  // Epoch ms after which the server may have dropped the session.
+  expiresAt: number
 }
 
 // Destination for an externally funded board (e.g. a payjoin receive). The

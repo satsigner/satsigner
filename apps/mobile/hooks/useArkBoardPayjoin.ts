@@ -4,13 +4,11 @@ import { toast } from 'sonner-native'
 
 import { isNativeAvailable } from '@/api/payjoinNative'
 import {
+  ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
   ARK_BOARD_PAYJOIN_NATIVE_MISSING,
   ARK_LEGACY_BOARD_FUNDING_MISMATCH
 } from '@/constants/ark'
-import {
-  PAYJOIN_BOARD_COSIGN_FAILED_ERROR,
-  PAYJOIN_BOARD_SESSION_TTL_MS
-} from '@/constants/payjoin'
+import { PAYJOIN_BOARD_COSIGN_FAILED_ERROR } from '@/constants/payjoin'
 import {
   invalidateArkBoardQueries,
   useArkBoardFundingInfo
@@ -81,8 +79,8 @@ export function useArkBoardPayjoin(account: ArkAccount | undefined) {
           }
         : undefined,
     // A board QR is paid from another wallet — scan, build, review, sign — so
-    // the general receive TTL expires mid-flow and kills the mailbox.
-    ttlMs: PAYJOIN_BOARD_SESSION_TTL_MS,
+    // it gets the longest mailbox the Ark server's cosign session allows.
+    ttlMs: ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
     utxos: []
   })
 
@@ -120,12 +118,10 @@ export function useArkBoardPayjoin(account: ArkAccount | undefined) {
     void invalidateArkBoardQueries(queryClient, accountId)
   }, [accountId, completed, queryClient, session?.id])
 
+  // The server cosigns one board per funding address, within minutes of
+  // making it. A new QR needs a new address; its arrival starts the session.
   function restart() {
-    if (fundingInfoQuery.error) {
-      void fundingInfoQuery.refetch()
-      return
-    }
-    void receiver.restartSession()
+    void fundingInfoQuery.refetch()
   }
 
   return {

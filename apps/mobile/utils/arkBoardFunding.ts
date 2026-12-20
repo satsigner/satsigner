@@ -7,7 +7,7 @@ import {
   ARK_BOARD_NATIVE_SEGWIT_SCRIPT_VERSIONS
 } from '@/constants/ark'
 import type { Account } from '@/types/models/Account'
-import type { ArkBoardIntent } from '@/types/models/Ark'
+import type { ArkBoardFundingInfo, ArkBoardIntent } from '@/types/models/Ark'
 import type { Network } from '@/types/settings/blockchain'
 import {
   bitcoinjsNetwork,
@@ -223,11 +223,34 @@ function isArkBoardIntentFresh({
   )
 }
 
+// Funding made before the cosign session existed has nothing to expire.
+function hasArkBoardCosignSessionExpired(
+  funding: Pick<ArkBoardFundingInfo, 'session'>,
+  nowMs: number
+): boolean {
+  return funding.session !== undefined && nowMs >= funding.session.expiresAt
+}
+
+// A payjoin mailbox for a board must close before the board's cosign session,
+// so no sender can pay the funding address once the server forgot it.
+function capTtlToArkBoardCosignSession(
+  ttlMs: number,
+  funding: Pick<ArkBoardFundingInfo, 'session'>,
+  nowMs: number
+): number {
+  if (!funding.session) {
+    return ttlMs
+  }
+  return Math.min(ttlMs, funding.session.expiresAt - nowMs)
+}
+
 export {
   type ArkBoardCosignPsbt,
   type ArkBoardCosignRejection,
   buildArkBoardCosignPsbt,
   canAccountFundArkBoard,
+  capTtlToArkBoardCosignSession,
   findArkBoardIntent,
+  hasArkBoardCosignSessionExpired,
   isArkBoardIntentFresh
 }

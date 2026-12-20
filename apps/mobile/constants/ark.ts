@@ -1,3 +1,4 @@
+import { MS_PER_SECOND } from '@/constants/time'
 import type { ArkSendKind, ArkServer } from '@/types/models/Ark'
 import type { ScriptVersionType } from '@/types/models/Script'
 import type { Network } from '@/types/settings/blockchain'
@@ -10,6 +11,13 @@ export const ARK_BOARD_PAYJOIN_NATIVE_MISSING =
 /** Thrown when a board funding address saved before bark 0.9 no longer rebuilds to the same address. */
 export const ARK_LEGACY_BOARD_FUNDING_MISMATCH =
   'Saved board funding address no longer matches its key. Create a new board.'
+/** Thrown when a board funding address is used after its cosign session closed. */
+export const ARK_BOARD_COSIGN_SESSION_EXPIRED =
+  'The Ark server closed the cosign session of this board funding address. Create a new board.'
+// captaind drops a board cosign session 10 minutes after it opens
+// (board_cosign_session_timeout), and the funding address stops working. The
+// last 2 minutes are left for the cosign round trip and clock drift.
+export const ARK_BOARD_COSIGN_SESSION_WINDOW_MS = 8 * 60 * MS_PER_SECOND
 export const ARK_ADDRESS_SCAN_BATCH_SIZE = 20
 /** Thrown by an open that finished after its wallet was released. */
 export const ARK_WALLET_RELEASED_WHILE_OPENING =
