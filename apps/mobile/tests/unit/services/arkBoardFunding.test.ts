@@ -53,6 +53,7 @@ const ARK_ACCOUNT_ID = 'ark-1'
 const BOARD_ADDRESS = 'tb1pboard'
 const BOARD_LIFETIME_BLOCKS = 432
 const BOARD_TXID = 'b'.repeat(64)
+const BOARD_SESSION_LEFT_MS = 5000
 const SERVER_VTXO_LIFETIME = 4320
 const USER_PUBKEY = `02${'11'.repeat(32)}`
 const BOARD_SESSION = {
@@ -199,6 +200,27 @@ describe('arkBoardFunding service', () => {
       t('ark.board.cosign.error.sessionExpired')
     )
     expect(boardArkPsbt).not.toHaveBeenCalled()
+  })
+
+  it('refuses to cosign when the session closes while freshness is checked', async () => {
+    const now = Date.now()
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
+    try {
+      jest.mocked(fetchArkTipHeight).mockImplementation(() => {
+        clock.mockReturnValue(now + BOARD_SESSION_LEFT_MS)
+        return Promise.resolve(1100)
+      })
+      const intent = boardIntent({
+        session: { ...BOARD_SESSION, expiresAt: now + BOARD_SESSION_LEFT_MS }
+      })
+
+      await expect(cosign(intent)).rejects.toThrow(
+        t('ark.board.cosign.error.sessionExpired')
+      )
+      expect(boardArkPsbt).not.toHaveBeenCalled()
+    } finally {
+      clock.mockRestore()
+    }
   })
 
   it('cosigns a board already registered even after its session closed', async () => {

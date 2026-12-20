@@ -55,13 +55,15 @@ async function fetchArkBoardIntentLifetime(
 }
 
 async function assertArkBoardIntentFresh(intent: ArkBoardIntent) {
-  if (hasArkBoardCosignSessionExpired(intent, Date.now())) {
-    throw new Error(t('ark.board.cosign.error.sessionExpired'))
-  }
   const [tipHeight, lifetimeBlocks] = await Promise.all([
     fetchArkTipHeight(intent.serverId, intent.arkAccountId),
     fetchArkBoardIntentLifetime(intent)
   ])
+  // Checked after those requests, right before registering: the session may
+  // close while they run.
+  if (hasArkBoardCosignSessionExpired(intent, Date.now())) {
+    throw new Error(t('ark.board.cosign.error.sessionExpired'))
+  }
   const fresh =
     lifetimeBlocks !== undefined &&
     isArkBoardIntentFresh({
