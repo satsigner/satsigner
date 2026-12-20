@@ -94,7 +94,11 @@ import {
   moveBusyArkVtxosOutOfSpendable
 } from '@/utils/arkVtxo'
 import type { ArkBusyVtxoIds, ArkRefreshThresholds } from '@/utils/arkVtxo'
-import { devLog, isDevConsoleAvailable } from '@/utils/devConsole'
+import {
+  devLog,
+  formatConsoleArgs,
+  isDevConsoleAvailable
+} from '@/utils/devConsole'
 import { decodeLightningInvoice } from '@/utils/lightningInvoiceDecoder'
 import { normalizeMnemonic } from '@/utils/seed'
 import { withTimeout } from '@/utils/time'
@@ -297,10 +301,23 @@ async function createWallet(args: ArkWalletArgs): Promise<void> {
 // before the round starts, so dropping one that still waits is safe.
 async function cancelWaitingSelfSignedRounds(wallet: WalletLike) {
   const roundStates = await wallet.pendingRoundStates()
-  await Promise.allSettled(
+  const cancels = await Promise.allSettled(
     roundStates
       .filter((roundState) => roundState.state === RoundFlowKind.Pending)
       .map((roundState) => wallet.cancelPendingRound(roundState.id))
+  )
+  for (const cancel of cancels) {
+    if (cancel.status === 'rejected') {
+      logSelfSignedCancelFailure(cancel.reason)
+    }
+  }
+}
+
+function logSelfSignedCancelFailure(error: unknown) {
+  devLog(
+    'ark',
+    `cancel waiting self-signed refresh failed: ${formatConsoleArgs([error])}`,
+    'warn'
   )
 }
 
@@ -308,7 +325,7 @@ async function openAndCacheWallet(args: ArkWalletArgs): Promise<void> {
   const generation = getWalletGeneration(args.accountId)
   await openWalletWithOnchain(args)
   const wallet = getCachedWallet(args.accountId)
-  await cancelWaitingSelfSignedRounds(wallet).catch(() => undefined)
+  await cancelWaitingSelfSignedRounds(wallet).catch(logSelfSignedCancelFailure)
   try {
     await wallet.sync()
   } catch (error) {

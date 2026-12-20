@@ -364,24 +364,47 @@ describe('bark provider', () => {
     expect(wallet.cancelPendingRound.mock.calls).toStrictEqual([[1], [5]])
   })
 
-  it('openWallet still opens when waiting rounds cannot be cancelled', async () => {
-    const wallet = buildFakeWallet({
-      cancelPendingRound: jest.fn().mockRejectedValue(new Error('locked')),
-      pendingRoundStates: jest
-        .fn()
-        .mockResolvedValue([
-          { id: 1, ongoing: false, state: RoundFlowKind.Pending }
-        ])
-    })
-    await openWallet('roundCancel2', wallet)
-    expect(wallet.sync).toHaveBeenCalledTimes(1)
+  it('openWallet still opens and logs when waiting rounds cannot be cancelled', async () => {
+    useDevConsoleStore.getState().clearEntries()
+    useDevConsoleStore.getState().setEnabled(true)
+    try {
+      const wallet = buildFakeWallet({
+        cancelPendingRound: jest.fn().mockRejectedValue(new Error('locked')),
+        pendingRoundStates: jest
+          .fn()
+          .mockResolvedValue([
+            { id: 1, ongoing: false, state: RoundFlowKind.Pending }
+          ])
+      })
+      await openWallet('roundCancel2', wallet)
+      expect(wallet.sync).toHaveBeenCalledTimes(1)
 
-    const unreadable = buildFakeWallet({
-      pendingRoundStates: jest.fn().mockRejectedValue(new Error('db busy'))
-    })
-    await openWallet('roundCancel3', unreadable)
-    expect(unreadable.sync).toHaveBeenCalledTimes(1)
-    await expect(provider.syncWallet('roundCancel3')).resolves.toBeUndefined()
+      const unreadable = buildFakeWallet({
+        pendingRoundStates: jest.fn().mockRejectedValue(new Error('db busy'))
+      })
+      await openWallet('roundCancel3', unreadable)
+      expect(unreadable.sync).toHaveBeenCalledTimes(1)
+      await expect(provider.syncWallet('roundCancel3')).resolves.toBeUndefined()
+
+      expect(
+        useDevConsoleStore
+          .getState()
+          .entries.filter(({ scope }) => scope === 'ark')
+          .map(({ level, message }) => ({ level, message }))
+      ).toStrictEqual([
+        {
+          level: 'warn',
+          message: expect.stringContaining('locked')
+        },
+        {
+          level: 'warn',
+          message: expect.stringContaining('db busy')
+        }
+      ])
+    } finally {
+      useDevConsoleStore.getState().setEnabled(false)
+      useDevConsoleStore.getState().clearEntries()
+    }
   })
 
   it('wakeWallets wakes the daemon of every open wallet, not released ones', async () => {
