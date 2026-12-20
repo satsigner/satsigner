@@ -10,11 +10,13 @@ import { fetchExplorerTipHeight } from '@/api/explorerBlock'
 import { SSIconChevronLeft, SSIconChevronRight } from '@/components/icons'
 import SSButton from '@/components/SSButton'
 import SSIconButton from '@/components/SSIconButton'
+import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSNumberInput from '@/components/SSNumberInput'
 import SSPressable from '@/components/SSPressable'
 import SSText from '@/components/SSText'
 import { EXPLORER_EXAMPLE_BLOCKS } from '@/constants/explorerExamples'
 import type { ExplorerExampleBlock } from '@/constants/explorerExamples'
+import { useAutoConnection } from '@/hooks/useAutoConnection'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
@@ -86,7 +88,9 @@ export default function ExplorerBlockSearch() {
   const { server } = configs[selectedNetwork]
   const showExamples = selectedNetwork === 'bitcoin'
 
+  const isAuto = useAutoConnection()
   const tipQuery = useQuery({
+    enabled: isAuto,
     queryFn: () =>
       withExplorerTimeout(
         fetchExplorerTipHeight(
@@ -149,6 +153,10 @@ export default function ExplorerBlockSearch() {
   function handleExample(height: number) {
     showHeight(height)
     navigate(height)
+  }
+
+  function fetchTip() {
+    void tipQuery.refetch()
   }
 
   function handleLatest() {
@@ -231,6 +239,10 @@ export default function ExplorerBlockSearch() {
             onPress={handleLatest}
             loading={tipQuery.isLoading || tipQuery.isFetching}
             disabled={tipQuery.data === undefined}
+          />
+          <SSManualFetchButton
+            loading={tipQuery.isFetching}
+            onPress={fetchTip}
           />
           {tipQuery.isError ? (
             <SSText size="sm" color="muted" center>

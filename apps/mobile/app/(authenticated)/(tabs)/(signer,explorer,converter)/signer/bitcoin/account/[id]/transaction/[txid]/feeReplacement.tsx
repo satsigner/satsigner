@@ -3,6 +3,7 @@ import { useState } from 'react'
 
 import SSButton from '@/components/SSButton'
 import SSFeeInput from '@/components/SSFeeInput'
+import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSText from '@/components/SSText'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import { useTransactionFeeReplacement } from '@/hooks/useTransactionFeeReplacement'
@@ -53,8 +54,10 @@ function FeeReplacement() {
     feeRateSliderMax,
     isAvailable,
     isBuilding,
+    isFetchingNetworkInfo,
     minFeeRate,
     nextBlockFee,
+    refetchNetworkInfo,
     submitFeeReplacement,
     tx
   } = useTransactionFeeReplacement({ accountId, kind, txid })
@@ -70,6 +73,10 @@ function FeeReplacement() {
   }
 
   const selectedFeeRate = feeRate ?? defaultFeeRate
+
+  function fetchFeeRate() {
+    void refetchNetworkInfo()
+  }
 
   function handleContinue() {
     submitFeeReplacement(selectedFeeRate)
@@ -88,6 +95,10 @@ function FeeReplacement() {
         {draftInProgress ? (
           <SSText>{t('transaction.feeReplacement.draftWarning')}</SSText>
         ) : null}
+        <SSManualFetchButton
+          loading={isFetchingNetworkInfo}
+          onPress={fetchFeeRate}
+        />
         <SSFeeInput
           value={selectedFeeRate}
           onValueChange={setFeeRate}

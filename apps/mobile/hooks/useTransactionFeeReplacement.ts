@@ -262,7 +262,8 @@ export function useTransactionFeeReplacement({
   const backend = useBlockchainStore(
     (state) => state.configs[state.selectedNetwork].server.backend
   )
-  const { nextBlockFee } = useNetworkInfo()
+  const { isFetchingNetworkInfo, nextBlockFee, refetchNetworkInfo } =
+    useNetworkInfo()
   const [replaceDraft, draftInProgress] = useTransactionBuilderStore(
     useShallow((state) => [
       state.replaceDraft,
@@ -343,8 +344,10 @@ export function useTransactionFeeReplacement({
     feeRateSliderMax: Math.max(getFeeRateSliderMax(nextBlockFee), minFeeRate),
     isAvailable,
     isBuilding: isPending,
+    isFetchingNetworkInfo,
     minFeeRate,
     nextBlockFee,
+    refetchNetworkInfo,
     submitFeeReplacement: mutate,
     tx
   }

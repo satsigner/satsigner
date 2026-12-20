@@ -7,6 +7,7 @@ import { reconnectNdkForRelays } from '@/api/nostr'
 import { queryClient } from '@/lib/queryClient'
 import { useAccountsStore } from '@/store/accounts'
 import { useNostrStore } from '@/store/nostr'
+import { isServiceAllowed } from '@/store/serviceAccess'
 import { isReadyForSync, nostrSyncService } from '@/utils/nostrSyncService'
 
 type NostrLifecycleHandler = {
@@ -66,10 +67,19 @@ async function resumeAccountSync(accountId: string): Promise<boolean> {
   const account = useAccountsStore
     .getState()
     .accounts.find((a) => a.id === accountId)
-  if (!isReadyForSync(account)) {
+  if (!isReadyForSync(account) || !isServiceAllowed('nostr', account.network)) {
     return false
   }
   await reconnectNdkForRelays(account.nostr.relays).catch(() => undefined)
+  const latestAccount = useAccountsStore
+    .getState()
+    .accounts.find((a) => a.id === accountId)
+  if (
+    !isReadyForSync(latestAccount) ||
+    !isServiceAllowed('nostr', latestAccount.network)
+  ) {
+    return false
+  }
   await nostrSyncService.restartSync(accountId)
   return nostrSyncService.hasActiveSubscription(accountId)
 }

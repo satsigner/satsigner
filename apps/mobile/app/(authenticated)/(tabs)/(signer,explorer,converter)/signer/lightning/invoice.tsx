@@ -21,13 +21,13 @@ import SSText from '@/components/SSText'
 import { MILLISATS_PER_SAT } from '@/constants/btc'
 import { LND_INVOICE_POLL_MS } from '@/constants/lightning'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
-import { useFiatData } from '@/hooks/useFiatData'
+import { useFetchBitcoinPrice } from '@/hooks/useFetchBitcoinPrice'
 import { useLND } from '@/hooks/useLND'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { usePriceStore } from '@/store/price'
 import { Colors, Typography } from '@/styles'
 import type { LNURLWithdrawDetails } from '@/types/models/Lightning'
 import type { DetectedContent } from '@/utils/contentDetector'
@@ -69,12 +69,7 @@ export default function InvoicePage() {
   const { config, createInvoice, getNewAddress, makeRequest } = useLND()
   const queryClient = useQueryClient()
   const { btcPrice, fiatCurrency, fiatEnabled } = useDisplayPreferences()
-  const fetchPrices = usePriceStore((state) => state.fetchPrices)
-  const { fiatPriceApiUrl } = useFiatData()
-  useQuery({
-    queryFn: () => fetchPrices(fiatPriceApiUrl),
-    queryKey: ['prices', fiatCurrency, fiatPriceApiUrl]
-  })
+  useFetchBitcoinPrice()
 
   const [invoiceAmount, setInvoiceAmount] = useState('')
   const [amountMode, setAmountMode] = useState<'sats' | 'fiat'>('sats')
@@ -98,8 +93,9 @@ export default function InvoicePage() {
   const [isGeneratingAddress, setIsGeneratingAddress] = useState(false)
 
   const newAddressQueryKey = ['lnd', 'new-address', config?.url]
+  const isAllowed = useServiceAccess('lightning')
   const addressQuery = useQuery({
-    enabled: Boolean(config) && activeTab === 'onchain',
+    enabled: isAllowed && Boolean(config) && activeTab === 'onchain',
     queryFn: () => getNewAddress(false),
     queryKey: newAddressQueryKey
   })

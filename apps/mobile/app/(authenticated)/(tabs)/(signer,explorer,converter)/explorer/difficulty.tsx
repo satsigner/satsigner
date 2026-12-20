@@ -10,6 +10,7 @@ import SSButton from '@/components/SSButton'
 import SSExplorerCapabilityBanner from '@/components/SSExplorerCapabilityBanner'
 import SSExplorerSection from '@/components/SSExplorerSection'
 import SSIconButton from '@/components/SSIconButton'
+import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSModal from '@/components/SSModal'
 import SSNumberInput from '@/components/SSNumberInput'
 import SSSpiralBlocks from '@/components/SSSpiralBlocks'
@@ -68,7 +69,12 @@ function ExplorerDifficulty() {
   )
   const { server } = configs[selectedNetwork]
   const mempoolOracle = useMempoolOracle(selectedNetwork)
-  const { data: chainData, isError: isChainError } = useChainData()
+  const {
+    data: chainData,
+    isError: isChainError,
+    isFetching: isFetchingChain,
+    refetch: refetchChain
+  } = useChainData()
   const adjustmentCapability = getExplorerCapability(
     server.backend,
     'difficultyAdjustment'
@@ -188,6 +194,10 @@ function ExplorerDifficulty() {
     setCanvasHeight((current) => Math.max(current, height))
   }
 
+  function fetchData() {
+    void refetchChain()
+  }
+
   return (
     <SSMainLayout style={styles.mainContainer}>
       <Stack.Screen
@@ -215,6 +225,7 @@ function ExplorerDifficulty() {
             {t('explorer.tipLoadError')}
           </SSText>
         ) : null}
+        <SSManualFetchButton loading={isFetchingChain} onPress={fetchData} />
       </SSExplorerSection>
 
       {!loadAdjustment ? (

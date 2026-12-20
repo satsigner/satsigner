@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { NostrAPI } from '@/api/nostr'
 import { NOSTR_FEED_STALE_TIME_MS } from '@/constants/nostr'
 import { nostrKeys } from '@/db/keys'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import { getNostrContactsRelaysKey } from '@/utils/nostrContacts'
 import { lookupNostrEvent } from '@/utils/nostrNoteDetail'
 
@@ -25,8 +26,9 @@ function useNostrNoteFetch({
   ownPubkeys,
   relays
 }: UseNostrNoteFetchOptions) {
+  const isNostrAllowed = useServiceAccess('nostr')
   return useQuery({
-    enabled: eventId.length > 0 && relays.length > 0,
+    enabled: isNostrAllowed && eventId.length > 0 && relays.length > 0,
     queryFn: () => new NostrAPI(relays, ownPubkeys).fetchEvent(eventId),
     queryKey: nostrKeys.identityNote(
       eventId,
@@ -44,8 +46,9 @@ function useNostrNoteLookupFetch({
   ownPubkeys,
   relays
 }: UseNostrNoteLookupFetchOptions) {
+  const isNostrAllowed = useServiceAccess('nostr')
   return useQuery({
-    enabled: eventId.length > 0,
+    enabled: isNostrAllowed && eventId.length > 0,
     queryFn: () =>
       lookupNostrEvent(eventId, relays, ownPubkeys, fallbackRelaySets),
     queryKey: nostrKeys.identityNoteLookup(

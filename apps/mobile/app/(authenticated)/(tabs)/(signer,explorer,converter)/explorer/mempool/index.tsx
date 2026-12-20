@@ -7,6 +7,7 @@ import SSExplorerCapabilityBanner from '@/components/SSExplorerCapabilityBanner'
 import SSExplorerRow from '@/components/SSExplorerRow'
 import SSExplorerSectionHeader from '@/components/SSExplorerSectionHeader'
 import SSLoader from '@/components/SSLoader'
+import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSMempoolBlocks from '@/components/SSMempoolBlocks'
 import SSText from '@/components/SSText'
 import {
@@ -33,7 +34,9 @@ export default function ExplorerMempool() {
   const {
     data: basicData,
     isError: isBasicError,
-    isLoading: isLoadingBasic
+    isFetching,
+    isLoading: isLoadingBasic,
+    refetch
   } = useMempoolBasicData()
   const { data: extendedData, isLoading: isLoadingExtended } =
     useMempoolExtendedData(showExternal)
@@ -59,6 +62,10 @@ export default function ExplorerMempool() {
       : 'mempool.space'
   }
 
+  function fetchData() {
+    void refetch()
+  }
+
   return (
     <SSMainLayout style={styles.container}>
       <Stack.Screen
@@ -73,6 +80,7 @@ export default function ExplorerMempool() {
       )}
       <ScrollView showsVerticalScrollIndicator={false}>
         <SSVStack gap="xl" style={{ paddingBottom: 32, paddingTop: 20 }}>
+          <SSManualFetchButton loading={isFetching} onPress={fetchData} />
           <SSVStack gap="sm">
             <SSExplorerSectionHeader
               title={tn('mempoolStats')}

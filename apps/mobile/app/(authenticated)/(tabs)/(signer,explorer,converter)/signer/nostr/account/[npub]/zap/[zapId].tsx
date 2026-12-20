@@ -18,6 +18,7 @@ import SSNoteInlineImages from '@/components/SSNoteInlineImages'
 import SSNoteInlineVideos from '@/components/SSNoteInlineVideos'
 import SSText from '@/components/SSText'
 import { NOSTR_PRIVACY_MASK } from '@/constants/nostr'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
@@ -76,7 +77,9 @@ export default function NostrZapDetail() {
   const relaysKey = getNostrContactsRelaysKey(effectiveRelays)
   const profileHex = npub ? getPubKeyHexFromNpub(npub) : null
 
+  const isNostrAllowed = useServiceAccess('nostr')
   const canLoadReceipt =
+    isNostrAllowed &&
     !!npub &&
     !!zapId &&
     !!identity &&
@@ -99,7 +102,10 @@ export default function NostrZapDetail() {
 
   const referencedNoteQuery = useQuery({
     enabled:
-      !!receipt?.zappedEventId && !!identity && effectiveRelays.length > 0,
+      isNostrAllowed &&
+      !!receipt?.zappedEventId &&
+      !!identity &&
+      effectiveRelays.length > 0,
     queryFn: async () => {
       const ev = await NostrAPI.fetchEventFromRelays(
         receipt!.zappedEventId!,

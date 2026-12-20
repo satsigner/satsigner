@@ -6,6 +6,7 @@ import {
   fetchBitnodesNetworkStats,
   fetchBitnodesNodeInfo
 } from '@/api/explorerNode'
+import { useAutoConnection } from '@/hooks/useAutoConnection'
 import { useBlockchainStore } from '@/store/blockchain'
 import {
   retryExplorerQuery,
@@ -18,12 +19,13 @@ export function useBackendServerInfo() {
     useShallow((state) => [state.selectedNetwork, state.configs])
   )
   const { server } = configs[selectedNetwork]
+  const isAuto = useAutoConnection()
   const supportsServerInfo =
     (server.backend === 'electrum' || server.backend === 'rpc') &&
     Boolean(server.url)
 
   return useQuery({
-    enabled: supportsServerInfo,
+    enabled: isAuto && supportsServerInfo,
     queryFn: () =>
       withExplorerTimeout(
         fetchBackendServerInfo(

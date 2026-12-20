@@ -21,6 +21,7 @@ import {
 } from '@/constants/headerChrome'
 import { NOSTR_PRIVACY_MASK } from '@/constants/nostr'
 import { useNostrContactProfile } from '@/hooks/useNostrContactProfile'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
@@ -67,7 +68,8 @@ export default function NostrContactProfile() {
   const effectiveRelays = getNostrIdentityRelays(owner?.relays, globalRelays)
 
   const [openedAt] = useState(Date.now)
-  const relayConnected = owner?.relayConnected === true
+  const isNostrAllowed = useServiceAccess('nostr')
+  const relayConnected = isNostrAllowed && owner?.relayConnected === true
   const { data: contactProfile, isLoading: isProfileLoading } =
     useNostrContactProfile(targetNpub, effectiveRelays, relayConnected)
   const targetIdentity = buildContactIdentity(
@@ -78,7 +80,7 @@ export default function NostrContactProfile() {
 
   const nip05 = targetIdentity.nip05?.trim()
   const { data: nip05Valid } = useQuery({
-    enabled: !!targetPubkeyHex && !!nip05,
+    enabled: isNostrAllowed && !!targetPubkeyHex && !!nip05,
     queryFn: () => validateNip05(targetPubkeyHex!, nip05!),
     queryKey: ['nostr', 'nip05-valid', targetNpub, nip05],
     staleTime: 5 * 60_000

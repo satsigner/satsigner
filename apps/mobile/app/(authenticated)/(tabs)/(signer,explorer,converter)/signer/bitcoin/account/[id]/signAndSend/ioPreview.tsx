@@ -34,6 +34,7 @@ import SSFeeInput from '@/components/SSFeeInput'
 import SSFeeRateChart from '@/components/SSFeeRateChart'
 import type { SSFeeRateChartProps } from '@/components/SSFeeRateChart'
 import SSFeeReplacementFlags from '@/components/SSFeeReplacementFlags'
+import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSModal from '@/components/SSModal'
 import SSMultipleSankeyDiagram from '@/components/SSMultipleSankeyDiagram'
 import SSOrphanedInputsBanner from '@/components/SSOrphanedInputsBanner'
@@ -51,6 +52,7 @@ import {
 } from '@/constants/ioPreviewLayout'
 import useAccountSendSyncCheck from '@/hooks/useAccountSendSyncCheck'
 import { useArkBoardFundingIntent } from '@/hooks/useArkBoardFundingIntent'
+import { useAutoConnection } from '@/hooks/useAutoConnection'
 import { useBrantaPayeeLookup } from '@/hooks/useBrantaPayeeLookup'
 import { useClipboardPaste } from '@/hooks/useClipboardPaste'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
@@ -251,7 +253,14 @@ export default function IOPreview() {
     }, [changeAddress, secondChangeAddress, decoyAddress])
   )
 
-  const { blockHeight, nextBlockFee, blockHeightSource } = useNetworkInfo()
+  const {
+    blockHeight,
+    blockHeightSource,
+    isFetchingNetworkInfo,
+    nextBlockFee,
+    refetchNetworkInfo
+  } = useNetworkInfo()
+  const isAccountAutoConnection = useAutoConnection(account.network)
 
   const [loadHistory, setLoadHistory] = useState(false)
   const [cameraModalVisible, setCameraModalVisible] = useState(false)
@@ -774,20 +783,28 @@ export default function IOPreview() {
 
   const [selectedPeriod] = useState<SSFeeRateChartProps['timeRange']>('2hours')
 
-  const { data: mempoolStatistics, isError: mempoolStatisticsFailed } =
-    useQuery<MempoolStatistics[]>({
-      enabled: isFocused,
-      queryFn: () =>
-        mempoolOracle.getMempoolStatistics(
-          selectedPeriod === '2hours'
-            ? '2h'
-            : selectedPeriod === 'day'
-              ? '24h'
-              : '1w'
-        ),
-      queryKey: ['statistics', selectedPeriod],
-      staleTime: time.minutes(5)
-    })
+  const {
+    data: mempoolStatistics,
+    isError: mempoolStatisticsFailed,
+    isFetching: isFetchingMempoolStatistics,
+    refetch: refetchMempoolStatistics
+  } = useQuery<MempoolStatistics[]>({
+    enabled: isAccountAutoConnection && isFocused,
+    queryFn: () =>
+      mempoolOracle.getMempoolStatistics(
+        selectedPeriod === '2hours'
+          ? '2h'
+          : selectedPeriod === 'day'
+            ? '24h'
+            : '1w'
+      ),
+    queryKey: ['statistics', selectedPeriod],
+    staleTime: time.minutes(5)
+  })
+
+  async function fetchFeeData() {
+    await Promise.all([refetchNetworkInfo(), refetchMempoolStatistics()])
+  }
 
   const remainingBalance = getTransactionRemainingBalance(
     utxosSelectedValue,
@@ -2102,11 +2119,20 @@ export default function IOPreview() {
             paddingBottom: 24
           }}
         >
-          <SSFeeRateChart
-            mempoolStatistics={mempoolStatistics}
-            loadFailed={mempoolStatisticsFailed}
-            timeRange="2hours"
+          <SSManualFetchButton
+            loading={isFetchingNetworkInfo || isFetchingMempoolStatistics}
+            network={account.network}
+            onPress={fetchFeeData}
           />
+          {isAccountAutoConnection ||
+          mempoolStatistics ||
+          mempoolStatisticsFailed ? (
+            <SSFeeRateChart
+              mempoolStatistics={mempoolStatistics}
+              loadFailed={mempoolStatisticsFailed}
+              timeRange="2hours"
+            />
+          ) : null}
           <SSFeeInput
             value={sheetFeeRate}
             onValueChange={handleFeeRateChange}
