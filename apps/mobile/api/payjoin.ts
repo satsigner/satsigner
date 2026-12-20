@@ -1286,6 +1286,19 @@ function resolveMailboxTtlMs(
   return ttlMs
 }
 
+function resolveCreatedReceiverStatus(
+  nativeState: string | undefined,
+  ttlMs: number
+): 'error' | 'expired' | 'ready' {
+  if (!nativeState) {
+    return 'error'
+  }
+  if (ttlMs === 0) {
+    return 'expired'
+  }
+  return 'ready'
+}
+
 async function createReceivePayjoinSession(params: {
   accountId: string
   address: string
@@ -1324,6 +1337,7 @@ async function createReceivePayjoinSession(params: {
           address: params.address.slice(0, 12),
           relay
         })
+        resolveMailboxTtlMs(requestedTtlMs, params.board)
         await fetchOhttpKeys(relay, directoryUrl)
         const mailboxTtlMs = resolveMailboxTtlMs(requestedTtlMs, params.board)
         const handle = await createReceiverSession({
@@ -1347,6 +1361,12 @@ async function createReceivePayjoinSession(params: {
         })
         break
       } catch (error) {
+        if (
+          error instanceof Error &&
+          error.message === ARK_BOARD_COSIGN_SESSION_EXPIRED
+        ) {
+          throw error
+        }
         lastError = error
         payjoinWarn('receiver create relay failed', {
           error: compactError(error),
@@ -1397,6 +1417,9 @@ async function createReceivePayjoinSession(params: {
   }
 
   const parsed = parsePayjoinUri(pjUri!)
+  // The mailbox exists now: a session that closed meanwhile stores as already
+  // expired instead of throwing away the mailbox's handle.
+  const ttlMs = capReceiverTtlMs(requestedTtlMs, params.board)
   const session = buildNewSession({
     accountId: params.accountId,
     address: params.address,
@@ -1410,10 +1433,8 @@ async function createReceivePayjoinSession(params: {
     protocol,
     role: 'receiver',
     // 'ready' = mailbox created (URI has pj=); poll moves it to 'waiting'.
-    status: nativeState ? 'ready' : 'error',
-    // The mailbox exists now: a session that closed meanwhile stores as already
-    // expired instead of throwing away the mailbox's handle.
-    ttlMs: capReceiverTtlMs(requestedTtlMs, params.board),
+    status: resolveCreatedReceiverStatus(nativeState, ttlMs),
+    ttlMs,
     uri: pjUri!
   })
 

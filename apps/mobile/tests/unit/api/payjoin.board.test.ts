@@ -181,22 +181,58 @@ describe('payjoin ark boarding (zero-input receiver)', () => {
     expect(session.expiresAt).toBeGreaterThanOrEqual(before + LONG_TTL_MS)
   })
 
-  it('refuses a mailbox for a board whose cosign session closed', async () => {
-    await expect(
-      createReceivePayjoinSession({
-        accountId: 'ark1',
-        address: BOARD_ADDRESS,
-        board: {
-          ...BOARD_DESTINATION,
-          session: { ...BOARD_SESSION, expiresAt: Date.now() - 1 }
-        },
-        deps: getPayjoinDeps(),
-        network: 'signet'
+  it('refuses a mailbox for a board whose cosign session closed without trying relays', async () => {
+    const fetchKeys = jest.spyOn(payjoinNative, 'fetchOhttpKeys')
+    try {
+      await expect(
+        createReceivePayjoinSession({
+          accountId: 'ark1',
+          address: BOARD_ADDRESS,
+          board: {
+            ...BOARD_DESTINATION,
+            session: { ...BOARD_SESSION, expiresAt: Date.now() - 1 }
+          },
+          deps: getPayjoinDeps(),
+          network: 'signet'
+        })
+      ).rejects.toThrow(ARK_BOARD_COSIGN_SESSION_EXPIRED)
+      expect(fetchKeys).not.toHaveBeenCalled()
+      expect(
+        usePayjoinSessionsStore.getState().getActiveReceiverSession('ark1')
+      ).toBeUndefined()
+    } finally {
+      fetchKeys.mockRestore()
+    }
+  })
+
+  it('stops trying relays if the cosign session closes during OHTTP key fetch', async () => {
+    const now = Date.now()
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
+    const fetchKeys = jest
+      .spyOn(payjoinNative, 'fetchOhttpKeys')
+      .mockImplementation(() => {
+        clock.mockReturnValue(now + LONG_TTL_MS)
+        return Promise.resolve()
       })
-    ).rejects.toThrow(ARK_BOARD_COSIGN_SESSION_EXPIRED)
-    expect(
-      usePayjoinSessionsStore.getState().getActiveReceiverSession('ark1')
-    ).toBeUndefined()
+    try {
+      await expect(
+        createReceivePayjoinSession({
+          accountId: 'ark1',
+          address: BOARD_ADDRESS,
+          board: {
+            ...BOARD_DESTINATION,
+            session: { ...BOARD_SESSION, expiresAt: now + SESSION_LEFT_MS }
+          },
+          deps: getPayjoinDeps(),
+          network: 'signet',
+          ttlMs: LONG_TTL_MS
+        })
+      ).rejects.toThrow(ARK_BOARD_COSIGN_SESSION_EXPIRED)
+      expect(fetchKeys).toHaveBeenCalledTimes(1)
+    } finally {
+      fetchKeys.mockRestore()
+      clock.mockRestore()
+    }
   })
 
   it('refuses a mailbox shorter than the native floor allows', async () => {
@@ -242,6 +278,7 @@ describe('payjoin ark boarding (zero-input receiver)', () => {
         ttlMs: LONG_TTL_MS
       })
       expect(session.nativeState).toBeDefined()
+      expect(session.status).toBe('expired')
       expect(session.expiresAt).toBe(now + LONG_TTL_MS)
       expect(
         usePayjoinSessionsStore.getState().getActiveReceiverSession('ark1')
