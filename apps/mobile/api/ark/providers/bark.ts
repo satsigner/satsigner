@@ -1,17 +1,25 @@
+import { sha256 } from '@noble/hashes/sha256'
+import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils'
 import {
+  AutoRefreshStrategy,
   Config,
   ExitState_Tags,
   ExitTxStatus_Tags,
   extractTxFromPsbt,
   LightningSendStatus_Tags,
+  LogLevel,
   Network as BarkNetwork,
   OnchainUtxo_Tags,
   OnchainWallet,
+  RoundFlowKind,
+  setLogger,
   Wallet,
   WalletNotification_Tags,
   WalletNotifications
 } from '@secondts/bark-react-native'
 import type {
+  BarkLogger,
+  BoardCosignSession,
   BoardFundingInfo,
   EmergencyExitFeeEstimate,
   ExitState,
@@ -30,6 +38,7 @@ import type {
 
 import { registerArkProvider } from '@/api/ark/registry'
 import {
+  ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
   ARK_BOARD_EXPIRY_HEIGHT,
   ARK_BOARD_PAYJOIN_NATIVE_MISSING,
   ARK_DAEMON_STOP_TIMEOUT_MS,
@@ -49,6 +58,7 @@ import {
 } from '@/constants/ark'
 import type {
   ArkBalance,
+  ArkBoardCosignSession,
   ArkBoardFunding,
   ArkBoardFundingInfo,
   ArkBolt11Invoice,
@@ -74,19 +84,23 @@ import type {
   ArkWalletArgs,
   ArkWalletProvider
 } from '@/types/models/Ark'
+import type { DevConsoleLevel } from '@/types/models/DevConsole'
 import type { Network } from '@/types/settings/blockchain'
-import { ArkOperationBusyError } from '@/utils/arkError'
-import {
-  getQueuedRefreshInputVtxoIds,
-  isArkRefreshMovement
-} from '@/utils/arkMovement'
+import { ArkOperationBusyError, ArkSeedInUseError } from '@/utils/arkError'
+import { getQueuedRefreshInputVtxoIds } from '@/utils/arkMovement'
 import {
   filterCurrentArkVtxos,
   isArkVtxoBusy,
   moveBusyArkVtxosOutOfSpendable
 } from '@/utils/arkVtxo'
 import type { ArkBusyVtxoIds, ArkRefreshThresholds } from '@/utils/arkVtxo'
+import {
+  devLog,
+  formatConsoleArgs,
+  isDevConsoleAvailable
+} from '@/utils/devConsole'
 import { decodeLightningInvoice } from '@/utils/lightningInvoiceDecoder'
+import { normalizeMnemonic } from '@/utils/seed'
 import { withTimeout } from '@/utils/time'
 
 const walletCache = new Map<string, WalletLike>()
@@ -103,9 +117,36 @@ const heldOperations = new Map<string, number>()
 // was released destroys what it opened instead of caching it again.
 const walletGenerations = new Map<string, number>()
 const releasesInProgress = new Set<Promise<unknown>>()
+// The account each open seed belongs to, per Ark server. Two wallets on one
+// seed act on the same VTXOs: their daemons race to refresh the same coins
+// and the server refuses one of them, which can let a VTXO expire. Keyed by a
+// hash so this map holds no mnemonic.
+const seedHolders = new Map<string, string>()
 
 function getWalletGeneration(accountId: string): number {
   return walletGenerations.get(accountId) ?? 0
+}
+
+function getSeedKey({ mnemonic, server }: ArkWalletArgs): string {
+  const seedId = `${server.network}|${server.arkUrl}|${normalizeMnemonic(mnemonic)}`
+  return bytesToHex(sha256(utf8ToBytes(seedId)))
+}
+
+function claimSeed(args: ArkWalletArgs): void {
+  const seedKey = getSeedKey(args)
+  const holder = seedHolders.get(seedKey)
+  if (holder !== undefined && holder !== args.accountId) {
+    throw new ArkSeedInUseError()
+  }
+  seedHolders.set(seedKey, args.accountId)
+}
+
+function releaseSeedClaim(accountId: string): void {
+  for (const [seedKey, holder] of seedHolders) {
+    if (holder === accountId) {
+      seedHolders.delete(seedKey)
+    }
+  }
 }
 
 function appNetworkToBarkNetwork(network: Network): BarkNetwork {
@@ -125,8 +166,11 @@ function appNetworkToBarkNetwork(network: Network): BarkNetwork {
   }
 }
 
+// A self-signed refresh only lands if the app is open for a whole round, which
+// a phone rarely is. A delegated one is run by the Ark server.
 function buildConfig(server: ArkServer): Config {
   return Config.create({
+    autoRefreshStrategy: AutoRefreshStrategy.Delegated,
     esploraAddress: server.esploraUrl,
     roundTxRequiredConfirmations: ARK_ROUND_TX_REQUIRED_CONFIRMATIONS,
     serverAddress: server.arkUrl
@@ -169,7 +213,7 @@ function throwIfReleasedSince(accountId: string, generation: number): void {
 // upfront instead of lazily. The generation is read before waiting on a
 // running release, so a release that starts during that wait still cancels
 // this open.
-async function openWalletWithOnchain(args: ArkWalletArgs): Promise<void> {
+async function openNativeWallets(args: ArkWalletArgs): Promise<void> {
   const generation = getWalletGeneration(args.accountId)
   await Promise.allSettled(releasesInProgress)
   throwIfReleasedSince(args.accountId, generation)
@@ -208,6 +252,21 @@ async function openWalletWithOnchain(args: ArkWalletArgs): Promise<void> {
   onchainWalletCache.set(args.accountId, onchainWallet)
 }
 
+// The seed is claimed before the first await, so of two wallets on one seed
+// opening at once, only one gets to open.
+async function openWalletWithOnchain(args: ArkWalletArgs): Promise<void> {
+  const generation = getWalletGeneration(args.accountId)
+  claimSeed(args)
+  await openNativeWallets(args).catch((error: unknown) => {
+    // A release in between already dropped the claim, and a later open of
+    // this account may hold it again.
+    if (getWalletGeneration(args.accountId) === generation) {
+      releaseSeedClaim(args.accountId)
+    }
+    throw error
+  })
+}
+
 // A release drops these entries while the work still runs, so the work removes
 // only its own entry, never the one a later call put in its place.
 async function trackInflight(
@@ -236,10 +295,37 @@ async function createWallet(args: ArkWalletArgs): Promise<void> {
   )
 }
 
+// A self-signed refresh, as bark 0.9.0 made them, waits for the app to be
+// open when its round starts, which a phone rarely is. Until then bark leaves
+// its VTXOs out of delegated refreshes, so they can expire. Nothing is signed
+// before the round starts, so dropping one that still waits is safe.
+async function cancelWaitingSelfSignedRounds(wallet: WalletLike) {
+  const roundStates = await wallet.pendingRoundStates()
+  const cancels = await Promise.allSettled(
+    roundStates
+      .filter((roundState) => roundState.state === RoundFlowKind.Pending)
+      .map((roundState) => wallet.cancelPendingRound(roundState.id))
+  )
+  for (const cancel of cancels) {
+    if (cancel.status === 'rejected') {
+      logSelfSignedCancelFailure(cancel.reason)
+    }
+  }
+}
+
+function logSelfSignedCancelFailure(error: unknown) {
+  devLog(
+    'ark',
+    `cancel waiting self-signed refresh failed: ${formatConsoleArgs([error])}`,
+    'warn'
+  )
+}
+
 async function openAndCacheWallet(args: ArkWalletArgs): Promise<void> {
   const generation = getWalletGeneration(args.accountId)
   await openWalletWithOnchain(args)
   const wallet = getCachedWallet(args.accountId)
+  await cancelWaitingSelfSignedRounds(wallet).catch(logSelfSignedCancelFailure)
   try {
     await wallet.sync()
   } catch (error) {
@@ -358,6 +444,7 @@ type DetachedWallet = {
 
 function detachWallet(accountId: string): DetachedWallet {
   walletGenerations.set(accountId, getWalletGeneration(accountId) + 1)
+  releaseSeedClaim(accountId)
   const unsubscribes = activeUnsubscribes.get(accountId)
   if (unsubscribes) {
     for (const unsubscribe of unsubscribes) {
@@ -435,6 +522,18 @@ async function releaseAllWallets(): Promise<void> {
   } finally {
     releasesInProgress.delete(release)
   }
+}
+
+function isWalletOpen(accountId: string): boolean {
+  return walletCache.has(accountId)
+}
+
+// A daemon's connection to the Ark server can die unnoticed while the app is
+// in the background. A woken daemon reconnects and syncs right away.
+async function wakeWallets(): Promise<void> {
+  await Promise.allSettled(
+    [...walletCache.values()].map((wallet) => wallet.wakeDaemon())
+  )
 }
 
 function newAddress(accountId: string): Promise<string> {
@@ -993,24 +1092,10 @@ async function estimateOffboardFee(
   return mapFeeEstimate(estimate)
 }
 
-async function refreshWalletVtxos(
-  wallet: WalletLike,
-  vtxoIds: string[]
-): Promise<string> {
-  const txid = await wallet.refreshVtxos(vtxoIds)
-  return txid ?? ''
-}
-
-// Refreshing joins the next Ark round, which can take minutes; resolve as
-// soon as the wallet records the refresh movement instead of awaiting it.
-function refreshVtxos(accountId: string, vtxoIds: string[]): Promise<string> {
-  const wallet = getCachedWallet(accountId)
-  return raceMovementCreated(
-    'ark-refresh',
-    accountId,
-    isArkRefreshMovement,
-    () => refreshWalletVtxos(wallet, vtxoIds)
-  )
+// Returns once the Ark server holds the refresh. The server runs it in its
+// next round, so the app does not have to be open when that round starts.
+async function refreshVtxos(accountId: string, vtxoIds: string[]) {
+  await getCachedWallet(accountId).refreshVtxosDelegated(vtxoIds)
 }
 
 async function estimateRefreshFee(
@@ -1105,14 +1190,42 @@ async function board(
   return mapPendingBoard(pendingBoard)
 }
 
+function mapBoardCosignSession(
+  session: BoardCosignSession | undefined,
+  openedAt: number
+): ArkBoardCosignSession | undefined {
+  if (!session) {
+    return undefined
+  }
+  return {
+    ephemeralServerPubkey: session.ephemeralServerPubkey,
+    expiresAt: openedAt + ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
+    serverPubNonce: session.serverPubNonce
+  }
+}
+
+function toBarkBoardCosignSession(
+  session: ArkBoardCosignSession | undefined
+): BoardCosignSession | undefined {
+  if (!session) {
+    return undefined
+  }
+  return {
+    ephemeralServerPubkey: session.ephemeralServerPubkey,
+    serverPubNonce: session.serverPubNonce
+  }
+}
+
 async function boardFundingAddress(
   accountId: string
 ): Promise<ArkBoardFundingInfo> {
   const wallet = getBoardPayjoinWallet(accountId)
+  const openedAt = Date.now()
   const info = await wallet.boardFundingAddress(ARK_BOARD_EXPIRY_HEIGHT)
   return {
     address: info.address,
     expiryHeight: info.expiryHeight,
+    session: mapBoardCosignSession(info.session, openedAt),
     userPubkey: info.userPubkey
   }
 }
@@ -1125,6 +1238,7 @@ async function resolveBoardFundingInfo(
     return {
       address: funding.address,
       expiryHeight: funding.expiryHeight,
+      session: toBarkBoardCosignSession(funding.session),
       userPubkey: funding.userPubkey
     }
   }
@@ -1372,6 +1486,7 @@ const barkProvider: ArkWalletProvider = {
   fetchTipHeight,
   fetchVtxoEncoded,
   fetchVtxoState,
+  isWalletOpen,
   listAllVtxos,
   listExits,
   listOnchainUtxos,
@@ -1394,7 +1509,38 @@ const barkProvider: ArkWalletProvider = {
   startExit,
   subscribeNotifications,
   syncExits,
-  syncWallet
+  syncWallet,
+  wakeWallets
+}
+
+const BARK_DEV_CONSOLE_LEVELS: Record<LogLevel, DevConsoleLevel> = {
+  [LogLevel.Error]: 'error',
+  [LogLevel.Warn]: 'warn',
+  [LogLevel.Info]: 'info',
+  [LogLevel.Debug]: 'info',
+  [LogLevel.Trace]: 'info'
+}
+// bark waits on the JS thread for every line it logs, so only the lines that
+// say why a round, refresh or sync failed are worth it.
+const BARK_DEV_CONSOLE_MAX_LOG_LEVEL = LogLevel.Warn
+
+const barkDevConsoleLogger: BarkLogger = {
+  log: (level, target, message) => {
+    devLog('bark', `${target}: ${message}`, BARK_DEV_CONSOLE_LEVELS[level])
+  }
+}
+
+// Dev and branch builds only, like the dev console itself.
+function forwardBarkLogsToDevConsole(): void {
+  if (!isDevConsoleAvailable()) {
+    return
+  }
+  try {
+    setLogger(barkDevConsoleLogger, BARK_DEV_CONSOLE_MAX_LOG_LEVEL)
+  } catch {
+    // Another Rust logger in this process came first; the logs are a dev aid.
+  }
 }
 
 registerArkProvider(barkProvider)
+forwardBarkLogsToDevConsole()

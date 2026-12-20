@@ -150,6 +150,7 @@ function usePayjoinReceiver({
   })
   const [negotiating, setNegotiating] = useState(false)
   const [starting, setStarting] = useState(false)
+  const [startError, setStartError] = useState<string>()
   const [lastPolledAt, setLastPolledAt] = useState<number | null>(null)
 
   const pollingRef = useRef(false)
@@ -311,20 +312,44 @@ function usePayjoinReceiver({
     startingRef.current = true
     startingStartedAtRef.current = Date.now()
     setStarting(true)
+    setStartError(undefined)
 
     await resumeOrCreateSession(id)
       .catch((error: unknown) => {
         payjoinWarn('receiver startSession failed', {
           error: compactError(error)
         })
+        setStartError(error instanceof Error ? error.message : String(error))
       })
       .finally(releaseStartLock)
+  }
+
+  // A board mailbox is capped to its funding address's cosign session, so a
+  // new mailbox for that address could only live out what is left of it. The
+  // QR ends as expired and a new one starts from a new funding address.
+  function expireDeadBoardSession(failedSession: PayjoinSession) {
+    payjoinWarn('receiver board mailbox closed — needs a new funding address', {
+      mailbox: mailboxFromEndpoint(failedSession.pjEndpoint),
+      sessionId: failedSession.id
+    })
+    setReceiverSession(
+      persistSession({
+        ...failedSession,
+        nativeState: undefined,
+        status: 'expired',
+        updatedAt: Date.now()
+      })
+    )
   }
 
   async function replaceDeadSession(
     failedSession: PayjoinSession | null,
     message: string
   ) {
+    if (failedSession?.board) {
+      expireDeadBoardSession(failedSession)
+      return
+    }
     const expired = isMailboxExpiredError(message)
     payjoinWarn(
       expired
@@ -793,6 +818,7 @@ function usePayjoinReceiver({
     payjoinUri: livePayjoinUri,
     restartSession: startSession,
     session,
+    startError,
     starting,
     statusLabelKey
   }

@@ -3,7 +3,11 @@ import type { QueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { AppState } from 'react-native'
 
-import { subscribeArkNotifications, syncArkWallet } from '@/api/ark'
+import {
+  subscribeArkNotifications,
+  syncArkWallet,
+  wakeAllArkWallets
+} from '@/api/ark'
 import { ARK_SWAP_RUNNER_QUERY_KEY } from '@/constants/ark'
 import {
   forgetAllArkNotificationSubscriptions,
@@ -187,12 +191,21 @@ async function resyncAccount(
 // On a return past the lock timeout, the root layout's listener (registered
 // before this one) has already locked the app, and the session teardown is
 // about to release every wallet.
-function handleAppForeground(queryClient: QueryClient) {
+function handleAppForeground(
+  queryClient: QueryClient,
+  fromBackground: boolean
+) {
   if (isAppLocked(useAuthStore.getState())) {
     return
   }
   const { accounts } = useArkStore.getState()
   devLog('ark', 'app foreground: resubscribe and resync')
+  // Waking restarts each daemon and can cut short the work it is doing. Only a
+  // stay in the background can have left it on a dead connection; a system
+  // prompt over the app (inactive, as during Face ID) cannot.
+  if (fromBackground) {
+    void wakeAllArkWallets()
+  }
   forgetAllArkNotificationSubscriptions()
   syncSubscriptions(accounts, queryClient)
   for (const account of selectReachableAccounts(accounts)) {
@@ -218,9 +231,17 @@ export function useArkNotifications() {
 
   useEffect(() => {
     let lastState = AppState.currentState
+    // iOS may come back through inactive, so remember the background stay.
+    let backgroundedSinceActive = AppState.currentState === 'background'
     const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'background') {
+        backgroundedSinceActive = true
+      }
       if (next === 'active' && lastState?.match(/background|inactive/)) {
-        handleAppForeground(queryClient)
+        handleAppForeground(queryClient, backgroundedSinceActive)
+      }
+      if (next === 'active') {
+        backgroundedSinceActive = false
       }
       lastState = next
     })
