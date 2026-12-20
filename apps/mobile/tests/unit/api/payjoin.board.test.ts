@@ -8,6 +8,7 @@ import {
   pollReceiverSession
 } from '@/api/payjoin'
 import type { FetchLike } from '@/api/payjoin'
+import * as payjoinNative from '@/api/payjoinNative'
 import {
   ARK_BOARD_COSIGN_SESSION_EXPIRED,
   ARK_BOARD_COSIGN_SESSION_WINDOW_MS
@@ -196,6 +197,59 @@ describe('payjoin ark boarding (zero-input receiver)', () => {
     expect(
       usePayjoinSessionsStore.getState().getActiveReceiverSession('ark1')
     ).toBeUndefined()
+  })
+
+  it('refuses a mailbox shorter than the native floor allows', async () => {
+    const createNative = jest.spyOn(payjoinNative, 'createReceiverSession')
+    await expect(
+      createReceivePayjoinSession({
+        accountId: 'ark1',
+        address: BOARD_ADDRESS,
+        board: {
+          ...BOARD_DESTINATION,
+          session: {
+            ...BOARD_SESSION,
+            expiresAt: Date.now() + SESSION_LEFT_MS / 2
+          }
+        },
+        deps: getPayjoinDeps(),
+        network: 'signet'
+      })
+    ).rejects.toThrow(ARK_BOARD_COSIGN_SESSION_EXPIRED)
+    expect(createNative).not.toHaveBeenCalled()
+    createNative.mockRestore()
+  })
+
+  it('keeps a mailbox made just before the cosign session closed, as expired', async () => {
+    const now = Date.now()
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
+    const realCreate = payjoinNative.createReceiverSession
+    const createNative = jest.spyOn(payjoinNative, 'createReceiverSession')
+    createNative.mockImplementation((init) => {
+      clock.mockReturnValue(now + LONG_TTL_MS)
+      return realCreate(init)
+    })
+    try {
+      const session = await createReceivePayjoinSession({
+        accountId: 'ark1',
+        address: BOARD_ADDRESS,
+        board: {
+          ...BOARD_DESTINATION,
+          session: { ...BOARD_SESSION, expiresAt: now + SESSION_LEFT_MS }
+        },
+        deps: getPayjoinDeps(),
+        network: 'signet',
+        ttlMs: LONG_TTL_MS
+      })
+      expect(session.nativeState).toBeDefined()
+      expect(session.expiresAt).toBe(now + LONG_TTL_MS)
+      expect(
+        usePayjoinSessionsStore.getState().getActiveReceiverSession('ark1')
+      ).toBeUndefined()
+    } finally {
+      createNative.mockRestore()
+      clock.mockRestore()
+    }
   })
 
   it('cosigns the board before posting the proposal to the directory', async () => {
