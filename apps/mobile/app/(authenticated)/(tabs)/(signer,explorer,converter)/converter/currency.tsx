@@ -64,7 +64,7 @@ function getAnchorKey(key: CurrencyKey, priceMap: PricesMap): CurrencyKey {
 function ConverterHeader() {
   return (
     <SSText uppercase style={styles.headerTitle}>
-      {t('converter.title')}
+      {t('navigation.item.currency')}
     </SSText>
   )
 }

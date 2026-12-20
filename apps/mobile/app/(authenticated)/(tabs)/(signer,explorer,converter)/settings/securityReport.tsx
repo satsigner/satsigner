@@ -153,44 +153,46 @@ export default function SecurityReport() {
       />
       <SSMainLayout>
         {sentMessage !== null ? (
-          <SSVStack gap="lg" style={styles.successContainer}>
-            <SSVStack gap="md" itemsCenter>
-              <SSIconCheckCircleThin height={48} width={48} />
-              <SSText size="lg" weight="medium" center>
-                {t('settings.about.securityReport.sentTitle')}
-              </SSText>
-              <SSText color="muted" size="sm" center>
-                {t('settings.about.securityReport.sentDescription')}
-              </SSText>
-            </SSVStack>
-            <View style={styles.sentBox}>
-              <ScrollView style={styles.sentScroll}>
-                <SSText size="sm">{sentMessage}</SSText>
-              </ScrollView>
-            </View>
-            {backupSection}
-            {useAnonymous ? (
+          <ScrollView showsVerticalScrollIndicator={false}>
+            <SSVStack gap="lg" style={styles.successContainer}>
+              <SSVStack gap="md" itemsCenter>
+                <SSIconCheckCircleThin height={48} width={48} />
+                <SSText size="lg" weight="medium" center>
+                  {t('settings.about.securityReport.sentTitle')}
+                </SSText>
+                <SSText color="muted" size="sm" center>
+                  {t('settings.about.securityReport.sentDescription')}
+                </SSText>
+              </SSVStack>
+              <View style={styles.sentBox}>
+                <ScrollView style={styles.sentScroll} nestedScrollEnabled>
+                  <SSText size="sm">{sentMessage}</SSText>
+                </ScrollView>
+              </View>
+              {backupSection}
+              {useAnonymous ? (
+                <SSButton
+                  label={t('settings.about.securityReport.viewConversation')}
+                  variant="outline"
+                  onPress={() =>
+                    router.push({
+                      params: {
+                        npub: throwaway.npub,
+                        peer: NOSTR_SECURITY_REPORT_NPUB,
+                        protocol: 'nip17'
+                      },
+                      pathname: '/signer/nostr/account/[npub]/chat/[peer]'
+                    })
+                  }
+                />
+              ) : null}
               <SSButton
-                label={t('settings.about.securityReport.viewConversation')}
-                variant="outline"
-                onPress={() =>
-                  router.push({
-                    params: {
-                      npub: throwaway.npub,
-                      peer: NOSTR_SECURITY_REPORT_NPUB,
-                      protocol: 'nip17'
-                    },
-                    pathname: '/signer/nostr/account/[npub]/chat/[peer]'
-                  })
-                }
+                label={t('common.close')}
+                variant="secondary"
+                onPress={() => router.back()}
               />
-            ) : null}
-            <SSButton
-              label={t('common.close')}
-              variant="secondary"
-              onPress={() => router.back()}
-            />
-          </SSVStack>
+            </SSVStack>
+          </ScrollView>
         ) : (
           <ScrollView
             keyboardShouldPersistTaps="handled"

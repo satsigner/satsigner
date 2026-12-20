@@ -1546,14 +1546,6 @@ export default function Energy() {
               <SSHStack justifyBetween>
                 <SSVStack gap="xxs">
                   <SSText size="xl">
-                    {blockTemplate?.transactions?.length || '0'}
-                  </SSText>
-                  <SSText size="xs" color="muted">
-                    {tn('template.transactions')}
-                  </SSText>
-                </SSVStack>
-                <SSVStack style={{ alignItems: 'center' }} gap="xxs">
-                  <SSText size="xl">
                     {blockTemplate?.sizelimit
                       ? (blockTemplate.sizelimit / (1024 * 1024)).toFixed(2)
                       : '0.00'}{' '}

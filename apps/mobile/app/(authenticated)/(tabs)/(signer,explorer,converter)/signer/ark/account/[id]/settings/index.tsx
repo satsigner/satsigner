@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
-import { StyleSheet } from 'react-native'
+import { ScrollView, StyleSheet } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -219,100 +219,105 @@ export default function ArkAccountSettingsPage() {
           )
         }}
       />
-      <SSVStack gap="none">
-        <SSSettingsCards
-          title={t('ark.refresh.allTitle')}
-          description={t('ark.refresh.allDescription')}
-          icon={
-            <SSIconArrowsClockwise
-              height={SETTINGS_ICON_SIZE}
-              width={SETTINGS_ICON_SIZE}
-            />
-          }
-          onPress={handleRefreshAll}
-        />
-        <SSSettingsCards
-          title={t('ark.onchain.title')}
-          description={t('ark.onchain.settingsDescription')}
-          icon={
-            <SSIconBitcoin
-              height={SETTINGS_ICON_SIZE}
-              width={SETTINGS_ICON_SIZE}
-            />
-          }
-          onPress={handleOnchainWallet}
-        />
-        <SSSettingsCards
-          title={t('ark.swap.title')}
-          description={t('ark.swap.settingsDescription')}
-          icon={
-            <SSIconRepost
-              height={SETTINGS_ICON_SIZE}
-              width={SETTINGS_ICON_SIZE}
-              color={Colors.gray[200]}
-            />
-          }
-          onPress={handleSwap}
-        />
-        <SSSettingsCards
-          title={t('ark.board.allTitle')}
-          description={t('ark.board.allDescription')}
-          icon={
-            <SSIconBoardCircle
-              height={SETTINGS_ICON_SIZE}
-              width={SETTINGS_ICON_SIZE}
-            />
-          }
-          onPress={handleBoard}
-        />
-        <SSSettingsCards
-          title={t('ark.offboard.allTitle')}
-          description={t('ark.offboard.allDescription')}
-          icon={
-            <SSIconOffboardCircle
-              height={SETTINGS_ICON_SIZE}
-              width={SETTINGS_ICON_SIZE}
-            />
-          }
-          onPress={handleOffboardAll}
-        />
-        <SSSettingsCards
-          title={t('ark.exit.title')}
-          description={t('ark.exit.settingsDescription')}
-          icon={
-            <SSIconSignOut
-              height={SETTINGS_ICON_SIZE}
-              width={SETTINGS_ICON_SIZE}
-            />
-          }
-          onPress={handleExits}
-        />
-        <SSSettingsCards
-          title={t('ark.exit.allTitle')}
-          description={t('ark.exit.allDescription')}
-          icon={
-            <SSIconSignOut
-              height={SETTINGS_ICON_SIZE}
-              width={SETTINGS_ICON_SIZE}
-              stroke={Colors.error}
-            />
-          }
-          onPress={handleEmergencyExitAll}
-        />
-      </SSVStack>
-      <SSVStack gap="lg" style={styles.actions}>
-        <SSButton
-          label={t('ark.account.exportDb')}
-          onPress={handleExportDb}
-          loading={isExporting}
-          disabled={isExporting}
-        />
-        <SSButton
-          label={t('ark.account.deleteWalletAction')}
-          onPress={() => setDeleteModalVisible(true)}
-          variant="danger"
-        />
-      </SSVStack>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <SSVStack gap="none">
+          <SSSettingsCards
+            title={t('ark.refresh.allTitle')}
+            description={t('ark.refresh.allDescription')}
+            icon={
+              <SSIconArrowsClockwise
+                height={SETTINGS_ICON_SIZE}
+                width={SETTINGS_ICON_SIZE}
+              />
+            }
+            onPress={handleRefreshAll}
+          />
+          <SSSettingsCards
+            title={t('ark.onchain.title')}
+            description={t('ark.onchain.settingsDescription')}
+            icon={
+              <SSIconBitcoin
+                height={SETTINGS_ICON_SIZE}
+                width={SETTINGS_ICON_SIZE}
+              />
+            }
+            onPress={handleOnchainWallet}
+          />
+          <SSSettingsCards
+            title={t('ark.swap.title')}
+            description={t('ark.swap.settingsDescription')}
+            icon={
+              <SSIconRepost
+                height={SETTINGS_ICON_SIZE}
+                width={SETTINGS_ICON_SIZE}
+                color={Colors.gray[200]}
+              />
+            }
+            onPress={handleSwap}
+          />
+          <SSSettingsCards
+            title={t('ark.board.allTitle')}
+            description={t('ark.board.allDescription')}
+            icon={
+              <SSIconBoardCircle
+                height={SETTINGS_ICON_SIZE}
+                width={SETTINGS_ICON_SIZE}
+              />
+            }
+            onPress={handleBoard}
+          />
+          <SSSettingsCards
+            title={t('ark.offboard.allTitle')}
+            description={t('ark.offboard.allDescription')}
+            icon={
+              <SSIconOffboardCircle
+                height={SETTINGS_ICON_SIZE}
+                width={SETTINGS_ICON_SIZE}
+              />
+            }
+            onPress={handleOffboardAll}
+          />
+          <SSSettingsCards
+            title={t('ark.exit.title')}
+            description={t('ark.exit.settingsDescription')}
+            icon={
+              <SSIconSignOut
+                height={SETTINGS_ICON_SIZE}
+                width={SETTINGS_ICON_SIZE}
+              />
+            }
+            onPress={handleExits}
+          />
+          <SSSettingsCards
+            title={t('ark.exit.allTitle')}
+            description={t('ark.exit.allDescription')}
+            icon={
+              <SSIconSignOut
+                height={SETTINGS_ICON_SIZE}
+                width={SETTINGS_ICON_SIZE}
+                stroke={Colors.error}
+              />
+            }
+            onPress={handleEmergencyExitAll}
+          />
+        </SSVStack>
+        <SSVStack gap="lg" style={styles.actions}>
+          <SSButton
+            label={t('ark.account.exportDb')}
+            onPress={handleExportDb}
+            loading={isExporting}
+            disabled={isExporting}
+          />
+          <SSButton
+            label={t('ark.account.deleteWalletAction')}
+            onPress={() => setDeleteModalVisible(true)}
+            variant="danger"
+          />
+        </SSVStack>
+      </ScrollView>
       <SSModal
         visible={refreshModalVisible}
         onClose={() => setRefreshModalVisible(false)}
@@ -424,5 +429,8 @@ const styles = StyleSheet.create({
   modalContent: {
     paddingVertical: 8,
     width: '100%'
+  },
+  scrollContent: {
+    paddingBottom: Layout.mainContainer.paddingBottom
   }
 })

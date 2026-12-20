@@ -252,7 +252,7 @@ function SelectUtxoBubbles() {
             variant="secondary"
             disabled={!hasSelectedUtxos}
             style={[
-              { opacity: 100 },
+              { opacity: 1 },
               !hasSelectedUtxos && {
                 backgroundColor: Colors.gray[700]
               }

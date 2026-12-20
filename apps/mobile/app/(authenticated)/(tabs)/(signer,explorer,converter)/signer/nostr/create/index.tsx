@@ -1,10 +1,11 @@
 import * as Clipboard from 'expo-clipboard'
 import { Stack, useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Modal, ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
 
 import SSButton from '@/components/SSButton'
+import SSModal from '@/components/SSModal'
 import SSScreenCaptureGuard from '@/components/SSScreenCaptureGuard'
 import SSSeedQR from '@/components/SSSeedQR'
 import SSShareableQR from '@/components/SSShareableQR'
@@ -52,6 +53,10 @@ export default function CreateNostrIdentity() {
       params: { draftId },
       pathname: '/signer/nostr/create/profile'
     })
+  }
+
+  function handleCloseQrModal() {
+    setQrModalValue(null)
   }
 
   return (
@@ -193,35 +198,26 @@ export default function CreateNostrIdentity() {
         onClose={() => setSeedQrVisible(false)}
       />
 
-      <Modal
+      <SSModal
         visible={qrModalValue !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setQrModalValue(null)}
+        fullOpacity
+        label={t('common.close')}
+        onClose={handleCloseQrModal}
       >
-        <View style={styles.qrOverlay}>
-          <View style={styles.qrSheet}>
-            <SSVStack itemsCenter gap="md">
-              {qrModalValue && (
-                <SSShareableQR
-                  value={qrModalValue}
-                  size={240}
-                  hideShareButton={qrModalValue !== keys.npub}
-                >
-                  <SSText size="xs" type="mono" center numberOfLines={3}>
-                    {qrModalValue}
-                  </SSText>
-                </SSShareableQR>
-              )}
-              <SSButton
-                label={t('common.close')}
-                variant="ghost"
-                onPress={() => setQrModalValue(null)}
-              />
-            </SSVStack>
-          </View>
-        </View>
-      </Modal>
+        <SSVStack itemsCenter gap="md" style={styles.qrModalBody}>
+          {qrModalValue && (
+            <SSShareableQR
+              value={qrModalValue}
+              size={240}
+              hideShareButton={qrModalValue !== keys.npub}
+            >
+              <SSText size="xs" type="mono" center numberOfLines={3}>
+                {qrModalValue}
+              </SSText>
+            </SSShareableQR>
+          )}
+        </SSVStack>
+      </SSModal>
     </SSMainLayout>
   )
 }
@@ -250,16 +246,10 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     marginBottom: 4
   },
-  qrOverlay: {
-    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+  qrModalBody: {
     flex: 1,
     justifyContent: 'center',
-    paddingHorizontal: 30
-  },
-  qrSheet: {
-    backgroundColor: Colors.gray[950],
-    borderRadius: 16,
-    padding: 24
+    width: '100%'
   },
   wordCell: {
     alignItems: 'center',
