@@ -1,12 +1,13 @@
 import { Stack } from 'expo-router'
 import { useState } from 'react'
-import { Alert, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
 import { getMintBalance } from '@/api/ecash'
 import { SSIconBlackIndicator, SSIconGreenIndicator } from '@/components/icons'
 import SSButton from '@/components/SSButton'
+import SSModal from '@/components/SSModal'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
 import { PRIVACY_MASK } from '@/constants/privacy'
@@ -34,6 +35,10 @@ export default function EcashAccountMintPage() {
   const [recoveringMintUrl, setRecoveringMintUrl] = useState<string | null>(
     null
   )
+  const [pendingRemoveMint, setPendingRemoveMint] = useState<{
+    balance: number
+    url: string
+  } | null>(null)
 
   const {
     activeAccount,
@@ -81,20 +86,19 @@ export default function EcashAccountMintPage() {
       disconnectMint(url)
       return
     }
-    Alert.alert(
-      t('ecash.mint.removeConfirmTitle'),
-      t('ecash.mint.removeConfirmMessage', {
-        amount: formatMaskedNumber(balance, privacyMode)
-      }),
-      [
-        { style: 'cancel', text: t('common.cancel') },
-        {
-          onPress: () => disconnectMint(url),
-          style: 'destructive',
-          text: t('common.remove')
-        }
-      ]
-    )
+    setPendingRemoveMint({ balance, url })
+  }
+
+  function handleCloseRemoveMintModal() {
+    setPendingRemoveMint(null)
+  }
+
+  function handleConfirmRemoveMint() {
+    if (!pendingRemoveMint) {
+      return
+    }
+    disconnectMint(pendingRemoveMint.url)
+    setPendingRemoveMint(null)
   }
 
   async function handleRecoverFromMint(url: string) {
@@ -241,6 +245,24 @@ export default function EcashAccountMintPage() {
           </SSVStack>
         </SSVStack>
       </SSScrollView>
+      <SSModal
+        visible={pendingRemoveMint !== null}
+        fullOpacity
+        title={t('ecash.mint.removeConfirmTitle')}
+        confirmLabel={t('common.remove')}
+        confirmVariant="danger"
+        onConfirm={handleConfirmRemoveMint}
+        onClose={handleCloseRemoveMintModal}
+      >
+        <SSText center color="muted">
+          {t('ecash.mint.removeConfirmMessage', {
+            amount: formatMaskedNumber(
+              pendingRemoveMint?.balance ?? 0,
+              privacyMode
+            )
+          })}
+        </SSText>
+      </SSModal>
     </SSMainLayout>
   )
 }

@@ -40,7 +40,7 @@ async function copyToClipboard(value: string) {
     await Clipboard.setStringAsync(value)
     toast.success(t('common.copiedToClipboard'))
   } catch {
-    toast.error(t('ecash.error.failedToCopy'))
+    toast.error(t('common.copyFailed'))
   }
 }
 

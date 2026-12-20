@@ -1,11 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Alert, Platform, ScrollView, StyleSheet, View } from 'react-native'
+import { Platform, ScrollView, StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
-import SSIconBackArrow from '@/components/icons/SSIconBackArrow'
 import SSIconRefresh from '@/components/icons/SSIconRefresh'
 import SSIconWarning from '@/components/icons/SSIconWarning'
 import SSButton from '@/components/SSButton'
@@ -15,8 +14,7 @@ import SSModal from '@/components/SSModal'
 import SSText from '@/components/SSText'
 import {
   HEADER_CHROME_EDGE_NUDGE,
-  HEADER_CHROME_HIT_BOX,
-  HEADER_CHROME_ICON_SIZE
+  HEADER_CHROME_HIT_BOX
 } from '@/constants/headerChrome'
 import { LND_SETTINGS_PEERS_MAX } from '@/constants/lightning'
 import { useLND } from '@/hooks/useLND'
@@ -107,6 +105,7 @@ export default function NodeSettingsPage() {
   const [isLoading, setIsLoading] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [backupLoading, setBackupLoading] = useState(false)
+  const [backupModalVisible, setBackupModalVisible] = useState(false)
   const [clearConfigVisible, setClearConfigVisible] = useState(false)
 
   const peersQuery = useQuery({
@@ -135,10 +134,6 @@ export default function NodeSettingsPage() {
     clearConfig()
     router.back()
     setIsLoading(false)
-  }
-
-  function handleBack() {
-    router.back()
   }
 
   function handleOpenChannelWithPeer(pubkey: string) {
@@ -205,19 +200,19 @@ export default function NodeSettingsPage() {
   }
 
   function handleExportChannelBackup() {
-    Alert.alert(
-      t('lightning.nodeSettings.channelBackupTitle'),
-      t('lightning.nodeSettings.channelBackupBlurb'),
-      [
-        { style: 'cancel', text: t('common.cancel') },
-        {
-          onPress: () => {
-            void handleExportChannelBackupConfirm()
-          },
-          text: t('lightning.nodeSettings.exportChannelBackup')
-        }
-      ]
-    )
+    setBackupModalVisible(true)
+  }
+
+  function handleCloseBackupModal() {
+    setBackupModalVisible(false)
+  }
+
+  function handleConfirmExportChannelBackup() {
+    if (backupLoading) {
+      return
+    }
+    setBackupModalVisible(false)
+    void handleExportChannelBackupConfirm()
   }
 
   const peerRows = peers?.peers ?? []
@@ -227,21 +222,6 @@ export default function NodeSettingsPage() {
     <>
       <Stack.Screen
         options={{
-          headerLeft: () => (
-            <SSIconButton
-              style={[
-                HEADER_CHROME_HIT_BOX,
-                { marginLeft: -HEADER_CHROME_EDGE_NUDGE }
-              ]}
-              onPress={handleBack}
-            >
-              <SSIconBackArrow
-                height={HEADER_CHROME_ICON_SIZE}
-                stroke={Colors.gray[200]}
-                width={HEADER_CHROME_ICON_SIZE}
-              />
-            </SSIconButton>
-          ),
           headerRight: () => (
             <SSIconButton
               style={
@@ -635,6 +615,19 @@ export default function NodeSettingsPage() {
             loading={isDeleting}
           />
         </SSVStack>
+      </SSModal>
+      <SSModal
+        visible={backupModalVisible}
+        fullOpacity
+        title={t('lightning.nodeSettings.channelBackupTitle')}
+        confirmLabel={t('lightning.nodeSettings.exportChannelBackup')}
+        confirmVariant="secondary"
+        onConfirm={handleConfirmExportChannelBackup}
+        onClose={handleCloseBackupModal}
+      >
+        <SSText center color="muted">
+          {t('lightning.nodeSettings.channelBackupBlurb')}
+        </SSText>
       </SSModal>
     </>
   )

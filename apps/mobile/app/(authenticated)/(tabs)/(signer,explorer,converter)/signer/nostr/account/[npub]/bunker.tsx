@@ -320,7 +320,7 @@ export default function NostrBunker() {
               autoCorrect={false}
             />
             <SSButton
-              label={t('nip46.approval.approve')}
+              label={t('common.continue')}
               variant="secondary"
               onPress={handlePasteSubmit}
               disabled={pasteInput.trim().length === 0}

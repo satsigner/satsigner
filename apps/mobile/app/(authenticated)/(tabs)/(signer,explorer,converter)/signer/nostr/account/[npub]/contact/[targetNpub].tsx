@@ -4,6 +4,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { nip19 } from 'nostr-tools'
 import { useRef, useState } from 'react'
 import { ActivityIndicator, StyleSheet } from 'react-native'
+import { toast } from 'sonner-native'
 
 import { SSIconQR } from '@/components/icons'
 import SSButton from '@/components/SSButton'
@@ -43,6 +44,7 @@ import {
   getContactShareProfileName
 } from '@/utils/nostrContactProfile'
 import { getNostrIdentityRelays } from '@/utils/nostrContacts'
+import { getNostrErrorMessage } from '@/utils/nostrErrorMessage'
 import {
   nostrAuthorProfileHref,
   nostrZapDetailHref
@@ -247,8 +249,11 @@ export default function NostrContactProfile() {
 
       setZapLoading(false)
       presentZapInvoice(invoice, zapRequestJson, amountSats)
-    } catch {
+    } catch (error) {
       setZapLoading(false)
+      toast.error(
+        `${t('nostrIdentity.note.zapFailed')}: ${getNostrErrorMessage(error)}`
+      )
     }
   }
 
@@ -400,6 +405,7 @@ export default function NostrContactProfile() {
         amountSats={payAmount}
         btcPrice={btcPrice}
         fiatCurrency={fiatCurrency}
+        privacyMode={privacyMode}
       />
 
       {qrOverlayVisible ? (

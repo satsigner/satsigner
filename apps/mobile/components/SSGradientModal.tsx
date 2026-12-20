@@ -1,12 +1,12 @@
 import { LinearGradient } from 'expo-linear-gradient'
-import { Modal, StyleSheet } from 'react-native'
-import { Toaster } from 'sonner-native'
+import { Modal, StyleSheet, View } from 'react-native'
 
 import SSMainLayout from '@/layouts/SSMainLayout'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
 
 import SSButton from './SSButton'
+import SSModalToaster from './SSModalToaster'
 
 type SSGradientModalProps = {
   visible: boolean
@@ -28,22 +28,24 @@ function SSGradientModal({
       animationType="fade"
       onRequestClose={onClose}
     >
-      <SSMainLayout style={styles.containerBase}>
-        <Toaster />
-        <LinearGradient
-          style={styles.gradientContainerBase}
-          colors={[Colors.gray[950], Colors.gray[800]]}
-          start={{ x: 1, y: 1 }}
-          end={{ x: 0, y: 0 }}
-        >
-          {children}
-          <SSButton
-            label={closeText || t('common.close')}
-            style={{ borderTopLeftRadius: 0, borderTopRightRadius: 0 }}
-            onPress={() => onClose()}
-          />
-        </LinearGradient>
-      </SSMainLayout>
+      <View style={styles.root}>
+        <SSMainLayout style={styles.containerBase}>
+          <LinearGradient
+            style={styles.gradientContainerBase}
+            colors={[Colors.gray[950], Colors.gray[800]]}
+            start={{ x: 1, y: 1 }}
+            end={{ x: 0, y: 0 }}
+          >
+            {children}
+            <SSButton
+              label={closeText || t('common.close')}
+              style={{ borderTopLeftRadius: 0, borderTopRightRadius: 0 }}
+              onPress={onClose}
+            />
+          </LinearGradient>
+        </SSMainLayout>
+        <SSModalToaster />
+      </View>
     </Modal>
   )
 }
@@ -58,6 +60,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: 3,
     width: '100%'
+  },
+  root: {
+    flex: 1
   }
 })
 

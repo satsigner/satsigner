@@ -634,18 +634,18 @@ export default function Developer() {
             </SSText>
             <SSVStack gap="sm" widthFull>
               <SSButton
-                label={t('settings.developer.backupEncryptShare')}
-                onPress={handleEncryptAndShare}
-                loading={encryptingBackupFor === 'share'}
-                disabled={encryptingBackupFor === 'file'}
-                variant="default"
-              />
-              <SSButton
                 label={t('settings.developer.backupEncryptSaveFile')}
                 onPress={handleEncryptAndSaveFile}
                 loading={encryptingBackupFor === 'file'}
                 disabled={encryptingBackupFor === 'share'}
                 variant="secondary"
+              />
+              <SSButton
+                label={t('settings.developer.backupEncryptShare')}
+                onPress={handleEncryptAndShare}
+                loading={encryptingBackupFor === 'share'}
+                disabled={encryptingBackupFor === 'file'}
+                variant="default"
               />
             </SSVStack>
           </SSVStack>

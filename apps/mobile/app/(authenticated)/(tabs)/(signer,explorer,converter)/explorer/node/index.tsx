@@ -78,11 +78,6 @@ export default function ExplorerNode() {
           headerTitle: () => <SSText uppercase>{tn('title')}</SSText>
         }}
       />
-      {(isLoadingChain || isLoadingInfo) && (
-        <View style={styles.loadingContainer}>
-          <SSLoader size={80} />
-        </View>
-      )}
       <ScrollView showsVerticalScrollIndicator={false}>
         <SSVStack gap="xl" style={{ paddingBottom: 32, paddingTop: 20 }}>
           <SSManualFetchButton
@@ -285,7 +280,6 @@ const styles = StyleSheet.create({
     paddingVertical: 24
   },
   labelText: { color: Colors.gray['400'] },
-  loadingContainer: { alignItems: 'center', flex: 1, justifyContent: 'center' },
   privacyNote: { color: Colors.gray['600'], marginTop: 4, textAlign: 'center' },
   sectionTitle: { color: Colors.gray['400'], letterSpacing: 1.5 }
 })
