@@ -15,6 +15,7 @@ import {
 } from '@/hooks/useArkBoard'
 import { usePayjoinReceiver } from '@/hooks/usePayjoinReceiver'
 import { t } from '@/locales'
+import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
 import { useSettingsStore } from '@/store/settings'
 import type { ArkAccount } from '@/types/models/Ark'
 import { isPayjoinSuccess } from '@/utils/payjoinSessionStatus'
@@ -43,6 +44,21 @@ export function displayBoardPayjoinError(error: string | undefined) {
     return t('ark.board.cosign.error.legacyFundingMismatch')
   }
   return error
+}
+
+/**
+ * The receiver arms once the Payjoin tab has asked for a funding address. A
+ * board QR left live by an earlier visit may be mid-payment, so the screen
+ * opens on that tab to keep reading the sender's proposal.
+ */
+export function hasLiveBoardPayjoin(accountId: string | undefined): boolean {
+  if (!accountId) {
+    return false
+  }
+  const session = usePayjoinSessionsStore
+    .getState()
+    .getActiveReceiverSession(accountId)
+  return !!session?.board
 }
 
 /**
