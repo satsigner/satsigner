@@ -150,6 +150,7 @@ function usePayjoinReceiver({
   })
   const [negotiating, setNegotiating] = useState(false)
   const [starting, setStarting] = useState(false)
+  const [startError, setStartError] = useState<string>()
   const [lastPolledAt, setLastPolledAt] = useState<number | null>(null)
 
   const pollingRef = useRef(false)
@@ -311,12 +312,14 @@ function usePayjoinReceiver({
     startingRef.current = true
     startingStartedAtRef.current = Date.now()
     setStarting(true)
+    setStartError(undefined)
 
     await resumeOrCreateSession(id)
       .catch((error: unknown) => {
         payjoinWarn('receiver startSession failed', {
           error: compactError(error)
         })
+        setStartError(error instanceof Error ? error.message : String(error))
       })
       .finally(releaseStartLock)
   }
@@ -815,6 +818,7 @@ function usePayjoinReceiver({
     payjoinUri: livePayjoinUri,
     restartSession: startSession,
     session,
+    startError,
     starting,
     statusLabelKey
   }

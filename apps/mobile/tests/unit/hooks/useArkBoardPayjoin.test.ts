@@ -2,6 +2,7 @@ import { __resetPayjoinMock } from 'react-native-payjoin'
 
 import { createReceivePayjoinSession } from '@/api/payjoin'
 import {
+  ARK_BOARD_COSIGN_SESSION_EXPIRED,
   ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
   ARK_BOARD_PAYJOIN_NATIVE_MISSING,
   ARK_LEGACY_BOARD_FUNDING_MISMATCH
@@ -9,7 +10,8 @@ import {
 import { PAYJOIN_BOARD_COSIGN_FAILED_ERROR } from '@/constants/payjoin'
 import {
   displayBoardPayjoinError,
-  hasLiveBoardPayjoin
+  hasLiveBoardPayjoin,
+  resolveBoardPayjoinFailure
 } from '@/hooks/useArkBoardPayjoin'
 import { t } from '@/locales'
 import {
@@ -39,6 +41,48 @@ function createSession(accountId: string, withBoard: boolean) {
     network: 'signet'
   })
 }
+
+describe('resolveBoardPayjoinFailure', () => {
+  it('shows a QR started after its cosign session closed as expired', () => {
+    expect(
+      resolveBoardPayjoinFailure({
+        fundingError: undefined,
+        session: null,
+        startError: ARK_BOARD_COSIGN_SESSION_EXPIRED
+      })
+    ).toStrictEqual({ error: undefined, expired: true })
+  })
+
+  it('shows why a QR could not start', () => {
+    expect(
+      resolveBoardPayjoinFailure({
+        fundingError: undefined,
+        session: null,
+        startError: 'all relays failed'
+      })
+    ).toStrictEqual({ error: 'all relays failed', expired: false })
+  })
+
+  it('shows why New QR failed instead of the expired QR', () => {
+    expect(
+      resolveBoardPayjoinFailure({
+        fundingError: 'server unreachable',
+        session: { error: undefined, status: 'expired' },
+        startError: undefined
+      })
+    ).toStrictEqual({ error: 'server unreachable', expired: false })
+  })
+
+  it('keeps an expired QR expired', () => {
+    expect(
+      resolveBoardPayjoinFailure({
+        fundingError: undefined,
+        session: { error: undefined, status: 'expired' },
+        startError: undefined
+      })
+    ).toStrictEqual({ error: undefined, expired: true })
+  })
+})
 
 describe('hasLiveBoardPayjoin', () => {
   beforeEach(() => {

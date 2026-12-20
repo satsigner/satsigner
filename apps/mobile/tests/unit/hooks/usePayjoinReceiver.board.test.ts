@@ -4,7 +4,10 @@ import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
 
 import { createReceivePayjoinSession, pollReceiverSession } from '@/api/payjoin'
-import { ARK_BOARD_COSIGN_SESSION_WINDOW_MS } from '@/constants/ark'
+import {
+  ARK_BOARD_COSIGN_SESSION_EXPIRED,
+  ARK_BOARD_COSIGN_SESSION_WINDOW_MS
+} from '@/constants/ark'
 import { usePayjoinReceiver } from '@/hooks/usePayjoinReceiver'
 import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
 
@@ -28,23 +31,27 @@ const pollReceiverSessionMock = jest.mocked(pollReceiverSession)
 const BOARD_ADDRESS = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'
 const MAILBOX_EXPIRED_ERROR = 'Session expired at 1700000000'
 const MAX_SETTLE_ROUNDS = 20
+const SHORT_SESSION_MS = 30_000
 
 type ReceiverParams = Parameters<typeof usePayjoinReceiver>[0]
 type Receiver = ReturnType<typeof usePayjoinReceiver>
 
+const BOARD_SESSION = {
+  ephemeralServerPubkey: `03${'22'.repeat(32)}`,
+  expiresAt: Date.now() + ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
+  serverPubNonce: '33'.repeat(66)
+}
+const BOARD_DESTINATION = {
+  expiryHeight: 900_000,
+  serverId: 'second',
+  session: BOARD_SESSION,
+  userPubkey: `02${'11'.repeat(32)}`
+} satisfies ReceiverParams['board']
+
 const boardParams: ReceiverParams = {
   accountId: 'ark1',
   address: BOARD_ADDRESS,
-  board: {
-    expiryHeight: 900_000,
-    serverId: 'second',
-    session: {
-      ephemeralServerPubkey: `03${'22'.repeat(32)}`,
-      expiresAt: Date.now() + ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
-      serverPubNonce: '33'.repeat(66)
-    },
-    userPubkey: `02${'11'.repeat(32)}`
-  },
+  board: BOARD_DESTINATION,
   ttlMs: ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
   utxos: []
 }
@@ -110,5 +117,19 @@ describe('usePayjoinReceiver board mailbox', () => {
     })
     expect(receiver.current?.payjoinUri).toBeUndefined()
     expect(createReceivePayjoinSessionMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports a start refused because the cosign session closes too soon', async () => {
+    const receiver = await renderReceiver({
+      ...boardParams,
+      board: {
+        ...BOARD_DESTINATION,
+        session: { ...BOARD_SESSION, expiresAt: Date.now() + SHORT_SESSION_MS }
+      }
+    })
+    await settleUntil(() => receiver.current?.startError !== undefined)
+
+    expect(receiver.current?.startError).toBe(ARK_BOARD_COSIGN_SESSION_EXPIRED)
+    expect(receiver.current?.session).toBeNull()
   })
 })

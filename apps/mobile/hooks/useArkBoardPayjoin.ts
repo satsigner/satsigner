@@ -4,6 +4,7 @@ import { toast } from 'sonner-native'
 
 import { isNativeAvailable } from '@/api/payjoinNative'
 import {
+  ARK_BOARD_COSIGN_SESSION_EXPIRED,
   ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
   ARK_BOARD_PAYJOIN_NATIVE_MISSING,
   ARK_LEGACY_BOARD_FUNDING_MISMATCH
@@ -18,6 +19,7 @@ import { t } from '@/locales'
 import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
 import { useSettingsStore } from '@/store/settings'
 import type { ArkAccount } from '@/types/models/Ark'
+import type { PayjoinSession } from '@/types/payjoin'
 import { isPayjoinSuccess } from '@/utils/payjoinSessionStatus'
 
 const PENDING_STATUS_LABEL_KEYS = new Set([
@@ -44,6 +46,33 @@ export function displayBoardPayjoinError(error: string | undefined) {
     return t('ark.board.cosign.error.legacyFundingMismatch')
   }
   return error
+}
+
+type BoardPayjoinFailureInput = {
+  fundingError: string | undefined
+  session: Pick<PayjoinSession, 'error' | 'status'> | null
+  startError: string | undefined
+}
+
+/**
+ * A QR that started too late for its funding address's cosign session counts
+ * as expired. Both offer New QR, unless asking for a new address failed: that
+ * error shows instead.
+ */
+export function resolveBoardPayjoinFailure({
+  fundingError,
+  session,
+  startError
+}: BoardPayjoinFailureInput) {
+  const sessionError = session?.status === 'error' ? session.error : undefined
+  const cosignSessionClosed = startError === ARK_BOARD_COSIGN_SESSION_EXPIRED
+  const startFailure = cosignSessionClosed ? undefined : startError
+  const error = displayBoardPayjoinError(
+    fundingError ?? sessionError ?? startFailure
+  )
+  const expired =
+    !error && (session?.status === 'expired' || cosignSessionClosed)
+  return { error, expired }
 }
 
 /**
@@ -111,12 +140,11 @@ export function useArkBoardPayjoin(
   const { session } = receiver
   const accountId = account?.id
   const completed = !!session && isPayjoinSuccess(session.status)
-  // When New QR cannot get a new address, its error replaces the expired QR.
-  const expired = session?.status === 'expired' && !fundingInfoQuery.error
-  const sessionError = session?.status === 'error' ? session.error : undefined
-  const error = displayBoardPayjoinError(
-    fundingInfoQuery.error?.message ?? sessionError
-  )
+  const { error, expired } = resolveBoardPayjoinFailure({
+    fundingError: fundingInfoQuery.error?.message,
+    session,
+    startError: receiver.startError
+  })
   const statusLabelKey = completed
     ? 'ark.board.payjoinWaitingBroadcast'
     : expired
