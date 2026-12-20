@@ -19,6 +19,10 @@ type BarkTestHelpers = {
   AutoRefreshStrategy: { Delegated: number }
   extractTxFromPsbt: jest.Mock
   OnchainWallet: { default_: jest.Mock }
+  RoundFlowKind: Record<
+    'AwaitingConfirmations' | 'DelegatedPending' | 'Ongoing' | 'Pending',
+    number
+  >
   Wallet: { open: jest.Mock }
 }
 
@@ -28,6 +32,7 @@ const {
   AutoRefreshStrategy,
   extractTxFromPsbt,
   OnchainWallet,
+  RoundFlowKind,
   Wallet
 } = barkModule as unknown as BarkTestHelpers
 
@@ -103,6 +108,7 @@ function buildFakeWallet(overrides: Partial<FakeWallet> = {}): FakeWallet {
     arkInfo: jest.fn().mockResolvedValue(undefined),
     balance: jest.fn(),
     bolt11Invoice: jest.fn(),
+    cancelPendingRound: jest.fn().mockResolvedValue(undefined),
     estimateArkoorPaymentFee: jest.fn(),
     getExitVtxos: jest.fn().mockResolvedValue([]),
     history: jest.fn().mockResolvedValue([]),
@@ -110,6 +116,7 @@ function buildFakeWallet(overrides: Partial<FakeWallet> = {}): FakeWallet {
     offboardVtxos: jest.fn(),
     payLightningInvoice: jest.fn(),
     peekAddress: jest.fn(),
+    pendingRoundStates: jest.fn().mockResolvedValue([]),
     sendArkoorPayment: jest.fn(),
     sendOnchain: jest.fn(),
     spendableVtxos: jest.fn().mockResolvedValue([]),
@@ -187,6 +194,40 @@ describe('bark provider', () => {
       expect.anything(),
       expect.objectContaining({ runDaemon: true })
     )
+  })
+
+  it('openWallet cancels self-signed refreshes still waiting for their round', async () => {
+    const wallet = buildFakeWallet({
+      pendingRoundStates: jest.fn().mockResolvedValue([
+        { id: 1, ongoing: false, state: RoundFlowKind.Pending },
+        { id: 2, ongoing: false, state: RoundFlowKind.DelegatedPending },
+        { id: 3, ongoing: true, state: RoundFlowKind.Ongoing },
+        { id: 4, ongoing: false, state: RoundFlowKind.AwaitingConfirmations },
+        { id: 5, ongoing: false, state: RoundFlowKind.Pending }
+      ])
+    })
+    await openWallet('roundCancel1', wallet)
+    expect(wallet.cancelPendingRound.mock.calls).toStrictEqual([[1], [5]])
+  })
+
+  it('openWallet still opens when waiting rounds cannot be cancelled', async () => {
+    const wallet = buildFakeWallet({
+      cancelPendingRound: jest.fn().mockRejectedValue(new Error('locked')),
+      pendingRoundStates: jest
+        .fn()
+        .mockResolvedValue([
+          { id: 1, ongoing: false, state: RoundFlowKind.Pending }
+        ])
+    })
+    await openWallet('roundCancel2', wallet)
+    expect(wallet.sync).toHaveBeenCalledTimes(1)
+
+    const unreadable = buildFakeWallet({
+      pendingRoundStates: jest.fn().mockRejectedValue(new Error('db busy'))
+    })
+    await openWallet('roundCancel3', unreadable)
+    expect(unreadable.sync).toHaveBeenCalledTimes(1)
+    await expect(provider.syncWallet('roundCancel3')).resolves.toBeUndefined()
   })
 
   it('fetchBalance converts bigint fields to numbers', async () => {

@@ -8,6 +8,7 @@ import {
   Network as BarkNetwork,
   OnchainUtxo_Tags,
   OnchainWallet,
+  RoundFlowKind,
   Wallet,
   WalletNotification_Tags,
   WalletNotifications
@@ -240,10 +241,24 @@ async function createWallet(args: ArkWalletArgs): Promise<void> {
   )
 }
 
+// A self-signed refresh, as bark 0.9.0 made them, waits for the app to be
+// open when its round starts, which a phone rarely is. Until then bark leaves
+// its VTXOs out of delegated refreshes, so they can expire. Nothing is signed
+// before the round starts, so dropping one that still waits is safe.
+async function cancelWaitingSelfSignedRounds(wallet: WalletLike) {
+  const roundStates = await wallet.pendingRoundStates()
+  await Promise.allSettled(
+    roundStates
+      .filter((roundState) => roundState.state === RoundFlowKind.Pending)
+      .map((roundState) => wallet.cancelPendingRound(roundState.id))
+  )
+}
+
 async function openAndCacheWallet(args: ArkWalletArgs): Promise<void> {
   const generation = getWalletGeneration(args.accountId)
   await openWalletWithOnchain(args)
   const wallet = getCachedWallet(args.accountId)
+  await cancelWaitingSelfSignedRounds(wallet).catch(() => undefined)
   try {
     await wallet.sync()
   } catch (error) {

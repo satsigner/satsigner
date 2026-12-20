@@ -48,6 +48,15 @@ export const AutoRefreshStrategy = {
   SelfSigned: 1
 } as const
 
+export const RoundFlowKind = {
+  AwaitingConfirmations: 3,
+  Canceled: 5,
+  DelegatedPending: 0,
+  Failed: 4,
+  Ongoing: 2,
+  Pending: 1
+} as const
+
 export const extractTxFromPsbt = jest.fn()
 
 export const Config = {
