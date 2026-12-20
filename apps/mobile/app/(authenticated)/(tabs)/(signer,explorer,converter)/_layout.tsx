@@ -3,12 +3,14 @@ import { View } from 'react-native'
 import type { ViewStyle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import SSServiceConnectBar from '@/components/SSServiceConnectBar'
 import {
   getStackHeaderHeight,
   SSHeaderLeft,
   SSHeaderRight,
   SSHeaderTitle
 } from '@/components/SSTabHeader'
+import { useManualServiceConnect } from '@/hooks/useManualServiceConnect'
 import { TabSegmentContext } from '@/hooks/useTabSegment'
 import { Colors } from '@/styles'
 import { showNavigation } from '@/utils/navigation'
@@ -18,6 +20,7 @@ export default function StackLayout(params: { segment?: string }) {
   const currentPath = usePathname()
   const segments = useSegments()
   const insets = useSafeAreaInsets()
+  const { connect, isWaiting } = useManualServiceConnect(currentPath)
   const isShowNav = showNavigation(currentPath, segments.length)
   const tabSegment = toTabSegment(params?.segment)
 
@@ -69,6 +72,7 @@ export default function StackLayout(params: { segment?: string }) {
           options={{ headerShown: false }}
         />
       </Stack>
+      {isWaiting ? <SSServiceConnectBar onConnect={connect} /> : null}
     </TabSegmentContext>
   )
 }

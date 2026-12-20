@@ -195,9 +195,9 @@ function getSentTransactionLabel(
   }
   return outputs
     .filter((output) => !isDefaultChangeOutput(output))
-    .map((output) => output.label)
+    .map((output) => output.label.trim())
     .filter(Boolean)
-    .join(',')
+    .join(', ')
 }
 
 // An output whose vout is unknown gets no output label: a guess could put

@@ -13,11 +13,13 @@ import SSButton from '@/components/SSButton'
 import SSModal from '@/components/SSModal'
 import SSPressable from '@/components/SSPressable'
 import SSText from '@/components/SSText'
+import { NOSTR_PRIVACY_MASK } from '@/constants/nostr'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
+import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
 import { nostrAccountHref, nostrIndexHref } from '@/utils/nostrNavigation'
 
@@ -40,6 +42,7 @@ export default function NostrIdentitySettings() {
     state.identities.find((i) => i.npub === npub)
   )
   const removeIdentity = useNostrIdentityStore((state) => state.removeIdentity)
+  const privacyMode = useSettingsStore((state) => state.privacyMode)
 
   const [deleteModalVisible, setDeleteModalVisible] = useState(false)
 
@@ -104,7 +107,9 @@ export default function NostrIdentitySettings() {
         options={{
           headerTitle: () => (
             <SSText uppercase>
-              {identity.displayName ?? `${npub.slice(0, 12)}…`}
+              {privacyMode
+                ? NOSTR_PRIVACY_MASK
+                : (identity.displayName ?? `${npub.slice(0, 12)}…`)}
             </SSText>
           )
         }}

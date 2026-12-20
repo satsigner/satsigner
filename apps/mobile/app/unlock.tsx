@@ -55,6 +55,7 @@ export default function Unlock() {
       <SSPinAuth
         onSuccess={handleSuccess}
         onTitlePress={titlePressHandler}
+        passwordTitle={t('auth.enterPasswordTitle')}
         title={t('auth.enterPinTitle')}
       />
     </SSMainLayout>

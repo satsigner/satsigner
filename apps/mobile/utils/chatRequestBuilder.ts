@@ -5,6 +5,7 @@ import type { Account } from '@/types/models/Account'
 import type { ArkAccount, ArkBalance } from '@/types/models/Ark'
 import type { EcashAccount, EcashMint } from '@/types/models/Ecash'
 import type { LNDConfig } from '@/types/models/Lightning'
+import { getAccountBalance } from '@/utils/account'
 import { fiatToSats, satsToFiat } from '@/utils/fiat'
 import { formatSatsAsBtc } from '@/utils/format'
 import { normalizePsbtToBase64 } from '@/utils/psbt'
@@ -228,7 +229,7 @@ function buildChatRequestAccounts({
   draftPsbts: ChatRequestDraftPsbt[]
 }): ChatRequestAccounts {
   const bitcoin: ChatRequestBitcoinAccount[] = accounts.map((account) => ({
-    balanceSats: account.summary.balance,
+    balanceSats: getAccountBalance(account),
     id: account.id,
     name: account.name,
     network: account.network,

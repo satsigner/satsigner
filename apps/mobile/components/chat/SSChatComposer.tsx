@@ -7,7 +7,7 @@ import SSText from '@/components/SSText'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { Colors } from '@/styles'
+import { Colors, Typography } from '@/styles'
 
 const COMPOSER_HEIGHT = 56
 const ADD_BUTTON_SIZE = 40
@@ -132,6 +132,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     color: Colors.white,
     flex: 1,
+    fontFamily: Typography.geistRegular,
     maxHeight: COMPOSER_HEIGHT * 2,
     minHeight: COMPOSER_HEIGHT,
     paddingHorizontal: 10,

@@ -11,11 +11,11 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { useShallow } from 'zustand/react/shallow'
 
 import { SSIconBubbles, SSIconList } from '@/components/icons'
+import SSAddressDisplay from '@/components/SSAddressDisplay'
 import SSAddressExposureCard from '@/components/SSAddressExposureCard'
 import SSBackendSourceLabel from '@/components/SSBackendSourceLabel'
 import SSBubbleChart from '@/components/SSBubbleChart'
 import SSButton from '@/components/SSButton'
-import SSClipboardCopy from '@/components/SSClipboardCopy'
 import SSDetailsList from '@/components/SSDetailsList'
 import SSExplorerAddressTransactions from '@/components/SSExplorerAddressTransactions'
 import SSExplorerCapabilityBanner from '@/components/SSExplorerCapabilityBanner'
@@ -294,11 +294,7 @@ export default function ExplorerAddressDetail() {
                 <SSText uppercase color="muted">
                   {tn('address')}
                 </SSText>
-                <SSClipboardCopy text={data.address} fullWidth>
-                  <SSText type="mono" size="xs">
-                    {data.address}
-                  </SSText>
-                </SSClipboardCopy>
+                <SSAddressDisplay address={data.address} variant="bare" />
                 <SSBackendSourceLabel
                   label={displaySourceLabel}
                   isExternal={useMempool}

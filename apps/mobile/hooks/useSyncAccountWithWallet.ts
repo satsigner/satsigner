@@ -30,7 +30,11 @@ import type { Account, SyncProgress } from '@/types/models/Account'
 import type { Prices } from '@/types/models/Blockchain'
 import type { Config, Server } from '@/types/settings/blockchain'
 import { updateAccountObjectLabels } from '@/utils/account'
-import { getSyncStallTimeoutMs, shouldFullScan } from '@/utils/accountSync'
+import {
+  getSyncStallTimeoutMs,
+  hasWalletLostAccountHistory,
+  shouldFullScan
+} from '@/utils/accountSync'
 import {
   cancelAccountSync,
   hasCurrentSyncRun,
@@ -274,11 +278,20 @@ async function syncWalletAccount({
     : await walletForServerChain(latest, wallet, server, signal)
   // A wallet replaced for another chain starts empty: find all its history.
   const isOnOtherChain = scanWallet !== wallet
+  // A wallet whose database an account lock deleted is empty too, but the
+  // account's addresses still hold, so syncing all of them brings it back.
+  const hasLostHistory =
+    !useCoreWallet &&
+    hasWalletLostAccountHistory(
+      latest,
+      (txid) => scanWallet.getTx(txid) !== undefined
+    )
 
   let quickCheckDetectedChange = false
   let pendingStatusHashes: StatusHashMap = {}
   if (
     !isOnOtherChain &&
+    !hasLostHistory &&
     shouldQuickCheck(latest, server, forceFullScan || skipQuickCheck)
   ) {
     const { observedStatusHashes, unchangedAccount } = await quickCheckAccount({
@@ -360,8 +373,15 @@ async function syncWalletAccount({
     walletSummary = coreResult
     newRpcLastBlockHash = coreResult.rpcLastBlockHash
   } else {
-    const isScanFull = isFullScan || isOnOtherChain
-    if (!isScanFull) {
+    // An RPC catch-up starts at the wallet's checkpoint, the genesis block for
+    // an empty wallet, while a full scan starts at the birthday.
+    const isScanFull =
+      isFullScan ||
+      isOnOtherChain ||
+      (hasLostHistory && server.backend === 'rpc')
+    // An RPC block scan only matches revealed scripts, so a recovery scan
+    // needs the stored addresses revealed first.
+    if (!isScanFull || hasLostHistory) {
       revealKnownAddresses(scanWallet, latest, config.stopGap)
     }
     const partialTarget = pickPartialSyncTarget({

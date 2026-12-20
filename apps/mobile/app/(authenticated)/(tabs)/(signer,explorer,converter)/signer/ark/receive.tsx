@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
 
 import SSAmountInput from '@/components/SSAmountInput'
+import SSArkBoardTimeNotice from '@/components/SSArkBoardTimeNotice'
 import SSButton from '@/components/SSButton'
 import SSPairedTabs from '@/components/SSPairedTabs'
 import SSShareableQR from '@/components/SSShareableQR'
@@ -29,6 +30,7 @@ import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors, Sizes, Typography } from '@/styles'
+import { formatArkBoardConfirmationsTime } from '@/utils/arkBoard'
 import { formatNumber, formatTxId } from '@/utils/format'
 
 type ReceiveTab = 'ark' | 'lightning' | 'onchain'
@@ -38,7 +40,7 @@ async function copyToClipboard(value: string) {
     await Clipboard.setStringAsync(value)
     toast.success(t('common.copiedToClipboard'))
   } catch {
-    toast.error(t('ecash.error.failedToCopy'))
+    toast.error(t('common.copyFailed'))
   }
 }
 
@@ -66,7 +68,9 @@ export default function ArkReceivePage() {
   })
 
   const pendingBoards = pendingBoardsQuery.data ?? []
-  const requiredConfirmations = serverInfoQuery.data?.requiredBoardConfirmations
+  const confirmationsTimeLabel = formatArkBoardConfirmationsTime(
+    serverInfoQuery.data?.requiredBoardConfirmations
+  )
 
   const invoice = invoiceMutation.data
   const amountSats = Number(amount || 0)
@@ -251,9 +255,14 @@ export default function ArkReceivePage() {
           )}
           {activeTab === 'onchain' && (
             <SSVStack gap="md">
-              <SSText color="muted" size="xs">
-                {t('ark.receive.onchain.description')}
-              </SSText>
+              <SSVStack gap="xs">
+                <SSText color="muted" size="xs">
+                  {t('ark.receive.onchain.description')}
+                </SSText>
+                <SSArkBoardTimeNotice
+                  confirmationsTimeLabel={confirmationsTimeLabel}
+                />
+              </SSVStack>
               {onchainAddressQuery.isLoading && (
                 <SSText color="muted" center>
                   {t('common.loading')}
@@ -338,10 +347,10 @@ export default function ArkReceivePage() {
                   <SSText color="muted" size="xs" uppercase>
                     {t('ark.board.pendingTitle')}
                   </SSText>
-                  {requiredConfirmations !== undefined && (
-                    <SSText color="muted" size="xs">
-                      {t('ark.board.pendingConfirmations', {
-                        count: requiredConfirmations
+                  {confirmationsTimeLabel && (
+                    <SSText size="xs" style={{ color: Colors.warning }}>
+                      {t('ark.board.pendingConfirmationsWithTime', {
+                        time: confirmationsTimeLabel
                       })}
                     </SSText>
                   )}

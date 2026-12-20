@@ -20,7 +20,8 @@ import type {
   SignerLayerKey
 } from '@/types/ui/dashboard'
 import {
-  getAccountTotalBalance,
+  getAccountBalance,
+  getAccountSpendableUtxoCount,
   isImportedAddressAccount
 } from '@/utils/account'
 import { summarizeSigningAccountsExposure } from '@/utils/addressExposure'
@@ -149,14 +150,14 @@ export function useSignerDashboardData(): SignerDashboardData {
     (account) => !isImportedAddressAccount(account)
   )
   const btcBalanceSats = accessibleBtcAccounts.reduce(
-    (sum, account) => sum + getAccountTotalBalance(account.summary),
+    (sum, account) => sum + getAccountBalance(account),
     0
   )
   const btcWatchOnlyAccounts = accessibleBtcAccounts.filter(
     (account) => account.policyType === 'watchonly'
   )
   const watchOnlyBalanceSats = btcWatchOnlyAccounts.reduce(
-    (sum, account) => sum + getAccountTotalBalance(account.summary),
+    (sum, account) => sum + getAccountBalance(account),
     0
   )
   const btcMempoolPendingSats = accessibleBtcAccounts.reduce(
@@ -164,7 +165,7 @@ export function useSignerDashboardData(): SignerDashboardData {
     0
   )
   const btcUtxoCount = accessibleBtcAccounts.reduce(
-    (sum, account) => sum + account.summary.numberOfUtxos,
+    (sum, account) => sum + getAccountSpendableUtxoCount(account),
     0
   )
   const btcSyncingCount = accessibleBtcAccounts.filter(
@@ -174,11 +175,11 @@ export function useSignerDashboardData(): SignerDashboardData {
     taprootExposed: flagTaprootExposure
   })
   const [topBtcAccount] = accessibleBtcAccounts.toSorted(
-    (a, b) =>
-      getAccountTotalBalance(b.summary) - getAccountTotalBalance(a.summary)
+    (a, b) => getAccountBalance(b) - getAccountBalance(a)
   )
 
   const arkTotals = {
+    boardingSats: 0,
     needsRefreshSats: 0,
     onchainSats: 0,
     pendingSats: 0,
@@ -198,7 +199,6 @@ export function useSignerDashboardData(): SignerDashboardData {
     const needsRefresh = balance?.needsRefreshSats ?? 0
     const pending =
       (onchainBalance?.pendingSats ?? 0) +
-      (balance?.pendingBoardSats ?? 0) +
       (balance?.pendingInRoundSats ?? 0) +
       (balance?.pendingArkoorSendSats ?? 0) +
       (balance?.pendingLightningSendSats ?? 0) +
@@ -207,6 +207,7 @@ export function useSignerDashboardData(): SignerDashboardData {
       (balance?.pendingExitSats ?? 0)
 
     arkTotals.totalSats += breakdown.totalSats
+    arkTotals.boardingSats += breakdown.boardingSats
     arkTotals.spendableSats += spendable
     arkTotals.onchainSats += onchainConfirmed
     arkTotals.needsRefreshSats += needsRefresh
@@ -371,6 +372,7 @@ export function useSignerDashboardData(): SignerDashboardData {
     ark: {
       accountCount: networkArkAccounts.length,
       active: activeLayerFlags.ark,
+      boardingSats: arkTotals.boardingSats,
       needsRefreshSats: arkTotals.needsRefreshSats,
       onchainSats: arkTotals.onchainSats,
       pendingSats: arkTotals.pendingSats,

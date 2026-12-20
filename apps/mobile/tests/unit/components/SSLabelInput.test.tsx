@@ -3,6 +3,7 @@ import { act, create } from 'react-test-renderer'
 
 import SSLabelInput from '@/components/SSLabelInput'
 import SSTagInput from '@/components/SSTagInput'
+import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 
 jest.mock<Record<string, unknown>>('react-native-worklets', () => ({}))
@@ -38,6 +39,12 @@ function renderLabelInput(initialTags: string[], onTagsChange = jest.fn()) {
 
 function tagInputProps(renderer: ReturnType<typeof create>) {
   return renderer.root.findByType(SSTagInput).props
+}
+
+function pressButton(renderer: ReturnType<typeof create>, label: string) {
+  act(() => {
+    renderer.root.findByProps({ label }).props.onPress()
+  })
 }
 
 describe('label input', () => {
@@ -79,13 +86,24 @@ describe('label input', () => {
     expect(tagInputProps(renderer).tags).toStrictEqual(['alpha'])
   })
 
-  it('reports added tag', () => {
+  it('reports added tag on save', () => {
     const { onTagsChange, renderer } = renderLabelInput(['alpha'])
     act(() => {
       tagInputProps(renderer).onAdd('beta')
     })
-    expect(onTagsChange).toHaveBeenCalledWith(['alpha', 'beta'])
     expect(tagInputProps(renderer).tags).toStrictEqual(['alpha', 'beta'])
+    expect(onTagsChange).not.toHaveBeenCalled()
+    pressButton(renderer, t('common.save'))
+    expect(onTagsChange).toHaveBeenCalledWith(['alpha', 'beta'])
+  })
+
+  it('drops added tag on cancel', () => {
+    const { onTagsChange, renderer } = renderLabelInput(['alpha'])
+    act(() => {
+      tagInputProps(renderer).onAdd('beta')
+    })
+    pressButton(renderer, t('common.cancel'))
+    expect(onTagsChange).not.toHaveBeenCalled()
   })
 
   it('skips known tag report', () => {
@@ -93,6 +111,7 @@ describe('label input', () => {
     act(() => {
       tagInputProps(renderer).onAdd('alpha')
     })
+    pressButton(renderer, t('common.save'))
     expect(onTagsChange).not.toHaveBeenCalled()
   })
 
@@ -101,6 +120,7 @@ describe('label input', () => {
     act(() => {
       tagInputProps(renderer).onAdd('beta')
     })
+    pressButton(renderer, t('common.save'))
     expect(useAccountsStore.getState().tags).toStrictEqual(['storeTag'])
   })
 })

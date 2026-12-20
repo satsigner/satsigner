@@ -10,12 +10,14 @@ import SSModal from '@/components/SSModal'
 import SSSuccessCheckAnimation from '@/components/SSSuccessCheckAnimation'
 import SSText from '@/components/SSText'
 import { TXID_HEX_PATTERN } from '@/constants/btc'
+import { useArkServerInfo } from '@/hooks/useArkBoard'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import type { TransactionConfirmationSearchParams } from '@/types/navigation/searchParams'
+import { formatArkBoardConfirmationsTime } from '@/utils/arkBoard'
 import { formatAddress } from '@/utils/format'
 
 const TITLE_DELAY_MS = 350
@@ -35,6 +37,10 @@ export default function TransactionConfirmation() {
   const mempoolConfig = useBlockchainStore((state) => state.configsMempool)
 
   const isArkBoardFunding = Boolean(arkAccountId)
+  const arkServerInfoQuery = useArkServerInfo(arkAccountId)
+  const boardConfirmationsTimeLabel = formatArkBoardConfirmationsTime(
+    arkServerInfoQuery.data?.requiredBoardConfirmations
+  )
   const isValidTxid = TXID_HEX_PATTERN.test(txid)
   const mempoolServerUrl = account ? mempoolConfig[account.network] : ''
   const mempoolTxUrl =
@@ -98,7 +104,11 @@ export default function TransactionConfirmation() {
                 entering={FadeIn.delay(DETAILS_DELAY_MS).duration(400)}
               >
                 <SSText color="muted" center>
-                  {t('ark.board.fundingBroadcastedHint')}
+                  {boardConfirmationsTimeLabel
+                    ? t('ark.board.fundingBroadcastedHintWithTime', {
+                        time: boardConfirmationsTimeLabel
+                      })
+                    : t('ark.board.fundingBroadcastedHint')}
                 </SSText>
               </Animated.View>
             )}

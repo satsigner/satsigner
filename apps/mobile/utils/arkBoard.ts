@@ -1,4 +1,12 @@
 import { DUST_LIMIT } from '@/constants/btc'
+import { TARGET_BLOCK_TIME_SECONDS } from '@/constants/consensus'
+import {
+  MINUTES_PER_HOUR,
+  SECONDS_PER_DAY,
+  SECONDS_PER_HOUR,
+  SECONDS_PER_MINUTE
+} from '@/constants/time'
+import { t } from '@/locales'
 
 export type ArkBoardValidationReason =
   | 'invalidAmount'
@@ -56,6 +64,73 @@ export function getArkMinBoardAmount(
     return undefined
   }
   return Math.max(DUST_LIMIT, minBoardAmountSats)
+}
+
+export type ArkBoardEta =
+  | { unit: 'minutes'; count: number }
+  | { unit: 'hours'; count: number }
+  | { unit: 'hoursMinutes'; hours: number; minutes: number }
+  | { unit: 'days'; count: number }
+
+export function getArkBoardEta(confirmations: number): ArkBoardEta | undefined {
+  if (!Number.isFinite(confirmations) || confirmations <= 0) {
+    return undefined
+  }
+  const seconds = confirmations * TARGET_BLOCK_TIME_SECONDS
+  if (seconds >= SECONDS_PER_DAY) {
+    return { count: Math.round(seconds / SECONDS_PER_DAY), unit: 'days' }
+  }
+  const totalMinutes = Math.round(seconds / SECONDS_PER_MINUTE)
+  if (seconds >= SECONDS_PER_HOUR) {
+    const hours = Math.floor(totalMinutes / MINUTES_PER_HOUR)
+    const minutes = totalMinutes % MINUTES_PER_HOUR
+    if (minutes === 0) {
+      return { count: hours, unit: 'hours' }
+    }
+    return { hours, minutes, unit: 'hoursMinutes' }
+  }
+  return { count: totalMinutes, unit: 'minutes' }
+}
+
+export function formatArkBoardEta(confirmations: number): string | undefined {
+  const eta = getArkBoardEta(confirmations)
+  if (!eta) {
+    return undefined
+  }
+  switch (eta.unit) {
+    case 'minutes': {
+      return t('ark.board.eta.minutes', { count: eta.count })
+    }
+    case 'hours': {
+      return t('ark.board.eta.hours', { count: eta.count })
+    }
+    case 'hoursMinutes': {
+      return t('ark.board.eta.hoursMinutes', {
+        hours: eta.hours,
+        minutes: eta.minutes
+      })
+    }
+    case 'days': {
+      return t('ark.board.eta.days', { count: eta.count })
+    }
+    default: {
+      const unreachable: never = eta
+      return unreachable
+    }
+  }
+}
+
+export function formatArkBoardConfirmationsTime(
+  confirmations: number | undefined
+): string | undefined {
+  if (confirmations === undefined) {
+    return undefined
+  }
+  const eta = formatArkBoardEta(confirmations)
+  if (!eta) {
+    return undefined
+  }
+  return t('ark.board.confirmationsWithEta', { count: confirmations, eta })
 }
 
 export function getArkAutoBoardStatus({

@@ -6,6 +6,7 @@ import {
 } from '@/api/nostrCalendar'
 import { NOSTR_CALENDAR_STALE_TIME_MS } from '@/constants/nostrCalendar'
 import { nostrKeys } from '@/db/keys'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
 import type {
   NostrCalendarData,
@@ -34,12 +35,13 @@ function useNostrCalendarIdentity(npub: string | undefined) {
     state.identities.find((item) => item.npub === npub)
   )
   const globalRelays = useNostrIdentityStore((state) => state.relays)
+  const isNostrAllowed = useServiceAccess('nostr')
   const relays = getNostrIdentityRelays(identity?.relays, globalRelays)
   return {
     canWrite: Boolean(identity?.nsec) && !identity?.isWatchOnly,
     identity,
     ownPubkey: getPubKeyHexFromNpub(npub ?? '') ?? '',
-    relayConnected: identity?.relayConnected === true,
+    relayConnected: isNostrAllowed && identity?.relayConnected === true,
     relays,
     relaysKey: getNostrContactsRelaysKey(relays)
   }

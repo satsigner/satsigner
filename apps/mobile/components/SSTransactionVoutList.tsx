@@ -126,7 +126,6 @@ function SSTransactionVoutList({
                       address={output.address}
                       copyToClipboard={false}
                       variant="bare"
-                      color="muted"
                       size="sm"
                     />
                   </SSVStack>

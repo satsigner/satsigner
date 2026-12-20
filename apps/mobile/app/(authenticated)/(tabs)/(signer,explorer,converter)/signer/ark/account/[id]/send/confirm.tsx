@@ -5,6 +5,7 @@ import { View } from 'react-native'
 import { toast } from 'sonner-native'
 
 import SSAmountDisplay from '@/components/SSAmountDisplay'
+import SSArkSpendableBalance from '@/components/SSArkSpendableBalance'
 import SSBrantaLookupModal from '@/components/SSBrantaLookupModal'
 import SSBrantaLookupNotice from '@/components/SSBrantaLookupNotice'
 import SSBrantaPayee from '@/components/SSBrantaPayee'
@@ -16,10 +17,10 @@ import {
   ARK_CONFIRM_COUNTERPARTY_TRUNCATE_CHARS,
   ARK_KIND_LABEL_KEYS
 } from '@/constants/ark'
-import { useArkBalance } from '@/hooks/useArkBalance'
 import { useArkFeeEstimate } from '@/hooks/useArkFeeEstimate'
 import { useArkLnurlPayDetails } from '@/hooks/useArkLnurlPay'
 import { useArkSend } from '@/hooks/useArkSend'
+import { useArkSpendableBalance } from '@/hooks/useArkSpendableBalance'
 import { useBrantaPayeeLookup } from '@/hooks/useBrantaPayeeLookup'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
@@ -41,6 +42,7 @@ import {
   formatArkInvoiceLabel,
   truncateArkCounterparty
 } from '@/utils/arkMovement'
+import { resolveArkPaymentCost } from '@/utils/arkPaymentCost'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import { millisatsToSats } from '@/utils/bitcoinUnits'
 import { formatFiatPrice, formatNumber } from '@/utils/format'
@@ -89,7 +91,11 @@ export default function ArkSendConfirmPage() {
   const [amountInput, setAmountInput] = useState<string | null>(null)
   const [comment, setComment] = useState('')
   const sendMutation = useArkSend(id)
-  const balanceQuery = useArkBalance(id)
+  const {
+    isError: isBalanceError,
+    retry: retryBalance,
+    spendableSats
+  } = useArkSpendableBalance(id)
   const account = useArkStore((state) =>
     state.accounts.find((a) => a.id === id)
   )
@@ -98,7 +104,6 @@ export default function ArkSendConfirmPage() {
     useDisplayPreferences()
 
   const draft = parsedQuery.data
-  const spendableSats = balanceQuery.data?.spendableSats ?? 0
   const lnurlPayDetailsQuery = useArkLnurlPayDetails(
     draft?.kind === 'lnurl' ? draft.lnurl : undefined
   )
@@ -137,20 +142,19 @@ export default function ArkSendConfirmPage() {
     keepPrevious: true,
     request: draft ? arkSendFeeRequest(draft, debouncedAmountSats) : null
   })
-  const feeSats = feeEstimateQuery.data
-    ? feeEstimateQuery.data.feeSats
-    : undefined
-  const totalSats = feeSats !== undefined ? amountSats + feeSats : undefined
-
-  const exceedsBalance =
-    totalSats !== undefined
-      ? totalSats > spendableSats
-      : amountSats > spendableSats
+  const paymentCost = resolveArkPaymentCost({
+    amountSats,
+    debouncedAmountSats,
+    feeSats: feeEstimateQuery.data?.feeSats,
+    isBalanceError,
+    isFeeError: feeEstimateQuery.isError,
+    isFeeFetching: feeEstimateQuery.isFetching,
+    isFeePlaceholder: feeEstimateQuery.isPlaceholderData,
+    spendableSats
+  })
   const canConfirm =
     !!draft &&
-    amountSats > 0 &&
-    !exceedsBalance &&
-    feeSats !== undefined &&
+    paymentCost.canConfirm &&
     !sendMutation.isPending &&
     onchainAddressNetworkValid &&
     lnurlAmountInRange &&
@@ -165,6 +169,10 @@ export default function ArkSendConfirmPage() {
     draft?.kind === 'lnurl' && lnurlPayDetailsQuery.isLoading
   const lnurlDetailsError =
     draft?.kind === 'lnurl' && !!lnurlPayDetailsQuery.error
+
+  function handleRetryFeeEstimate() {
+    void feeEstimateQuery.refetch()
+  }
 
   function handleConfirm() {
     if (sendMutation.isPending) {
@@ -310,15 +318,16 @@ export default function ArkSendConfirmPage() {
                       : `${formatFiatPrice(amountSats, btcPrice)} ${fiatCurrency}`}
                   </SSText>
                 )}
-                <SSText color="muted" size="xs">
-                  {t('ark.send.spendable', {
-                    amount: privacyMode ? '••••' : formatNumber(spendableSats)
-                  })}
-                </SSText>
-                {exceedsBalance && !sendMutation.isPending && (
+                <SSArkSpendableBalance
+                  isError={isBalanceError}
+                  onRetry={retryBalance}
+                  privacyMode={privacyMode}
+                  spendableSats={spendableSats}
+                />
+                {paymentCost.exceedsBalance && !sendMutation.isPending && (
                   <SSText size="xs" style={{ color: Colors.warning }}>
                     {t(
-                      feeSats === undefined
+                      paymentCost.feeSats === undefined
                         ? 'ark.send.error.insufficientBalance'
                         : 'ark.send.error.insufficientBalanceWithFee'
                     )}
@@ -336,12 +345,10 @@ export default function ArkSendConfirmPage() {
                   )}
               </SSVStack>
               <ArkInvoiceStats
-                amountSats={amountSats}
-                totalSats={totalSats}
                 btcPrice={btcPrice}
                 fiatCurrency={fiatCurrency}
-                feeSats={feeSats}
-                feeEstimateQuery={feeEstimateQuery}
+                onRetryFeeEstimate={handleRetryFeeEstimate}
+                paymentCost={paymentCost}
                 privacyMode={privacyMode}
               />
               {showCommentField &&
@@ -370,7 +377,7 @@ export default function ArkSendConfirmPage() {
                 <SSButton
                   label={t('ark.send.confirm')}
                   onPress={handleConfirm}
-                  loading={sendMutation.isPending}
+                  loading={sendMutation.isPending || paymentCost.isEstimating}
                   disabled={!canConfirm}
                   variant="secondary"
                   style={styles.actionButton}

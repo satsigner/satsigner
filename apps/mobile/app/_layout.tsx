@@ -33,6 +33,7 @@ import { useImageActionsStore } from '@/store/imageActions'
 import { useIntroStore } from '@/store/intro'
 import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
 import { Colors } from '@/styles'
+import { toasterStyles } from '@/styles/toaster'
 import { nextAppLifecycleStep } from '@/utils/appLifecycle'
 import type { AppLifecycleStep } from '@/utils/appLifecycle'
 import { installDevConsole, isDevConsoleAvailable } from '@/utils/devConsole'
@@ -240,13 +241,7 @@ export default function RootLayout() {
             <Toaster
               theme="dark"
               position="top-center"
-              style={{
-                backgroundColor: Colors.gray[950],
-                borderColor: Colors.gray[800],
-                borderRadius: 8,
-                borderWidth: 1,
-                zIndex: 999_999
-              }}
+              style={toasterStyles.toaster}
             />
             {DEV_CONSOLE_AVAILABLE && devConsoleEnabled ? (
               <SSDevConsole />

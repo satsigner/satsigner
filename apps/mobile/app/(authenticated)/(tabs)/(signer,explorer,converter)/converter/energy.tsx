@@ -7,6 +7,7 @@ import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
 import SSButton from '@/components/SSButton'
+import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
 import {
@@ -16,6 +17,7 @@ import {
   SEQUENCE_FINAL
 } from '@/constants/btc'
 import { DIFFICULTY_ADJUSTMENT_INTERVAL } from '@/constants/consensus'
+import { REGTEST_CORE_CHAIN } from '@/constants/energy'
 import { HTTP_STATUS } from '@/constants/http'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useNetworkHashRate } from '@/hooks/useNetworkHashRate'
@@ -439,7 +441,14 @@ export default function Energy() {
 
   const [blockchainInfo, setBlockchainInfo] =
     useState<EnergyBlockchainInfo | null>(null)
-  const { data: latestHashRate } = useNetworkHashRate(blockchainInfo?.chain)
+  const {
+    data: latestHashRate,
+    isFetching: isFetchingHashRate,
+    refetch: refetchHashRate
+  } = useNetworkHashRate(blockchainInfo?.chain)
+  function fetchHashRate() {
+    void refetchHashRate()
+  }
   const networkHashRate = formatNetworkHashRate(
     blockchainInfo?.chain,
     latestHashRate
@@ -1537,14 +1546,6 @@ export default function Energy() {
               <SSHStack justifyBetween>
                 <SSVStack gap="xxs">
                   <SSText size="xl">
-                    {blockTemplate?.transactions?.length || '0'}
-                  </SSText>
-                  <SSText size="xs" color="muted">
-                    {tn('template.transactions')}
-                  </SSText>
-                </SSVStack>
-                <SSVStack style={{ alignItems: 'center' }} gap="xxs">
-                  <SSText size="xl">
                     {blockTemplate?.sizelimit
                       ? (blockTemplate.sizelimit / (1024 * 1024)).toFixed(2)
                       : '0.00'}{' '}
@@ -1583,6 +1584,13 @@ export default function Energy() {
                   <SSText size="xs" color="muted">
                     {tn('hashRate')}
                   </SSText>
+                  {blockchainInfo &&
+                  blockchainInfo.chain !== REGTEST_CORE_CHAIN ? (
+                    <SSManualFetchButton
+                      loading={isFetchingHashRate}
+                      onPress={fetchHashRate}
+                    />
+                  ) : null}
                 </SSVStack>
               </SSHStack>
             </SSVStack>

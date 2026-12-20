@@ -11,6 +11,7 @@ import SSClipboardCopy from '@/components/SSClipboardCopy'
 import SSFullscreenImageViewer from '@/components/SSFullscreenImageViewer'
 import SSText from '@/components/SSText'
 import { NOSTR_PRIVACY_MASK } from '@/constants/nostr'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
@@ -92,6 +93,7 @@ function SSNostrHeroCard({
 }: SSNostrHeroCardProps) {
   const { push } = useRouter()
   const [profileImageExpanded, setProfileImageExpanded] = useState(false)
+  const isNostrAllowed = useServiceAccess('nostr')
   const nip05Value = identity.nip05?.trim()
   const lud16Value = identity.lud16?.trim()
   const npubColor = generateColorFromNpub(identity.npub)
@@ -99,7 +101,7 @@ function SSNostrHeroCard({
   return (
     <View style={[styles.container, style]}>
       <View style={styles.bannerWrap}>
-        {!privacyMode && identity.banner ? (
+        {isNostrAllowed && !privacyMode && identity.banner ? (
           <Image
             source={{ uri: identity.banner }}
             style={[styles.banner, styles.bannerImage]}
@@ -128,7 +130,7 @@ function SSNostrHeroCard({
       <View style={styles.avatarContainer}>
         {privacyMode ? (
           <View style={[styles.avatar, styles.avatarPlaceholder]} />
-        ) : identity.picture ? (
+        ) : isNostrAllowed && identity.picture ? (
           <Pressable
             accessibilityRole="imagebutton"
             onPress={() => setProfileImageExpanded(true)}

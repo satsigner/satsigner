@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useShallow } from 'zustand/react/shallow'
 
 import { fetchChainData } from '@/api/explorerChain'
+import { useAutoConnection } from '@/hooks/useAutoConnection'
 import { useBlockchainStore } from '@/store/blockchain'
 import {
   retryExplorerQuery,
@@ -14,8 +15,10 @@ export function useChainData() {
     useShallow((state) => [state.selectedNetwork, state.configs])
   )
   const { server } = configs[selectedNetwork]
+  const isAuto = useAutoConnection()
 
   return useQuery({
+    enabled: isAuto,
     queryFn: () =>
       withExplorerTimeout(fetchChainData(server, selectedNetwork), server.url),
     queryKey: [

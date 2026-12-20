@@ -81,13 +81,24 @@ export type ArkPendingBoard = {
   txid: string
 }
 
+export type ArkBoardCosignSession = {
+  ephemeralServerPubkey: string
+  serverPubNonce: string
+  // Epoch ms after which the server may have dropped the session.
+  expiresAt: number
+}
+
 // Destination for an externally funded board (e.g. a payjoin receive). The
-// funding script commits to userPubkey and expiryHeight, so both must be
-// passed back unchanged to boardPsbt once the funding PSBT is available.
+// funding script commits to userPubkey, expiryHeight and the session's server
+// key, so all of them must be passed back unchanged to boardPsbt once the
+// funding PSBT is available.
 export type ArkBoardFundingInfo = {
   address: string
   expiryHeight: number
   userPubkey: string
+  // Missing on funding made before bark 0.9.1, which boards through the
+  // server's legacy cosign protocol.
+  session?: ArkBoardCosignSession
 }
 
 // Funding saved before bark 0.9 identified the board key by its derivation
@@ -320,9 +331,11 @@ export interface ArkWalletProvider {
   readonly serverId: ArkServerId
   createWallet: (args: ArkWalletArgs) => Promise<void>
   openWallet: (args: ArkWalletArgs) => Promise<void>
+  isWalletOpen: (accountId: string) => boolean
   syncWallet: (accountId: string) => Promise<void>
   releaseAllWallets: () => Promise<void>
   releaseWallet: (accountId: string) => void
+  wakeWallets: () => Promise<void>
   fetchBalance: (accountId: string) => Promise<ArkBalance>
   newAddress: (accountId: string) => Promise<string>
   createBolt11Invoice: (
@@ -365,7 +378,7 @@ export interface ArkWalletProvider {
   ) => Promise<ArkFeeEstimate>
   listSpendableVtxos: (accountId: string) => Promise<ArkVtxo[]>
   listAllVtxos: (accountId: string) => Promise<ArkVtxo[]>
-  refreshVtxos: (accountId: string, vtxoIds: string[]) => Promise<string>
+  refreshVtxos: (accountId: string, vtxoIds: string[]) => Promise<void>
   startExit: (accountId: string, vtxoIds?: string[]) => Promise<void>
   listExits: (accountId: string) => Promise<ArkExit[]>
   syncExits: (accountId: string) => Promise<void>

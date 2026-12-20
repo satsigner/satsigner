@@ -4,7 +4,7 @@ import { StyleSheet } from 'react-native'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Sizes } from '@/styles'
-import { getLabelTextSize } from '@/utils/label'
+import { getLabelTextSize, getNewLabelTags } from '@/utils/label'
 import { parseLabel, parseLabelTags } from '@/utils/parse'
 
 import SSButton from './SSButton'
@@ -17,8 +17,9 @@ const LABEL_INPUT_MIN_HEIGHT = Sizes.textInput.height.default * 3
 
 type SSLabelInputProps = {
   label: string
-  /** Saved tags, read once on mount. */
+  /** Saved tags. Shown list is seeded on mount; save appends to latest value. */
   initialTags: string[]
+  /** Called on save when the label has new tags. */
   onTagsChange: (tags: string[]) => void
   onUpdateLabel: (label: string) => void
   /** Called to dismiss the editor (cancel, or save with no change). */
@@ -59,8 +60,17 @@ function SSLabelInput({
   }
   const labelFontSize = Sizes.text.fontSize[getLabelTextSize(label)]
 
+  // Tags created while editing only join the app-wide list on save, so a
+  // cancelled edit leaves no trace.
   function saveLabel() {
     const newLabel = parseLabelTags(label, selectedTags)
+    const newTags = getNewLabelTags(
+      { labelText: label, selectedTags },
+      initialTags
+    )
+    if (newTags.length > 0) {
+      onTagsChange([...initialTags, ...newTags])
+    }
     if (newLabel !== originalLabel) {
       onUpdateLabel(newLabel)
       return
@@ -70,9 +80,7 @@ function SSLabelInput({
 
   function onAddTag(tag: string) {
     if (!tags.includes(tag)) {
-      const allTags = [...tags, tag]
-      onTagsChange(allTags)
-      setLocalTags(allTags)
+      setLocalTags([...tags, tag])
     }
     const selected = [...selectedTags, tag]
     setSelectedTags(selected)
@@ -103,9 +111,7 @@ function SSLabelInput({
     }
 
     if (newTags.length > 0) {
-      const allTags = [...tags, ...newTags]
-      onTagsChange(allTags)
-      setLocalTags(allTags)
+      setLocalTags([...tags, ...newTags])
     }
 
     if (newSelectedTags.length > 0) {

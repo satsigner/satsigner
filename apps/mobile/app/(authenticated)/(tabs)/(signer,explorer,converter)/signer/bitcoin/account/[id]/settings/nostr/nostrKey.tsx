@@ -24,6 +24,7 @@ import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
 import { NOSTR_FALLBACK_NPUB_COLOR } from '@/constants/nostr'
 import useNostrSync from '@/hooks/useNostrSync'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
@@ -73,6 +74,7 @@ function NostrKeys() {
       state.updateAccountNostr
     ])
   )
+  const isNostrAllowed = useServiceAccess('nostr', account?.network)
 
   const { generateCommonNostrKeys } = useNostrSync()
 
@@ -531,7 +533,7 @@ function NostrKeys() {
                   {kind0Profile &&
                     (kind0Profile.displayName || kind0Profile.picture) && (
                       <SSVStack gap="xs" style={styles.kind0Profile}>
-                        {kind0Profile.picture && (
+                        {isNostrAllowed && kind0Profile.picture && (
                           <Image
                             source={{ uri: kind0Profile.picture }}
                             style={styles.kind0Picture}
@@ -724,11 +726,12 @@ function NostrKeys() {
               </SSVStack>
             </SSVStack>
             <SSButton
-              variant="secondary"
+              variant="outline"
               label={t('account.nostrSync.newNsec')}
               onPress={generateNewNsec}
             />
             <SSButton
+              variant="secondary"
               label={t('account.nostrSync.save')}
               onPress={saveChanges}
               disabled={!derivedNpub}

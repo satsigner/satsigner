@@ -11,6 +11,7 @@ import SSButton from '@/components/SSButton'
 import SSDetailsList from '@/components/SSDetailsList'
 import SSFeeReplacementFlags from '@/components/SSFeeReplacementFlags'
 import SSLabelDetails from '@/components/SSLabelDetails'
+import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSSeparator from '@/components/SSSeparator'
 import SSStyledSatText from '@/components/SSStyledSatText'
 import SSText from '@/components/SSText'
@@ -20,6 +21,7 @@ import SSTransactionDecoded from '@/components/SSTransactionDecoded'
 import SSTransactionTypeIcon from '@/components/SSTransactionTypeIcon'
 import SSTransactionVinList from '@/components/SSTransactionVinList'
 import SSTransactionVoutList from '@/components/SSTransactionVoutList'
+import { useAutoConnection } from '@/hooks/useAutoConnection'
 import { useFiatData } from '@/hooks/useFiatData'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
@@ -201,13 +203,31 @@ export default function TxDetails() {
     return true
   }
 
-  useQuery({
-    enabled: tx?.vin.some((input) => input.value === undefined) ?? false,
+  const isAuto = useAutoConnection()
+  const [hasRequestedNetworkData, setHasRequestedNetworkData] = useState(false)
+  const loadsNetworkData = isAuto || hasRequestedNetworkData
+
+  const {
+    isError: isInputValuesError,
+    isFetching: isFetchingInputValues,
+    refetch: refetchInputValues
+  } = useQuery({
+    enabled:
+      loadsNetworkData &&
+      (tx?.vin.some((input) => input.value === undefined) ?? false),
     queryFn: loadMissingInputValues,
     queryKey: ['tx-input-values', accountId, tx?.id, currentServer.url],
     retry: false,
     staleTime: Infinity
   })
+
+  function requestNetworkData() {
+    if (hasRequestedNetworkData) {
+      void refetchInputValues()
+      return
+    }
+    setHasRequestedNetworkData(true)
+  }
 
   function openFeeReplacement(kind: FeeReplacementKind) {
     router.navigate(
@@ -235,7 +255,9 @@ export default function TxDetails() {
     <ScrollView>
       <Stack.Screen
         options={{
-          headerTitle: () => <SSText>{t('transaction.details.title')}</SSText>
+          headerTitle: () => (
+            <SSText uppercase>{t('transaction.details.title')}</SSText>
+          )
         }}
       />
       <SSVStack style={styles.container}>
@@ -312,8 +334,17 @@ export default function TxDetails() {
                 {t('transaction.details.possiblePayjoin')}
               </SSText>
             ) : null}
+            {hasRequestedNetworkData &&
+            !isFetchingInputValues &&
+            !isInputValuesError ? null : (
+              <SSManualFetchButton
+                loading={isFetchingInputValues}
+                onPress={requestNetworkData}
+              />
+            )}
             <SSTransactionChart
               key={txid}
+              loadsOutspends={loadsNetworkData}
               transaction={displayTx}
               ownAddresses={ownAddresses}
               internalAddresses={internalAddresses}

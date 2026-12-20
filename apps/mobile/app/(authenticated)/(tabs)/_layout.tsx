@@ -17,7 +17,7 @@ import {
 } from '@/components/icons'
 import { SSTabRootHeader } from '@/components/SSTabHeader'
 import { t } from '@/locales'
-import { Colors } from '@/styles'
+import { Colors, Typography } from '@/styles'
 import { text } from '@/styles/sizes'
 import { DEFAULT_TAB_SEGMENT, TAB_SEGMENTS } from '@/types/navigation/tabs'
 import type { TabSegment } from '@/types/navigation/tabs'
@@ -555,6 +555,7 @@ const styles = StyleSheet.create({
   },
   tabBarLabel: {
     color: Colors.white,
+    fontFamily: Typography.geistRegular,
     fontSize: text.fontSize.xxs,
     letterSpacing: 1,
     marginTop: 2,

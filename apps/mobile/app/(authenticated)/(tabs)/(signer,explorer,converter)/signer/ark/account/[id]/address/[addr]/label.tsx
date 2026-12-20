@@ -37,7 +37,9 @@ export default function ArkAddressLabelPage() {
     <SSScrollView keyboardDismissMode="interactive">
       <Stack.Screen
         options={{
-          headerTitle: () => <SSText>{t('address.label.title')}</SSText>
+          headerTitle: () => (
+            <SSText uppercase>{t('address.label.title')}</SSText>
+          )
         }}
       />
       <SSVStack style={styles.container}>

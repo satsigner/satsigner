@@ -29,7 +29,7 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
 import { useSettingsStore } from '@/store/settings'
-import { Colors } from '@/styles'
+import { Colors, Typography } from '@/styles'
 import type { NostrKind1DraftImport } from '@/types/models/Nostr'
 import type { DetectedContent } from '@/utils/contentDetector'
 import {
@@ -754,7 +754,7 @@ export default function NostrComposePage() {
 
 const styles = StyleSheet.create({
   amountInput: {
-    backgroundColor: '#242424',
+    backgroundColor: Colors.gray[850],
     borderRadius: 3,
     color: Colors.white,
     fontSize: 14,
@@ -796,9 +796,10 @@ const styles = StyleSheet.create({
   },
   input: {
     alignSelf: 'stretch',
-    backgroundColor: '#242424',
+    backgroundColor: Colors.gray[850],
     borderRadius: 3,
     color: Colors.white,
+    fontFamily: Typography.geistRegular,
     fontSize: 16,
     lineHeight: 22,
     maxHeight: 200,
@@ -808,10 +809,10 @@ const styles = StyleSheet.create({
     width: '100%'
   },
   jsonPreview: {
-    backgroundColor: '#242424',
+    backgroundColor: Colors.gray[850],
     borderRadius: 3,
     color: Colors.white,
-    fontFamily: 'monospace',
+    fontFamily: Typography.geistMonoRegular,
     fontSize: 12,
     lineHeight: 18,
     maxHeight: 220,
