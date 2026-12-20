@@ -1,3 +1,5 @@
+import { sha256 } from '@noble/hashes/sha256'
+import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils'
 import {
   AutoRefreshStrategy,
   Config,
@@ -80,7 +82,7 @@ import type {
   ArkWalletProvider
 } from '@/types/models/Ark'
 import type { Network } from '@/types/settings/blockchain'
-import { ArkOperationBusyError } from '@/utils/arkError'
+import { ArkOperationBusyError, ArkSeedInUseError } from '@/utils/arkError'
 import { getQueuedRefreshInputVtxoIds } from '@/utils/arkMovement'
 import {
   filterCurrentArkVtxos,
@@ -89,6 +91,7 @@ import {
 } from '@/utils/arkVtxo'
 import type { ArkBusyVtxoIds, ArkRefreshThresholds } from '@/utils/arkVtxo'
 import { decodeLightningInvoice } from '@/utils/lightningInvoiceDecoder'
+import { normalizeMnemonic } from '@/utils/seed'
 import { withTimeout } from '@/utils/time'
 
 const walletCache = new Map<string, WalletLike>()
@@ -105,9 +108,36 @@ const heldOperations = new Map<string, number>()
 // was released destroys what it opened instead of caching it again.
 const walletGenerations = new Map<string, number>()
 const releasesInProgress = new Set<Promise<unknown>>()
+// The account each open seed belongs to, per Ark server. Two wallets on one
+// seed act on the same VTXOs: their daemons race to refresh the same coins
+// and the server refuses one of them, which can let a VTXO expire. Keyed by a
+// hash so this map holds no mnemonic.
+const seedHolders = new Map<string, string>()
 
 function getWalletGeneration(accountId: string): number {
   return walletGenerations.get(accountId) ?? 0
+}
+
+function getSeedKey({ mnemonic, server }: ArkWalletArgs): string {
+  const seedId = `${server.network}|${server.arkUrl}|${normalizeMnemonic(mnemonic)}`
+  return bytesToHex(sha256(utf8ToBytes(seedId)))
+}
+
+function claimSeed(args: ArkWalletArgs): void {
+  const seedKey = getSeedKey(args)
+  const holder = seedHolders.get(seedKey)
+  if (holder !== undefined && holder !== args.accountId) {
+    throw new ArkSeedInUseError()
+  }
+  seedHolders.set(seedKey, args.accountId)
+}
+
+function releaseSeedClaim(accountId: string): void {
+  for (const [seedKey, holder] of seedHolders) {
+    if (holder === accountId) {
+      seedHolders.delete(seedKey)
+    }
+  }
 }
 
 function appNetworkToBarkNetwork(network: Network): BarkNetwork {
@@ -174,7 +204,7 @@ function throwIfReleasedSince(accountId: string, generation: number): void {
 // upfront instead of lazily. The generation is read before waiting on a
 // running release, so a release that starts during that wait still cancels
 // this open.
-async function openWalletWithOnchain(args: ArkWalletArgs): Promise<void> {
+async function openNativeWallets(args: ArkWalletArgs): Promise<void> {
   const generation = getWalletGeneration(args.accountId)
   await Promise.allSettled(releasesInProgress)
   throwIfReleasedSince(args.accountId, generation)
@@ -211,6 +241,21 @@ async function openWalletWithOnchain(args: ArkWalletArgs): Promise<void> {
     throw error
   }
   onchainWalletCache.set(args.accountId, onchainWallet)
+}
+
+// The seed is claimed before the first await, so of two wallets on one seed
+// opening at once, only one gets to open.
+async function openWalletWithOnchain(args: ArkWalletArgs): Promise<void> {
+  const generation = getWalletGeneration(args.accountId)
+  claimSeed(args)
+  await openNativeWallets(args).catch((error: unknown) => {
+    // A release in between already dropped the claim, and a later open of
+    // this account may hold it again.
+    if (getWalletGeneration(args.accountId) === generation) {
+      releaseSeedClaim(args.accountId)
+    }
+    throw error
+  })
 }
 
 // A release drops these entries while the work still runs, so the work removes
@@ -377,6 +422,7 @@ type DetachedWallet = {
 
 function detachWallet(accountId: string): DetachedWallet {
   walletGenerations.set(accountId, getWalletGeneration(accountId) + 1)
+  releaseSeedClaim(accountId)
   const unsubscribes = activeUnsubscribes.get(accountId)
   if (unsubscribes) {
     for (const unsubscribe of unsubscribes) {

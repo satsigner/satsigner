@@ -1,6 +1,7 @@
 import * as arkApi from '@/api/ark'
 import { ARK_WALLET_LOCKED, ARK_WALLET_QUERY_KEY } from '@/constants/ark'
 import { queryClient } from '@/lib/queryClient'
+import { t } from '@/locales'
 import {
   forgetArkNotificationSubscription,
   hasArkNotificationSubscription,
@@ -9,6 +10,7 @@ import {
   setArkNotificationSubscriptionPending
 } from '@/services/arkNotificationSubscriptions'
 import {
+  assertArkSeedUnused,
   createArkWalletWhileUnlocked,
   ensureArkWalletOpen,
   releaseAllArkWalletsAndSubscriptions
@@ -116,6 +118,69 @@ describe('createArkWalletWhileUnlocked', () => {
     )
 
     expect(create).not.toHaveBeenCalled()
+  })
+})
+
+describe('assertArkSeedUnused', () => {
+  const OTHER_SERVER_ACCOUNT: ArkAccount = {
+    ...ARK_ACCOUNT,
+    id: 'ark-mainnet',
+    name: 'Mainnet Ark',
+    network: 'bitcoin'
+  }
+  const OTHER_SEED =
+    'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
+
+  beforeEach(() => {
+    jest.restoreAllMocks()
+    useArkStore.getState().clearAllData()
+    useArkStore.getState().addAccount(ARK_ACCOUNT)
+    useArkStore.getState().addAccount(OTHER_SERVER_ACCOUNT)
+    jest
+      .spyOn(encrypted, 'getArkMnemonic')
+      .mockImplementation((accountId) =>
+        Promise.resolve(accountId === ARK_ACCOUNT.id ? MNEMONIC : OTHER_SEED)
+      )
+  })
+
+  it('names the wallet that already uses the seed on the same server', async () => {
+    await expect(
+      assertArkSeedUnused({
+        mnemonic: `  ${MNEMONIC.toUpperCase()} `,
+        network: 'signet',
+        serverId: 'second'
+      })
+    ).rejects.toThrow(
+      t('ark.account.error.seedInUse', { name: ARK_ACCOUNT.name })
+    )
+  })
+
+  it('accepts a seed only used on another network or not at all', async () => {
+    await expect(
+      assertArkSeedUnused({
+        mnemonic: OTHER_SEED,
+        network: 'signet',
+        serverId: 'second'
+      })
+    ).resolves.toBeUndefined()
+    await expect(
+      assertArkSeedUnused({
+        mnemonic: MNEMONIC,
+        network: 'bitcoin',
+        serverId: 'second'
+      })
+    ).resolves.toBeUndefined()
+  })
+
+  it('skips wallets whose seed is missing from secure storage', async () => {
+    jest.spyOn(encrypted, 'getArkMnemonic').mockResolvedValue(null)
+    await expect(
+      assertArkSeedUnused({
+        mnemonic: MNEMONIC,
+        network: 'signet',
+        serverId: 'second'
+      })
+    ).resolves.toBeUndefined()
   })
 })
 

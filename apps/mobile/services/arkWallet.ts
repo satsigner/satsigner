@@ -6,15 +6,17 @@ import {
 } from '@/api/ark'
 import { ARK_WALLET_LOCKED, ARK_WALLET_QUERY_KEY } from '@/constants/ark'
 import { queryClient } from '@/lib/queryClient'
+import { t } from '@/locales'
 import { forgetAllArkNotificationSubscriptions } from '@/services/arkNotificationSubscriptions'
 import { ensureArkDatadir } from '@/storage/arkDatadir'
 import { getArkMnemonic } from '@/storage/encrypted'
-import { getArkAccountOrThrow } from '@/store/ark'
+import { getArkAccountOrThrow, useArkStore } from '@/store/ark'
 import { useAuthStore } from '@/store/auth'
-import type { ArkWalletArgs } from '@/types/models/Ark'
+import type { ArkAccount, ArkWalletArgs } from '@/types/models/Ark'
 import { isAppLocked } from '@/utils/appLifecycle'
 import { getArkServer } from '@/utils/ark'
 import { devLog, devStep } from '@/utils/devConsole'
+import { normalizeMnemonic } from '@/utils/seed'
 
 // Locking released every wallet. A caller still running from that session
 // must not open or create one again behind the PIN screen. Checked right
@@ -49,6 +51,37 @@ export async function ensureArkWalletOpen(accountId: string): Promise<true> {
   })
   devLog('ark', `wallet open ${account.name}`)
   return true
+}
+
+type ArkSeedOwner = Pick<ArkAccount, 'network' | 'serverId'> & {
+  mnemonic: string
+}
+
+/**
+ * Refuses a new Ark wallet on a seed that an existing one already uses on the
+ * same Ark server. Both would act on the same VTXOs.
+ */
+export async function assertArkSeedUnused({
+  mnemonic,
+  network,
+  serverId
+}: ArkSeedOwner): Promise<void> {
+  const sameServerAccounts = useArkStore
+    .getState()
+    .accounts.filter(
+      (account) => account.network === network && account.serverId === serverId
+    )
+  const storedMnemonics = await Promise.all(
+    sameServerAccounts.map((account) => getArkMnemonic(account.id))
+  )
+  const seed = normalizeMnemonic(mnemonic)
+  const holder = sameServerAccounts.find((_account, index) => {
+    const stored = storedMnemonics[index]
+    return !!stored && normalizeMnemonic(stored) === seed
+  })
+  if (holder) {
+    throw new Error(t('ark.account.error.seedInUse', { name: holder.name }))
+  }
 }
 
 export async function createArkWalletWhileUnlocked(

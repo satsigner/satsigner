@@ -6,10 +6,11 @@ import {
   ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
   ARK_BOARD_PAYJOIN_NATIVE_MISSING,
   ARK_DAEMON_STOP_TIMEOUT_MS,
-  ARK_LEGACY_BOARD_FUNDING_MISMATCH
+  ARK_LEGACY_BOARD_FUNDING_MISMATCH,
+  ARK_WALLET_RELEASED_WHILE_OPENING
 } from '@/constants/ark'
 import type { ArkServer, ArkWalletProvider } from '@/types/models/Ark'
-import { ArkOperationBusyError } from '@/utils/arkError'
+import { ArkOperationBusyError, ArkSeedInUseError } from '@/utils/arkError'
 
 // jest.config.js maps @secondts/bark-react-native to the manual mock in
 // __mocks__; these test-only helpers exist there, not in the real package.
@@ -75,6 +76,12 @@ const SERVER: ArkServer = {
 }
 
 const MNEMONIC = 'test test test test test test test test test test test junk'
+
+// The provider refuses two open wallets on one seed, so each test account
+// gets its own.
+function mnemonicFor(accountId: string): string {
+  return `${MNEMONIC} ${accountId}`
+}
 
 const LEGACY_BOARD_FUNDING = {
   address: 'bc1pboard',
@@ -145,7 +152,7 @@ async function openWallet(
   await provider.openWallet({
     accountId,
     datadir: `/tmp/${accountId}`,
-    mnemonic: MNEMONIC,
+    mnemonic: mnemonicFor(accountId),
     server: SERVER
   })
 }
@@ -185,15 +192,134 @@ describe('bark provider', () => {
     await provider.createWallet({
       accountId: 'create1',
       datadir: '/tmp/create1',
-      mnemonic: MNEMONIC,
+      mnemonic: mnemonicFor('create1'),
       server: SERVER
     })
     expect(Wallet.open).toHaveBeenCalledWith(
       expect.anything(),
-      MNEMONIC,
+      mnemonicFor('create1'),
       expect.anything(),
       expect.objectContaining({ runDaemon: true })
     )
+  })
+
+  it('openWallet refuses a second wallet on a seed another one has open', async () => {
+    await openWallet('seed1', buildFakeWallet())
+    Wallet.open.mockClear()
+    await expect(
+      provider.openWallet({
+        accountId: 'seed2',
+        datadir: '/tmp/seed2',
+        mnemonic: `  ${mnemonicFor('seed1').toUpperCase()}  `,
+        server: SERVER
+      })
+    ).rejects.toBeInstanceOf(ArkSeedInUseError)
+    expect(Wallet.open).not.toHaveBeenCalled()
+    await expect(
+      provider.createWallet({
+        accountId: 'seed3',
+        datadir: '/tmp/seed3',
+        mnemonic: mnemonicFor('seed1'),
+        server: SERVER
+      })
+    ).rejects.toBeInstanceOf(ArkSeedInUseError)
+  })
+
+  it('openWallet lets one of two wallets on one seed open at once', async () => {
+    const gate = createDeferred<FakeWallet>()
+    Wallet.open.mockReturnValueOnce(gate.promise)
+    const first = provider.openWallet({
+      accountId: 'seedRace1',
+      datadir: '/tmp/seedRace1',
+      mnemonic: mnemonicFor('seedRace'),
+      server: SERVER
+    })
+    const second = provider.openWallet({
+      accountId: 'seedRace2',
+      datadir: '/tmp/seedRace2',
+      mnemonic: mnemonicFor('seedRace'),
+      server: SERVER
+    })
+    await expect(second).rejects.toBeInstanceOf(ArkSeedInUseError)
+    await flushPromises()
+    gate.resolve(buildFakeWallet())
+    await expect(first).resolves.toBeUndefined()
+  })
+
+  it('openWallet opens one seed on two Ark servers', async () => {
+    await openWallet('seedServer1', buildFakeWallet())
+    Wallet.open.mockResolvedValue(buildFakeWallet())
+    await expect(
+      provider.openWallet({
+        accountId: 'seedServer2',
+        datadir: '/tmp/seedServer2',
+        mnemonic: mnemonicFor('seedServer1'),
+        server: { ...SERVER, arkUrl: 'https://other-ark.test' }
+      })
+    ).resolves.toBeUndefined()
+  })
+
+  it('a released or failed open frees its seed for another wallet', async () => {
+    await openWallet('seedFree1', buildFakeWallet())
+    provider.releaseWallet('seedFree1')
+    Wallet.open.mockRejectedValueOnce(new Error('datadir locked'))
+    await expect(
+      provider.openWallet({
+        accountId: 'seedFree2',
+        datadir: '/tmp/seedFree2',
+        mnemonic: mnemonicFor('seedFree1'),
+        server: SERVER
+      })
+    ).rejects.toThrow('datadir locked')
+
+    const failingSync = buildFakeWallet({
+      sync: jest.fn().mockRejectedValue(new Error('server down'))
+    })
+    Wallet.open.mockResolvedValueOnce(failingSync)
+    await expect(
+      provider.openWallet({
+        accountId: 'seedFree3',
+        datadir: '/tmp/seedFree3',
+        mnemonic: mnemonicFor('seedFree1'),
+        server: SERVER
+      })
+    ).rejects.toThrow('server down')
+
+    Wallet.open.mockResolvedValue(buildFakeWallet())
+    await expect(
+      provider.openWallet({
+        accountId: 'seedFree4',
+        datadir: '/tmp/seedFree4',
+        mnemonic: mnemonicFor('seedFree1'),
+        server: SERVER
+      })
+    ).resolves.toBeUndefined()
+  })
+
+  it('releaseAllWallets frees every seed, even of an open it cancelled', async () => {
+    const gate = createDeferred<FakeWallet>()
+    Wallet.open.mockReturnValueOnce(gate.promise)
+    const cancelled = provider.openWallet({
+      accountId: 'seedLock1',
+      datadir: '/tmp/seedLock1',
+      mnemonic: mnemonicFor('seedLock'),
+      server: SERVER
+    })
+    await flushPromises()
+    const releasing = provider.releaseAllWallets()
+    gate.resolve(buildFakeWallet())
+    await expect(cancelled).rejects.toThrow(ARK_WALLET_RELEASED_WHILE_OPENING)
+    await releasing
+
+    Wallet.open.mockResolvedValue(buildFakeWallet())
+    await expect(
+      provider.openWallet({
+        accountId: 'seedLock2',
+        datadir: '/tmp/seedLock2',
+        mnemonic: mnemonicFor('seedLock'),
+        server: SERVER
+      })
+    ).resolves.toBeUndefined()
   })
 
   it('openWallet cancels self-signed refreshes still waiting for their round', async () => {
@@ -735,7 +861,7 @@ describe('bark provider', () => {
       provider.openWallet({
         accountId: 'retry1',
         datadir: '/tmp/retry1',
-        mnemonic: MNEMONIC,
+        mnemonic: mnemonicFor('retry1'),
         server: SERVER
       })
     ).rejects.toThrow('network down')
@@ -746,7 +872,7 @@ describe('bark provider', () => {
       provider.openWallet({
         accountId: 'retry1',
         datadir: '/tmp/retry1',
-        mnemonic: MNEMONIC,
+        mnemonic: mnemonicFor('retry1'),
         server: SERVER
       })
     ).resolves.toBeUndefined()
@@ -763,7 +889,7 @@ describe('bark provider', () => {
     const args = {
       accountId: 'concurrent1',
       datadir: '/tmp/concurrent1',
-      mnemonic: MNEMONIC,
+      mnemonic: mnemonicFor('concurrent1'),
       server: SERVER
     }
     const first = provider.openWallet(args)
@@ -786,7 +912,7 @@ describe('bark provider', () => {
     const opening = provider.openWallet({
       accountId: 'released1',
       datadir: '/tmp/released1',
-      mnemonic: MNEMONIC,
+      mnemonic: mnemonicFor('released1'),
       server: SERVER
     })
     await flushPromises()
@@ -806,7 +932,7 @@ describe('bark provider', () => {
     const opening = provider.openWallet({
       accountId: 'releasedEarly1',
       datadir: '/tmp/releasedEarly1',
-      mnemonic: MNEMONIC,
+      mnemonic: mnemonicFor('releasedEarly1'),
       server: SERVER
     })
 
@@ -875,7 +1001,7 @@ describe('bark provider', () => {
     const reopening = provider.openWallet({
       accountId: 'releaseSlow1',
       datadir: '/tmp/releaseSlow1',
-      mnemonic: MNEMONIC,
+      mnemonic: mnemonicFor('releaseSlow1'),
       server: SERVER
     })
     await Promise.resolve()
@@ -900,7 +1026,7 @@ describe('bark provider', () => {
     const opening = provider.openWallet({
       accountId: 'releaseOpening1',
       datadir: '/tmp/releaseOpening1',
-      mnemonic: MNEMONIC,
+      mnemonic: mnemonicFor('releaseOpening1'),
       server: SERVER
     })
     await flushPromises()
@@ -926,7 +1052,7 @@ describe('bark provider', () => {
     const cancelled = provider.openWallet({
       accountId: 'releaseJoin1',
       datadir: '/tmp/releaseJoin1',
-      mnemonic: MNEMONIC,
+      mnemonic: mnemonicFor('releaseJoin1'),
       server: SERVER
     })
     await flushPromises()
@@ -937,7 +1063,7 @@ describe('bark provider', () => {
     const reopening = provider.openWallet({
       accountId: 'releaseJoin1',
       datadir: '/tmp/releaseJoin1',
-      mnemonic: MNEMONIC,
+      mnemonic: mnemonicFor('releaseJoin1'),
       server: SERVER
     })
     await flushPromises()
@@ -964,7 +1090,7 @@ describe('bark provider', () => {
     const waiting = provider.openWallet({
       accountId: 'releaseTwice1',
       datadir: '/tmp/releaseTwice1',
-      mnemonic: MNEMONIC,
+      mnemonic: mnemonicFor('releaseTwice1'),
       server: SERVER
     })
     const secondRelease = provider.releaseAllWallets()
@@ -984,7 +1110,7 @@ describe('bark provider', () => {
     const creating = provider.createWallet({
       accountId: 'releaseCreating1',
       datadir: '/tmp/releaseCreating1',
-      mnemonic: MNEMONIC,
+      mnemonic: mnemonicFor('releaseCreating1'),
       server: SERVER
     })
     await flushPromises()
@@ -1049,7 +1175,7 @@ describe('bark provider', () => {
     const opening = provider.openWallet({
       accountId: 'releaseSyncing1',
       datadir: '/tmp/releaseSyncing1',
-      mnemonic: MNEMONIC,
+      mnemonic: mnemonicFor('releaseSyncing1'),
       server: SERVER
     })
     await flushPromises()
@@ -1075,7 +1201,7 @@ describe('bark provider', () => {
       const cancelled = provider.openWallet({
         accountId: 'releaseSyncFail1',
         datadir: '/tmp/releaseSyncFail1',
-        mnemonic: MNEMONIC,
+        mnemonic: mnemonicFor('releaseSyncFail1'),
         server: SERVER
       })
       await jest.advanceTimersByTimeAsync(0)
@@ -1089,7 +1215,7 @@ describe('bark provider', () => {
       await provider.openWallet({
         accountId: 'releaseSyncFail1',
         datadir: '/tmp/releaseSyncFail1',
-        mnemonic: MNEMONIC,
+        mnemonic: mnemonicFor('releaseSyncFail1'),
         server: SERVER
       })
 
@@ -1209,7 +1335,7 @@ describe('bark provider', () => {
     await openWallet('refConfig1', buildFakeWallet())
     expect(Wallet.open).toHaveBeenCalledWith(
       expect.anything(),
-      MNEMONIC,
+      mnemonicFor('refConfig1'),
       expect.objectContaining({
         autoRefreshStrategy: AutoRefreshStrategy.Delegated
       }),
