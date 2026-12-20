@@ -116,6 +116,8 @@ export function useArkOnchainAddress(accountId: string | null | undefined) {
  * Board funding destination for externally funded boards (payjoin receive).
  * The address is only spendable through the boardPsbt cosign path, so callers
  * must never expose it as a plain scannable address — see useArkBoardPayjoin.
+ * Its server cosign session closes within minutes, so a closed screen drops
+ * it and the next one asks for a new one.
  */
 export function useArkBoardFundingInfo(
   accountId: string | null | undefined,
@@ -124,6 +126,7 @@ export function useArkBoardFundingInfo(
   const { data: walletReady } = useArkWallet(accountId)
   return useQuery<ArkBoardFundingInfo, Error>({
     enabled: Boolean(walletReady && accountId) && enabled,
+    gcTime: 0,
     queryFn: () => {
       if (!accountId) {
         throw new Error('Ark account id is required')

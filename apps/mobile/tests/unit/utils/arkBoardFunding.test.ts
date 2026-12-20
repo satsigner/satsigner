@@ -7,7 +7,9 @@ import type { ScriptVersionType } from '@/types/models/Script'
 import {
   buildArkBoardCosignPsbt,
   canAccountFundArkBoard,
+  capTtlToArkBoardCosignSession,
   findArkBoardIntent,
+  hasArkBoardCosignSessionExpired,
   isArkBoardIntentFresh
 } from '@/utils/arkBoardFunding'
 
@@ -433,5 +435,37 @@ describe('isArkBoardIntentFresh', () => {
         tipHeight: 2000
       })
     ).toBe(false)
+  })
+})
+
+describe('board cosign session', () => {
+  const sessionExpiresAt = 10_000
+  const funding = {
+    session: {
+      ephemeralServerPubkey: `03${'22'.repeat(32)}`,
+      expiresAt: sessionExpiresAt,
+      serverPubNonce: '33'.repeat(66)
+    }
+  }
+
+  it('is open until its expiry', () => {
+    expect(hasArkBoardCosignSessionExpired(funding, sessionExpiresAt - 1)).toBe(
+      false
+    )
+    expect(hasArkBoardCosignSessionExpired(funding, sessionExpiresAt)).toBe(
+      true
+    )
+  })
+
+  it('never expires for funding made without a session', () => {
+    expect(hasArkBoardCosignSessionExpired({}, Number.MAX_SAFE_INTEGER)).toBe(
+      false
+    )
+  })
+
+  it('caps a mailbox lifetime at the time the session has left', () => {
+    expect(capTtlToArkBoardCosignSession(60_000, funding, 4000)).toBe(6000)
+    expect(capTtlToArkBoardCosignSession(1000, funding, 4000)).toBe(1000)
+    expect(capTtlToArkBoardCosignSession(60_000, {}, 4000)).toBe(60_000)
   })
 })

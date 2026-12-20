@@ -50,7 +50,7 @@ type PayjoinSessionRole = 'sender' | 'receiver'
  */
 type PayjoinBoardDestination = { serverId: ArkServerId } & Pick<
   ArkBoardFundingInfo,
-  'expiryHeight'
+  'expiryHeight' | 'session'
 > &
   ArkBoardFundingKey
 
