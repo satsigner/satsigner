@@ -9,3 +9,24 @@ export class ArkOperationBusyError extends Error {
     super(t('ark.error.operationStillRunning'))
   }
 }
+
+// Thrown before opening an Ark wallet whose seed another wallet already uses on
+// the same Ark server. Both would act on the same VTXOs.
+export class ArkSeedInUseError extends Error {
+  name = 'ArkSeedInUseError'
+
+  constructor(holderName?: string) {
+    super(
+      holderName
+        ? t('ark.error.seedInUseBy', { name: holderName })
+        : t('ark.error.seedInUse')
+    )
+  }
+}
+
+export function getArkWalletLoadErrorMessage(error: Error): string {
+  if (error instanceof ArkSeedInUseError) {
+    return error.message
+  }
+  return t('ark.error.walletLoad')
+}

@@ -59,6 +59,7 @@ import { useNostrNoteZapsFetch } from '@/hooks/useNostrNoteZapsFetch'
 import { useNostrPollVote } from '@/hooks/useNostrPollVote'
 import { useNostrProfilesFetch } from '@/hooks/useNostrProfilesFetch'
 import { useNostrZapFlow } from '@/hooks/useNostrZapFlow'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
@@ -200,8 +201,9 @@ export default function NostrNotePage() {
     !fetched && !isLoading && (noteQuery.isSuccess || noteQuery.isError)
 
   const authorNip05 = fetched?.authorNip05
+  const isNostrAllowed = useServiceAccess('nostr')
   const { data: nip05ValidResult } = useQuery({
-    enabled: Boolean(noteEvent?.pubkey && authorNip05),
+    enabled: Boolean(isNostrAllowed && noteEvent?.pubkey && authorNip05),
     queryFn: () => validateNip05(noteEvent?.pubkey ?? '', authorNip05 ?? ''),
     queryKey: ['nostr', 'nip05-valid', authorNpub, authorNip05],
     staleTime: NOSTR_PROFILE_QUERY_STALE_TIME_MS

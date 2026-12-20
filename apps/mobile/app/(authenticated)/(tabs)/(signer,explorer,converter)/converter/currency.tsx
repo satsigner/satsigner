@@ -19,6 +19,7 @@ import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
+import { isAutoConnection } from '@/store/blockchain'
 import { usePriceStore } from '@/store/price'
 import { Colors, Layout, Sizes } from '@/styles'
 import { transparent } from '@/styles/colors'
@@ -229,7 +230,7 @@ export default function Converter() {
     }
   }
 
-  async function refreshPricesForDate(value: Date) {
+  async function refreshPricesForDate(value: Date, allowNetwork = true) {
     const requestId = priceRequestIdRef.current + 1
     priceRequestIdRef.current = requestId
     const timestamp = Math.floor(
@@ -237,7 +238,7 @@ export default function Converter() {
     )
     animateLoading(true)
     try {
-      const datePrices = await resolvePricesAt(timestamp)
+      const datePrices = await resolvePricesAt(timestamp, allowNetwork)
       if (requestId === priceRequestIdRef.current) {
         applyDatePrices(datePrices)
       }
@@ -285,7 +286,7 @@ export default function Converter() {
   // changes, which would refetch on every keystroke and overwrite input state.
   useFocusEffect(
     useCallback(() => {
-      void refreshPricesForDateRef.current(dateRef.current)
+      void refreshPricesForDateRef.current(dateRef.current, isAutoConnection())
     }, [])
   )
 

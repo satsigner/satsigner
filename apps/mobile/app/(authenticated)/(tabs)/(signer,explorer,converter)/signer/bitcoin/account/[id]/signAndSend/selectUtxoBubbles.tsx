@@ -14,6 +14,7 @@ import SSModal from '@/components/SSModal'
 import SSPartialSpendReuseBanner from '@/components/SSPartialSpendReuseBanner'
 import SSText from '@/components/SSText'
 import SSUtxoListControlsModal from '@/components/SSUtxoListControlsModal'
+import SSUtxoSelectionSummary from '@/components/SSUtxoSelectionSummary'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
@@ -28,8 +29,6 @@ import {
   findPartialSpendReuseWarnings,
   getSelectableReuseUtxos
 } from '@/utils/addressExposure'
-import { satsToFiat } from '@/utils/fiat'
-import { formatNumber } from '@/utils/format'
 import { getUtxoOutpoint, sumUtxoValues } from '@/utils/utxo'
 import {
   applyUtxoDenylist,
@@ -52,15 +51,7 @@ function SelectUtxoBubbles() {
   const account = useAccountsStore(
     (state) => state.accounts.find((entry) => entry.id === id)!
   )
-  const {
-    btcPrice,
-    currencyUnit,
-    fiatCurrency,
-    fiatEnabled,
-    privacyMode,
-    useZeroPadding
-  } = useDisplayPreferences()
-  const zeroPadding = useZeroPadding || currencyUnit === 'btc'
+  const display = useDisplayPreferences()
   const [inputs, addInput, removeInput] = useTransactionBuilderStore(
     useShallow((state) => [state.inputs, state.addInput, state.removeInput])
   )
@@ -199,64 +190,13 @@ function SelectUtxoBubbles() {
               </SSIconButton>
             </SSHStack>
           </SSHStack>
-          <SSVStack itemsCenter gap="sm">
-            <SSVStack itemsCenter gap="xs">
-              <SSText>
-                {inputs.size} {t('common.of').toLowerCase()}{' '}
-                {selectableUtxos.length} {t('common.selected').toLowerCase()}
-              </SSText>
-              <SSHStack gap="xs">
-                <SSText size="xxs" style={{ color: Colors.gray[400] }}>
-                  {t('common.total')}
-                </SSText>
-                <SSText size="xxs" style={{ color: Colors.gray[75] }}>
-                  {formatNumber(utxosTotalValue, 0, zeroPadding)}
-                </SSText>
-                <SSText size="xxs" style={{ color: Colors.gray[400] }}>
-                  {currencyUnit === 'btc'
-                    ? t('bitcoin.btc')
-                    : t('bitcoin.sats')}
-                </SSText>
-                <SSText size="xxs" style={{ color: Colors.gray[75] }}>
-                  {formatNumber(
-                    satsToFiat(utxosTotalValue, btcPrice, fiatEnabled),
-                    2
-                  )}
-                </SSText>
-                <SSText size="xxs" style={{ color: Colors.gray[400] }}>
-                  {fiatCurrency}
-                </SSText>
-              </SSHStack>
-            </SSVStack>
-            <SSVStack itemsCenter gap="none">
-              <SSHStack gap="xs" style={{ alignItems: 'baseline' }}>
-                <SSText
-                  size="7xl"
-                  color="white"
-                  weight="ultralight"
-                  style={{ lineHeight: 62 }}
-                >
-                  {formatNumber(utxosSelectedValue, 0, zeroPadding)}
-                </SSText>
-                <SSText size="xl" color="muted">
-                  {currencyUnit === 'btc'
-                    ? t('bitcoin.btc')
-                    : t('bitcoin.sats')}
-                </SSText>
-              </SSHStack>
-              <SSHStack gap="xs" style={{ alignItems: 'baseline' }}>
-                <SSText size="md" color="muted">
-                  {formatNumber(
-                    satsToFiat(utxosSelectedValue, btcPrice, fiatEnabled),
-                    2
-                  )}
-                </SSText>
-                <SSText size="xs" style={{ color: Colors.gray[500] }}>
-                  {fiatCurrency}
-                </SSText>
-              </SSHStack>
-            </SSVStack>
-          </SSVStack>
+          <SSUtxoSelectionSummary
+            {...display}
+            selectableCount={selectableUtxos.length}
+            selectedCount={inputs.size}
+            selectedSats={utxosSelectedValue}
+            totalSats={utxosTotalValue}
+          />
         </SSVStack>
       </LinearGradient>
       <SSBubbleChart
@@ -265,7 +205,7 @@ function SelectUtxoBubbles() {
         inputs={[...inputs.values()]}
         onPress={handleOnToggleSelected}
         groupMode={groupMode}
-        privacyMode={privacyMode}
+        privacyMode={display.privacyMode}
         style={{ position: 'absolute', top: 40 }}
       />
       <LinearGradient

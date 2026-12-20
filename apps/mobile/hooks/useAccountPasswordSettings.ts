@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 
+import { useAccountPasswordLockout } from '@/hooks/useAccountPasswordLockout'
 import { t } from '@/locales'
 import type { Account } from '@/types/models/Account'
 import {
@@ -14,7 +15,7 @@ import {
 } from '@/utils/accountPasswordRules'
 import { checkAccountPassword } from '@/utils/accountPasswordUnlock'
 import type { AccountPasswordRejection } from '@/utils/accountPasswordUnlock'
-import { formatPinLockoutRemaining } from '@/utils/pinAttempts'
+import { getPinLockoutRemainingMs } from '@/utils/pinAttempts'
 
 type AccountPasswordMode = 'set' | 'change' | 'remove'
 
@@ -40,9 +41,11 @@ const EMPTY_FIELDS: Fields = {
   understood: false
 }
 
+/** What to tell the user about a failed submit, or null for nothing. */
 function getAccountPasswordSettingsError(
-  result: Exclude<AccountPasswordSettingsResult, { kind: 'saved' }>
-): string {
+  result: Exclude<AccountPasswordSettingsResult, { kind: 'saved' }>,
+  nowMs: number
+): string | null {
   switch (result.kind) {
     case 'wrong': {
       const wrong = t('accountPassword.settings.wrongPassword')
@@ -50,10 +53,12 @@ function getAccountPasswordSettingsError(
         ? wrong
         : `${wrong}\n${t('accountPassword.prompt.triesLeft', { count: result.left })}`
     }
+    // The form counts a running lockout down. One that ran out while the
+    // password was checked leaves only that nothing changed.
     case 'locked': {
-      return t('accountPassword.prompt.locked', {
-        time: formatPinLockoutRemaining(result.remainingMs)
-      })
+      return getPinLockoutRemainingMs(result.lockedUntil, nowMs) > 0
+        ? null
+        : t('accountPassword.settings.failed')
     }
     case 'deleted': {
       return t('accountPassword.prompt.deleted')
@@ -138,6 +143,9 @@ function useAccountPasswordSettings(account: Account | undefined) {
     },
     onSettled: () => setFields(EMPTY_FIELDS)
   })
+  const lockout = useAccountPasswordLockout(account?.id, mutation.submittedAt)
+  // Setting a first password checks none, so no lockout holds it back.
+  const isHeldByLockout = mode !== 'set' && lockout.locked
 
   function setMode(next: AccountPasswordMode) {
     setModeState(next)
@@ -152,13 +160,15 @@ function useAccountPasswordSettings(account: Account | undefined) {
   return {
     failures: getAccountPasswordFailures(fields.next),
     fields,
+    lockedMessage: isHeldByLockout ? lockout.message : '',
     mode,
     result: mutation.data,
     saving: mutation.isPending,
     setField,
     setMode,
     submit: () => mutation.mutateAsync(),
-    submittable: canSubmit(mode, fields) && !mutation.isPending
+    submittable:
+      canSubmit(mode, fields) && !mutation.isPending && !isHeldByLockout
   }
 }
 

@@ -25,7 +25,10 @@ import {
 } from '@/hooks/useArkBoard'
 import { useArkBoardDeposit } from '@/hooks/useArkBoardDeposit'
 import { useArkBoardFromAccount } from '@/hooks/useArkBoardFromAccount'
-import { useArkBoardPayjoin } from '@/hooks/useArkBoardPayjoin'
+import {
+  hasLiveBoardPayjoin,
+  useArkBoardPayjoin
+} from '@/hooks/useArkBoardPayjoin'
 import { useArkFeeEstimate } from '@/hooks/useArkFeeEstimate'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import SSHStack from '@/layouts/SSHStack'
@@ -97,7 +100,10 @@ export default function ArkBoardPage() {
   const onchainSpendInFlight = useArkOnchainSpendInFlight(id)
   const boardFromAccount = useArkBoardFromAccount(id)
   const { linkedAccount, resumeLinkedBroadcast } = useArkBoardDeposit(account)
-  const boardPayjoin = useArkBoardPayjoin(account)
+  const [tab, setTab] = useState<BoardTab>(() =>
+    hasLiveBoardPayjoin(id) ? 'payjoin' : 'wallet'
+  )
+  const boardPayjoin = useArkBoardPayjoin(account, tab === 'payjoin')
   const [
     builderAccountId,
     builderBroadcasted,
@@ -115,7 +121,6 @@ export default function ArkBoardPage() {
   )
 
   const [amountSats, setAmountSats] = useState(0)
-  const [tab, setTab] = useState<BoardTab>('wallet')
   const [pickedSourceId, setPickedSourceId] = useState<string>()
   const qrRef = useRef<ViewInstance>(null)
 

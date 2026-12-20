@@ -57,8 +57,13 @@ function keepUsablePrices(prices: Record<string, number>) {
  * date. Uses bundled history first and, when opted in, fills the currencies
  * it lacks from the network. Currencies with no price are left out. Returns
  * null when historical prices are off or no price is found at all.
+ * `allowNetwork: false` keeps to the bundled history for a lookup the user did
+ * not ask for.
  */
-async function resolvePricesAt(timestamp: number): Promise<Prices | null> {
+async function resolvePricesAt(
+  timestamp: number,
+  allowNetwork = true
+): Promise<Prices | null> {
   const { fetchHistoricalPrices, fetchHistoricalPricesFromNetwork } =
     useSettingsStore.getState()
   if (!fetchHistoricalPrices) {
@@ -70,7 +75,7 @@ async function resolvePricesAt(timestamp: number): Promise<Prices | null> {
   const isLocalComplete = CurrencySchema.options.every(
     (fiat) => localPrices[fiat] !== undefined
   )
-  if (isLocalComplete || !fetchHistoricalPricesFromNetwork) {
+  if (isLocalComplete || !allowNetwork || !fetchHistoricalPricesFromNetwork) {
     return localOrNull
   }
 

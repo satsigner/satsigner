@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchProfilesCoalesced } from '@/api/nostrProfileFetcher'
 import { NOSTR_PROFILE_QUERY_STALE_TIME_MS } from '@/constants/nostr'
 import { nostrKeys } from '@/db/keys'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import type { NostrIdentity } from '@/types/models/Nostr'
 import { getPubKeyHexFromNpub } from '@/utils/nostr'
 import {
@@ -88,8 +89,9 @@ export function useNostrLandingKind0Sync({
     .toSorted()
     .join('|')
 
+  const isNostrAllowed = useServiceAccess('nostr')
   useQuery({
-    enabled: groups.length > 0,
+    enabled: isNostrAllowed && groups.length > 0,
     queryFn: () => syncIdentityProfiles(groups, updateIdentity),
     queryKey: nostrKeys.identityProfiles(groupsKey),
     staleTime: NOSTR_PROFILE_QUERY_STALE_TIME_MS

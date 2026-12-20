@@ -13,6 +13,7 @@ import { useFiatData } from '@/hooks/useFiatData'
 import { useLND } from '@/hooks/useLND'
 import { useLndNodeDashboard } from '@/hooks/useLndNodeDashboard'
 import { useNow } from '@/hooks/useNow'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
@@ -599,12 +600,13 @@ export default function LndTransactionDetailPage() {
     showCurrentFiat,
     showHistoricalFiat
   } = useFiatData()
-  const { makeRequest } = useLND()
+  const { isConnected, makeRequest } = useLND()
   const [btcPrice, fiatCurrency] = usePriceStore(
     useShallow((s) => [s.btcPrice, s.fiatCurrency])
   )
   const effectiveBtcPrice = showCurrentFiat ? btcPrice : 0
 
+  const isAllowed = useServiceAccess('lightning')
   const { data: historicalBtcPrice } = useQuery({
     enabled: showHistoricalFiat && !!tx?.timestamp,
     queryFn: async () => {
@@ -613,7 +615,7 @@ export default function LndTransactionDetailPage() {
       if (local !== null) {
         return local
       }
-      if (!fetchHistoricalPricesFromNetwork) {
+      if (!isAllowed || !fetchHistoricalPricesFromNetwork) {
         return null
       }
       const oracle = new MempoolOracle(fiatPriceApiUrl)
@@ -625,7 +627,8 @@ export default function LndTransactionDetailPage() {
       fiatCurrency,
       tx?.timestamp,
       fiatPriceApiUrl,
-      fetchHistoricalPricesFromNetwork
+      fetchHistoricalPricesFromNetwork,
+      isAllowed
     ],
     staleTime: Infinity
   })
@@ -641,7 +644,7 @@ export default function LndTransactionDetailPage() {
     : []
 
   const { data: nodeInfoMap = {} } = useQuery({
-    enabled: hopPubkeys.length > 0,
+    enabled: isConnected && hopPubkeys.length > 0,
     queryFn: async () => {
       const entries = await Promise.all(
         hopPubkeys.map(async (pk) => {

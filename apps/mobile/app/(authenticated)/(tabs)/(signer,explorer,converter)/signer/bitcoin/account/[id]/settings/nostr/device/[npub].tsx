@@ -14,6 +14,7 @@ import {
   NOSTR_FALLBACK_NPUB_COLOR,
   NOSTR_TRUST_SYNC_RESTART_DELAY_MS
 } from '@/constants/nostr'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
@@ -34,6 +35,7 @@ export default function DeviceAliasPage() {
       state.updateAccountNostr
     ])
   )
+  const isNostrAllowed = useServiceAccess('nostr', account?.network)
 
   const [memberColor, globalProfile] = useNostrStore(
     useShallow((state) => {
@@ -258,7 +260,7 @@ export default function DeviceAliasPage() {
             {memberProfile &&
               (memberProfile.displayName || memberProfile.picture) && (
                 <SSVStack gap="xs" style={styles.profileRow}>
-                  {memberProfile.picture && (
+                  {isNostrAllowed && memberProfile.picture && (
                     <Image
                       source={{ uri: memberProfile.picture }}
                       style={styles.profilePicture}

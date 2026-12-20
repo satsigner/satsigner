@@ -8,6 +8,7 @@ import SSExplorerCapabilityBanner from '@/components/SSExplorerCapabilityBanner'
 import SSExplorerRow from '@/components/SSExplorerRow'
 import SSExplorerSectionHeader from '@/components/SSExplorerSectionHeader'
 import SSLoader from '@/components/SSLoader'
+import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSText from '@/components/SSText'
 import { DIFFICULTY_ADJUSTMENT_INTERVAL } from '@/constants/consensus'
 import { MS_PER_SECOND } from '@/constants/time'
@@ -38,7 +39,13 @@ export default function ExplorerChain() {
   const oracle = useMempoolOracle(selectedNetwork)
   const [showExternal, setShowExternal] = useState(false)
 
-  const { data: chainData, isError, isLoading } = useChainData()
+  const {
+    data: chainData,
+    isError,
+    isFetching,
+    isLoading,
+    refetch
+  } = useChainData()
 
   const { data: difficultyAdjustment, isLoading: isLoadingAdj } =
     useQuery<DifficultyAdjustment>({
@@ -78,6 +85,10 @@ export default function ExplorerChain() {
       : 'mempool.space'
   }
 
+  function fetchData() {
+    void refetch()
+  }
+
   return (
     <SSMainLayout style={styles.container}>
       <Stack.Screen
@@ -92,6 +103,7 @@ export default function ExplorerChain() {
       ) : (
         <ScrollView showsVerticalScrollIndicator={false}>
           <SSVStack gap="xl" style={{ paddingBottom: 32, paddingTop: 20 }}>
+            <SSManualFetchButton loading={isFetching} onPress={fetchData} />
             {/* Latest Block — from backend */}
             <SSVStack gap="sm">
               <SSExplorerSectionHeader

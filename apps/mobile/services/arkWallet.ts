@@ -1,20 +1,24 @@
 import {
   createArkWallet,
   fetchArkOnchainFeeRates,
+  isArkWalletOpen,
   openArkWallet,
   releaseAllArkWallets
 } from '@/api/ark'
 import { ARK_WALLET_LOCKED, ARK_WALLET_QUERY_KEY } from '@/constants/ark'
 import { queryClient } from '@/lib/queryClient'
+import { t } from '@/locales'
 import { forgetAllArkNotificationSubscriptions } from '@/services/arkNotificationSubscriptions'
 import { ensureArkDatadir } from '@/storage/arkDatadir'
 import { getArkMnemonic } from '@/storage/encrypted'
-import { getArkAccountOrThrow } from '@/store/ark'
+import { getArkAccountOrThrow, useArkStore } from '@/store/ark'
 import { useAuthStore } from '@/store/auth'
-import type { ArkWalletArgs } from '@/types/models/Ark'
+import type { ArkAccount, ArkWalletArgs } from '@/types/models/Ark'
 import { isAppLocked } from '@/utils/appLifecycle'
 import { getArkServer } from '@/utils/ark'
+import { ArkSeedInUseError } from '@/utils/arkError'
 import { devLog, devStep } from '@/utils/devConsole'
+import { normalizeMnemonic } from '@/utils/seed'
 
 // Locking released every wallet. A caller still running from that session
 // must not open or create one again behind the PIN screen. Checked right
@@ -23,6 +27,53 @@ function throwIfAppLocked(): void {
   if (isAppLocked(useAuthStore.getState())) {
     throw new Error(ARK_WALLET_LOCKED)
   }
+}
+
+type ArkSeedOwner = Pick<ArkAccount, 'network' | 'serverId'> & {
+  mnemonic: string
+}
+
+function getSameServerArkAccounts({
+  network,
+  serverId
+}: Pick<ArkAccount, 'network' | 'serverId'>): ArkAccount[] {
+  return useArkStore
+    .getState()
+    .accounts.filter(
+      (account) => account.network === network && account.serverId === serverId
+    )
+}
+
+async function findArkSeedHolder(
+  candidates: ArkAccount[],
+  mnemonic: string
+): Promise<ArkAccount | undefined> {
+  // A wallet whose seed cannot be read cannot run, so it holds nothing.
+  const storedMnemonics = await Promise.all(
+    candidates.map((account) => getArkMnemonic(account.id).catch(() => null))
+  )
+  const seed = normalizeMnemonic(mnemonic)
+  return candidates.find((_account, index) => {
+    const stored = storedMnemonics[index]
+    return !!stored && normalizeMnemonic(stored) === seed
+  })
+}
+
+// Wallets made before same-seed wallets were refused may share a seed. The
+// first one in the list always runs, so the same one opens on every start.
+function findEarlierArkSeedHolder(
+  account: ArkAccount,
+  mnemonic: string
+): Promise<ArkAccount | undefined> {
+  if (isArkWalletOpen(account.serverId, account.id)) {
+    return Promise.resolve(undefined)
+  }
+  const sameServerAccounts = getSameServerArkAccounts(account)
+  const position = sameServerAccounts.findIndex(({ id }) => id === account.id)
+  if (position <= 0) {
+    return Promise.resolve(undefined)
+  }
+  return findArkSeedHolder(sameServerAccounts.slice(0, position), mnemonic)
 }
 
 export async function ensureArkWalletOpen(accountId: string): Promise<true> {
@@ -38,6 +89,11 @@ export async function ensureArkWalletOpen(accountId: string): Promise<true> {
     throw new Error('Ark mnemonic not found in secure storage')
   }
 
+  const seedHolder = await findEarlierArkSeedHolder(account, mnemonic)
+  if (seedHolder) {
+    throw new ArkSeedInUseError(seedHolder.name)
+  }
+
   const datadir = await ensureArkDatadir(accountId)
   await devStep('ark', `open wallet ${account.name}`)
   throwIfAppLocked()
@@ -49,6 +105,24 @@ export async function ensureArkWalletOpen(accountId: string): Promise<true> {
   })
   devLog('ark', `wallet open ${account.name}`)
   return true
+}
+
+/**
+ * Refuses a new Ark wallet on a seed that an existing one already uses on the
+ * same Ark server. Both would act on the same VTXOs.
+ */
+export async function assertArkSeedUnused({
+  mnemonic,
+  network,
+  serverId
+}: ArkSeedOwner): Promise<void> {
+  const holder = await findArkSeedHolder(
+    getSameServerArkAccounts({ network, serverId }),
+    mnemonic
+  )
+  if (holder) {
+    throw new Error(t('ark.account.error.seedInUse', { name: holder.name }))
+  }
 }
 
 export async function createArkWalletWhileUnlocked(

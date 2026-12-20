@@ -10,6 +10,7 @@ import {
   NOSTR_FEED_STALE_TIME_MS
 } from '@/constants/nostr'
 import { nostrKeys } from '@/db/keys'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import { getPubKeyHexFromNpub } from '@/utils/nostr'
 import { getNostrContactsRelaysKey } from '@/utils/nostrContacts'
 import {
@@ -50,7 +51,8 @@ function useNostrNotesFetch({
   const ownPubkeys = hexPubkey ? [hexPubkey] : []
   const relaysKey = getNostrContactsRelaysKey(relays)
   const isBookmarks = NOSTR_BOOKMARKS_FILTER_IDS.has(kindFilterId)
-  const canFetch = enabled && relays.length > 0
+  const isNostrAllowed = useServiceAccess('nostr')
+  const canFetch = isNostrAllowed && enabled && relays.length > 0
   const queryClient = useQueryClient()
   const queryKey = nostrKeys.identityNotes(npub, relaysKey, kindFilterId)
 

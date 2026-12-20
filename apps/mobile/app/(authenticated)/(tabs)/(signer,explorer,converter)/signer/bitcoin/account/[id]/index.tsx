@@ -96,6 +96,7 @@ import useGetAccountWallet, {
 } from '@/hooks/useGetAccountWallet'
 import { useNetworkInfo } from '@/hooks/useNetworkInfo'
 import { useNow } from '@/hooks/useNow'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import useSyncAccountWithAddress from '@/hooks/useSyncAccountWithAddress'
 import useSyncAccountWithWallet from '@/hooks/useSyncAccountWithWallet'
 import useVerifyConnection from '@/hooks/useVerifyConnection'
@@ -2102,6 +2103,7 @@ function LockedAccountGate({ account }: { account: Account }) {
         visible={passwordPrompt.prompt.visible}
         reason={passwordPrompt.prompt.reason}
         error={passwordPrompt.prompt.error}
+        locked={passwordPrompt.prompt.locked}
         submitting={passwordPrompt.prompt.submitting}
         onSubmit={passwordPrompt.submit}
         onCancel={passwordPrompt.cancel}
@@ -2215,8 +2217,10 @@ function UnlockedAccountView() {
   const {
     blockHeight: networkBlockHeight,
     nextBlockFee,
-    blockHeightSource
+    blockHeightSource,
+    refetchNetworkInfo
   } = useNetworkInfo()
+  const isNostrAllowed = useServiceAccess('nostr', account?.network)
 
   const closePasteModalRef = useRef<() => void>(() => {
     // set after useContentHandler; avoids circular hook order
@@ -2276,7 +2280,7 @@ function UnlockedAccountView() {
   // Only id and readiness restart it: the service reads the latest account
   // from the store, so label or DM updates must not resubscribe.
   useEffect(() => {
-    if (hasNostrReady && id) {
+    if (isNostrAllowed && hasNostrReady && id) {
       void nostrSyncService.startSync(id)
     }
 
@@ -2285,7 +2289,7 @@ function UnlockedAccountView() {
         void nostrSyncService.stopSync(id)
       }
     }
-  }, [id, hasNostrReady])
+  }, [id, hasNostrReady, isNostrAllowed])
 
   // Memoize headerRight so React Navigation doesn't receive a new function
   // reference on every DM update, which would interrupt in-progress tap gestures.
@@ -2381,7 +2385,11 @@ function UnlockedAccountView() {
 
   async function refreshWithDepth(depth: RefreshDepth) {
     setRefreshing(true)
-    await Promise.all([fetchPrices(fiatPriceApiUrl), refreshAccount(depth)])
+    await Promise.all([
+      fetchPrices(fiatPriceApiUrl),
+      refetchNetworkInfo(),
+      refreshAccount(depth)
+    ])
     refreshAccountLabels()
     setRefreshing(false)
   }

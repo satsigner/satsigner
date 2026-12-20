@@ -189,6 +189,12 @@ function clearSignedDraftFields(state: Draft<TransactionBuilderState>) {
   state.signedTx = undefined
 }
 
+// Inputs changed one by one are the user's pick, whatever chose them before.
+// An automatic selection sets its own mode once it has placed its inputs.
+function markInputsUserSelected(state: Draft<TransactionBuilderState>) {
+  state.selectedAutoSelectUtxos = 'user'
+}
+
 type DraftSource = Pick<
   TransactionBuilderState,
   | 'cpfp'
@@ -287,6 +293,7 @@ const useTransactionBuilderStore = create<
       addInput: (utxo) => {
         set((state) => {
           clearSignedDraftFields(state)
+          markInputsUserSelected(state)
           state.inputs.set(getUtxoOutpoint(utxo), utxo)
           syncDraft(state)
         })
@@ -363,6 +370,7 @@ const useTransactionBuilderStore = create<
         }
         set((state) => {
           clearSignedDraftFields(state)
+          markInputsUserSelected(state)
           state.inputs.delete(getUtxoOutpoint(utxo))
           syncDraft(state)
         })

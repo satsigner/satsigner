@@ -17,6 +17,7 @@ import SSExplorerRow from '@/components/SSExplorerRow'
 import SSExplorerSectionHeader from '@/components/SSExplorerSectionHeader'
 import SSFeeRateChart from '@/components/SSFeeRateChart'
 import SSLoader from '@/components/SSLoader'
+import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSText from '@/components/SSText'
 import { MS_PER_SECOND } from '@/constants/time'
 import {
@@ -91,7 +92,13 @@ export default function ChainTip() {
 
   const [showExternal, setShowExternal] = useState(false)
 
-  const { data: chainData, isError, isLoading } = useChainTipData()
+  const {
+    data: chainData,
+    isError,
+    isFetching,
+    isLoading,
+    refetch
+  } = useChainTipData()
   const { data: externalData, isLoading: isLoadingExternal } =
     useMempoolExtendedData(showExternal)
   const { data: mempoolStatistics, isError: mempoolStatisticsFailed } =
@@ -134,6 +141,10 @@ export default function ChainTip() {
     setShowExternal(true)
   }
 
+  function fetchData() {
+    void refetch()
+  }
+
   return (
     <SSMainLayout style={styles.container}>
       <Stack.Screen
@@ -151,6 +162,7 @@ export default function ChainTip() {
           contentContainerStyle={styles.scrollContent}
         >
           <SSVStack gap="xl" widthFull style={styles.scrollStack}>
+            <SSManualFetchButton loading={isFetching} onPress={fetchData} />
             {/* Latest Block */}
             <SSVStack gap="sm">
               <SSExplorerSectionHeader

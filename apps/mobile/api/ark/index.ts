@@ -35,6 +35,13 @@ export async function openArkWallet(args: ArkWalletArgs): Promise<void> {
   await getArkProvider(args.server.id).openWallet(args)
 }
 
+export function isArkWalletOpen(
+  serverId: ArkServerId,
+  accountId: string
+): boolean {
+  return getArkProvider(serverId).isWalletOpen(accountId)
+}
+
 export async function syncArkWallet(
   serverId: ArkServerId,
   accountId: string
@@ -53,6 +60,13 @@ export function releaseArkWallet(
 export async function releaseAllArkWallets(): Promise<void> {
   await Promise.all(
     listArkProviders().map((provider) => provider.releaseAllWallets())
+  )
+}
+
+/** Reconnects every open wallet's daemon to its Ark server. */
+export async function wakeAllArkWallets(): Promise<void> {
+  await Promise.all(
+    listArkProviders().map((provider) => provider.wakeWallets())
   )
 }
 
@@ -251,7 +265,7 @@ export function refreshArkVtxos(
   serverId: ArkServerId,
   accountId: string,
   vtxoIds: string[]
-): Promise<string> {
+): Promise<void> {
   return getArkProvider(serverId).refreshVtxos(accountId, vtxoIds)
 }
 

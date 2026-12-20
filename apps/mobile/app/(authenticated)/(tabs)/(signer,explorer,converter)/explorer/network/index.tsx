@@ -6,6 +6,7 @@ import SSButton from '@/components/SSButton'
 import SSExplorerRow from '@/components/SSExplorerRow'
 import SSExplorerSectionHeader from '@/components/SSExplorerSectionHeader'
 import SSLoader from '@/components/SSLoader'
+import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSNetworkDots from '@/components/SSNetworkDots'
 import SSText from '@/components/SSText'
 import { useChainData } from '@/hooks/useChainData'
@@ -27,10 +28,16 @@ export default function ExplorerNetwork() {
   const {
     data: chainData,
     isError: isChainError,
-    isLoading: isLoadingChain
+    isFetching,
+    isLoading: isLoadingChain,
+    refetch
   } = useChainData()
   const { data: networkStats, isLoading: isLoadingStats } =
     useBitnodesNetworkStats(showExternal)
+
+  function fetchData() {
+    void refetch()
+  }
 
   return (
     <SSMainLayout style={styles.container}>
@@ -46,6 +53,7 @@ export default function ExplorerNetwork() {
       ) : (
         <ScrollView showsVerticalScrollIndicator={false}>
           <SSVStack gap="xl" style={{ paddingBottom: 32, paddingTop: 20 }}>
+            <SSManualFetchButton loading={isFetching} onPress={fetchData} />
             {/* Local node view — from backend */}
             <SSVStack gap="sm">
               <SSText uppercase size="md" style={styles.sectionTitle}>

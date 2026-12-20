@@ -90,6 +90,7 @@ import type { Direction } from '@/types/logic/sort'
 import type { ArkMovement } from '@/types/models/Ark'
 import { getArkBalanceBreakdown } from '@/utils/ark'
 import { countUsedArkAddresses } from '@/utils/arkAddress'
+import { getArkWalletLoadErrorMessage } from '@/utils/arkError'
 import {
   countArkVtxosNearExpiry,
   getArkExitsRoute,
@@ -830,7 +831,7 @@ export default function ArkAccountDetailPage() {
             )}
             {!!loadError && !isLoading && (
               <SSText style={{ color: Colors.warning }} size="xs" center>
-                {t('ark.error.walletLoad')}
+                {getArkWalletLoadErrorMessage(loadError)}
               </SSText>
             )}
           </SSVStack>

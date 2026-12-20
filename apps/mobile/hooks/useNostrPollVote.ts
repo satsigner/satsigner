@@ -4,6 +4,7 @@ import { toast } from 'sonner-native'
 
 import { NostrAPI } from '@/api/nostr'
 import { nostrKeys } from '@/db/keys'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import { t } from '@/locales'
 import type { NostrPollInfo, NostrPollResponse } from '@/types/models/Nostr'
 import { getNostrContactsRelaysKey } from '@/utils/nostrContacts'
@@ -48,8 +49,9 @@ export function useNostrPollVote({
     eventId ?? '',
     getNostrContactsRelaysKey(relays)
   )
+  const isNostrAllowed = useServiceAccess('nostr')
   const responsesQuery = useQuery({
-    enabled: Boolean(enabled && pollInfo && eventId),
+    enabled: Boolean(isNostrAllowed && enabled && pollInfo && eventId),
     queryFn: () => {
       if (!eventId) {
         return NO_RESPONSES

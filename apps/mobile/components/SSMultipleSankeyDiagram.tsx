@@ -33,6 +33,7 @@ import {
 import { layoutSankeyGraph } from '@/utils/sankeyLayout'
 import { getSankeyLinkEndId } from '@/utils/sankeyLinkEnd'
 import { getSankeyNodeHitBox } from '@/utils/sankeyNodeHitBox'
+import type { MultisigSpendPolicy } from '@/utils/transaction'
 
 import SSPressable from './SSPressable'
 import SSSankeyLinks from './SSSankeyLinks'
@@ -47,6 +48,8 @@ type SSMultipleSankeyDiagramProps = {
   feeRate: number
   /** Confirmed fee override (explorer history); skips feeRate × estimated vsize. */
   minerFeeSats?: number
+  /** Sizes the inputs of a multisig account by its policy. */
+  multisig?: MultisigSpendPolicy
   elevatedFeeRateHighlight?: boolean
   ownAddresses?: Set<string>
   /** Explorer: false so history tip outputs are not wallet-spend red. */
@@ -64,6 +67,7 @@ function SSMultipleSankeyDiagram({
   outputs,
   feeRate,
   minerFeeSats,
+  multisig,
   elevatedFeeRateHighlight = false,
   ownAddresses,
   walletSpendColors = true,
@@ -80,6 +84,7 @@ function SSMultipleSankeyDiagram({
     feeRate,
     inputs,
     minerFeeSats,
+    multisig,
     outpointLabelsByRef,
     outputs,
     ownAddresses,

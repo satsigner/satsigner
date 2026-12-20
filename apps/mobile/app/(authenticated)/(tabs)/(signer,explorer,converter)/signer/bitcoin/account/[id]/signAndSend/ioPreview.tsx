@@ -34,6 +34,7 @@ import SSFeeInput from '@/components/SSFeeInput'
 import SSFeeRateChart from '@/components/SSFeeRateChart'
 import type { SSFeeRateChartProps } from '@/components/SSFeeRateChart'
 import SSFeeReplacementFlags from '@/components/SSFeeReplacementFlags'
+import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSModal from '@/components/SSModal'
 import SSMultipleSankeyDiagram from '@/components/SSMultipleSankeyDiagram'
 import SSOrphanedInputsBanner from '@/components/SSOrphanedInputsBanner'
@@ -51,6 +52,7 @@ import {
 } from '@/constants/ioPreviewLayout'
 import useAccountSendSyncCheck from '@/hooks/useAccountSendSyncCheck'
 import { useArkBoardFundingIntent } from '@/hooks/useArkBoardFundingIntent'
+import { useAutoConnection } from '@/hooks/useAutoConnection'
 import { useBrantaPayeeLookup } from '@/hooks/useBrantaPayeeLookup'
 import { useClipboardPaste } from '@/hooks/useClipboardPaste'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
@@ -84,6 +86,7 @@ import {
   bitcoinAmountBtcToSats,
   rememberUserSelection,
   resolveUriAutoSelectAlgorithm,
+  shouldApplyUtxoSelection,
   shouldAutoSelectUtxosFromBitcoinUri,
   shouldAutoSelectUtxosFromParsedAmount
 } from '@/utils/autoSelectUtxos'
@@ -125,7 +128,10 @@ import {
 } from '@/utils/stonewall'
 import { lastSyncedLabel, syncProgressLabel } from '@/utils/syncLabels'
 import { time } from '@/utils/time'
-import { estimateTransactionSize } from '@/utils/transaction'
+import {
+  estimateTransactionSize,
+  getMultisigSpendPolicy
+} from '@/utils/transaction'
 import {
   getCommittedTransactionOutputSats,
   getFundingMinerFeeSats,
@@ -228,6 +234,13 @@ export default function IOPreview() {
     ])
   )
 
+  const { keyCount, keys, keysRequired, policyType } = account
+  // Kept stable through sync progress updates, which replace the account:
+  // the fee sizes and the draft write below depend on it.
+  const multisig = useMemo(
+    () => getMultisigSpendPolicy({ keyCount, keys, keysRequired, policyType }),
+    [keyCount, keys, keysRequired, policyType]
+  )
   const mempoolOracle = useMempoolOracle(account?.network || 'bitcoin')
   const wallet = useGetAccountWallet(id)
   const { changeAddress, secondChangeAddress, decoyAddress } =
@@ -251,7 +264,14 @@ export default function IOPreview() {
     }, [changeAddress, secondChangeAddress, decoyAddress])
   )
 
-  const { blockHeight, nextBlockFee, blockHeightSource } = useNetworkInfo()
+  const {
+    blockHeight,
+    blockHeightSource,
+    isFetchingNetworkInfo,
+    nextBlockFee,
+    refetchNetworkInfo
+  } = useNetworkInfo()
+  const isAccountAutoConnection = useAutoConnection(account.network)
 
   const [loadHistory, setLoadHistory] = useState(false)
   const [cameraModalVisible, setCameraModalVisible] = useState(false)
@@ -272,7 +292,9 @@ export default function IOPreview() {
   const [loadingOptimizeAlgorithm, setLoadingOptimizeAlgorithm] =
     useState<LoadingAutoSelectUtxosAlgorithm>(false)
 
-  function setAccountUtxos(utxos: Utxo[]) {
+  // Each input added or removed marks the selection as the user's, so the
+  // method that picked them is set after.
+  function setAccountUtxos(utxos: Utxo[], selection: AutoSelectUtxosAlgorithm) {
     for (const utxo of account.utxos) {
       removeInput(utxo)
     }
@@ -280,6 +302,7 @@ export default function IOPreview() {
     for (const utxo of utxos) {
       addInput(utxo)
     }
+    setSelectedAutoSelectUtxos(selection)
   }
 
   function applyStonewallSelection(excluded: Set<string>): boolean {
@@ -316,6 +339,7 @@ export default function IOPreview() {
       {
         addresses: account.addresses,
         changeScriptType,
+        multisig,
         outputs: paymentOutputs,
         recipientScriptType
       }
@@ -330,7 +354,7 @@ export default function IOPreview() {
       stonewallResult.outputs
     )
 
-    setAccountUtxos(stonewallResult.inputs)
+    setAccountUtxos(stonewallResult.inputs, 'privacy')
     setStonewallPreview({
       changeValues,
       excludedUtxoOutpoints: [...excluded],
@@ -350,7 +374,7 @@ export default function IOPreview() {
   function handleOnChangeUtxoSelection(
     type: AutoSelectUtxosAlgorithm
   ): boolean {
-    if (type === selectedAutoSelectUtxos) {
+    if (!shouldApplyUtxoSelection(type, selectedAutoSelectUtxos)) {
       return true
     }
 
@@ -392,7 +416,7 @@ export default function IOPreview() {
     switch (type) {
       case 'user': {
         if (previousUserSelectedUtxos) {
-          setAccountUtxos(previousUserSelectedUtxos)
+          setAccountUtxos(previousUserSelectedUtxos, 'user')
         } else {
           router.back()
           return false
@@ -423,11 +447,10 @@ export default function IOPreview() {
 
         const feeFn = (inputCount: number, hasChange: boolean) => {
           const mockInputs = selectableUtxos.slice(0, inputCount)
-          const { vsize } = estimateTransactionSize(
-            mockInputs,
-            outputs,
-            hasChange
-          )
+          const { vsize } = estimateTransactionSize(mockInputs, outputs, {
+            hasChange,
+            multisig
+          })
           return Math.floor(effectiveFeeRate * vsize)
         }
 
@@ -435,7 +458,7 @@ export default function IOPreview() {
           selectableUtxos,
           userPaymentAmount,
           effectiveFeeRate,
-          { feeFn }
+          { feeFn, multisig }
         )
 
         if (optimizationResult.error) {
@@ -444,7 +467,7 @@ export default function IOPreview() {
           break
         }
 
-        setAccountUtxos(optimizationResult.inputs)
+        setAccountUtxos(optimizationResult.inputs, 'efficiency')
 
         if (effectiveFeeRate !== localFeeRate) {
           setLocalFeeRate(effectiveFeeRate)
@@ -458,9 +481,6 @@ export default function IOPreview() {
       }
     }
 
-    if (selectionSucceeded) {
-      setSelectedAutoSelectUtxos(type)
-    }
     setLoadingOptimizeAlgorithm(false)
     return selectionSucceeded
   }
@@ -509,10 +529,11 @@ export default function IOPreview() {
   const baseTransactionSize = useMemo(() => {
     const { size, vsize } = estimateTransactionSize(
       [...inputs.values()],
-      outputs
+      outputs,
+      { multisig }
     )
     return { size, vsize }
-  }, [inputs, outputs])
+  }, [inputs, outputs, multisig])
 
   const baseMinerFee = useMemo(
     () => Math.round(localFeeRate * baseTransactionSize.vsize),
@@ -685,10 +706,10 @@ export default function IOPreview() {
     const { size, vsize } = estimateTransactionSize(
       [...inputs.values()],
       outputs,
-      hasChange
+      { hasChange, multisig }
     )
     return { size, vsize }
-  }, [inputs, outputs, hasChange])
+  }, [inputs, outputs, hasChange, multisig])
 
   const minerFee = useMemo(
     () => Math.round(localFeeRate * transactionSize.vsize),
@@ -739,6 +760,7 @@ export default function IOPreview() {
     feeRate: localFeeRate,
     fundingOutputs: fundingOutputsForSize,
     inputs: [...inputs.values()],
+    multisig,
     totalInputSats: utxosSelectedValue
   })
 
@@ -774,20 +796,28 @@ export default function IOPreview() {
 
   const [selectedPeriod] = useState<SSFeeRateChartProps['timeRange']>('2hours')
 
-  const { data: mempoolStatistics, isError: mempoolStatisticsFailed } =
-    useQuery<MempoolStatistics[]>({
-      enabled: isFocused,
-      queryFn: () =>
-        mempoolOracle.getMempoolStatistics(
-          selectedPeriod === '2hours'
-            ? '2h'
-            : selectedPeriod === 'day'
-              ? '24h'
-              : '1w'
-        ),
-      queryKey: ['statistics', selectedPeriod],
-      staleTime: time.minutes(5)
-    })
+  const {
+    data: mempoolStatistics,
+    isError: mempoolStatisticsFailed,
+    isFetching: isFetchingMempoolStatistics,
+    refetch: refetchMempoolStatistics
+  } = useQuery<MempoolStatistics[]>({
+    enabled: isAccountAutoConnection && isFocused,
+    queryFn: () =>
+      mempoolOracle.getMempoolStatistics(
+        selectedPeriod === '2hours'
+          ? '2h'
+          : selectedPeriod === 'day'
+            ? '24h'
+            : '1w'
+      ),
+    queryKey: ['statistics', selectedPeriod],
+    staleTime: time.minutes(5)
+  })
+
+  async function fetchFeeData() {
+    await Promise.all([refetchNetworkInfo(), refetchMempoolStatistics()])
+  }
 
   const remainingBalance = getTransactionRemainingBalance(
     utxosSelectedValue,
@@ -1362,6 +1392,7 @@ export default function IOPreview() {
               outputs={singleTxOutputs}
               feeRate={localFeeRate}
               minerFeeSats={fundingMinerFee}
+              multisig={multisig}
               elevatedFeeRateHighlight={elevatedFeeRateHighlight}
               ownAddresses={ownAddressesSet}
               txLabelsById={txLabelsById}
@@ -1374,6 +1405,7 @@ export default function IOPreview() {
               outputs={singleTxOutputs}
               feeRate={localFeeRate}
               effectiveMinerFeeSats={fundingMinerFee}
+              multisig={multisig}
               elevatedFeeRateHighlight={elevatedFeeRateHighlight}
               suppressUnderfundedWarning={deferUnderfundedWarning}
               onPressInput={chartOnPressInput}
@@ -2102,11 +2134,20 @@ export default function IOPreview() {
             paddingBottom: 24
           }}
         >
-          <SSFeeRateChart
-            mempoolStatistics={mempoolStatistics}
-            loadFailed={mempoolStatisticsFailed}
-            timeRange="2hours"
+          <SSManualFetchButton
+            loading={isFetchingNetworkInfo || isFetchingMempoolStatistics}
+            network={account.network}
+            onPress={fetchFeeData}
           />
+          {isAccountAutoConnection ||
+          mempoolStatistics ||
+          mempoolStatisticsFailed ? (
+            <SSFeeRateChart
+              mempoolStatistics={mempoolStatistics}
+              loadFailed={mempoolStatisticsFailed}
+              timeRange="2hours"
+            />
+          ) : null}
           <SSFeeInput
             value={sheetFeeRate}
             onValueChange={handleFeeRateChange}
