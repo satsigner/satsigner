@@ -19,6 +19,20 @@ export function minSankeyStackedColumnInnerHeightPx(
   return n * minSlotPx + Math.max(0, n - 1) * gapPx
 }
 
+/** Inner height at which equalizeSankeyColumnsByDepthH puts stacked rows at least `minRowPitchPx` apart, top to top. */
+export function minSankeyColumnInnerHeightForRowPitchPx(
+  rowCount: number,
+  minRowPitchPx: number,
+  minSlotPx: number,
+  gapPx: number
+): number {
+  const n = Math.max(1, Math.floor(rowCount))
+  return Math.max(
+    minSankeyStackedColumnInnerHeightPx(n, minSlotPx, gapPx),
+    n * minRowPitchPx - gapPx
+  )
+}
+
 export function equalizeSankeyColumnsByDepthH<T extends DepthHNode>(
   nodes: T[],
   extentTop: number,

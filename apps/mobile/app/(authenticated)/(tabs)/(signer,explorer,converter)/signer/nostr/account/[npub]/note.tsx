@@ -59,6 +59,7 @@ import { useNostrNoteZapsFetch } from '@/hooks/useNostrNoteZapsFetch'
 import { useNostrPollVote } from '@/hooks/useNostrPollVote'
 import { useNostrProfilesFetch } from '@/hooks/useNostrProfilesFetch'
 import { useNostrZapFlow } from '@/hooks/useNostrZapFlow'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
@@ -67,7 +68,7 @@ import { useNostrIdentityStore } from '@/store/nostrIdentity'
 import { useNostrProfilesStore } from '@/store/nostrProfiles'
 import { usePriceStore } from '@/store/price'
 import { useSettingsStore } from '@/store/settings'
-import { Colors } from '@/styles'
+import { Colors, Typography } from '@/styles'
 import type {
   NostrDecodedContent,
   NostrFetchedNoteData,
@@ -200,8 +201,9 @@ export default function NostrNotePage() {
     !fetched && !isLoading && (noteQuery.isSuccess || noteQuery.isError)
 
   const authorNip05 = fetched?.authorNip05
+  const isNostrAllowed = useServiceAccess('nostr')
   const { data: nip05ValidResult } = useQuery({
-    enabled: Boolean(noteEvent?.pubkey && authorNip05),
+    enabled: Boolean(isNostrAllowed && noteEvent?.pubkey && authorNip05),
     queryFn: () => validateNip05(noteEvent?.pubkey ?? '', authorNip05 ?? ''),
     queryKey: ['nostr', 'nip05-valid', authorNpub, authorNip05],
     staleTime: NOSTR_PROFILE_QUERY_STALE_TIME_MS
@@ -1135,11 +1137,11 @@ export default function NostrNotePage() {
                 ) : (
                   <>
                     {isRequestComplete && (
-                      <SSButton
-                        label={t('nostrIdentity.note.requestComplete')}
-                        variant="default"
-                        style={{ opacity: 0.6 }}
-                      />
+                      <View style={styles.completeBadge}>
+                        <SSText center color="muted" size="sm" uppercase>
+                          {t('nostrIdentity.note.requestComplete')}
+                        </SSText>
+                      </View>
                     )}
 
                     {enhancedZap.zapGoal !== undefined && (
@@ -1876,9 +1878,10 @@ const styles = StyleSheet.create({
     paddingBottom: 40
   },
   customInput: {
-    backgroundColor: '#242424',
+    backgroundColor: Colors.gray[850],
     borderRadius: 3,
     color: Colors.white,
+    fontFamily: Typography.geistRegular,
     fontSize: 16,
     padding: 12
   },

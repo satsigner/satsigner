@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { NOSTR_FEED_STALE_TIME_MS } from '@/constants/nostr'
 import { nostrKeys } from '@/db/keys'
 import { requestWindowProfiles } from '@/hooks/useNostrVisibleItemsTrack'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import { getNostrContactsRelaysKey } from '@/utils/nostrContacts'
 import { fetchZapReceipts } from '@/utils/nostrZap'
 
@@ -23,8 +24,10 @@ function useNostrNoteZapsFetch({
   ownPubkeys,
   relays
 }: UseNostrNoteZapsFetchOptions) {
+  const isNostrAllowed = useServiceAccess('nostr')
   return useQuery({
-    enabled: enabled && eventId.length > 0 && relays.length > 0,
+    enabled:
+      isNostrAllowed && enabled && eventId.length > 0 && relays.length > 0,
     queryFn: async () => {
       const result = await fetchZapReceipts(eventId, relays, ownPubkeys)
       void requestWindowProfiles(

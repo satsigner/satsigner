@@ -8,11 +8,10 @@ import {
 } from '@/utils/accountPasswordAttempts'
 import { unlockAccountVaultFlow } from '@/utils/accountPasswordFlow'
 import { deleteBitcoinAccount } from '@/utils/deleteBitcoinAccount'
-import { getPinLockoutRemainingMs } from '@/utils/pinAttempts'
 
 type AccountPasswordRejection =
   | { kind: 'wrong'; left?: number }
-  | { kind: 'locked'; remainingMs: number }
+  | { kind: 'locked'; lockedUntil: number }
   | { kind: 'deleted' }
 
 type AccountPasswordCheckResult<T> =
@@ -28,10 +27,12 @@ type AccountVaultUnlockResult =
   | AccountPasswordRejection
   | { kind: 'failed' }
 
+// The wrong password that starts a lockout already reports it, so the user
+// learns about the wait before trying again.
 async function handlePasswordFailure(
   accountId: string,
   nowMs: number
-): Promise<{ kind: 'wrong'; left?: number } | { kind: 'deleted' }> {
+): Promise<AccountPasswordRejection> {
   const {
     accountPasswordAttempts,
     accountPasswordMaxTries,
@@ -51,6 +52,9 @@ async function handlePasswordFailure(
     return { kind: 'deleted' }
   }
   setAccountPasswordAttempt(accountId, failure.attempt)
+  if (getAccountPasswordGate(failure.attempt, nowMs) === 'locked') {
+    return { kind: 'locked', lockedUntil: failure.attempt.lockedUntil }
+  }
   return { kind: 'wrong', left: failure.left }
 }
 
@@ -70,10 +74,7 @@ async function checkAccountPassword<T>(
   const attempt = accountPasswordAttempts[accountId] ?? NO_ATTEMPT
 
   if (getAccountPasswordGate(attempt, nowMs) === 'locked') {
-    return {
-      kind: 'locked',
-      remainingMs: getPinLockoutRemainingMs(attempt.lockedUntil, nowMs)
-    }
+    return { kind: 'locked', lockedUntil: attempt.lockedUntil }
   }
 
   const value = await check()
@@ -115,10 +116,7 @@ async function submitAccountVaultUnlock(
   const attempt = accountPasswordAttempts[accountId] ?? NO_ATTEMPT
 
   if (getAccountPasswordGate(attempt, nowMs) === 'locked') {
-    return {
-      kind: 'locked',
-      remainingMs: getPinLockoutRemainingMs(attempt.lockedUntil, nowMs)
-    }
+    return { kind: 'locked', lockedUntil: attempt.lockedUntil }
   }
 
   const outcome = await unlockAccountVaultFlow(accountId, password)

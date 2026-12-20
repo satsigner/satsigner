@@ -70,7 +70,7 @@ export default function NostrRelays() {
   }
 
   return (
-    <SSScrollView>
+    <SSMainLayout style={styles.mainLayout}>
       <Stack.Screen
         options={{
           headerTitle: () => (
@@ -78,7 +78,10 @@ export default function NostrRelays() {
           )
         }}
       />
-      <SSMainLayout style={styles.mainLayout}>
+      <SSScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         <SSVStack gap="lg">
           <SSVStack gap="sm">
             <SSText uppercase>{t('nostrIdentity.relays.public')}</SSText>
@@ -132,7 +135,7 @@ export default function NostrRelays() {
               </SSHStack>
               <SSButton
                 label={t('nostrIdentity.relays.addCustom')}
-                variant="secondary"
+                variant="outline"
                 onPress={handleAddCustomRelay}
                 disabled={!/^[a-z0-9-]+\.[a-z0-9.-]+/i.test(customRelayUrl)}
               />
@@ -144,14 +147,13 @@ export default function NostrRelays() {
             onPress={handleSave}
           />
         </SSVStack>
-      </SSMainLayout>
-    </SSScrollView>
+      </SSScrollView>
+    </SSMainLayout>
   )
 }
 
 const styles = StyleSheet.create({
   mainLayout: {
-    paddingBottom: 20,
     paddingTop: 10
   },
   relayInputAddOn: {
@@ -162,5 +164,8 @@ const styles = StyleSheet.create({
   },
   relayInputContainer: {
     flexGrow: 1
+  },
+  scrollContent: {
+    paddingBottom: 20
   }
 })

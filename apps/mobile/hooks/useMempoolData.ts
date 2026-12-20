@@ -5,6 +5,7 @@ import {
   fetchMempoolBasicData,
   fetchMempoolExtendedData
 } from '@/api/explorerMempool'
+import { useAutoConnection } from '@/hooks/useAutoConnection'
 import useMempoolOracle from '@/hooks/useMempoolOracle'
 import { useBlockchainStore } from '@/store/blockchain'
 import {
@@ -18,8 +19,10 @@ export function useMempoolBasicData() {
     useShallow((state) => [state.selectedNetwork, state.configs])
   )
   const { server } = configs[selectedNetwork]
+  const isAuto = useAutoConnection()
 
   return useQuery({
+    enabled: isAuto,
     queryFn: () =>
       withExplorerTimeout(
         fetchMempoolBasicData(

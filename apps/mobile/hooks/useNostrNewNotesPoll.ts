@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { NostrAPI } from '@/api/nostr'
 import { NOSTR_FEED_NEW_NOTES_POLL_MS } from '@/constants/nostr'
 import { nostrKeys } from '@/db/keys'
+import { useAutoConnection } from '@/hooks/useAutoConnection'
 import type { NostrFeedNoteLike } from '@/types/models/Nostr'
 import { getNostrContactsRelaysKey } from '@/utils/nostrContacts'
 import { filterFeedReplies } from '@/utils/nostrFeed'
@@ -43,8 +44,9 @@ function useNostrNewNotesPoll({
   relays,
   tab
 }: UseNostrNewNotesPollOptions) {
+  const isAuto = useAutoConnection()
   const query = useQuery({
-    enabled: enabled && relays.length > 0 && newestCreatedAt > 0,
+    enabled: isAuto && enabled && relays.length > 0 && newestCreatedAt > 0,
     initialData: NO_NEW_NOTES,
     initialDataUpdatedAt: initialPollTime,
     queryFn: async () => {

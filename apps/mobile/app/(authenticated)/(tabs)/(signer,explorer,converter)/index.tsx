@@ -9,9 +9,11 @@ import SSExplorerDashboard from '@/components/dashboard/SSExplorerDashboard'
 import SSSignerDashboard from '@/components/dashboard/SSSignerDashboard'
 import SSButton from '@/components/SSButton'
 import SSCameraModal from '@/components/SSCameraModal'
+import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSRevealItem from '@/components/SSRevealItem'
 import SSText from '@/components/SSText'
 import { navMenuGroups } from '@/constants/navItems'
+import { useChainTip } from '@/hooks/useChainTip'
 import { useConverterDashboardData } from '@/hooks/useConverterDashboardData'
 import { useDashboardScan } from '@/hooks/useDashboardScan'
 import {
@@ -74,14 +76,21 @@ function LiveExplorerDashboard({
 }: {
   onNavigate: (route: Href) => void
 }) {
-  const data = useExplorerDashboardData()
+  const { data, isFetching, refetch } = useExplorerDashboardData()
   const selectNetwork = useExplorerNetworkSelection()
   return (
-    <SSExplorerDashboard
-      data={data}
-      onNavigate={onNavigate}
-      onSelectNetwork={selectNetwork}
-    />
+    <SSVStack>
+      <SSManualFetchButton
+        loading={isFetching}
+        network={data.network}
+        onPress={refetch}
+      />
+      <SSExplorerDashboard
+        data={data}
+        onNavigate={onNavigate}
+        onSelectNetwork={selectNetwork}
+      />
+    </SSVStack>
   )
 }
 
@@ -91,7 +100,17 @@ function LiveConverterDashboard({
   onNavigate: (route: Href) => void
 }) {
   const data = useConverterDashboardData()
-  return <SSConverterDashboard data={data} onNavigate={onNavigate} />
+  const { chainQuery, network, refetchTip } = useChainTip()
+  return (
+    <SSVStack>
+      <SSManualFetchButton
+        loading={chainQuery.isFetching}
+        network={network}
+        onPress={refetchTip}
+      />
+      <SSConverterDashboard data={data} onNavigate={onNavigate} />
+    </SSVStack>
+  )
 }
 
 function LiveSectionDashboard({

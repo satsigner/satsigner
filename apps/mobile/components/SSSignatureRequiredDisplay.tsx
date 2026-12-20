@@ -3,7 +3,7 @@ import { View } from 'react-native'
 import type { LayoutChangeEvent } from 'react-native'
 import Svg, { Circle, G, Rect, Text as SvgText } from 'react-native-svg'
 
-import { Colors } from '@/styles'
+import { Colors, Typography } from '@/styles'
 
 const RADIUS_INDICATOR = 8
 const RADIUS_OUTER_RECT = 16
@@ -107,6 +107,7 @@ function SSSignatureRequiredDisplay({
                 x={centerPoints[count]}
                 y={10}
                 fill="white"
+                fontFamily={Typography.geistRegular}
                 fontSize={12}
                 textAnchor="middle"
               >

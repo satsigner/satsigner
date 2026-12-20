@@ -14,6 +14,7 @@ import {
   classifyChartOutputs
 } from '@/utils/stonewall'
 import { estimateTransactionSize, weightToVsize } from '@/utils/transaction'
+import type { MultisigSpendPolicy } from '@/utils/transaction'
 import { getUtxoOutpoint } from '@/utils/utxo'
 
 import type { ExtendedTransaction } from './useInputTransactions'
@@ -91,6 +92,8 @@ type UseNodesAndLinksProps = Pick<
   feeRate: number
   /** When set, use this confirmed fee instead of feeRate × estimated vsize. */
   minerFeeSats?: number
+  /** Sizes the inputs of a multisig account by its policy. */
+  multisig?: MultisigSpendPolicy
   elevatedFeeRateHighlight?: boolean
   ownAddresses?: Set<string>
   /**
@@ -209,6 +212,7 @@ export const useNodesAndLinks = ({
   outputs,
   feeRate,
   minerFeeSats,
+  multisig,
   elevatedFeeRateHighlight = false,
   ownAddresses = NO_OWN_ADDRESSES,
   walletSpendColors = true,
@@ -228,7 +232,8 @@ export const useNodesAndLinks = ({
 
       const { size, vsize } = estimateTransactionSize(
         [...inputs.values()],
-        outputs
+        outputs,
+        { multisig }
       )
       const minerFee =
         minerFeeSats !== undefined
@@ -386,6 +391,7 @@ export const useNodesAndLinks = ({
     outputs,
     feeRate,
     minerFeeSats,
+    multisig,
     elevatedFeeRateHighlight,
     btcPrice,
     fiatEnabled,

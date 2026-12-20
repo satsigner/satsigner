@@ -50,7 +50,7 @@ export default function ArkMovementLabelPage() {
       <Stack.Screen
         options={{
           headerTitle: () => (
-            <SSText>{t('transaction.edit.label.transaction')}</SSText>
+            <SSText uppercase>{t('transaction.edit.label.transaction')}</SSText>
           )
         }}
       />

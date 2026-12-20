@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native'
 import SSButton from '@/components/SSButton'
 import SSCurrencyInput from '@/components/SSCurrencyInput'
 import SSDatePicker from '@/components/SSDatePicker'
+import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSText from '@/components/SSText'
 import SSTimeZoneMap from '@/components/SSTimeZoneMap'
 import SSWorldClock from '@/components/SSWorldClock'
@@ -362,7 +363,8 @@ function TimeConverter({ tip, isFallback }: TimeConverterProps) {
 }
 
 export default function TimeConverterScreen() {
-  const { height, timestampSec, isFallback, network } = useChainTip()
+  const { chainQuery, height, isFallback, network, refetchTip, timestampSec } =
+    useChainTip()
 
   return (
     <>
@@ -384,6 +386,11 @@ export default function TimeConverterScreen() {
           ) : (
             <SSVStack itemsCenter style={styles.waiting}>
               <SSText color="muted">{t('converter.time.waitingForTip')}</SSText>
+              <SSManualFetchButton
+                loading={chainQuery.isFetching}
+                network={network}
+                onPress={refetchTip}
+              />
             </SSVStack>
           )}
         </ScrollView>

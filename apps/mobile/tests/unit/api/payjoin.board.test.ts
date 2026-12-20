@@ -8,6 +8,11 @@ import {
   pollReceiverSession
 } from '@/api/payjoin'
 import type { FetchLike } from '@/api/payjoin'
+import * as payjoinNative from '@/api/payjoinNative'
+import {
+  ARK_BOARD_COSIGN_SESSION_EXPIRED,
+  ARK_BOARD_COSIGN_SESSION_WINDOW_MS
+} from '@/constants/ark'
 import {
   getPayjoinDeps,
   usePayjoinSessionsStore
@@ -25,11 +30,19 @@ jest.mock<typeof import('@/api/ark')>('@/api/ark', () => ({
 const boardArkPsbtMock = jest.mocked(boardArkPsbt)
 
 const BOARD_ADDRESS = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'
+const BOARD_SESSION = {
+  ephemeralServerPubkey: `03${'22'.repeat(32)}`,
+  expiresAt: Date.now() + ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
+  serverPubNonce: '33'.repeat(66)
+}
 const BOARD_DESTINATION = {
   expiryHeight: 900_000,
   serverId: 'second' as const,
+  session: BOARD_SESSION,
   userPubkey: `02${'11'.repeat(32)}`
 }
+const LONG_TTL_MS = 30 * 60 * 1000
+const SESSION_LEFT_MS = 60 * 1000
 const PENDING_BOARD = {
   amountSats: 50_000,
   txid: 'txid-board',
@@ -128,6 +141,152 @@ describe('payjoin ark boarding (zero-input receiver)', () => {
       .getState()
       .getActiveReceiverSession('ark1')
     expect(persisted?.board).toStrictEqual(BOARD_DESTINATION)
+  })
+
+  it('closes the mailbox when the board cosign session closes', async () => {
+    const now = Date.now()
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
+    try {
+      const session = await createReceivePayjoinSession({
+        accountId: 'ark1',
+        address: BOARD_ADDRESS,
+        board: {
+          ...BOARD_DESTINATION,
+          session: { ...BOARD_SESSION, expiresAt: now + SESSION_LEFT_MS }
+        },
+        deps: getPayjoinDeps(),
+        network: 'signet',
+        ttlMs: LONG_TTL_MS
+      })
+      expect(session.expiresAt).toBe(now + SESSION_LEFT_MS)
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
+  it('keeps the requested mailbox lifetime for a board without a cosign session', async () => {
+    const before = Date.now()
+    const session = await createReceivePayjoinSession({
+      accountId: 'ark1',
+      address: BOARD_ADDRESS,
+      board: {
+        expiryHeight: 900_000,
+        serverId: 'second',
+        userPubkey: BOARD_DESTINATION.userPubkey
+      },
+      deps: getPayjoinDeps(),
+      network: 'signet',
+      ttlMs: LONG_TTL_MS
+    })
+    expect(session.expiresAt).toBeGreaterThanOrEqual(before + LONG_TTL_MS)
+  })
+
+  it('refuses a mailbox for a board whose cosign session closed without trying relays', async () => {
+    const fetchKeys = jest.spyOn(payjoinNative, 'fetchOhttpKeys')
+    try {
+      await expect(
+        createReceivePayjoinSession({
+          accountId: 'ark1',
+          address: BOARD_ADDRESS,
+          board: {
+            ...BOARD_DESTINATION,
+            session: { ...BOARD_SESSION, expiresAt: Date.now() - 1 }
+          },
+          deps: getPayjoinDeps(),
+          network: 'signet'
+        })
+      ).rejects.toThrow(ARK_BOARD_COSIGN_SESSION_EXPIRED)
+      expect(fetchKeys).not.toHaveBeenCalled()
+      expect(
+        usePayjoinSessionsStore.getState().getActiveReceiverSession('ark1')
+      ).toBeUndefined()
+    } finally {
+      fetchKeys.mockRestore()
+    }
+  })
+
+  it('stops trying relays if the cosign session closes during OHTTP key fetch', async () => {
+    const now = Date.now()
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
+    const fetchKeys = jest
+      .spyOn(payjoinNative, 'fetchOhttpKeys')
+      .mockImplementation(() => {
+        clock.mockReturnValue(now + LONG_TTL_MS)
+        return Promise.resolve()
+      })
+    try {
+      await expect(
+        createReceivePayjoinSession({
+          accountId: 'ark1',
+          address: BOARD_ADDRESS,
+          board: {
+            ...BOARD_DESTINATION,
+            session: { ...BOARD_SESSION, expiresAt: now + SESSION_LEFT_MS }
+          },
+          deps: getPayjoinDeps(),
+          network: 'signet',
+          ttlMs: LONG_TTL_MS
+        })
+      ).rejects.toThrow(ARK_BOARD_COSIGN_SESSION_EXPIRED)
+      expect(fetchKeys).toHaveBeenCalledTimes(1)
+    } finally {
+      fetchKeys.mockRestore()
+      clock.mockRestore()
+    }
+  })
+
+  it('refuses a mailbox shorter than the native floor allows', async () => {
+    const createNative = jest.spyOn(payjoinNative, 'createReceiverSession')
+    await expect(
+      createReceivePayjoinSession({
+        accountId: 'ark1',
+        address: BOARD_ADDRESS,
+        board: {
+          ...BOARD_DESTINATION,
+          session: {
+            ...BOARD_SESSION,
+            expiresAt: Date.now() + SESSION_LEFT_MS / 2
+          }
+        },
+        deps: getPayjoinDeps(),
+        network: 'signet'
+      })
+    ).rejects.toThrow(ARK_BOARD_COSIGN_SESSION_EXPIRED)
+    expect(createNative).not.toHaveBeenCalled()
+    createNative.mockRestore()
+  })
+
+  it('keeps a mailbox made just before the cosign session closed, as expired', async () => {
+    const now = Date.now()
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
+    const realCreate = payjoinNative.createReceiverSession
+    const createNative = jest.spyOn(payjoinNative, 'createReceiverSession')
+    createNative.mockImplementation((init) => {
+      clock.mockReturnValue(now + LONG_TTL_MS)
+      return realCreate(init)
+    })
+    try {
+      const session = await createReceivePayjoinSession({
+        accountId: 'ark1',
+        address: BOARD_ADDRESS,
+        board: {
+          ...BOARD_DESTINATION,
+          session: { ...BOARD_SESSION, expiresAt: now + SESSION_LEFT_MS }
+        },
+        deps: getPayjoinDeps(),
+        network: 'signet',
+        ttlMs: LONG_TTL_MS
+      })
+      expect(session.nativeState).toBeDefined()
+      expect(session.status).toBe('expired')
+      expect(session.expiresAt).toBe(now + LONG_TTL_MS)
+      expect(
+        usePayjoinSessionsStore.getState().getActiveReceiverSession('ark1')
+      ).toBeUndefined()
+    } finally {
+      createNative.mockRestore()
+      clock.mockRestore()
+    }
   })
 
   it('cosigns the board before posting the proposal to the directory', async () => {

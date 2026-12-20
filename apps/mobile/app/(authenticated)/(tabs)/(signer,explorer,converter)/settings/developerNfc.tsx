@@ -23,7 +23,7 @@ import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { Colors } from '@/styles'
+import { Colors, Typography } from '@/styles'
 import type {
   NfcChunkMode,
   NfcDeviceCapabilities,
@@ -613,6 +613,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     borderWidth: 1,
     color: Colors.white,
+    fontFamily: Typography.geistMonoRegular,
     minHeight: 80,
     padding: 10,
     textAlignVertical: 'top'

@@ -10,6 +10,7 @@ import {
   formatDifficulty,
   formatFeeRateSatPerVb,
   formatLargeNumber,
+  formatMaskedFiat,
   formatMaskedSats,
   formatNostrCardDate,
   formatNpub,
@@ -263,6 +264,16 @@ describe('formatBtc', () => {
 
   it('rounds to eight decimals', () => {
     expect(formatBtc(0.123_456_789)).toBe('0.12345679')
+  })
+})
+
+describe('formatMaskedFiat', () => {
+  it('shows the fiat value with two decimals', () => {
+    expect(formatMaskedFiat(12.345, false)).toBe(formatNumber(12.345, 2))
+  })
+
+  it('hides the value in privacy mode', () => {
+    expect(formatMaskedFiat(12.345, true)).toBe(PRIVACY_MASK)
   })
 })
 

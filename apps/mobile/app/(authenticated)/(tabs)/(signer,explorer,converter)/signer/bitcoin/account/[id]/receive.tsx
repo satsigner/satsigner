@@ -13,6 +13,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { processManualOriginalPsbt } from '@/api/payjoin'
 import { SSIconSuccess } from '@/components/icons'
 import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
+import SSAddressDisplay from '@/components/SSAddressDisplay'
 import SSButton from '@/components/SSButton'
 import SSEllipsisAnimation from '@/components/SSEllipsisAnimation'
 import SSLoader from '@/components/SSLoader'
@@ -176,10 +177,6 @@ function findSavedLabel(account: Account, address: string) {
     account.labels[address]?.label ||
     ''
   )
-}
-
-function formatAddressInGroups(address: string): string {
-  return (address.match(/(.{1,4})/g) || []).join(' ')
 }
 
 export default function Receive() {
@@ -890,16 +887,18 @@ export default function Receive() {
                     style={styles.toggleButton}
                     onPress={handleToggleBitcoinPrefix}
                   />
-                  <SSButton
-                    label={
-                      includeLabel
-                        ? t('receive.excludeLabel')
-                        : t('receive.includeLabel')
-                    }
-                    variant="outline"
-                    style={styles.toggleButton}
-                    onPress={handleToggleLabel}
-                  />
+                  {includeBitcoinPrefix ? (
+                    <SSButton
+                      label={
+                        includeLabel
+                          ? t('receive.excludeLabel')
+                          : t('receive.includeLabel')
+                      }
+                      variant="outline"
+                      style={styles.toggleButton}
+                      onPress={handleToggleLabel}
+                    />
+                  ) : null}
                   {showPayjoinControls ? (
                     <SSButton
                       testID="receive-payjoin-toggle"
@@ -1173,15 +1172,7 @@ export default function Receive() {
                   ) : (
                     localAddress && (
                       <SSVStack itemsCenter gap="sm" widthFull>
-                        <TextInput
-                          value={formatAddressInGroups(localAddress)}
-                          editable={false}
-                          selectTextOnFocus
-                          showSoftInputOnFocus={false}
-                          multiline
-                          scrollEnabled={false}
-                          style={styles.addressTextInput}
-                        />
+                        <SSAddressDisplay address={localAddress} />
                         <SSButton
                           label={t('common.copy')}
                           variant="subtle"
@@ -1257,6 +1248,7 @@ export default function Receive() {
       />
       <SSAccountPasswordPrompt
         error={passwordPrompt.prompt.error}
+        locked={passwordPrompt.prompt.locked}
         onCancel={passwordPrompt.cancel}
         onSubmit={passwordPrompt.submit}
         reason={passwordPrompt.prompt.reason}
@@ -1268,19 +1260,6 @@ export default function Receive() {
 }
 
 const styles = StyleSheet.create({
-  addressTextInput: {
-    backgroundColor: Colors.gray[800],
-    borderRadius: 4,
-    color: Colors.white,
-    fontFamily: Typography.geistMonoRegular,
-    fontSize: 16,
-    letterSpacing: 1.5,
-    lineHeight: 30,
-    padding: 16,
-    paddingBottom: 22,
-    textAlign: 'left',
-    width: '100%'
-  },
   amountActionButton: { flex: 1 },
   amountTextInput: {
     fontSize: 21
@@ -1289,6 +1268,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.gray[850],
     borderRadius: 3,
     color: Colors.white,
+    fontFamily: Typography.geistRegular,
     height: 58,
     paddingHorizontal: 12,
     textAlign: 'center',

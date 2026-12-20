@@ -17,6 +17,7 @@ import SSExplorerRow from '@/components/SSExplorerRow'
 import SSExplorerSectionHeader from '@/components/SSExplorerSectionHeader'
 import SSFeeRateChart from '@/components/SSFeeRateChart'
 import SSLoader from '@/components/SSLoader'
+import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSText from '@/components/SSText'
 import { MS_PER_SECOND } from '@/constants/time'
 import {
@@ -91,7 +92,13 @@ export default function ChainTip() {
 
   const [showExternal, setShowExternal] = useState(false)
 
-  const { data: chainData, isError, isLoading } = useChainTipData()
+  const {
+    data: chainData,
+    isError,
+    isFetching,
+    isLoading,
+    refetch
+  } = useChainTipData()
   const { data: externalData, isLoading: isLoadingExternal } =
     useMempoolExtendedData(showExternal)
   const { data: mempoolStatistics, isError: mempoolStatisticsFailed } =
@@ -134,6 +141,10 @@ export default function ChainTip() {
     setShowExternal(true)
   }
 
+  function fetchData() {
+    void refetch()
+  }
+
   return (
     <SSMainLayout style={styles.container}>
       <Stack.Screen
@@ -141,179 +152,181 @@ export default function ChainTip() {
           headerTitle: () => <SSText uppercase>{tn('title')}</SSText>
         }}
       />
-      {isLoading && (
+      {isLoading ? (
         <View style={styles.loadingContainer}>
           <SSLoader size={80} />
         </View>
-      )}
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        <SSVStack gap="xl" widthFull style={styles.scrollStack}>
-          {/* Latest Block */}
-          <SSVStack gap="sm">
-            <SSExplorerSectionHeader
-              title={tn('latestBlock')}
-              source={chainData?.blockSource ?? null}
-              sourceLabel={
-                chainData?.blockSource
-                  ? sourceLabel(chainData.blockSource)
-                  : null
-              }
-            />
-            {isError ? (
-              <SSText size="sm" color="muted">
-                {t('explorer.tipLoadError')}
-              </SSText>
-            ) : null}
-            <SSVStack gap="xs">
-              <Pressable
-                onPress={openTipBlock}
-                disabled={typeof chainData?.height !== 'number'}
-              >
-                <SSExplorerRow
-                  label={tn('height')}
-                  value={chainData?.height?.toLocaleString() ?? '--'}
-                  loading={isLoading}
-                />
-              </Pressable>
-              <SSExplorerRow
-                label={tn('timestamp')}
-                value={
-                  chainData?.block?.timestamp
-                    ? formatDate(chainData.block.timestamp * MS_PER_SECOND)
-                    : '--'
+      ) : (
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+        >
+          <SSVStack gap="xl" widthFull style={styles.scrollStack}>
+            <SSManualFetchButton loading={isFetching} onPress={fetchData} />
+            {/* Latest Block */}
+            <SSVStack gap="sm">
+              <SSExplorerSectionHeader
+                title={tn('latestBlock')}
+                source={chainData?.blockSource ?? null}
+                sourceLabel={
+                  chainData?.blockSource
+                    ? sourceLabel(chainData.blockSource)
+                    : null
                 }
-                loading={isLoading}
               />
-              {chainData?.block?.tx_count !== undefined && (
-                <SSExplorerRow
-                  label={tn('transactions')}
-                  value={chainData.block.tx_count.toLocaleString()}
-                  loading={isLoading}
-                />
-              )}
-              {chainData?.block?.size !== undefined && (
-                <SSExplorerRow
-                  label={tn('size')}
-                  value={formatBytes(chainData.block.size)}
-                  loading={isLoading}
-                />
-              )}
-              {chainData?.block?.weight !== undefined && (
-                <SSExplorerRow
-                  label={tn('weight')}
-                  value={formatBlockWeight(chainData.block.weight)}
-                  loading={isLoading}
-                />
-              )}
-              <SSVStack gap="none">
-                <SSText size="xs" style={styles.labelText}>
-                  {tn('hash')}
+              {isError ? (
+                <SSText size="sm" color="muted">
+                  {t('explorer.tipLoadError')}
                 </SSText>
-                <SSText size="xs" style={styles.hashText} numberOfLines={2}>
-                  {isLoading ? '--' : (chainData?.hash ?? '--')}
-                </SSText>
-              </SSVStack>
-              {typeof chainData?.height === 'number' ? (
-                <Pressable onPress={openTipBlock}>
-                  <SSText size="xs" style={styles.linkText}>
-                    {tn('viewBlock')}
-                  </SSText>
+              ) : null}
+              <SSVStack gap="xs">
+                <Pressable
+                  onPress={openTipBlock}
+                  disabled={typeof chainData?.height !== 'number'}
+                >
+                  <SSExplorerRow
+                    label={tn('height')}
+                    value={chainData?.height?.toLocaleString() ?? '--'}
+                    loading={isLoading}
+                  />
                 </Pressable>
-              ) : null}
-            </SSVStack>
-          </SSVStack>
-
-          {/* Mempool (from backend if available) */}
-          <SSVStack gap="sm">
-            <SSExplorerSectionHeader
-              title={tn('mempool')}
-              source={chainData?.mempoolSource ?? null}
-              sourceLabel={
-                chainData?.mempoolSource
-                  ? sourceLabel(chainData.mempoolSource)
-                  : null
-              }
-            />
-            <SSVStack gap="xs">
-              {chainData?.mempool?.count !== undefined && (
                 <SSExplorerRow
-                  label={tn('mempoolTxs')}
-                  value={chainData.mempool.count.toLocaleString()}
+                  label={tn('timestamp')}
+                  value={
+                    chainData?.block?.timestamp
+                      ? formatDate(chainData.block.timestamp * MS_PER_SECOND)
+                      : '--'
+                  }
                   loading={isLoading}
                 />
-              )}
-              <SSExplorerRow
-                label={tn('mempoolSize')}
-                value={
-                  chainData?.mempool?.vsize
-                    ? formatBytes(chainData.mempool.vsize)
-                    : '--'
+                {chainData?.block?.tx_count !== undefined && (
+                  <SSExplorerRow
+                    label={tn('transactions')}
+                    value={chainData.block.tx_count.toLocaleString()}
+                    loading={isLoading}
+                  />
+                )}
+                {chainData?.block?.size !== undefined && (
+                  <SSExplorerRow
+                    label={tn('size')}
+                    value={formatBytes(chainData.block.size)}
+                    loading={isLoading}
+                  />
+                )}
+                {chainData?.block?.weight !== undefined && (
+                  <SSExplorerRow
+                    label={tn('weight')}
+                    value={formatBlockWeight(chainData.block.weight)}
+                    loading={isLoading}
+                  />
+                )}
+                <SSVStack gap="none">
+                  <SSText size="xs" style={styles.labelText}>
+                    {tn('hash')}
+                  </SSText>
+                  <SSText size="xs" style={styles.hashText} numberOfLines={2}>
+                    {isLoading ? '--' : (chainData?.hash ?? '--')}
+                  </SSText>
+                </SSVStack>
+                {typeof chainData?.height === 'number' ? (
+                  <Pressable onPress={openTipBlock}>
+                    <SSText size="xs" style={styles.linkText}>
+                      {tn('viewBlock')}
+                    </SSText>
+                  </Pressable>
+                ) : null}
+              </SSVStack>
+            </SSVStack>
+
+            {/* Mempool (from backend if available) */}
+            <SSVStack gap="sm">
+              <SSExplorerSectionHeader
+                title={tn('mempool')}
+                source={chainData?.mempoolSource ?? null}
+                sourceLabel={
+                  chainData?.mempoolSource
+                    ? sourceLabel(chainData.mempoolSource)
+                    : null
                 }
+              />
+              <SSVStack gap="xs">
+                {chainData?.mempool?.count !== undefined && (
+                  <SSExplorerRow
+                    label={tn('mempoolTxs')}
+                    value={chainData.mempool.count.toLocaleString()}
+                    loading={isLoading}
+                  />
+                )}
+                <SSExplorerRow
+                  label={tn('mempoolSize')}
+                  value={
+                    chainData?.mempool?.vsize
+                      ? formatBytes(chainData.mempool.vsize)
+                      : '--'
+                  }
+                  loading={isLoading}
+                />
+                {chainData?.mempool?.total_fee !== undefined && (
+                  <SSExplorerRow
+                    label={tn('mempoolFees')}
+                    value={`${chainData.mempool.total_fee.toLocaleString()} sats`}
+                    loading={isLoading}
+                  />
+                )}
+              </SSVStack>
+            </SSVStack>
+
+            {chainData?.feesSource === 'backend' && chainData.fees ? (
+              <FeeRatesSection
+                fees={chainData.fees}
+                source={chainData.feesSource}
+                sourceLabel={sourceLabel(chainData.feesSource)}
                 loading={isLoading}
               />
-              {chainData?.mempool?.total_fee !== undefined && (
-                <SSExplorerRow
-                  label={tn('mempoolFees')}
-                  value={`${chainData.mempool.total_fee.toLocaleString()} sats`}
-                  loading={isLoading}
-                />
-              )}
-            </SSVStack>
-          </SSVStack>
+            ) : null}
 
-          {chainData?.feesSource === 'backend' && chainData.fees ? (
-            <FeeRatesSection
-              fees={chainData.fees}
-              source={chainData.feesSource}
-              sourceLabel={sourceLabel(chainData.feesSource)}
-              loading={isLoading}
-            />
-          ) : null}
-
-          {!showExternal ? (
-            <SSExplorerCapabilityBanner
-              why={tn('externalWhy')}
-              fix={tn('externalNote')}
-              onLoad={enableExternal}
-              loadLabel={tn('loadExternal')}
-              loading={isLoadingExternal}
-            />
-          ) : null}
-
-          {showExternal && (
-            <>
-              {chainData?.feesSource !== 'backend' ? (
-                <FeeRatesSection
-                  fees={externalData?.fees ?? null}
-                  source="mempool"
-                  sourceLabel="mempool.space"
-                  loading={isLoadingExternal}
-                />
-              ) : null}
-              <SSVStack gap="sm" style={{ marginTop: 8 }}>
-                <SSFeeRateChart
-                  mempoolStatistics={mempoolStatistics}
-                  loadFailed={mempoolStatisticsFailed}
-                  timeRange="2hours"
-                />
-              </SSVStack>
-
-              <PriceSection
-                fiatCurrency={fiatCurrency}
-                spotPrice={spotPrice}
-                priceChangeLabel={priceChangeLabel}
-                priceChartData={priceChartData}
-                priceChartDomain={priceChartDomain}
-                priceChartFont={priceChartFont}
-                loading={isLoadingPrice}
+            {!showExternal ? (
+              <SSExplorerCapabilityBanner
+                why={tn('externalWhy')}
+                fix={tn('externalNote')}
+                onLoad={enableExternal}
+                loadLabel={tn('loadExternal')}
+                loading={isLoadingExternal}
               />
-            </>
-          )}
-        </SSVStack>
-      </ScrollView>
+            ) : null}
+
+            {showExternal && (
+              <>
+                {chainData?.feesSource !== 'backend' ? (
+                  <FeeRatesSection
+                    fees={externalData?.fees ?? null}
+                    source="mempool"
+                    sourceLabel="mempool.space"
+                    loading={isLoadingExternal}
+                  />
+                ) : null}
+                <SSVStack gap="sm" style={{ marginTop: 8 }}>
+                  <SSFeeRateChart
+                    mempoolStatistics={mempoolStatistics}
+                    loadFailed={mempoolStatisticsFailed}
+                    timeRange="2hours"
+                  />
+                </SSVStack>
+
+                <PriceSection
+                  fiatCurrency={fiatCurrency}
+                  spotPrice={spotPrice}
+                  priceChangeLabel={priceChangeLabel}
+                  priceChartData={priceChartData}
+                  priceChartDomain={priceChartDomain}
+                  priceChartFont={priceChartFont}
+                  loading={isLoadingPrice}
+                />
+              </>
+            )}
+          </SSVStack>
+        </ScrollView>
+      )}
     </SSMainLayout>
   )
 }

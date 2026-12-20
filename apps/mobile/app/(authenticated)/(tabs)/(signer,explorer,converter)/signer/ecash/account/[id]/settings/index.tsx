@@ -1,9 +1,10 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Alert, StyleSheet } from 'react-native'
+import { StyleSheet } from 'react-native'
 import { toast } from 'sonner-native'
 
 import SSButton from '@/components/SSButton'
+import SSModal from '@/components/SSModal'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
 import { useEcash } from '@/hooks/useEcash'
@@ -28,6 +29,10 @@ export default function EcashAccountSettingsPage() {
   } = useEcash()
 
   const [accountName, setAccountName] = useState(activeAccount?.name ?? '')
+  const [clearDataModalVisible, setClearDataModalVisible] = useState(false)
+  const [deleteAccountModalVisible, setDeleteAccountModalVisible] =
+    useState(false)
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false)
 
   function handleRename() {
     const trimmed = accountName.trim()
@@ -47,42 +52,50 @@ export default function EcashAccountSettingsPage() {
       return
     }
 
-    Alert.alert(
-      t('ecash.recovery.clearAllData'),
-      t('ecash.recovery.clearAllDataWarning'),
-      [
-        { style: 'cancel', text: t('common.cancel') },
-        {
-          onPress: () => {
-            clearAccountData()
-            toast.success(t('ecash.success.dataCleared'))
-          },
-          style: 'destructive',
-          text: t('ecash.recovery.clear')
-        }
-      ]
-    )
+    setClearDataModalVisible(true)
+  }
+
+  function handleCloseClearDataModal() {
+    setClearDataModalVisible(false)
+  }
+
+  function handleConfirmClearData() {
+    setClearDataModalVisible(false)
+    clearAccountData()
+    toast.success(t('ecash.success.dataCleared'))
   }
 
   function handleDeleteAccount() {
-    Alert.alert(
-      t('ecash.account.deleteAccount'),
-      t('ecash.account.deleteAccountWarning'),
-      [
-        { style: 'cancel', text: t('common.cancel') },
-        {
-          onPress: async () => {
-            if (id) {
-              await deleteEcashMnemonic(id)
-              removeAccount(id)
-            }
-            router.dismissTo('/signer/ecash')
-          },
-          style: 'destructive',
-          text: t('common.delete')
-        }
-      ]
-    )
+    setDeleteAccountModalVisible(true)
+  }
+
+  function handleCloseDeleteAccountModal() {
+    if (isDeletingAccount) {
+      return
+    }
+    setDeleteAccountModalVisible(false)
+  }
+
+  async function handleConfirmDeleteAccount() {
+    if (isDeletingAccount) {
+      return
+    }
+    setIsDeletingAccount(true)
+    try {
+      if (id) {
+        await deleteEcashMnemonic(id)
+        removeAccount(id)
+      }
+      setDeleteAccountModalVisible(false)
+      router.dismissTo('/signer/ecash')
+    } catch {
+      toast.error(t('common.error'))
+    }
+    setIsDeletingAccount(false)
+  }
+
+  function handleConfirmDeletePress() {
+    void handleConfirmDeleteAccount()
   }
 
   return (
@@ -184,6 +197,34 @@ export default function EcashAccountSettingsPage() {
           </SSVStack>
         </SSVStack>
       </SSScrollView>
+      <SSModal
+        visible={clearDataModalVisible}
+        fullOpacity
+        title={t('ecash.recovery.clearAllData')}
+        confirmLabel={t('ecash.recovery.clear')}
+        confirmVariant="danger"
+        onConfirm={handleConfirmClearData}
+        onClose={handleCloseClearDataModal}
+      >
+        <SSText center color="muted">
+          {t('ecash.recovery.clearAllDataWarning')}
+        </SSText>
+      </SSModal>
+      <SSModal
+        visible={deleteAccountModalVisible}
+        fullOpacity
+        title={t('ecash.account.deleteAccount')}
+        confirmLabel={t('common.delete')}
+        confirmVariant="danger"
+        confirmLoading={isDeletingAccount}
+        dismissible={!isDeletingAccount}
+        onConfirm={handleConfirmDeletePress}
+        onClose={handleCloseDeleteAccountModal}
+      >
+        <SSText center color="muted">
+          {t('ecash.account.deleteAccountWarning')}
+        </SSText>
+      </SSModal>
     </SSMainLayout>
   )
 }

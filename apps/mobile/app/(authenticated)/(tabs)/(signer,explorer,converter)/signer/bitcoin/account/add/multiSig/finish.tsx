@@ -119,6 +119,10 @@ export default function ConfirmScreen() {
     return t('account.multisig.creating')
   }
 
+  function handleBack() {
+    router.back()
+  }
+
   return (
     <SSMainLayout style={{ paddingHorizontal: 0 }}>
       <Stack.Screen
@@ -157,32 +161,32 @@ export default function ConfirmScreen() {
         {status === 'created' && (
           <SSVStack>
             <SSButton
-              label={t('account.multisig.viewAllWallets')}
-              variant="outline"
-              uppercase
-              onPress={handleViewAllWallets}
-            />
-            <SSButton
               label={t('account.multisig.gotoWallet')}
               uppercase
               variant="secondary"
               onPress={handleGoToWallet}
+            />
+            <SSButton
+              label={t('account.multisig.viewAllWallets')}
+              variant="outline"
+              uppercase
+              onPress={handleViewAllWallets}
             />
           </SSVStack>
         )}
         {status === 'failed' && (
           <SSVStack>
             <SSButton
-              label={t('common.back')}
-              variant="outline"
-              uppercase
-              onPress={() => router.back()}
-            />
-            <SSButton
               label={t('common.retry')}
               uppercase
               variant="secondary"
               onPress={createMultisigWallet}
+            />
+            <SSButton
+              label={t('common.back')}
+              variant="ghost"
+              uppercase
+              onPress={handleBack}
             />
           </SSVStack>
         )}

@@ -225,4 +225,15 @@ const useBlockchainStore = create<BlockchainState & BlockchainAction>()(
   )
 )
 
-export { useBlockchainStore }
+/** Manual mode means no request may start without the user asking for it. */
+function isAutoConnection(
+  network?: Network,
+  state: BlockchainState = useBlockchainStore.getState()
+) {
+  return (
+    state.configs[network ?? state.selectedNetwork].config.connectionMode ===
+    'auto'
+  )
+}
+
+export { isAutoConnection, useBlockchainStore }

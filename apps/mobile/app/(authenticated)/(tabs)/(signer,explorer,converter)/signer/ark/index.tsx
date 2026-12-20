@@ -58,13 +58,14 @@ function ArkAccountListItem({
   onPress,
   ...display
 }: ArkAccountListItemProps) {
-  const { stats, totalSats } = useArkAccountSummary(account.id)
+  const { boardingSats, stats, totalSats } = useArkAccountSummary(account.id)
 
   return (
     <SSAccountCard
       {...display}
       name={account.name}
       balance={totalSats}
+      boardingSats={boardingSats}
       stats={buildArkAccountCardStats(stats)}
       onPress={() => onPress(account)}
     />

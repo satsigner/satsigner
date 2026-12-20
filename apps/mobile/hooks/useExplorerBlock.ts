@@ -7,6 +7,7 @@ import {
   fetchExplorerBlockFromMempool,
   fetchExplorerTipHeight
 } from '@/api/explorerBlock'
+import { useAutoConnection } from '@/hooks/useAutoConnection'
 import useMempoolOracle from '@/hooks/useMempoolOracle'
 import { useBlockchainStore } from '@/store/blockchain'
 import {
@@ -29,8 +30,9 @@ export function useExplorerBlock(height: number | null) {
   const resolvedHeight = ready ? height : null
   const mempoolEnabled = useMempool && mempoolForHeight === resolvedHeight
 
+  const isAuto = useAutoConnection()
   const tipQuery = useQuery({
-    enabled: Boolean(backendUrl) && ready,
+    enabled: isAuto && Boolean(backendUrl) && ready,
     queryFn: () =>
       withExplorerTimeout(
         fetchExplorerTipHeight(backendUrl, backend, rpcCredentials),

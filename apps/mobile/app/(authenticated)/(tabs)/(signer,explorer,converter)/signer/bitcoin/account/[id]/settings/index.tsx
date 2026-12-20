@@ -515,6 +515,7 @@ export default function AccountSettings() {
                 <SSButton
                   style={styles.button}
                   label={t('account.viewPrivateKey')}
+                  variant="subtle"
                   onPress={() =>
                     router.navigate(
                       `/signer/bitcoin/account/${currentAccountId}/settings/export/seedWords?keyIndex=0`
@@ -588,7 +589,7 @@ export default function AccountSettings() {
           )}
           <SSButton
             label={t('account.delete.title')}
-            style={styles.deleteButton}
+            variant="danger"
             loading={sheet.kind === 'deleting'}
             disabled={sheet.kind === 'deleting'}
             onPress={() => setSheet({ kind: 'confirmDelete' })}
@@ -601,7 +602,11 @@ export default function AccountSettings() {
           />
         </SSVStack>
       </SSVStack>
-      <SSModal visible={sheet.kind === 'confirmRescan'} onClose={closeSheet}>
+      <SSModal
+        visible={sheet.kind === 'confirmRescan'}
+        showLabel={false}
+        onClose={closeSheet}
+      >
         <SSVStack style={styles.deleteModalOuterContainer}>
           <SSText center uppercase>
             {t('account.rescan.confirm')}
@@ -615,20 +620,32 @@ export default function AccountSettings() {
               variant="secondary"
               onPress={handleRescan}
             />
-            <SSButton label={t('common.no')} onPress={closeSheet} />
+            <SSButton
+              label={t('common.no')}
+              variant="ghost"
+              onPress={closeSheet}
+            />
           </SSHStack>
         </SSVStack>
       </SSModal>
-      <SSModal visible={sheet.kind === 'confirmDelete'} onClose={closeSheet}>
+      <SSModal
+        visible={sheet.kind === 'confirmDelete'}
+        showLabel={false}
+        onClose={closeSheet}
+      >
         <SSVStack style={styles.deleteModalOuterContainer}>
           <SSText uppercase>{t('common.areYouSure')}</SSText>
           <SSHStack style={styles.deleteModalInnerContainer}>
             <SSButton
               label={t('common.yes')}
-              style={styles.deleteButton}
+              variant="danger"
               onPress={handleConfirmWalletDeletionWithPin}
             />
-            <SSButton label={t('common.no')} onPress={closeSheet} />
+            <SSButton
+              label={t('common.no')}
+              variant="ghost"
+              onPress={closeSheet}
+            />
           </SSHStack>
         </SSVStack>
       </SSModal>
@@ -761,6 +778,7 @@ export default function AccountSettings() {
       <SSModal visible={sheet.kind === 'pin'} fullOpacity onClose={closeSheet}>
         {sheet.kind === 'pin' && (
           <SSPinAuth
+            passwordTitle={t('account.enter.password')}
             title={t('account.enter.pin')}
             onSuccess={handleSuccessPin}
             onTriesOver={closeSheet}
@@ -770,6 +788,7 @@ export default function AccountSettings() {
       </SSModal>
       <SSAccountPasswordPrompt
         error={passwordPrompt.prompt.error}
+        locked={passwordPrompt.prompt.locked}
         onCancel={passwordPrompt.cancel}
         onSubmit={passwordPrompt.submit}
         reason={passwordPrompt.prompt.reason}
@@ -796,9 +815,6 @@ const styles = StyleSheet.create({
     padding: 12,
     paddingTop: 0,
     width: '100%'
-  },
-  deleteButton: {
-    backgroundColor: Colors.error
   },
   deleteModalInnerContainer: {
     flexWrap: 'wrap'

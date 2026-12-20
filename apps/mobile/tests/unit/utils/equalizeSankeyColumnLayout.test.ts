@@ -1,5 +1,6 @@
 import {
   equalizeSankeyColumnsByDepthH,
+  minSankeyColumnInnerHeightForRowPitchPx,
   minSankeyStackedColumnInnerHeightPx
 } from '@/utils/equalizeSankeyColumnLayout'
 
@@ -7,6 +8,28 @@ describe('minSankeyStackedColumnInnerHeightPx', () => {
   it('matches n slots and n-1 gaps', () => {
     expect(minSankeyStackedColumnInnerHeightPx(3, 80, 16)).toBe(272)
     expect(minSankeyStackedColumnInnerHeightPx(1, 80, 16)).toBe(80)
+  })
+})
+
+describe('minSankeyColumnInnerHeightForRowPitchPx', () => {
+  it('never drops below the stacked minimum', () => {
+    expect(minSankeyColumnInnerHeightForRowPitchPx(3, 10, 80, 16)).toBe(272)
+  })
+
+  it('makes equalized rows land the requested pitch apart', () => {
+    const minRowPitch = 170
+    const top = 100
+    const bottom =
+      top + minSankeyColumnInnerHeightForRowPitchPx(3, minRowPitch, 50, 20)
+    const nodes = [
+      { depthH: 0, id: 'a', y0: 0, y1: 10 },
+      { depthH: 0, id: 'b', y0: 20, y1: 30 },
+      { depthH: 0, id: 'c', y0: 40, y1: 50 }
+    ]
+    equalizeSankeyColumnsByDepthH(nodes, top, bottom, 20, 50)
+
+    expect((nodes[1].y0 ?? 0) - (nodes[0].y0 ?? 0)).toBeCloseTo(minRowPitch, 5)
+    expect((nodes[2].y0 ?? 0) - (nodes[1].y0 ?? 0)).toBeCloseTo(minRowPitch, 5)
   })
 })
 

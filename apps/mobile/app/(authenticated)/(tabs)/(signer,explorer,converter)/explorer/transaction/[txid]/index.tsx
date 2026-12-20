@@ -1,8 +1,10 @@
 import { Stack, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useShallow } from 'zustand/react/shallow'
 
+import SSAddressDisplay from '@/components/SSAddressDisplay'
 import SSBackendSourceLabel from '@/components/SSBackendSourceLabel'
 import SSButton from '@/components/SSButton'
 import SSClipboardCopy from '@/components/SSClipboardCopy'
@@ -181,6 +183,7 @@ function buildChartTransaction(tx: ExplorerTransaction): Transaction {
 
 export default function ExplorerTransactionDetail() {
   const { txid } = useLocalSearchParams<{ txid: string }>()
+  const insets = useSafeAreaInsets()
   const [showFlow, setShowFlow] = useState(false)
 
   const [selectedNetwork, configs] = useBlockchainStore(
@@ -272,7 +275,13 @@ export default function ExplorerTransactionDetail() {
           minerFeeSats={historyFee.minerFeeSats}
           walletSpendColors={false}
         />
-        <View style={styles.closeButtonContainer}>
+        <View
+          pointerEvents="box-none"
+          style={[
+            styles.closeButtonContainer,
+            { paddingBottom: 16 + insets.bottom }
+          ]}
+        >
           <SSButton
             label={t('common.back')}
             variant="outline"
@@ -520,11 +529,10 @@ export default function ExplorerTransactionDetail() {
                       {inp.address ? (
                         <SSVStack gap="none">
                           <SSText color="muted">{t('bitcoin.address')}</SSText>
-                          <SSClipboardCopy text={inp.address}>
-                            <SSText type="mono" size="md">
-                              {inp.address}
-                            </SSText>
-                          </SSClipboardCopy>
+                          <SSAddressDisplay
+                            address={inp.address}
+                            variant="bare"
+                          />
                         </SSVStack>
                       ) : null}
                       <SSVStack gap="none">
@@ -602,11 +610,7 @@ export default function ExplorerTransactionDetail() {
                   {out.address ? (
                     <SSVStack gap="none">
                       <SSText color="muted">{t('bitcoin.address')}</SSText>
-                      <SSClipboardCopy text={out.address}>
-                        <SSText type="mono" size="md">
-                          {out.address}
-                        </SSText>
-                      </SSClipboardCopy>
+                      <SSAddressDisplay address={out.address} variant="bare" />
                     </SSVStack>
                   ) : null}
                   <SSVStack>
@@ -630,7 +634,7 @@ export default function ExplorerTransactionDetail() {
 const styles = StyleSheet.create({
   amountRow: { alignItems: 'baseline', width: 'auto' },
   closeButtonContainer: {
-    bottom: 32,
+    bottom: 0,
     paddingHorizontal: 16,
     position: 'absolute',
     width: '100%'

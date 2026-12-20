@@ -6,6 +6,7 @@ import {
 } from '@/constants/sync'
 import {
   getSyncStallTimeoutMs,
+  hasWalletLostAccountHistory,
   isTransactionHistoryLoading,
   shouldFullScan,
   toRestoredSyncStatus
@@ -120,6 +121,26 @@ describe('shouldFullScan', () => {
         forceFullScan: false
       })
     ).toBe(false)
+  })
+})
+
+describe('hasWalletLostAccountHistory', () => {
+  const account = { transactions: [{ id: 'tx-a' }, { id: 'tx-b' }] }
+
+  it('is true when the wallet knows none of the account transactions', () => {
+    expect(hasWalletLostAccountHistory(account, () => false)).toBe(true)
+  })
+
+  it('is false when the wallet knows one of them', () => {
+    expect(
+      hasWalletLostAccountHistory(account, (txid) => txid === 'tx-b')
+    ).toBe(false)
+  })
+
+  it('is false for an account without transactions', () => {
+    expect(hasWalletLostAccountHistory({ transactions: [] }, () => false)).toBe(
+      false
+    )
   })
 })
 

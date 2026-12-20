@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { StyleSheet } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
@@ -20,7 +20,7 @@ import SSTextInput from '@/components/SSTextInput'
 import SSTimeAgoText from '@/components/SSTimeAgoText'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useEcash } from '@/hooks/useEcash'
-import { useFiatData } from '@/hooks/useFiatData'
+import { useFetchBitcoinPrice } from '@/hooks/useFetchBitcoinPrice'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
@@ -72,18 +72,10 @@ export default function EcashTransactionDetailPage() {
       state.useZeroPadding
     ])
   )
-  const [fiatCurrency, btcPrice, fetchPrices] = usePriceStore(
-    useShallow((state) => [
-      state.fiatCurrency,
-      state.btcPrice,
-      state.fetchPrices
-    ])
+  const [fiatCurrency, btcPrice] = usePriceStore(
+    useShallow((state) => [state.fiatCurrency, state.btcPrice])
   )
-  const { fiatPriceApiUrl } = useFiatData()
-
-  useEffect(() => {
-    fetchPrices(fiatPriceApiUrl)
-  }, [fetchPrices, fiatCurrency, fiatPriceApiUrl])
+  useFetchBitcoinPrice()
   const [isCheckingStatus, setIsCheckingStatus] = useState(false)
   const [isRedeeming, setIsRedeeming] = useState(false)
   const [qrModalVisible, setQrModalVisible] = useState(false)

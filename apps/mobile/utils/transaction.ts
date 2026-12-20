@@ -1,12 +1,16 @@
 import { hex } from '@scure/base'
 import * as bitcoinjs from 'bitcoinjs-lib'
+import varuint from 'varuint-bitcoin'
 
 import {
+  COMPRESSED_PUBKEY_BYTES,
   HEX_PATTERN,
   LEGACY_INPUT_BYTES,
   LEGACY_OUTPUT_BYTES,
   LEGACY_TX_BASE_BYTES,
+  MAX_PARTIAL_SIGNATURE_BYTES,
   MIN_TYPED_ADDRESS_LENGTH_TO_VALIDATE,
+  P2WSH_SCRIPT_BYTES,
   PSBT_MAGIC_HEX,
   TXID_HEX_PATTERN,
   WITNESS_SCALE_FACTOR
@@ -19,15 +23,22 @@ import {
   UNDECODABLE_OUTPUT_ADDRESS_PREFIX
 } from '@/constants/transaction'
 import type { ExtendedTransaction } from '@/hooks/useInputTransactions'
+import type { Account } from '@/types/models/Account'
 import type { Output } from '@/types/models/Output'
 import type { PsbtBuildStatus } from '@/types/models/Psbt'
-import type { ScriptVersionType } from '@/types/models/Script'
+import type {
+  MultisigScriptType,
+  ScriptVersionType
+} from '@/types/models/Script'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
 import type { Network as AppNetwork } from '@/types/settings/blockchain'
 import type { Message, Notice } from '@/types/ui/notice'
 import { getScriptVersionType } from '@/utils/address'
-import { bitcoinjsNetwork } from '@/utils/bitcoin'
+import {
+  bitcoinjsNetwork,
+  getMultisigScriptTypeFromScriptVersion
+} from '@/utils/bitcoin'
 import { getUnsignedTransactionHexFromPSBT } from '@/utils/psbt'
 import { validateAddress } from '@/utils/validation'
 
@@ -68,10 +79,9 @@ const BASE_SIZE = 10
 // Segwit marker + flag: 2 bytes, witness-discounted (1 weight unit each)
 const SEGWIT_MARKER_FLAG_WEIGHT = 2
 
-const INPUT_SIZES: Record<
-  ScriptVersionType,
-  { base: number; witness: number }
-> = {
+type InputSize = { base: number; witness: number }
+
+const INPUT_SIZES: Record<ScriptVersionType, InputSize> = {
   P2PKH: { base: 147, witness: 0 },
   P2SH: { base: 147, witness: 0 },
   'P2SH-P2WPKH': { base: 91, witness: 107 },
@@ -97,8 +107,124 @@ const OUTPUT_SIZES: Record<ScriptVersionType, number> = {
 export const SEGWIT_OVERHEAD_VBYTES =
   SEGWIT_MARKER_FLAG_WEIGHT / WITNESS_SCALE_FACTOR
 
-export function isSegwitInput(scriptType: ScriptVersionType): boolean {
-  return INPUT_SIZES[scriptType].witness > 0
+/** What it takes to spend an input of a multisig account. */
+export type MultisigSpendPolicy = {
+  required: number
+  scriptType: MultisigScriptType
+  total: number
+}
+
+// txid, vout and sequence of every input.
+const INPUT_OUTPOINT_AND_SEQUENCE_BYTES = 40
+const CHECKMULTISIG_OPCODE_BYTES = 1
+// OP_1 to OP_16 put a small number in one byte; a larger one is pushed as
+// a one-byte number, which covers the 20 keys OP_CHECKMULTISIG takes.
+const MAX_SMALL_INTEGER_OPCODE = 16
+const PUSHED_SCRIPT_NUMBER_BYTES = 2
+// OP_CHECKMULTISIG pops one item more than the signatures: an empty one.
+const CHECKMULTISIG_DUMMY_BYTES = 1
+const MAX_DIRECT_PUSH_BYTES = 75
+const MAX_PUSHDATA1_BYTES = 0xff
+
+function pushOpcodeBytes(dataBytes: number) {
+  if (dataBytes <= MAX_DIRECT_PUSH_BYTES) {
+    return 1
+  }
+  return dataBytes <= MAX_PUSHDATA1_BYTES ? 2 : 3
+}
+
+function scriptNumberBytes(value: number) {
+  return value <= MAX_SMALL_INTEGER_OPCODE ? 1 : PUSHED_SCRIPT_NUMBER_BYTES
+}
+
+function inputBaseBytes(scriptSigBytes: number) {
+  return (
+    INPUT_OUTPOINT_AND_SEQUENCE_BYTES +
+    varuint.encodingLength(scriptSigBytes) +
+    scriptSigBytes
+  )
+}
+
+/**
+ * Largest size of a multisig input, with every signature at its longest. A
+ * taproot multisig spends a script path this does not model.
+ */
+function getMultisigInputSize({
+  required,
+  scriptType,
+  total
+}: MultisigSpendPolicy): InputSize | undefined {
+  const scriptBytes =
+    scriptNumberBytes(required) +
+    total *
+      (pushOpcodeBytes(COMPRESSED_PUBKEY_BYTES) + COMPRESSED_PUBKEY_BYTES) +
+    scriptNumberBytes(total) +
+    CHECKMULTISIG_OPCODE_BYTES
+  const signatureBytes =
+    required *
+    (pushOpcodeBytes(MAX_PARTIAL_SIGNATURE_BYTES) + MAX_PARTIAL_SIGNATURE_BYTES)
+  // The empty item, the signatures and the witness script.
+  const witnessItems = required + 2
+  const witness =
+    varuint.encodingLength(witnessItems) +
+    CHECKMULTISIG_DUMMY_BYTES +
+    signatureBytes +
+    varuint.encodingLength(scriptBytes) +
+    scriptBytes
+
+  switch (scriptType) {
+    case 'P2WSH': {
+      return { base: inputBaseBytes(0), witness }
+    }
+    case 'P2SH-P2WSH': {
+      const scriptSigBytes =
+        pushOpcodeBytes(P2WSH_SCRIPT_BYTES) + P2WSH_SCRIPT_BYTES
+      return { base: inputBaseBytes(scriptSigBytes), witness }
+    }
+    case 'P2SH': {
+      const scriptSigBytes =
+        CHECKMULTISIG_DUMMY_BYTES +
+        signatureBytes +
+        pushOpcodeBytes(scriptBytes) +
+        scriptBytes
+      return { base: inputBaseBytes(scriptSigBytes), witness: 0 }
+    }
+    default: {
+      return undefined
+    }
+  }
+}
+
+export function getMultisigSpendPolicy(
+  account: Pick<Account, 'keyCount' | 'keys' | 'keysRequired' | 'policyType'>
+): MultisigSpendPolicy | undefined {
+  if (account.policyType !== 'multisig') {
+    return undefined
+  }
+  return {
+    required: account.keysRequired,
+    scriptType: getMultisigScriptTypeFromScriptVersion(
+      account.keys[0]?.scriptVersion ?? 'P2WSH'
+    ),
+    total: account.keyCount
+  }
+}
+
+// A multisig account's inputs are sized by its policy: its P2SH-wrapped
+// addresses do not tell a multisig script apart from a single key.
+function getInputSize(
+  scriptType: ScriptVersionType,
+  multisig?: MultisigSpendPolicy
+): InputSize {
+  const multisigSize = multisig && getMultisigInputSize(multisig)
+  return multisigSize ?? INPUT_SIZES[scriptType]
+}
+
+export function isSegwitInput(
+  scriptType: ScriptVersionType,
+  multisig?: MultisigSpendPolicy
+): boolean {
+  return getInputSize(scriptType, multisig).witness > 0
 }
 
 export function getUtxoScriptType(utxo: Utxo): ScriptVersionType {
@@ -107,13 +233,12 @@ export function getUtxoScriptType(utxo: Utxo): ScriptVersionType {
     : 'P2PKH'
 }
 
-function getInputWeightUnits(scriptType: ScriptVersionType): number {
-  const size = INPUT_SIZES[scriptType]
-  return size.base * WITNESS_SCALE_FACTOR + size.witness
-}
-
-export function getInputVbytes(scriptType: ScriptVersionType): number {
-  return getInputWeightUnits(scriptType) / WITNESS_SCALE_FACTOR
+export function getInputVbytes(
+  scriptType: ScriptVersionType,
+  multisig?: MultisigSpendPolicy
+): number {
+  const size = getInputSize(scriptType, multisig)
+  return size.base + size.witness / WITNESS_SCALE_FACTOR
 }
 
 export function getOutputVbytes(scriptType: ScriptVersionType): number {
@@ -152,18 +277,20 @@ export function legacyEstimateTransactionSize(
   return { size: totalSize, vsize }
 }
 
+type TransactionSizeOptions = {
+  /** Adds a change output paying to the first input's script type. */
+  hasChange?: boolean
+  multisig?: MultisigSpendPolicy
+}
+
 export function estimateTransactionSize(
   inputs: Utxo[],
   outputs: Output[],
-  hasChange?: boolean
+  { hasChange = false, multisig }: TransactionSizeOptions = {}
 ) {
-  const inputTypeSizes = inputs.map((utxo) => {
-    const type: ScriptVersionType = utxo.addressTo
-      ? getScriptVersionType(utxo.addressTo) || 'P2PKH'
-      : 'P2PKH'
-    const size = INPUT_SIZES[type]
-    return size
-  })
+  const inputTypeSizes = inputs.map((utxo) =>
+    getInputSize(getUtxoScriptType(utxo), multisig)
+  )
 
   const inputBase = inputTypeSizes.reduce((sum, i) => sum + i.base, 0)
   const inputWitness = inputTypeSizes.reduce((sum, i) => sum + i.witness, 0)
@@ -435,10 +562,15 @@ export function findFirstInvalidOutputAddress(
 export function buildChartTransactionFromBuilder(
   inputs: Map<string, Utxo>,
   outputs: Output[],
-  id: string
+  id: string,
+  multisig?: MultisigSpendPolicy
 ): Transaction {
   const inputArray = [...inputs.values()]
-  const { size, vsize } = estimateBuilderTransactionSize(inputs, outputs)
+  const { size, vsize } = estimateBuilderTransactionSize(
+    inputs,
+    outputs,
+    multisig
+  )
 
   return {
     id,
@@ -471,11 +603,12 @@ export function buildChartTransactionFromBuilder(
 // known, otherwise the legacy per-count estimate.
 export function estimateBuilderTransactionSize(
   inputs: Map<string, Utxo>,
-  outputs: Output[]
+  outputs: Output[],
+  multisig?: MultisigSpendPolicy
 ) {
   const inputArray = [...inputs.values()]
   return inputArray.length > 0
-    ? estimateTransactionSize(inputArray, outputs)
+    ? estimateTransactionSize(inputArray, outputs, { multisig })
     : legacyEstimateTransactionSize(inputs.size, outputs.length)
 }
 

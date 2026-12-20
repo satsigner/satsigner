@@ -30,24 +30,26 @@ function shortenBlockHash(hash: string | null): string | null {
   return `${hash.slice(0, 6)}…${hash.slice(-6)}`
 }
 
-export function useExplorerDashboardData(): ExplorerDashboardData {
+export function useExplorerDashboardData() {
   const nextBlockFee = useBlockchainStore((state) => state.nextBlockFee)
   const nowMs = useNow()
   const {
     chainQuery,
     height: blockHeight,
+    isAuto,
     isFallback,
     isWalletNetwork,
     liveHeight,
     network,
     preferredNetwork,
+    refetchTip,
     server,
     timestampSec
   } = useChainTip()
   const hasServerUrl = Boolean(server.url)
 
   const mempoolQuery = useQuery({
-    enabled: hasServerUrl,
+    enabled: isAuto && hasServerUrl,
     queryFn: () =>
       fetchMempoolBasicData(
         server.url,
@@ -82,9 +84,13 @@ export function useExplorerDashboardData(): ExplorerDashboardData {
   const connected =
     hasServerUrl &&
     !chainQuery.isError &&
-    (liveHeight !== null || !chainQuery.isFetched)
+    (liveHeight !== null || (isAuto && !chainQuery.isFetched))
 
-  return {
+  async function refetch() {
+    await Promise.all([refetchTip(), hasServerUrl && mempoolQuery.refetch()])
+  }
+
+  const data: ExplorerDashboardData = {
     backend: server.backend,
     blockHashShort: shortenBlockHash(chainQuery.data?.hash ?? null),
     blockHeight,
@@ -108,6 +114,12 @@ export function useExplorerDashboardData(): ExplorerDashboardData {
     serverName: server.name,
     serverPrivacy: getServerPrivacy(server),
     serverUrl: server.url
+  }
+
+  return {
+    data,
+    isFetching: chainQuery.isFetching || mempoolQuery.isFetching,
+    refetch
   }
 }
 

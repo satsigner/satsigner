@@ -14,6 +14,7 @@ import {
   NOSTR_RELAY_PROTOCOL_PREFIX,
   NOSTR_RELAY_REACHABILITY_STALE_TIME_MS
 } from '@/constants/nostr'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
@@ -116,8 +117,9 @@ export default function NostrIdentityRelays() {
     globalRelays
   )
   const effectiveRelays = getNostrIdentityRelays(identity?.relays, globalRelays)
+  const isNostrAllowed = useServiceAccess('nostr')
   const connectionQuery = useQuery({
-    enabled: !!identity && effectiveRelays.length > 0,
+    enabled: isNostrAllowed && !!identity && effectiveRelays.length > 0,
     queryFn: () => probeIdentityRelays(effectiveRelays),
     queryKey: identityRelayConnectionQueryKey(npub, effectiveRelays),
     refetchOnWindowFocus: false,

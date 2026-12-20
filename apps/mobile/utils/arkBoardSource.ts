@@ -2,13 +2,15 @@ import { ARK_BOARDING_WALLET_SOURCE_ID } from '@/constants/ark'
 import type { Account } from '@/types/models/Account'
 import type { ScriptVersionType } from '@/types/models/Script'
 import type { Network } from '@/types/settings/blockchain'
-import { getAccountTotalBalance } from '@/utils/account'
+import { getAccountBalance } from '@/utils/account'
+import type { AccountBalanceSource } from '@/utils/account'
 import { canAccountFundArkBoard } from '@/utils/arkBoardFunding'
 
 type ArkBoardFundingAccount = Pick<
   Account,
-  'id' | 'keys' | 'name' | 'network' | 'policyType' | 'summary'
->
+  'id' | 'keys' | 'name' | 'network' | 'policyType'
+> &
+  AccountBalanceSource
 
 type ArkBoardAccountSource = {
   kind: 'account'
@@ -31,7 +33,7 @@ function toAccountSource(
   account: ArkBoardFundingAccount
 ): ArkBoardAccountSource {
   return {
-    availableSats: getAccountTotalBalance(account.summary),
+    availableSats: getAccountBalance(account),
     id: account.id,
     kind: 'account',
     name: account.name,

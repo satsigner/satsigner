@@ -97,6 +97,7 @@ import useGetAccountWallet, {
 import { useHistoryChartDisplay } from '@/hooks/useHistoryChartDisplay'
 import { useNetworkInfo } from '@/hooks/useNetworkInfo'
 import { useNow } from '@/hooks/useNow'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import useSyncAccountWithAddress from '@/hooks/useSyncAccountWithAddress'
 import useSyncAccountWithWallet from '@/hooks/useSyncAccountWithWallet'
 import useVerifyConnection from '@/hooks/useVerifyConnection'
@@ -120,7 +121,11 @@ import type { Address } from '@/types/models/Address'
 import type { Utxo } from '@/types/models/Utxo'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import type { PayjoinSession } from '@/types/payjoin'
-import { getAccountTotalBalance, isAutoSyncDue } from '@/utils/account'
+import {
+  getAccountBalance,
+  getAccountSpendableUtxoCount,
+  isAutoSyncDue
+} from '@/utils/account'
 import { lockAccountVaultFlow } from '@/utils/accountPasswordFlow'
 import { isTransactionHistoryLoading } from '@/utils/accountSync'
 import {
@@ -167,8 +172,9 @@ import {
   lastSyncedLabel,
   syncTickerLabels
 } from '@/utils/syncLabels'
-import { getUtxoOutpoint } from '@/utils/utxo'
+import { getUtxoOutpoint, sumUtxoValues } from '@/utils/utxo'
 import {
+  applyUtxoDenylist,
   DEFAULT_UTXO_LIST_FILTER,
   isUtxoExcluded,
   prepareUtxoList
@@ -1564,6 +1570,15 @@ function DerivedAddresses({
         <SSHStack>
           <SSIconButton
             onPress={() =>
+              router.navigate(
+                `/signer/bitcoin/account/${account.id}/addressSearch`
+              )
+            }
+          >
+            <SSIconSearch height={18} width={18} />
+          </SSIconButton>
+          <SSIconButton
+            onPress={() =>
               setAddressView(addressView === 'table' ? 'list' : 'table')
             }
           >
@@ -1702,9 +1717,12 @@ function SpendableOutputs({
   const GRAPH_HEIGHT = halfHeight
   const GRAPH_WIDTH = width
 
-  const totalBalance = account.utxos.reduce((sum, u) => sum + u.value, 0)
   const excludedOutpoints = account.excludedUtxoOutpoints ?? []
+  const excludedOutpointSet = new Set(excludedOutpoints)
   const excludedCount = excludedOutpoints.length
+  const totalBalance = sumUtxoValues(
+    applyUtxoDenylist(account.utxos, excludedOutpointSet)
+  )
   const isSyncing = syncStatus === 'syncing'
   const activityLabels = activityToolbarLabels({
     lastSyncedAt: account.lastSyncedAt,
@@ -1911,7 +1929,7 @@ function SpendableOutputs({
                     utxo={item.utxo}
                     totalBalance={totalBalance}
                     addressIndex={addressIndex}
-                    excluded={isUtxoExcluded(item.utxo, excludedOutpoints)}
+                    excluded={isUtxoExcluded(item.utxo, excludedOutpointSet)}
                     onPress={() =>
                       router.navigate(
                         `/signer/bitcoin/account/${account.id}/transaction/${item.utxo.txid}/utxo/${item.utxo.vout}`
@@ -2088,6 +2106,7 @@ function LockedAccountGate({ account }: { account: Account }) {
         visible={passwordPrompt.prompt.visible}
         reason={passwordPrompt.prompt.reason}
         error={passwordPrompt.prompt.error}
+        locked={passwordPrompt.prompt.locked}
         submitting={passwordPrompt.prompt.submitting}
         onSubmit={passwordPrompt.submit}
         onCancel={passwordPrompt.cancel}
@@ -2201,8 +2220,10 @@ function UnlockedAccountView() {
   const {
     blockHeight: networkBlockHeight,
     nextBlockFee,
-    blockHeightSource
+    blockHeightSource,
+    refetchNetworkInfo
   } = useNetworkInfo()
+  const isNostrAllowed = useServiceAccess('nostr', account?.network)
 
   const closePasteModalRef = useRef<() => void>(() => {
     // set after useContentHandler; avoids circular hook order
@@ -2262,7 +2283,7 @@ function UnlockedAccountView() {
   // Only id and readiness restart it: the service reads the latest account
   // from the store, so label or DM updates must not resubscribe.
   useEffect(() => {
-    if (hasNostrReady && id) {
+    if (isNostrAllowed && hasNostrReady && id) {
       void nostrSyncService.startSync(id)
     }
 
@@ -2271,7 +2292,7 @@ function UnlockedAccountView() {
         void nostrSyncService.stopSync(id)
       }
     }
-  }, [id, hasNostrReady])
+  }, [id, hasNostrReady, isNostrAllowed])
 
   // Memoize headerRight so React Navigation doesn't receive a new function
   // reference on every DM update, which would interrupt in-progress tap gestures.
@@ -2367,7 +2388,11 @@ function UnlockedAccountView() {
 
   async function refreshWithDepth(depth: RefreshDepth) {
     setRefreshing(true)
-    await Promise.all([fetchPrices(fiatPriceApiUrl), refreshAccount(depth)])
+    await Promise.all([
+      fetchPrices(fiatPriceApiUrl),
+      refetchNetworkInfo(),
+      refreshAccount(depth)
+    ])
     refreshAccountLabels()
     setRefreshing(false)
   }
@@ -2410,7 +2435,7 @@ function UnlockedAccountView() {
     return <Redirect href="/" />
   }
 
-  const accountTotalBalance = getAccountTotalBalance(account.summary)
+  const accountTotalBalance = getAccountBalance(account)
   const balanceTextSize =
     accountTotalBalance > 1_000_000_000 ? ('4xl' as const) : ('6xl' as const)
 
@@ -2559,7 +2584,7 @@ function UnlockedAccountView() {
         >
           <SSVStack gap="none">
             <SSText center size="lg">
-              {account.summary.numberOfUtxos}
+              {getAccountSpendableUtxoCount(account)}
             </SSText>
             <SSText center color="muted" style={{ lineHeight: 12 }}>
               {t('accounts.spendableOutputs')}
@@ -2751,7 +2776,6 @@ function UnlockedAccountView() {
                       </SSText>
                       <SSAddressDisplay
                         variant="outline"
-                        type="sans-serif"
                         style={{ lineHeight: 14 }}
                         address={watchOnlyWalletAddress || ''}
                       />
@@ -2834,20 +2858,11 @@ function UnlockedAccountView() {
                   ?.requestedAmountSats ?? 0
             })}
           </SSText>
-          <SSHStack gap="sm" justifyBetween>
-            <SSButton
-              label={t('transaction.bitcoin.uri.exceedsBalance.cancel')}
-              style={{ flex: 1 }}
-              variant="outline"
-              onPress={() =>
-                bitcoinContentHandler.resolveUriExceedsBalancePrompt('cancel')
-              }
-            />
+          <SSVStack gap="sm">
             <SSButton
               label={t(
                 'transaction.bitcoin.uri.exceedsBalance.sendWithoutAmount'
               )}
-              style={{ flex: 1 }}
               variant="secondary"
               onPress={() =>
                 bitcoinContentHandler.resolveUriExceedsBalancePrompt(
@@ -2855,7 +2870,14 @@ function UnlockedAccountView() {
                 )
               }
             />
-          </SSHStack>
+            <SSButton
+              label={t('transaction.bitcoin.uri.exceedsBalance.cancel')}
+              variant="ghost"
+              onPress={() =>
+                bitcoinContentHandler.resolveUriExceedsBalancePrompt('cancel')
+              }
+            />
+          </SSVStack>
         </SSVStack>
       </SSModal>
       <SSModal

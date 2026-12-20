@@ -3,7 +3,11 @@ import type { QueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { AppState } from 'react-native'
 
-import { subscribeArkNotifications, syncArkWallet } from '@/api/ark'
+import {
+  subscribeArkNotifications,
+  syncArkWallet,
+  wakeAllArkWallets
+} from '@/api/ark'
 import { ARK_SWAP_RUNNER_QUERY_KEY } from '@/constants/ark'
 import {
   forgetAllArkNotificationSubscriptions,
@@ -19,12 +23,15 @@ import { useArkStore } from '@/store/ark'
 import { useArkReceiveOverlayStore } from '@/store/arkReceiveOverlay'
 import { useArkSwapsStore } from '@/store/arkSwaps'
 import { useAuthStore } from '@/store/auth'
+import { useBlockchainStore } from '@/store/blockchain'
+import { isServiceAllowed, useServiceAccessStore } from '@/store/serviceAccess'
 import type { ArkAccount, ArkMovementEvent } from '@/types/models/Ark'
 import { isAppLocked } from '@/utils/appLifecycle'
 import { shouldAnnounceArkReceive } from '@/utils/arkMovement'
 import { isArkSwapForwardedPayment } from '@/utils/arkSwap'
 import { invalidateArkAccountQueries } from '@/utils/arkSync'
 import { devLog } from '@/utils/devConsole'
+import { hasUnsettledArkFunds } from '@/utils/manualService'
 
 const RECEIVE_EVENT_DEDUP_TTL_MS = 60_000
 const recentReceiveEvents = new Map<string, number>()
@@ -146,14 +153,25 @@ async function subscribeAccountSafe(
   }
 }
 
+/** Accounts whose wallet may open without the user asking for it. */
+function selectReachableAccounts(accounts: ArkAccount[]) {
+  const { balances, onchainBalances } = useArkStore.getState()
+  return accounts.filter(
+    ({ id, network }) =>
+      isServiceAllowed('ark', network) ||
+      hasUnsettledArkFunds(balances[id], onchainBalances[id])
+  )
+}
+
 function syncSubscriptions(accounts: ArkAccount[], queryClient: QueryClient) {
-  const desiredIds = new Set(accounts.map((a) => a.id))
+  const reachableAccounts = selectReachableAccounts(accounts)
+  const desiredIds = new Set(reachableAccounts.map((a) => a.id))
   for (const id of listArkNotificationSubscriptionIds()) {
     if (!desiredIds.has(id)) {
       forgetArkNotificationSubscription(id)
     }
   }
-  for (const account of accounts) {
+  for (const account of reachableAccounts) {
     void subscribeAccountSafe(account, queryClient)
   }
 }
@@ -173,15 +191,24 @@ async function resyncAccount(
 // On a return past the lock timeout, the root layout's listener (registered
 // before this one) has already locked the app, and the session teardown is
 // about to release every wallet.
-function handleAppForeground(queryClient: QueryClient) {
+function handleAppForeground(
+  queryClient: QueryClient,
+  fromBackground: boolean
+) {
   if (isAppLocked(useAuthStore.getState())) {
     return
   }
   const { accounts } = useArkStore.getState()
   devLog('ark', 'app foreground: resubscribe and resync')
+  // Waking restarts each daemon and can cut short the work it is doing. Only a
+  // stay in the background can have left it on a dead connection; a system
+  // prompt over the app (inactive, as during Face ID) cannot.
+  if (fromBackground) {
+    void wakeAllArkWallets()
+  }
   forgetAllArkNotificationSubscriptions()
   syncSubscriptions(accounts, queryClient)
-  for (const account of accounts) {
+  for (const account of selectReachableAccounts(accounts)) {
     void resyncAccount(account, queryClient)
   }
 }
@@ -189,6 +216,10 @@ function handleAppForeground(queryClient: QueryClient) {
 export function useArkNotifications() {
   const queryClient = useQueryClient()
   const accounts = useArkStore((state) => state.accounts)
+  const isArkConnected = useServiceAccessStore(
+    (state) => state.connected.ark === true
+  )
+  const configs = useBlockchainStore((state) => state.configs)
 
   useEffect(() => {
     // Defer native wallet open until after the first unlocked frame.
@@ -196,13 +227,21 @@ export function useArkNotifications() {
       syncSubscriptions(accounts, queryClient)
     }, 0)
     return () => clearTimeout(id)
-  }, [accounts, queryClient])
+  }, [accounts, configs, isArkConnected, queryClient])
 
   useEffect(() => {
     let lastState = AppState.currentState
+    // iOS may come back through inactive, so remember the background stay.
+    let backgroundedSinceActive = AppState.currentState === 'background'
     const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'background') {
+        backgroundedSinceActive = true
+      }
       if (next === 'active' && lastState?.match(/background|inactive/)) {
-        handleAppForeground(queryClient)
+        handleAppForeground(queryClient, backgroundedSinceActive)
+      }
+      if (next === 'active') {
+        backgroundedSinceActive = false
       }
       lastState = next
     })

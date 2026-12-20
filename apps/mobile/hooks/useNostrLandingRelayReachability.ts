@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { probeIdentityRelays, reconnectNdkForRelays } from '@/api/nostr'
 import { NOSTR_RELAY_REACHABILITY_STALE_TIME_MS } from '@/constants/nostr'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import type {
   NostrIdentity,
   NostrRelayConnectionInfo
@@ -47,7 +48,8 @@ export function useNostrLandingRelayReachability({
     ? identities.find((i) => i.npub === activeIdentityNpub)
     : undefined
   const urls = identity ? getNostrIdentityRelays(identity.relays, relays) : []
-  const relayConnected = identity?.relayConnected === true
+  const isNostrAllowed = useServiceAccess('nostr')
+  const relayConnected = isNostrAllowed && identity?.relayConnected === true
 
   const query = useQuery({
     enabled: relayConnected && urls.length > 0,

@@ -62,6 +62,7 @@ import {
 } from '@/utils/sankeyInputLabel'
 import {
   buildChartTransactionFromBuilder,
+  getMultisigSpendPolicy,
   getPreviewTransactionHex,
   getTransactionIdDisplay
 } from '@/utils/transaction'
@@ -294,7 +295,8 @@ function PreviewTransaction() {
   const transaction = buildChartTransactionFromBuilder(
     inputs,
     outputs,
-    getPsbtTxidOrFallback(txBuilderResult, transactionId)
+    getPsbtTxidOrFallback(txBuilderResult, transactionId),
+    account && getMultisigSpendPolicy(account)
   )
 
   function openCameraForCosigner(index: number, purpose: CameraScanPurpose) {
@@ -410,7 +412,7 @@ function PreviewTransaction() {
       return
     }
     Clipboard.setStringAsync(psbtBase64)
-    toast(t('common.copiedToClipboard'))
+    toast.success(t('common.copiedToClipboard'))
   }
 
   const propsSignActions = {
@@ -536,6 +538,7 @@ function PreviewTransaction() {
       <SeedWordsSignModal {...propsSeedWordsModal} />
       <SSAccountPasswordPrompt
         error={passwordPrompt.prompt.error}
+        locked={passwordPrompt.prompt.locked}
         onCancel={passwordPrompt.cancel}
         onSubmit={passwordPrompt.submit}
         reason={passwordPrompt.prompt.reason}

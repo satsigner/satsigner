@@ -1,25 +1,19 @@
 import { useQuery } from '@tanstack/react-query'
-import { Stack, router, useLocalSearchParams } from 'expo-router'
+import { Stack, useLocalSearchParams } from 'expo-router'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { useShallow } from 'zustand/react/shallow'
 
 import { MempoolOracle } from '@/api/blockchain'
 import { getLocalPriceAt } from '@/api/localPrices'
-import SSIconBackArrow from '@/components/icons/SSIconBackArrow'
 import SSDetailsList from '@/components/SSDetailsList'
-import SSIconButton from '@/components/SSIconButton'
 import SSText from '@/components/SSText'
-import {
-  HEADER_CHROME_EDGE_NUDGE,
-  HEADER_CHROME_HIT_BOX,
-  HEADER_CHROME_ICON_SIZE
-} from '@/constants/headerChrome'
 import { PRIVACY_MASK } from '@/constants/privacy'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useFiatData } from '@/hooks/useFiatData'
 import { useLND } from '@/hooks/useLND'
 import { useLndNodeDashboard } from '@/hooks/useLndNodeDashboard'
 import { useNow } from '@/hooks/useNow'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
@@ -510,7 +504,7 @@ function OnchainDetail({
     ]
   ]
   if (onchain.label) {
-    metaItems.push([t('lightning.node.txDetail.txHash'), onchain.label])
+    metaItems.push([t('common.label'), onchain.label])
   }
 
   return (
@@ -606,12 +600,13 @@ export default function LndTransactionDetailPage() {
     showCurrentFiat,
     showHistoricalFiat
   } = useFiatData()
-  const { makeRequest } = useLND()
+  const { isConnected, makeRequest } = useLND()
   const [btcPrice, fiatCurrency] = usePriceStore(
     useShallow((s) => [s.btcPrice, s.fiatCurrency])
   )
   const effectiveBtcPrice = showCurrentFiat ? btcPrice : 0
 
+  const isAllowed = useServiceAccess('lightning')
   const { data: historicalBtcPrice } = useQuery({
     enabled: showHistoricalFiat && !!tx?.timestamp,
     queryFn: async () => {
@@ -620,7 +615,7 @@ export default function LndTransactionDetailPage() {
       if (local !== null) {
         return local
       }
-      if (!fetchHistoricalPricesFromNetwork) {
+      if (!isAllowed || !fetchHistoricalPricesFromNetwork) {
         return null
       }
       const oracle = new MempoolOracle(fiatPriceApiUrl)
@@ -632,7 +627,8 @@ export default function LndTransactionDetailPage() {
       fiatCurrency,
       tx?.timestamp,
       fiatPriceApiUrl,
-      fetchHistoricalPricesFromNetwork
+      fetchHistoricalPricesFromNetwork,
+      isAllowed
     ],
     staleTime: Infinity
   })
@@ -648,7 +644,7 @@ export default function LndTransactionDetailPage() {
     : []
 
   const { data: nodeInfoMap = {} } = useQuery({
-    enabled: hopPubkeys.length > 0,
+    enabled: isConnected && hopPubkeys.length > 0,
     queryFn: async () => {
       const entries = await Promise.all(
         hopPubkeys.map(async (pk) => {
@@ -683,26 +679,6 @@ export default function LndTransactionDetailPage() {
     <>
       <Stack.Screen
         options={{
-          headerLeft: () => (
-            <SSHStack
-              gap="none"
-              style={{
-                alignItems: 'center',
-                marginLeft: -HEADER_CHROME_EDGE_NUDGE
-              }}
-            >
-              <SSIconButton
-                style={HEADER_CHROME_HIT_BOX}
-                onPress={() => router.back()}
-              >
-                <SSIconBackArrow
-                  height={HEADER_CHROME_ICON_SIZE}
-                  stroke="#828282"
-                  width={HEADER_CHROME_ICON_SIZE}
-                />
-              </SSIconButton>
-            </SSHStack>
-          ),
           headerTitle: () => (
             <SSText uppercase style={{ letterSpacing: 1 }}>
               {typeLabel}
