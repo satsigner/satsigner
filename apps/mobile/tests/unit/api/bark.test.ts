@@ -429,6 +429,15 @@ describe('bark provider', () => {
     expect(released.wakeDaemon).not.toHaveBeenCalled()
   })
 
+  it('isWalletOpen reports only wallets still open', async () => {
+    await openWallet('isOpen1', buildFakeWallet())
+    expect(provider.isWalletOpen('isOpen1')).toBe(true)
+
+    provider.releaseWallet('isOpen1')
+    expect(provider.isWalletOpen('isOpen1')).toBe(false)
+    expect(provider.isWalletOpen('neverOpened')).toBe(false)
+  })
+
   it('fetchBalance converts bigint fields to numbers', async () => {
     const wallet = buildFakeWallet({
       balance: jest.fn().mockResolvedValue({

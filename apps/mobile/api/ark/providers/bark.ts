@@ -524,6 +524,10 @@ async function releaseAllWallets(): Promise<void> {
   }
 }
 
+function isWalletOpen(accountId: string): boolean {
+  return walletCache.has(accountId)
+}
+
 // A daemon's connection to the Ark server can die unnoticed while the app is
 // in the background. A woken daemon reconnects and syncs right away.
 async function wakeWallets(): Promise<void> {
@@ -1482,6 +1486,7 @@ const barkProvider: ArkWalletProvider = {
   fetchTipHeight,
   fetchVtxoEncoded,
   fetchVtxoState,
+  isWalletOpen,
   listAllVtxos,
   listExits,
   listOnchainUtxos,

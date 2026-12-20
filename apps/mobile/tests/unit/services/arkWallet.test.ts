@@ -122,6 +122,35 @@ describe('ensureArkWalletOpen', () => {
       )
     })
 
+    it('reads no other seed for a wallet that is already open', async () => {
+      jest.spyOn(arkApi, 'isArkWalletOpen').mockReturnValue(true)
+      const readSeed = jest
+        .spyOn(encrypted, 'getArkMnemonic')
+        .mockResolvedValue(MNEMONIC)
+      jest.spyOn(arkApi, 'openArkWallet').mockResolvedValue()
+
+      await expect(ensureArkWalletOpen(LATER_ACCOUNT.id)).resolves.toBe(true)
+
+      expect(readSeed.mock.calls).toStrictEqual([[LATER_ACCOUNT.id]])
+    })
+
+    it('opens the later wallet when the earlier seed cannot be read', async () => {
+      jest
+        .spyOn(encrypted, 'getArkMnemonic')
+        .mockImplementation((accountId) =>
+          accountId === LATER_ACCOUNT.id
+            ? Promise.resolve(MNEMONIC)
+            : Promise.reject(new Error('decrypt failed'))
+        )
+      const open = jest.spyOn(arkApi, 'openArkWallet').mockResolvedValue()
+
+      await expect(ensureArkWalletOpen(LATER_ACCOUNT.id)).resolves.toBe(true)
+
+      expect(open).toHaveBeenCalledWith(
+        expect.objectContaining({ accountId: LATER_ACCOUNT.id })
+      )
+    })
+
     it('opens the later wallet when the seeds differ', async () => {
       jest
         .spyOn(encrypted, 'getArkMnemonic')

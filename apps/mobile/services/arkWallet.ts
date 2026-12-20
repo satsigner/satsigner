@@ -1,6 +1,7 @@
 import {
   createArkWallet,
   fetchArkOnchainFeeRates,
+  isArkWalletOpen,
   openArkWallet,
   releaseAllArkWallets
 } from '@/api/ark'
@@ -47,8 +48,9 @@ async function findArkSeedHolder(
   candidates: ArkAccount[],
   mnemonic: string
 ): Promise<ArkAccount | undefined> {
+  // A wallet whose seed cannot be read cannot run, so it holds nothing.
   const storedMnemonics = await Promise.all(
-    candidates.map((account) => getArkMnemonic(account.id))
+    candidates.map((account) => getArkMnemonic(account.id).catch(() => null))
   )
   const seed = normalizeMnemonic(mnemonic)
   return candidates.find((_account, index) => {
@@ -63,6 +65,9 @@ function findEarlierArkSeedHolder(
   account: ArkAccount,
   mnemonic: string
 ): Promise<ArkAccount | undefined> {
+  if (isArkWalletOpen(account.serverId, account.id)) {
+    return Promise.resolve(undefined)
+  }
   const sameServerAccounts = getSameServerArkAccounts(account)
   const position = sameServerAccounts.findIndex(({ id }) => id === account.id)
   if (position <= 0) {

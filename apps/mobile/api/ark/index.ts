@@ -35,6 +35,13 @@ export async function openArkWallet(args: ArkWalletArgs): Promise<void> {
   await getArkProvider(args.server.id).openWallet(args)
 }
 
+export function isArkWalletOpen(
+  serverId: ArkServerId,
+  accountId: string
+): boolean {
+  return getArkProvider(serverId).isWalletOpen(accountId)
+}
+
 export async function syncArkWallet(
   serverId: ArkServerId,
   accountId: string

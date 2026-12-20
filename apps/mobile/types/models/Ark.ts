@@ -331,6 +331,7 @@ export interface ArkWalletProvider {
   readonly serverId: ArkServerId
   createWallet: (args: ArkWalletArgs) => Promise<void>
   openWallet: (args: ArkWalletArgs) => Promise<void>
+  isWalletOpen: (accountId: string) => boolean
   syncWallet: (accountId: string) => Promise<void>
   releaseAllWallets: () => Promise<void>
   releaseWallet: (accountId: string) => void
