@@ -140,6 +140,45 @@ describe('transactionBuilder signed draft persistence', () => {
   })
 })
 
+describe('transactionBuilder hand-picked inputs', () => {
+  const [UTXO] = FEE_REPLACEMENT_DRAFT.inputs
+
+  beforeEach(() => {
+    useTransactionBuilderStore.getState().clearTransaction()
+    useTransactionBuilderStore.setState({ drafts: {} })
+    useTransactionBuilderStore.getState().setAccountId(ACCOUNT_ID)
+    useTransactionBuilderStore
+      .getState()
+      .setSelectedAutoSelectUtxos('efficiency')
+  })
+
+  it('switches to the user selection when an input is added', () => {
+    useTransactionBuilderStore.getState().addInput(UTXO)
+
+    const state = useTransactionBuilderStore.getState()
+    expect(state.selectedAutoSelectUtxos).toBe('user')
+    expect(state.drafts[ACCOUNT_ID]?.selectedAutoSelectUtxos).toBe('user')
+  })
+
+  it('switches to the user selection when an input is removed', () => {
+    useTransactionBuilderStore.getState().removeInput(UTXO)
+
+    expect(useTransactionBuilderStore.getState().selectedAutoSelectUtxos).toBe(
+      'user'
+    )
+  })
+
+  it('keeps the mode an automatic selection sets after its inputs', () => {
+    const store = useTransactionBuilderStore.getState()
+    store.addInput(UTXO)
+    store.setSelectedAutoSelectUtxos('efficiency')
+
+    expect(useTransactionBuilderStore.getState().selectedAutoSelectUtxos).toBe(
+      'efficiency'
+    )
+  })
+})
+
 describe('transactionBuilder discardDraft', () => {
   const OTHER_ACCOUNT_ID = 'acc-draft-2'
 

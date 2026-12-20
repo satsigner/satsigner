@@ -11,6 +11,7 @@ import {
   SANKEY_EQUAL_ROW_MIN_SLOT_PX,
   SAFE_LIMIT_OF_INPUTS_OUTPUTS
 } from '@/constants/sankey'
+import { useAutoConnection } from '@/hooks/useAutoConnection'
 import { useLayout } from '@/hooks/useLayout'
 import type { TxNode } from '@/hooks/useNodesAndLinks'
 import { useTransactionOutspends } from '@/hooks/useTransactionOutspends'
@@ -79,6 +80,11 @@ type SSTransactionChartProps = {
    * counterparty (Payjoin).
    */
   ownedOutpoints?: ReadonlySet<string>
+  /**
+   * Whether to ask the server which outputs were spent. Defaults to on in auto
+   * connection mode only.
+   */
+  loadsOutspends?: boolean
   selectedOutputIndex?: number // Index of the output to highlight (vout)
   dimUnselected?: boolean // Dim non-selected outputs
   scale?: number // Scale factor for the chart (0-1)
@@ -178,6 +184,7 @@ function SSTransactionChart(props: SSTransactionChartProps) {
 }
 
 function SSTransactionChartCanvas({
+  loadsOutspends,
   transaction,
   txLabelsById,
   outpointLabelsByRef,
@@ -288,8 +295,12 @@ function SSTransactionChartCanvas({
     }
   }
 
+  const isAuto = useAutoConnection()
   const { data: networkOutspends } = useTransactionOutspends({
-    enabled: labelsReady && pendingOutspendOutputs.length > 0,
+    enabled:
+      (loadsOutspends ?? isAuto) &&
+      labelsReady &&
+      pendingOutspendOutputs.length > 0,
     outputs: pendingOutspendOutputs,
     txid: transaction.id
   })

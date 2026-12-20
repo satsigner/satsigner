@@ -77,6 +77,19 @@ describe('efficiency UTXO Selection Algorithm', () => {
     )
   })
 
+  it('sizes multisig inputs by the account policy', () => {
+    const [utxo] = createMockUtxos([10_000])
+    const p2wshUtxo = { ...utxo, addressTo: `bc1q${'0'.repeat(58)}` }
+
+    const result = selectEfficientUtxos([p2wshUtxo], 5000, 1, {
+      multisig: { required: 2, scriptType: 'P2WSH', total: 3 }
+    })
+
+    // floor(10 + 0.5 segwit + 104.5 2-of-3 input + 31 recipient + 31 change)
+    expect(result.fee).toBe(177)
+    expect(result.change).toBe(4823)
+  })
+
   it('should return error when there are insufficient funds', () => {
     const utxos = createMockUtxos([1000, 2000])
     const targetAmount = 10_000

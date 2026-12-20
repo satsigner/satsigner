@@ -6,6 +6,7 @@ import { Image, Pressable, StyleSheet, View } from 'react-native'
 import { SSIconChevronDown, SSIconChevronUp } from '@/components/icons'
 import SSText from '@/components/SSText'
 import { MS_PER_SECOND } from '@/constants/time'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useNostrStore } from '@/store/nostr'
@@ -97,7 +98,8 @@ function ConversationMeta({
 }
 
 function PeerAvatar({ label, picture }: { label: string; picture?: string }) {
-  if (isNonEmptyString(picture)) {
+  const isNostrAllowed = useServiceAccess('nostr')
+  if (isNostrAllowed && isNonEmptyString(picture)) {
     return (
       <Image
         source={{ uri: picture }}

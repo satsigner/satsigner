@@ -18,6 +18,7 @@ import SSAmountDisplay from '@/components/SSAmountDisplay'
 import SSBlockFeePriceRow from '@/components/SSBlockFeePriceRow'
 import SSButton from '@/components/SSButton'
 import SSConnectionStatusIndicator from '@/components/SSConnectionStatusIndicator'
+import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSPressable from '@/components/SSPressable'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
@@ -39,6 +40,7 @@ import useAccountBuilderFinish from '@/hooks/useAccountBuilderFinish'
 import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import useAccountsFingerprints from '@/hooks/useAccountsFingerprints'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
+import { useFetchBitcoinPrice } from '@/hooks/useFetchBitcoinPrice'
 import { useFiatData } from '@/hooks/useFiatData'
 import { useNetworkInfo } from '@/hooks/useNetworkInfo'
 import useSyncAccountWithAddress from '@/hooks/useSyncAccountWithAddress'
@@ -58,7 +60,8 @@ import { Colors } from '@/styles'
 import type { Account } from '@/types/models/Account'
 import { NetworkSchema } from '@/types/settings/blockchain'
 import {
-  getAccountTotalBalance,
+  getAccountBalance,
+  getAccountSpendableUtxoCount,
   isAutoSyncDue,
   isImportedAddressAccount
 } from '@/utils/account'
@@ -85,9 +88,8 @@ function accountShowsFingerprint(account: Account) {
   return account.keys[0]?.creationType !== 'importAddress'
 }
 
-function buildAccountCardStats(
-  summary: Account['summary']
-): SSAccountCardStat[] {
+function buildAccountCardStats(account: Account): SSAccountCardStat[] {
+  const { summary } = account
   return [
     {
       label: t('accounts.totalTransactions'),
@@ -99,7 +101,7 @@ function buildAccountCardStats(
     },
     {
       label: t('accounts.spendableOutputs'),
-      value: summary.numberOfUtxos
+      value: getAccountSpendableUtxoCount(account)
     },
     {
       label: t('accounts.satsInMempool'),
@@ -130,6 +132,7 @@ export default function AccountList() {
     ])
   )
   const { fiatPriceApiUrl, showCurrentFiat } = useFiatData()
+  useFetchBitcoinPrice()
   const [
     clearAccount,
     getAccountData,
@@ -188,7 +191,7 @@ export default function AccountList() {
     let total = 0
     for (const account of filteredAccounts) {
       if (!(account.passwordProtected && !unlockedVaults[account.id])) {
-        total += getAccountTotalBalance(account.summary)
+        total += getAccountBalance(account)
       }
     }
     return total
@@ -213,7 +216,13 @@ export default function AccountList() {
 
   const [connectionStatus, , serverPrivacy, connectionParts] =
     useVerifyConnection()
-  const { blockHeight, nextBlockFee, blockHeightSource } = useNetworkInfo()
+  const {
+    blockHeight,
+    blockHeightSource,
+    isFetchingNetworkInfo,
+    nextBlockFee,
+    refetchNetworkInfo
+  } = useNetworkInfo()
 
   async function syncAccounts() {
     if (connectionMode !== 'auto') {
@@ -277,12 +286,19 @@ export default function AccountList() {
     syncAccounts()
   }, [network]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    if (!showCurrentFiat) {
+  const [isManualFetching, setIsManualFetching] = useState(false)
+
+  async function fetchNetworkData() {
+    if (isManualFetching) {
       return
     }
-    fetchPrices(fiatPriceApiUrl)
-  }, [fetchPrices, fiatPriceApiUrl, showCurrentFiat])
+    setIsManualFetching(true)
+    await Promise.allSettled([
+      refetchNetworkInfo(),
+      showCurrentFiat ? fetchPrices(fiatPriceApiUrl) : Promise.resolve()
+    ])
+    setIsManualFetching(false)
+  }
 
   function handleOnNavigateToAddAccount() {
     clearAccount()
@@ -784,6 +800,11 @@ export default function AccountList() {
               blockHeightSource={blockHeightSource}
               onPress={() => router.navigate('/explorer/chaintip')}
             />
+            <SSManualFetchButton
+              loading={isManualFetching || isFetchingNetworkInfo}
+              onPress={fetchNetworkData}
+              style={{ height: 36, marginVertical: 8 }}
+            />
             <SSHStack
               gap="xxs"
               style={{ alignItems: 'baseline', justifyContent: 'center' }}
@@ -851,7 +872,7 @@ export default function AccountList() {
                       <SSAccountCard
                         {...display}
                         name={item.name}
-                        balance={getAccountTotalBalance(item.summary)}
+                        balance={getAccountBalance(item)}
                         fingerprint={fingerprints[item.id]}
                         showFingerprint={accountShowsFingerprint(item)}
                         watchOnly={item.policyType === 'watchonly'}
@@ -861,7 +882,7 @@ export default function AccountList() {
                         }
                         syncStatus={item.syncStatus}
                         lastSyncedAt={item.lastSyncedAt}
-                        stats={buildAccountCardStats(item.summary)}
+                        stats={buildAccountCardStats(item)}
                         onPress={() => {
                           void handleGoToAccount(item)
                         }}
@@ -896,6 +917,7 @@ export default function AccountList() {
         visible={passwordPrompt.prompt.visible}
         reason={passwordPrompt.prompt.reason}
         error={passwordPrompt.prompt.error}
+        locked={passwordPrompt.prompt.locked}
         submitting={passwordPrompt.prompt.submitting}
         onSubmit={passwordPrompt.submit}
         onCancel={passwordPrompt.cancel}

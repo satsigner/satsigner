@@ -57,7 +57,7 @@ export default function Bip39() {
             onPress={handleOnSave}
           />
           <SSButton
-            variant="outline"
+            variant="ghost"
             label={t('common.cancel')}
             onPress={() => router.back()}
           />

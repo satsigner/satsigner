@@ -7,11 +7,31 @@ import {
   rememberUserSelection,
   resolveUriAutoSelectAlgorithm,
   shouldApplyDefaultAutoSelectFromUri,
+  shouldApplyUtxoSelection,
   shouldAutoSelectUtxosFromBitcoinUri,
   shouldAutoSelectUtxosFromParsedAmount
 } from '@/utils/autoSelectUtxos'
 
 describe('autoSelectUtxos helpers', () => {
+  describe('shouldApplyUtxoSelection', () => {
+    it('runs an automatic method again while it is active', () => {
+      expect(shouldApplyUtxoSelection('efficiency', 'efficiency')).toBe(true)
+      expect(shouldApplyUtxoSelection('privacy', 'privacy')).toBe(true)
+    })
+
+    it('runs an automatic method over a hand-picked selection', () => {
+      expect(shouldApplyUtxoSelection('efficiency', 'user')).toBe(true)
+    })
+
+    it('keeps a hand-picked selection when user is chosen again', () => {
+      expect(shouldApplyUtxoSelection('user', 'user')).toBe(false)
+    })
+
+    it('restores the user selection over an automatic method', () => {
+      expect(shouldApplyUtxoSelection('user', 'efficiency')).toBe(true)
+    })
+  })
+
   describe('isUriPaymentAmount', () => {
     it('returns false below dust limit', () => {
       expect(isUriPaymentAmount(DUST_LIMIT - 1)).toBe(false)

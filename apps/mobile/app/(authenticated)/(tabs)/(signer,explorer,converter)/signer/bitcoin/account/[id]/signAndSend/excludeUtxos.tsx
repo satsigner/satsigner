@@ -2,9 +2,9 @@ import { FlashList } from '@shopify/flash-list'
 import { useLocalSearchParams } from 'expo-router'
 import { StyleSheet, View } from 'react-native'
 
+import SSAmountDisplay from '@/components/SSAmountDisplay'
 import SSButton from '@/components/SSButton'
 import SSSeparator from '@/components/SSSeparator'
-import SSStyledSatText from '@/components/SSStyledSatText'
 import SSText from '@/components/SSText'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import { useSignAndSendAccount } from '@/hooks/useSignAndSendAccount'
@@ -18,7 +18,7 @@ import type { Utxo } from '@/types/models/Utxo'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import type { DisplayPreferences } from '@/types/ui/displayPreferences'
 import { satsToFiat } from '@/utils/fiat'
-import { formatAddress, formatDate, formatNumber } from '@/utils/format'
+import { formatAddress, formatDate, formatMaskedFiat } from '@/utils/format'
 import { normalizeUtxoLabelForDisplay } from '@/utils/parse'
 import { getUtxoOutpoint } from '@/utils/utxo'
 
@@ -28,6 +28,7 @@ type SSExcludedUtxoRowProps = Pick<
   | 'currencyUnit'
   | 'fiatCurrency'
   | 'fiatEnabled'
+  | 'privacyMode'
   | 'useZeroPadding'
 > & {
   utxo: Utxo
@@ -41,6 +42,7 @@ function SSExcludedUtxoRow({
   currencyUnit,
   fiatCurrency,
   fiatEnabled,
+  privacyMode,
   useZeroPadding
 }: SSExcludedUtxoRowProps) {
   const includeUtxoOutpoints = useAccountsStore(
@@ -57,16 +59,15 @@ function SSExcludedUtxoRow({
     <SSVStack gap="sm" style={styles.row}>
       <SSHStack justifyBetween>
         <SSHStack gap="xs" style={styles.amountRow}>
-          <SSStyledSatText
+          <SSAmountDisplay
+            privacyMode={privacyMode}
             amount={utxo.value}
             decimals={0}
             useZeroPadding={useZeroPadding}
             currency={currencyUnit}
             textSize="md"
+            unitSize="xs"
           />
-          <SSText size="xs" color="muted">
-            {currencyUnit === 'btc' ? t('bitcoin.btc') : t('bitcoin.sats')}
-          </SSText>
         </SSHStack>
         <SSText size="sm" color="muted" type="mono">
           {utxo.addressTo ? formatAddress(utxo.addressTo) : ''}
@@ -75,7 +76,10 @@ function SSExcludedUtxoRow({
       <SSHStack justifyBetween>
         <SSHStack gap="xs" style={styles.amountRow}>
           <SSText size="sm">
-            {formatNumber(satsToFiat(utxo.value, btcPrice, fiatEnabled), 2)}
+            {formatMaskedFiat(
+              satsToFiat(utxo.value, btcPrice, fiatEnabled),
+              privacyMode
+            )}
           </SSText>
           <SSText size="sm" color="muted">
             {fiatCurrency}

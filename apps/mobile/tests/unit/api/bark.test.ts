@@ -3,30 +3,47 @@ import * as barkModule from '@secondts/bark-react-native'
 import '@/api/ark/providers/bark'
 import { getArkProvider } from '@/api/ark/registry'
 import {
+  ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
   ARK_BOARD_PAYJOIN_NATIVE_MISSING,
   ARK_DAEMON_STOP_TIMEOUT_MS,
-  ARK_LEGACY_BOARD_FUNDING_MISMATCH
+  ARK_LEGACY_BOARD_FUNDING_MISMATCH,
+  ARK_WALLET_RELEASED_WHILE_OPENING
 } from '@/constants/ark'
+import { useDevConsoleStore } from '@/store/devConsole'
 import type { ArkServer, ArkWalletProvider } from '@/types/models/Ark'
-import { ArkOperationBusyError } from '@/utils/arkError'
+import { ArkOperationBusyError, ArkSeedInUseError } from '@/utils/arkError'
 
 // jest.config.js maps @secondts/bark-react-native to the manual mock in
 // __mocks__; these test-only helpers exist there, not in the real package.
 type BarkTestHelpers = {
   __countWalletNotificationListeners: () => number
   __emitWalletNotification: (event: unknown) => void
+  AutoRefreshStrategy: { Delegated: number }
   extractTxFromPsbt: jest.Mock
+  LogLevel: Record<'Debug' | 'Error' | 'Warn', number>
   OnchainWallet: { default_: jest.Mock }
+  RoundFlowKind: Record<
+    'AwaitingConfirmations' | 'DelegatedPending' | 'Ongoing' | 'Pending',
+    number
+  >
+  setLogger: jest.Mock
   Wallet: { open: jest.Mock }
 }
 
 const {
   __countWalletNotificationListeners,
   __emitWalletNotification,
+  AutoRefreshStrategy,
   extractTxFromPsbt,
+  LogLevel,
   OnchainWallet,
+  RoundFlowKind,
+  setLogger,
   Wallet
 } = barkModule as unknown as BarkTestHelpers
+
+// The provider installs its logger on import; beforeEach clears the mocks.
+const [barkLoggerInstall] = setLogger.mock.calls
 
 type Deferred<T> = {
   promise: Promise<T>
@@ -68,10 +85,34 @@ const SERVER: ArkServer = {
 
 const MNEMONIC = 'test test test test test test test test test test test junk'
 
-const BOARD_FUNDING = {
+// The provider refuses two open wallets on one seed, so each test account
+// gets its own.
+function mnemonicFor(accountId: string): string {
+  return `${MNEMONIC} ${accountId}`
+}
+
+const LEGACY_BOARD_FUNDING = {
   address: 'bc1pboard',
   expiryHeight: 900_000,
   userPubkey: `02${'11'.repeat(32)}`
+}
+
+const BOARD_FUNDING = {
+  ...LEGACY_BOARD_FUNDING,
+  session: {
+    ephemeralServerPubkey: `03${'22'.repeat(32)}`,
+    serverPubNonce: '33'.repeat(66)
+  }
+}
+
+const BOARD_SESSION_OPENED_AT = 1_700_000_000_000
+
+const APP_BOARD_FUNDING = {
+  ...LEGACY_BOARD_FUNDING,
+  session: {
+    ...BOARD_FUNDING.session,
+    expiresAt: BOARD_SESSION_OPENED_AT + ARK_BOARD_COSIGN_SESSION_WINDOW_MS
+  }
 }
 
 type FakeWallet = Record<string, jest.Mock>
@@ -82,6 +123,7 @@ function buildFakeWallet(overrides: Partial<FakeWallet> = {}): FakeWallet {
     arkInfo: jest.fn().mockResolvedValue(undefined),
     balance: jest.fn(),
     bolt11Invoice: jest.fn(),
+    cancelPendingRound: jest.fn().mockResolvedValue(undefined),
     estimateArkoorPaymentFee: jest.fn(),
     getExitVtxos: jest.fn().mockResolvedValue([]),
     history: jest.fn().mockResolvedValue([]),
@@ -89,6 +131,7 @@ function buildFakeWallet(overrides: Partial<FakeWallet> = {}): FakeWallet {
     offboardVtxos: jest.fn(),
     payLightningInvoice: jest.fn(),
     peekAddress: jest.fn(),
+    pendingRoundStates: jest.fn().mockResolvedValue([]),
     sendArkoorPayment: jest.fn(),
     sendOnchain: jest.fn(),
     spendableVtxos: jest.fn().mockResolvedValue([]),
@@ -117,7 +160,7 @@ async function openWallet(
   await provider.openWallet({
     accountId,
     datadir: `/tmp/${accountId}`,
-    mnemonic: MNEMONIC,
+    mnemonic: mnemonicFor(accountId),
     server: SERVER
   })
 }
@@ -152,20 +195,247 @@ describe('bark provider', () => {
     Wallet.open.mockReset()
   })
 
+  it('forwards bark warnings and errors to the dev console', () => {
+    const [logger, maxLevel] = barkLoggerInstall
+    expect(maxLevel).toBe(LogLevel.Warn)
+    useDevConsoleStore.getState().clearEntries()
+    useDevConsoleStore.getState().setEnabled(true)
+    try {
+      logger.log(LogLevel.Error, 'bark::round', 'round 7 failed')
+      expect(useDevConsoleStore.getState().entries).toStrictEqual([
+        expect.objectContaining({
+          level: 'error',
+          message: 'bark::round: round 7 failed',
+          scope: 'bark'
+        })
+      ])
+    } finally {
+      useDevConsoleStore.getState().setEnabled(false)
+      useDevConsoleStore.getState().clearEntries()
+    }
+  })
+
   it('createWallet starts the daemon so live notifications work', async () => {
     Wallet.open.mockResolvedValue(buildFakeWallet())
     await provider.createWallet({
       accountId: 'create1',
       datadir: '/tmp/create1',
-      mnemonic: MNEMONIC,
+      mnemonic: mnemonicFor('create1'),
       server: SERVER
     })
     expect(Wallet.open).toHaveBeenCalledWith(
       expect.anything(),
-      MNEMONIC,
+      mnemonicFor('create1'),
       expect.anything(),
       expect.objectContaining({ runDaemon: true })
     )
+  })
+
+  it('openWallet refuses a second wallet on a seed another one has open', async () => {
+    await openWallet('seed1', buildFakeWallet())
+    Wallet.open.mockClear()
+    await expect(
+      provider.openWallet({
+        accountId: 'seed2',
+        datadir: '/tmp/seed2',
+        mnemonic: `  ${mnemonicFor('seed1').toUpperCase()}  `,
+        server: SERVER
+      })
+    ).rejects.toBeInstanceOf(ArkSeedInUseError)
+    expect(Wallet.open).not.toHaveBeenCalled()
+    await expect(
+      provider.createWallet({
+        accountId: 'seed3',
+        datadir: '/tmp/seed3',
+        mnemonic: mnemonicFor('seed1'),
+        server: SERVER
+      })
+    ).rejects.toBeInstanceOf(ArkSeedInUseError)
+  })
+
+  it('openWallet lets one of two wallets on one seed open at once', async () => {
+    const gate = createDeferred<FakeWallet>()
+    Wallet.open.mockReturnValueOnce(gate.promise)
+    const first = provider.openWallet({
+      accountId: 'seedRace1',
+      datadir: '/tmp/seedRace1',
+      mnemonic: mnemonicFor('seedRace'),
+      server: SERVER
+    })
+    const second = provider.openWallet({
+      accountId: 'seedRace2',
+      datadir: '/tmp/seedRace2',
+      mnemonic: mnemonicFor('seedRace'),
+      server: SERVER
+    })
+    await expect(second).rejects.toBeInstanceOf(ArkSeedInUseError)
+    await flushPromises()
+    gate.resolve(buildFakeWallet())
+    await expect(first).resolves.toBeUndefined()
+  })
+
+  it('openWallet opens one seed on two Ark servers', async () => {
+    await openWallet('seedServer1', buildFakeWallet())
+    Wallet.open.mockResolvedValue(buildFakeWallet())
+    await expect(
+      provider.openWallet({
+        accountId: 'seedServer2',
+        datadir: '/tmp/seedServer2',
+        mnemonic: mnemonicFor('seedServer1'),
+        server: { ...SERVER, arkUrl: 'https://other-ark.test' }
+      })
+    ).resolves.toBeUndefined()
+  })
+
+  it('a released or failed open frees its seed for another wallet', async () => {
+    await openWallet('seedFree1', buildFakeWallet())
+    provider.releaseWallet('seedFree1')
+    Wallet.open.mockRejectedValueOnce(new Error('datadir locked'))
+    await expect(
+      provider.openWallet({
+        accountId: 'seedFree2',
+        datadir: '/tmp/seedFree2',
+        mnemonic: mnemonicFor('seedFree1'),
+        server: SERVER
+      })
+    ).rejects.toThrow('datadir locked')
+
+    const failingSync = buildFakeWallet({
+      sync: jest.fn().mockRejectedValue(new Error('server down'))
+    })
+    Wallet.open.mockResolvedValueOnce(failingSync)
+    await expect(
+      provider.openWallet({
+        accountId: 'seedFree3',
+        datadir: '/tmp/seedFree3',
+        mnemonic: mnemonicFor('seedFree1'),
+        server: SERVER
+      })
+    ).rejects.toThrow('server down')
+
+    Wallet.open.mockResolvedValue(buildFakeWallet())
+    await expect(
+      provider.openWallet({
+        accountId: 'seedFree4',
+        datadir: '/tmp/seedFree4',
+        mnemonic: mnemonicFor('seedFree1'),
+        server: SERVER
+      })
+    ).resolves.toBeUndefined()
+  })
+
+  it('releaseAllWallets frees every seed, even of an open it cancelled', async () => {
+    const gate = createDeferred<FakeWallet>()
+    Wallet.open.mockReturnValueOnce(gate.promise)
+    const cancelled = provider.openWallet({
+      accountId: 'seedLock1',
+      datadir: '/tmp/seedLock1',
+      mnemonic: mnemonicFor('seedLock'),
+      server: SERVER
+    })
+    await flushPromises()
+    const releasing = provider.releaseAllWallets()
+    gate.resolve(buildFakeWallet())
+    await expect(cancelled).rejects.toThrow(ARK_WALLET_RELEASED_WHILE_OPENING)
+    await releasing
+
+    Wallet.open.mockResolvedValue(buildFakeWallet())
+    await expect(
+      provider.openWallet({
+        accountId: 'seedLock2',
+        datadir: '/tmp/seedLock2',
+        mnemonic: mnemonicFor('seedLock'),
+        server: SERVER
+      })
+    ).resolves.toBeUndefined()
+  })
+
+  it('openWallet cancels self-signed refreshes still waiting for their round', async () => {
+    const wallet = buildFakeWallet({
+      pendingRoundStates: jest.fn().mockResolvedValue([
+        { id: 1, ongoing: false, state: RoundFlowKind.Pending },
+        { id: 2, ongoing: false, state: RoundFlowKind.DelegatedPending },
+        { id: 3, ongoing: true, state: RoundFlowKind.Ongoing },
+        { id: 4, ongoing: false, state: RoundFlowKind.AwaitingConfirmations },
+        { id: 5, ongoing: false, state: RoundFlowKind.Pending }
+      ])
+    })
+    await openWallet('roundCancel1', wallet)
+    expect(wallet.cancelPendingRound.mock.calls).toStrictEqual([[1], [5]])
+  })
+
+  it('openWallet still opens and logs when waiting rounds cannot be cancelled', async () => {
+    useDevConsoleStore.getState().clearEntries()
+    useDevConsoleStore.getState().setEnabled(true)
+    try {
+      const wallet = buildFakeWallet({
+        cancelPendingRound: jest.fn().mockRejectedValue(new Error('locked')),
+        pendingRoundStates: jest
+          .fn()
+          .mockResolvedValue([
+            { id: 1, ongoing: false, state: RoundFlowKind.Pending }
+          ])
+      })
+      await openWallet('roundCancel2', wallet)
+      expect(wallet.sync).toHaveBeenCalledTimes(1)
+
+      const unreadable = buildFakeWallet({
+        pendingRoundStates: jest.fn().mockRejectedValue(new Error('db busy'))
+      })
+      await openWallet('roundCancel3', unreadable)
+      expect(unreadable.sync).toHaveBeenCalledTimes(1)
+      await expect(provider.syncWallet('roundCancel3')).resolves.toBeUndefined()
+
+      expect(
+        useDevConsoleStore
+          .getState()
+          .entries.filter(({ scope }) => scope === 'ark')
+          .map(({ level, message }) => ({ level, message }))
+      ).toStrictEqual([
+        {
+          level: 'warn',
+          message: expect.stringContaining('locked')
+        },
+        {
+          level: 'warn',
+          message: expect.stringContaining('db busy')
+        }
+      ])
+    } finally {
+      useDevConsoleStore.getState().setEnabled(false)
+      useDevConsoleStore.getState().clearEntries()
+    }
+  })
+
+  it('wakeWallets wakes the daemon of every open wallet, not released ones', async () => {
+    await provider.releaseAllWallets()
+    const failing = buildFakeWallet({
+      wakeDaemon: jest.fn().mockRejectedValue(new Error('no server'))
+    })
+    const healthy = buildFakeWallet({
+      wakeDaemon: jest.fn().mockResolvedValue(undefined)
+    })
+    const released = buildFakeWallet({
+      wakeDaemon: jest.fn().mockResolvedValue(undefined)
+    })
+    await openWallet('wake1', failing)
+    await openWallet('wake2', healthy)
+    await openWallet('wake3', released)
+    provider.releaseWallet('wake3')
+
+    await expect(provider.wakeWallets()).resolves.toBeUndefined()
+    expect(failing.wakeDaemon).toHaveBeenCalledTimes(1)
+    expect(healthy.wakeDaemon).toHaveBeenCalledTimes(1)
+    expect(released.wakeDaemon).not.toHaveBeenCalled()
+  })
+
+  it('isWalletOpen reports only wallets still open', async () => {
+    await openWallet('isOpen1', buildFakeWallet())
+    expect(provider.isWalletOpen('isOpen1')).toBe(true)
+
+    provider.releaseWallet('isOpen1')
+    expect(provider.isWalletOpen('isOpen1')).toBe(false)
+    expect(provider.isWalletOpen('neverOpened')).toBe(false)
   })
 
   it('fetchBalance converts bigint fields to numbers', async () => {
@@ -299,16 +569,21 @@ describe('bark provider', () => {
     expect(wallet.estimateArkoorPaymentFee).toHaveBeenCalledWith(1000n)
   })
 
-  it('boardFundingAddress maps the native funding info', async () => {
+  it('boardFundingAddress maps the native funding info and dates its cosign session', async () => {
     const wallet = buildFakeWallet({
       boardFundingAddress: jest.fn().mockResolvedValue(BOARD_FUNDING),
       boardPsbt: jest.fn(),
       legacyBoardFundingAddress: jest.fn()
     })
     await openWallet('boardaddr1', wallet)
-    await expect(
-      provider.boardFundingAddress('boardaddr1')
-    ).resolves.toStrictEqual(BOARD_FUNDING)
+    const now = jest.spyOn(Date, 'now').mockReturnValue(BOARD_SESSION_OPENED_AT)
+    try {
+      await expect(
+        provider.boardFundingAddress('boardaddr1')
+      ).resolves.toStrictEqual(APP_BOARD_FUNDING)
+    } finally {
+      now.mockRestore()
+    }
   })
 
   it('boardFundingAddress errors when the native method is missing', async () => {
@@ -331,7 +606,7 @@ describe('bark provider', () => {
     expect(wallet.boardFundingAddress).not.toHaveBeenCalled()
   })
 
-  it('boardPsbt passes the funding info through unchanged', async () => {
+  it('boardPsbt passes the funding info and cosign session through unchanged', async () => {
     const wallet = buildFakeWallet({
       boardFundingAddress: jest.fn(),
       boardPsbt: jest.fn().mockResolvedValue({
@@ -343,7 +618,7 @@ describe('bark provider', () => {
     })
     await openWallet('boardpsbt1', wallet)
     await expect(
-      provider.boardPsbt('boardpsbt1', 'psbt-base64', BOARD_FUNDING)
+      provider.boardPsbt('boardpsbt1', 'psbt-base64', APP_BOARD_FUNDING)
     ).resolves.toStrictEqual({
       amountSats: 50_000,
       txid: 'txid-board-psbt',
@@ -351,6 +626,28 @@ describe('bark provider', () => {
     })
     expect(wallet.boardPsbt).toHaveBeenCalledWith('psbt-base64', BOARD_FUNDING)
     expect(wallet.legacyBoardFundingAddress).not.toHaveBeenCalled()
+  })
+
+  it('boardPsbt passes funding made before the cosign session existed without one', async () => {
+    const wallet = buildFakeWallet({
+      boardFundingAddress: jest.fn(),
+      boardPsbt: jest.fn().mockResolvedValue({
+        amountSats: 50_000n,
+        txid: 'txid-board-sessionless',
+        vtxoId: 'vtxo-board'
+      }),
+      legacyBoardFundingAddress: jest.fn()
+    })
+    await openWallet('boardpsbt-sessionless', wallet)
+    await provider.boardPsbt(
+      'boardpsbt-sessionless',
+      'psbt-base64',
+      LEGACY_BOARD_FUNDING
+    )
+    expect(wallet.boardPsbt).toHaveBeenCalledWith(
+      'psbt-base64',
+      LEGACY_BOARD_FUNDING
+    )
   })
 
   it('boardPsbt rebuilds funding info saved with a keypair index', async () => {
@@ -361,19 +658,24 @@ describe('bark provider', () => {
         txid: 'txid-board-legacy',
         vtxoId: 'vtxo-board'
       }),
-      legacyBoardFundingAddress: jest.fn().mockResolvedValue(BOARD_FUNDING)
+      legacyBoardFundingAddress: jest
+        .fn()
+        .mockResolvedValue(LEGACY_BOARD_FUNDING)
     })
     await openWallet('boardpsbt-legacy', wallet)
     await provider.boardPsbt('boardpsbt-legacy', 'psbt-base64', {
-      address: BOARD_FUNDING.address,
-      expiryHeight: BOARD_FUNDING.expiryHeight,
+      address: LEGACY_BOARD_FUNDING.address,
+      expiryHeight: LEGACY_BOARD_FUNDING.expiryHeight,
       keypairIndex: 3
     })
     expect(wallet.legacyBoardFundingAddress).toHaveBeenCalledWith(
       3,
-      BOARD_FUNDING.expiryHeight
+      LEGACY_BOARD_FUNDING.expiryHeight
     )
-    expect(wallet.boardPsbt).toHaveBeenCalledWith('psbt-base64', BOARD_FUNDING)
+    expect(wallet.boardPsbt).toHaveBeenCalledWith(
+      'psbt-base64',
+      LEGACY_BOARD_FUNDING
+    )
   })
 
   it('boardPsbt refuses a keypair index that rebuilds to another address', async () => {
@@ -382,13 +684,13 @@ describe('bark provider', () => {
       boardPsbt: jest.fn(),
       legacyBoardFundingAddress: jest
         .fn()
-        .mockResolvedValue({ ...BOARD_FUNDING, address: 'bc1pother' })
+        .mockResolvedValue({ ...LEGACY_BOARD_FUNDING, address: 'bc1pother' })
     })
     await openWallet('boardpsbt-mismatch', wallet)
     await expect(
       provider.boardPsbt('boardpsbt-mismatch', 'psbt-base64', {
-        address: BOARD_FUNDING.address,
-        expiryHeight: BOARD_FUNDING.expiryHeight,
+        address: LEGACY_BOARD_FUNDING.address,
+        expiryHeight: LEGACY_BOARD_FUNDING.expiryHeight,
         keypairIndex: 3
       })
     ).rejects.toThrow(ARK_LEGACY_BOARD_FUNDING_MISMATCH)
@@ -619,7 +921,7 @@ describe('bark provider', () => {
       provider.openWallet({
         accountId: 'retry1',
         datadir: '/tmp/retry1',
-        mnemonic: MNEMONIC,
+        mnemonic: mnemonicFor('retry1'),
         server: SERVER
       })
     ).rejects.toThrow('network down')
@@ -630,7 +932,7 @@ describe('bark provider', () => {
       provider.openWallet({
         accountId: 'retry1',
         datadir: '/tmp/retry1',
-        mnemonic: MNEMONIC,
+        mnemonic: mnemonicFor('retry1'),
         server: SERVER
       })
     ).resolves.toBeUndefined()
@@ -647,7 +949,7 @@ describe('bark provider', () => {
     const args = {
       accountId: 'concurrent1',
       datadir: '/tmp/concurrent1',
-      mnemonic: MNEMONIC,
+      mnemonic: mnemonicFor('concurrent1'),
       server: SERVER
     }
     const first = provider.openWallet(args)
@@ -670,7 +972,7 @@ describe('bark provider', () => {
     const opening = provider.openWallet({
       accountId: 'released1',
       datadir: '/tmp/released1',
-      mnemonic: MNEMONIC,
+      mnemonic: mnemonicFor('released1'),
       server: SERVER
     })
     await flushPromises()
@@ -690,7 +992,7 @@ describe('bark provider', () => {
     const opening = provider.openWallet({
       accountId: 'releasedEarly1',
       datadir: '/tmp/releasedEarly1',
-      mnemonic: MNEMONIC,
+      mnemonic: mnemonicFor('releasedEarly1'),
       server: SERVER
     })
 
@@ -759,7 +1061,7 @@ describe('bark provider', () => {
     const reopening = provider.openWallet({
       accountId: 'releaseSlow1',
       datadir: '/tmp/releaseSlow1',
-      mnemonic: MNEMONIC,
+      mnemonic: mnemonicFor('releaseSlow1'),
       server: SERVER
     })
     await Promise.resolve()
@@ -784,7 +1086,7 @@ describe('bark provider', () => {
     const opening = provider.openWallet({
       accountId: 'releaseOpening1',
       datadir: '/tmp/releaseOpening1',
-      mnemonic: MNEMONIC,
+      mnemonic: mnemonicFor('releaseOpening1'),
       server: SERVER
     })
     await flushPromises()
@@ -810,7 +1112,7 @@ describe('bark provider', () => {
     const cancelled = provider.openWallet({
       accountId: 'releaseJoin1',
       datadir: '/tmp/releaseJoin1',
-      mnemonic: MNEMONIC,
+      mnemonic: mnemonicFor('releaseJoin1'),
       server: SERVER
     })
     await flushPromises()
@@ -821,7 +1123,7 @@ describe('bark provider', () => {
     const reopening = provider.openWallet({
       accountId: 'releaseJoin1',
       datadir: '/tmp/releaseJoin1',
-      mnemonic: MNEMONIC,
+      mnemonic: mnemonicFor('releaseJoin1'),
       server: SERVER
     })
     await flushPromises()
@@ -848,7 +1150,7 @@ describe('bark provider', () => {
     const waiting = provider.openWallet({
       accountId: 'releaseTwice1',
       datadir: '/tmp/releaseTwice1',
-      mnemonic: MNEMONIC,
+      mnemonic: mnemonicFor('releaseTwice1'),
       server: SERVER
     })
     const secondRelease = provider.releaseAllWallets()
@@ -868,7 +1170,7 @@ describe('bark provider', () => {
     const creating = provider.createWallet({
       accountId: 'releaseCreating1',
       datadir: '/tmp/releaseCreating1',
-      mnemonic: MNEMONIC,
+      mnemonic: mnemonicFor('releaseCreating1'),
       server: SERVER
     })
     await flushPromises()
@@ -933,7 +1235,7 @@ describe('bark provider', () => {
     const opening = provider.openWallet({
       accountId: 'releaseSyncing1',
       datadir: '/tmp/releaseSyncing1',
-      mnemonic: MNEMONIC,
+      mnemonic: mnemonicFor('releaseSyncing1'),
       server: SERVER
     })
     await flushPromises()
@@ -959,7 +1261,7 @@ describe('bark provider', () => {
       const cancelled = provider.openWallet({
         accountId: 'releaseSyncFail1',
         datadir: '/tmp/releaseSyncFail1',
-        mnemonic: MNEMONIC,
+        mnemonic: mnemonicFor('releaseSyncFail1'),
         server: SERVER
       })
       await jest.advanceTimersByTimeAsync(0)
@@ -973,7 +1275,7 @@ describe('bark provider', () => {
       await provider.openWallet({
         accountId: 'releaseSyncFail1',
         datadir: '/tmp/releaseSyncFail1',
-        mnemonic: MNEMONIC,
+        mnemonic: mnemonicFor('releaseSyncFail1'),
         server: SERVER
       })
 
@@ -1089,66 +1391,44 @@ describe('bark provider', () => {
     expect(__countWalletNotificationListeners()).toBe(0)
   })
 
-  it('refreshVtxos resolves with the txid when the wallet finishes first', async () => {
+  it('opens wallets with the delegated auto refresh strategy', async () => {
+    await openWallet('refConfig1', buildFakeWallet())
+    expect(Wallet.open).toHaveBeenCalledWith(
+      expect.anything(),
+      mnemonicFor('refConfig1'),
+      expect.objectContaining({
+        autoRefreshStrategy: AutoRefreshStrategy.Delegated
+      }),
+      expect.anything()
+    )
+  })
+
+  it('refreshVtxos submits a delegated refresh to the server', async () => {
     const wallet = buildFakeWallet({
-      refreshVtxos: jest.fn().mockResolvedValue('txid-refresh')
+      refreshVtxos: jest.fn(),
+      refreshVtxosDelegated: jest.fn().mockResolvedValue({ id: 3 })
     })
     await openWallet('ref1', wallet)
-    await expect(provider.refreshVtxos('ref1', ['vtxo1'])).resolves.toBe(
-      'txid-refresh'
-    )
-    expect(__countWalletNotificationListeners()).toBe(0)
+    await expect(
+      provider.refreshVtxos('ref1', ['vtxo1', 'vtxo2'])
+    ).resolves.toBeUndefined()
+    expect(wallet.refreshVtxosDelegated).toHaveBeenCalledWith([
+      'vtxo1',
+      'vtxo2'
+    ])
+    expect(wallet.refreshVtxos).not.toHaveBeenCalled()
   })
 
-  it('refreshVtxos resolves pending when the refresh movement notification wins', async () => {
+  it('refreshVtxos rejects when the server refuses the refresh', async () => {
     const wallet = buildFakeWallet({
-      refreshVtxos: jest.fn().mockReturnValue(new Promise(() => {}))
+      refreshVtxosDelegated: jest
+        .fn()
+        .mockRejectedValue(new Error('rounds disabled'))
     })
     await openWallet('ref2', wallet)
-    const pending = provider.refreshVtxos('ref2', ['vtxo1'])
-    __emitWalletNotification(movementCreatedEvent('round', 'bark.refresh'))
-    await expect(pending).resolves.toBe('pending')
-    expect(__countWalletNotificationListeners()).toBe(0)
-  })
-
-  it('refreshVtxos resolves pending on a round movement with the refresh kind', async () => {
-    const wallet = buildFakeWallet({
-      refreshVtxos: jest.fn().mockReturnValue(new Promise(() => {}))
-    })
-    await openWallet('ref6', wallet)
-    const pending = provider.refreshVtxos('ref6', ['vtxo1'])
-    __emitWalletNotification(movementCreatedEvent('refresh', 'bark.round'))
-    await expect(pending).resolves.toBe('pending')
-    expect(__countWalletNotificationListeners()).toBe(0)
-  })
-
-  it('refreshVtxos ignores movement notifications of other subsystems', async () => {
-    const wallet = buildFakeWallet({
-      refreshVtxos: jest.fn().mockResolvedValue('txid-late')
-    })
-    await openWallet('ref3', wallet)
-    const pending = provider.refreshVtxos('ref3', ['vtxo1'])
-    __emitWalletNotification(movementCreatedEvent('arkoor', 'bark.send'))
-    await expect(pending).resolves.toBe('txid-late')
-  })
-
-  it('refreshVtxos rejects when the wallet operation fails first', async () => {
-    const wallet = buildFakeWallet({
-      refreshVtxos: jest.fn().mockRejectedValue(new Error('round failed'))
-    })
-    await openWallet('ref4', wallet)
-    await expect(provider.refreshVtxos('ref4', ['vtxo1'])).rejects.toThrow(
-      'round failed'
+    await expect(provider.refreshVtxos('ref2', ['vtxo1'])).rejects.toThrow(
+      'rounds disabled'
     )
-    expect(__countWalletNotificationListeners()).toBe(0)
-  })
-
-  it('refreshVtxos maps an undefined txid to an empty string', async () => {
-    const wallet = buildFakeWallet({
-      refreshVtxos: jest.fn().mockResolvedValue(undefined)
-    })
-    await openWallet('ref5', wallet)
-    await expect(provider.refreshVtxos('ref5', ['vtxo1'])).resolves.toBe('')
   })
 
   it('sendOnchain resolves with the offboard txid', async () => {
@@ -1202,34 +1482,34 @@ describe('bark provider', () => {
     ).resolves.toBe('second-txid')
   })
 
-  it('a finishing refresh keeps the guard of another one that timed out', async () => {
+  it('a finishing offboard keeps the guard of another one that timed out', async () => {
     jest.useFakeTimers()
-    const firstRefresh = createDeferred<string>()
-    const secondRefresh = createDeferred<string>()
+    const firstOffboard = createDeferred<{ txid: string }>()
+    const secondOffboard = createDeferred<{ txid: string }>()
     const wallet = buildFakeWallet({
-      refreshVtxos: jest
+      offboardVtxos: jest
         .fn()
-        .mockReturnValueOnce(firstRefresh.promise)
-        .mockReturnValueOnce(secondRefresh.promise)
+        .mockReturnValueOnce(firstOffboard.promise)
+        .mockReturnValueOnce(secondOffboard.promise)
     })
-    await openWallet('refGuard1', wallet)
-    const timedOut = provider.refreshVtxos('refGuard1', ['vtxo1'])
+    await openWallet('offGuard1', wallet)
+    const timedOut = provider.offboardVtxos('offGuard1', ['vtxo1'], 'tb1qdest')
     await jest.advanceTimersByTimeAsync(10_000)
-    const finishing = provider.refreshVtxos('refGuard1', ['vtxo2'])
+    const finishing = provider.offboardVtxos('offGuard1', ['vtxo2'], 'tb1qdest')
     await Promise.all([
       expect(timedOut).rejects.toThrow('no movement created within timeout'),
       jest.advanceTimersByTimeAsync(20_001)
     ])
-    secondRefresh.resolve('second-txid')
+    secondOffboard.resolve({ txid: 'second-txid' })
     await expect(finishing).resolves.toBe('second-txid')
     jest.useRealTimers()
 
     await expect(
-      provider.refreshVtxos('refGuard1', ['vtxo3'])
+      provider.offboardVtxos('offGuard1', ['vtxo3'], 'tb1qdest')
     ).rejects.toBeInstanceOf(ArkOperationBusyError)
 
-    firstRefresh.resolve('first-txid')
-    await firstRefresh.promise
+    firstOffboard.resolve({ txid: 'first-txid' })
+    await firstOffboard.promise
   })
 
   it('sendOnchain refuses a retry while a timed-out send still runs', async () => {

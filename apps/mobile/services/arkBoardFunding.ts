@@ -23,6 +23,7 @@ import type { Network } from '@/types/settings/blockchain'
 import {
   buildArkBoardCosignPsbt,
   canAccountFundArkBoard,
+  hasArkBoardCosignSessionExpired,
   isArkBoardIntentFresh
 } from '@/utils/arkBoardFunding'
 import { getArkSwapRequiredBoardSats } from '@/utils/arkSwap'
@@ -58,6 +59,11 @@ async function assertArkBoardIntentFresh(intent: ArkBoardIntent) {
     fetchArkTipHeight(intent.serverId, intent.arkAccountId),
     fetchArkBoardIntentLifetime(intent)
   ])
+  // Checked after those requests, right before registering: the session may
+  // close while they run.
+  if (hasArkBoardCosignSessionExpired(intent, Date.now())) {
+    throw new Error(t('ark.board.cosign.error.sessionExpired'))
+  }
   const fresh =
     lifetimeBlocks !== undefined &&
     isArkBoardIntentFresh({

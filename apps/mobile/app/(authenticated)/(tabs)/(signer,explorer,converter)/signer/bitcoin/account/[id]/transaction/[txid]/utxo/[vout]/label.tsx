@@ -42,7 +42,9 @@ function UtxoLabel() {
     <SSScrollView keyboardDismissMode="interactive">
       <Stack.Screen
         options={{
-          headerTitle: () => <SSText>{t('transaction.edit.label.utxo')}</SSText>
+          headerTitle: () => (
+            <SSText uppercase>{t('transaction.edit.label.utxo')}</SSText>
+          )
         }}
       />
       <SSVStack gap="none" style={{ padding: 20 }}>

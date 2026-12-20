@@ -109,35 +109,50 @@ export default function NostrCalendarsScreen() {
             ? t('nostrIdentity.calendar.editCalendar')
             : t('nostrIdentity.calendar.newCalendar')
         }
-        confirmLabel={t('common.save')}
-        onConfirm={screen.handleSaveEditor}
+        showLabel={false}
         onClose={screen.handleCloseEditor}
       >
-        <SSVStack gap="sm" widthFull>
-          <SSTextInput
-            align="left"
-            size="small"
-            value={editor?.title ?? ''}
-            maxLength={NOSTR_CALENDAR_TITLE_MAX_LENGTH}
-            placeholder={t('nostrIdentity.calendar.form.title')}
-            onChangeText={handleChangeTitle}
-          />
-          <SSTextInput
-            align="left"
-            size="small"
-            value={editor?.description ?? ''}
-            placeholder={t('nostrIdentity.calendar.description')}
-            onChangeText={handleChangeDescription}
-          />
-          {editor?.calendar ? (
-            <SSButton
-              label={t('nostrIdentity.calendar.deleteCalendar')}
-              variant="danger"
-              loading={screen.deleting}
-              disabled={screen.deleting || screen.saving}
-              onPress={screen.handleDeleteCalendar}
+        <SSVStack justifyBetween widthFull>
+          <SSVStack gap="sm" widthFull>
+            <SSTextInput
+              align="left"
+              size="small"
+              value={editor?.title ?? ''}
+              maxLength={NOSTR_CALENDAR_TITLE_MAX_LENGTH}
+              placeholder={t('nostrIdentity.calendar.form.title')}
+              onChangeText={handleChangeTitle}
             />
-          ) : null}
+            <SSTextInput
+              align="left"
+              size="small"
+              value={editor?.description ?? ''}
+              placeholder={t('nostrIdentity.calendar.description')}
+              onChangeText={handleChangeDescription}
+            />
+          </SSVStack>
+          <SSVStack gap="sm" widthFull>
+            <SSButton
+              label={t('common.save')}
+              variant="secondary"
+              loading={screen.saving}
+              disabled={screen.saving || screen.deleting}
+              onPress={screen.handleSaveEditor}
+            />
+            {editor?.calendar ? (
+              <SSButton
+                label={t('nostrIdentity.calendar.deleteCalendar')}
+                variant="danger"
+                loading={screen.deleting}
+                disabled={screen.deleting || screen.saving}
+                onPress={screen.handleDeleteCalendar}
+              />
+            ) : null}
+            <SSButton
+              label={t('common.cancel')}
+              variant="ghost"
+              onPress={screen.handleCloseEditor}
+            />
+          </SSVStack>
         </SSVStack>
       </SSModal>
     </SSMainLayout>

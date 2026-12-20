@@ -15,6 +15,8 @@ import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useLightningStore } from '@/store/lightning'
+import { useServiceAccessStore } from '@/store/serviceAccess'
+import { Typography } from '@/styles'
 import { getAllClipboardContent } from '@/utils/clipboard'
 import type { DetectedContent } from '@/utils/contentDetector'
 import { parseLndConnectionInput } from '@/utils/lndRestRemoteConfig'
@@ -32,6 +34,7 @@ export default function LNDRestPage() {
   const [setConfig, setConnected, setNodeInfo] = useLightningStore(
     useShallow((s) => [s.setConfig, s.setConnected, s.setNodeInfo])
   )
+  const connectService = useServiceAccessStore((state) => state.connectService)
   const [cameraModalVisible, setCameraModalVisible] = useState(false)
   const [connectionString, setConnectionString] = useState('')
   const [isConnecting, setIsConnecting] = useState(false)
@@ -51,6 +54,7 @@ export default function LNDRestPage() {
       setConfig(config)
       setNodeInfo(nodeInfo)
       setConnected(true)
+      connectService('lightning')
 
       toast.success(t('lightning.lndRest.connectSuccess'))
       setTimeout(() => {
@@ -247,6 +251,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     borderWidth: 1,
     color: '#fff',
+    fontFamily: Typography.geistRegular,
     height: 100,
     padding: 12,
     textAlignVertical: 'top',

@@ -45,7 +45,10 @@ import {
 import { formatMessage } from '@/utils/notice'
 import { extractTransactionDataFromPSBT } from '@/utils/psbt'
 import { buildOwnedOutpoints } from '@/utils/sankeyInputOwnership'
-import { mapBuildTransactionError } from '@/utils/transaction'
+import {
+  getMultisigSpendPolicy,
+  mapBuildTransactionError
+} from '@/utils/transaction'
 import { getUnusedInternalAddresses } from '@/utils/unusedInternalAddresses'
 import { isWifAccount } from '@/utils/wif'
 
@@ -153,6 +156,7 @@ async function buildCpfpReplacement(
   const result = buildCpfpDraft({
     destination: getSelfDestination(account, wallet),
     destinationLabel: t('transaction.feeReplacement.cpfp'),
+    multisig: getMultisigSpendPolicy(account),
     parentFee: tx.fee ?? 0,
     parentVsize: tx.vsize ?? 0,
     targetFeeRate: feeRate,
@@ -262,7 +266,8 @@ export function useTransactionFeeReplacement({
   const backend = useBlockchainStore(
     (state) => state.configs[state.selectedNetwork].server.backend
   )
-  const { nextBlockFee } = useNetworkInfo()
+  const { isFetchingNetworkInfo, nextBlockFee, refetchNetworkInfo } =
+    useNetworkInfo()
   const [replaceDraft, draftInProgress] = useTransactionBuilderStore(
     useShallow((state) => [
       state.replaceDraft,
@@ -343,8 +348,10 @@ export function useTransactionFeeReplacement({
     feeRateSliderMax: Math.max(getFeeRateSliderMax(nextBlockFee), minFeeRate),
     isAvailable,
     isBuilding: isPending,
+    isFetchingNetworkInfo,
     minFeeRate,
     nextBlockFee,
+    refetchNetworkInfo,
     submitFeeReplacement: mutate,
     tx
   }

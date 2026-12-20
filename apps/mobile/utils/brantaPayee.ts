@@ -104,7 +104,7 @@ function labelWithPayeeName(label: string, payeeName: string): string {
   ) {
     return trimmedLabel
   }
-  return `${trimmedLabel},${trimmedName}`
+  return `${trimmedLabel}, ${trimmedName}`
 }
 
 function isRecipientOutput(output: LabeledOutput): boolean {
@@ -142,7 +142,7 @@ function paymentHistoryLabel(
     .filter(Boolean)
 
   if (!includePayeeName) {
-    return labels.join(',')
+    return labels.join(', ')
   }
 
   for (const payee of payeesFromOutputs(outputs)) {
@@ -157,7 +157,7 @@ function paymentHistoryLabel(
     }
   }
 
-  return labels.join(',')
+  return labels.join(', ')
 }
 
 function attachBrantaPayees(

@@ -73,8 +73,30 @@ describe('submitAccountPassword', () => {
 
     const result = await submitAccountPassword(account, 'right', NOW)
 
-    expect(result).toStrictEqual({ kind: 'locked', remainingMs: 30_000 })
+    expect(result).toStrictEqual({ kind: 'locked', lockedUntil: NOW + 30_000 })
     expect(unlockAccountSecrets).not.toHaveBeenCalled()
+  })
+
+  it('reports the lockout on the wrong password that starts it', async () => {
+    useAuthStore.setState({
+      accountPasswordAttempts: { [account.id]: { failed: 5, lockedUntil: 0 } }
+    })
+    jest.mocked(unlockAccountSecrets).mockResolvedValue(null)
+
+    const result = await submitAccountPassword(account, 'wrong', NOW)
+
+    expect(result).toStrictEqual({ kind: 'locked', lockedUntil: NOW + 30_000 })
+  })
+
+  it('reports a wrong password while free tries are left', async () => {
+    useAuthStore.setState({
+      accountPasswordAttempts: { [account.id]: { failed: 3, lockedUntil: 0 } }
+    })
+    jest.mocked(unlockAccountSecrets).mockResolvedValue(null)
+
+    const result = await submitAccountPassword(account, 'wrong', NOW)
+
+    expect(result).toStrictEqual({ kind: 'wrong', left: undefined })
   })
 
   it('deletes the account at the limit when the delete option is on', async () => {
@@ -124,7 +146,7 @@ describe('checkAccountPassword', () => {
 
     const result = await checkAccountPassword(account.id, change, NOW)
 
-    expect(result).toStrictEqual({ kind: 'locked', remainingMs: 30_000 })
+    expect(result).toStrictEqual({ kind: 'locked', lockedUntil: NOW + 30_000 })
     expect(change).not.toHaveBeenCalled()
   })
 })

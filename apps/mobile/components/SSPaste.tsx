@@ -9,7 +9,7 @@ import SSText from '@/components/SSText'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { Colors } from '@/styles'
+import { Colors, Typography } from '@/styles'
 import { getAllClipboardContent } from '@/utils/clipboard'
 import {
   detectContentByContext,
@@ -385,6 +385,7 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     borderWidth: 1,
     color: Colors.white,
+    fontFamily: Typography.geistRegular,
     fontSize: 14,
     maxHeight: 400,
     minHeight: 200,

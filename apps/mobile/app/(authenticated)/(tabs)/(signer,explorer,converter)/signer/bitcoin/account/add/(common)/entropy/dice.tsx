@@ -1,12 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
-import {
-  Alert,
-  ScrollView,
-  StyleSheet,
-  useWindowDimensions,
-  View
-} from 'react-native'
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -23,6 +17,7 @@ import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
 import SSDice from '@/components/SSDice'
 import SSText from '@/components/SSText'
+import SSWeakEntropyModal from '@/components/SSWeakEntropyModal'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
@@ -72,6 +67,7 @@ export default function DiceEntropy() {
 
   const [rolls, setRolls] = useState<number[]>([])
   const [mixEntropy, setMixEntropy] = useState(true)
+  const [weakWarningVisible, setWeakWarningVisible] = useState(false)
 
   const complete = rolls.length >= totalRolls
   const rollSymbols = rolls.map(String)
@@ -105,27 +101,23 @@ export default function DiceEntropy() {
     return mixEntropy ? mixWithSystemEntropy(userEntropy, bits) : userEntropy
   }
 
+  function handleCloseWeakWarning() {
+    setWeakWarningVisible(false)
+  }
+
+  function handleConfirmWeakContinue() {
+    setWeakWarningVisible(false)
+    try {
+      finishWithEntropy(buildEntropy())
+    } catch {
+      toast.error(t('account.entropy.generateError'))
+    }
+  }
+
   function handleContinue() {
     try {
       if (weakUnmixed) {
-        Alert.alert(
-          t('account.entropy.weakInputTitle'),
-          t('account.entropy.weakInputUnmixed'),
-          [
-            { style: 'cancel', text: t('common.cancel') },
-            {
-              onPress: () => {
-                try {
-                  finishWithEntropy(buildEntropy())
-                } catch {
-                  toast.error(t('account.entropy.generateError'))
-                }
-              },
-              style: 'destructive',
-              text: t('account.entropy.continueAnyway')
-            }
-          ]
-        )
+        setWeakWarningVisible(true)
         return
       }
       finishWithEntropy(buildEntropy())
@@ -217,13 +209,6 @@ export default function DiceEntropy() {
               <SSText size="xs" color="muted">
                 {t('account.entropy.mixWithDeviceDescription')}
               </SSText>
-              {rolls.length > 0 ? (
-                <SSButton
-                  variant="ghost"
-                  label={t('common.undo')}
-                  onPress={handleUndo}
-                />
-              ) : null}
               {complete ? (
                 <SSButton
                   variant="secondary"
@@ -231,10 +216,22 @@ export default function DiceEntropy() {
                   onPress={handleContinue}
                 />
               ) : null}
+              {rolls.length > 0 ? (
+                <SSButton
+                  variant="ghost"
+                  label={t('common.undo')}
+                  onPress={handleUndo}
+                />
+              ) : null}
             </SSVStack>
           </SSVStack>
         </ScrollView>
       </SSVStack>
+      <SSWeakEntropyModal
+        visible={weakWarningVisible}
+        onConfirm={handleConfirmWeakContinue}
+        onClose={handleCloseWeakWarning}
+      />
     </SSMainLayout>
   )
 }

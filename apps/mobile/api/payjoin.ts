@@ -15,6 +15,7 @@ import {
   senderExtractRequest,
   senderProcessResponse
 } from '@/api/payjoinNative'
+import { ARK_BOARD_COSIGN_SESSION_EXPIRED } from '@/constants/ark'
 import { PSBT_MAGIC_BASE64 } from '@/constants/btc'
 import {
   PAYJOIN_BIP77_SEND_TIMEOUT_MS,
@@ -23,6 +24,7 @@ import {
   PAYJOIN_BOARD_TXID_MISMATCH_ERROR,
   PAYJOIN_DEFAULT_PJOS,
   PAYJOIN_FETCH_TIMEOUT_MS,
+  PAYJOIN_MIN_SESSION_EXPIRE_SECONDS,
   PAYJOIN_MISSING_RECEIVE_SCRIPT_ERROR,
   PAYJOIN_NATIVE_HTTP_TIMEOUT_MS,
   PAYJOIN_QUICK_POLL_DEFAULT_MS,
@@ -41,6 +43,7 @@ import type {
   PayjoinWalletCallbacks
 } from '@/types/payjoin'
 import type { Network as AppNetwork } from '@/types/settings/blockchain'
+import { capTtlToArkBoardCosignSession } from '@/utils/arkBoardFunding'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import { SigningCancelledError } from '@/utils/errors'
 import { isSuccessfulHttpStatus } from '@/utils/http'
@@ -1252,6 +1255,50 @@ async function resumePersistedReceiverSession(
   }
 }
 
+const MIN_RECEIVER_MAILBOX_MS =
+  PAYJOIN_MIN_SESSION_EXPIRE_SECONDS * MS_PER_SECOND
+
+// Read at each use, not once up front: relay attempts take time, and a board
+// mailbox must still close before its cosign session.
+function capReceiverTtlMs(
+  requestedTtlMs: number,
+  board: PayjoinBoardDestination | undefined
+): number {
+  if (!board) {
+    return requestedTtlMs
+  }
+  return Math.max(
+    0,
+    capTtlToArkBoardCosignSession(requestedTtlMs, board, Date.now())
+  )
+}
+
+// The native mailbox lives at least MIN_RECEIVER_MAILBOX_MS, so a board
+// cosign session with less left cannot get one that closes in time.
+function resolveMailboxTtlMs(
+  requestedTtlMs: number,
+  board: PayjoinBoardDestination | undefined
+): number {
+  const ttlMs = capReceiverTtlMs(requestedTtlMs, board)
+  if (board && ttlMs < MIN_RECEIVER_MAILBOX_MS) {
+    throw new Error(ARK_BOARD_COSIGN_SESSION_EXPIRED)
+  }
+  return ttlMs
+}
+
+function resolveCreatedReceiverStatus(
+  nativeState: string | undefined,
+  ttlMs: number
+): 'error' | 'expired' | 'ready' {
+  if (!nativeState) {
+    return 'error'
+  }
+  if (ttlMs === 0) {
+    return 'expired'
+  }
+  return 'ready'
+}
+
 async function createReceivePayjoinSession(params: {
   accountId: string
   address: string
@@ -1275,8 +1322,7 @@ async function createReceivePayjoinSession(params: {
 
   const relays = getShuffledOhttpRelays()
   const { directoryUrl, hasCustomDirectory } = params.deps.settings
-  const ttlMs = params.ttlMs ?? params.deps.settings.sessionTtlMs
-  const expireSeconds = Math.floor(ttlMs / MS_PER_SECOND)
+  const requestedTtlMs = params.ttlMs ?? params.deps.settings.sessionTtlMs
 
   let pjUri: string | undefined
   let nativeState: string | undefined
@@ -1291,11 +1337,13 @@ async function createReceivePayjoinSession(params: {
           address: params.address.slice(0, 12),
           relay
         })
+        resolveMailboxTtlMs(requestedTtlMs, params.board)
         await fetchOhttpKeys(relay, directoryUrl)
+        const mailboxTtlMs = resolveMailboxTtlMs(requestedTtlMs, params.board)
         const handle = await createReceiverSession({
           address: params.address,
           directoryUrl,
-          expireSeconds,
+          expireSeconds: Math.floor(mailboxTtlMs / MS_PER_SECOND),
           ohttpRelayUrl: relay,
           receiveScriptHex
         })
@@ -1313,6 +1361,12 @@ async function createReceivePayjoinSession(params: {
         })
         break
       } catch (error) {
+        if (
+          error instanceof Error &&
+          error.message === ARK_BOARD_COSIGN_SESSION_EXPIRED
+        ) {
+          throw error
+        }
         lastError = error
         payjoinWarn('receiver create relay failed', {
           error: compactError(error),
@@ -1366,6 +1420,10 @@ async function createReceivePayjoinSession(params: {
     throw new Error('payjoin receiver URI missing')
   }
   const parsed = parsePayjoinUri(pjUri)
+
+  // The mailbox exists now: a session that closed meanwhile stores as already
+  // expired instead of throwing away the mailbox's handle.
+  const ttlMs = capReceiverTtlMs(requestedTtlMs, params.board)
   const session = buildNewSession({
     accountId: params.accountId,
     address: params.address,
@@ -1379,7 +1437,7 @@ async function createReceivePayjoinSession(params: {
     protocol,
     role: 'receiver',
     // 'ready' = mailbox created (URI has pj=); poll moves it to 'waiting'.
-    status: nativeState ? 'ready' : 'error',
+    status: resolveCreatedReceiverStatus(nativeState, ttlMs),
     ttlMs,
     uri: pjUri
   })

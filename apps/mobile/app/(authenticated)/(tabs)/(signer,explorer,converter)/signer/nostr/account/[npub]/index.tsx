@@ -28,6 +28,7 @@ import {
 } from '@/constants/nostr'
 import { useContentHandler } from '@/hooks/useContentHandler'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
@@ -75,7 +76,8 @@ export default function NostrAccountLanding() {
     : []
 
   const relaysSelected = hasNostrRelaysSelected(identity?.relays, relays)
-  const relayConnected = identity?.relayConnected === true
+  const isNostrAllowed = useServiceAccess('nostr')
+  const relayConnected = isNostrAllowed && identity?.relayConnected === true
   const relaysAvailable = effectiveRelays.length > 0
 
   const connectionQuery = useQuery({
@@ -120,7 +122,9 @@ export default function NostrAccountLanding() {
 
   const { data: nip05Valid } = useQuery({
     queryFn:
-      pubkeyHex && nip05 ? () => validateNip05(pubkeyHex, nip05) : skipToken,
+      isNostrAllowed && pubkeyHex && nip05
+        ? () => validateNip05(pubkeyHex, nip05)
+        : skipToken,
     queryKey: ['nostr', 'nip05-valid', npub, nip05],
     staleTime: NOSTR_RELAY_REACHABILITY_STALE_TIME_MS
   })
@@ -282,7 +286,7 @@ export default function NostrAccountLanding() {
         }
         npub={npub}
         privacyMode={privacyMode}
-        relayConnected={identity.relayConnected === true}
+        relayConnected={relayConnected}
         relays={effectiveRelays}
         onNotePress={handleNotePress}
         onZapPress={handleZapPress}

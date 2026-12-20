@@ -171,8 +171,7 @@ function AddressDetails() {
   const automaticTagsByTxid = getAutomaticTagsByTxid(account)
 
   if (!address) {
-    router.back()
-    return null
+    return <Redirect href={`/signer/bitcoin/account/${accountId}`} />
   }
 
   const exposureAnalysis = analyzeAccountExposure(account, {
@@ -196,7 +195,9 @@ function AddressDetails() {
     <>
       <Stack.Screen
         options={{
-          headerTitle: () => <SSText>{t('address.details.title')}</SSText>
+          headerTitle: () => (
+            <SSText uppercase>{t('address.details.title')}</SSText>
+          )
         }}
       />
       <SSExposureSweepConfirmModal
@@ -205,8 +206,11 @@ function AddressDetails() {
         onConfirm={confirmSweep}
         onCancel={cancelSweep}
       />
-      <ScrollView>
-        <SSMainLayout style={{ paddingBottom: 24, paddingTop: 12 }}>
+      <SSMainLayout style={{ paddingTop: 12 }}>
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: 24 }}
+          showsVerticalScrollIndicator={false}
+        >
           <SSVStack>
             <SSVStack>
               <SSText weight="bold" uppercase size="md">
@@ -416,14 +420,15 @@ function AddressDetails() {
               />
             </SSVStack>
           </SSVStack>
-        </SSMainLayout>
-      </ScrollView>
+        </ScrollView>
+      </SSMainLayout>
       <SSModal
         visible={showKeyPinEntry}
         onClose={() => setShowKeyPinEntry(false)}
       >
         {showKeyPinEntry && (
           <SSPinAuth
+            passwordTitle={t('account.enter.password')}
             title={t('account.enter.pin')}
             onSuccess={handleRevealKeys}
             onTriesOver={handleKeyPinTriesOver}
@@ -433,6 +438,7 @@ function AddressDetails() {
       </SSModal>
       <SSAccountPasswordPrompt
         error={passwordPrompt.prompt.error}
+        locked={passwordPrompt.prompt.locked}
         onCancel={passwordPrompt.cancel}
         onSubmit={passwordPrompt.submit}
         reason={passwordPrompt.prompt.reason}

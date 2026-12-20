@@ -8,6 +8,7 @@ import type { MempoolBasicData } from '@/api/explorerMempool'
 import { getLocalPriceSeries, isUsablePrice } from '@/api/localPrices'
 import BitcoinRpc from '@/api/rpc'
 import { MS_PER_SECOND, SECONDS_PER_DAY } from '@/constants/time'
+import { useAutoConnection } from '@/hooks/useAutoConnection'
 import useMempoolOracle from '@/hooks/useMempoolOracle'
 import { useBlockchainStore } from '@/store/blockchain'
 import type { Block, MemPoolFees } from '@/types/models/Blockchain'
@@ -179,8 +180,10 @@ export function useChainTipData() {
     useShallow((state) => [state.selectedNetwork, state.configs])
   )
   const { server } = configs[selectedNetwork]
+  const isAuto = useAutoConnection()
 
   return useQuery({
+    enabled: isAuto,
     queryFn: () =>
       withExplorerTimeout(
         fetchChainTipData(

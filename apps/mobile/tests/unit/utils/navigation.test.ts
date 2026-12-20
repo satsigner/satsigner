@@ -10,6 +10,10 @@ describe('navigation utils', () => {
       expect(showNavigation('/settings', 1)).toBe(false)
     })
 
+    it('returns false for upcoming screen', () => {
+      expect(showNavigation('/upcoming', 4)).toBe(false)
+    })
+
     it('returns false when depth exceeds 4', () => {
       expect(showNavigation('/signer/bitcoin/account/123/settings', 5)).toBe(
         false

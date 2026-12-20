@@ -129,6 +129,7 @@ export default function EcashSeedPage() {
       >
         {showPinEntry && (
           <SSPinAuth
+            passwordTitle={t('account.enter.password')}
             title={t('account.enter.pin')}
             onSuccess={handleSuccessPin}
             onTriesOver={handlePinTriesOver}

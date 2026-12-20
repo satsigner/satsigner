@@ -39,7 +39,7 @@ import { useNostrStore } from '@/store/nostr'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
 import { useSettingsStore } from '@/store/settings'
 import { useWalletsStore } from '@/store/wallets'
-import { Colors } from '@/styles'
+import { Colors, Typography } from '@/styles'
 import { DEFAULT_WORD_LIST } from '@/types/bips/39'
 import type { Key } from '@/types/models/Account'
 import { readRawAccountSecrets } from '@/utils/accountPassword'
@@ -582,6 +582,7 @@ export default function Developer() {
       >
         {sheet.kind === 'backupPin' && (
           <SSPinAuth
+            passwordTitle={t('account.enter.password')}
             title={t('account.enter.pin')}
             onSuccess={handleBackupPinSuccess}
             onTriesOver={() => setSheet(backupReturnTo)}
@@ -633,18 +634,18 @@ export default function Developer() {
             </SSText>
             <SSVStack gap="sm" widthFull>
               <SSButton
-                label={t('settings.developer.backupEncryptShare')}
-                onPress={handleEncryptAndShare}
-                loading={encryptingBackupFor === 'share'}
-                disabled={encryptingBackupFor === 'file'}
-                variant="default"
-              />
-              <SSButton
                 label={t('settings.developer.backupEncryptSaveFile')}
                 onPress={handleEncryptAndSaveFile}
                 loading={encryptingBackupFor === 'file'}
                 disabled={encryptingBackupFor === 'share'}
                 variant="secondary"
+              />
+              <SSButton
+                label={t('settings.developer.backupEncryptShare')}
+                onPress={handleEncryptAndShare}
+                loading={encryptingBackupFor === 'share'}
+                disabled={encryptingBackupFor === 'file'}
+                variant="default"
               />
             </SSVStack>
           </SSVStack>
@@ -670,6 +671,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     borderWidth: 1,
     color: Colors.gray['200'],
+    fontFamily: Typography.geistRegular,
     padding: 12,
     width: '100%'
   }

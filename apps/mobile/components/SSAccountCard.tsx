@@ -9,6 +9,7 @@ import Animated, {
   withTiming
 } from 'react-native-reanimated'
 
+import { PRIVACY_MASK } from '@/constants/privacy'
 import { MS_PER_SECOND } from '@/constants/time'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
@@ -55,6 +56,7 @@ type SSAccountCardProps = Pick<
   syncStatus?: Account['syncStatus']
   lastSyncedAt?: Account['lastSyncedAt']
   stats?: SSAccountCardStat[]
+  boardingSats?: number
 }
 
 function SSAccountCard({
@@ -73,6 +75,7 @@ function SSAccountCard({
   syncStatus,
   lastSyncedAt,
   stats,
+  boardingSats = 0,
   btcPrice,
   currencyUnit,
   fiatCurrency,
@@ -279,6 +282,13 @@ function SSAccountCard({
                       {fiatCurrency}
                     </SSText>
                   </SSHStack>
+                ) : null}
+                {boardingSats > 0 ? (
+                  <SSText size="xs" style={{ color: Colors.warning }}>
+                    {t('ark.balance.breakdown.pendingBoard')}:{' '}
+                    {privacyMode ? PRIVACY_MASK : formatNumber(boardingSats)}{' '}
+                    {t('bitcoin.sats')}
+                  </SSText>
                 ) : null}
               </SSVStack>
               {stats && stats.length > 0 ? (
