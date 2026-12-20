@@ -1,0 +1,60 @@
+# Bitcoin Agent Protocol v1.0.0 — GBNF grammar for llama.cpp constrained decoding.
+# Constrains model output to a single valid JSON tool call with no secret/signing primitives.
+
+root ::= ws tool-call ws
+
+tool-call ::= draft-send | draft-consolidate | explain-psbt | audit-utxo-privacy | search-labels | estimate-fee-bump | explain-descriptor | refuse
+
+draft-send ::= "{" ws "\"tool\"" ws ":" ws "\"draft_send\"" ws "," ws "\"args\"" ws ":" ws draft-send-args ws "}"
+draft-send-args ::= "{" ws "\"recipient\"" ws ":" ws address-str ws "," ws "\"amount_sats\"" ws ":" ws positive-int (ws "," ws draft-send-opt)* ws "}"
+draft-send-opt ::= "\"fee_rate_sat_vb\"" ws ":" ws number | "\"selected_outpoints\"" ws ":" ws outpoint-array | "\"utxo_filter\"" ws ":" ws utxo-filter | "\"label\"" ws ":" ws string | "\"rbf\"" ws ":" ws boolean
+
+draft-consolidate ::= "{" ws "\"tool\"" ws ":" ws "\"draft_consolidate\"" ws "," ws "\"args\"" ws ":" ws draft-consolidate-args ws "}"
+draft-consolidate-args ::= "{" ws "\"fee_rate_sat_vb\"" ws ":" ws number (ws "," ws draft-consolidate-opt)* ws "}"
+draft-consolidate-opt ::= "\"selected_outpoints\"" ws ":" ws outpoint-array | "\"utxo_filter\"" ws ":" ws utxo-filter | "\"destination\"" ws ":" ws address-str | "\"label\"" ws ":" ws string
+
+explain-psbt ::= "{" ws "\"tool\"" ws ":" ws "\"explain_psbt\"" ws "," ws "\"args\"" ws ":" ws explain-psbt-args ws "}"
+explain-psbt-args ::= "{" ws "\"psbt_base64\"" ws ":" ws psbt-str (ws "," ws "\"network\"" ws ":" ws network-str)? ws "}"
+
+audit-utxo-privacy ::= "{" ws "\"tool\"" ws ":" ws "\"audit_utxo_privacy\"" ws "," ws "\"args\"" ws ":" ws audit-utxo-privacy-args ws "}"
+audit-utxo-privacy-args ::= "{" ws (audit-opt (ws "," ws audit-opt)*)? ws "}"
+audit-opt ::= "\"spend_amount_sats\"" ws ":" ws positive-int | "\"selected_outpoints\"" ws ":" ws outpoint-array | "\"utxo_filter\"" ws ":" ws utxo-filter
+
+search-labels ::= "{" ws "\"tool\"" ws ":" ws "\"search_labels\"" ws "," ws "\"args\"" ws ":" ws search-labels-args ws "}"
+search-labels-args ::= "{" ws "\"query\"" ws ":" ws string (ws "," ws search-labels-opt)* ws "}"
+search-labels-opt ::= "\"record_type\"" ws ":" ws bip329-type-str | "\"limit\"" ws ":" ws positive-int
+
+estimate-fee-bump ::= "{" ws "\"tool\"" ws ":" ws "\"estimate_fee_bump\"" ws "," ws "\"args\"" ws ":" ws estimate-fee-bump-args ws "}"
+estimate-fee-bump-args ::= "{" ws "\"txid\"" ws ":" ws txid-str ws "," ws "\"strategy\"" ws ":" ws fee-strategy-str ws "," ws "\"target_fee_rate_sat_vb\"" ws ":" ws number ws "}"
+
+explain-descriptor ::= "{" ws "\"tool\"" ws ":" ws "\"explain_descriptor\"" ws "," ws "\"args\"" ws ":" ws explain-descriptor-args ws "}"
+explain-descriptor-args ::= "{" ws "\"descriptor\"" ws ":" ws string ws "}"
+
+refuse ::= "{" ws "\"tool\"" ws ":" ws "\"refuse\"" ws "," ws "\"args\"" ws ":" ws refuse-args ws "}"
+refuse-args ::= "{" ws "\"reason_code\"" ws ":" ws refuse-reason-str ws "," ws "\"message\"" ws ":" ws string ws "}"
+
+utxo-filter ::= "{" ws (utxo-filter-opt (ws "," ws utxo-filter-opt)*)? ws "}"
+utxo-filter-opt ::= "\"kyc\"" ws ":" ws (boolean | "null") | "\"min_value_sats\"" ws ":" ws nonneg-int | "\"max_value_sats\"" ws ":" ws nonneg-int | "\"min_confirmations\"" ws ":" ws nonneg-int | "\"include_labels\"" ws ":" ws string-array | "\"exclude_labels\"" ws ":" ws string-array
+
+network-str ::= "\"bitcoin\"" | "\"testnet\"" | "\"signet\"" | "\"regtest\""
+bip329-type-str ::= "\"tx\"" | "\"addr\"" | "\"pubkey\"" | "\"input\"" | "\"output\"" | "\"xpub\""
+fee-strategy-str ::= "\"rbf\"" | "\"cpfp\""
+refuse-reason-str ::= "\"secret_access_denied\"" | "\"signing_not_permitted\"" | "\"prompt_injection_detected\"" | "\"invalid_bitcoin_primitive\"" | "\"policy_violation\""
+
+address-str ::= "\"" [a-zA-Z0-9]+ "\""
+psbt-str ::= "\"cHNidP8" [A-Za-z0-9+/=]+ "\""
+txid-str ::= "\"" hex64 "\""
+outpoint-str ::= "\"" hex64 ":" nonneg-int "\""
+outpoint-array ::= "[" ws (outpoint-str (ws "," ws outpoint-str)*)? ws "]"
+string-array ::= "[" ws (string (ws "," ws string)*)? ws "]"
+
+hex4 ::= [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F]
+hex16 ::= hex4 hex4 hex4 hex4
+hex64 ::= hex16 hex16 hex16 hex16
+
+boolean ::= "true" | "false"
+positive-int ::= [1-9] [0-9]*
+nonneg-int ::= "0" | [1-9] [0-9]*
+number ::= nonneg-int ("." [0-9]+)?
+string ::= "\"" ([^"\\\x7F\x00-\x1F] | "\\" (["\\/bfnrt] | "u" hex4))* "\""
+ws ::= ([ \t\n\r])*

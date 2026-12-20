@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import {
   SSIconAbout,
+  SSIconChatBubble,
   SSIconDev,
   SSIconFeature,
   SSIconFiat,
@@ -13,9 +14,11 @@ import {
 } from '@/components/icons'
 import SSSettingsCards from '@/components/SSSettingsCard'
 import SSText from '@/components/SSText'
+import { LOCAL_INTELLIGENCE_SETTINGS_ROUTE } from '@/constants/localLlm'
 import { useFiatData } from '@/hooks/useFiatData'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
+import { Colors } from '@/styles'
 
 const SETTINGS_ICON_STROKE_WIDTH = 1.2
 
@@ -69,6 +72,14 @@ export default function Settings() {
               />
             }
             onPress={() => router.navigate('/settings/features')}
+          />
+          <SSSettingsCards
+            title={t('settings.intelligence.title')}
+            description={t('settings.intelligence.description')}
+            icon={
+              <SSIconChatBubble height={24} width={24} color={Colors.white} />
+            }
+            onPress={() => router.navigate(LOCAL_INTELLIGENCE_SETTINGS_ROUTE)}
           />
           {showCurrentFiat ? (
             <SSSettingsCards

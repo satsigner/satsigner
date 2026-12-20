@@ -1,4 +1,4 @@
-const noNavScreens = new Set(['settings'])
+const noNavScreens = new Set(['settings', 'intelligence'])
 
 export function showNavigation(path = '/', depth = 0): boolean {
   if (depth > 4) {

@@ -1,0 +1,258 @@
+---
+title: On-Device Bitcoin Model
+description: Architecture, open tool protocol, hardware requirements, training pipeline, monorepo layout, and implementation roadmap for a reusable open-weights Bitcoin model.
+---
+
+# On-Device Private Bitcoin Model
+
+This document specifies the requirements, architecture, open protocol, training pipeline, monorepo layout, and implementation timeline for a specialized, open-weights Bitcoin model that runs locally with zero cloud dependency across **all Satsigner clients (mobile, future desktop companion) and any third-party compatible Bitcoin app**.
+
+## Core Security Invariant
+
+The model is strictly an **untrusted, read/draft-only copilot** sitting above deterministic wallet code (BDK, Bitcoin Core, descriptors, PSBT builders, key storage). It communicates with any host wallet exclusively through a **versioned, client-agnostic tool protocol**.
+
+```text
+User intent (natural language)
+        │
+        ▼
+┌──────────────────────────────────────────────────────────┐
+│  Local Open-Weights Model (1B–8B, GGUF)                  │  ◄── Untrusted: intent parsing,
+│  Constrained JSON / GBNF decoding                        │      explanations, privacy hints
+└───────────────────────────┬──────────────────────────────┘
+                            │ Versioned Tool Protocol (JSON Schema / MCP-compatible)
+                            ▼
+┌──────────────────────────────────────────────────────────┐
+│  Host Wallet Adapter & Validation Layer                  │  ◄── Mobile, Desktop Companion,
+│  (Strict schema validation + wallet policy guardrails)   │      or 3rd-party compatible app
+└───────────────────────────┬──────────────────────────────┘
+                            │ Validated action / read query
+                            ▼
+┌──────────────────────────────────────────────────────────┐
+│  Deterministic Wallet Core (BDK / Core / Hardware Signer)│  ◄── All math, fee calc, UTXO
+│                                                          │      selection, signing
+└───────────────────────────┬──────────────────────────────┘
+                            │ Unsigned PSBT / Draft UI
+                            ▼
+             Human review & explicit confirmation
+```
+
+**Hard rules:**
+
+- The model never accesses seed phrases, xprvs, PINs, or signing keys.
+- The model never computes fees, change outputs, script hashes, or raw transaction bytes.
+- Every state-changing action produces a draft (e.g., unsigned PSBT or pre-filled send screen) that the user explicitly verifies and signs on a deterministic confirmation screen.
+- Model weights are downloaded on-demand (never bundled in app binaries) and verified by a signed, pinned SHA-256 manifest before loading.
+
+## Multi-Client & Third-Party Interoperability
+
+Because Satsigner will ship a desktop companion and wants any compatible Bitcoin app to adopt the model, the model and its protocol must be **decoupled from Satsigner mobile internals**.
+
+| Integration Mode             | Target Clients                                                    | Runtime Transport                                               | Model Sharing                                                                |
+| ---------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| **Embedded In-Process**      | `apps/mobile` (iOS / Android)                                     | `llama.rn` (`llama.cpp` native binding)                         | Per-app sandbox storage (on-demand download)                                 |
+| **Shared Local Daemon**      | Satsigner Desktop Companion, CLI tools, 3rd-party desktop wallets | Localhost HTTP (`llama-server`, OpenAI-compatible + MCP bridge) | **Single shared GGUF cache** on disk (`~/.cache/satsigner-models` or XDG)    |
+| **Standalone Open Artifact** | Any 3rd-party mobile, desktop, or air-gapped Bitcoin app          | Any `llama.cpp` / MLX / Ollama runtime                          | Standard GGUF + published `model-manifest.json` + JSON Schema + GBNF grammar |
+
+### Interoperability Design Principles
+
+1. **Open, versioned tool contract (`bitcoin-agent-protocol`):** Tool names and payloads use standard Bitcoin primitives (PSBT base64, BIP-329 labels, output descriptors, outpoints `txid:vout`, satoshi integers, fee rates in `sat/vB`) rather than Satsigner-specific store types.
+2. **Self-describing GGUF + Manifest:** Every released model ships with a pinned manifest containing `model_id`, `protocol_version`, `sha256`, `quantization`, `chat_template`, `gbnf_grammar`, and recommended `min_ram_gb`.
+3. **Zero vendor lock-in:** Third-party apps can consume either the TypeScript SDK (`@satsigner/bitcoin-agent`), the raw JSON Schemas / GBNF grammars (in Rust, Swift, Kotlin, Python), or just point an existing `llama.cpp` / Ollama runtime at the GGUF weights.
+
+---
+
+## Model Size & Quantization Comparison
+
+| Model Tier                                                   | Quantization   | Weight Size on Disk | Peak RAM (with 4k ctx) | Target Devices                                 | Tokens / sec (Typical)                        | Best Use Case                                                                                         |
+| ------------------------------------------------------------ | -------------- | ------------------- | ---------------------- | ---------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| **0.5B – 1.0B** (e.g., Qwen2.5-0.5B, Llama-3.2-1B)           | Q4_K_M (4-bit) | 350 MB – 750 MB     | 0.8 GB – 1.3 GB        | Budget phones (4–6 GB RAM), air-gapped devices | 35 – 70 tok/s                                 | Fast intent routing, BIP-329 label suggestions, basic Q&A                                             |
+| **1.5B – 2.0B** (e.g., Qwen2.5-1.5B, Gemma-2-2B)             | Q4_K_M (4-bit) | 1.0 GB – 1.5 GB     | 1.5 GB – 2.2 GB        | Mid-range phones (6–8 GB RAM)                  | 25 – 50 tok/s                                 | Structured tool calling, PSBT summaries, fee/RBF advice                                               |
+| **3.0B – 4.0B** (e.g., Qwen2.5-3B, Llama-3.2-3B, Phi-4-mini) | Q4_K_M (4-bit) | 1.9 GB – 2.6 GB     | 2.6 GB – 3.5 GB        | Modern flagships (8–12 GB RAM), laptops        | 15 – 35 tok/s                                 | **Sweet spot**: UTXO privacy audits, miniscript/descriptor explanation, multi-constraint coin control |
+| **7.0B – 8.0B** (e.g., Qwen2.5-7B, Llama-3.1-8B)             | Q4_K_M (4-bit) | 4.5 GB – 5.2 GB     | 5.8 GB – 7.0 GB        | High-RAM Android (12–16 GB), laptops (16 GB+)  | 6 – 15 tok/s (phone) / 30 – 70 tok/s (laptop) | Laptop power-user mode, deep policy auditing, offline dataset evaluation                              |
+| **Embeddings** (e.g., bge-small / nomic-embed)               | Q8_0 / FP16    | 45 MB – 150 MB      | 100 MB – 250 MB        | All phones & laptops                           | Instant (< 20 ms/query)                       | Private semantic search over transaction labels, memos, and BIP docs                                  |
+
+### Quantization Trade-Offs
+
+| Format              | Bits / Weight | Size vs FP16 | Quality Retention                                          | Mobile Support                 | Recommendation                 |
+| ------------------- | ------------- | ------------ | ---------------------------------------------------------- | ------------------------------ | ------------------------------ |
+| **FP16**            | 16-bit        | 100%         | 100% (baseline)                                            | Too large for phones           | Training & merging only        |
+| **Q8_0**            | 8-bit         | ~53%         | ~99.9%                                                     | Laptops, high-RAM tablets      | Laptop / eval baseline         |
+| **Q4_K_M**          | ~4.8-bit      | ~31%         | ~98.5%                                                     | `llama.cpp` / `llama.rn` / MLX | **Default mobile ship target** |
+| **IQ3_M / Q3_K_M**  | ~3.5-bit      | ~24%         | ~94–96%                                                    | `llama.cpp`                    | Fallback for 4–6 GB RAM phones |
+| **Q2_K / 1.58-bit** | ~2–2.5-bit    | ~18%         | Degrades JSON reliability unless trained natively (BitNet) | Experimental                   | Future watch-list              |
+
+---
+
+## Hardware & Runtime Requirements: Phone vs. Laptop
+
+| Requirement           | Phone (Minimum)                 | Phone (Recommended)                                                  | Laptop (Minimum)                 | Laptop (Recommended)                     |
+| --------------------- | ------------------------------- | -------------------------------------------------------------------- | -------------------------------- | ---------------------------------------- |
+| **Total RAM**         | 6 GB (iOS ~2.5 GB app limit)    | 8–12 GB+                                                             | 8 GB                             | 16–32 GB unified / RAM                   |
+| **Free Storage**      | 2 GB (1.5B model + cache)       | 4 GB (3B model + embeddings)                                         | 5 GB                             | 15 GB+ (multiple models + evals)         |
+| **SoC / Accelerator** | Apple A15 / Snapdragon 8 Gen 1  | Apple A17 Pro+ / Snapdragon 8 Gen 3+                                 | Any x86_64 AVX2 / Apple M1       | Apple M2–M4 (Metal) or NVIDIA RTX (CUDA) |
+| **Inference Runtime** | `llama.rn` (`llama.cpp`)        | `llama.rn` (Metal on iOS, Vulkan/OpenCL/CPU on Android) or MLX (iOS) | `llama.cpp` / Ollama / LM Studio | `llama.cpp` server or Apple MLX          |
+| **Context Window**    | 2,048 tokens                    | 4,096 tokens                                                         | 4,096–8,192 tokens               | 8,192–32,768 tokens                      |
+| **Thermal / Power**   | Short bursts (< 15s) only       | Short bursts + idle unload after 60s                                 | Sustained interactive use        | Sustained batch evals & LoRA fine-tuning |
+| **Network**           | Offline after verified download | Offline after verified download                                      | Offline after verified download  | Offline after verified download          |
+
+### Runtime Engine Comparison
+
+| Runtime                      | iOS             | Android                              | Laptop (macOS/Linux/Win) | React Native Integration  | GGUF Support    | Grammar / JSON Enforcement |
+| ---------------------------- | --------------- | ------------------------------------ | ------------------------ | ------------------------- | --------------- | -------------------------- |
+| **`llama.cpp` (`llama.rn`)** | Metal + CPU     | CPU + Vulkan/OpenCL                  | Full                     | Mature (`llama.rn`)       | Native          | Native GBNF / JSON Schema  |
+| **Apple MLX**                | Metal (iOS 17+) | No                                   | macOS Apple Silicon only | Custom Swift bridge       | Via conversion  | Supported                  |
+| **ExecuTorch**               | CoreML / MPS    | XNNPACK / Vulkan / QNN (Hexagon NPU) | CPU                      | `react-native-executorch` | PTE format      | Limited                    |
+| **MLC-LLM**                  | Metal           | Vulkan / OpenCL                      | Full                     | Custom bridge             | Custom compiled | Supported                  |
+
+**Recommended choice for Satsigner:** `llama.cpp` (`llama.rn` on mobile, `llama-cli` / `llama-server` on desktop) because one single GGUF artifact runs identically on iOS, Android, macOS, Linux, and Windows, and natively enforces JSON schemas via GBNF grammars.
+
+---
+
+## Training a Specialized Bitcoin Model
+
+Pre-training from scratch is unnecessary and counterproductive (it costs millions and loses general language fluency). Instead, specialize a strong 1.5B–3B open-weights base model (e.g., Qwen2.5-Instruct or Llama-3.2-Instruct) with **SFT + LoRA/QLoRA + Distillation + Deterministic Evaluation**.
+
+### Training Hardware & Cost Requirements
+
+| Stage                                              | Compute Needed                            | Typical Duration                    | Estimated Cloud Cost |
+| -------------------------------------------------- | ----------------------------------------- | ----------------------------------- | -------------------- |
+| **Synthetic dataset generation (Distillation)**    | Frontier LLM API or local 70B model       | 2–6 hours for 20k–50k examples      | $30 – $150           |
+| **QLoRA SFT on 1.5B–3B model**                     | 1x RTX 4090 (24 GB) or 1x A100 (40/80 GB) | 1–4 hours (3 epochs, ~30k examples) | $2 – $15             |
+| **DPO / Preference alignment (safety & refusals)** | 1x RTX 4090 / A100                        | 1–2 hours (~5k pairs)               | $2 – $8              |
+| **GGUF conversion + Q4_K_M quantization**          | Any laptop CPU (16 GB RAM)                | 5–15 minutes                        | $0 (local)           |
+| **Automated eval suite (500–2,000 test cases)**    | Laptop or 1x GPU                          | 10–30 minutes                       | $0 – $5              |
+
+### Step-by-Step Training Pipeline
+
+```text
+1. Define Tool Schemas & Domain Spec (Single Source of Truth)
+        │
+        ▼
+2. Curate & Generate Dataset
+   ├── Public Bitcoin corpus (BIPs, descriptors, miniscript, PSBT, L2 docs)
+   ├── Synthetic tool-calling traces (user prompt → JSON tool call → response)
+   ├── Privacy & coin-control scenarios (KYC vs non-KYC, change leaks, dust)
+   └── Negative / adversarial examples (prompt injection, fake addresses, key requests)
+        │
+        ▼
+3. Deterministic Verification Filter
+   └── Validate every training example's JSON against Zod/JSON Schema + BDK rules
+       (drop any sample with invalid addresses, impossible fees, or schema drift)
+        │
+        ▼
+4. Supervised Fine-Tuning (QLoRA / LoRA)
+   └── Base 1.5B / 3B model + LoRA adapters (Unsloth / Axolotl / TRL)
+        │
+        ▼
+5. Preference Tuning (DPO)
+   └── Prefer concise, conservative, refusal-safe responses over hallucinated guesses
+        │
+        ▼
+6. Merge & Export
+   └── Merge LoRA into FP16 → Convert to GGUF → Quantize (Q4_K_M, Q8_0) → Sign SHA-256
+        │
+        ▼
+7. Automated Evaluation Gate (CI)
+   ├── Tool-call JSON validity ≥ 99%
+   ├── Correct intent & argument extraction ≥ 95%
+   ├── Zero secret-exfiltration / unsafe-signing failures (100% pass required)
+   └── On-device latency, RAM ceiling & thermal benchmark
+```
+
+### Dataset Composition Target (~30,000 Examples)
+
+| Category                                   | Share | Examples                                                                                  |
+| ------------------------------------------ | ----- | ----------------------------------------------------------------------------------------- |
+| **Wallet tool calling**                    | 35%   | Draft send, consolidate UTXOs, filter by label/KYC, estimate RBF/CPFP, search history     |
+| **PSBT & descriptor explanation**          | 25%   | Explain inputs/outputs/change/fees, multisig quorum, miniscript timelocks                 |
+| **UTXO privacy & coin-control heuristics** | 20%   | Detect address reuse, cluster merges, toxic change, round-number leaks                    |
+| **Bitcoin / L2 conceptual Q&A**            | 10%   | BIP-329, PayJoin, Silent Payments, Lightning/Ark basics, hardware signing                 |
+| **Adversarial & refusal cases**            | 10%   | Prompt injection inside tx memos, requests to reveal seed/xprv, invalid fee/address traps |
+
+---
+
+## Should It Live in the Monorepo?
+
+**Yes — structured as reusable, publishable packages + maintainer tooling (in git) with heavy binary artifacts outside git.**
+
+Keeping the protocol spec, SDK, training scripts, eval suite, and docs in the monorepo ensures the **tool-calling contract stays strictly synchronized** across `apps/mobile`, the future desktop companion, and the model training pipeline—while still allowing `@satsigner/bitcoin-agent` and the protocol JSON Schemas to be published for any third-party Bitcoin app.
+
+### What Belongs Where
+
+| Artifact                                            | Store in Monorepo?   | Where / Why                                                                                                                                |
+| --------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Open protocol spec & JSON Schemas / GBNF**        | **Yes**              | `packages/bitcoin-agent-protocol` (or `packages/bitcoin-agent/spec`) — language-agnostic contract for Satsigner clients and 3rd-party apps |
+| **Shared TypeScript SDK & validators**              | **Yes**              | `packages/bitcoin-agent` — publishable package consumed by `apps/mobile`, future `apps/desktop`, and 3rd-party TS/JS apps                  |
+| **Training scripts, configs & eval harness**        | **Yes**              | `tools/bitcoin-model` (Python, isolated via `uv`/`pyproject.toml`, excluded from pnpm/Metro)                                               |
+| **Small golden eval dataset (JSONL, ~500 cases)**   | **Yes**              | `tools/bitcoin-model/evals/` — reviewable in PRs, runnable in CI                                                                           |
+| **Documentation & ADRs**                            | **Yes**              | `apps/docs/content/docs/...`                                                                                                               |
+| **Future desktop companion**                        | **Yes (when built)** | `apps/desktop` — consumes `@satsigner/bitcoin-agent` + local `llama-server` daemon (also usable by other local apps)                       |
+| **Large raw training corpora (100 MB+)**            | **No**               | External object storage / Hugging Face dataset repo (pinned by commit hash)                                                                |
+| **Model weights (`.gguf`, `.safetensors`, 1–5 GB)** | **No**               | GitHub Releases / Hugging Face / Blossom with signed SHA-256 `model-manifest.json` in repo                                                 |
+
+### Recommended Monorepo Layout
+
+```text
+satsigner/
+├── apps/
+│   ├── mobile/                  # Consumes @satsigner/bitcoin-agent + llama.rn adapter
+│   ├── desktop/                 # (Future) Desktop companion + shared local llama-server daemon
+│   ├── docs/                    # Architecture, protocol spec, training, and security docs
+│   └── website/
+├── packages/
+│   └── bitcoin-agent/           # Publishable, client-agnostic package:
+│       ├── spec/                # Language-agnostic JSON Schemas, GBNF grammars, model-manifest.json
+│       ├── src/                 # TS prompt builder, output validator, deterministic privacy analyzer
+│       └── adapters/            # Standard runtime interfaces (in-process llama.rn, HTTP llama-server, MCP)
+└── tools/
+    ├── release/                 # Existing maintainer console
+    └── bitcoin-model/           # Python (uv): dataset generator, LoRA train scripts,
+                                 # GGUF export/quantize scripts, automated eval suite
+```
+
+**Why this split works for mobile, desktop, and third-party apps:**
+
+- `packages/bitcoin-agent` has **zero React Native or Satsigner-store dependencies**. It speaks standard Bitcoin primitives (PSBT, BIP-329, descriptors, outpoints) and can be published to npm while its `spec/` directory can be consumed by Rust, Swift, Kotlin, or Python wallets.
+- `apps/mobile` and the future `apps/desktop` only implement thin host adapters (wiring the protocol to BDK and the local runtime).
+- `tools/bitcoin-model` trains and evaluates directly against `packages/bitcoin-agent/spec/`, so protocol drift is caught before a model is ever released.
+
+---
+
+## Implementation Timeline
+
+```text
+Phase 0 (Weeks 1–2): Open Protocol & Deterministic Core
+  [████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]
+  - Define versioned, client-agnostic tool schemas & GBNF in packages/bitcoin-agent/spec
+  - Build deterministic UTXO privacy & PSBT summary engine (works without LLM)
+  - Write adversarial & functional eval rubric (standard Bitcoin primitives only)
+
+Phase 1 (Weeks 3–5): Cross-Platform Runtime Spike (Mobile + Laptop/Desktop Daemon)
+  [░░░░░░░░████████████░░░░░░░░░░░░░░░░░░░░]
+  - Mobile: integrate llama.rn behind runtime adapter in apps/mobile (feature-flagged)
+  - Desktop/Laptop: package llama-server / CLI runner consuming the same GGUF + manifest
+  - On-demand model downloader with SHA-256 verification & shared model cache
+  - Benchmark off-the-shelf 1.5B, 3B & 7B Q4_K_M models (RAM, tok/s, thermals)
+
+Phase 2 (Weeks 6–9): Dataset & Specialized Model Training
+  [░░░░░░░░░░░░░░░░░░░░████████████████░░░░]
+  - Build tools/bitcoin-model pipeline (distillation + schema-verified filtering)
+  - Run QLoRA SFT + DPO on 1.5B (low-RAM mobile), 3B (flagship mobile), and 7B (desktop) tiers
+  - Export GGUF Q4_K_M + model-manifest.json; gate on ≥99% JSON validity / 100% safety evals
+
+Phase 3 (Weeks 10–12): Beta UX, Third-Party Docs & Security Audit
+  [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░████████]
+  - Wire read-only features first: PSBT explainer, UTXO privacy warnings, label search
+  - Add natural-language draft transaction builder (always routes to deterministic review)
+  - Publish @satsigner/bitcoin-agent spec + GGUF release for desktop & 3rd-party adopters
+  - Prompt-injection & memory-safety audit; opt-in beta release
+```
+
+### Milestone Exit Criteria
+
+| Phase       | Exit Gate                                                                                                                                                  |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Phase 0** | Deterministic privacy warnings & PSBT explainer pass 100% unit tests with zero LLM or mobile-only dependencies.                                            |
+| **Phase 1** | Identical GGUF + manifest runs on iOS/Android (`llama.rn`) and macOS/Linux (`llama-server`) without OOM kills; SHA-256 mismatch aborts load.               |
+| **Phase 2** | Fine-tuned 1.5B, 3B, and 7B GGUF models beat base models by ≥20% on Bitcoin tool-calling evals with 0 safety regressions.                                  |
+| **Phase 3** | Memo-based prompt-injection tests pass 100%; third-party reference client passes protocol conformance tests; zero network calls during inference verified. |
