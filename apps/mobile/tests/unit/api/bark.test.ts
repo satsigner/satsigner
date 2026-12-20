@@ -9,6 +9,7 @@ import {
   ARK_LEGACY_BOARD_FUNDING_MISMATCH,
   ARK_WALLET_RELEASED_WHILE_OPENING
 } from '@/constants/ark'
+import { useDevConsoleStore } from '@/store/devConsole'
 import type { ArkServer, ArkWalletProvider } from '@/types/models/Ark'
 import { ArkOperationBusyError, ArkSeedInUseError } from '@/utils/arkError'
 
@@ -19,11 +20,13 @@ type BarkTestHelpers = {
   __emitWalletNotification: (event: unknown) => void
   AutoRefreshStrategy: { Delegated: number }
   extractTxFromPsbt: jest.Mock
+  LogLevel: Record<'Debug' | 'Error' | 'Warn', number>
   OnchainWallet: { default_: jest.Mock }
   RoundFlowKind: Record<
     'AwaitingConfirmations' | 'DelegatedPending' | 'Ongoing' | 'Pending',
     number
   >
+  setLogger: jest.Mock
   Wallet: { open: jest.Mock }
 }
 
@@ -32,10 +35,15 @@ const {
   __emitWalletNotification,
   AutoRefreshStrategy,
   extractTxFromPsbt,
+  LogLevel,
   OnchainWallet,
   RoundFlowKind,
+  setLogger,
   Wallet
 } = barkModule as unknown as BarkTestHelpers
+
+// The provider installs its logger on import; beforeEach clears the mocks.
+const [barkLoggerInstall] = setLogger.mock.calls
 
 type Deferred<T> = {
   promise: Promise<T>
@@ -185,6 +193,26 @@ describe('bark provider', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     Wallet.open.mockReset()
+  })
+
+  it('forwards bark warnings and errors to the dev console', () => {
+    const [logger, maxLevel] = barkLoggerInstall
+    expect(maxLevel).toBe(LogLevel.Warn)
+    useDevConsoleStore.getState().clearEntries()
+    useDevConsoleStore.getState().setEnabled(true)
+    try {
+      logger.log(LogLevel.Error, 'bark::round', 'round 7 failed')
+      expect(useDevConsoleStore.getState().entries).toStrictEqual([
+        expect.objectContaining({
+          level: 'error',
+          message: 'bark::round: round 7 failed',
+          scope: 'bark'
+        })
+      ])
+    } finally {
+      useDevConsoleStore.getState().setEnabled(false)
+      useDevConsoleStore.getState().clearEntries()
+    }
   })
 
   it('createWallet starts the daemon so live notifications work', async () => {

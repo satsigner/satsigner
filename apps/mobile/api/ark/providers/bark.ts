@@ -7,15 +7,18 @@ import {
   ExitTxStatus_Tags,
   extractTxFromPsbt,
   LightningSendStatus_Tags,
+  LogLevel,
   Network as BarkNetwork,
   OnchainUtxo_Tags,
   OnchainWallet,
   RoundFlowKind,
+  setLogger,
   Wallet,
   WalletNotification_Tags,
   WalletNotifications
 } from '@secondts/bark-react-native'
 import type {
+  BarkLogger,
   BoardCosignSession,
   BoardFundingInfo,
   EmergencyExitFeeEstimate,
@@ -81,6 +84,7 @@ import type {
   ArkWalletArgs,
   ArkWalletProvider
 } from '@/types/models/Ark'
+import type { DevConsoleLevel } from '@/types/models/DevConsole'
 import type { Network } from '@/types/settings/blockchain'
 import { ArkOperationBusyError, ArkSeedInUseError } from '@/utils/arkError'
 import { getQueuedRefreshInputVtxoIds } from '@/utils/arkMovement'
@@ -90,6 +94,7 @@ import {
   moveBusyArkVtxosOutOfSpendable
 } from '@/utils/arkVtxo'
 import type { ArkBusyVtxoIds, ArkRefreshThresholds } from '@/utils/arkVtxo'
+import { devLog, isDevConsoleAvailable } from '@/utils/devConsole'
 import { decodeLightningInvoice } from '@/utils/lightningInvoiceDecoder'
 import { normalizeMnemonic } from '@/utils/seed'
 import { withTimeout } from '@/utils/time'
@@ -1486,4 +1491,34 @@ const barkProvider: ArkWalletProvider = {
   wakeWallets
 }
 
+const BARK_DEV_CONSOLE_LEVELS: Record<LogLevel, DevConsoleLevel> = {
+  [LogLevel.Error]: 'error',
+  [LogLevel.Warn]: 'warn',
+  [LogLevel.Info]: 'info',
+  [LogLevel.Debug]: 'info',
+  [LogLevel.Trace]: 'info'
+}
+// bark waits on the JS thread for every line it logs, so only the lines that
+// say why a round, refresh or sync failed are worth it.
+const BARK_DEV_CONSOLE_MAX_LOG_LEVEL = LogLevel.Warn
+
+const barkDevConsoleLogger: BarkLogger = {
+  log: (level, target, message) => {
+    devLog('bark', `${target}: ${message}`, BARK_DEV_CONSOLE_LEVELS[level])
+  }
+}
+
+// Dev and branch builds only, like the dev console itself.
+function forwardBarkLogsToDevConsole(): void {
+  if (!isDevConsoleAvailable()) {
+    return
+  }
+  try {
+    setLogger(barkDevConsoleLogger, BARK_DEV_CONSOLE_MAX_LOG_LEVEL)
+  } catch {
+    // Another Rust logger in this process came first; the logs are a dev aid.
+  }
+}
+
 registerArkProvider(barkProvider)
+forwardBarkLogsToDevConsole()
