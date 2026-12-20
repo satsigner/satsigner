@@ -24,15 +24,6 @@ const PAYJOIN_OHTTP_RELAY_URLS = [
 /** Default receiver session TTL (10 minutes). */
 const PAYJOIN_SESSION_TTL_MS = 10 * 60 * MS_PER_SECOND
 
-/**
- * Receiver session TTL for ark board payjoins (30 minutes).
- *
- * A board QR is paid from a different wallet — scan, build, review, sign — so
- * the general receive TTL runs out mid-flow and the mailbox dies before the
- * sender ever posts. Matches the 30 minutes shhark allows for the same flow.
- */
-const PAYJOIN_BOARD_SESSION_TTL_MS = 30 * 60 * MS_PER_SECOND
-
 /** Allowed session TTL presets for settings (1 / 5 / 10 minutes). */
 const PAYJOIN_SESSION_TTL_PRESETS_MS = [
   1 * 60 * MS_PER_SECOND,
@@ -143,7 +134,6 @@ export {
   PAYJOIN_BIP77_SEND_TIMEOUT_MS,
   PAYJOIN_BIP78_TIMEOUT_MS,
   PAYJOIN_BOARD_COSIGN_FAILED_ERROR,
-  PAYJOIN_BOARD_SESSION_TTL_MS,
   PAYJOIN_BOARD_TXID_MISMATCH_ERROR,
   PAYJOIN_BOARD_TXID_UNSTABLE_ERROR,
   PAYJOIN_DEFAULT_COORDINATION_MODE,

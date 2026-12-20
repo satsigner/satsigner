@@ -2,7 +2,10 @@ import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
 import { t } from '@/locales'
-import { createArkWalletWhileUnlocked } from '@/services/arkWallet'
+import {
+  assertArkSeedUnused,
+  createArkWalletWhileUnlocked
+} from '@/services/arkWallet'
 import { deleteArkDatadir, ensureArkDatadir } from '@/storage/arkDatadir'
 import { deleteArkMnemonic, storeArkMnemonic } from '@/storage/encrypted'
 import { useAccountsStore } from '@/store/accounts'
@@ -81,6 +84,7 @@ export function useArkAccountBuilder() {
       throw new Error('No Bitcoin on-chain account selected')
     }
     const mnemonic = await resolveMnemonicFromBitcoinAccount(bitcoinAccountId)
+    await assertArkSeedUnused({ mnemonic, network, serverId })
     return { linkedBitcoinAccountId: bitcoinAccountId, mnemonic }
   }
 

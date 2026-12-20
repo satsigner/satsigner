@@ -42,6 +42,31 @@ export const ExitTxStatus_Tags = {
   VerifyInputs: 'VerifyInputs'
 } as const
 
+export const AutoRefreshStrategy = {
+  Delegated: 0,
+  Disabled: 2,
+  SelfSigned: 1
+} as const
+
+export const LogLevel = {
+  Debug: 3,
+  Error: 0,
+  Info: 2,
+  Trace: 4,
+  Warn: 1
+} as const
+
+export const setLogger = jest.fn()
+
+export const RoundFlowKind = {
+  AwaitingConfirmations: 3,
+  Canceled: 5,
+  DelegatedPending: 0,
+  Failed: 4,
+  Ongoing: 2,
+  Pending: 1
+} as const
+
 export const extractTxFromPsbt = jest.fn()
 
 export const Config = {
