@@ -94,6 +94,7 @@ import useGetAccountAddress from '@/hooks/useGetAccountAddress'
 import useGetAccountWallet, {
   useAccountWalletReload
 } from '@/hooks/useGetAccountWallet'
+import { useHistoryChartDisplay } from '@/hooks/useHistoryChartDisplay'
 import { useNetworkInfo } from '@/hooks/useNetworkInfo'
 import { useNow } from '@/hooks/useNow'
 import { useServiceAccess } from '@/hooks/useServiceAccess'
@@ -762,6 +763,7 @@ function TotalTransactions({
   scanFromTimeSec
 }: TotalTransactionsProps) {
   const display = useDisplayPreferences()
+  const historyChartDisplay = useHistoryChartDisplay()
   const automaticTagsByTxid = getAutomaticTagsByTxid(account)
   const { width } = useWindowDimensions()
   const horizontalPaddingPx = width * 0.06
@@ -960,6 +962,7 @@ function TotalTransactions({
           }}
         >
           <SSHistoryChart
+            {...historyChartDisplay}
             transactions={chartTransactions}
             utxos={account.utxos}
             blockchainHeight={blockchainHeight}

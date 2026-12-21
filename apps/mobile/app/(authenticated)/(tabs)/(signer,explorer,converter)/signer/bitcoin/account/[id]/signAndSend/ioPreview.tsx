@@ -1384,6 +1384,9 @@ export default function IOPreview() {
         >
           {loadHistory ? (
             <SSMultipleSankeyDiagram
+              btcPrice={btcPrice}
+              fiatCurrency={fiatCurrency}
+              fiatEnabled={fiatEnabled}
               onPressInput={chartOnPressInput}
               onPressOutput={handleOnPressOutput}
               currentOutputLocalId={currentOutputLocalId}
@@ -1400,6 +1403,9 @@ export default function IOPreview() {
             />
           ) : (
             <SSCurrentTransactionChart
+              btcPrice={btcPrice}
+              fiatCurrency={fiatCurrency}
+              fiatEnabled={fiatEnabled}
               inputs={inputs}
               outputs={singleTxOutputs}
               feeRate={localFeeRate}
