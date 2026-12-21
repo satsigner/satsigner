@@ -93,7 +93,7 @@ function FeeReplacement() {
         <SSTxDetailsHeader tx={tx} />
         <SSText color="muted">{t(NOTE_KEYS[kind])}</SSText>
         {draftInProgress ? (
-          <SSText>{t('transaction.feeReplacement.draftWarning')}</SSText>
+          <SSText>{t('transaction.draftWarning')}</SSText>
         ) : null}
         <SSManualFetchButton
           loading={isFetchingNetworkInfo}

@@ -27,7 +27,7 @@ function SSExposureSweepConfirmModal({
       title={
         consolidatesLabels
           ? t('address.exposure.privacyWarningTitle')
-          : t('address.exposure.draftWarningTitle')
+          : t('transaction.draftWarningTitle')
       }
       confirmLabel={
         consolidatesLabels
@@ -48,7 +48,7 @@ function SSExposureSweepConfirmModal({
         ) : null}
         {confirmation?.discardsDraft ? (
           <SSText size="sm" color="muted">
-            {t('address.exposure.draftWarning')}
+            {t('transaction.draftWarning')}
           </SSText>
         ) : null}
       </SSVStack>
