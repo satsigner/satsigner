@@ -32,7 +32,7 @@ import type { KeyFingerprintsByAccount } from '@/utils/psbt'
 
 type UseBitcoinContentHandlerProps = {
   accountId: string
-  account: Account
+  account: Account | undefined
   closePasteModal?: () => void
   onError: (message: string) => void
   onInfo: (message: string) => void
@@ -153,7 +153,9 @@ export function useBitcoinContentHandler({
   onSuccess
 }: UseBitcoinContentHandlerProps) {
   const router = useRouter()
-  const ensureKeyFingerprints = useAccountKeyFingerprintsLoader([account])
+  const ensureKeyFingerprints = useAccountKeyFingerprintsLoader(
+    account ? [account] : []
+  )
   const nextBlockFee = useBlockchainStore((state) => state.nextBlockFee)
 
   const [

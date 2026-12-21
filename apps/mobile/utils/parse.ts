@@ -117,7 +117,7 @@ function parseAccountAddressesDetails({
   return addressesDetailed
 }
 
-function parseAddressDescriptorToAddress(descriptor: string) {
+function parseAddressDescriptorToAddress(descriptor: string | undefined) {
   if (!descriptor || typeof descriptor !== 'string') {
     throw new Error(
       `Invalid address descriptor: expected string, got ${typeof descriptor}`

@@ -17,10 +17,10 @@ import SSUtxoListControlsModal from '@/components/SSUtxoListControlsModal'
 import SSUtxoSelectionSummary from '@/components/SSUtxoSelectionSummary'
 import { PRIVACY_MASK } from '@/constants/privacy'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
+import { useSignAndSendAccount } from '@/hooks/useSignAndSendAccount'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import { useSettingsStore } from '@/store/settings'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import { useUtxoListControlsStore } from '@/store/utxoListControls'
@@ -64,9 +64,7 @@ export default function SelectUtxoList() {
   const { id } = useLocalSearchParams<AccountSearchParams>()
   const insets = useSafeAreaInsets()
 
-  const account = useAccountsStore(
-    (state) => state.accounts.find((entry) => entry.id === id)!
-  )
+  const account = useSignAndSendAccount(id)
   const flagTaprootExposure = useSettingsStore(
     (state) => state.flagTaprootExposure
   )

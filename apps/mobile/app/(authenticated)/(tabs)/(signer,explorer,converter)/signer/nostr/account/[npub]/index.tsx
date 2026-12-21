@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { nip19 } from 'nostr-tools'
 import { useState } from 'react'
@@ -121,8 +121,10 @@ export default function NostrAccountLanding() {
   const nip05 = identity?.nip05?.trim()
 
   const { data: nip05Valid } = useQuery({
-    enabled: isNostrAllowed && !!pubkeyHex && !!nip05,
-    queryFn: () => validateNip05(pubkeyHex!, nip05!),
+    queryFn:
+      isNostrAllowed && pubkeyHex && nip05
+        ? () => validateNip05(pubkeyHex, nip05)
+        : skipToken,
     queryKey: ['nostr', 'nip05-valid', npub, nip05],
     staleTime: NOSTR_RELAY_REACHABILITY_STALE_TIME_MS
   })

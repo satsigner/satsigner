@@ -544,7 +544,7 @@ function layoutTxInfoLabels({
       return []
     }
     const text =
-      (showLabel && label.memo!) ||
+      (showLabel && label.memo) ||
       (showAmount &&
         label.amount !== undefined &&
         `${label.amount >= 0 ? '+' : ''}${formatNumber(

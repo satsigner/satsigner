@@ -263,15 +263,17 @@ export default function AccountList() {
     await Promise.allSettled(
       eligibleAccounts.map(async (account) => {
         const isImportAddress = account.keys[0].creationType === 'importAddress'
-        const updated = isImportAddress
-          ? await syncAccountWithAddress(account, failures.report)
-          : await syncAccountWithWallet(
-              account,
-              wallets[account.id]!,
-              false,
-              false,
-              failures.report
-            )
+        const wallet = wallets[account.id]
+        const updated =
+          wallet && !isImportAddress
+            ? await syncAccountWithWallet(
+                account,
+                wallet,
+                false,
+                false,
+                failures.report
+              )
+            : await syncAccountWithAddress(account, failures.report)
         if (updated) {
           updateAccount(updated)
         }
@@ -559,16 +561,10 @@ export default function AccountList() {
       return
     }
     if (connectionMode === 'auto') {
-      const isWalletType = [
-        'segwit',
-        'legacy',
-        'watchonlyXpub',
-        'multisig'
-      ].includes(type)
-      const updatedAccount = isWalletType
+      const updatedAccount = data.wallet
         ? await syncAccountWithWallet(
             data.accountWithEncryptedSecret,
-            data.wallet!
+            data.wallet
           )
         : await syncAccountWithAddress(data.accountWithEncryptedSecret)
       if (updatedAccount) {

@@ -126,14 +126,12 @@ export function useEcashReceive() {
     }
 
     let cancelled = false
+    const tokenMint = decodedToken.mint
     setTokenSpentStatus('checking')
 
     async function runCheck() {
       try {
-        const result = await checkTokenStatusRef.current(
-          token,
-          decodedToken!.mint
-        )
+        const result = await checkTokenStatusRef.current(token, tokenMint)
         if (cancelled) {
           return
         }

@@ -23,6 +23,7 @@ import {
   SIGNET_STONEWALL_RECIPIENT
 } from '@/tests/int/utils/signetStonewallWallet'
 import type { ScannedUtxo } from '@/tests/int/utils/signetStonewallWallet'
+import { required } from '@/tests/utils/required'
 import type { Utxo } from '@/types/models/Utxo'
 import { getUtxoOutpoint, selectStonewallUtxos } from '@/utils/utxo'
 
@@ -248,8 +249,7 @@ describeLive('signet stonewall sparrow parity', () => {
 
     const expectedOutpoints = SPARROW_STONEWALL_SELECTION.map((ref) => {
       const hit = wallet.utxos.find((utxo) => matchUtxoToRef(utxo, ref))
-      expect(hit).toBeDefined()
-      return getUtxoOutpoint(hit!)
+      return getUtxoOutpoint(required(hit))
     })
 
     expect(result.fee).toBe(SPARROW_STONEWALL_FEE)

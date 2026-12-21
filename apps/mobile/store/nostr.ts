@@ -26,7 +26,7 @@ type NostrProfile = {
 // Sync status for tracking per-account sync state
 type SyncStatus = 'idle' | 'connecting' | 'syncing' | 'error'
 
-interface NostrSyncStatus {
+type NostrSyncStatus = {
   status: SyncStatus
   lastError?: NostrErrorCode
   lastSyncAt?: number

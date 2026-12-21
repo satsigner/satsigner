@@ -220,15 +220,15 @@ const useAuthStore = create<AuthState & AuthAction>()(
         const pages = get().pageHistory
         const { path, params } = page
         const actualPage = formatPageUrl(path, params)
-        const lastPage = () => pages.at(-1)!
+        const lastPage = pages.at(-1)
 
         // pop-out page if not a sub-page
-        if (pages.length > 0 && !actualPage.startsWith(lastPage())) {
+        if (lastPage !== undefined && !actualPage.startsWith(lastPage)) {
           pages.pop()
         }
 
         // when navigating backwards, pop-out page to prevent duplicate
-        if (pages.length > 0 && actualPage === lastPage()) {
+        if (actualPage === pages.at(-1)) {
           pages.pop()
         }
 

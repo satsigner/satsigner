@@ -1,4 +1,8 @@
-import { getScriptVersionType, isAddressUsed } from '@/utils/address'
+import {
+  getScriptVersionType,
+  hasSameAddresses,
+  isAddressUsed
+} from '@/utils/address'
 
 const MAINNET_P2PKH = '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa'
 const SIGNET_P2PKH_1 = 'mgjgqdtwXciPiQufZef9q4gEM3HYt8pLbn'
@@ -61,6 +65,32 @@ describe('address Utils', () => {
     it('is false for an address no output paid', () => {
       expect(isAddressUsed(transactions, MAINNET_P2PKH)).toBe(false)
       expect(isAddressUsed([], MAINNET_P2PKH)).toBe(false)
+    })
+  })
+
+  describe('hasSameAddresses', () => {
+    const current = [MAINNET_P2WPKH, MAINNET_P2TR].map((address) => ({
+      address
+    }))
+
+    it('is true for the same addresses in the same order', () => {
+      expect(hasSameAddresses(current, [...current])).toBe(true)
+    })
+
+    it('is false when an address was appended', () => {
+      expect(
+        hasSameAddresses(current, [...current, { address: MAINNET_P2PKH }])
+      ).toBe(false)
+    })
+
+    it('is false when the last address was removed', () => {
+      expect(hasSameAddresses(current, current.slice(0, 1))).toBe(false)
+    })
+
+    it('is false when an address was replaced', () => {
+      expect(
+        hasSameAddresses(current, [current[0], { address: MAINNET_P2PKH }])
+      ).toBe(false)
     })
   })
 })

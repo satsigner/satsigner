@@ -64,9 +64,10 @@ export default function SecurityReport() {
     Keyboard.dismiss()
     setSending(true)
     const reportText = message.trim()
-    const senderIdentity = useAnonymous
-      ? { npub: throwaway.npub, nsec: throwaway.nsec }
-      : { npub: identity!.npub, nsec: identity!.nsec! }
+    const senderIdentity =
+      !useAnonymous && identity?.nsec
+        ? { npub: identity.npub, nsec: identity.nsec }
+        : { npub: throwaway.npub, nsec: throwaway.nsec }
     try {
       if (useAnonymous) {
         // Register the one-time identity so the report shows in the message

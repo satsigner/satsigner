@@ -24,7 +24,7 @@ import { Colors } from '@/styles'
 import type { Account, Key, Secret } from '@/types/models/Account'
 import type { Address, WatchedAddress } from '@/types/models/Address'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
-import { getScriptVersionType } from '@/utils/address'
+import { getScriptVersionType, hasSameAddresses } from '@/utils/address'
 import { getAllClipboardContent } from '@/utils/clipboard'
 import { randomIv } from '@/utils/crypto'
 import { validateAddress } from '@/utils/validation'
@@ -56,11 +56,7 @@ export default function ManageAccountAddressesPage() {
   )
 
   function handleUpdateAccount(newAccount: Account) {
-    const addressesNotChanged = newAccount.addresses.every(
-      (address, index) => account!.addresses[index].address === address.address
-    )
-
-    if (addressesNotChanged) {
+    if (account && hasSameAddresses(account.addresses, newAccount.addresses)) {
       router.back()
       return
     }
@@ -70,7 +66,7 @@ export default function ManageAccountAddressesPage() {
   }
 
   function handleOnViewAddressDetails(address: Address['address']) {
-    router.navigate(`/signer/bitcoin/account/${account!.id}/address/${address}`)
+    router.navigate(`/signer/bitcoin/account/${accountId}/address/${address}`)
   }
 
   if (!account || !isMultiAddressWatchOnly) {
