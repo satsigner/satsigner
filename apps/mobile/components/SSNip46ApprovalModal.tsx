@@ -40,6 +40,7 @@ export default function SSNip46ApprovalModal({
   if (!request) {
     return null
   }
+  const requestId = request.id
 
   const methodLabel = getMethodLabel(request.method)
   const eventPreview =
@@ -55,12 +56,12 @@ export default function SSNip46ApprovalModal({
 
   function handleApprove() {
     setAlwaysAllow(false)
-    onApprove(request!.id, alwaysAllow)
+    onApprove(requestId, alwaysAllow)
   }
 
   function handleReject() {
     setAlwaysAllow(false)
-    onReject(request!.id, false)
+    onReject(requestId, false)
   }
 
   return (

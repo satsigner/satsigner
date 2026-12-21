@@ -60,6 +60,7 @@ import useGetAccountWallet from '@/hooks/useGetAccountWallet'
 import useMempoolOracle from '@/hooks/useMempoolOracle'
 import { useNetworkInfo } from '@/hooks/useNetworkInfo'
 import { usePayjoinInvoice } from '@/hooks/usePayjoinInvoice'
+import { useSignAndSendAccount } from '@/hooks/useSignAndSendAccount'
 import { useTransactionFeeWarnings } from '@/hooks/useTransactionFeeWarnings'
 import { useUriAutoSelectUtxos } from '@/hooks/useUriAutoSelectUtxos'
 import SSHStack from '@/layouts/SSHStack'
@@ -177,9 +178,7 @@ export default function IOPreview() {
   const isFocused = useIsFocused()
   const insets = useSafeAreaInsets()
 
-  const account = useAccountsStore(
-    (state) => state.accounts.find((account) => account.id === id)!
-  )
+  const account = useSignAndSendAccount(id)
   const defaultAutoSelectUtxos = useSettingsStore(
     (state) => state.defaultAutoSelectUtxos
   )
@@ -1385,6 +1384,9 @@ export default function IOPreview() {
         >
           {loadHistory ? (
             <SSMultipleSankeyDiagram
+              btcPrice={btcPrice}
+              fiatCurrency={fiatCurrency}
+              fiatEnabled={fiatEnabled}
               onPressInput={chartOnPressInput}
               onPressOutput={handleOnPressOutput}
               currentOutputLocalId={currentOutputLocalId}
@@ -1401,6 +1403,9 @@ export default function IOPreview() {
             />
           ) : (
             <SSCurrentTransactionChart
+              btcPrice={btcPrice}
+              fiatCurrency={fiatCurrency}
+              fiatEnabled={fiatEnabled}
               inputs={inputs}
               outputs={singleTxOutputs}
               feeRate={localFeeRate}

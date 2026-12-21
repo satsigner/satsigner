@@ -660,12 +660,12 @@ export function getMultisigInfoFromPsbt(psbtBase64: string) {
   }
 
   const decompiled = bitcoinjs.script.decompile(script)
-  if (!decompiled || decompiled.length < 4) {
+  const nOp = decompiled?.at(-2)
+  if (!decompiled || decompiled.length < 4 || nOp === undefined) {
     return null
   }
 
   const [mOp] = decompiled
-  const nOp = decompiled.at(-2)!
 
   const m = bitcoinjs.script.number.decode(
     typeof mOp === 'number' ? Buffer.from([mOp - OP_N_OFFSET]) : mOp

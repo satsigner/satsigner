@@ -305,7 +305,7 @@ async function createSenderSession(
   const protocol = detectProtocol(init.pjUri)
   const pjMatch = init.pjUri.match(/[?&]pj=([^&]+)/i)
   const pjEndpoint = pjMatch
-    ? decodeURIComponent(pjMatch[1]!)
+    ? decodeURIComponent(pjMatch[1])
     : 'https://example.com/pj'
 
   if (protocol === 'v1') {

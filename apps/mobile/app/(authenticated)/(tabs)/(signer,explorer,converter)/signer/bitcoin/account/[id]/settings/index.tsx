@@ -257,6 +257,7 @@ export default function AccountSettings() {
   }
 
   const labelCounts = getAccountLabelCounts(account)
+  const mnemonicWordCount = account.keys[0]?.mnemonicWordCount
 
   return (
     <SSScrollView contentContainerStyle={{ paddingBottom: insets.bottom }}>
@@ -682,8 +683,8 @@ export default function AccountSettings() {
                 </View>
               )}
               <View style={styles.mnemonicWordsContainer}>
-                {account.keys[0].mnemonicWordCount && (
-                  <SSSeedLayout count={account.keys[0].mnemonicWordCount}>
+                {mnemonicWordCount && (
+                  <SSSeedLayout count={mnemonicWordCount}>
                     <View style={styles.mnemonicGrid}>
                       {Array.from({ length: 3 }).map((_, colIndex) => {
                         // Calculate rows needed based on total words
@@ -691,7 +692,7 @@ export default function AccountSettings() {
                         // For 20 words: 7 rows per column
                         // For 22 words: 8 rows per column
                         // For 24 words: 8 rows per column
-                        const totalWords = account.keys[0].mnemonicWordCount!
+                        const totalWords = mnemonicWordCount
                         const wordsPerColumn = Math.ceil(totalWords / 3)
                         const isLastColumn = colIndex === 2
                         const wordsInThisColumn = isLastColumn

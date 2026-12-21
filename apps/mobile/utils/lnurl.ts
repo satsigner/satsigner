@@ -185,7 +185,7 @@ export async function fetchLNURLPayDetails(
   if (response.status === HTTP_STATUS.NOT_FOUND) {
     const apiUrl = new URL(url)
     const pathParts = apiUrl.pathname.split('/')
-    const lastPart = pathParts.at(-1)!
+    const lastPart = pathParts.at(-1) ?? ''
 
     const apiPatterns = [
       `/api/v1/lnurl/pay/${lastPart}`,

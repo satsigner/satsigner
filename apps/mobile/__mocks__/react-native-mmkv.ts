@@ -1,10 +1,13 @@
 const stores = new Map<string, Map<string, string | number | boolean>>()
 
 function getStore(id: string) {
-  if (!stores.has(id)) {
-    stores.set(id, new Map())
+  const existingStore = stores.get(id)
+  if (existingStore) {
+    return existingStore
   }
-  return stores.get(id)!
+  const store = new Map<string, string | number | boolean>()
+  stores.set(id, store)
+  return store
 }
 
 export function createMMKV(config: { id: string }) {

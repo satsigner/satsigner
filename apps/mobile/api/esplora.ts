@@ -182,9 +182,12 @@ export default class Esplora {
         break
       }
 
-      const lastTxId = transactions.at(-1)!.txid
+      const lastTransaction = transactions.at(-1)
+      if (!lastTransaction) {
+        break
+      }
       const data = await this._call(
-        `/address/${address}/txs?after_txid=${lastTxId}`
+        `/address/${address}/txs?after_txid=${lastTransaction.txid}`
       )
       const nextPageTransactions = parseTxs(data)
       lastRequestTransactions = nextPageTransactions

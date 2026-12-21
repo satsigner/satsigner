@@ -471,7 +471,7 @@ export default function Receive() {
   // BIP77 pj= URIs are long — H ecl overflows and yields no QR.
   const qrEcl = localFinalAddressQR.toLowerCase().includes('pj=') ? 'L' : 'H'
 
-  const { addressInfo } = useGetFirstUnusedAddress(wallet!, account!)
+  const { addressInfo } = useGetFirstUnusedAddress(wallet, account)
 
   // Load / pin receive address after first-unused (or active session) resolves.
   useEffect(() => {

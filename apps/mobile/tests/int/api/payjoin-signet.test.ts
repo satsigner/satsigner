@@ -41,6 +41,7 @@ import {
   payjoinSessionStore,
   usePayjoinSessionsStore
 } from '@/store/payjoinSessions'
+import { required } from '@/tests/utils/required'
 import type { PayjoinWalletCallbacks } from '@/types/payjoin'
 import { mnemonicToSeed } from '@/utils/bip39'
 import { parsePayjoinUri } from '@/utils/payjoinUri'
@@ -64,26 +65,18 @@ function deriveSampleSignetWallet() {
   const account = root.derivePath("m/84'/1'/0'")
   const receiveNode = account.derive(0).derive(0)
   const changeNode = account.derive(1).derive(0)
-  const receiveAddress = bitcoinjs.payments.p2wpkh({
+  const receivePayment = bitcoinjs.payments.p2wpkh({
     network: SIGNET_NETWORK,
     pubkey: Buffer.from(receiveNode.publicKey)
-  }).address!
-  const changeAddress = bitcoinjs.payments.p2wpkh({
+  })
+  const changePayment = bitcoinjs.payments.p2wpkh({
     network: SIGNET_NETWORK,
     pubkey: Buffer.from(changeNode.publicKey)
-  }).address!
-  const receiveScript = Buffer.from(
-    bitcoinjs.payments.p2wpkh({
-      network: SIGNET_NETWORK,
-      pubkey: Buffer.from(receiveNode.publicKey)
-    }).output!
-  )
-  const changeScript = Buffer.from(
-    bitcoinjs.payments.p2wpkh({
-      network: SIGNET_NETWORK,
-      pubkey: Buffer.from(changeNode.publicKey)
-    }).output!
-  )
+  })
+  const receiveAddress = required(receivePayment.address)
+  const changeAddress = required(changePayment.address)
+  const receiveScript = Buffer.from(required(receivePayment.output))
+  const changeScript = Buffer.from(required(changePayment.output))
 
   return {
     changeAddress,
@@ -277,7 +270,8 @@ describe('payjoin Sample (segwit) Signet wallet secret', () => {
     })
 
     const parsed = parsePayjoinUri(receiver.uri)
-    const mailboxId = parsed.params!.pj.split('/').pop()!.split('#')[0]!
+    const mailboxPath = required(required(parsed.params).pj.split('/').at(-1))
+    const [mailboxId] = mailboxPath.split('#')
     __setMailboxProposal(mailboxId, proposal.toBase64())
 
     // Also ensure mailbox has original once sender posts (mock createSender does this).

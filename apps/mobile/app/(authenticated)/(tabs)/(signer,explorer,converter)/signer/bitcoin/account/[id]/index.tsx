@@ -94,6 +94,7 @@ import useGetAccountAddress from '@/hooks/useGetAccountAddress'
 import useGetAccountWallet, {
   useAccountWalletReload
 } from '@/hooks/useGetAccountWallet'
+import { useHistoryChartDisplay } from '@/hooks/useHistoryChartDisplay'
 import { useNetworkInfo } from '@/hooks/useNetworkInfo'
 import { useNow } from '@/hooks/useNow'
 import { useServiceAccess } from '@/hooks/useServiceAccess'
@@ -762,6 +763,7 @@ function TotalTransactions({
   scanFromTimeSec
 }: TotalTransactionsProps) {
   const display = useDisplayPreferences()
+  const historyChartDisplay = useHistoryChartDisplay()
   const automaticTagsByTxid = getAutomaticTagsByTxid(account)
   const { width } = useWindowDimensions()
   const horizontalPaddingPx = width * 0.06
@@ -960,6 +962,7 @@ function TotalTransactions({
           }}
         >
           <SSHistoryChart
+            {...historyChartDisplay}
             transactions={chartTransactions}
             utxos={account.utxos}
             blockchainHeight={blockchainHeight}
@@ -1306,7 +1309,7 @@ type RunRefreshAccountSyncParams = {
     forceFullScan?: boolean,
     isPriority?: boolean
   ) => Promise<Account | null>
-  wallet: AccountWallet
+  wallet: AccountWallet | undefined
 }
 
 function runRefreshAccountSync({
@@ -1320,6 +1323,9 @@ function runRefreshAccountSync({
 }: RunRefreshAccountSyncParams): Promise<Account | null> {
   if (isImportAddress) {
     return syncAccountWithAddress(account)
+  }
+  if (!wallet) {
+    throw new Error(t('error.notFound.wallet'))
   }
   if (depth === 'all') {
     return checkAllAccountAddresses(account, wallet)
@@ -1411,7 +1417,11 @@ function DerivedAddresses({
       return
     }
 
-    let addresses = await getWalletAddresses(wallet!, network, addressCount)
+    if (!wallet) {
+      toast.error(t('error.notFound.wallet'))
+      return
+    }
+    let addresses = await getWalletAddresses(wallet, network, addressCount)
     addresses = parseAccountAddressesDetails({ ...account, addresses })
     updateAccount({ ...account, addresses })
   }
@@ -1422,6 +1432,10 @@ function DerivedAddresses({
       return
     }
 
+    if (!wallet) {
+      toast.error(t('error.notFound.wallet'))
+      return
+    }
     const newAddressCount =
       account.addresses.length < addressCount
         ? addressCount
@@ -1429,7 +1443,7 @@ function DerivedAddresses({
     setAddressCount(newAddressCount)
     setIsLoadingAddresses(true)
 
-    let addrList = await getWalletAddresses(wallet!, network, newAddressCount)
+    let addrList = await getWalletAddresses(wallet, network, newAddressCount)
     addrList = parseAccountAddressesDetails({
       ...account,
       addresses: addrList
@@ -2227,7 +2241,7 @@ function UnlockedAccountView() {
   })
 
   const bitcoinContentHandler = useBitcoinContentHandler({
-    account: account!,
+    account,
     accountId: id,
     closePasteModal: () => {
       closePasteModalRef.current()
@@ -2364,7 +2378,7 @@ function UnlockedAccountView() {
         isImportAddress,
         syncAccountWithAddress,
         syncAccountWithWallet,
-        wallet: wallet!
+        wallet
       })
       if (updatedAccount) {
         updateAccount(updatedAccount)

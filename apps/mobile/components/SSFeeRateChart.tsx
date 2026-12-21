@@ -180,10 +180,10 @@ function SSFeeRateChart({
   }, [mempoolStatistics, timeRange])
 
   const keysWithData = useMemo(() => {
-    if (data.length === 0) {
+    const last = data.at(-1)
+    if (!last) {
       return []
     }
-    const last = data.at(-1)!
     const total = Y_KEYS.reduce((sum, key) => sum + (last[key] ?? 0), 0)
     if (total <= 0) {
       return []

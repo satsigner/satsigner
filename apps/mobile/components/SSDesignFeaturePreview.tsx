@@ -59,6 +59,7 @@ import {
 } from '@/constants/designSystem'
 import type { DesignFeatureId } from '@/constants/designSystem'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
+import { useHistoryChartDisplay } from '@/hooks/useHistoryChartDisplay'
 import SSHStack from '@/layouts/SSHStack'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
@@ -108,6 +109,7 @@ function useContentSize() {
 }
 
 function SankeyPreview({ setIndex }: SetPreviewProps) {
+  const { btcPrice, fiatCurrency, fiatEnabled } = useDisplayPreferences()
   const { chartHeight } = useContentSize()
   const sample = DESIGN_SANKEY_SETS[setIndex].data
 
@@ -127,6 +129,9 @@ function SankeyPreview({ setIndex }: SetPreviewProps) {
   return (
     <View style={{ height: chartHeight }}>
       <SSCurrentTransactionChart
+        btcPrice={btcPrice}
+        fiatCurrency={fiatCurrency}
+        fiatEnabled={fiatEnabled}
         inputs={sample.inputs}
         outputs={sample.outputs}
         feeRate={sample.feeRate}
@@ -439,10 +444,12 @@ function TransactionCardPreview() {
 function HistoryChartPreview({ setIndex }: SetPreviewProps) {
   const { chartHeight } = useContentSize()
   const { transactions, utxos } = DESIGN_HISTORY_SETS[setIndex].data
+  const historyChartDisplay = useHistoryChartDisplay()
 
   return (
     <View style={{ height: chartHeight }}>
       <SSHistoryChart
+        {...historyChartDisplay}
         transactions={transactions}
         utxos={utxos}
         blockchainHeight={DESIGN_SAMPLE_BLOCK_HEIGHT}

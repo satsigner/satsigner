@@ -1324,7 +1324,7 @@ async function createReceivePayjoinSession(params: {
   const { directoryUrl, hasCustomDirectory } = params.deps.settings
   const requestedTtlMs = params.ttlMs ?? params.deps.settings.sessionTtlMs
 
-  let pjUri: string
+  let pjUri: string | undefined
   let nativeState: string | undefined
   let protocol: 'v1' | 'v2' = 'v2'
   let createError: string | undefined
@@ -1416,7 +1416,11 @@ async function createReceivePayjoinSession(params: {
     createError = 'native module unavailable'
   }
 
-  const parsed = parsePayjoinUri(pjUri!)
+  if (!pjUri) {
+    throw new Error('payjoin receiver URI missing')
+  }
+  const parsed = parsePayjoinUri(pjUri)
+
   // The mailbox exists now: a session that closed meanwhile stores as already
   // expired instead of throwing away the mailbox's handle.
   const ttlMs = capReceiverTtlMs(requestedTtlMs, params.board)
@@ -1435,7 +1439,7 @@ async function createReceivePayjoinSession(params: {
     // 'ready' = mailbox created (URI has pj=); poll moves it to 'waiting'.
     status: resolveCreatedReceiverStatus(nativeState, ttlMs),
     ttlMs,
-    uri: pjUri!
+    uri: pjUri
   })
 
   params.deps.sessions.upsertSession(session)

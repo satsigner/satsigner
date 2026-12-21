@@ -18,8 +18,9 @@
   ],
   "rules": {
     "no-use-before-define": "allow",
-    "oxc/approx-constant": "allow",
-    "unicorn/prefer-node-protocol": "allow",
+    "oxc/approx-constant": "error",
+    "unicorn/prefer-node-protocol": "error",
+    "typescript/no-non-null-assertion": "error",
     "no-void": ["error", { "allowAsStatement": true }],
     "func-style": ["error", "declaration", { "allowArrowFunctions": true }],
     "prefer-destructuring": [
@@ -29,7 +30,7 @@
         "VariableDeclarator": { "array": true, "object": true }
       }
     ],
-    "typescript/consistent-type-definitions": ["allow", "type"],
+    "typescript/consistent-type-definitions": ["error", "type"],
     "class-methods-use-this": ["error", { "ignoreOverrideMethods": true }],
     // Typed jest.mock factories need `typeof import('…')`
     "typescript/consistent-type-imports": [
@@ -70,7 +71,6 @@
     "max-classes-per-file": "allow",
 
     // Rules with remaining errors - fix over time
-    "typescript/no-non-null-assertion": "allow",
     "unicorn/no-nested-ternary": "allow",
     "no-nested-ternary": "allow",
     "complexity": "allow",
@@ -79,6 +79,13 @@
     "nextjs/no-head-element": "allow"
   },
   "overrides": [
+    {
+      "files": ["apps/mobile/**"],
+      "rules": {
+        // buffer, events and process are npm polyfills that Metro resolves through extraNodeModules
+        "unicorn/prefer-node-protocol": "off"
+      }
+    },
     {
       "files": ["**/__mocks__/**"],
       "rules": {

@@ -26,6 +26,8 @@ import {
 } from 'nostr-tools'
 import type { Event } from 'nostr-tools'
 
+import { required } from '@/tests/utils/required'
+
 const RELAYS = [
   'wss://nos.lol',
   'wss://relay.damus.io',
@@ -163,11 +165,11 @@ describe('nip-17 live relay roundtrip', () => {
         abort.signal
       )
 
-      expect(retrieved).not.toBeNull()
-      expect(retrieved!.kind).toBe(1059)
-      expect(retrieved!.id).toBe(wrap.id)
+      const retrievedWrap = required(retrieved)
+      expect(retrievedWrap.kind).toBe(1059)
+      expect(retrievedWrap.id).toBe(wrap.id)
 
-      const rumor = nip59.unwrapEvent(retrieved!, secretKey) as {
+      const rumor = nip59.unwrapEvent(retrievedWrap, secretKey) as {
         content?: string
         kind?: number
         pubkey?: string

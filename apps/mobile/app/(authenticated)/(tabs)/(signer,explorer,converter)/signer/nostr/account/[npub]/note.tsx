@@ -320,19 +320,15 @@ export default function NostrNotePage() {
   const pubpayTags = extractPubpayTags(fetched?.tags ?? [])
 
   const enhancedZap = extractEnhancedZapTags(fetched?.tags ?? [])
+  const { zapMax, zapMin } = enhancedZap
 
   const isFixedAmount =
-    enhancedZap.zapMin !== undefined &&
-    enhancedZap.zapMax !== undefined &&
-    enhancedZap.zapMin === enhancedZap.zapMax
+    zapMin !== undefined && zapMax !== undefined && zapMin === zapMax
 
   const isRangeAmount =
-    enhancedZap.zapMin !== undefined &&
-    enhancedZap.zapMax !== undefined &&
-    enhancedZap.zapMin < enhancedZap.zapMax
+    zapMin !== undefined && zapMax !== undefined && zapMin < zapMax
 
-  const hasEnhancedZapTags =
-    enhancedZap.zapMin !== undefined || enhancedZap.zapMax !== undefined
+  const hasEnhancedZapTags = zapMin !== undefined || zapMax !== undefined
 
   const effectiveLud16 = enhancedZap.zapLnurl || fetched?.authorLud16
 
@@ -455,11 +451,7 @@ export default function NostrNotePage() {
       ? Math.min(totalZapped / enhancedZap.zapGoal, 1)
       : undefined
 
-  const qualifyingUseCount = countQualifyingZaps(
-    zapReceipts,
-    enhancedZap.zapMin,
-    enhancedZap.zapMax
-  )
+  const qualifyingUseCount = countQualifyingZaps(zapReceipts, zapMin, zapMax)
 
   const usesRemaining =
     enhancedZap.zapUses !== undefined
@@ -1207,12 +1199,10 @@ export default function NostrNotePage() {
 
                     {isFixedAmount && !isRequestComplete && (
                       <SSButton
-                        label={`${t('nostrIdentity.note.zap')} ${privacyMode ? NOSTR_PRIVACY_MASK : enhancedZap.zapMin?.toLocaleString()} sats`}
+                        label={`${t('nostrIdentity.note.zap')} ${privacyMode ? NOSTR_PRIVACY_MASK : zapMin.toLocaleString()} sats`}
                         variant="secondary"
                         disabled={zapFlow.zapping || !effectiveLud16}
-                        onPress={() =>
-                          handleAmountSelected(enhancedZap.zapMin!)
-                        }
+                        onPress={() => handleAmountSelected(zapMin)}
                       />
                     )}
 
@@ -1225,17 +1215,15 @@ export default function NostrNotePage() {
                                 min: NOSTR_PRIVACY_MASK
                               })
                             : t('nostrIdentity.note.rangeHint', {
-                                max: enhancedZap.zapMax!.toLocaleString(),
-                                min: enhancedZap.zapMin!.toLocaleString()
+                                max: zapMax.toLocaleString(),
+                                min: zapMin.toLocaleString()
                               })}
                         </SSText>
                         <SSHStack gap="sm" style={styles.presetRow}>
                           {[
-                            enhancedZap.zapMin!,
-                            Math.round(
-                              (enhancedZap.zapMin! + enhancedZap.zapMax!) / 2
-                            ),
-                            enhancedZap.zapMax!
+                            zapMin,
+                            Math.round((zapMin + zapMax) / 2),
+                            zapMax
                           ].map((sats) => (
                             <SSPressable
                               key={sats}
@@ -1258,7 +1246,7 @@ export default function NostrNotePage() {
                           placeholder={
                             privacyMode
                               ? `${NOSTR_PRIVACY_MASK} – ${NOSTR_PRIVACY_MASK} sats`
-                              : `${enhancedZap.zapMin} – ${enhancedZap.zapMax} sats`
+                              : `${zapMin} – ${zapMax} sats`
                           }
                           keyboardType="number-pad"
                           value={customAmount}
@@ -1279,10 +1267,9 @@ export default function NostrNotePage() {
                             zapFlow.zapping ||
                             !effectiveLud16 ||
                             !customAmount ||
-                            Number.parseInt(customAmount, 10) <
-                              (enhancedZap.zapMin ?? 1) ||
+                            Number.parseInt(customAmount, 10) < (zapMin ?? 1) ||
                             Number.parseInt(customAmount, 10) >
-                              (enhancedZap.zapMax ?? Infinity)
+                              (zapMax ?? Infinity)
                           }
                           onPress={handleCustomAmountSubmit}
                         />
