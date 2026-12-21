@@ -3,7 +3,8 @@ import { Psbt } from 'react-native-bdk-sdk'
 import { mmkvStorage } from '@/storage/mmkv'
 import {
   hasUnfinishedDraft,
-  useTransactionBuilderStore
+  useTransactionBuilderStore,
+  utxoSpendDiscardsDraft
 } from '@/store/transactionBuilder'
 import type { FeeReplacementDraft } from '@/types/models/FeeReplacement'
 
@@ -480,6 +481,65 @@ describe('transactionBuilder fee replacement drafts', () => {
     expect(
       hasUnfinishedDraft(useTransactionBuilderStore.getState(), 'other')
     ).toBe(false)
+  })
+})
+
+describe('utxoSpendDiscardsDraft', () => {
+  const [TAPPED_UTXO] = FEE_REPLACEMENT_DRAFT.inputs
+  const OTHER_UTXO = { ...TAPPED_UTXO, vout: 7 }
+
+  function discards() {
+    return utxoSpendDiscardsDraft(
+      useTransactionBuilderStore.getState(),
+      ACCOUNT_ID,
+      TAPPED_UTXO
+    )
+  }
+
+  beforeEach(() => {
+    useTransactionBuilderStore.getState().clearTransaction()
+    useTransactionBuilderStore.setState({ drafts: {} })
+    useTransactionBuilderStore.getState().setAccountId(ACCOUNT_ID)
+  })
+
+  it('is false without a draft', () => {
+    expect(discards()).toBe(false)
+  })
+
+  it('is false when the draft spends only this UTXO', () => {
+    useTransactionBuilderStore.getState().addInput(TAPPED_UTXO)
+    expect(discards()).toBe(false)
+  })
+
+  it('is true when the draft spends another UTXO too', () => {
+    useTransactionBuilderStore.getState().addInput(TAPPED_UTXO)
+    useTransactionBuilderStore.getState().addInput(OTHER_UTXO)
+    expect(discards()).toBe(true)
+  })
+
+  it('is true when the draft has an output', () => {
+    useTransactionBuilderStore.getState().addInput(TAPPED_UTXO)
+    useTransactionBuilderStore
+      .getState()
+      .addOutput({ amount: 10_000, label: '', to: 'tb1qtest' })
+    expect(discards()).toBe(true)
+  })
+
+  it('is true when the draft spending this UTXO is signed', () => {
+    useTransactionBuilderStore.getState().addInput(TAPPED_UTXO)
+    useTransactionBuilderStore.getState().setSignedTx('deadbeef', 'cHNidP8=')
+    expect(discards()).toBe(true)
+  })
+
+  it('is true when the draft is a fee replacement of this UTXO', () => {
+    useTransactionBuilderStore
+      .getState()
+      .replaceDraft(
+        ACCOUNT_ID,
+        { ...FEE_REPLACEMENT_DRAFT, outputs: [] },
+        { psbt: new Psbt(''), replacesTxid: REPLACED_TXID }
+      )
+    expect(discards()).toBe(true)
   })
 })
 

@@ -6,17 +6,14 @@ import { t } from '@/locales'
 import { startUtxoSpend } from '@/services/transactionBuilderPrefill'
 import { useAccountsStore } from '@/store/accounts'
 import {
-  hasUnfinishedDraft,
-  useTransactionBuilderStore
+  useTransactionBuilderStore,
+  utxoSpendDiscardsDraft
 } from '@/store/transactionBuilder'
 import type { Utxo } from '@/types/models/Utxo'
 
 export function useUtxoSpend(accountId: string) {
   const account = useAccountsStore((state) =>
     state.accounts.find((entry) => entry.id === accountId)
-  )
-  const draftInProgress = useTransactionBuilderStore((state) =>
-    hasUnfinishedDraft(state, accountId)
   )
   const [pendingUtxo, setPendingUtxo] = useState<Utxo>()
 
@@ -34,7 +31,8 @@ export function useUtxoSpend(accountId: string) {
   }
 
   function requestSpend(utxo: Utxo) {
-    if (draftInProgress) {
+    const builder = useTransactionBuilderStore.getState()
+    if (utxoSpendDiscardsDraft(builder, accountId, utxo)) {
       setPendingUtxo(utxo)
       return
     }
