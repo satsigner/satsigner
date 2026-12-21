@@ -1,7 +1,11 @@
-import { prefillSendFromAccount } from '@/services/transactionBuilderPrefill'
+import {
+  prefillSendFromAccount,
+  startUtxoSpend
+} from '@/services/transactionBuilderPrefill'
 import { useBlockchainStore } from '@/store/blockchain'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import type { Account } from '@/types/models/Account'
+import type { Utxo } from '@/types/models/Utxo'
 
 jest.mock<typeof import('@/utils/contentProcessor')>(
   '@/utils/contentProcessor',
@@ -11,8 +15,21 @@ jest.mock<typeof import('@/utils/contentProcessor')>(
 )
 
 const ACCOUNT_ID = 'wallet-1'
+const OTHER_ACCOUNT_ID = 'wallet-2'
 const ADDRESS = 'tb1qzyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3t3jqk5'
 const AMOUNT_SATS = 25_000
+const SPENT_UTXO: Utxo = {
+  keychain: 'external',
+  txid: 'aa'.repeat(32),
+  value: 152_628,
+  vout: 0
+}
+const DRAFT_UTXO: Utxo = {
+  keychain: 'internal',
+  txid: 'bb'.repeat(32),
+  value: 50_000,
+  vout: 1
+}
 
 function signetAccount(): Account {
   return {
@@ -67,5 +84,52 @@ describe('prefillSendFromAccount', () => {
 
     expect(useBlockchainStore.getState().selectedNetwork).toBe('signet')
     expect(useTransactionBuilderStore.getState().accountId).toBe(ACCOUNT_ID)
+  })
+})
+
+describe('startUtxoSpend', () => {
+  beforeEach(() => {
+    useTransactionBuilderStore.getState().clearTransaction()
+    useTransactionBuilderStore.setState({ drafts: {} })
+  })
+
+  it('spends the UTXO after the builder was cleared by a discard', () => {
+    startUtxoSpend(signetAccount(), SPENT_UTXO)
+
+    const state = useTransactionBuilderStore.getState()
+    expect(state.accountId).toBe(ACCOUNT_ID)
+    expect(state.getInputs()).toStrictEqual([SPENT_UTXO])
+    expect(state.outputs).toHaveLength(0)
+  })
+
+  it('keeps the UTXO out of the draft of the account the builder held', () => {
+    const store = useTransactionBuilderStore.getState()
+    store.setAccountId(OTHER_ACCOUNT_ID)
+    store.addInput(DRAFT_UTXO)
+
+    startUtxoSpend(signetAccount(), SPENT_UTXO)
+
+    const state = useTransactionBuilderStore.getState()
+    expect(state.accountId).toBe(ACCOUNT_ID)
+    expect(state.getInputs()).toStrictEqual([SPENT_UTXO])
+    expect(
+      Object.values(state.drafts[OTHER_ACCOUNT_ID]?.inputs ?? {})
+    ).toStrictEqual([DRAFT_UTXO])
+  })
+
+  it('replaces the unfinished draft of the account with the UTXO alone', () => {
+    const store = useTransactionBuilderStore.getState()
+    store.setAccountId(ACCOUNT_ID)
+    store.addInput(DRAFT_UTXO)
+    store.addOutput({ amount: AMOUNT_SATS, to: ADDRESS })
+
+    startUtxoSpend(signetAccount(), SPENT_UTXO)
+
+    const state = useTransactionBuilderStore.getState()
+    expect(state.getInputs()).toStrictEqual([SPENT_UTXO])
+    expect(state.outputs).toHaveLength(0)
+    expect(Object.values(state.drafts[ACCOUNT_ID]?.inputs ?? {})).toStrictEqual(
+      [SPENT_UTXO]
+    )
   })
 })

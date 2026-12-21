@@ -1,6 +1,7 @@
 import { useBlockchainStore } from '@/store/blockchain'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import type { Account } from '@/types/models/Account'
+import type { Utxo } from '@/types/models/Utxo'
 import { autoSelectUtxos } from '@/utils/contentProcessor'
 
 type PrefillSendFromAccountParams = {
@@ -24,6 +25,12 @@ export function startFreshTransaction(account: Account): void {
   store.setAccountId(account.id)
   store.clearTransaction()
   store.setAccountId(account.id)
+}
+
+/** Starts a fresh transaction on the account that spends only this UTXO. */
+export function startUtxoSpend(account: Account, utxo: Utxo): void {
+  startFreshTransaction(account)
+  useTransactionBuilderStore.getState().addInput(utxo)
 }
 
 /**

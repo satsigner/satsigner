@@ -4627,6 +4627,8 @@
     "details.title": "Transaction details",
     "discard": "Discard",
     "draft": "Draft",
+    "draftWarning": "Continuing discards the unfinished transaction of this account.",
+    "draftWarningTitle": "Unfinished transaction",
     "dustChange.addToFee": "Add to miner fee",
     "dustChange.addToOutputs": "Distribute to outputs",
     "dustChange.description": "Remaining change of %{amount} sats is below the dust limit (546 sats) and cannot be sent as a separate output.",

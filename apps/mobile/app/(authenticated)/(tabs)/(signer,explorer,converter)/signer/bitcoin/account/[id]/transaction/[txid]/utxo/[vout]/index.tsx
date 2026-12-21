@@ -10,18 +10,19 @@ import SSBubbleChart from '@/components/SSBubbleChart'
 import SSButton from '@/components/SSButton'
 import SSDetailsList from '@/components/SSDetailsList'
 import SSLabelDetails from '@/components/SSLabelDetails'
+import SSModal from '@/components/SSModal'
 import SSScriptDecoded from '@/components/SSScriptDecoded'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
 import SSTransactionChart from '@/components/SSTransactionChart'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import useGetAccountTransactionOutput from '@/hooks/useGetAccountTransactionOutput'
+import { useUtxoSpend } from '@/hooks/useUtxoSpend'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import { useChartSettingStore } from '@/store/chartSettings'
-import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
 import type { UtxoSearchParams } from '@/types/navigation/searchParams'
@@ -44,6 +45,7 @@ type UtxoDetailsProps = {
   onPressAddress: () => void
   onPressTx: () => void
   onSpendUtxo: () => void
+  spendable: boolean
   ownAddresses?: Set<string>
   internalAddresses?: Set<string>
   unspentOutpoints?: Set<string>
@@ -62,6 +64,7 @@ function UtxoDetails({
   onPressAddress,
   onPressTx,
   onSpendUtxo,
+  spendable,
   ownAddresses = EMPTY_ADDRESS_SET,
   internalAddresses = EMPTY_ADDRESS_SET,
   unspentOutpoints,
@@ -239,12 +242,16 @@ function UtxoDetails({
             </SSText>
             <SSScriptDecoded script={utxo?.script || []} />
           </SSVStack>
-          <SSSeparator color="gradient" />
-          <SSButton
-            variant="secondary"
-            label={t('utxo.spend')}
-            onPress={onSpendUtxo}
-          />
+          {spendable ? (
+            <>
+              <SSSeparator color="gradient" />
+              <SSButton
+                variant="secondary"
+                label={t('utxo.spend')}
+                onPress={onSpendUtxo}
+              />
+            </>
+          ) : null}
         </SSVStack>
       </SSVStack>
     </ScrollView>
@@ -310,7 +317,10 @@ function UtxoDetailsPage() {
       }),
     [account?.addresses, account?.transactions, account?.utxos]
   )
-  const addInput = useTransactionBuilderStore((state) => state.addInput)
+  const { cancelSpend, confirmSpend, confirmingSpend, requestSpend } =
+    useUtxoSpend(accountId)
+  const spendable =
+    utxo !== undefined && unspentOutpoints.has(getUtxoOutpoint(utxo))
 
   function navigateToTx() {
     if (!accountId || !txid) {
@@ -329,13 +339,10 @@ function UtxoDetailsPage() {
   }
 
   function handleSpendUtxo() {
-    if (!utxo || !accountId) {
+    if (!utxo || !spendable) {
       return
     }
-    addInput(utxo)
-    router.navigate(
-      `/signer/bitcoin/account/${accountId}/signAndSend/ioPreview`
-    )
+    requestSpend(utxo)
   }
 
   return (
@@ -353,6 +360,7 @@ function UtxoDetailsPage() {
           onPressAddress={navigateToAddress}
           onPressTx={navigateToTx}
           onSpendUtxo={handleSpendUtxo}
+          spendable={spendable}
           ownAddresses={ownAddresses}
           internalAddresses={internalAddresses}
           unspentOutpoints={unspentOutpoints}
@@ -367,6 +375,17 @@ function UtxoDetailsPage() {
           allAccountUtxos={allAccountUtxos}
         />
       </View>
+      <SSModal
+        visible={confirmingSpend}
+        title={t('transaction.draftWarningTitle')}
+        confirmLabel={t('common.continue')}
+        onConfirm={confirmSpend}
+        onClose={cancelSpend}
+      >
+        <SSText size="sm" color="muted">
+          {t('transaction.draftWarning')}
+        </SSText>
+      </SSModal>
     </>
   )
 }
