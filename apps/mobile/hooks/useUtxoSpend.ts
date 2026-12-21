@@ -1,6 +1,8 @@
 import { router } from 'expo-router'
 import { useState } from 'react'
+import { toast } from 'sonner-native'
 
+import { t } from '@/locales'
 import { startUtxoSpend } from '@/services/transactionBuilderPrefill'
 import { useAccountsStore } from '@/store/accounts'
 import {
@@ -22,7 +24,10 @@ export function useUtxoSpend(accountId: string) {
     if (!account) {
       return
     }
-    startUtxoSpend(account, utxo)
+    if (!startUtxoSpend(account, utxo)) {
+      toast.error(t('utxo.spendUnavailable'))
+      return
+    }
     router.navigate(
       `/signer/bitcoin/account/${account.id}/signAndSend/ioPreview`
     )

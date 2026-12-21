@@ -37,6 +37,7 @@ import {
 } from '@/utils/sankeyInputLabel'
 import { buildOwnedOutpoints } from '@/utils/sankeyInputOwnership'
 import { getUtxoOutpoint } from '@/utils/utxo'
+import { canSpendUtxo } from '@/utils/utxoList'
 
 const EMPTY_ADDRESS_SET = new Set<string>()
 
@@ -320,7 +321,7 @@ function UtxoDetailsPage() {
   const { cancelSpend, confirmSpend, confirmingSpend, requestSpend } =
     useUtxoSpend(accountId)
   const spendable =
-    utxo !== undefined && unspentOutpoints.has(getUtxoOutpoint(utxo))
+    account !== undefined && utxo !== undefined && canSpendUtxo(account, utxo)
 
   function navigateToTx() {
     if (!accountId || !txid) {
@@ -339,7 +340,7 @@ function UtxoDetailsPage() {
   }
 
   function handleSpendUtxo() {
-    if (!utxo || !spendable) {
+    if (!utxo) {
       return
     }
     requestSpend(utxo)

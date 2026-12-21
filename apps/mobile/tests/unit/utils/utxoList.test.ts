@@ -2,6 +2,7 @@ import type { Utxo } from '@/types/models/Utxo'
 import { getUtxoOutpoint } from '@/utils/outpoint'
 import {
   applyUtxoDenylist,
+  canSpendUtxo,
   filterUtxos,
   groupUtxos,
   isUtxoExcluded,
@@ -240,6 +241,25 @@ describe('utxoList', () => {
         utxos: []
       })
       expect(kept).toStrictEqual(excluded)
+    })
+  })
+
+  describe('canSpendUtxo', () => {
+    it('allows a held UTXO that is not excluded', () => {
+      expect(canSpendUtxo({ utxos }, utxos[0])).toBe(true)
+    })
+
+    it('refuses a UTXO excluded from selection', () => {
+      const account = {
+        excludedUtxoOutpoints: [getUtxoOutpoint(utxos[0])],
+        utxos
+      }
+      expect(canSpendUtxo(account, utxos[0])).toBe(false)
+    })
+
+    it('refuses an output the account no longer holds', () => {
+      const spent = makeUtxo({ txid: 'spent', vout: 1 })
+      expect(canSpendUtxo({ utxos }, spent)).toBe(false)
     })
   })
 

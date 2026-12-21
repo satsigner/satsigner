@@ -3,6 +3,7 @@ import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import type { Account } from '@/types/models/Account'
 import type { Utxo } from '@/types/models/Utxo'
 import { autoSelectUtxos } from '@/utils/contentProcessor'
+import { canSpendUtxo } from '@/utils/utxoList'
 
 type PrefillSendFromAccountParams = {
   account: Account
@@ -27,10 +28,13 @@ export function startFreshTransaction(account: Account): void {
   store.setAccountId(account.id)
 }
 
-/** Starts a fresh transaction on the account that spends only this UTXO. */
-export function startUtxoSpend(account: Account, utxo: Utxo): void {
+export function startUtxoSpend(account: Account, utxo: Utxo): boolean {
+  if (!canSpendUtxo(account, utxo)) {
+    return false
+  }
   startFreshTransaction(account)
   useTransactionBuilderStore.getState().addInput(utxo)
+  return true
 }
 
 /**

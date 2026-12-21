@@ -4868,6 +4868,7 @@
     "outputIndex": "Output Index",
     "lockingScript": "Locking script",
     "spend": "SPEND UTXO",
+    "spendUnavailable": "This output can no longer be spent.",
     "viewAddress": "View address",
     "viewTransaction": "View transaction",
     "vout": "Output index",

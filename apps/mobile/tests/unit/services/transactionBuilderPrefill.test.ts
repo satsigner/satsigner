@@ -6,6 +6,7 @@ import { useBlockchainStore } from '@/store/blockchain'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import type { Account } from '@/types/models/Account'
 import type { Utxo } from '@/types/models/Utxo'
+import { getUtxoOutpoint } from '@/utils/outpoint'
 
 jest.mock<typeof import('@/utils/contentProcessor')>(
   '@/utils/contentProcessor',
@@ -18,7 +19,7 @@ const ACCOUNT_ID = 'wallet-1'
 const OTHER_ACCOUNT_ID = 'wallet-2'
 const ADDRESS = 'tb1qzyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3t3jqk5'
 const AMOUNT_SATS = 25_000
-const SPENT_UTXO: Utxo = {
+const TAPPED_UTXO: Utxo = {
   keychain: 'external',
   txid: 'aa'.repeat(32),
   value: 152_628,
@@ -31,7 +32,7 @@ const DRAFT_UTXO: Utxo = {
   vout: 1
 }
 
-function signetAccount(): Account {
+function signetAccount(overrides: Partial<Account> = {}): Account {
   return {
     addresses: [],
     createdAt: new Date(0),
@@ -63,8 +64,13 @@ function signetAccount(): Account {
     },
     syncStatus: 'synced',
     transactions: [],
-    utxos: []
+    utxos: [],
+    ...overrides
   }
+}
+
+function accountHolding(...utxos: Utxo[]): Account {
+  return signetAccount({ utxos })
 }
 
 describe('prefillSendFromAccount', () => {
@@ -93,12 +99,15 @@ describe('startUtxoSpend', () => {
     useTransactionBuilderStore.setState({ drafts: {} })
   })
 
-  it('spends the UTXO after the builder was cleared by a discard', () => {
-    startUtxoSpend(signetAccount(), SPENT_UTXO)
+  it('keeps the UTXO when the send flow focuses after a discard', () => {
+    const started = startUtxoSpend(accountHolding(TAPPED_UTXO), TAPPED_UTXO)
+    // The signAndSend layout calls setAccountId when it gains focus.
+    useTransactionBuilderStore.getState().setAccountId(ACCOUNT_ID)
 
     const state = useTransactionBuilderStore.getState()
+    expect(started).toBe(true)
     expect(state.accountId).toBe(ACCOUNT_ID)
-    expect(state.getInputs()).toStrictEqual([SPENT_UTXO])
+    expect(state.getInputs()).toStrictEqual([TAPPED_UTXO])
     expect(state.outputs).toHaveLength(0)
   })
 
@@ -107,11 +116,11 @@ describe('startUtxoSpend', () => {
     store.setAccountId(OTHER_ACCOUNT_ID)
     store.addInput(DRAFT_UTXO)
 
-    startUtxoSpend(signetAccount(), SPENT_UTXO)
+    startUtxoSpend(accountHolding(TAPPED_UTXO), TAPPED_UTXO)
 
     const state = useTransactionBuilderStore.getState()
     expect(state.accountId).toBe(ACCOUNT_ID)
-    expect(state.getInputs()).toStrictEqual([SPENT_UTXO])
+    expect(state.getInputs()).toStrictEqual([TAPPED_UTXO])
     expect(
       Object.values(state.drafts[OTHER_ACCOUNT_ID]?.inputs ?? {})
     ).toStrictEqual([DRAFT_UTXO])
@@ -123,13 +132,33 @@ describe('startUtxoSpend', () => {
     store.addInput(DRAFT_UTXO)
     store.addOutput({ amount: AMOUNT_SATS, to: ADDRESS })
 
-    startUtxoSpend(signetAccount(), SPENT_UTXO)
+    startUtxoSpend(accountHolding(TAPPED_UTXO, DRAFT_UTXO), TAPPED_UTXO)
 
     const state = useTransactionBuilderStore.getState()
-    expect(state.getInputs()).toStrictEqual([SPENT_UTXO])
+    expect(state.getInputs()).toStrictEqual([TAPPED_UTXO])
     expect(state.outputs).toHaveLength(0)
     expect(Object.values(state.drafts[ACCOUNT_ID]?.inputs ?? {})).toStrictEqual(
-      [SPENT_UTXO]
+      [TAPPED_UTXO]
     )
+  })
+
+  it('refuses a UTXO excluded from selection and keeps the draft', () => {
+    const store = useTransactionBuilderStore.getState()
+    store.setAccountId(ACCOUNT_ID)
+    store.addInput(DRAFT_UTXO)
+    const account = signetAccount({
+      excludedUtxoOutpoints: [getUtxoOutpoint(TAPPED_UTXO)],
+      utxos: [TAPPED_UTXO, DRAFT_UTXO]
+    })
+
+    expect(startUtxoSpend(account, TAPPED_UTXO)).toBe(false)
+    expect(useTransactionBuilderStore.getState().getInputs()).toStrictEqual([
+      DRAFT_UTXO
+    ])
+  })
+
+  it('refuses an output the account no longer holds', () => {
+    expect(startUtxoSpend(accountHolding(DRAFT_UTXO), TAPPED_UTXO)).toBe(false)
+    expect(useTransactionBuilderStore.getState().accountId).toBeUndefined()
   })
 })
