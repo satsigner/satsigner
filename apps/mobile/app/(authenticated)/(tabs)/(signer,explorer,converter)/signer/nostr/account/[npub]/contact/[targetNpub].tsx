@@ -346,6 +346,7 @@ export default function NostrContactProfile() {
               <SSNostrHeroCard
                 identity={targetIdentity}
                 nip05Valid={nip05Valid ?? null}
+                privacyMode={privacyMode}
               />
               <SSVStack gap="md" style={styles.content}>
                 <SSHStack gap="sm" style={styles.actionRow}>

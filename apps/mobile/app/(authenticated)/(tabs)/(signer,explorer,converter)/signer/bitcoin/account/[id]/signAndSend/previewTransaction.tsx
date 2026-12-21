@@ -115,6 +115,7 @@ type MultisigSignaturesSectionProps = {
   nfcHardwareSupported: boolean
   isEmitting: boolean
   isReading: boolean
+  network: Network
   handleNFCExport: () => void
   handleCosignerPasteFromClipboard: (index: number) => void
   handleCosignerCameraScan: (index: number) => void
@@ -384,6 +385,7 @@ function PreviewTransaction() {
     handleSignWithLocalKey: signWithLocalKey,
     isEmitting,
     isReading,
+    network,
     nfcHardwareSupported: isNfcSupported,
     serializedPsbt,
     showQrExportModal,
@@ -676,6 +678,7 @@ function MultisigSignaturesSection({
   nfcHardwareSupported,
   isEmitting,
   isReading,
+  network,
   handleNFCExport,
   handleCosignerPasteFromClipboard,
   handleCosignerCameraScan,
@@ -728,6 +731,7 @@ function MultisigSignaturesSection({
             isReading={isReading}
             decryptedKey={decryptedKeys[index]}
             account={account}
+            network={network}
             onShowQR={showQrExportModal}
             onShareWithGroup={handleShareSignaturesWithNostrGroup}
             onNFCExport={handleNFCExport}

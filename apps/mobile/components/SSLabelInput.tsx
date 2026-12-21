@@ -1,10 +1,8 @@
 import { useRef, useState } from 'react'
 import { StyleSheet } from 'react-native'
-import { useShallow } from 'zustand/react/shallow'
 
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import { Sizes } from '@/styles'
 import { getLabelTextSize, getNewLabelTags } from '@/utils/label'
 import { parseLabel, parseLabelTags } from '@/utils/parse'
@@ -19,6 +17,10 @@ const LABEL_INPUT_MIN_HEIGHT = Sizes.textInput.height.default * 3
 
 type SSLabelInputProps = {
   label: string
+  /** Seeds the shown list on mount; save appends new tags to the latest value. */
+  savedTags: string[]
+  /** Called on save when the label has new tags. */
+  onTagsChange: (tags: string[]) => void
   onUpdateLabel: (label: string) => void
   /** Called to dismiss the editor (cancel, or save with no change). */
   onCancel: () => void
@@ -35,18 +37,17 @@ function parseEditableLabel(rawLabel: string) {
 
 function SSLabelInput({
   label: originalLabel,
+  savedTags,
+  onTagsChange,
   onUpdateLabel,
   onCancel
 }: SSLabelInputProps) {
-  const [getTags, setTags] = useAccountsStore(
-    useShallow((state) => [state.getTags, state.setTags])
-  )
   const tagInputRef = useRef<SSTagInputHandle>(null)
 
   const [selectedTags, setSelectedTags] = useState<string[]>(
     () => parseEditableLabel(originalLabel).tags
   )
-  const [tags, setLocalTags] = useState(() => getTags())
+  const [tags, setLocalTags] = useState(savedTags)
   const [label, setLabel] = useState(
     () => parseEditableLabel(originalLabel).label
   )
@@ -63,13 +64,12 @@ function SSLabelInput({
   // cancelled edit leaves no trace.
   function saveLabel() {
     const newLabel = parseLabelTags(label, selectedTags)
-    const savedTags = getTags()
     const newTags = getNewLabelTags(
       { labelText: label, selectedTags },
       savedTags
     )
     if (newTags.length > 0) {
-      setTags([...savedTags, ...newTags])
+      onTagsChange([...savedTags, ...newTags])
     }
     if (newLabel !== originalLabel) {
       onUpdateLabel(newLabel)

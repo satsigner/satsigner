@@ -122,7 +122,6 @@ type AccountsAction = {
   deleteAccount: (id: Account['id']) => void
   deleteAccounts: () => Promise<void>
   loadTx: (accountId: Account['id'], tx: Transaction) => void
-  getTags: () => string[]
   setTags: (tags: string[]) => void
   deleteTags: () => void
   setAddrLabel: (
@@ -338,7 +337,6 @@ const useAccountsStore = create<AccountsState & AccountsAction>()(
         }
       })
     },
-    getTags: () => get().tags,
     hydrateUnlockedAccountInStore: (account) => {
       const withSecrets = mergeAccountWithCachedNostrSecrets(account)
       set((state) => {

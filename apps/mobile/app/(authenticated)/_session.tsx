@@ -22,9 +22,11 @@ import useSyncAccountWithAddress from '@/hooks/useSyncAccountWithAddress'
 import useSyncAccountWithWallet from '@/hooks/useSyncAccountWithWallet'
 import { useAccountsStore } from '@/store/accounts'
 import { isAccountVaultUnlocked } from '@/store/accountVaultSession'
+import { useArkReceiveOverlayStore } from '@/store/arkReceiveOverlay'
 import { useAuthStore } from '@/store/auth'
 import { useBlockchainStore } from '@/store/blockchain'
 import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
+import { usePriceStore } from '@/store/price'
 import { useWalletsStore } from '@/store/wallets'
 import type { Account } from '@/types/models/Account'
 import type { PageParams, PageRoute } from '@/types/navigation/page'
@@ -50,6 +52,30 @@ function toPageRoute(path: string, params: Record<string, unknown>): PageRoute {
     }
   }
   return { params: pageParams, path }
+}
+
+/** Own component so queue and price updates re-render only the overlay. */
+function ArkReceiveOverlayMount() {
+  const [event, pendingCount, dismissReceive] = useArkReceiveOverlayStore(
+    useShallow((state) => [
+      state.queue[0],
+      state.queue.length - 1,
+      state.dismissReceive
+    ])
+  )
+  const [fiatCurrency, btcPrice] = usePriceStore(
+    useShallow((state) => [state.fiatCurrency, state.btcPrice])
+  )
+
+  return (
+    <SSArkReceiveOverlay
+      event={event}
+      pendingCount={pendingCount}
+      btcPrice={btcPrice}
+      fiatCurrency={fiatCurrency}
+      onDismiss={dismissReceive}
+    />
+  )
 }
 
 function AuthenticatedSession() {
@@ -276,7 +302,7 @@ function AuthenticatedSession() {
       >
         <Drawer.Screen name="(tabs)" />
       </Drawer>
-      <SSArkReceiveOverlay />
+      <ArkReceiveOverlayMount />
       <SSPublicServerWarningModal
         visible={restoredPublicServerName !== null}
         serverName={restoredPublicServerName ?? ''}

@@ -259,6 +259,7 @@ export default function NostrAccountLanding() {
               configuredRelayCount={effectiveRelays.length}
               connectionInfo={connectionInfo}
               nip05Valid={nip05Valid ?? null}
+              privacyMode={privacyMode}
               style={styles.heroProfile}
             />
             {relaysSelected ? null : (

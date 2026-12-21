@@ -405,7 +405,7 @@ export default function TxDetails() {
             <SSTransactionVoutList
               vout={displayTx.vout}
               txid={displayTx.id}
-              accountId={accountId}
+              account={account}
               onOpenUtxo={(index) =>
                 router.navigate(
                   `/signer/bitcoin/account/${accountId}/transaction/${displayTx.id}/utxo/${index}`

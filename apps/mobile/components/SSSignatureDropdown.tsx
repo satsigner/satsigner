@@ -12,9 +12,9 @@ import { useSignatureDropdownValidation } from '@/hooks/useKeyValidation'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useBlockchainStore } from '@/store/blockchain'
 import { Colors, Sizes, Typography } from '@/styles'
 import type { Account, Key } from '@/types/models/Account'
+import type { Network } from '@/types/settings/blockchain'
 import { extractPublicKeyFromKey, isSeedDropped } from '@/utils/key'
 import { validateNormalizedPsbt } from '@/utils/psbt'
 
@@ -33,6 +33,7 @@ type SSSignatureDropdownProps = {
   isReading: boolean
   decryptedKey?: Key
   account: Account
+  network: Network
   onShowQR: () => void
   onShareWithGroup: () => void
   onNFCExport: () => void
@@ -58,6 +59,7 @@ function SSSignatureDropdown({
   isReading,
   decryptedKey,
   account,
+  network,
   onShowQR,
   onShareWithGroup,
   onNFCExport,
@@ -71,7 +73,6 @@ function SSSignatureDropdown({
 }: SSSignatureDropdownProps) {
   const [isExpanded, setIsExpanded] = useState(false)
 
-  const network = useBlockchainStore((state) => state.selectedNetwork)
   const scriptVersion = keyDetails?.scriptVersion || 'P2WSH'
 
   const seedDropped = isSeedDropped(keyDetails, decryptedKey)

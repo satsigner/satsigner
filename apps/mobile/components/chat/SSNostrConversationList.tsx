@@ -9,9 +9,11 @@ import { MS_PER_SECOND } from '@/constants/time'
 import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useNostrStore } from '@/store/nostr'
 import { Colors, Sizes } from '@/styles'
-import type { NostrChatConversationItem } from '@/types/models/Nostr'
+import type {
+  NostrChatConversationItem,
+  NostrProfile
+} from '@/types/models/Nostr'
 import { formatNpub } from '@/utils/format'
 import {
   buildConversationGroups,
@@ -30,12 +32,14 @@ type OpenConversation = (peerNpub: string, sessionId: string) => void
 type SSNostrConversationListProps = {
   conversations: NostrChatConversationItem[]
   onOpenPeer: OpenConversation
+  profiles: Record<string, NostrProfile>
   /** Masks session titles. */
   privacyMode?: boolean
 }
 
 const OpenPeerContext = createContext<OpenConversation | null>(null)
 const CollapsedPeersContext = createContext<ReadonlySet<string>>(new Set())
+const ProfilesContext = createContext<Record<string, NostrProfile>>({})
 const ToggleCollapsedContext = createContext<
   ((peerPubkey: string) => void) | null
 >(null)
@@ -156,7 +160,7 @@ function PeerCard({ group }: { group: ConversationGroup }) {
   const onOpenPeer = use(OpenPeerContext)
   const collapsedPeers = use(CollapsedPeersContext)
   const toggleCollapsed = use(ToggleCollapsedContext)
-  const profile = useNostrStore((state) => state.profiles[peerNpub])
+  const profile = use(ProfilesContext)[peerNpub]
   const displayName = profile?.displayName
   const label = displayName ?? formatNpub(peerNpub)
   const [main] = sessions
@@ -268,6 +272,7 @@ function toggleInSet(
 export default function SSNostrConversationList({
   conversations,
   onOpenPeer,
+  profiles,
   privacyMode = false
 }: SSNostrConversationListProps) {
   const [collapsedPeers, toggleCollapsed] = useReducer(
@@ -289,13 +294,15 @@ export default function SSNostrConversationList({
     <OpenPeerContext value={onOpenPeer}>
       <CollapsedPeersContext value={collapsedPeers}>
         <ToggleCollapsedContext value={toggleCollapsed}>
-          <FlashList
-            data={buildConversationGroups(conversations, privacyMode)}
-            renderItem={renderConversationGroup}
-            getItemType={getConversationGroupType}
-            keyExtractor={getConversationGroupKey}
-            extraData={collapsedPeers}
-          />
+          <ProfilesContext value={profiles}>
+            <FlashList
+              data={buildConversationGroups(conversations, privacyMode)}
+              renderItem={renderConversationGroup}
+              getItemType={getConversationGroupType}
+              keyExtractor={getConversationGroupKey}
+              extraData={collapsedPeers}
+            />
+          </ProfilesContext>
         </ToggleCollapsedContext>
       </CollapsedPeersContext>
     </OpenPeerContext>
