@@ -2,6 +2,7 @@ import * as ecc from '@bitcoinerlab/secp256k1'
 import * as bitcoinjs from 'bitcoinjs-lib'
 
 import { PSBT_MAGIC_BASE64, PSBT_MAGIC_HEX } from '@/constants/btc'
+import { required } from '@/tests/utils/required'
 import type { Account, Key } from '@/types/models/Account'
 import {
   bindImportedSignature,
@@ -150,13 +151,6 @@ describe('signedTransactionMatchesPsbt', () => {
     ).toBe(false)
   })
 })
-
-function required<T>(value: T | undefined): T {
-  if (value === undefined) {
-    throw new Error('Missing test fixture value')
-  }
-  return value
-}
 
 // The bound data of a successful bindImportedSignature, failing the test otherwise.
 function boundDataOf(result: ReturnType<typeof bindImportedSignature>) {
