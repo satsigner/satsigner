@@ -3,6 +3,7 @@ import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import type { Account } from '@/types/models/Account'
 import type { Utxo } from '@/types/models/Utxo'
 import { autoSelectUtxos } from '@/utils/contentProcessor'
+import { getUsableFeeRate } from '@/utils/feeWarnings'
 import { canSpendUtxo } from '@/utils/utxoList'
 
 type PrefillSendFromAccountParams = {
@@ -33,7 +34,14 @@ export function startUtxoSpend(account: Account, utxo: Utxo): boolean {
     return false
   }
   startFreshTransaction(account)
-  useTransactionBuilderStore.getState().addInput(utxo)
+  const store = useTransactionBuilderStore.getState()
+  store.addInput(utxo)
+  // A send screen still mounted from an earlier draft hydrates the
+  // recommended fee rate only once, so the fresh draft carries it already.
+  const feeRate = getUsableFeeRate(useBlockchainStore.getState().nextBlockFee)
+  if (feeRate !== null) {
+    store.setFeeRate(feeRate)
+  }
   return true
 }
 

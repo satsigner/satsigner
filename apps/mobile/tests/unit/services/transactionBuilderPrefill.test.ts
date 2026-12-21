@@ -19,6 +19,7 @@ const ACCOUNT_ID = 'wallet-1'
 const OTHER_ACCOUNT_ID = 'wallet-2'
 const ADDRESS = 'tb1qzyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3t3jqk5'
 const AMOUNT_SATS = 25_000
+const NEXT_BLOCK_FEE = 7
 const TAPPED_UTXO: Utxo = {
   keychain: 'external',
   txid: 'aa'.repeat(32),
@@ -95,8 +96,27 @@ describe('prefillSendFromAccount', () => {
 
 describe('startUtxoSpend', () => {
   beforeEach(() => {
+    useBlockchainStore.getState().setSelectedNetwork('signet')
+    useBlockchainStore.setState({ nextBlockFee: null })
     useTransactionBuilderStore.getState().clearTransaction()
     useTransactionBuilderStore.setState({ drafts: {} })
+  })
+
+  it('starts the draft at the recommended fee rate', () => {
+    useBlockchainStore.getState().setNextBlockFee(NEXT_BLOCK_FEE)
+
+    startUtxoSpend(accountHolding(TAPPED_UTXO), TAPPED_UTXO)
+
+    expect(useTransactionBuilderStore.getState().feeRate).toBe(NEXT_BLOCK_FEE)
+  })
+
+  it('never carries the fee rate of another network', () => {
+    useBlockchainStore.getState().setSelectedNetwork('bitcoin')
+    useBlockchainStore.getState().setNextBlockFee(NEXT_BLOCK_FEE)
+
+    startUtxoSpend(accountHolding(TAPPED_UTXO), TAPPED_UTXO)
+
+    expect(useTransactionBuilderStore.getState().feeRate).toBe(0)
   })
 
   it('keeps the UTXO when the send flow focuses after a discard', () => {
