@@ -1,6 +1,7 @@
 import {
   findClosestPrice,
   getLocalPriceAt,
+  getLocalPriceCloses,
   getLocalPriceCoverage,
   getLocalPricesAt,
   getLocalPriceSeries
@@ -94,4 +95,14 @@ describe('getLocalPriceCoverage', () => {
       expect(getLocalPriceAt(currency, last)).not.toBeNull()
     }
   )
+})
+
+describe('getLocalPriceCloses', () => {
+  it('returns same array per currency', () => {
+    expect(getLocalPriceCloses('USD')).toBe(getLocalPriceCloses('USD'))
+  })
+
+  it('returns separate arrays per currency', () => {
+    expect(getLocalPriceCloses('USD')).not.toBe(getLocalPriceCloses('EUR'))
+  })
 })

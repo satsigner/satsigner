@@ -2,6 +2,7 @@ import { format } from 'd3-format'
 import { curveLinear, line } from 'd3-shape'
 import { timeFormat } from 'd3-time-format'
 
+import { getLocalPriceCloses } from '@/api/localPrices'
 import { SATS_PER_BITCOIN } from '@/constants/btc'
 import { Colors } from '@/styles'
 import type { Currency } from '@/types/models/Blockchain'
@@ -10,9 +11,12 @@ import type { Utxo } from '@/types/models/Utxo'
 import type { Rectangle } from '@/types/ui/geometry'
 import type {
   BalanceHistory,
+  BundledClose,
   FiatChartPoint,
   FiatChartPointsParams,
   HistoryChartData,
+  HistoryChartFiatLineParams,
+  HistoryChartPriceClosesParams,
   TxInfoLabel,
   TxInfoLabelsParams,
   TxXAxisLabel,
@@ -22,6 +26,7 @@ import type {
   UtxoRectangle,
   YDomainParams
 } from '@/types/ui/historyChart'
+import { isHistoricalFiatAvailable, satsToFiat } from '@/utils/fiat'
 import { formatFiatPrice, formatNumber } from '@/utils/format'
 import { isOverlapping } from '@/utils/geometry'
 
@@ -440,7 +445,6 @@ export function buildTxInfoLabels({
   showFiatAtTxTime,
   showHistoricalFiat,
   effectiveBtcPrice,
-  satsToFiat,
   fiatCurrency
 }: TxInfoLabelsParams): TxInfoLabel[] {
   if (!showAmount && !showLabel) {
@@ -519,7 +523,7 @@ export function buildTxInfoLabels({
         },
         fiatValue:
           showFiatOnChart && effectiveBtcPrice > 0 && d.amount !== undefined
-            ? satsToFiat(d.amount)
+            ? satsToFiat(d.amount, effectiveBtcPrice, true)
             : undefined,
         historicalFiatValue,
         id: d.id,
@@ -714,4 +718,30 @@ export function historyChartMargin(showFiatAxis: boolean) {
     return HISTORY_CHART_MARGIN
   }
   return { ...HISTORY_CHART_MARGIN, right: FIAT_AXIS_RIGHT_MARGIN }
+}
+
+const NO_PRICE_CLOSES: BundledClose[] = []
+
+export function isHistoryChartFiatLineShown({
+  fiatEnabled,
+  historicalFiatEnabled,
+  showHistoricalFiatLine
+}: HistoryChartFiatLineParams) {
+  return (
+    showHistoricalFiatLine &&
+    isHistoricalFiatAvailable({
+      fetchCurrentPrices: fiatEnabled,
+      fetchHistoricalPrices: historicalFiatEnabled
+    })
+  )
+}
+
+export function historyChartPriceCloses({
+  fiatCurrency,
+  ...fiatLine
+}: HistoryChartPriceClosesParams) {
+  if (!isHistoryChartFiatLineShown(fiatLine)) {
+    return NO_PRICE_CLOSES
+  }
+  return getLocalPriceCloses(fiatCurrency)
 }

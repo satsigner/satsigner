@@ -2,18 +2,10 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
 import { mmkvStorage } from '@/storage/mmkv'
+import type { HistoryChartSettings } from '@/types/ui/historyChart'
 
-type ChartSettingState = {
-  lockZoomToXAxis: boolean
-  showAmount: boolean
-  showFiatAtTxTime: boolean
-  showFiatOnChart: boolean
-  showFiatPercentageChange: boolean
-  showHistoricalFiatLine: boolean
-  showLabel: boolean
-  showOutputField: boolean
+type ChartSettingState = HistoryChartSettings & {
   showTransactionFlowChart: boolean
-  showTransactionInfo: boolean
   showUtxoFlowChart: boolean
 }
 
