@@ -11,11 +11,16 @@ import {
 } from '@/store/transactionBuilder'
 import type { Utxo } from '@/types/models/Utxo'
 
+type PendingUtxoSpend = {
+  utxo: Utxo
+  draftSigned: boolean
+}
+
 export function useUtxoSpend(accountId: string) {
   const account = useAccountsStore((state) =>
     state.accounts.find((entry) => entry.id === accountId)
   )
-  const [pendingUtxo, setPendingUtxo] = useState<Utxo>()
+  const [pendingSpend, setPendingSpend] = useState<PendingUtxoSpend>()
 
   function spend(utxo: Utxo) {
     if (!account) {
@@ -32,29 +37,33 @@ export function useUtxoSpend(accountId: string) {
 
   function requestSpend(utxo: Utxo) {
     const builder = useTransactionBuilderStore.getState()
-    if (utxoSpendDiscardsDraft(builder, accountId, utxo)) {
-      setPendingUtxo(utxo)
+    if (!utxoSpendDiscardsDraft(builder, accountId, utxo)) {
+      spend(utxo)
       return
     }
-    spend(utxo)
+    setPendingSpend({
+      draftSigned: builder.drafts[accountId]?.signedTx !== undefined,
+      utxo
+    })
   }
 
   function confirmSpend() {
-    if (!pendingUtxo) {
+    if (!pendingSpend) {
       return
     }
-    setPendingUtxo(undefined)
-    spend(pendingUtxo)
+    setPendingSpend(undefined)
+    spend(pendingSpend.utxo)
   }
 
   function cancelSpend() {
-    setPendingUtxo(undefined)
+    setPendingSpend(undefined)
   }
 
   return {
     cancelSpend,
     confirmSpend,
-    confirmingSpend: pendingUtxo !== undefined,
+    confirmingSpend: pendingSpend !== undefined,
+    draftSigned: pendingSpend?.draftSigned ?? false,
     requestSpend
   }
 }

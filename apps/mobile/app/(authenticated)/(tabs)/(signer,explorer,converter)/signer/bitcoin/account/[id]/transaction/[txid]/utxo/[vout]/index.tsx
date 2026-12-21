@@ -9,8 +9,8 @@ import SSAddressDisplay from '@/components/SSAddressDisplay'
 import SSBubbleChart from '@/components/SSBubbleChart'
 import SSButton from '@/components/SSButton'
 import SSDetailsList from '@/components/SSDetailsList'
+import SSDiscardDraftModal from '@/components/SSDiscardDraftModal'
 import SSLabelDetails from '@/components/SSLabelDetails'
-import SSModal from '@/components/SSModal'
 import SSScriptDecoded from '@/components/SSScriptDecoded'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
@@ -318,8 +318,13 @@ function UtxoDetailsPage() {
       }),
     [account?.addresses, account?.transactions, account?.utxos]
   )
-  const { cancelSpend, confirmSpend, confirmingSpend, requestSpend } =
-    useUtxoSpend(accountId)
+  const {
+    cancelSpend,
+    confirmSpend,
+    confirmingSpend,
+    draftSigned,
+    requestSpend
+  } = useUtxoSpend(accountId)
   const spendable =
     account !== undefined && utxo !== undefined && canSpendUtxo(account, utxo)
 
@@ -376,17 +381,13 @@ function UtxoDetailsPage() {
           allAccountUtxos={allAccountUtxos}
         />
       </View>
-      <SSModal
+      <SSDiscardDraftModal
         visible={confirmingSpend}
-        title={t('transaction.draftWarningTitle')}
-        confirmLabel={t('common.continue')}
+        draftSigned={draftSigned}
+        confirmLabel={t('utxo.spendDiscardDraft')}
         onConfirm={confirmSpend}
-        onClose={cancelSpend}
-      >
-        <SSText size="sm" color="muted">
-          {t('transaction.draftWarning')}
-        </SSText>
-      </SSModal>
+        onCancel={cancelSpend}
+      />
     </>
   )
 }
