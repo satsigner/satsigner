@@ -89,15 +89,20 @@ export default function NostrChatThread() {
   const identity = useNostrIdentityStore((state) =>
     state.identities.find((i) => i.npub === npub)
   )
-  const accounts = useAccountsStore((state) => state.accounts)
-  const { data: keyFingerprintsByAccount = {} } =
-    useAccountKeyFingerprints(accounts)
   const displayPreferences = useDisplayPreferences()
   const { privacyMode } = displayPreferences
 
   const peerPubkey = isNonEmptyString(peer) ? getPubKeyHexFromNpub(peer) : null
   const peerNpub = peerPubkey !== null ? safeNpubEncode(peerPubkey) : ''
   const peerProfile = useNostrStore((state) => state.profiles[peerNpub])
+  const canShowThread = identity !== undefined && peerPubkey !== null
+
+  const accounts = useAccountsStore((state) => state.accounts)
+  // Key secrets are decrypted only for a route that renders the thread.
+  const { data: keyFingerprintsByAccount = {} } = useAccountKeyFingerprints(
+    accounts,
+    { enabled: canShowThread }
+  )
 
   useNostrChatSubscription(identity)
   // Fetch the peer's kind 0 so the header shows their name/picture.
@@ -173,7 +178,7 @@ export default function NostrChatThread() {
     selectedItem !== undefined &&
     isChatThreadItemDelivered(selectedItem)
 
-  if (!identity || peerPubkey === null) {
+  if (!canShowThread) {
     return (
       <SSMainLayout>
         <SSVStack itemsCenter gap="lg" style={styles.emptyContainer}>
