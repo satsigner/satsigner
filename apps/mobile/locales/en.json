@@ -4871,6 +4871,7 @@
     "spend": "SPEND UTXO",
     "spendDiscardDraft": "Discard draft & spend",
     "spendUnavailable": "This output can no longer be spent.",
+    "status": "Status",
     "viewAddress": "View address",
     "viewTransaction": "View transaction",
     "vout": "Output index",

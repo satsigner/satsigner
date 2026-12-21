@@ -37,16 +37,23 @@ import {
 } from '@/utils/sankeyInputLabel'
 import { buildOwnedOutpoints } from '@/utils/sankeyInputOwnership'
 import { getUtxoOutpoint } from '@/utils/utxo'
-import { canSpendUtxo } from '@/utils/utxoList'
+import type { UtxoSpendStatus } from '@/utils/utxoList'
+import { getUtxoSpendStatus } from '@/utils/utxoList'
 
 const EMPTY_ADDRESS_SET = new Set<string>()
+
+const SPEND_STATUS_LABEL_KEYS: Record<UtxoSpendStatus, string> = {
+  excluded: 'utxo.exclude.badge',
+  spent: 'transaction.build.spent',
+  unspent: 'transaction.build.unspent'
+}
 
 type UtxoDetailsProps = {
   accountId: string
   onPressAddress: () => void
   onPressTx: () => void
   onSpendUtxo: () => void
-  spendable: boolean
+  spendStatus?: UtxoSpendStatus
   ownAddresses?: Set<string>
   internalAddresses?: Set<string>
   unspentOutpoints?: Set<string>
@@ -65,7 +72,7 @@ function UtxoDetails({
   onPressAddress,
   onPressTx,
   onSpendUtxo,
-  spendable,
+  spendStatus,
   ownAddresses = EMPTY_ADDRESS_SET,
   internalAddresses = EMPTY_ADDRESS_SET,
   unspentOutpoints,
@@ -233,7 +240,13 @@ function UtxoDetails({
               [t('bitcoin.block'), blockHeight],
               [t('common.value'), value],
               [t('common.valueFiat'), fiatValue],
-              [t('utxo.outputIndex'), vout]
+              [t('utxo.outputIndex'), vout],
+              [
+                t('utxo.status'),
+                spendStatus
+                  ? t(SPEND_STATUS_LABEL_KEYS[spendStatus])
+                  : undefined
+              ]
             ]}
           />
           <SSSeparator color="gradient" />
@@ -243,7 +256,7 @@ function UtxoDetails({
             </SSText>
             <SSScriptDecoded script={utxo?.script || []} />
           </SSVStack>
-          {spendable ? (
+          {spendStatus === 'unspent' ? (
             <>
               <SSSeparator color="gradient" />
               <SSButton
@@ -325,8 +338,10 @@ function UtxoDetailsPage() {
     draftSigned,
     requestSpend
   } = useUtxoSpend(accountId)
-  const spendable =
-    account !== undefined && utxo !== undefined && canSpendUtxo(account, utxo)
+  const spendStatus =
+    account && utxo
+      ? getUtxoSpendStatus(account, utxo, ownedOutpoints)
+      : undefined
 
   function navigateToTx() {
     if (!accountId || !txid) {
@@ -366,7 +381,7 @@ function UtxoDetailsPage() {
           onPressAddress={navigateToAddress}
           onPressTx={navigateToTx}
           onSpendUtxo={handleSpendUtxo}
-          spendable={spendable}
+          spendStatus={spendStatus}
           ownAddresses={ownAddresses}
           internalAddresses={internalAddresses}
           unspentOutpoints={unspentOutpoints}

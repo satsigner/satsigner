@@ -4,6 +4,7 @@ import {
   applyUtxoDenylist,
   canSpendUtxo,
   filterUtxos,
+  getUtxoSpendStatus,
   groupUtxos,
   isUtxoExcluded,
   prepareUtxoList,
@@ -260,6 +261,32 @@ describe('utxoList', () => {
     it('refuses an output the account no longer holds', () => {
       const spent = makeUtxo({ txid: 'spent', vout: 1 })
       expect(canSpendUtxo({ utxos }, spent)).toBe(false)
+    })
+  })
+
+  describe('getUtxoSpendStatus', () => {
+    const spent = makeUtxo({ txid: 'spent', vout: 1 })
+    const owned = new Set([getUtxoOutpoint(spent)])
+
+    it('reports a held UTXO as unspent', () => {
+      expect(getUtxoSpendStatus({ utxos }, utxos[0], owned)).toBe('unspent')
+    })
+
+    it('reports a held UTXO excluded from selection as excluded', () => {
+      const account = {
+        excludedUtxoOutpoints: [getUtxoOutpoint(utxos[0])],
+        utxos
+      }
+      expect(getUtxoSpendStatus(account, utxos[0], owned)).toBe('excluded')
+    })
+
+    it('reports an owned output that is no longer held as spent', () => {
+      expect(getUtxoSpendStatus({ utxos }, spent, owned)).toBe('spent')
+    })
+
+    it('has no status for an output the account never owned', () => {
+      const external = makeUtxo({ txid: 'external', vout: 0 })
+      expect(getUtxoSpendStatus({ utxos }, external, owned)).toBeUndefined()
     })
   })
 

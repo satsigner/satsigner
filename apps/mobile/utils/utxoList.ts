@@ -17,6 +17,8 @@ type UtxoLabelFilter = 'all' | 'labeled' | 'unlabeled'
 
 type UtxoTagFilter = 'all' | 'tagged' | 'untagged'
 
+type UtxoSpendStatus = 'unspent' | 'excluded' | 'spent'
+
 /** Address-detectable script types (nested P2SH-* appear as P2SH). */
 type UtxoScriptFilter = 'all' | ScriptVersionType
 
@@ -78,6 +80,21 @@ function canSpendUtxo(
     isUtxoHeld(account, utxo) &&
     !isUtxoExcluded(utxo, account.excludedUtxoOutpoints ?? [])
   )
+}
+
+/** Undefined for an output the account never owned. */
+function getUtxoSpendStatus(
+  account: Pick<Account, 'excludedUtxoOutpoints' | 'utxos'>,
+  utxo: Utxo,
+  ownedOutpoints: ReadonlySet<string>
+): UtxoSpendStatus | undefined {
+  if (!isUtxoHeld(account, utxo)) {
+    return ownedOutpoints.has(getUtxoOutpoint(utxo)) ? 'spent' : undefined
+  }
+  if (isUtxoExcluded(utxo, account.excludedUtxoOutpoints ?? [])) {
+    return 'excluded'
+  }
+  return 'unspent'
 }
 
 function pruneExcludedOutpoints(
@@ -257,6 +274,7 @@ export {
   canSpendUtxo,
   DEFAULT_UTXO_LIST_FILTER,
   filterUtxos,
+  getUtxoSpendStatus,
   groupUtxos,
   isUtxoExcluded,
   prepareUtxoList,
@@ -272,5 +290,6 @@ export type {
   UtxoListFilter,
   UtxoScriptFilter,
   UtxoSortField,
+  UtxoSpendStatus,
   UtxoTagFilter
 }
