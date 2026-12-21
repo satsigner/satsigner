@@ -5,8 +5,8 @@ import { useAccountsStore } from '@/store/accounts'
 export function useLabelTags() {
   return useAccountsStore(
     useShallow((state) => ({
-      initialTags: state.tags,
-      onTagsChange: state.setTags
+      onTagsChange: state.setTags,
+      savedTags: state.tags
     }))
   )
 }

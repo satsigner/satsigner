@@ -17,8 +17,8 @@ const LABEL_INPUT_MIN_HEIGHT = Sizes.textInput.height.default * 3
 
 type SSLabelInputProps = {
   label: string
-  /** Saved tags. Shown list is seeded on mount; save appends to latest value. */
-  initialTags: string[]
+  /** Seeds the shown list on mount; save appends new tags to the latest value. */
+  savedTags: string[]
   /** Called on save when the label has new tags. */
   onTagsChange: (tags: string[]) => void
   onUpdateLabel: (label: string) => void
@@ -37,7 +37,7 @@ function parseEditableLabel(rawLabel: string) {
 
 function SSLabelInput({
   label: originalLabel,
-  initialTags,
+  savedTags,
   onTagsChange,
   onUpdateLabel,
   onCancel
@@ -47,7 +47,7 @@ function SSLabelInput({
   const [selectedTags, setSelectedTags] = useState<string[]>(
     () => parseEditableLabel(originalLabel).tags
   )
-  const [tags, setLocalTags] = useState(initialTags)
+  const [tags, setLocalTags] = useState(savedTags)
   const [label, setLabel] = useState(
     () => parseEditableLabel(originalLabel).label
   )
@@ -66,10 +66,10 @@ function SSLabelInput({
     const newLabel = parseLabelTags(label, selectedTags)
     const newTags = getNewLabelTags(
       { labelText: label, selectedTags },
-      initialTags
+      savedTags
     )
     if (newTags.length > 0) {
-      onTagsChange([...initialTags, ...newTags])
+      onTagsChange([...savedTags, ...newTags])
     }
     if (newLabel !== originalLabel) {
       onUpdateLabel(newLabel)

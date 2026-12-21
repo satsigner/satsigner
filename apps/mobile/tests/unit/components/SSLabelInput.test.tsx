@@ -17,18 +17,20 @@ jest.mock<Record<string, unknown>>('react-native-reanimated', () => ({
 
 const mounted: ReturnType<typeof create>[] = []
 
-function renderLabelInput(initialTags: string[], onTagsChange = jest.fn()) {
+function labelInputElement(savedTags: string[], onTagsChange = jest.fn()) {
+  return createElement(SSLabelInput, {
+    label: '',
+    onCancel: jest.fn(),
+    onTagsChange,
+    onUpdateLabel: jest.fn(),
+    savedTags
+  })
+}
+
+function renderLabelInput(savedTags: string[], onTagsChange = jest.fn()) {
   let renderer: ReturnType<typeof create> | undefined
   act(() => {
-    renderer = create(
-      createElement(SSLabelInput, {
-        initialTags,
-        label: '',
-        onCancel: jest.fn(),
-        onTagsChange,
-        onUpdateLabel: jest.fn()
-      })
-    )
+    renderer = create(labelInputElement(savedTags, onTagsChange))
   })
   if (!renderer) {
     throw new Error('render failed')
@@ -60,7 +62,7 @@ describe('label input', () => {
     })
   })
 
-  it('renders initial tags', () => {
+  it('renders saved tags', () => {
     const { renderer } = renderLabelInput(['alpha', 'beta'])
     expect(tagInputProps(renderer).tags).toStrictEqual(['alpha', 'beta'])
   })
@@ -70,20 +72,24 @@ describe('label input', () => {
     expect(tagInputProps(renderer).tags).not.toContain('storeTag')
   })
 
-  it('reads initial tags once', () => {
+  it('seeds shown tags once', () => {
     const { renderer } = renderLabelInput(['alpha'])
     act(() => {
-      renderer.update(
-        createElement(SSLabelInput, {
-          initialTags: ['gamma'],
-          label: '',
-          onCancel: jest.fn(),
-          onTagsChange: jest.fn(),
-          onUpdateLabel: jest.fn()
-        })
-      )
+      renderer.update(labelInputElement(['gamma']))
     })
     expect(tagInputProps(renderer).tags).toStrictEqual(['alpha'])
+  })
+
+  it('appends added tag to latest saved tags', () => {
+    const { onTagsChange, renderer } = renderLabelInput(['alpha'])
+    act(() => {
+      renderer.update(labelInputElement(['alpha', 'gamma'], onTagsChange))
+    })
+    act(() => {
+      tagInputProps(renderer).onAdd('beta')
+    })
+    pressButton(renderer, t('common.save'))
+    expect(onTagsChange).toHaveBeenCalledWith(['alpha', 'gamma', 'beta'])
   })
 
   it('reports added tag on save', () => {
