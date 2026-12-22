@@ -1,62 +1,77 @@
 import * as bitcoinjs from 'bitcoinjs-lib'
 import { __resetPayjoinMock, createSenderSession } from 'react-native-payjoin'
 
-import { boardArkPsbt } from '@/api/ark'
+import { boardArkPsbt, getArkBoardFundingAddress } from '@/api/ark'
 import {
   createReceivePayjoinSession,
   finalizeBoardReceiverPayjoin,
-  pollReceiverSession
+  pollBip77Send,
+  pollReceiverSession,
+  startBip77Send
 } from '@/api/payjoin'
 import type { FetchLike } from '@/api/payjoin'
 import * as payjoinNative from '@/api/payjoinNative'
-import {
-  ARK_BOARD_COSIGN_SESSION_EXPIRED,
-  ARK_BOARD_COSIGN_SESSION_WINDOW_MS
-} from '@/constants/ark'
+import { PAYJOIN_BOARD_UNDELIVERED_ERROR } from '@/constants/payjoin'
 import {
   getPayjoinDeps,
   usePayjoinSessionsStore
 } from '@/store/payjoinSessions'
-import type {
-  PayjoinBoardDestination,
-  PayjoinWalletCallbacks
-} from '@/types/payjoin'
+import type { PayjoinSession, PayjoinWalletCallbacks } from '@/types/payjoin'
 import { resolveReceiverPollMode } from '@/utils/payjoinReceiverPoll'
+import { parsePayjoinUri } from '@/utils/payjoinUri'
 
 jest.mock<typeof import('@/api/ark')>('@/api/ark', () => ({
-  boardArkPsbt: jest.fn()
+  boardArkPsbt: jest.fn(),
+  getArkBoardFundingAddress: jest.fn()
 }))
 
 const boardArkPsbtMock = jest.mocked(boardArkPsbt)
+const getArkBoardFundingAddressMock = jest.mocked(getArkBoardFundingAddress)
 
-const BOARD_ADDRESS = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'
-const BOARD_SESSION = {
-  ephemeralServerPubkey: `03${'22'.repeat(32)}`,
-  expiresAt: Date.now() + ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
-  serverPubNonce: '33'.repeat(66)
-}
-const BOARD_DESTINATION = {
+const TESTNET = bitcoinjs.networks.testnet
+const boardingWalletScript = Buffer.from(
+  '5120f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9',
+  'hex'
+)
+const boardScript = Buffer.from(
+  '512079be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798',
+  'hex'
+)
+const changeScript = Buffer.from(`0014${'33'.repeat(20)}`, 'hex')
+const BOARDING_WALLET_ADDRESS = bitcoinjs.address.toBech32(
+  boardingWalletScript.subarray(2),
+  1,
+  TESTNET.bech32
+)
+const BOARD_FUNDING = {
+  address: bitcoinjs.address.toBech32(
+    boardScript.subarray(2),
+    1,
+    TESTNET.bech32
+  ),
   expiryHeight: 900_000,
-  serverId: 'second' as const,
-  session: BOARD_SESSION,
+  session: {
+    ephemeralServerPubkey: `03${'22'.repeat(32)}`,
+    expiresAt: Date.now() + 60_000,
+    serverPubNonce: '33'.repeat(66)
+  },
   userPubkey: `02${'11'.repeat(32)}`
 }
-const LONG_TTL_MS = 30 * 60 * 1000
-const SESSION_LEFT_MS = 60 * 1000
+const PAYMENT_SATS = 50_000
 const PENDING_BOARD = {
-  amountSats: 50_000,
+  amountSats: PAYMENT_SATS,
   txid: 'txid-board',
   vtxoId: 'vtxo-board'
 }
+const SENDER_OUTPOINT_TXID = 'aa'.repeat(32)
 
-const TXID_A = 'aa'.repeat(32)
-const boardScript = Buffer.from(`0014${'22'.repeat(20)}`, 'hex')
-const changeScript = Buffer.from(`0014${'33'.repeat(20)}`, 'hex')
-
-function buildOriginalPsbt(boardSats = 50_000): string {
-  const psbt = new bitcoinjs.Psbt({ network: bitcoinjs.networks.testnet })
+function buildOriginalPsbt(
+  paymentSats = PAYMENT_SATS,
+  paymentScript = boardingWalletScript
+): string {
+  const psbt = new bitcoinjs.Psbt({ network: TESTNET })
   psbt.addInput({
-    hash: TXID_A,
+    hash: SENDER_OUTPOINT_TXID,
     index: 0,
     sequence: 0xff_ff_ff_fd,
     witnessUtxo: {
@@ -64,15 +79,30 @@ function buildOriginalPsbt(boardSats = 50_000): string {
       value: 100_000n
     }
   })
-  psbt.addOutput({ script: boardScript, value: BigInt(boardSats) })
+  psbt.addOutput({ script: paymentScript, value: BigInt(paymentSats) })
   psbt.addOutput({ script: changeScript, value: 49_000n })
   return psbt.toBase64()
 }
 
-function failingOnceFetch(calls: string[]): FetchLike {
-  return (url) => {
-    calls.push(url)
-    if (calls.length === 1) {
+function outputsOf(psbtBase64: string | undefined) {
+  return bitcoinjs.Psbt.fromBase64(psbtBase64 ?? '').txOutputs.map(
+    (output) => ({
+      script: Buffer.from(output.script).toString('hex'),
+      value: Number(output.value)
+    })
+  )
+}
+
+function bodyText(body: Uint8Array | string | undefined): string {
+  return typeof body === 'string'
+    ? body
+    : Buffer.from(body ?? []).toString('utf8')
+}
+
+function recordingFetch(posts: string[], failures = 0): FetchLike {
+  return (_url, init) => {
+    posts.push(bodyText(init?.body))
+    if (posts.length <= failures) {
       return Promise.reject(new Error('directory unreachable'))
     }
     return Promise.resolve({ body: '', bytes: new Uint8Array(), status: 200 })
@@ -81,384 +111,382 @@ function failingOnceFetch(calls: string[]): FetchLike {
 
 const callbacks: PayjoinWalletCallbacks = {
   hasSeenInput: () => false,
-  isScriptOwned: () => false,
+  isScriptOwned: (scriptHex) => scriptHex === changeScript.toString('hex'),
   listCandidateOutpoints: () => [],
   markInputSeen: () => undefined,
   signPsbt: (psbt) => psbt
 }
 
-function trackingFetch(calls: string[]): FetchLike {
-  return (url) => {
-    calls.push(url)
-    return Promise.resolve({ body: '', bytes: new Uint8Array(), status: 200 })
-  }
-}
-
-async function createBoardSessionWithOriginal(
-  board: PayjoinBoardDestination = BOARD_DESTINATION
-) {
-  const session = await createReceivePayjoinSession({
+function createBoardSession() {
+  return createReceivePayjoinSession({
     accountId: 'ark1',
-    address: BOARD_ADDRESS,
-    board,
+    address: BOARDING_WALLET_ADDRESS,
+    board: { serverId: 'second' },
     deps: getPayjoinDeps(),
     network: 'signet'
   })
-  // A sender posting into the mailbox is what delivers the original PSBT.
-  await createSenderSession({
-    disableOutputSubstitution: true,
-    originalPsbtBase64: buildOriginalPsbt(),
-    pjUri: session.uri
-  })
+}
+
+async function pollOnce(session: PayjoinSession) {
   const polled = await pollReceiverSession({
     callbacks,
     deps: getPayjoinDeps(),
-    fetchImpl: trackingFetch([]),
+    fetchImpl: recordingFetch([]),
     session
   })
   return polled.session
 }
 
-describe('payjoin ark boarding (zero-input receiver)', () => {
+async function createBoardSessionWithOriginal({
+  senderForbidsSubstitution = false
+} = {}) {
+  const session = await createBoardSession()
+  // A sender posting into the mailbox is what delivers the original PSBT.
+  await createSenderSession({
+    disableOutputSubstitution: senderForbidsSubstitution,
+    originalPsbtBase64: buildOriginalPsbt(),
+    pjUri: session.uri
+  })
+  return pollOnce(session)
+}
+
+function finalize(session: PayjoinSession, fetchImpl: FetchLike) {
+  return finalizeBoardReceiverPayjoin({
+    deps: getPayjoinDeps(),
+    fetchImpl,
+    network: 'signet',
+    session
+  })
+}
+
+describe('payjoin ark boarding', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     __resetPayjoinMock()
     usePayjoinSessionsStore.getState().clearAll()
     boardArkPsbtMock.mockResolvedValue(PENDING_BOARD)
+    getArkBoardFundingAddressMock.mockResolvedValue(BOARD_FUNDING)
   })
 
-  it('stores the board destination on the session', async () => {
+  it('shares the boarding wallet address and asks for no board address yet', async () => {
+    const session = await createBoardSession()
+
+    expect(parsePayjoinUri(session.uri).params).toMatchObject({
+      address: BOARDING_WALLET_ADDRESS,
+      pjos: 0
+    })
+    expect(session.board).toStrictEqual({ serverId: 'second' })
+    expect(getArkBoardFundingAddressMock).not.toHaveBeenCalled()
+  })
+
+  it('moves the payment to the board and cosigns it before answering the sender', async () => {
+    const session = await createBoardSessionWithOriginal()
+    const order: string[] = []
+    boardArkPsbtMock.mockImplementation(() => {
+      order.push('cosign')
+      return Promise.resolve(PENDING_BOARD)
+    })
+    const posts: string[] = []
+    const post = recordingFetch(posts)
+
+    const finalized = await finalize(session, (url, init) => {
+      order.push('post')
+      return post(url, init)
+    })
+
+    expect(finalized).toMatchObject({
+      error: undefined,
+      nativeState: undefined,
+      status: 'completed',
+      txid: PENDING_BOARD.txid
+    })
+    expect(outputsOf(finalized.proposalPsbtBase64)).toStrictEqual([
+      { script: boardScript.toString('hex'), value: PAYMENT_SATS },
+      { script: changeScript.toString('hex'), value: 49_000 }
+    ])
+    expect(boardArkPsbtMock).toHaveBeenCalledWith(
+      'second',
+      'ark1',
+      finalized.proposalPsbtBase64,
+      BOARD_FUNDING
+    )
+    expect(order).toStrictEqual(['cosign', 'post'])
+    expect(posts).toStrictEqual([finalized.proposalPsbtBase64])
+  })
+
+  it('boards a payment sent by Satsigner', async () => {
+    const session = await createBoardSession()
+    const send = {
+      callbacks,
+      deps: getPayjoinDeps(),
+      fetchImpl: recordingFetch([]),
+      outputScriptsHex: [
+        boardingWalletScript.toString('hex'),
+        changeScript.toString('hex')
+      ],
+      paymentAmountSats: PAYMENT_SATS
+    }
+    const started = await startBip77Send({
+      ...send,
+      accountId: 'btc1',
+      originalPsbtBase64: buildOriginalPsbt(),
+      payjoinUri: session.uri,
+      quickPollMs: 0
+    })
+    if (started.kind !== 'waiting') {
+      throw new Error(`expected waiting, got ${started.kind}`)
+    }
+
+    const boarded = await finalize(await pollOnce(session), recordingFetch([]))
+    const answered = await pollBip77Send({ ...send, session: started.session })
+
+    expect(answered).toMatchObject({
+      kind: 'proposal',
+      result: { psbtBase64: boarded.proposalPsbtBase64, usedPayjoin: true }
+    })
+  })
+
+  it('answers with the original when the sender forbids moving the payment', async () => {
+    const session = await createBoardSessionWithOriginal({
+      senderForbidsSubstitution: true
+    })
+    const posts: string[] = []
+
+    const finalized = await finalize(session, recordingFetch(posts))
+
+    expect(finalized).toMatchObject({
+      nativeState: undefined,
+      status: 'fallback'
+    })
+    expect(posts).toStrictEqual([buildOriginalPsbt()])
+    expect(boardArkPsbtMock).not.toHaveBeenCalled()
+  })
+
+  it('never moves a payment whose payee was verified by its address', async () => {
+    const session = await createBoardSession()
+    await startBip77Send({
+      accountId: 'btc1',
+      callbacks: { ...callbacks, payeeVerified: true },
+      deps: getPayjoinDeps(),
+      fetchImpl: recordingFetch([]),
+      originalPsbtBase64: buildOriginalPsbt(),
+      outputScriptsHex: [boardingWalletScript.toString('hex')],
+      payjoinUri: session.uri,
+      paymentAmountSats: PAYMENT_SATS,
+      quickPollMs: 0
+    })
+
+    const finalized = await finalize(
+      await pollOnce(session),
+      recordingFetch([])
+    )
+
+    expect(finalized.status).toBe('fallback')
+    expect(boardArkPsbtMock).not.toHaveBeenCalled()
+  })
+
+  it('finishes a QR saved by 0.3.x, which holds the board address itself', async () => {
+    const { address, ...savedBoard } = BOARD_FUNDING
     const session = await createReceivePayjoinSession({
       accountId: 'ark1',
-      address: BOARD_ADDRESS,
-      board: BOARD_DESTINATION,
+      address,
+      board: { serverId: 'second', ...savedBoard },
       deps: getPayjoinDeps(),
       network: 'signet'
     })
-    expect(session.status).toBe('ready')
-    expect(session.board).toStrictEqual(BOARD_DESTINATION)
-    const persisted = usePayjoinSessionsStore
-      .getState()
-      .getActiveReceiverSession('ark1')
-    expect(persisted?.board).toStrictEqual(BOARD_DESTINATION)
-  })
-
-  it('closes the mailbox when the board cosign session closes', async () => {
-    const now = Date.now()
-    const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
-    try {
-      const session = await createReceivePayjoinSession({
-        accountId: 'ark1',
-        address: BOARD_ADDRESS,
-        board: {
-          ...BOARD_DESTINATION,
-          session: { ...BOARD_SESSION, expiresAt: now + SESSION_LEFT_MS }
-        },
-        deps: getPayjoinDeps(),
-        network: 'signet',
-        ttlMs: LONG_TTL_MS
-      })
-      expect(session.expiresAt).toBe(now + SESSION_LEFT_MS)
-    } finally {
-      clock.mockRestore()
-    }
-  })
-
-  it('keeps the requested mailbox lifetime for a board without a cosign session', async () => {
-    const before = Date.now()
-    const session = await createReceivePayjoinSession({
-      accountId: 'ark1',
-      address: BOARD_ADDRESS,
-      board: {
-        expiryHeight: 900_000,
-        serverId: 'second',
-        userPubkey: BOARD_DESTINATION.userPubkey
-      },
-      deps: getPayjoinDeps(),
-      network: 'signet',
-      ttlMs: LONG_TTL_MS
-    })
-    expect(session.expiresAt).toBeGreaterThanOrEqual(before + LONG_TTL_MS)
-  })
-
-  it('refuses a mailbox for a board whose cosign session closed without trying relays', async () => {
-    const fetchKeys = jest.spyOn(payjoinNative, 'fetchOhttpKeys')
-    try {
-      await expect(
-        createReceivePayjoinSession({
-          accountId: 'ark1',
-          address: BOARD_ADDRESS,
-          board: {
-            ...BOARD_DESTINATION,
-            session: { ...BOARD_SESSION, expiresAt: Date.now() - 1 }
-          },
-          deps: getPayjoinDeps(),
-          network: 'signet'
-        })
-      ).rejects.toThrow(ARK_BOARD_COSIGN_SESSION_EXPIRED)
-      expect(fetchKeys).not.toHaveBeenCalled()
-      expect(
-        usePayjoinSessionsStore.getState().getActiveReceiverSession('ark1')
-      ).toBeUndefined()
-    } finally {
-      fetchKeys.mockRestore()
-    }
-  })
-
-  it('stops trying relays if the cosign session closes during OHTTP key fetch', async () => {
-    const now = Date.now()
-    const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
-    const fetchKeys = jest
-      .spyOn(payjoinNative, 'fetchOhttpKeys')
-      .mockImplementation(() => {
-        clock.mockReturnValue(now + LONG_TTL_MS)
-        return Promise.resolve()
-      })
-    try {
-      await expect(
-        createReceivePayjoinSession({
-          accountId: 'ark1',
-          address: BOARD_ADDRESS,
-          board: {
-            ...BOARD_DESTINATION,
-            session: { ...BOARD_SESSION, expiresAt: now + SESSION_LEFT_MS }
-          },
-          deps: getPayjoinDeps(),
-          network: 'signet',
-          ttlMs: LONG_TTL_MS
-        })
-      ).rejects.toThrow(ARK_BOARD_COSIGN_SESSION_EXPIRED)
-      expect(fetchKeys).toHaveBeenCalledTimes(1)
-    } finally {
-      fetchKeys.mockRestore()
-      clock.mockRestore()
-    }
-  })
-
-  it('refuses a mailbox shorter than the native floor allows', async () => {
-    const createNative = jest.spyOn(payjoinNative, 'createReceiverSession')
-    await expect(
-      createReceivePayjoinSession({
-        accountId: 'ark1',
-        address: BOARD_ADDRESS,
-        board: {
-          ...BOARD_DESTINATION,
-          session: {
-            ...BOARD_SESSION,
-            expiresAt: Date.now() + SESSION_LEFT_MS / 2
-          }
-        },
-        deps: getPayjoinDeps(),
-        network: 'signet'
-      })
-    ).rejects.toThrow(ARK_BOARD_COSIGN_SESSION_EXPIRED)
-    expect(createNative).not.toHaveBeenCalled()
-    createNative.mockRestore()
-  })
-
-  it('keeps a mailbox made just before the cosign session closed, as expired', async () => {
-    const now = Date.now()
-    const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
-    const realCreate = payjoinNative.createReceiverSession
-    const createNative = jest.spyOn(payjoinNative, 'createReceiverSession')
-    createNative.mockImplementation((init) => {
-      clock.mockReturnValue(now + LONG_TTL_MS)
-      return realCreate(init)
-    })
-    try {
-      const session = await createReceivePayjoinSession({
-        accountId: 'ark1',
-        address: BOARD_ADDRESS,
-        board: {
-          ...BOARD_DESTINATION,
-          session: { ...BOARD_SESSION, expiresAt: now + SESSION_LEFT_MS }
-        },
-        deps: getPayjoinDeps(),
-        network: 'signet',
-        ttlMs: LONG_TTL_MS
-      })
-      expect(session.nativeState).toBeDefined()
-      expect(session.status).toBe('expired')
-      expect(session.expiresAt).toBe(now + LONG_TTL_MS)
-      expect(
-        usePayjoinSessionsStore.getState().getActiveReceiverSession('ark1')
-      ).toBeUndefined()
-    } finally {
-      createNative.mockRestore()
-      clock.mockRestore()
-    }
-  })
-
-  it('cosigns the board before posting the proposal to the directory', async () => {
-    const session = await createBoardSessionWithOriginal()
-    expect(session.status).toBe('proposal_received')
-
-    const order: string[] = []
-    boardArkPsbtMock.mockImplementation(() => {
-      order.push('boardPsbt')
-      return Promise.resolve(PENDING_BOARD)
+    await createSenderSession({
+      disableOutputSubstitution: true,
+      originalPsbtBase64: buildOriginalPsbt(PAYMENT_SATS, boardScript),
+      pjUri: session.uri
     })
 
-    const finalized = await finalizeBoardReceiverPayjoin({
-      deps: getPayjoinDeps(),
-      fetchImpl: (url) => {
-        order.push(`post:${url}`)
-        return Promise.resolve({
-          body: '',
-          bytes: new Uint8Array(),
-          status: 200
-        })
-      },
-      session
-    })
-
-    expect(finalized.status).toBe('completed')
-    expect(finalized.txid).toBe(PENDING_BOARD.txid)
-    expect(finalized.error).toBeUndefined()
-    expect(finalized.nativeState).toBeUndefined()
-    expect(boardArkPsbtMock).toHaveBeenCalledWith(
-      BOARD_DESTINATION.serverId,
-      'ark1',
-      finalized.proposalPsbtBase64,
-      { ...BOARD_DESTINATION, address: BOARD_ADDRESS }
+    const finalized = await finalize(
+      await pollOnce(session),
+      recordingFetch([])
     )
-    expect(order[0]).toBe('boardPsbt')
-    expect(order[1]).toMatch(/^post:/)
-  })
 
-  it('cosigns a session saved with a keypair index', async () => {
-    const legacyBoard = {
-      expiryHeight: 900_000,
-      keypairIndex: 3,
-      serverId: 'second' as const
-    }
-    const session = await createBoardSessionWithOriginal(legacyBoard)
-
-    const finalized = await finalizeBoardReceiverPayjoin({
-      deps: getPayjoinDeps(),
-      fetchImpl: trackingFetch([]),
-      session
+    expect(finalized).toMatchObject({
+      status: 'completed',
+      txid: PENDING_BOARD.txid
     })
-
-    expect(finalized.status).toBe('completed')
+    expect(getArkBoardFundingAddressMock).not.toHaveBeenCalled()
     expect(boardArkPsbtMock).toHaveBeenCalledWith(
-      legacyBoard.serverId,
+      'second',
       'ark1',
       finalized.proposalPsbtBase64,
-      { ...legacyBoard, address: BOARD_ADDRESS }
+      expect.objectContaining(BOARD_FUNDING)
     )
   })
 
-  it('ends the session when the board cosign fails and never retries the cosign', async () => {
+  it('answers with the original when the server refuses the board, and never retries', async () => {
     const session = await createBoardSessionWithOriginal()
     boardArkPsbtMock.mockRejectedValue(new Error('server rejected board'))
-    const postCalls: string[] = []
+    const posts: string[] = []
 
-    const failed = await finalizeBoardReceiverPayjoin({
-      deps: getPayjoinDeps(),
-      fetchImpl: trackingFetch(postCalls),
-      session
+    const finalized = await finalize(session, recordingFetch(posts))
+
+    expect(finalized).toMatchObject({
+      error: 'server rejected board',
+      nativeState: undefined,
+      status: 'fallback'
     })
-
-    expect(failed.status).toBe('error')
-    expect(failed.error).toBe('board cosign failed: server rejected board')
-    expect(failed.nativeState).toBeUndefined()
-    expect(failed.txid).toBeUndefined()
-    expect(postCalls).toHaveLength(0)
-    // No native handle left: the poll loop stops instead of re-finalizing.
+    expect(posts).toStrictEqual([buildOriginalPsbt()])
     expect(
-      resolveReceiverPollMode({ canUsePayjoin: true, session: failed })
+      resolveReceiverPollMode({ canUsePayjoin: true, session: finalized })
     ).toStrictEqual({ kind: 'off' })
-
-    const retried = await finalizeBoardReceiverPayjoin({
-      deps: getPayjoinDeps(),
-      fetchImpl: trackingFetch(postCalls),
-      session: failed
-    })
-    expect(retried.status).toBe('error')
-    expect(retried.error).toBe('missing proposal state')
-    expect(boardArkPsbtMock).toHaveBeenCalledTimes(1)
-    expect(postCalls).toHaveLength(0)
   })
 
-  it('re-posts without a second cosign when the directory post fails', async () => {
+  it('answers with the original when the server makes no board address', async () => {
     const session = await createBoardSessionWithOriginal()
-    const postCalls: string[] = []
-    const fetchImpl = failingOnceFetch(postCalls)
+    getArkBoardFundingAddressMock.mockRejectedValue(new Error('server down'))
+    const posts: string[] = []
 
-    const failed = await finalizeBoardReceiverPayjoin({
-      deps: getPayjoinDeps(),
-      fetchImpl,
-      session
+    const finalized = await finalize(session, recordingFetch(posts))
+
+    expect(finalized.status).toBe('fallback')
+    expect(posts).toStrictEqual([buildOriginalPsbt()])
+    expect(boardArkPsbtMock).not.toHaveBeenCalled()
+  })
+
+  it('still falls back when the answer cannot reach the sender', async () => {
+    const session = await createBoardSessionWithOriginal()
+    boardArkPsbtMock.mockRejectedValue(new Error('server rejected board'))
+
+    const finalized = await finalize(session, recordingFetch([], 1))
+
+    expect(finalized).toMatchObject({
+      error: 'server rejected board',
+      status: 'fallback'
     })
-    expect(failed.status).toBe('error')
-    expect(failed.error).toBe('directory unreachable')
-    expect(failed.txid).toBe(PENDING_BOARD.txid)
-    expect(failed.nativeState).toBe(session.nativeState)
-    expect(failed.proposalPsbtBase64).toBeDefined()
+  })
+
+  it('makes no board for a proposal that outlived its session', async () => {
+    const session = await createBoardSessionWithOriginal()
+
+    const finalized = await finalize(
+      { ...session, expiresAt: Date.now() - 1 },
+      recordingFetch([])
+    )
+
+    expect(finalized.status).toBe('fallback')
+    expect(getArkBoardFundingAddressMock).not.toHaveBeenCalled()
+    expect(boardArkPsbtMock).not.toHaveBeenCalled()
+  })
+
+  it('reports a proposal that does not pay this wallet instead of falling back', async () => {
+    const session = await createBoardSessionWithOriginal()
+    const nativeFinalize = jest
+      .spyOn(payjoinNative, 'receiverFinalizeWithoutInputs')
+      .mockRejectedValue(new Error('Protocol error: Missing payment.'))
+    const posts: string[] = []
+
+    await expect(finalize(session, recordingFetch(posts))).rejects.toThrow(
+      'Missing payment.'
+    )
+    expect(posts).toHaveLength(0)
+    nativeFinalize.mockRestore()
+  })
+
+  it('repeats a failed post with the same board and no second cosign', async () => {
+    const session = await createBoardSessionWithOriginal()
+    const posts: string[] = []
+    const fetchImpl = recordingFetch(posts, 1)
+
+    const failed = await finalize(session, fetchImpl)
+    expect(failed).toMatchObject({
+      board: { funding: BOARD_FUNDING, serverId: 'second' },
+      error: 'directory unreachable',
+      nativeState: session.nativeState,
+      status: 'error',
+      txid: PENDING_BOARD.txid
+    })
     expect(
       resolveReceiverPollMode({ canUsePayjoin: true, session: failed })
     ).toStrictEqual({ kind: 'retry_poll', sessionId: failed.id })
 
-    const completed = await finalizeBoardReceiverPayjoin({
-      deps: getPayjoinDeps(),
-      fetchImpl,
-      session: { ...failed, error: undefined, status: 'proposal_received' }
-    })
+    const completed = await finalize(
+      { ...failed, error: undefined, status: 'proposal_received' },
+      fetchImpl
+    )
     expect(completed.status).toBe('completed')
     expect(completed.txid).toBe(PENDING_BOARD.txid)
+    expect(posts).toStrictEqual([
+      completed.proposalPsbtBase64,
+      completed.proposalPsbtBase64
+    ])
+    expect(getArkBoardFundingAddressMock).toHaveBeenCalledTimes(1)
     expect(boardArkPsbtMock).toHaveBeenCalledTimes(1)
-    expect(postCalls).toHaveLength(2)
   })
 
-  it('refuses to post when a retry derives a proposal with a different txid', async () => {
+  it('reports a registered board whose proposal can no longer be posted', async () => {
     const session = await createBoardSessionWithOriginal()
-    const postCalls: string[] = []
+    const failed = await finalize(session, recordingFetch([], 1))
+    const posts: string[] = []
 
-    const stopped = await finalizeBoardReceiverPayjoin({
-      deps: getPayjoinDeps(),
-      fetchImpl: trackingFetch(postCalls),
-      session: {
+    const ended = await finalize(
+      { ...failed, expiresAt: Date.now() - 1 },
+      recordingFetch(posts)
+    )
+
+    expect(ended).toMatchObject({
+      error: PAYJOIN_BOARD_UNDELIVERED_ERROR,
+      nativeState: undefined,
+      status: 'error',
+      txid: PENDING_BOARD.txid
+    })
+    expect(posts).toHaveLength(0)
+    expect(boardArkPsbtMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('posts nothing when a retry derives a proposal with a different txid', async () => {
+    const session = await createBoardSessionWithOriginal()
+    const posts: string[] = []
+
+    const finalized = await finalize(
+      {
         ...session,
+        board: { funding: BOARD_FUNDING, serverId: 'second' },
         proposalPsbtBase64: buildOriginalPsbt(40_000),
         txid: PENDING_BOARD.txid
-      }
-    })
+      },
+      recordingFetch(posts)
+    )
 
-    expect(stopped.status).toBe('error')
-    expect(stopped.error).toBe('board proposal txid changed on retry')
-    expect(stopped.nativeState).toBeUndefined()
+    expect(finalized).toMatchObject({
+      error: PAYJOIN_BOARD_UNDELIVERED_ERROR,
+      nativeState: undefined,
+      status: 'error',
+      txid: PENDING_BOARD.txid
+    })
+    expect(posts).toHaveLength(0)
     expect(boardArkPsbtMock).not.toHaveBeenCalled()
-    expect(postCalls).toHaveLength(0)
   })
 
   it('errors when the session has no board destination', async () => {
     const session = await createBoardSessionWithOriginal()
-    const finalized = await finalizeBoardReceiverPayjoin({
-      deps: getPayjoinDeps(),
-      fetchImpl: trackingFetch([]),
-      session: { ...session, board: undefined }
+
+    const finalized = await finalize(
+      { ...session, board: undefined },
+      recordingFetch([])
+    )
+
+    expect(finalized).toMatchObject({
+      error: 'missing board destination',
+      status: 'error'
     })
-    expect(finalized.status).toBe('error')
-    expect(finalized.error).toBe('missing board destination')
     expect(boardArkPsbtMock).not.toHaveBeenCalled()
   })
 
   it('errors when finalize runs before a proposal arrives', async () => {
-    const session = await createReceivePayjoinSession({
-      accountId: 'ark1',
-      address: BOARD_ADDRESS,
-      board: BOARD_DESTINATION,
-      deps: getPayjoinDeps(),
-      network: 'signet'
+    const finalized = await finalize(
+      await createBoardSession(),
+      recordingFetch([])
+    )
+
+    expect(finalized).toMatchObject({
+      error: 'missing proposal state',
+      status: 'error'
     })
-    const finalized = await finalizeBoardReceiverPayjoin({
-      deps: getPayjoinDeps(),
-      fetchImpl: trackingFetch([]),
-      session
-    })
-    expect(finalized.status).toBe('error')
-    expect(finalized.error).toBe('missing proposal state')
     expect(boardArkPsbtMock).not.toHaveBeenCalled()
   })
 })

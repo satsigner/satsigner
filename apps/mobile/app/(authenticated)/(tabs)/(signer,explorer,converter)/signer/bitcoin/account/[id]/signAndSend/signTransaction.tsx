@@ -22,6 +22,7 @@ import {
 } from '@/api/payjoin'
 import { SSIconSuccess } from '@/components/icons'
 import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
+import SSAddressDisplay from '@/components/SSAddressDisplay'
 import SSBrantaPayee from '@/components/SSBrantaPayee'
 import SSButton from '@/components/SSButton'
 import SSLoader from '@/components/SSLoader'
@@ -42,7 +43,10 @@ import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn as _tn } from '@/locales'
-import { cosignArkBoardFunding } from '@/services/arkBoardFunding'
+import {
+  blockMovedPaymentFeeBump,
+  cosignArkBoardFunding
+} from '@/services/arkBoardFunding'
 import { recordSentTransaction } from '@/services/sentTransaction'
 import { useAccountsStore } from '@/store/accounts'
 import { useArkStore } from '@/store/ark'
@@ -53,6 +57,7 @@ import {
 } from '@/store/payjoinSessions'
 import { useSettingsStore } from '@/store/settings'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
+import { Colors } from '@/styles'
 import type { Output } from '@/types/models/Output'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
@@ -83,7 +88,10 @@ import {
   hasPayjoinParam,
   parsePayjoinUri
 } from '@/utils/payjoinUri'
-import { buildPayjoinWalletCallbacks } from '@/utils/payjoinWallet'
+import {
+  buildPayjoinWalletCallbacks,
+  findPayjoinMovedPayment
+} from '@/utils/payjoinWallet'
 import {
   extractTransactionDataFromPSBT,
   extractTransactionIdFromPSBT
@@ -328,6 +336,9 @@ export default function SignTransaction() {
   const [rawTx, setRawTx] = useState('')
 
   const trimmedRawTx = rawTx.trim()
+  const movedPayment = payjoinUri
+    ? findPayjoinMovedPayment(outputs, trimmedRawTx, accountNetwork)
+    : undefined
   const arkBoardIntent = useArkBoardFundingIntent(outputs)
   const isArkBoardFunding = arkBoardIntent !== undefined
   // A board funding tx must reach the network only after the Ark server
@@ -602,6 +613,12 @@ export default function SignTransaction() {
   function applyPayjoinProposal(psbtBase64: string) {
     const payjoinPsbt = new Psbt(psbtBase64)
     const hex = payjoinPsbt.extractTxHex()
+    // Before the signed transaction can be copied, shared or broadcast.
+    blockMovedPaymentFeeBump({
+      network: accountNetwork,
+      outputs,
+      signedTxHex: hex
+    })
     setPsbt(payjoinPsbt)
     // Persist into the draft so a crash mid-broadcast can resume signed.
     setSignedTx(hex, psbtBase64)
@@ -646,14 +663,10 @@ export default function SignTransaction() {
   }
 
   async function pollSenderSession(session: PayjoinSession) {
-    const parsed = parsePayjoinUri(session.uri || payjoinUri || '')
-    const disableOutputSubstitution =
-      (parsed.params?.pjos ?? session.pjos) === 0
     const pollCallbacks = buildCallbacks()
     const result = await pollBip77Send({
       callbacks: pollCallbacks,
       deps: getPayjoinDeps(),
-      disableOutputSubstitution,
       outputScriptsHex: pollCallbacks.outputScriptsHex,
       paymentAmountSats: session.amountSats ?? paymentAmountSats,
       session,
@@ -811,8 +824,6 @@ export default function SignTransaction() {
       accountId: id,
       callbacks,
       deps: getPayjoinDeps(),
-      disableOutputSubstitution:
-        (parsed.params?.pjos ?? PAYJOIN_DEFAULT_PJOS) === 0,
       originalPsbtBase64: originalBase64,
       outputScriptsHex: callbacks.outputScriptsHex,
       payjoinUri,
@@ -1024,7 +1035,45 @@ export default function SignTransaction() {
             {signed && !broadcasted && (
               <SSIconSuccess width={159} height={159} variant="outline" />
             )}
-            {signed && !broadcasted && payjoinStatus ? (
+            {signed && !broadcasted && movedPayment ? (
+              <SSVStack gap="sm" itemsCenter widthFull>
+                <SSText
+                  testID="send-payjoin-moved"
+                  size="sm"
+                  center
+                  style={{ color: Colors.warning }}
+                >
+                  {t('transaction.build.payjoin.moved.hint')}
+                </SSText>
+                <SSVStack gap="xs" widthFull>
+                  <SSText color="muted" size="xs" uppercase center>
+                    {t('transaction.build.payjoin.moved.entered')}
+                  </SSText>
+                  <SSAddressDisplay
+                    address={movedPayment.enteredAddress}
+                    size="sm"
+                    variant="outline"
+                  />
+                </SSVStack>
+                <SSVStack gap="xs" widthFull>
+                  <SSText color="muted" size="xs" uppercase center>
+                    {t('transaction.build.payjoin.moved.paid')}
+                  </SSText>
+                  {movedPayment.paidAddress ? (
+                    <SSAddressDisplay
+                      address={movedPayment.paidAddress}
+                      size="sm"
+                      variant="outline"
+                    />
+                  ) : (
+                    <SSText size="xs" center>
+                      {t('transaction.build.payjoin.moved.noAddress')}
+                    </SSText>
+                  )}
+                </SSVStack>
+              </SSVStack>
+            ) : null}
+            {signed && !broadcasted && payjoinStatus && !movedPayment ? (
               <SSVStack gap="xs" itemsCenter>
                 <SSText
                   testID="send-payjoin-ready"

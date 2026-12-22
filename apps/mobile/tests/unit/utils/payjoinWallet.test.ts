@@ -1,6 +1,10 @@
 import * as bitcoinjs from 'bitcoinjs-lib'
 
-import { buildPayjoinWalletCallbacks } from '@/utils/payjoinWallet'
+import type { Output } from '@/types/models/Output'
+import {
+  buildPayjoinWalletCallbacks,
+  findPayjoinMovedPayment
+} from '@/utils/payjoinWallet'
 
 describe('buildPayjoinWalletCallbacks listCandidateOutpoints', () => {
   it('derives scriptHex from addressTo when utxo.script is missing', () => {
@@ -51,5 +55,87 @@ describe('buildPayjoinWalletCallbacks listCandidateOutpoints', () => {
     })
 
     expect(callbacks.listCandidateOutpoints()).toHaveLength(0)
+  })
+})
+
+describe('buildPayjoinWalletCallbacks payeeVerified', () => {
+  const payment = {
+    amount: 50_000,
+    label: '',
+    localId: 'output-1',
+    to: 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'
+  }
+  const branta = {
+    logoUrl: '',
+    name: 'Shop',
+    verifyUrl: 'https://guardrail.branta.pro/v2/verify/shop'
+  }
+
+  function payeeVerifiedFor(outputs: Output[]) {
+    return buildPayjoinWalletCallbacks({
+      hasSeenInput: () => false,
+      markInputSeen: () => undefined,
+      network: bitcoinjs.networks.testnet,
+      outputs,
+      signPsbt: (psbt) => psbt,
+      utxos: []
+    }).payeeVerified
+  }
+
+  it('is true only when a recipient was verified by its address', () => {
+    expect(payeeVerifiedFor([{ ...payment, branta }])).toBe(true)
+    expect(payeeVerifiedFor([payment])).toBe(false)
+  })
+})
+
+describe('findPayjoinMovedPayment', () => {
+  const network = bitcoinjs.networks.testnet
+
+  function addressFor(fill: number): string {
+    return bitcoinjs.address.toBech32(Buffer.alloc(20, fill), 0, network.bech32)
+  }
+
+  function txPaying(addresses: string[]): string {
+    const tx = new bitcoinjs.Transaction()
+    tx.addInput(Buffer.alloc(32, 0xaa), 0)
+    for (const address of addresses) {
+      tx.addOutput(bitcoinjs.address.toOutputScript(address, network), 1000n)
+    }
+    return tx.toHex()
+  }
+
+  const outputs = [{ to: addressFor(0x22) }, { to: addressFor(0x33) }]
+
+  it('finds nothing when every address the user entered is still paid', () => {
+    const signedTx = txPaying([addressFor(0x33), addressFor(0x22)])
+    expect(findPayjoinMovedPayment(outputs, signedTx, 'signet')).toBeUndefined()
+  })
+
+  it('names the address the user entered and the one that is paid', () => {
+    const signedTx = txPaying([addressFor(0x44), addressFor(0x33)])
+    expect(findPayjoinMovedPayment(outputs, signedTx, 'signet')).toStrictEqual({
+      enteredAddress: addressFor(0x22),
+      paidAddress: addressFor(0x44)
+    })
+  })
+
+  it('still reports a payment moved to a script without an address', () => {
+    const tx = new bitcoinjs.Transaction()
+    tx.addInput(Buffer.alloc(32, 0xaa), 0)
+    tx.addOutput(Buffer.from('51', 'hex'), 1000n)
+    tx.addOutput(
+      bitcoinjs.address.toOutputScript(addressFor(0x33), network),
+      1000n
+    )
+    expect(
+      findPayjoinMovedPayment(outputs, tx.toHex(), 'signet')
+    ).toStrictEqual({
+      enteredAddress: addressFor(0x22),
+      paidAddress: undefined
+    })
+  })
+
+  it('finds nothing before there is a signed transaction', () => {
+    expect(findPayjoinMovedPayment(outputs, '', 'signet')).toBeUndefined()
   })
 })

@@ -1,18 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner-native'
 
 import { isNativeAvailable } from '@/api/payjoinNative'
 import {
-  ARK_BOARD_COSIGN_SESSION_EXPIRED,
-  ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
-  ARK_BOARD_PAYJOIN_NATIVE_MISSING,
-  ARK_LEGACY_BOARD_FUNDING_MISMATCH
-} from '@/constants/ark'
-import { PAYJOIN_BOARD_COSIGN_FAILED_ERROR } from '@/constants/payjoin'
-import {
   invalidateArkBoardQueries,
-  useArkBoardFundingInfo
+  useArkOnchainAddress
 } from '@/hooks/useArkBoard'
 import { usePayjoinReceiver } from '@/hooks/usePayjoinReceiver'
 import { t } from '@/locales'
@@ -20,65 +13,48 @@ import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
 import { useSettingsStore } from '@/store/settings'
 import type { ArkAccount } from '@/types/models/Ark'
 import type { PayjoinSession } from '@/types/payjoin'
-import { isPayjoinSuccess } from '@/utils/payjoinSessionStatus'
+import {
+  isPayjoinFallback,
+  isPayjoinSuccess
+} from '@/utils/payjoinSessionStatus'
 
-const PENDING_STATUS_LABEL_KEYS = new Set([
-  'receive.payjoin.status.contributing',
-  'receive.payjoin.status.initializing',
-  'receive.payjoin.status.negotiating',
-  'receive.payjoin.status.polling',
-  'receive.payjoin.status.receivedOriginal',
-  'receive.payjoin.status.waiting'
+const PREPARING_LABEL_KEY = 'ark.board.payjoinPreparing'
+const WAITING_LABEL_KEY = 'ark.board.payjoinWaitingPayment'
+
+// A board receiver adds no coin, so it words these steps its own way.
+const BOARD_STATUS_LABEL_KEYS = new Map([
+  ['receive.payjoin.status.contributing', PREPARING_LABEL_KEY],
+  ['receive.payjoin.status.polling', WAITING_LABEL_KEY],
+  ['receive.payjoin.status.ready', WAITING_LABEL_KEY],
+  ['receive.payjoin.status.receivedOriginal', PREPARING_LABEL_KEY],
+  ['receive.payjoin.status.waiting', WAITING_LABEL_KEY]
 ])
 
-export function displayBoardPayjoinError(error: string | undefined) {
-  if (!error) {
+// A board has a txid once registered, so its error is about the delivery.
+function isBoardUndelivered(session: PayjoinSession): boolean {
+  return session.status === 'error' && !!session.txid
+}
+
+function resolveOutcomeLabelKey(
+  session: PayjoinSession | null
+): string | undefined {
+  if (!session) {
     return undefined
   }
-  const cosignPrefix = `${PAYJOIN_BOARD_COSIGN_FAILED_ERROR}: `
-  const reason = error.startsWith(cosignPrefix)
-    ? error.slice(cosignPrefix.length)
-    : error
-  if (reason === ARK_BOARD_PAYJOIN_NATIVE_MISSING) {
-    return t('ark.board.error.payjoinNative')
+  if (isPayjoinSuccess(session.status)) {
+    return 'ark.board.payjoinWaitingBroadcast'
   }
-  if (reason === ARK_LEGACY_BOARD_FUNDING_MISMATCH) {
-    return t('ark.board.cosign.error.legacyFundingMismatch')
+  if (isBoardUndelivered(session)) {
+    return 'ark.board.payjoinUndelivered'
   }
-  return error
-}
-
-type BoardPayjoinFailureInput = {
-  fundingError: string | undefined
-  session: Pick<PayjoinSession, 'error' | 'status'> | null
-  startError: string | undefined
+  return isPayjoinFallback(session.status)
+    ? 'ark.board.payjoinFallback'
+    : undefined
 }
 
 /**
- * A QR that started too late for its funding address's cosign session counts
- * as expired. Both offer New QR, unless asking for a new address failed: that
- * error shows instead.
- */
-export function resolveBoardPayjoinFailure({
-  fundingError,
-  session,
-  startError
-}: BoardPayjoinFailureInput) {
-  const sessionError = session?.status === 'error' ? session.error : undefined
-  const cosignSessionClosed = startError === ARK_BOARD_COSIGN_SESSION_EXPIRED
-  const startFailure = cosignSessionClosed ? undefined : startError
-  const error = displayBoardPayjoinError(
-    fundingError ?? sessionError ?? startFailure
-  )
-  const expired =
-    !error && (session?.status === 'expired' || cosignSessionClosed)
-  return { error, expired }
-}
-
-/**
- * The receiver arms once the Payjoin tab has asked for a funding address. A
- * board QR left live by an earlier visit may be mid-payment, so the screen
- * opens on that tab to keep reading the sender's proposal.
+ * A board QR left live by an earlier visit may be mid-payment, so the screen
+ * opens on the Payjoin tab to keep reading the sender's proposal.
  */
 export function hasLiveBoardPayjoin(accountId: string | undefined): boolean {
   if (!accountId) {
@@ -91,13 +67,10 @@ export function hasLiveBoardPayjoin(accountId: string | undefined): boolean {
 }
 
 /**
- * Payjoin boarding: a BIP77 receiver session whose destination is the ark
- * board funding address. The sender's payjoin transaction funds the board
- * directly — no separate deposit + board step.
- *
- * The funding address is only spendable through the boardPsbt cosign path, so
- * this hook only ever exposes the live payjoin URI, never the bare address:
- * paying it with a plain (non-payjoin) send would strand the funds.
+ * Payjoin boarding: a BIP77 receiver session on the account's boarding wallet
+ * address. A sender that payjoins has its payment moved to a board, so it needs
+ * no separate deposit + board step. Any other payment to the QR, or a payjoin
+ * that cannot board, lands in the boarding wallet and is boarded from there.
  */
 export function useArkBoardPayjoin(
   account: ArkAccount | undefined,
@@ -111,81 +84,73 @@ export function useArkBoardPayjoin(
   const payjoinArmed =
     payjoinEnabled && payjoinCoordinationMode === 'directory' && !!account
 
-  // A funding address starts its cosign session clock, so the screen asks for
-  // one only once the user opens the Payjoin tab.
-  const fundingInfoQuery = useArkBoardFundingInfo(
-    account?.id,
-    payjoinArmed && selected
-  )
-  const fundingInfo = fundingInfoQuery.data
+  // The mailbox is made when the user first opens the Payjoin tab, then stays
+  // armed on the other tabs: its QR may already be on its way to a sender.
+  const [opened, setOpened] = useState(selected)
+  if (selected && !opened) {
+    setOpened(true)
+  }
 
+  const addressQuery = useArkOnchainAddress(account?.id)
   const receiver = usePayjoinReceiver({
     accountId: account?.id ?? '',
-    address: fundingInfo?.address,
-    board:
-      account && fundingInfo
-        ? {
-            expiryHeight: fundingInfo.expiryHeight,
-            serverId: account.serverId,
-            session: fundingInfo.session,
-            userPubkey: fundingInfo.userPubkey
-          }
-        : undefined,
-    // A board QR is paid from another wallet — scan, build, review, sign — so
-    // it gets the longest mailbox the Ark server's cosign session allows.
-    ttlMs: ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
+    address: payjoinArmed && opened ? addressQuery.data : undefined,
+    board: account ? { serverId: account.serverId } : undefined,
+    network: account?.network,
     utxos: []
   })
 
   const { session } = receiver
   const accountId = account?.id
   const completed = !!session && isPayjoinSuccess(session.status)
-  const { error, expired } = resolveBoardPayjoinFailure({
-    fundingError: fundingInfoQuery.error?.message,
-    session,
-    startError: receiver.startError
-  })
-  const statusLabelKey = completed
-    ? 'ark.board.payjoinWaitingBroadcast'
-    : expired
-      ? 'ark.board.payjoinExpired'
-      : (receiver.statusLabelKey ??
-        (fundingInfoQuery.isLoading
-          ? 'receive.payjoin.status.initializing'
-          : null))
-  const busy =
-    receiver.negotiating ||
-    (!!statusLabelKey && PENDING_STATUS_LABEL_KEYS.has(statusLabelKey))
+  const fellBack = !!session && isPayjoinFallback(session.status)
+  const undelivered = !!session && isBoardUndelivered(session)
+  const error =
+    addressQuery.error?.message ??
+    (session?.status === 'error' && !undelivered ? session.error : undefined) ??
+    receiver.startError
+  const receiverStatusLabelKey =
+    receiver.statusLabelKey ??
+    (addressQuery.isLoading ? 'receive.payjoin.status.initializing' : null)
+  const statusLabelKey = receiverStatusLabelKey
+    ? (BOARD_STATUS_LABEL_KEYS.get(receiverStatusLabelKey) ??
+      receiverStatusLabelKey)
+    : null
+  // A sender already answered this QR, so nobody else should scan it.
+  const payjoinUri =
+    statusLabelKey === PREPARING_LABEL_KEY ? undefined : receiver.payjoinUri
 
-  // Handshake complete is not a broadcast. Tell the sender to finish sending.
+  // The user may be on another tab when the payjoin ends.
+  const outcomeLabelKey = resolveOutcomeLabelKey(session)
   const notifiedSessionIdRef = useRef<string | null>(null)
   useEffect(() => {
-    if (!completed || !session?.id || !accountId) {
+    if (!outcomeLabelKey || !session?.id || !accountId) {
       return
     }
     if (notifiedSessionIdRef.current === session.id) {
       return
     }
     notifiedSessionIdRef.current = session.id
-    toast.info(t('ark.board.payjoinWaitingBroadcast'))
+    toast.info(t(outcomeLabelKey))
     void invalidateArkBoardQueries(queryClient, accountId)
-  }, [accountId, completed, queryClient, session?.id])
+  }, [accountId, outcomeLabelKey, queryClient, session?.id])
 
-  // The server cosigns one board per funding address, within minutes of
-  // making it. A new QR needs a new address; its arrival starts the session.
+  // Each QR asked for gets its own address, whose arrival starts the session.
   function restart() {
-    void fundingInfoQuery.refetch()
+    void addressQuery.refetch()
   }
 
   return {
     available: payjoinArmed && isNativeAvailable(),
-    busy,
     completed,
     error,
-    expired,
-    payjoinUri: receiver.payjoinUri,
+    expiresAt: session?.expiresAt,
+    fellBack,
+    payjoinUri,
     restart,
+    starting: receiver.starting || addressQuery.isFetching,
     statusLabelKey,
-    txid: session?.txid
+    txid: session?.txid,
+    undelivered
   }
 }

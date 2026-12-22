@@ -49,6 +49,7 @@ import type {
   SendSession,
   ReceiveSession,
   UncheckedOriginalPayloadLike,
+  WantsOutputsLike,
   WithReplyKeyLike
 } from 'react-native-payjoin'
 
@@ -670,16 +671,16 @@ function finalizeReceiver(
 }
 
 /**
- * Runs the receiver checks against the sender's original payload and commits
- * the receiver outputs, advancing the typestate to WantsInputs. Shared by the
- * contributing path and the zero-input board path.
+ * Runs the receiver checks against the sender's original payload and finds the
+ * outputs that pay this receiver. Shared by the contributing path and the
+ * zero-input board path.
  */
-function advanceReceiverToWantsInputs(
+function advanceReceiverToWantsOutputs(
   receiver: UncheckedOriginalPayloadLike,
   receiveScriptHex: string,
   persister: ReturnType<typeof createPersister>,
   checks?: ReceiverWalletChecks
-) {
+): WantsOutputsLike {
   // A session persisted before the receive script was recorded can never match
   // an output and would loop on PDK's "Missing payment." forever. Fail with a
   // terminal error instead so the caller mints a fresh mailbox.
@@ -702,14 +703,30 @@ function advanceReceiverToWantsInputs(
         isOutpointSeen(`${outpoint.txid}:${outpoint.vout}`)
     })
     .save(persister)
-  const wantsOutputs = outputsUnknown
+  return outputsUnknown
     .identifyReceiverOutputs({
       callback: (script: ArrayBuffer) =>
         hex.encode(new Uint8Array(script)) === receiveScriptHex
     })
     .save(persister)
+}
 
-  return wantsOutputs.commitOutputs().save(persister)
+/**
+ * Moves the payment to the board script. Refuses senders whose final signatures
+ * would change the txid: bark registers the pending board under the unsigned
+ * proposal's txid, so an unstable txid would strand the board funds. PDK
+ * refuses senders that do not allow output substitution.
+ */
+function substituteBoardOutput(
+  wantsOutputs: WantsOutputsLike,
+  boardScriptHex: string
+): WantsOutputsLike {
+  if (!wantsOutputs.proposalTxidIsStable()) {
+    throw new Error(PAYJOIN_BOARD_TXID_UNSTABLE_ERROR)
+  }
+  return wantsOutputs.substituteReceiverScript(
+    toArrayBuffer(hex.decode(boardScriptHex))
+  )
 }
 
 function contributeReceiver(
@@ -722,13 +739,15 @@ function contributeReceiver(
     throw new Error('no original proposal to contribute to; poll first')
   }
   const persister = createPersister()
-  const wantsInputs = advanceReceiverToWantsInputs(
+  const wantsOutputs = advanceReceiverToWantsOutputs(
     entry.live.receiver,
     entry.receiveScriptHex,
     persister,
     checks
   )
-  const wantsFeeRange = wantsInputs
+  const wantsFeeRange = wantsOutputs
+    .commitOutputs()
+    .save(persister)
     .contributeInputs([buildInputPair(input)])
     .commitInputs()
     .save(persister)
@@ -747,16 +766,17 @@ function contributeReceiver(
 }
 
 /**
- * Zero-input receiver finalize for board payjoins: runs the receiver checks,
- * commits the outputs with no input contribution, finalizes the proposal
- * (the receiver has nothing to sign) and builds the directory POST in one
- * pass. Refuses senders whose final signatures would change the txid — bark
- * registers the pending board under the unsigned proposal's txid, so an
- * unstable txid would strand the board funds.
+ * Receiver finalize for board payjoins: the receiver adds no input and has
+ * nothing to sign, so the checks, the proposal and its directory POST happen in
+ * one pass. With `boardScriptHex` the payment moves to that script; without it
+ * the proposal is the sender's original transaction unchanged.
  */
 async function receiverFinalizeWithoutInputs(
   state: string,
-  checks?: ReceiverWalletChecks
+  {
+    boardScriptHex,
+    checks
+  }: { boardScriptHex?: string; checks?: ReceiverWalletChecks }
 ): Promise<{
   request: PayjoinNativeRequest
   state: string
@@ -768,17 +788,20 @@ async function receiverFinalizeWithoutInputs(
       throw new Error('no original proposal to finalize; poll first')
     }
     const persister = createPersister()
-    const wantsInputs = advanceReceiverToWantsInputs(
+    const wantsOutputs = advanceReceiverToWantsOutputs(
       entry.live.receiver,
       entry.receiveScriptHex,
       persister,
       checks
     )
-    if (!wantsInputs.proposalTxidIsStable()) {
-      throw new Error(PAYJOIN_BOARD_TXID_UNSTABLE_ERROR)
-    }
-    const wantsFeeRange = wantsInputs.commitInputs().save(persister)
-    const provisional = wantsFeeRange
+    const paidOutputs = boardScriptHex
+      ? substituteBoardOutput(wantsOutputs, boardScriptHex)
+      : wantsOutputs
+    const provisional = paidOutputs
+      .commitOutputs()
+      .save(persister)
+      .commitInputs()
+      .save(persister)
       .applyFeeRange(undefined, undefined)
       .save(persister)
     const proposal: PayjoinProposalLike = provisional

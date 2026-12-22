@@ -1,4 +1,5 @@
 import type {
+  ArkBoardFunding,
   ArkBoardFundingInfo,
   ArkBoardFundingKey,
   ArkServerId
@@ -41,14 +42,18 @@ type PayjoinInvoice = {
 type PayjoinSessionRole = 'sender' | 'receiver'
 
 /**
- * Marks a receiver session whose destination is an Ark board funding address.
- * The receiver contributes no inputs; the finalized proposal PSBT is cosigned
- * with the ark server (boardPsbt) before it is posted back to the directory.
- * The session address is the funding address. The rest of the funding info
- * comes from boardFundingAddress and must reach boardPsbt unchanged — the
- * funding script commits to it.
+ * Marks a receiver session that boards the payment into Ark. The session
+ * address belongs to the ark account's boarding wallet; the payjoin proposal
+ * moves the payment to the `funding` address instead. `funding` is set once the
+ * ark server cosigned, so repeating a failed directory post derives the same
+ * proposal.
  */
-type PayjoinBoardDestination = { serverId: ArkServerId } & Pick<
+type PayjoinBoardDestination =
+  | { serverId: ArkServerId; funding?: ArkBoardFunding }
+  | LegacyPayjoinBoardDestination
+
+/** Saved by 0.3.x, whose session address is the board funding address itself. */
+type LegacyPayjoinBoardDestination = { serverId: ArkServerId } & Pick<
   ArkBoardFundingInfo,
   'expiryHeight' | 'session'
 > &
@@ -129,6 +134,8 @@ type PayjoinSendResult =
 
 type PayjoinWalletCallbacks = {
   isScriptOwned: (scriptHex: string) => boolean | Promise<boolean>
+  /** The payee was verified by its address, so the payment cannot move. */
+  payeeVerified?: boolean
   /** Read only by the BIP78 manual receive path; BIP77 uses PayjoinDeps. */
   hasSeenInput: (outpoint: string) => boolean | Promise<boolean>
   /** Read only by the BIP78 manual receive path; BIP77 uses PayjoinDeps. */

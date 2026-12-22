@@ -1,86 +1,249 @@
+import type { UseQueryResult } from '@tanstack/react-query'
+import { createElement } from 'react'
 import { __resetPayjoinMock } from 'react-native-payjoin'
+import { act, create } from 'react-test-renderer'
+import type { ReactTestRenderer } from 'react-test-renderer'
+import { toast } from 'sonner-native'
 
 import { createReceivePayjoinSession } from '@/api/payjoin'
+import { useArkOnchainAddress } from '@/hooks/useArkBoard'
 import {
-  ARK_BOARD_COSIGN_SESSION_EXPIRED,
-  ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
-  ARK_BOARD_PAYJOIN_NATIVE_MISSING,
-  ARK_LEGACY_BOARD_FUNDING_MISMATCH
-} from '@/constants/ark'
-import { PAYJOIN_BOARD_COSIGN_FAILED_ERROR } from '@/constants/payjoin'
-import {
-  displayBoardPayjoinError,
   hasLiveBoardPayjoin,
-  resolveBoardPayjoinFailure
+  useArkBoardPayjoin
 } from '@/hooks/useArkBoardPayjoin'
+import { usePayjoinReceiver } from '@/hooks/usePayjoinReceiver'
 import { t } from '@/locales'
 import {
   getPayjoinDeps,
   usePayjoinSessionsStore
 } from '@/store/payjoinSessions'
+import type { ArkAccount } from '@/types/models/Ark'
+import type { PayjoinSession } from '@/types/payjoin'
 
-const FUNDING_ADDRESS = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'
+jest.mock<typeof import('@/api/ark')>('@/api/ark', () => ({
+  boardArkPsbt: jest.fn(),
+  getArkBoardFundingAddress: jest.fn()
+}))
+jest.mock<typeof import('@tanstack/react-query')>(
+  '@tanstack/react-query',
+  () => ({ useQueryClient: jest.fn() })
+)
+jest.mock<typeof import('sonner-native')>('sonner-native', () => ({
+  toast: { info: jest.fn() }
+}))
+jest.mock<typeof import('@/hooks/useArkBoard')>('@/hooks/useArkBoard', () => ({
+  invalidateArkBoardQueries: jest.fn(() => Promise.resolve()),
+  useArkOnchainAddress: jest.fn()
+}))
+jest.mock<typeof import('@/hooks/usePayjoinReceiver')>(
+  '@/hooks/usePayjoinReceiver',
+  () => ({ usePayjoinReceiver: jest.fn() })
+)
+
+const useArkOnchainAddressMock = jest.mocked(useArkOnchainAddress)
+const usePayjoinReceiverMock = jest.mocked(usePayjoinReceiver)
+
+type BoardPayjoin = ReturnType<typeof useArkBoardPayjoin>
+type Receiver = ReturnType<typeof usePayjoinReceiver>
+
+const BOARDING_WALLET_ADDRESS = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'
+const ACCOUNT: ArkAccount = {
+  bitcoinAccountId: null,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  id: 'ark1',
+  name: 'Ark',
+  network: 'signet',
+  serverId: 'second'
+}
+
+const refetchAddress = jest.fn(() => Promise.resolve())
+const mounted: ReactTestRenderer[] = []
 
 function createSession(accountId: string, withBoard: boolean) {
   return createReceivePayjoinSession({
     accountId,
-    address: FUNDING_ADDRESS,
-    board: withBoard
-      ? {
-          expiryHeight: 900_000,
-          serverId: 'second',
-          session: {
-            ephemeralServerPubkey: `03${'22'.repeat(32)}`,
-            expiresAt: Date.now() + ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
-            serverPubNonce: '33'.repeat(66)
-          },
-          userPubkey: `02${'11'.repeat(32)}`
-        }
-      : undefined,
+    address: BOARDING_WALLET_ADDRESS,
+    board: withBoard ? { serverId: 'second' } : undefined,
     deps: getPayjoinDeps(),
     network: 'signet'
   })
 }
 
-describe('resolveBoardPayjoinFailure', () => {
-  it('shows a QR started after its cosign session closed as expired', () => {
-    expect(
-      resolveBoardPayjoinFailure({
-        fundingError: undefined,
-        session: null,
-        startError: ARK_BOARD_COSIGN_SESSION_EXPIRED
+function mockReceiver(receiver: Partial<Receiver>) {
+  usePayjoinReceiverMock.mockReturnValue({
+    canContribute: false,
+    canUsePayjoin: true,
+    lastPolledAt: null,
+    negotiating: false,
+    payjoinUri: undefined,
+    restartSession: jest.fn(),
+    session: null,
+    startError: undefined,
+    starting: false,
+    statusLabelKey: null,
+    ...receiver
+  })
+}
+
+function mockAddress(query: {
+  data?: string
+  error?: Error
+  isFetching?: boolean
+}) {
+  useArkOnchainAddressMock.mockReturnValue({
+    data: query.data,
+    error: query.error ?? null,
+    isFetching: query.isFetching ?? false,
+    isLoading: false,
+    refetch: refetchAddress
+  } as unknown as UseQueryResult<string, Error>)
+}
+
+async function renderBoardPayjoin(selected: boolean) {
+  const ref: { current: BoardPayjoin | null } = { current: null }
+  function Harness(props: { selected: boolean }) {
+    ref.current = useArkBoardPayjoin(ACCOUNT, props.selected)
+    return null
+  }
+  function render(nextSelected: boolean) {
+    return createElement(Harness, { selected: nextSelected })
+  }
+  await act(async () => {
+    mounted.push(create(render(selected)))
+  })
+  return {
+    ref,
+    select: (nextSelected: boolean) =>
+      act(async () => {
+        mounted.at(-1)?.update(render(nextSelected))
       })
-    ).toStrictEqual({ error: undefined, expired: true })
+  }
+}
+
+function lastReceiverParams() {
+  return usePayjoinReceiverMock.mock.lastCall?.[0]
+}
+
+describe('useArkBoardPayjoin', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockAddress({ data: BOARDING_WALLET_ADDRESS })
+    mockReceiver({})
   })
 
-  it('shows why a QR could not start', () => {
-    expect(
-      resolveBoardPayjoinFailure({
-        fundingError: undefined,
-        session: null,
-        startError: 'all relays failed'
-      })
-    ).toStrictEqual({ error: 'all relays failed', expired: false })
+  afterEach(async () => {
+    await act(async () => {
+      for (const renderer of mounted.splice(0)) {
+        renderer.unmount()
+      }
+    })
   })
 
-  it('shows why New QR failed instead of the expired QR', () => {
-    expect(
-      resolveBoardPayjoinFailure({
-        fundingError: 'server unreachable',
-        session: { error: undefined, status: 'expired' },
-        startError: undefined
-      })
-    ).toStrictEqual({ error: 'server unreachable', expired: false })
+  it('makes a mailbox only once the tab opens, and keeps it on the other tabs', async () => {
+    const { select } = await renderBoardPayjoin(false)
+    expect(lastReceiverParams()?.address).toBeUndefined()
+
+    await select(true)
+    expect(lastReceiverParams()).toMatchObject({
+      address: BOARDING_WALLET_ADDRESS,
+      board: { serverId: 'second' },
+      network: 'signet'
+    })
+
+    await select(false)
+    expect(lastReceiverParams()?.address).toBe(BOARDING_WALLET_ADDRESS)
   })
 
-  it('keeps an expired QR expired', () => {
-    expect(
-      resolveBoardPayjoinFailure({
-        fundingError: undefined,
-        session: { error: undefined, status: 'expired' },
-        startError: undefined
-      })
-    ).toStrictEqual({ error: undefined, expired: true })
+  it('tells a payment that fell back apart from an error', async () => {
+    mockReceiver({
+      session: {
+        error: 'server rejected board',
+        id: 'pj1',
+        status: 'fallback'
+      } as PayjoinSession
+    })
+
+    const { ref } = await renderBoardPayjoin(true)
+
+    expect(ref.current).toMatchObject({
+      completed: false,
+      error: undefined,
+      fellBack: true
+    })
+    expect(toast.info).toHaveBeenCalledWith(t('ark.board.payjoinFallback'))
+  })
+
+  it('tells an undelivered board apart from an error', async () => {
+    mockReceiver({
+      session: {
+        error: 'board payjoin proposal may not have reached the sender',
+        id: 'pj1',
+        status: 'error',
+        txid: 'txid-board'
+      } as PayjoinSession
+    })
+
+    const { ref } = await renderBoardPayjoin(true)
+
+    expect(ref.current).toMatchObject({
+      completed: false,
+      error: undefined,
+      undelivered: true
+    })
+    expect(toast.info).toHaveBeenCalledWith(t('ark.board.payjoinUndelivered'))
+  })
+
+  it('takes the QR away once a sender answered it', async () => {
+    const payjoinUri = 'bitcoin:tb1q?pj=https://payjo.in/mailbox'
+    mockReceiver({
+      payjoinUri,
+      statusLabelKey: 'receive.payjoin.status.waiting'
+    })
+    const { ref, select } = await renderBoardPayjoin(true)
+    expect(ref.current).toMatchObject({
+      payjoinUri,
+      statusLabelKey: 'ark.board.payjoinWaitingPayment'
+    })
+
+    mockReceiver({
+      payjoinUri,
+      statusLabelKey: 'receive.payjoin.status.receivedOriginal'
+    })
+    await select(true)
+    expect(ref.current).toMatchObject({
+      payjoinUri: undefined,
+      statusLabelKey: 'ark.board.payjoinPreparing'
+    })
+  })
+
+  it('shows why the QR could not start, and asks a new address for the next one', async () => {
+    mockReceiver({ startError: 'all relays failed' })
+    const { ref } = await renderBoardPayjoin(true)
+    expect(ref.current?.error).toBe('all relays failed')
+
+    ref.current?.restart()
+    expect(refetchAddress).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows why the boarding wallet gave no address', async () => {
+    mockAddress({ error: new Error('wallet closed') })
+    const { ref } = await renderBoardPayjoin(true)
+    expect(ref.current?.error).toBe('wallet closed')
+  })
+
+  it('is starting while the address or the mailbox is on its way', async () => {
+    mockAddress({ data: BOARDING_WALLET_ADDRESS, isFetching: true })
+    const { ref, select } = await renderBoardPayjoin(true)
+    expect(ref.current?.starting).toBe(true)
+
+    mockAddress({ data: BOARDING_WALLET_ADDRESS })
+    mockReceiver({ starting: true })
+    await select(true)
+    expect(ref.current?.starting).toBe(true)
+
+    mockReceiver({})
+    await select(true)
+    expect(ref.current?.starting).toBe(false)
   })
 })
 
@@ -95,11 +258,11 @@ describe('hasLiveBoardPayjoin', () => {
     expect(hasLiveBoardPayjoin('ark1')).toBe(true)
   })
 
-  it('is false once that QR has expired', async () => {
+  it('is false once that QR has ended', async () => {
     const session = await createSession('ark1', true)
     usePayjoinSessionsStore
       .getState()
-      .upsertSession({ ...session, status: 'expired' })
+      .upsertSession({ ...session, status: 'fallback' })
     expect(hasLiveBoardPayjoin('ark1')).toBe(false)
   })
 
@@ -109,45 +272,5 @@ describe('hasLiveBoardPayjoin', () => {
     expect(hasLiveBoardPayjoin('ark2')).toBe(false)
     expect(hasLiveBoardPayjoin('btc1')).toBe(false)
     expect(hasLiveBoardPayjoin(undefined)).toBe(false)
-  })
-})
-
-describe('displayBoardPayjoinError', () => {
-  it('returns undefined when there is no error', () => {
-    expect(displayBoardPayjoinError(undefined)).toBeUndefined()
-  })
-
-  it('translates the bare missing native board methods error', () => {
-    expect(displayBoardPayjoinError(ARK_BOARD_PAYJOIN_NATIVE_MISSING)).toBe(
-      t('ark.board.error.payjoinNative')
-    )
-  })
-
-  it('translates missing native board methods wrapped by board cosign failure', () => {
-    expect(
-      displayBoardPayjoinError(
-        `${PAYJOIN_BOARD_COSIGN_FAILED_ERROR}: ${ARK_BOARD_PAYJOIN_NATIVE_MISSING}`
-      )
-    ).toBe(t('ark.board.error.payjoinNative'))
-  })
-
-  it('translates the bare legacy funding mismatch error', () => {
-    expect(displayBoardPayjoinError(ARK_LEGACY_BOARD_FUNDING_MISMATCH)).toBe(
-      t('ark.board.cosign.error.legacyFundingMismatch')
-    )
-  })
-
-  it('translates legacy funding mismatch wrapped by board cosign failure', () => {
-    expect(
-      displayBoardPayjoinError(
-        `${PAYJOIN_BOARD_COSIGN_FAILED_ERROR}: ${ARK_LEGACY_BOARD_FUNDING_MISMATCH}`
-      )
-    ).toBe(t('ark.board.cosign.error.legacyFundingMismatch'))
-  })
-
-  it('passes through unknown errors unchanged', () => {
-    expect(
-      displayBoardPayjoinError('board cosign failed: server rejected board')
-    ).toBe('board cosign failed: server rejected board')
   })
 })
