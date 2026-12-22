@@ -103,12 +103,9 @@ export function useArkBoardPayjoin(
     void invalidateArkBoardQueries(queryClient, accountId)
   }, [accountId, completed, queryClient, session?.id])
 
+  // Each QR asked for gets its own address, whose arrival starts the session.
   function restart() {
-    if (addressQuery.error) {
-      void addressQuery.refetch()
-      return
-    }
-    void receiver.restartSession()
+    void addressQuery.refetch()
   }
 
   return {

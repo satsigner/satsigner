@@ -55,7 +55,6 @@ const ACCOUNT: ArkAccount = {
 }
 
 const refetchAddress = jest.fn(() => Promise.resolve())
-const restartSession = jest.fn(() => Promise.resolve())
 const mounted: ReactTestRenderer[] = []
 
 function createSession(accountId: string, withBoard: boolean) {
@@ -75,7 +74,7 @@ function mockReceiver(receiver: Partial<Receiver>) {
     lastPolledAt: null,
     negotiating: false,
     payjoinUri: undefined,
-    restartSession,
+    restartSession: jest.fn(),
     session: null,
     startError: undefined,
     starting: false,
@@ -166,24 +165,19 @@ describe('useArkBoardPayjoin', () => {
     })
   })
 
-  it('shows why the QR could not start, and starts another one', async () => {
+  it('shows why the QR could not start, and asks a new address for the next one', async () => {
     mockReceiver({ startError: 'all relays failed' })
     const { ref } = await renderBoardPayjoin(true)
     expect(ref.current?.error).toBe('all relays failed')
 
     ref.current?.restart()
-    expect(restartSession).toHaveBeenCalledTimes(1)
-    expect(refetchAddress).not.toHaveBeenCalled()
+    expect(refetchAddress).toHaveBeenCalledTimes(1)
   })
 
-  it('asks for the boarding wallet address again when that failed', async () => {
+  it('shows why the boarding wallet gave no address', async () => {
     mockAddress({ error: new Error('wallet closed') })
     const { ref } = await renderBoardPayjoin(true)
     expect(ref.current?.error).toBe('wallet closed')
-
-    ref.current?.restart()
-    expect(refetchAddress).toHaveBeenCalledTimes(1)
-    expect(restartSession).not.toHaveBeenCalled()
   })
 })
 
