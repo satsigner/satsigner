@@ -627,6 +627,8 @@ const NO_RELAYS = [
   ['Primal', 'wss://relay.primal.net'], ['Snort', 'wss://relay.snort.social']
 ].map(([name, url]) => ({ name, url }))
 
+const NO_CHAT_TAB_NIP17 = 1
+
 // Screen state. Survives navigation so edits show when you come back.
 const noState = {
   peer: noContacts[0].npub,
@@ -635,7 +637,7 @@ const noState = {
   zap: 'z1',
   file: noFiles[0].sha256,
   fileFilter: 'all',
-  chatTab: 1,
+  chatTab: NO_CHAT_TAB_NIP17,
   chatThreads: noBuildAgentThreads(noMe, noContacts),
   chatMeta: {},
   feedTab: 'notes',

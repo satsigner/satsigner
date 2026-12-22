@@ -5576,6 +5576,7 @@ function resetDemoState() {
   draft.feeRate = 2.2
   draft.editing = null
   replacementDraft = null
+  noState.chatTab = NO_CHAT_TAB_NIP17
   Object.assign(esReceive, { tab: 'ecash', token: '', redeemed: false, amount: '', fiatMode: false, memo: '', quote: '', status: 'pending' })
   esState.proofs = esState.proofs.filter((proof) => !proof.added)
   esState.transactions = esState.transactions.filter((tx) => !tx.added)
