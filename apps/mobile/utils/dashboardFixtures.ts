@@ -90,6 +90,7 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
         totalBalanceSats: 0,
         txLabels: [],
         uncreatedLayers: ['bitcoin', 'ark', 'ecash', 'lightning', 'nostr'],
+        useZeroPadding: false,
         watchOnlyBalanceSats: 0
       },
       id: 'signer-empty',
@@ -166,6 +167,7 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
         totalBalanceSats: 425_000,
         txLabels: [{ labeled: 5, protocol: 'bitcoin', total: 8, unlabeled: 3 }],
         uncreatedLayers: ['ark', 'ecash', 'lightning', 'nostr'],
+        useZeroPadding: false,
         watchOnlyBalanceSats: 0
       },
       id: 'signer-minimal-btc',
@@ -245,6 +247,7 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
           { labeled: 4, protocol: 'ark', total: 7, unlabeled: 3 }
         ],
         uncreatedLayers: ['ecash', 'lightning', 'nostr'],
+        useZeroPadding: false,
         watchOnlyBalanceSats: 4_200_000
       },
       id: 'signer-watchonly-locked',
@@ -339,6 +342,7 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
           { labeled: 9, protocol: 'lightning', total: 11, unlabeled: 2 }
         ],
         uncreatedLayers: [],
+        useZeroPadding: false,
         watchOnlyBalanceSats: 1_500_000
       },
       id: 'signer-multilayer',
@@ -448,6 +452,7 @@ export const SIGNER_DESIGN_SCENARIOS: DashboardDesignScenario<SignerDashboardDat
           { labeled: 19, protocol: 'lightning', total: 22, unlabeled: 3 }
         ],
         uncreatedLayers: [],
+        useZeroPadding: false,
         watchOnlyBalanceSats: 9_400_000
       },
       id: 'signer-power-user',

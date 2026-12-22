@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { Fragment } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { useShallow } from 'zustand/react/shallow'
 
 import SSButton from '@/components/SSButton'
 import SSLightningChannelLiquidityBar from '@/components/SSLightningChannelLiquidityBar'
@@ -292,7 +293,13 @@ export default function LightningChannelDetailPage() {
     makeRequest,
     nodeInfo
   } = useLND()
-  const privacyMode = useSettingsStore((state) => state.privacyMode)
+  const [currencyUnit, privacyMode, useZeroPadding] = useSettingsStore(
+    useShallow((state) => [
+      state.currencyUnit,
+      state.privacyMode,
+      state.useZeroPadding
+    ])
+  )
 
   const rawChanId = params.chanId
   const chanIdParam = Array.isArray(rawChanId) ? rawChanId[0] : rawChanId
@@ -634,10 +641,12 @@ export default function LightningChannelDetailPage() {
                           ) : (
                             <SSStyledSatText
                               amount={row.primarySats}
+                              currency={currencyUnit}
                               decimals={0}
                               noColor={false}
                               textSize="md"
                               type="send"
+                              useZeroPadding={useZeroPadding}
                               weight="light"
                             />
                           )}

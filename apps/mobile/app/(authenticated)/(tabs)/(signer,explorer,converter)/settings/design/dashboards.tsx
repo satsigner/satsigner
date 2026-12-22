@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
+import { useShallow } from 'zustand/react/shallow'
 
 import SSConverterDashboard from '@/components/dashboard/SSConverterDashboard'
 import SSExplorerDashboard from '@/components/dashboard/SSExplorerDashboard'
@@ -20,6 +21,7 @@ import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
+import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
 import type { DashboardSection } from '@/types/ui/dashboard'
 import {
@@ -44,6 +46,9 @@ function getSectionLabel(section: DashboardSection): string {
 }
 
 function DesignDashboardsScreen() {
+  const [currencyUnit, useZeroPadding] = useSettingsStore(
+    useShallow((state) => [state.currencyUnit, state.useZeroPadding])
+  )
   const [section, setSection] = useState<DashboardSection>('signer')
   const [scenarioIndices, setScenarioIndices] = useState<
     Record<DashboardSection, number>
@@ -172,7 +177,7 @@ function DesignDashboardsScreen() {
 
             {section === 'signer' && (
               <SSSignerDashboard
-                data={signerScenario.data}
+                data={{ ...signerScenario.data, currencyUnit, useZeroPadding }}
                 layoutKey={layoutKey}
               />
             )}

@@ -56,6 +56,7 @@ export type SignerDashboardData = {
   network: Network
   fiatCurrency: Currency
   currencyUnit: CurrencyUnit
+  useZeroPadding: boolean
   btcPrice: number
   privacyMode: boolean
   totalBalanceSats: number
