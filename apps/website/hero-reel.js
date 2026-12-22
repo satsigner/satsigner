@@ -453,11 +453,14 @@
     if (playing) fitWord();
   });
 
+  let screenRequest = 0;
+
   function switchPhoneScreen(screen, scroll) {
+    const request = ++screenRequest;
     var heroApi = window.satSignerHero;
     if (!heroApi || !heroApi.whenDemo) return;
     heroApi.whenDemo(function (demo) {
-      if (!playing) return;
+      if (!playing || request !== screenRequest) return;
       try {
         if (demo && demo.open) demo.open(screen, scroll);
       } catch (err) {
@@ -466,11 +469,16 @@
     });
   }
 
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let phoneBeat;
+
   function pulsePhone() {
-    if (!mark) return;
-    mark.classList.remove('is-reel-beat');
-    void mark.offsetWidth;
-    mark.classList.add('is-reel-beat');
+    if (!mark || reducedMotion.matches) return;
+    phoneBeat?.cancel();
+    phoneBeat = mark.animate(
+      [{ scale: '0.978' }, { scale: '1.006', offset: 0.62 }, { scale: '1' }],
+      { duration: 460, easing: 'cubic-bezier(.2,.7,.25,1)' }
+    );
   }
 
   var WORD_GAP = 18;
@@ -491,21 +499,36 @@
     typeEl.style.fontSize = size.toFixed(1) + 'px';
   }
 
-  function sceneFade(scene, localT) {
-    var FADE = 0.22;
-    var length = scene.end - scene.start;
-    return clamp01(Math.min(localT / FADE, (length - localT) / FADE + 0.35));
-  }
-
   function setWord(text) {
-    if (wordEl) wordEl.textContent = text;
+    if (!wordEl) return;
+    wordEl.replaceChildren(...Array.from(text, (letter, index) => {
+      const glyph = document.createElement('span');
+      glyph.textContent = letter === ' ' ? '\u00a0' : letter;
+      glyph.style.animationDelay = `${index * 17}ms`;
+      return glyph;
+    }));
     fitWord();
-    reelEl.classList.remove('is-word-snap');
-    void reelEl.offsetWidth;
-    reelEl.classList.add('is-word-snap');
   }
 
-  // 1. Oversized architectural arcs — stagger sweep in & hold
+  function drawOrbit(p, radius, angle, opacity) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    ctx.globalAlpha *= opacity;
+    ctx.strokeStyle = p.solid;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    const ticks = 120;
+    for (let i = 0; i < ticks; i++) {
+      ctx.moveTo(radius, 0);
+      ctx.lineTo(radius + (i % 5 === 0 ? 14 : 4), 0);
+      ctx.rotate(2 * Math.PI / ticks);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 1. Counter-rotating dials
   function drawArcsScene(p, localT) {
     var span = Math.max(W, H);
     ctx.save();
@@ -513,13 +536,19 @@
       var rp = easeOutExpo(clamp01((localT - i * 0.08) / 0.6));
       if (rp <= 0) continue;
       var radius = span * (0.24 + i * 0.19) * rp;
-      var startAng = -Math.PI * 0.65 + i * 1.05;
+      var startAng = -Math.PI * 0.65 + i * 1.05 + localT * (i % 2 ? -0.07 : 0.09);
       var sweep = Math.PI * (1.2 + i * 0.15) * rp;
       ctx.strokeStyle = i === 0 ? p.strokeMid : p.strokeDim;
       ctx.lineWidth = i === 0 ? 3 : 2;
       ctx.beginPath();
-      ctx.arc(cx, cy, radius, startAng, startAng + sweep);
+      const tip = startAng + sweep;
+      ctx.arc(cx, cy, radius, startAng, tip);
       ctx.stroke();
+      drawOrbit(p, radius + 8, -startAng, rp * 0.42);
+      ctx.fillStyle = p.solid;
+      ctx.beginPath();
+      ctx.arc(cx + radius * Math.cos(tip), cy + radius * Math.sin(tip), 5 * rp, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -548,7 +577,7 @@
 
   // 3. Full-bleed solid balance history curve — draw once & hold
   function drawHistoryScene(p, localT) {
-    var drawP = easeInOutCubic(clamp01(localT / 0.85));
+    var drawP = clamp01(localT / 1.42);
     var topY = H * 0.24;
     var botY = H * 0.95;
     var chartH = botY - topY;
@@ -924,7 +953,7 @@
       [0, 1], [0, 2], [1, 3], [2, 3], [3, 4], [3, 5], [4, 6], [5, 6], [1, 4], [2, 5]
     ];
     var activeRoute = [0, 2, 3, 5, 6];
-    var routeP = easeOutExpo(clamp01((localT - 0.12) / 0.78));
+    var routeP = clamp01((localT - 0.12) / 1.28);
 
     ctx.save();
     ctx.strokeStyle = p.strokeDim;
@@ -955,7 +984,17 @@
       var ax = a.x * W;
       var ay = a.y * H;
       ctx.moveTo(ax, ay);
-      ctx.lineTo(ax + (b.x * W - ax) * segP, ay + (b.y * H - ay) * segP);
+      const x = ax + (b.x * W - ax) * segP;
+      const y = ay + (b.y * H - ay) * segP;
+      ctx.lineTo(x, y);
+      if (segP < 1) {
+        ctx.save();
+        ctx.fillStyle = p.solid;
+        ctx.shadowColor = p.solid;
+        ctx.shadowBlur = 18;
+        ctx.fillRect(x - 6, y - 6, 12, 12);
+        ctx.restore();
+      }
     }
     ctx.stroke();
 
@@ -971,7 +1010,7 @@
     ctx.restore();
   }
 
-  // 11. Nostr relay broadcast rings — stagger reveal & settle calmly
+  // 11. Nostr relay broadcast rings
   function drawRelaysScene(p, localT) {
     var relays = [
       { x: 0.14, y: 0.38 },
@@ -989,15 +1028,18 @@
       var dotP = easeOutBack(clamp01((localT - baseDelay) / 0.22));
       if (dotP <= 0) return;
 
-      for (var w = 0; w < 2; w += 1) {
-        var wp = easeOutExpo(clamp01((localT - baseDelay - w * 0.14) / 0.65));
-        if (wp <= 0) continue;
-        var rad = 20 + wp * maxR * (0.58 + w * 0.42);
-        ctx.strokeStyle = w === 0 ? p.strokeMid : p.strokeDim;
-        ctx.lineWidth = w === 0 ? 2 : 1.5;
+      for (var w = 0; w < 5; w += 1) {
+        var wp = clamp01((localT - baseDelay - w * 0.26) / 1.25);
+        if (wp <= 0 || wp >= 1) continue;
+        var rad = 10 + wp * maxR;
+        ctx.save();
+        ctx.globalAlpha *= 0.6 * (1 - wp) ** 2;
+        ctx.strokeStyle = p.solid;
+        ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(rx, ry, rad, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.restore();
       }
 
       ctx.fillStyle = p.solid;
@@ -1008,7 +1050,7 @@
     ctx.restore();
   }
 
-  // 12. Modular Bento Dashboard grid tiles — stagger snap & hold
+  // 12. Modular dashboard meters
   function drawBentoScene(p, localT) {
     var pad = Math.min(W, H) * 0.03;
     var topY = H * 0.24;
@@ -1025,23 +1067,30 @@
 
     ctx.save();
     tiles.forEach(function (tile, idx) {
-      var appear = easeOutExpo(clamp01((localT - idx * 0.07) / 0.36));
+      const appear = easeInOutCubic(clamp01((localT - idx * 0.035) / 0.55));
       if (appear <= 0) return;
       var tx = pad + tile.x * areaW + gap * 0.5;
       var ty = topY + tile.y * areaH + gap * 0.5;
       var tw = tile.w * areaW - gap;
       var th = tile.h * areaH - gap;
-      var sw = tw * (0.86 + 0.14 * appear);
-      var sh = th * (0.86 + 0.14 * appear);
-      var sx = tx + (tw - sw) * 0.5;
-      var sy = ty + (th - sh) * 0.5;
-
-      roundedRectPath(sx, sy, sw, sh, 20);
+      ctx.save();
+      ctx.globalAlpha *= appear;
+      roundedRectPath(tx, ty, tw, th, 20);
       ctx.fillStyle = tile.lit ? p.fillMid : p.fillSoft;
       ctx.fill();
       ctx.strokeStyle = tile.lit ? p.strokeMid : p.strokeDim;
       ctx.lineWidth = 2;
       ctx.stroke();
+
+      if (tile.lit) {
+        const step = tw * 0.8 / HISTORY_PTS.length;
+        ctx.fillStyle = p.strokeMid;
+        HISTORY_PTS.forEach((point, column) => {
+          const height = th * (0.14 + 0.46 * point.btc);
+          ctx.fillRect(tx + tw * 0.1 + column * step, ty + th * 0.86, step * 0.65, -height);
+        });
+      }
+      ctx.restore();
     });
     ctx.restore();
   }
@@ -1052,17 +1101,21 @@
     var span = Math.max(W, H);
     ctx.save();
 
-    ctx.beginPath();
-    var maxX = W * prog;
-    for (var x = 0; x <= maxX; x += 16) {
-      var nx = x / W;
-      var y = cy + Math.sin(nx * 5) * 44;
-      if (x === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+    const envelope = prog * (1 - easeInOutCubic(clamp01((localT - 0.9) / 0.7)));
+    const strands = 21;
+    for (let line = 0; line < strands; line++) {
+      const offset = (line - 10) / 10;
+      ctx.beginPath();
+      for (let x = 0; x <= W + 6; x += 6) {
+        const phase = (x - cx) / W * 9 - localT * 4;
+        const wave = Math.sin(phase + offset) + offset * Math.cos(phase * 1.6);
+        ctx.lineTo(x, cy + wave * H * 0.14 * envelope);
+      }
+      ctx.strokeStyle = line === 10 ? p.solid : p.strokeMid;
+      ctx.lineWidth = line === 10 ? 2 : 1;
+      ctx.stroke();
     }
-    ctx.strokeStyle = p.strokeMid;
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
+    drawOrbit(p, span * (0.43 - prog * 0.09), 0, envelope * 0.65);
 
     for (var i = 0; i < 3; i += 1) {
       var rp = easeOutExpo(clamp01((localT - i * 0.09) / 0.65));
@@ -1077,16 +1130,38 @@
     ctx.restore();
   }
 
+  const visuals = {
+    arcs: drawArcsScene, bubbles: drawBubblesScene, history: drawHistoryScene,
+    decoded: drawDecodedScene, sankey: drawSankeyScene, multisig: drawMultisigScene,
+    qr: drawQrScene, spiral: drawSpiralScene, vtxoTree: drawVtxoTreeScene,
+    channels: drawChannelsScene, relays: drawRelaysScene, bento: drawBentoScene,
+    finale: drawFinaleScene
+  };
+
+  function drawLayer(scene, p, elapsed, opacity) {
+    const time = elapsed - scene.start;
+    const progress = clamp01(time / (scene.end - scene.start));
+    const push = scene.visual === 'bento' ? 1 : 1 + 0.04 * progress + 0.06 * (1 - opacity) ** 2;
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    ctx.translate(cx, cy);
+    ctx.scale(push, push);
+    if (scene.visual === 'spiral') ctx.rotate(time * 0.06);
+    ctx.translate(-cx, -cy);
+    visuals[scene.visual](p, time);
+    ctx.restore();
+  }
+
   function renderFrame(now) {
     if (!playing) return;
-    var elapsed = (now - startTime) / 1000;
+    var elapsed = Math.max(0, (now - startTime) / 1000);
     if (elapsed >= DURATION) {
       stopReel();
       return;
     }
 
     try {
-      resize();
+      if (settlingToTop) resize();
       var p = palette();
 
       var sceneIdx = SCENES.length - 1;
@@ -1120,21 +1195,16 @@
       ctx.save();
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, W, H);
-      ctx.globalAlpha = sceneFade(scene, localT);
-
-      if (scene.visual === 'arcs') drawArcsScene(p, localT);
-      else if (scene.visual === 'bubbles') drawBubblesScene(p, localT);
-      else if (scene.visual === 'history') drawHistoryScene(p, localT);
-      else if (scene.visual === 'decoded') drawDecodedScene(p, localT);
-      else if (scene.visual === 'sankey') drawSankeyScene(p, localT);
-      else if (scene.visual === 'multisig') drawMultisigScene(p, localT);
-      else if (scene.visual === 'qr') drawQrScene(p, localT);
-      else if (scene.visual === 'spiral') drawSpiralScene(p, localT);
-      else if (scene.visual === 'vtxoTree') drawVtxoTreeScene(p, localT);
-      else if (scene.visual === 'channels') drawChannelsScene(p, localT);
-      else if (scene.visual === 'relays') drawRelaysScene(p, localT);
-      else if (scene.visual === 'bento') drawBentoScene(p, localT);
-      else if (scene.visual === 'finale') drawFinaleScene(p, localT);
+      if (reducedMotion.matches) {
+        const stillTime = scene.visual === 'finale' ? 0.9 : scene.end - scene.start;
+        visuals[scene.visual](p, stillTime);
+      } else {
+        const blend = easeInOutCubic(clamp01(localT / 0.32));
+        if (sceneIdx > 0 && blend < 1) {
+          drawLayer(SCENES[sceneIdx - 1], p, elapsed, 1 - blend);
+        }
+        drawLayer(scene, p, elapsed, blend);
+      }
 
       ctx.restore();
     } finally {
@@ -1153,6 +1223,7 @@
       settleTimer = 0;
     }
 
+    hero.classList.remove('is-intro');
     window.dispatchEvent(new CustomEvent('satsigner:reel-start'));
     if (window.satSignerHero && window.satSignerHero.revealApp) {
       window.satSignerHero.revealApp();
@@ -1195,6 +1266,7 @@
   function stopReel() {
     if (!playing) return;
     playing = false;
+    screenRequest += 1;
     settlingToTop = false;
     touchStartY = null;
     cancelAnimationFrame(rafId);
@@ -1210,7 +1282,7 @@
     btn.setAttribute('aria-label', 'Play 21-second dynamic app demo');
     if (btnLabel) btnLabel.textContent = 'Play';
     if (btnClock) btnClock.textContent = '00:21';
-    if (mark) mark.classList.remove('is-reel-beat');
+    phoneBeat?.cancel();
 
     clearTimer = setTimeout(function () {
       clearTimer = 0;
@@ -1270,7 +1342,7 @@
       event.key === 'Escape' ||
       event.key === 'ArrowDown' ||
       event.key === 'PageDown' ||
-      event.key === ' '
+      (event.key === ' ' && !btn.contains(event.target))
     ) {
       stopReel();
     }

@@ -4001,6 +4001,7 @@ html[data-theme="light"] .hero.is-phone .hero-mark::after {
   height: 100%;
   display: block;
   opacity: 0.9;
+  mask-image: linear-gradient(transparent 6%, #000 25%, #000 88%, #0006);
 }
 
 /* Keep the live phone floating in front of the reel */
@@ -4022,7 +4023,8 @@ body > footer {
 }
 html.is-reel-playing .site-nav,
 html.is-reel-playing .hero-copy,
-html.is-reel-playing .hero-controls,
+html.is-reel-playing .hero-controls .hero-demo,
+html.is-reel-playing .hero-controls-sep,
 html.is-reel-playing .hero-aside,
 html.is-reel-playing body > section:not(.hero),
 html.is-reel-playing body > footer {
@@ -4031,6 +4033,17 @@ html.is-reel-playing body > footer {
 }
 html.is-reel-playing .hero-controls {
   animation: none;
+}
+html.is-reel-playing .hero-reel-btn {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #101010;
+  border-radius: 1rem;
+  padding: 0.5rem 1rem;
+}
+html[data-theme="light"].is-reel-playing .hero-reel-btn {
+  background: #eee;
 }
 
 /* Oversized single-line opaque title in the upper part of the page, behind the phone */
@@ -4057,18 +4070,15 @@ html.is-reel-playing .hero-controls {
 }
 .hero-reel-word span {
   display: inline-block;
-  will-change: transform;
 }
-.hero-reel.is-word-snap .hero-reel-word span {
-  animation: reel-word-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+@media (prefers-reduced-motion: no-preference) {
+  .hero-reel-word span span {
+    animation: reel-word-in 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
 }
 @keyframes reel-word-in {
-  0% {
-    transform: translate3d(0, 106%, 0);
-  }
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
+  from { transform: translateY(110%) rotate(6deg); opacity: 0; }
+  to { transform: none; opacity: 1; }
 }
 
 /* Minimal hairline progress rail */
