@@ -18,6 +18,7 @@ import {
   formatSatsAsBtc,
   formatShortSats,
   formatShortPubkey,
+  formatSpacedSatsAmount,
   formatTime,
   formatTxId,
   truncate
@@ -27,6 +28,7 @@ jest.mock<typeof import('@/locales')>('@/locales', () => ({
   i18n: { locale: 'en' },
   t: jest.fn((key: string) => {
     const words: Record<string, string> = {
+      'bitcoin.btc': 'BTC',
       'bitcoin.sats': 'sats',
       'numbers.billiard': 'billiard',
       'numbers.quadrillion': 'quadrillion',
@@ -96,6 +98,36 @@ describe('format utils', () => {
 
     it('should return the correct localized number with decimals', () => {
       expect(formatNumber(0.795, 2)).toBe('0.80')
+    })
+
+    describe('in a locale that groups thousands with dots', () => {
+      const { toLocaleString } = Number.prototype
+
+      beforeEach(() => {
+        jest
+          .spyOn(Number.prototype, 'toLocaleString')
+          .mockImplementation(
+            function toGermanString(this: number, _locales, options) {
+              return toLocaleString.call(this, 'de-DE', options)
+            }
+          )
+      })
+
+      afterEach(() => {
+        jest.restoreAllMocks()
+      })
+
+      it('keeps every digit of amounts of a million or more', () => {
+        expect(formatNumber(42_500_000)).toBe('42.500.000')
+        expect(formatNumber(1_234_567.891, 2)).toBe('1.234.567,89')
+        expect(formatSpacedSatsAmount(42_500_000)).toBe('42.500.000')
+      })
+
+      it('keeps the BTC format unchanged', () => {
+        expect(formatSpacedSatsAmount(42_500_000, 0, 'btc')).toBe(
+          '0.42 500 000'
+        )
+      })
     })
   })
 
@@ -277,6 +309,26 @@ describe('formatMaskedFiat', () => {
   })
 })
 
+describe('formatSpacedSatsAmount', () => {
+  it('formats sats without zero padding as integer', () => {
+    expect(formatSpacedSatsAmount(21)).toBe('21')
+    expect(formatSpacedSatsAmount(42_500)).toBe('42,500')
+    expect(formatSpacedSatsAmount(150_000_000)).toBe('150,000,000')
+  })
+
+  it('formats btc with 8 decimals and 3-digit spacing matching SSStyledSatText', () => {
+    expect(formatSpacedSatsAmount(21, 0, 'btc')).toBe('0.00 000 021')
+    expect(formatSpacedSatsAmount(21_000, 0, 'btc')).toBe('0.00 021 000')
+    expect(formatSpacedSatsAmount(150_000_000, 0, 'btc')).toBe('1.50 000 000')
+    expect(formatSpacedSatsAmount(0, 0, 'btc')).toBe('0.00 000 000')
+  })
+
+  it('applies zero padding when useZeroPadding is enabled in sats mode', () => {
+    expect(formatSpacedSatsAmount(21, 0, 'sats', true)).toBe('0.00 000 021')
+    expect(formatSpacedSatsAmount(21_000, 0, 'sats', true)).toBe('0.00 021 000')
+  })
+})
+
 describe('formatMaskedSats', () => {
   it('labels the rounded amount in sats', () => {
     expect(formatMaskedSats(1234.4, false)).toBe(
@@ -284,9 +336,19 @@ describe('formatMaskedSats', () => {
     )
   })
 
+  it('respects btc currency unit and zero padding', () => {
+    expect(formatMaskedSats(21_000, false, 'btc')).toBe('0.00021000 BTC')
+    expect(formatMaskedSats(21_000, false, 'sats', true)).toBe(
+      '0.00021000 sats'
+    )
+  })
+
   it('hides the amount in privacy mode', () => {
     expect(formatMaskedSats(1234, true)).toBe(
       `${PRIVACY_MASK} ${t('bitcoin.sats')}`
+    )
+    expect(formatMaskedSats(1234, true, 'btc')).toBe(
+      `${PRIVACY_MASK} ${t('bitcoin.btc')}`
     )
   })
 })

@@ -11,6 +11,7 @@ import {
 } from 'react-native'
 import { toast } from 'sonner-native'
 
+import SSAmountDisplay from '@/components/SSAmountDisplay'
 import SSAmountInput from '@/components/SSAmountInput'
 import SSBrantaLookupModal from '@/components/SSBrantaLookupModal'
 import SSBrantaLookupNotice from '@/components/SSBrantaLookupNotice'
@@ -21,7 +22,6 @@ import SSLNURLDetails from '@/components/SSLNURLDetails'
 import SSNumberInput from '@/components/SSNumberInput'
 import SSPairedTabs from '@/components/SSPairedTabs'
 import SSPaymentDetails from '@/components/SSPaymentDetails'
-import SSStyledSatText from '@/components/SSStyledSatText'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
 import { DUST_LIMIT, MILLISATS_PER_SAT } from '@/constants/btc'
@@ -111,8 +111,14 @@ function showLightningPaymentError(error: unknown) {
 }
 
 export default function PayPage() {
-  const { btcPrice, fiatCurrency, fiatEnabled, privacyMode } =
-    useDisplayPreferences()
+  const {
+    btcPrice,
+    currencyUnit,
+    fiatCurrency,
+    fiatEnabled,
+    privacyMode,
+    useZeroPadding
+  } = useDisplayPreferences()
   const router = useRouter()
   const { paymentRequest: paymentRequestParam, invoice: invoiceParam } =
     useLocalSearchParams()
@@ -678,12 +684,17 @@ export default function PayPage() {
                   {balanceQuery.isLoading ? (
                     <SSText color="muted">{t('common.loading')}</SSText>
                   ) : (
-                    <SSStyledSatText
-                      amount={confirmedSat}
-                      noColor
-                      showSign={false}
-                      textSize="xl"
-                    />
+                    <SSHStack gap="xs" style={styles.balanceRow}>
+                      <SSAmountDisplay
+                        amount={confirmedSat}
+                        currency={currencyUnit}
+                        noColor
+                        privacyMode={privacyMode}
+                        showSign={false}
+                        textSize="xl"
+                        useZeroPadding={useZeroPadding}
+                      />
+                    </SSHStack>
                   )}
                 </SSVStack>
                 <SSFormLayout>
@@ -787,6 +798,9 @@ const styles = StyleSheet.create({
   actions: {
     gap: 12,
     marginTop: 16
+  },
+  balanceRow: {
+    alignItems: 'baseline'
   },
   button: {
     width: '100%'

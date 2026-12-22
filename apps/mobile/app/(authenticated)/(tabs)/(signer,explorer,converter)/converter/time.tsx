@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router'
 import { useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
+import { useShallow } from 'zustand/react/shallow'
 
 import SSButton from '@/components/SSButton'
 import SSCurrencyInput from '@/components/SSCurrencyInput'
@@ -17,6 +18,7 @@ import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
+import { useSettingsStore } from '@/store/settings'
 import { Colors, Layout, Sizes } from '@/styles'
 import { transparent } from '@/styles/colors'
 import { buildTimeConversion, estimateHeightForDate } from '@/utils/bitcoinTime'
@@ -103,6 +105,9 @@ type TimeConverterProps = {
 }
 
 function TimeConverter({ tip, isFallback }: TimeConverterProps) {
+  const [currencyUnit, useZeroPadding] = useSettingsStore(
+    useShallow((state) => [state.currencyUnit, state.useZeroPadding])
+  )
   const [anchor, setAnchor] = useState<TimeAnchor | null>(null)
   const [direction, setDirection] = useState<TimeDirection>('future')
   const [pickerKey, setPickerKey] = useState(() =>
@@ -274,7 +279,12 @@ function TimeConverter({ tip, isFallback }: TimeConverterProps) {
           />
           <InfoRow
             label={t('converter.time.subsidy')}
-            value={formatSatsCompact(view.subsidySats)}
+            value={formatSatsCompact(
+              view.subsidySats,
+              false,
+              currencyUnit,
+              useZeroPadding
+            )}
           />
           <InfoRow
             label={t('converter.time.toHalving')}

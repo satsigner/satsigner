@@ -2577,6 +2577,7 @@
     "openChannel.privateNo": "Public",
     "openChannel.privateYes": "Private",
     "openChannel.push": "Push amount (sats)",
+    "openChannel.pushAmount": "Push amount",
     "openChannel.reviewTitle": "Review channel",
     "openChannel.scanModalTitle": "Scan peer",
     "openChannel.scanQr": "Scan QR",

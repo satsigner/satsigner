@@ -131,7 +131,12 @@ function SSSignerDashboard({
   const activeLayersCount = countActiveSignerLayers(data)
   const alertCount = countSignerActionableAlerts(data)
   const sats = (amount: number) =>
-    splitSatsAmount(amount, data.privacyMode, data.currencyUnit)
+    splitSatsAmount(
+      amount,
+      data.privacyMode,
+      data.currencyUnit,
+      data.useZeroPadding
+    )
 
   function openRoute(route?: Href) {
     if (route && onNavigate) {

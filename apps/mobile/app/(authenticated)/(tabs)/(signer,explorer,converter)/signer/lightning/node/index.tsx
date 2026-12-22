@@ -62,7 +62,7 @@ import { t } from '@/locales'
 import { Colors, Sizes, Typography } from '@/styles'
 import type { LNDCombinedTransaction } from '@/types/models/Lightning'
 import { satsToFiat } from '@/utils/fiat'
-import { formatNumber, truncate } from '@/utils/format'
+import { formatNumber, getCurrencyUnitLabel, truncate } from '@/utils/format'
 import type { LightningBubbleChannelRow } from '@/utils/lightningChannelsBubbleLayout'
 import {
   lightningChannelHref,
@@ -176,8 +176,14 @@ export default function NodeDetailPage() {
   const { width } = useWindowDimensions()
   const params = useLocalSearchParams<{ alias: string; pubkey: string }>()
   const { channels, isConnecting, isConnected } = useLND()
-  const { btcPrice, fiatCurrency, fiatEnabled, privacyMode } =
-    useDisplayPreferences()
+  const {
+    btcPrice,
+    currencyUnit,
+    fiatCurrency,
+    fiatEnabled,
+    privacyMode,
+    useZeroPadding
+  } = useDisplayPreferences()
   const nowMs = useNow()
 
   const contentHandler = useContentHandler({
@@ -373,8 +379,11 @@ export default function NodeDetailPage() {
             ) : (
               <SSStyledSatText
                 amount={totalBalance}
+                currency={currencyUnit}
                 decimals={0}
+                singleLine
                 textSize="md"
+                useZeroPadding={useZeroPadding}
                 weight="light"
               />
             )}
@@ -400,8 +409,11 @@ export default function NodeDetailPage() {
             ) : (
               <SSStyledSatText
                 amount={channelBalance}
+                currency={currencyUnit}
                 decimals={0}
+                singleLine
                 textSize="5xl"
+                useZeroPadding={useZeroPadding}
                 weight="light"
               />
             )}
@@ -419,8 +431,11 @@ export default function NodeDetailPage() {
             ) : (
               <SSStyledSatText
                 amount={onchainBalance}
+                currency={currencyUnit}
                 decimals={0}
+                singleLine
                 textSize="md"
+                useZeroPadding={useZeroPadding}
                 weight="light"
               />
             )}
@@ -560,8 +575,10 @@ export default function NodeDetailPage() {
             ) : (
               <SSStyledSatText
                 amount={Math.abs(tx.amount)}
+                currency={currencyUnit}
                 decimals={0}
                 textSize="md"
+                useZeroPadding={useZeroPadding}
                 weight="light"
                 type={transactionType}
                 noColor={isNonNormal}
@@ -572,7 +589,7 @@ export default function NodeDetailPage() {
               size="xs"
               style={styles.transactionSatsSuffix}
             >
-              {t('bitcoin.sats').toLowerCase()}
+              {getCurrencyUnitLabel(currencyUnit)}
             </SSText>
             <SSText
               color="muted"

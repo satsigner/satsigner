@@ -11,6 +11,7 @@ import type {
   SignerLayerKey
 } from '@/types/ui/dashboard'
 import type { CurrencyUnit } from '@/types/ui/displayPreferences'
+import { formatSpacedSatsAmount, getCurrencyUnitLabel } from '@/utils/format'
 import { nostrAccountHref } from '@/utils/nostrNavigation'
 
 export const BLOCKS_PER_HALVING = 210_000
@@ -158,24 +159,22 @@ export const EMPTY_VALUE = '—'
 // Marks where an amount node goes inside a translated sentence.
 export const AMOUNT_SLOT = '\u0000'
 
-// The unit stays hidden while masked: BTC versus sats would reveal magnitude.
 export function splitSatsAmount(
   sats: number,
   privacyMode = false,
-  currencyUnit: CurrencyUnit = 'sats'
+  currencyUnit: CurrencyUnit = 'sats',
+  useZeroPadding = false
 ): SplitAmount {
   if (privacyMode) {
     return { unit: '', value: PRIVACY_MASK }
   }
-  if (currencyUnit === 'btc') {
-    const btc = sats / SATS_PER_BITCOIN
-    const decimals = Math.abs(sats) > 0 && Math.abs(btc) < 0.0001 ? 8 : 4
-    return { unit: 'BTC', value: btc.toFixed(decimals) }
-  }
-  if (Math.abs(sats) >= SATS_PER_BITCOIN) {
-    return { unit: 'BTC', value: (sats / SATS_PER_BITCOIN).toFixed(4) }
-  }
-  return { unit: 'sats', value: Math.round(sats).toLocaleString('en-US') }
+  const value = formatSpacedSatsAmount(
+    Math.round(sats),
+    0,
+    currencyUnit,
+    useZeroPadding
+  )
+  return { unit: getCurrencyUnitLabel(currencyUnit), value }
 }
 
 export function splitSatsPerFiat(
@@ -243,9 +242,12 @@ function joinAmount({ value, unit }: SplitAmount) {
 export function formatSatsCompact(
   sats: number,
   privacyMode = false,
-  currencyUnit: CurrencyUnit = 'sats'
+  currencyUnit: CurrencyUnit = 'sats',
+  useZeroPadding = false
 ): string {
-  return joinAmount(splitSatsAmount(sats, privacyMode, currencyUnit))
+  return joinAmount(
+    splitSatsAmount(sats, privacyMode, currencyUnit, useZeroPadding)
+  )
 }
 
 export function formatFiatValue(

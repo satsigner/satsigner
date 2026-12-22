@@ -2,9 +2,9 @@ import type { ComponentProps } from 'react'
 import type { StyleProp, TextStyle } from 'react-native'
 
 import { PRIVACY_MASK } from '@/constants/privacy'
-import { t } from '@/locales'
 import { getDigitLineHeight } from '@/styles/sizes'
 import type { TextFontSize } from '@/styles/sizes'
+import { getCurrencyUnitLabel } from '@/utils/format'
 
 import SSStyledSatText from './SSStyledSatText'
 import SSText from './SSText'
@@ -41,7 +41,7 @@ function SSAmountDisplay({
         <SSStyledSatText textSize={textSize} {...satTextProps} />
       )}
       <SSText color="muted" size={unitSize} style={unitStyle}>
-        {currency === 'btc' ? t('bitcoin.btc') : t('bitcoin.sats')}
+        {getCurrencyUnitLabel(currency)}
       </SSText>
     </>
   )
