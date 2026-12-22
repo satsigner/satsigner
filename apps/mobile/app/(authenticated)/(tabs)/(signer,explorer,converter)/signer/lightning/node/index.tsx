@@ -381,6 +381,7 @@ export default function NodeDetailPage() {
                 amount={totalBalance}
                 currency={currencyUnit}
                 decimals={0}
+                singleLine
                 textSize="md"
                 useZeroPadding={useZeroPadding}
                 weight="light"
@@ -410,6 +411,7 @@ export default function NodeDetailPage() {
                 amount={channelBalance}
                 currency={currencyUnit}
                 decimals={0}
+                singleLine
                 textSize="5xl"
                 useZeroPadding={useZeroPadding}
                 weight="light"
@@ -431,6 +433,7 @@ export default function NodeDetailPage() {
                 amount={onchainBalance}
                 currency={currencyUnit}
                 decimals={0}
+                singleLine
                 textSize="md"
                 useZeroPadding={useZeroPadding}
                 weight="light"
