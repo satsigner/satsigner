@@ -207,6 +207,7 @@ const screens = [
   { n: 205, id: 'nostr-calendar-event', name: 'Calendar event', view: 'view-kit', source: 'Nostr' },
   { n: 206, id: 'nostr-chat-message', name: 'Chat message', view: 'view-kit', source: 'Nostr' },
   { n: 207, id: 'nostr-pow', name: 'Proof of Work', view: 'view-kit', source: 'Nostr' },
+  { n: 208, id: 'nostr-chat-agent', name: 'Agent chat', view: 'view-kit', source: 'Nostr' },
 ]
 
 const themes = [
@@ -219,7 +220,7 @@ const themes = [
   ['Lightning', ['lightning', 'lightning-node', 'lightning-rest', 'lightning-rpc', 'lightning-invoice', 'lightning-pay', 'lightning-backup', 'lightning-channel', 'lightning-open-channel', 'lightning-node-settings', 'lightning-transaction']],
   ['Ark', ['ark', 'ark-account', 'ark-add', 'ark-receive', 'ark-account-receive', 'ark-receive-lnurl-withdraw', 'ark-send', 'ark-send-confirm', 'ark-pay-invoice', 'ark-movement', 'ark-movement-label', 'ark-address-label', 'ark-settings', 'ark-settings-onchain', 'ark-board', 'ark-offboard', 'ark-exits', 'ark-swap', 'ark-vtxo']],
   ['ECash', ['ecash', 'ecash-account', 'ecash-send', 'ecash-receive', 'ecash-add', 'ecash-account-settings', 'ecash-settings-mint', 'ecash-settings-backup', 'ecash-settings-recovery', 'ecash-settings-seed', 'ecash-proof', 'ecash-send-page', 'ecash-receive-page', 'ecash-transaction']],
-  ['Nostr', ['nostr', 'nostr-account', 'nostr-relays', 'nostr-add', 'nostr-settings', 'nostr-pow', 'nostr-chat', 'nostr-chat-peer', 'nostr-chat-message', 'nostr-chat-new', 'nostr-send', 'nostr-contacts', 'nostr-contact', 'nostr-calendar', 'nostr-calendar-calendars', 'nostr-calendar-event', 'nostr-calendar-edit', 'nostr-files', 'nostr-file', 'nostr-keys', 'nostr-note', 'nostr-zap', 'nostr-profile', 'nostr-zap-settings', 'nostr-blossom', 'nostr-bunker', 'nostr-cache', 'nostr-compose', 'nostr-create', 'nostr-create-profile', 'nostr-import', 'nostr-global-relays']]
+  ['Nostr', ['nostr', 'nostr-account', 'nostr-relays', 'nostr-add', 'nostr-settings', 'nostr-pow', 'nostr-chat', 'nostr-chat-peer', 'nostr-chat-agent', 'nostr-chat-message', 'nostr-chat-new', 'nostr-send', 'nostr-contacts', 'nostr-contact', 'nostr-calendar', 'nostr-calendar-calendars', 'nostr-calendar-event', 'nostr-calendar-edit', 'nostr-files', 'nostr-file', 'nostr-keys', 'nostr-note', 'nostr-zap', 'nostr-profile', 'nostr-zap-settings', 'nostr-blossom', 'nostr-bunker', 'nostr-cache', 'nostr-compose', 'nostr-create', 'nostr-create-profile', 'nostr-import', 'nostr-global-relays']]
 ]
 const themeOf = {}
 themes.forEach(([theme, ids]) => ids.forEach((id) => { themeOf[id] = theme }))
@@ -408,7 +409,7 @@ const navSections = [
         {
           id: 'nostr',
           children: [
-            { id: 'nostr-account', children: [{ id: 'nostr-relays' }] },
+            { id: 'nostr-account', children: [{ id: 'nostr-relays' }, { id: 'nostr-chat', children: [{ id: 'nostr-chat-agent' }] }] },
             { id: 'nostr-add' }
           ]
         },
@@ -451,15 +452,15 @@ function placeFlow(node, left, row, slots, edges) {
 
 function flowScreensFromUrl() {
   const params = new URLSearchParams(location.search)
-  if (!params.has('screens')) return false
+  if (!params.has('screens')) return true
   const val = params.get('screens')
-  return val === '' || val === '1' || val === 'true'
+  return val !== '0' && val !== 'false'
 }
 
 function syncFlowScreensUrl() {
   const url = new URL(location.href)
   if (flowShowScreens) url.searchParams.set('screens', '1')
-  else url.searchParams.delete('screens')
+  else url.searchParams.set('screens', '0')
   history.replaceState(null, '', url)
 }
 

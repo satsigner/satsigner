@@ -5481,6 +5481,11 @@ async function pressDemo(token, selector, quick = false) {
   return token === demoToken
 }
 
+const openAgentChatDemo = (token) => [
+  () => tapDemo(token, '#menu-list .ss-dash-card[data-go="nostr-chat"]'),
+  () => tapDemo(token, '#kit-body [data-peer]', 1800)
+]
+
 async function tapDemo(token, selector, hold = 1400, quick = false) {
   const target = demoTarget(selector)
   if (!target || !(await pressDemo(token, target, quick))) return false
@@ -5586,9 +5591,11 @@ async function playDemo(flow, runId) {
   const token = demoToken
   cancelDemoWait()
   document.documentElement.classList.add('is-demo')
-  stagePlay.textContent = 'Stop'
-  stagePlay.setAttribute('aria-pressed', 'true')
-  stagePlay.parentElement.classList.add('is-playing')
+  if (stagePlay) {
+    stagePlay.textContent = 'Stop'
+    stagePlay.setAttribute('aria-pressed', 'true')
+    stagePlay.parentElement.classList.add('is-playing')
+  }
   resetDemoState()
   go('signer')
   if (!(await waitDemo(500, token))) return false
@@ -5638,10 +5645,19 @@ const newAccountDemo = (token, name, policy) => [
 ]
 
 const DEMO_FLOWS = {
-  send: (token) =>
-    demoSteps([
+  send: (token) => {
+    const findSignable = () => accounts.find((a) => a.network === activeNetwork && !a.watchOnly && !a.multisig)
+    if (!findSignable() && typeof applyPersona === 'function') {
+      applyPersona('nyx')
+      go('signer')
+    }
+    const targetAccount = findSignable()
+    const accountSel = targetAccount
+      ? '#kit-body [data-lb-account="' + targetAccount.fingerprint + '"]'
+      : '#kit-body [data-lb-account]'
+    return demoSteps([
       ...openBitcoinDemo(token),
-      () => tapDemo(token, '#kit-body [data-lb-account]'),
+      () => tapDemo(token, accountSel),
       () => tapDemo(token, '#kit-body [data-lb-send]'),
       () => tapDemo(token, '#kit-body [data-coin]', 900),
       () => tapDemo(token, '#coin-use'),
@@ -5657,7 +5673,8 @@ const DEMO_FLOWS = {
       () => untilDemo(token, '#sent-body [data-go="account"]'),
       () => waitDemo(1400, token),
       () => tapDemo(token, '#sent-body [data-go="account"]', 1600)
-    ]),
+    ])
+  },
   account: (token) =>
     demoSteps([
       ...newAccountDemo(token, 'Holiday'),
@@ -5760,6 +5777,17 @@ const DEMO_FLOWS = {
       () => tapDemo(token, '#kit-body #al-board-go'),
       () => untilDemo(token, demoOnScreen('ark-account')),
       () => waitDemo(1600, token)
+    ]),
+  agentSign: (token) =>
+    demoSteps([
+      ...openAgentChatDemo(token),
+      () => tapDemo(token, '#view-kit [data-sign-toggle]', 1800),
+      () => tapDemo(token, '#view-kit [data-sign-approve]', 2200)
+    ]),
+  agentPay: (token) =>
+    demoSteps([
+      ...openAgentChatDemo(token),
+      () => tapDemo(token, '#view-kit [data-pay-msg]', 2400)
     ])
 }
 if (stageHome) {
@@ -5784,11 +5812,20 @@ if (stagePlay) {
 }
 
 window.satSignerDemo = {
-  open(screen) {
+  open(screen, scroll) {
     if (screen) go(screen)
     else startOnboarding()
+    if (scroll) {
+      requestAnimationFrame(() => {
+        const target = [...document.querySelectorAll('.phone-screen > section:not([hidden]) ' + scroll)][0]
+        let box = target && target.parentElement
+        while (box && box.scrollHeight <= box.clientHeight + 1) box = box.parentElement
+        if (target && box) box.scrollTop += target.getBoundingClientRect().top - box.getBoundingClientRect().top - 24
+      })
+    }
   },
-  play(flow, runId) {
+  play(flow, runId, persona) {
+    if (persona && typeof applyPersona === 'function') applyPersona(persona)
     return playDemo(DEMO_FLOWS[flow] ? flow : 'send', runId)
   },
   stop: stopDemo

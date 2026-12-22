@@ -336,6 +336,30 @@ a{
   max-width: 36rem;
   text-align: left;
 }
+.hero-device {
+  position: relative;
+  z-index: 3;
+  justify-self: center;
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.15rem;
+}
+.hero-controls {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+}
+.hero-controls-sep {
+  font-size: 0.75rem;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.22);
+  user-select: none;
+}
 .hero-mark {
   position: relative;
   z-index: 1;
@@ -654,6 +678,7 @@ a{
   animation: hero-phone-shell 1.9s cubic-bezier(0.16, 1, 0.3, 1) 2s both;
 }
 .hero.is-intro.is-phone .hero-app,
+.hero.is-intro.is-phone .hero-controls,
 .hero.is-intro.is-phone .hero-mark::before,
 .hero.is-intro.is-phone .hero-mark::after,
 .hero.is-intro.is-phone .phone-key {
@@ -661,6 +686,7 @@ a{
 }
 html:not(.is-ready) .hero.is-intro.is-phone .hero-mark,
 html:not(.is-ready) .hero.is-intro.is-phone .hero-app,
+html:not(.is-ready) .hero.is-intro.is-phone .hero-controls,
 html:not(.is-ready) .hero.is-intro.is-phone .hero-mark::before,
 html:not(.is-ready) .hero.is-intro.is-phone .hero-mark::after,
 html:not(.is-ready) .hero.is-intro.is-phone .phone-key {
@@ -733,12 +759,13 @@ html:not(.is-ready) .hero.is-intro.is-phone .phone-key {
 }
 .hero-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 0.85rem;
   margin-top: 0.2rem;
 }
 .hero-demo {
-  position: relative;
+  position: static;
   display: inline-flex;
   align-items: baseline;
 }
@@ -804,26 +831,32 @@ html:not(.is-ready) .hero.is-intro.is-phone .phone-key {
   content: "";
   position: absolute;
   top: 100%;
-  left: 0;
-  width: 11.5rem;
-  height: 10px;
+  left: 50%;
+  width: min(54rem, 94vw);
+  height: 14px;
+  transform: translateX(-50%);
 }
 .hero-demo-menu {
-  display: block;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.25rem;
   position: absolute;
   z-index: 6;
-  top: calc(100% + 8px);
-  left: 0;
-  min-width: 11.5rem;
-  padding: 0.35rem;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: var(--corner);
-  background: #111;
+  top: calc(100% + 12px);
+  left: 50%;
+  width: min(54rem, 94vw);
+  padding: 0.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: calc(var(--corner) * 1.5);
+  background: rgba(14, 14, 14, 0.94);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transform: translateY(-8px) scale(0.96);
-  transform-origin: top left;
+  transform: translate(-50%, -8px) scale(0.98);
+  transform-origin: top center;
   transition:
     opacity 0.16s ease,
     transform 0.34s cubic-bezier(0.16, 1, 0.3, 1),
@@ -835,19 +868,86 @@ html:not(.is-ready) .hero.is-intro.is-phone .phone-key {
 }
 .hero-demo.is-up .hero-demo-menu {
   top: auto;
-  bottom: calc(100% + 8px);
-  transform: translateY(8px) scale(0.96);
-  transform-origin: bottom left;
+  bottom: calc(100% + 12px);
+  transform: translate(-50%, 8px) scale(0.98);
+  transform-origin: bottom center;
 }
 .hero-demo.is-open .hero-demo-menu {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  transform: none;
+  transform: translate(-50%, 0);
   transition:
     opacity 0.2s ease,
     transform 0.42s cubic-bezier(0.16, 1.15, 0.3, 1),
     visibility 0s;
+}
+.hero-demo-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.6rem;
+  border-radius: var(--corner);
+  text-align: left;
+  transition: background 0.2s ease;
+}
+.hero-demo-col:hover,
+.hero-demo-col:focus-within {
+  background: rgba(255, 255, 255, 0.035);
+}
+.hero-demo-who {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+.hero-demo-who img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--corner);
+  object-fit: cover;
+  background: #222;
+}
+.hero-demo-who span {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.2rem;
+  min-width: 0;
+  padding: 0 0.1rem;
+}
+.hero-demo-who em {
+  color: #fff;
+  font-size: 1.15rem;
+  font-style: normal;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  text-transform: none;
+}
+.hero-demo-who strong {
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 0.62rem;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+.hero-demo-intro {
+  margin: 0;
+  padding: 0 0.1rem;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  letter-spacing: -0.005em;
+  text-transform: none;
+}
+.hero-demo-flows {
+  display: flex;
+  flex-direction: column;
+  margin-top: auto;
+  padding-top: 0.6rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 @media (hover: hover) and (pointer: fine) {
   .hero-demo:hover .hero-demo-menu,
@@ -855,46 +955,43 @@ html:not(.is-ready) .hero.is-intro.is-phone .phone-key {
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
-    transform: none;
+    transform: translate(-50%, 0);
     transition:
       opacity 0.2s ease,
       transform 0.42s cubic-bezier(0.16, 1.15, 0.3, 1),
       visibility 0s;
   }
-  .hero-demo:hover .hero-demo-menu button,
-  .hero-demo:focus-within .hero-demo-menu button,
-  .hero-demo.is-open .hero-demo-menu button {
-    animation: menu-item-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  .hero-demo:hover .hero-demo-col,
+  .hero-demo:focus-within .hero-demo-col,
+  .hero-demo.is-open .hero-demo-col {
+    animation: menu-item-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
-  .hero-demo:hover .hero-demo-menu button:nth-child(2),
-  .hero-demo:focus-within .hero-demo-menu button:nth-child(2),
-  .hero-demo.is-open .hero-demo-menu button:nth-child(2) {
-    animation-delay: 0.05s;
+  .hero-demo-col:nth-child(2) { animation-delay: 0.05s !important; }
+  .hero-demo-col:nth-child(3) { animation-delay: 0.1s !important; }
+  .hero-demo-col:nth-child(4) { animation-delay: 0.15s !important; }
+}
+.hero-demo.is-dismissed .hero-demo-menu,
+.hero-demo.is-dismissed:hover .hero-demo-menu,
+.hero-demo.is-dismissed:focus-within .hero-demo-menu {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(-50%, 6px) scale(0.98);
+  transition:
+    opacity 0.45s ease,
+    transform 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+    visibility 0s linear 0.45s;
+}
+@media (max-width: 760px) {
+  .hero-demo-menu {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 70vh;
+    overflow-y: auto;
   }
-  .hero-demo:hover .hero-demo-menu button:nth-child(3),
-  .hero-demo:focus-within .hero-demo-menu button:nth-child(3),
-  .hero-demo.is-open .hero-demo-menu button:nth-child(3) {
-    animation-delay: 0.10s;
-  }
-  .hero-demo:hover .hero-demo-menu button:nth-child(4),
-  .hero-demo:focus-within .hero-demo-menu button:nth-child(4),
-  .hero-demo.is-open .hero-demo-menu button:nth-child(4) {
-    animation-delay: 0.15s;
-  }
-  .hero-demo:hover .hero-demo-menu button:nth-child(5),
-  .hero-demo:focus-within .hero-demo-menu button:nth-child(5),
-  .hero-demo.is-open .hero-demo-menu button:nth-child(5) {
-    animation-delay: 0.20s;
-  }
-  .hero-demo:hover .hero-demo-menu button:nth-child(6),
-  .hero-demo:focus-within .hero-demo-menu button:nth-child(6),
-  .hero-demo.is-open .hero-demo-menu button:nth-child(6) {
-    animation-delay: 0.25s;
-  }
-  .hero-demo:hover .hero-demo-menu button:nth-child(7),
-  .hero-demo:focus-within .hero-demo-menu button:nth-child(7),
-  .hero-demo.is-open .hero-demo-menu button:nth-child(7) {
-    animation-delay: 0.3s;
+}
+@media (max-width: 420px) {
+  .hero-demo-menu {
+    grid-template-columns: 1fr;
   }
 }
 @keyframes menu-item-in {
@@ -905,13 +1002,12 @@ html:not(.is-ready) .hero.is-intro.is-phone .phone-key {
   .nav-drop-menu,
   .hero-demo-menu {
     transition: none;
-    transform: none;
   }
   .nav-drop:hover .nav-drop-menu a,
   .nav-drop:focus-within .nav-drop-menu a,
-  .hero-demo:hover .hero-demo-menu button,
-  .hero-demo:focus-within .hero-demo-menu button,
-  .hero-demo.is-open .hero-demo-menu button {
+  .hero-demo:hover .hero-demo-col,
+  .hero-demo:focus-within .hero-demo-col,
+  .hero-demo.is-open .hero-demo-col {
     animation: none;
   }
   .hero-demo-caret,
@@ -931,9 +1027,16 @@ html:not(.is-ready) .hero.is-intro.is-phone .phone-key {
   letter-spacing: -0.01em;
   text-align: left;
   text-transform: none;
-  padding: 0.45rem 0.7rem;
+  padding: 0.45rem 0.5rem;
   cursor: pointer;
   white-space: nowrap;
+}
+.hero-demo-menu button::before {
+  content: "\25B8";
+  display: inline-block;
+  width: 0.9rem;
+  color: rgba(255, 255, 255, 0.35);
+  font-size: 0.7rem;
 }
 .hero-demo-menu button:hover,
 .hero-demo-menu button:focus-visible {
@@ -1021,7 +1124,7 @@ html:not(.is-ready) .hero.is-intro.is-phone .phone-key {
   z-index: 3;
   background: transparent;
   text-align: center;
-  padding: 2rem 1.5rem;
+  padding: 7rem 1.5rem;
 }
 .as-seen-in-label {
   display: block;
@@ -2085,8 +2188,11 @@ html[data-theme="light"] .as-seen-in-logo--light {
   .hero-meta {
     justify-content: center;
   }
-  .hero-mark {
+  .hero-device {
     order: 1;
+    justify-self: center;
+  }
+  .hero-mark {
     justify-self: center;
     width: min(200px, 56vw);
   }
@@ -2509,6 +2615,16 @@ html[data-theme="light"] .as-seen-in-logo--light {
   font-weight: 500;
   color: rgba(255, 255, 255, 0.62);
 }
+.releases-disclaimer a {
+  color: rgba(255, 255, 255, 0.68);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+  transition: color 0.2s, border-color 0.2s;
+}
+.releases-disclaimer a:hover {
+  color: #fff;
+  border-bottom-color: rgba(255, 255, 255, 0.7);
+}
 .releases-card {
   max-width: 44rem;
   margin: 0 auto;
@@ -2562,6 +2678,10 @@ html[data-theme="light"] .as-seen-in-logo--light {
   color: rgba(255, 255, 255, 0.55);
 }
 .releases-all {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem 1.5rem;
   margin: 0;
   padding: 0.9rem 1.1rem 1rem;
   text-align: center;
@@ -3547,6 +3667,7 @@ html[data-theme="light"] .theme-toggle,
 html[data-theme="light"] .feature-grid-intro a,
 html[data-theme="light"] .feature-card strong,
 html[data-theme="light"] .releases-table td:first-child a:hover,
+html[data-theme="light"] .releases-disclaimer a:hover,
 html[data-theme="light"] .releases-all a:hover,
 html[data-theme="light"] .footer-links a:hover,
 html[data-theme="light"] .as-seen-in-link:hover,
@@ -3579,8 +3700,27 @@ html[data-theme="light"] .hero-demo-menu {
   border-color: rgba(0, 0, 0, 0.12);
   background: #fff;
 }
-html[data-theme="light"] .hero-demo-menu button {
+html[data-theme="light"] .hero-demo-menu {
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.12);
+}
+html[data-theme="light"] .hero-demo-menu button,
+html[data-theme="light"] .hero-demo-who em {
   color: #161616;
+}
+html[data-theme="light"] .hero-demo-who strong,
+html[data-theme="light"] .hero-demo-menu button::before {
+  color: rgba(22, 22, 22, 0.45);
+}
+html[data-theme="light"] .hero-demo-intro {
+  color: rgba(22, 22, 22, 0.6);
+}
+html[data-theme="light"] .hero-demo-flows {
+  border-top-color: rgba(0, 0, 0, 0.08);
+}
+html[data-theme="light"] .hero-demo-col:hover,
+html[data-theme="light"] .hero-demo-col:focus-within {
+  background: rgba(0, 0, 0, 0.03);
 }
 html[data-theme="light"] .hero-demo-menu button:hover,
 html[data-theme="light"] .hero-demo-menu button:focus-visible {
@@ -3599,6 +3739,7 @@ html[data-theme="light"] .testimonial-source,
 html[data-theme="light"] .testimonial-link,
 html[data-theme="light"] .releases-disclaimer,
 html[data-theme="light"] .releases-disclaimer strong,
+html[data-theme="light"] .releases-disclaimer a,
 html[data-theme="light"] .releases-table th,
 html[data-theme="light"] .releases-table td:first-child a,
 html[data-theme="light"] .releases-table td:nth-child(2),
@@ -3772,6 +3913,7 @@ html[data-theme="light"] .releases-card {
 html[data-theme="light"] .releases-table tbody tr:hover td {
   background: rgba(0, 0, 0, 0.04);
 }
+html[data-theme="light"] .releases-disclaimer a,
 html[data-theme="light"] .releases-all a {
   border-bottom-color: rgba(0, 0, 0, 0.25);
 }
@@ -3792,3 +3934,180 @@ html[data-theme="light"] .hero.is-phone .hero-mark::after {
 
 /* Hero phone shows the live Studio prototype */
 .hero-studio { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border: 0; background: #0a0a0a; }
+
+/* ----- Hero Minimal App Reel ----- */
+.hero-reel-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgba(255, 255, 255, 0.48);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+.hero-reel-btn:hover,
+.hero-reel-btn:focus-visible,
+.hero-reel-btn.is-playing {
+  color: #fff;
+  outline: none;
+}
+.hero-reel-icon {
+  position: relative;
+  display: inline-block;
+  width: 0.48rem;
+  height: 0.48rem;
+  flex: 0 0 auto;
+}
+.hero-reel-icon::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  clip-path: polygon(16% 6%, 94% 50%, 16% 94%);
+  transition: clip-path 0.2s ease;
+}
+.hero-reel-btn.is-playing .hero-reel-icon::before {
+  clip-path: polygon(16% 16%, 84% 16%, 84% 84%, 16% 84%);
+}
+
+.hero-reel {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0.6s;
+}
+.hero.is-reel .hero-reel {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s;
+}
+.hero-reel-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0.9;
+}
+
+/* Keep the live phone floating in front of the reel */
+.hero.is-reel .hero-stage {
+  z-index: 2;
+}
+.hero.is-reel .hero-device {
+  z-index: 3;
+}
+
+/* Fade out surrounding website UI while the reel plays (keep .hero-canvas light effect) */
+.site-nav,
+.hero-copy,
+.hero-controls,
+.hero-aside,
+body > section:not(.hero),
+body > footer {
+  transition: opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+html.is-reel-playing .site-nav,
+html.is-reel-playing .hero-copy,
+html.is-reel-playing .hero-controls,
+html.is-reel-playing .hero-aside,
+html.is-reel-playing body > section:not(.hero),
+html.is-reel-playing body > footer {
+  opacity: 0;
+  pointer-events: none;
+}
+html.is-reel-playing .hero-controls {
+  animation: none;
+}
+
+/* Oversized single-line opaque title in the upper part of the page, behind the phone */
+.hero-reel-type {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: clamp(1rem, 5vh, 4rem) 2vw 0;
+  font-family: "Geist", "Inter", sans-serif;
+  font-weight: 700;
+  font-size: clamp(3.35rem, 12.4vw, 12rem);
+  line-height: 0.86;
+  letter-spacing: -0.06em;
+  text-transform: uppercase;
+  color: #fff;
+  user-select: none;
+  white-space: nowrap;
+}
+.hero-reel-word {
+  overflow: hidden;
+  padding: 0.04em 0.04em;
+}
+.hero-reel-word span {
+  display: inline-block;
+  will-change: transform;
+}
+.hero-reel.is-word-snap .hero-reel-word span {
+  animation: reel-word-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes reel-word-in {
+  0% {
+    transform: translate3d(0, 106%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Minimal hairline progress rail */
+.hero-reel-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: #1f1f1f;
+}
+.hero-reel-progress i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #fff;
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+/* Light theme overrides for the reel & controls */
+html[data-theme="light"] .hero-controls-sep {
+  color: rgba(22, 22, 22, 0.22);
+}
+html[data-theme="light"] .hero-reel-btn {
+  color: rgba(22, 22, 22, 0.45);
+}
+html[data-theme="light"] .hero-reel-btn:hover,
+html[data-theme="light"] .hero-reel-btn:focus-visible,
+html[data-theme="light"] .hero-reel-btn.is-playing {
+  color: #161616;
+}
+html[data-theme="light"] .hero-reel-type {
+  color: #161616;
+}
+html[data-theme="light"] .hero-reel-progress {
+  background: #cccccc;
+}
+html[data-theme="light"] .hero-reel-progress i {
+  background: #161616;
+}
+

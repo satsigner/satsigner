@@ -3,9 +3,19 @@ const distributionView = document.getElementById('distribution-view')
 
 const shots = [
   {
-    screen: 'coins',
+    screen: 'signer',
+    title: 'Your signer dashboard.',
+    sub: 'Total balance, active layers,\nand status at a glance.'
+  },
+  {
+    screen: 'account',
+    title: 'One account. Full control.',
+    sub: 'Transaction history and tabs\nfor every address and UTXO.'
+  },
+  {
+    screen: 'chart',
     title: 'See every sat.',
-    sub: 'Size, age, and labels\nfor every coin you hold.'
+    sub: 'Track your balance and value\nacross your transaction history.'
   },
   {
     screen: 'coin-bubbles',
@@ -23,19 +33,9 @@ const shots = [
     sub: 'M-of-N wallets,\npolicy, and every key.'
   },
   {
-    screen: 'account',
-    title: 'One balance. Every account.',
-    sub: 'Single-sig, multisig,\nand watch-only.'
-  },
-  {
     screen: 'psbt-qr',
     title: 'Sign off-line.',
     sub: 'Animated QR for an\nair-gapped signer.'
-  },
-  {
-    screen: 'account-receive',
-    title: 'A new address.',
-    sub: 'Fresh receive address\nand a QR, every time.'
   },
   {
     screen: 'settings-network-server',
@@ -43,9 +43,9 @@ const shots = [
     sub: 'Electrum or Esplora.\nNothing in between.'
   },
   {
-    screen: 'nostr',
-    title: 'Messages, too.',
-    sub: 'Nostr from the same\nkeys you already hold.'
+    screen: 'nostr-chat-agent',
+    title: 'Chat with your agents.',
+    sub: 'Session status, message costs,\nand signing over Nostr.'
   }
 ]
 
@@ -1388,7 +1388,7 @@ function paintGlare(canvas, frame, scale) {
 async function phoneShot(iframe, scale) {
   // Boards below the fold have lazy iframes that never load unless scrolled to.
   if (iframe.loading === 'lazy') iframe.loading = 'eager'
-  const ready = () => iframe.contentDocument && iframe.contentDocument.querySelector('.phone')
+  const ready = () => iframe.contentDocument && iframe.contentDocument.readyState === 'complete' && iframe.contentDocument.querySelector('.phone')
   if (!ready()) {
     await new Promise((resolve, reject) => {
       const poll = setInterval(() => {

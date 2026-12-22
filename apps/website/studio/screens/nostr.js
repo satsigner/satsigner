@@ -56,8 +56,10 @@ document.head.insertAdjacentHTML(
   .no-zap-amount.is-out { color: var(--main-red); }
 
   /* Chat (SSNostrConversationList, SSChatThread, SSNostrMessage, Agent Mode) */
-  #view-kit[data-screen="nostr-chat-peer"] .stack-header { height: auto; min-height: 48px; padding-top: 6px; padding-bottom: 6px; }
-  #view-kit[data-screen="nostr-chat-peer"] #kit-title { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; line-height: 1.25; text-transform: none; letter-spacing: 0; }
+  #view-kit[data-screen="nostr-chat-peer"] .stack-header,
+  #view-kit[data-screen="nostr-chat-agent"] .stack-header { height: auto; min-height: 48px; padding-top: 6px; padding-bottom: 6px; }
+  #view-kit[data-screen="nostr-chat-peer"] #kit-title,
+  #view-kit[data-screen="nostr-chat-agent"] #kit-title { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; line-height: 1.25; text-transform: none; letter-spacing: 0; }
   .no-hdr-peer { font-size: var(--sizes-text-font-size-sm); letter-spacing: 1px; text-transform: uppercase; color: var(--white); }
   .no-hdr-session { font-size: var(--sizes-text-font-size-xs); color: var(--gray-300); max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .no-hdr-agent { display: inline-flex; align-items: center; justify-content: center; gap: 5px; max-width: 100%; padding: 2px 4px; border: 0; background: none; color: var(--gray-300); font: inherit; font-size: var(--sizes-text-font-size-xxs); line-height: 1.3; text-align: center; cursor: pointer; }
@@ -1191,6 +1193,57 @@ function noMessage(m, idx) {
     noDate(m.at) + (m.failed ? ' · ' + nt('chat.status.failed') : '')
   )}${agentLabel ? `<div class="no-agent-reply">${ss.esc(agentLabel)}</div>` : ''}</div></div>`
 }
+
+function noEnsureAgentSession() {
+  let thread = (noState.chatThreads || []).find((th) => th.agentState && th.messages && th.messages.length)
+  if (!thread) {
+    let agent = noContacts.find((c) => c.isAgent)
+    if (!agent) {
+      agent = noPerson('pi', {
+        nip05: 'pi@agent.example',
+        lud16: 'pi@getalby.com',
+        about: 'Autonomous coding & bitcoin signing agent over NIP-17.',
+        isAgent: true
+      })
+      noContacts.push(agent)
+    }
+    const built = noBuildAgentThreads(noMe, [agent])
+    thread = built.find((th) => th.agentState && th.messages && th.messages.length) || built[0]
+    if (thread) {
+      noState.chatThreads = [thread, ...(noState.chatThreads || [])]
+    }
+  }
+  if (!thread) return
+  noState.peer = thread.peer
+  if (!noState.chats[thread.peer] || !noState.chats[thread.peer].length) {
+    noState.chats[thread.peer] = thread.messages
+  }
+  noState.chatMeta[thread.peer] = {
+    sessionTitle: thread.title || '',
+    agentState: thread.agentState || null
+  }
+}
+
+registerScreen('nostr-chat-agent', {
+  source: NO_SRC + 'account/[npub]/chat/[peer].tsx',
+  title: () => {
+    noEnsureAgentSession()
+    return noByNpub(noState.peer).name
+  },
+  back: noBack('nostr-chat-agent', 'nostr-chat'),
+  render: () => {
+    noEnsureAgentSession()
+    return kitScreens['nostr-chat-peer'].render()
+  },
+  overlays: () => {
+    noEnsureAgentSession()
+    return kitScreens['nostr-chat-peer'].overlays()
+  },
+  bind: (body) => {
+    noEnsureAgentSession()
+    kitScreens['nostr-chat-peer'].bind(body)
+  }
+})
 
 registerScreen('nostr-chat-peer', {
   source: NO_SRC + 'account/[npub]/chat/[peer].tsx',

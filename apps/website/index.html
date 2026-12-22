@@ -104,7 +104,7 @@
     <link rel="stylesheet" href="fonts/inter.css">
     <link rel="stylesheet" href="studio/tokens.css">
     <link rel="stylesheet" href="studio/screen.css">
-    <link rel="stylesheet" type="text/css" href="styles.css?v=111" media="screen" />
+    <link rel="stylesheet" type="text/css" href="styles.css?v=122" media="screen" />
 
     <meta property="og:title" content="SatSigner — Your bitcoin, fully visible and under your control" />
     <meta property="og:type" content="website" />
@@ -151,53 +151,106 @@
 
   <section class="hero is-phone is-badge is-intro" id="beta">
     <canvas class="hero-canvas" aria-hidden="true"></canvas>
+    <div class="hero-reel" aria-hidden="true">
+      <canvas class="hero-reel-canvas"></canvas>
+      <div class="hero-reel-type">
+        <div class="hero-reel-word"><span></span></div>
+      </div>
+      <div class="hero-reel-progress"><i></i></div>
+    </div>
     <div class="hero-stage">
       <div class="hero-copy">
         <h1 class="hero-title">See every sat.<br>Control every key.</h1>
-        <a class="zapstore-badge" href="https://zapstore.dev/apps/satsigner" target="_blank" rel="noopener">
-          <img src="imgs/get-it-on-zapstore.svg" alt="Get it on Zapstore" height="36">
+        <a class="zapstore-badge" href="https://zapstore.dev/apps/com.satsigner.satsigner.dev" target="_blank" rel="noopener">
+          <img src="imgs/get-it-on-zapstore.svg" alt="Get the dev pre-release on Zapstore" height="36">
         </a>
         <div class="hero-meta">
-          <a class="hero-version" href="https://github.com/satsigner/satsigner/releases/tag/v0.3.15" target="_blank" rel="noopener">v0.3.15</a>
-          <div class="hero-demo">
-            <button type="button" class="hero-demo-link" aria-expanded="false" aria-haspopup="menu" aria-controls="hero-demo-menu">Demo<span class="hero-demo-caret" aria-hidden="true"></span></button>
-            <span class="hero-demo-now" aria-live="polite"></span>
-            <div class="hero-demo-menu" id="hero-demo-menu" role="menu">
-              <button type="button" role="menuitem" data-flow="send">Send transaction</button>
-              <button type="button" role="menuitem" data-flow="account">Create account</button>
-              <button type="button" role="menuitem" data-flow="import">Import from seed</button>
-              <button type="button" role="menuitem" data-flow="multisig">Multisig 2-of-3</button>
-              <button type="button" role="menuitem" data-flow="nostr">Nostr sync</button>
-              <button type="button" role="menuitem" data-flow="ecash">Receive ecash</button>
-              <button type="button" role="menuitem" data-flow="ark">Board Ark</button>
-            </div>
-          </div>
+          <a class="hero-version" href="https://zapstore.dev/apps/com.satsigner.satsigner.dev" target="_blank" rel="noopener">v0.3.15 · Dev pre-release</a>
         </div>
       </div>
-      <div class="hero-mark">
-        <span class="phone-key phone-key-silent" aria-hidden="true"></span>
-        <span class="phone-key phone-key-up" aria-hidden="true"></span>
-        <span class="phone-key phone-key-down" aria-hidden="true"></span>
-        <span class="phone-key phone-key-power" aria-hidden="true"></span>
-        <div class="hero-app" aria-hidden="true">
-          <div class="phone" aria-label="SatSigner">
-            <div class="phone-status" aria-hidden="true">
-              <span class="phone-time">9:41</span>
-              <span class="phone-signals">
-                <svg viewBox="0 0 18 12" width="17" height="12" aria-hidden="true"><rect x="0" y="7" width="3" height="5" rx="0.6" fill="currentColor"/><rect x="5" y="4.5" width="3" height="7.5" rx="0.6" fill="currentColor"/><rect x="10" y="2" width="3" height="10" rx="0.6" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="0.6" fill="currentColor" opacity="0.35"/></svg>
-                <svg viewBox="0 0 16 12" width="16" height="12" aria-hidden="true"><path d="M8 9.6a1.35 1.35 0 1 1 0 2.7 1.35 1.35 0 0 1 0-2.7Z" fill="currentColor"/><path d="M4.2 7.4a5.4 5.4 0 0 1 7.6 0" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M1.6 4.7a9 9 0 0 1 12.8 0" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-                <svg viewBox="0 0 27 12" width="25" height="12" aria-hidden="true"><rect x="0.6" y="0.6" width="22" height="10.8" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="2.2" y="2.2" width="16" height="7.6" rx="1.2" fill="currentColor"/><path d="M24.2 4.2v3.6c.9-.3 1.6-1.2 1.6-1.8s-.7-1.5-1.6-1.8Z" fill="currentColor"/></svg>
-              </span>
-            </div>
-            <div class="phone-screen">
-              <!-- The live Studio prototype (bare embed: screen only, the hero draws the frame and status bar) -->
-              <iframe class="hero-studio" src="/studio/?embed=1&amp;bare=1&amp;persist=1&amp;screen=intro" title="SatSigner prototype" tabindex="-1"></iframe>
+      <div class="hero-device">
+        <div class="hero-mark">
+          <span class="phone-key phone-key-silent" aria-hidden="true"></span>
+          <span class="phone-key phone-key-up" aria-hidden="true"></span>
+          <span class="phone-key phone-key-down" aria-hidden="true"></span>
+          <span class="phone-key phone-key-power" aria-hidden="true"></span>
+          <div class="hero-app" aria-hidden="true">
+            <div class="phone" aria-label="SatSigner">
+              <div class="phone-status" aria-hidden="true">
+                <span class="phone-time">9:41</span>
+                <span class="phone-signals">
+                  <svg viewBox="0 0 18 12" width="17" height="12" aria-hidden="true"><rect x="0" y="7" width="3" height="5" rx="0.6" fill="currentColor"/><rect x="5" y="4.5" width="3" height="7.5" rx="0.6" fill="currentColor"/><rect x="10" y="2" width="3" height="10" rx="0.6" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="0.6" fill="currentColor" opacity="0.35"/></svg>
+                  <svg viewBox="0 0 16 12" width="16" height="12" aria-hidden="true"><path d="M8 9.6a1.35 1.35 0 1 1 0 2.7 1.35 1.35 0 0 1 0-2.7Z" fill="currentColor"/><path d="M4.2 7.4a5.4 5.4 0 0 1 7.6 0" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M1.6 4.7a9 9 0 0 1 12.8 0" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+                  <svg viewBox="0 0 27 12" width="25" height="12" aria-hidden="true"><rect x="0.6" y="0.6" width="22" height="10.8" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="2.2" y="2.2" width="16" height="7.6" rx="1.2" fill="currentColor"/><path d="M24.2 4.2v3.6c.9-.3 1.6-1.2 1.6-1.8s-.7-1.5-1.6-1.8Z" fill="currentColor"/></svg>
+                </span>
+              </div>
+              <div class="phone-screen">
+                <!-- The live Studio prototype (bare embed: screen only, the hero draws the frame and status bar) -->
+                <iframe class="hero-studio" src="/studio/?embed=1&amp;bare=1&amp;persist=1&amp;screen=intro" title="SatSigner prototype" tabindex="-1"></iframe>
+              </div>
             </div>
           </div>
+          <p class="hero-mark-type"><span>SAT<br>SIGNER</span></p>
+          <canvas class="hero-logo-light" aria-hidden="true"></canvas>
+          <button type="button" class="hero-splash" aria-label="Open the SatSigner demo"></button>
         </div>
-        <p class="hero-mark-type"><span>SAT<br>SIGNER</span></p>
-        <canvas class="hero-logo-light" aria-hidden="true"></canvas>
-        <button type="button" class="hero-splash" aria-label="Open the SatSigner demo"></button>
+        <div class="hero-controls">
+          <div class="hero-demo">
+            <button type="button" class="hero-demo-link" aria-expanded="false" aria-haspopup="menu" aria-controls="hero-demo-menu">Demos<span class="hero-demo-caret" aria-hidden="true"></span></button>
+            <span class="hero-demo-now" aria-live="polite"></span>
+            <div class="hero-demo-menu" id="hero-demo-menu" role="menu">
+              <section class="hero-demo-col" aria-label="Mira Voss, Cold storage">
+                <header class="hero-demo-who">
+                  <img src="imgs/studio/personas/mira-study.jpg?v=2" alt="" width="320" height="200" loading="lazy" decoding="async">
+                  <span><strong>Mira Voss</strong><em>Cold storage</em></span>
+                </header>
+                <p class="hero-demo-intro">Keeps the keys offline and the phone watch-only. Plans for the heir.</p>
+                <div class="hero-demo-flows">
+                  <button type="button" role="menuitem" data-flow="multisig" data-persona="cold">Multisig 2-of-3</button>
+                  <button type="button" role="menuitem" data-flow="import" data-persona="cold">Import from seed</button>
+                </div>
+              </section>
+              <section class="hero-demo-col" aria-label="Nyx, Cypherpunk">
+                <header class="hero-demo-who">
+                  <img src="imgs/studio/personas/nyx-room.jpg" alt="" width="320" height="200" loading="lazy" decoding="async">
+                  <span><strong>Nyx</strong><em>Cypherpunk</em></span>
+                </header>
+                <p class="hero-demo-intro">Picks every coin by hand and signs fast. Hates leaks.</p>
+                <div class="hero-demo-flows">
+                  <button type="button" role="menuitem" data-flow="send" data-persona="nyx">Send transaction</button>
+                  <button type="button" role="menuitem" data-flow="ark" data-persona="nyx">Board Ark</button>
+                </div>
+              </section>
+              <section class="hero-demo-col" aria-label="Leo Park, Beginner">
+                <header class="hero-demo-who">
+                  <img src="imgs/studio/personas/leo-market.jpg?v=3" alt="" width="320" height="200" loading="lazy" decoding="async">
+                  <span><strong>Leo Park</strong><em>Beginner</em></span>
+                </header>
+                <p class="hero-demo-intro">First wallet, first sats. Learning by naming everything.</p>
+                <div class="hero-demo-flows">
+                  <button type="button" role="menuitem" data-flow="account" data-persona="leo">Create account</button>
+                  <button type="button" role="menuitem" data-flow="ecash" data-persona="leo">Receive ecash</button>
+                </div>
+              </section>
+              <section class="hero-demo-col" aria-label="Samira Okafor, Agent operator">
+                <header class="hero-demo-who">
+                  <img src="imgs/studio/personas/samira-desk.jpg?v=2" alt="" width="320" height="200" loading="lazy" decoding="async">
+                  <span><strong>Samira Okafor</strong><em>Agent operator</em></span>
+                </header>
+                <p class="hero-demo-intro">Lets agents do the busywork. Keeps the keys and the final say.</p>
+                <div class="hero-demo-flows">
+                  <button type="button" role="menuitem" data-flow="agentSign" data-persona="agent">Approve agent signatures</button>
+                  <button type="button" role="menuitem" data-flow="agentPay" data-persona="agent">Pay agent invoice</button>
+                </div>
+              </section>
+            </div>
+          </div>
+          <span class="hero-controls-sep" aria-hidden="true">·</span>
+          <button type="button" class="hero-reel-btn" aria-pressed="false" aria-label="Play app reel">
+            <span class="hero-reel-icon" aria-hidden="true"></span>
+            <span class="hero-reel-label">Play</span>
+          </button>
+        </div>
       </div>
       <div class="hero-aside">
         <p class="hero-subline">Mobile self-custody that’s clear, private, and actually yours—no blind spots, no surprises.</p>
@@ -206,7 +259,7 @@
   </section>
 
   <section class="as-seen-in">
-    <span class="as-seen-in-label">Supported by</span>
+    <span class="as-seen-in-label">With the support of</span>
     <div class="as-seen-in-row">
       <a href="https://opensats.org" target="_blank" rel="noopener" class="as-seen-in-logo-link" aria-label="OpenSats">
         <img class="as-seen-in-logo" src="imgs/open_sats.png" width="510" height="125" alt="OpenSats">
@@ -424,9 +477,9 @@
   </section>
 
   <section class="section section-releases" id="releases">
-    <h3 class="section-title">Test APK releases</h3>
+    <h3 class="section-title">Dev pre-release &amp; test APKs</h3>
     <p class="releases-disclaimer">
-      <strong>Disclaimer:</strong> State management and stores have changed in newer versions. Using these older builds may corrupt or invalidate your app data. Use <strong>test-only</strong> devices or profiles. Do not use with real funds or important data.
+      <strong>Pre-release:</strong> The latest Android build is published as a dev pre-release on <a href="https://zapstore.dev/apps/com.satsigner.satsigner.dev" target="_blank" rel="noopener">Zapstore</a>. State management and stores have changed in newer versions—using older test APKs may corrupt or invalidate your app data. Use <strong>test-only</strong> devices or profiles. Do not use with real funds or important data.
     </p>
     <div class="releases-card">
       <table class="releases-table">
@@ -439,7 +492,7 @@
         </thead>
         <tbody>
           <tr>
-            <td><a href="https://github.com/satsigner/satsigner/releases/tag/v0.3.15" target="_blank" rel="noopener">v0.3.15</a></td>
+            <td><a href="https://zapstore.dev/apps/com.satsigner.satsigner.dev" target="_blank" rel="noopener">v0.3.15</a></td>
             <td><time datetime="2026-12-04">Dec 4, 2026</time></td>
             <td>Dynamic dashboards, Time converter with world clock, Nostr Calendar (NIP-52), chat PSBT/signature signing, and Branta Guardrail.</td>
           </tr>
@@ -456,6 +509,7 @@
         </tbody>
       </table>
       <p class="releases-all">
+        <a href="https://zapstore.dev/apps/com.satsigner.satsigner.dev" target="_blank" rel="noopener">Dev pre-release on Zapstore</a>
         <a href="https://github.com/satsigner/satsigner/releases" target="_blank" rel="noopener">All releases on GitHub</a>
       </p>
     </div>
@@ -499,7 +553,8 @@
       <button type="button" class="flow-modal-arrow flow-modal-arrow-next" data-flow-next aria-label="Next"></button>
     </div>
   </dialog>
-  <script src="script.js?v=62"></script>
+  <script src="script.js?v=65"></script>
+  <script src="hero-reel.js?v=8"></script>
   <script>
     (function () {
       var root = document.documentElement;
