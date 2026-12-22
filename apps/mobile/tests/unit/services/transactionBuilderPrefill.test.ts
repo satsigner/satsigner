@@ -110,13 +110,19 @@ describe('startUtxoSpend', () => {
     expect(useTransactionBuilderStore.getState().feeRate).toBe(NEXT_BLOCK_FEE)
   })
 
+  it('falls back to 1 sat/vB when no fee estimate is available', () => {
+    startUtxoSpend(accountHolding(TAPPED_UTXO), TAPPED_UTXO)
+
+    expect(useTransactionBuilderStore.getState().feeRate).toBe(1)
+  })
+
   it('never carries the fee rate of another network', () => {
     useBlockchainStore.getState().setSelectedNetwork('bitcoin')
     useBlockchainStore.getState().setNextBlockFee(NEXT_BLOCK_FEE)
 
     startUtxoSpend(accountHolding(TAPPED_UTXO), TAPPED_UTXO)
 
-    expect(useTransactionBuilderStore.getState().feeRate).toBe(0)
+    expect(useTransactionBuilderStore.getState().feeRate).toBe(1)
   })
 
   it('keeps the UTXO when the send flow focuses after a discard', () => {

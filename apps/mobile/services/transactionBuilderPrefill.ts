@@ -29,6 +29,8 @@ export function startFreshTransaction(account: Account): void {
   store.setAccountId(account.id)
 }
 
+const DEFAULT_UTXO_SPEND_FEE_RATE = 1
+
 export function startUtxoSpend(account: Account, utxo: Utxo): boolean {
   if (!canSpendUtxo(account, utxo)) {
     return false
@@ -37,11 +39,11 @@ export function startUtxoSpend(account: Account, utxo: Utxo): boolean {
   const store = useTransactionBuilderStore.getState()
   store.addInput(utxo)
   // A send screen still mounted from an earlier draft hydrates the
-  // recommended fee rate only once, so the fresh draft carries it already.
-  const feeRate = getUsableFeeRate(useBlockchainStore.getState().nextBlockFee)
-  if (feeRate !== null) {
-    store.setFeeRate(feeRate)
-  }
+  // recommended fee rate only once, so the fresh draft carries a usable rate.
+  const feeRate =
+    getUsableFeeRate(useBlockchainStore.getState().nextBlockFee) ??
+    DEFAULT_UTXO_SPEND_FEE_RATE
+  store.setFeeRate(feeRate)
   return true
 }
 
