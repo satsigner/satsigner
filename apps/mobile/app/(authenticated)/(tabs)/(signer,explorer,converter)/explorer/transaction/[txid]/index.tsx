@@ -19,6 +19,7 @@ import SSTransactionChart from '@/components/SSTransactionChart'
 import SSTransactionDecoded from '@/components/SSTransactionDecoded'
 import { getExplorerExampleTransaction } from '@/constants/explorerExamples'
 import { MS_PER_SECOND } from '@/constants/time'
+import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import { useExplorerTransaction } from '@/hooks/useExplorerTransaction'
 import { useExplorerTransactionEnrich } from '@/hooks/useExplorerTransactionEnrich'
 import { useFiatData } from '@/hooks/useFiatData'
@@ -192,6 +193,7 @@ export default function ExplorerTransactionDetail() {
   const { server } = configs[selectedNetwork]
   const sourceLabel = `${server.name} (${server.backend})`
   const txCapability = getExplorerCapability(server.backend, 'txLookup')
+  const { currencyUnit, useZeroPadding } = useDisplayPreferences()
   const [fiatCurrency, btcPrice] = usePriceStore(
     useShallow((state) => [state.fiatCurrency, state.btcPrice])
   )
@@ -350,11 +352,17 @@ export default function ExplorerTransactionDetail() {
                 <SSHStack gap="xs" style={styles.headerAmountRow}>
                   <SSStyledSatText
                     amount={tx.outputs.reduce((sum, o) => sum + o.value, 0)}
+                    currency={currencyUnit}
                     decimals={0}
                     noColor
+                    useZeroPadding={useZeroPadding}
                     weight="light"
                   />
-                  <SSText color="muted">{t('bitcoin.sats')}</SSText>
+                  <SSText color="muted">
+                    {currencyUnit === 'btc'
+                      ? t('bitcoin.btc')
+                      : t('bitcoin.sats')}
+                  </SSText>
                 </SSHStack>
               </SSVStack>
               <SSHStack gap="xs">

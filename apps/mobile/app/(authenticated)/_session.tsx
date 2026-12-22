@@ -27,6 +27,7 @@ import { useAuthStore } from '@/store/auth'
 import { useBlockchainStore } from '@/store/blockchain'
 import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
 import { usePriceStore } from '@/store/price'
+import { useSettingsStore } from '@/store/settings'
 import { useWalletsStore } from '@/store/wallets'
 import type { Account } from '@/types/models/Account'
 import type { PageParams, PageRoute } from '@/types/navigation/page'
@@ -66,13 +67,18 @@ function ArkReceiveOverlayMount() {
   const [fiatCurrency, btcPrice] = usePriceStore(
     useShallow((state) => [state.fiatCurrency, state.btcPrice])
   )
+  const [currencyUnit, useZeroPadding] = useSettingsStore(
+    useShallow((state) => [state.currencyUnit, state.useZeroPadding])
+  )
 
   return (
     <SSArkReceiveOverlay
       event={event}
       pendingCount={pendingCount}
       btcPrice={btcPrice}
+      currencyUnit={currencyUnit}
       fiatCurrency={fiatCurrency}
+      useZeroPadding={useZeroPadding}
       onDismiss={dismissReceive}
     />
   )

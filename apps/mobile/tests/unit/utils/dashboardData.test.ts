@@ -46,12 +46,19 @@ describe('dashboardData', () => {
     expect(formatFiatValue(250_000, 95_000, 'USD', true)).toBe(PRIVACY_MASK)
   })
 
-  it('formats sats and BTC cleanly and respects currencyUnit', () => {
+  it('formats sats and BTC cleanly and respects currencyUnit and useZeroPadding', () => {
+    expect(formatSatsCompact(21)).toBe('21 sats')
     expect(formatSatsCompact(42_500)).toBe('42,500 sats')
-    expect(formatSatsCompact(150_000_000)).toBe('1.5000 BTC')
-    expect(formatSatsCompact(42_500, false, 'btc')).toBe('0.0004 BTC')
-    expect(formatSatsCompact(1000, false, 'btc')).toBe('0.00001000 BTC')
-    expect(formatSatsCompact(0, false, 'btc')).toBe('0.0000 BTC')
+    expect(formatSatsCompact(150_000_000)).toBe('150,000,000 sats')
+    expect(formatSatsCompact(42_500, false, 'btc')).toBe('0.00 042 500 BTC')
+    expect(formatSatsCompact(1000, false, 'btc')).toBe('0.00 001 000 BTC')
+    expect(formatSatsCompact(150_000_000, false, 'btc')).toBe(
+      '1.50 000 000 BTC'
+    )
+    expect(formatSatsCompact(0, false, 'btc')).toBe('0.00 000 000 BTC')
+    expect(formatSatsCompact(21_000, false, 'sats', true)).toBe(
+      '0.00 021 000 sats'
+    )
   })
 
   it('formats sats per fiat with decimals for high-nominal currencies', () => {
@@ -79,8 +86,16 @@ describe('dashboardData', () => {
       value: '42,500'
     })
     expect(splitSatsAmount(150_000_000)).toStrictEqual({
+      unit: 'sats',
+      value: '150,000,000'
+    })
+    expect(splitSatsAmount(150_000_000, false, 'btc')).toStrictEqual({
       unit: 'BTC',
-      value: '1.5000'
+      value: '1.50 000 000'
+    })
+    expect(splitSatsAmount(21_000, false, 'sats', true)).toStrictEqual({
+      unit: 'sats',
+      value: '0.00 021 000'
     })
     expect(splitFiatAmount(100_000, 95_000, 'USD')).toStrictEqual({
       unit: 'USD',

@@ -137,7 +137,7 @@ function ReceiveCheckIcon() {
 
 type ReceiveOverlayContentProps = Pick<
   DisplayPreferences,
-  'btcPrice' | 'fiatCurrency'
+  'btcPrice' | 'currencyUnit' | 'fiatCurrency' | 'useZeroPadding'
 > & {
   event: ArkReceiveOverlayEvent
   pendingCount: number
@@ -152,7 +152,9 @@ function ReceiveOverlayContent({
   event,
   pendingCount,
   btcPrice,
+  currencyUnit,
   fiatCurrency,
+  useZeroPadding,
   onDismiss
 }: ReceiveOverlayContentProps) {
   const insets = useSafeAreaInsets()
@@ -199,13 +201,17 @@ function ReceiveOverlayContent({
               <SSVStack gap="none" itemsCenter>
                 <SSStyledSatText
                   amount={event.amountSats}
+                  currency={currencyUnit}
                   type="receive"
                   noColor={false}
                   textSize="7xl"
+                  useZeroPadding={useZeroPadding}
                   weight="light"
                 />
                 <SSText size="lg" color="muted">
-                  {t('bitcoin.sats')}
+                  {currencyUnit === 'btc'
+                    ? t('bitcoin.btc')
+                    : t('bitcoin.sats')}
                 </SSText>
               </SSVStack>
             </SSVStack>

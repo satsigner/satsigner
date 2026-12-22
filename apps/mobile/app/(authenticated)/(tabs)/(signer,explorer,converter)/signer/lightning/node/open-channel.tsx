@@ -112,8 +112,14 @@ function readPubkeyParam(pubkey: string | string[] | undefined): string {
 }
 
 export default function OpenChannelPage() {
-  const { btcPrice, fiatCurrency, fiatEnabled, privacyMode } =
-    useDisplayPreferences()
+  const {
+    btcPrice,
+    currencyUnit,
+    fiatCurrency,
+    fiatEnabled,
+    privacyMode,
+    useZeroPadding
+  } = useDisplayPreferences()
   const { back } = useRouter()
   const params = useLocalSearchParams<{ pubkey?: string }>()
   const {
@@ -380,9 +386,11 @@ export default function OpenChannelPage() {
                     />
                     <SSStyledSatText
                       amount={confirmedSat}
+                      currency={currencyUnit}
                       noColor
                       showSign={false}
                       textSize="xl"
+                      useZeroPadding={useZeroPadding}
                     />
                   </SSFormLayout.Item>
                   <SSFormLayout.Item>
@@ -467,18 +475,22 @@ export default function OpenChannelPage() {
                 >
                   <SSStyledSatText
                     amount={localFundingSat}
+                    currency={currencyUnit}
                     noColor={false}
                     showSign={false}
                     textSize="xl"
                     type="send"
+                    useZeroPadding={useZeroPadding}
                   />
                 </OpenChannelReviewRow>
                 <OpenChannelReviewRow label={t('lightning.openChannel.push')}>
                   <SSStyledSatText
                     amount={pushSat}
+                    currency={currencyUnit}
                     noColor
                     showSign={false}
                     textSize="lg"
+                    useZeroPadding={useZeroPadding}
                   />
                 </OpenChannelReviewRow>
                 <OpenChannelReviewRow

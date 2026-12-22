@@ -176,8 +176,14 @@ export default function NodeDetailPage() {
   const { width } = useWindowDimensions()
   const params = useLocalSearchParams<{ alias: string; pubkey: string }>()
   const { channels, isConnecting, isConnected } = useLND()
-  const { btcPrice, fiatCurrency, fiatEnabled, privacyMode } =
-    useDisplayPreferences()
+  const {
+    btcPrice,
+    currencyUnit,
+    fiatCurrency,
+    fiatEnabled,
+    privacyMode,
+    useZeroPadding
+  } = useDisplayPreferences()
   const nowMs = useNow()
 
   const contentHandler = useContentHandler({
@@ -373,8 +379,10 @@ export default function NodeDetailPage() {
             ) : (
               <SSStyledSatText
                 amount={totalBalance}
+                currency={currencyUnit}
                 decimals={0}
                 textSize="md"
+                useZeroPadding={useZeroPadding}
                 weight="light"
               />
             )}
@@ -400,8 +408,10 @@ export default function NodeDetailPage() {
             ) : (
               <SSStyledSatText
                 amount={channelBalance}
+                currency={currencyUnit}
                 decimals={0}
                 textSize="5xl"
+                useZeroPadding={useZeroPadding}
                 weight="light"
               />
             )}
@@ -419,8 +429,10 @@ export default function NodeDetailPage() {
             ) : (
               <SSStyledSatText
                 amount={onchainBalance}
+                currency={currencyUnit}
                 decimals={0}
                 textSize="md"
+                useZeroPadding={useZeroPadding}
                 weight="light"
               />
             )}
@@ -560,8 +572,10 @@ export default function NodeDetailPage() {
             ) : (
               <SSStyledSatText
                 amount={Math.abs(tx.amount)}
+                currency={currencyUnit}
                 decimals={0}
                 textSize="md"
+                useZeroPadding={useZeroPadding}
                 weight="light"
                 type={transactionType}
                 noColor={isNonNormal}
@@ -572,7 +586,9 @@ export default function NodeDetailPage() {
               size="xs"
               style={styles.transactionSatsSuffix}
             >
-              {t('bitcoin.sats').toLowerCase()}
+              {currencyUnit === 'btc'
+                ? t('bitcoin.btc')
+                : t('bitcoin.sats').toLowerCase()}
             </SSText>
             <SSText
               color="muted"

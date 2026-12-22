@@ -1,7 +1,7 @@
 import { Colors } from '@/styles'
 import { getDigitLineHeight } from '@/styles/sizes'
 import type { TextFontSize, TextFontWeight } from '@/styles/sizes'
-import { formatNumber } from '@/utils/format'
+import { formatSpacedSatsAmount } from '@/utils/format'
 
 import SSText from './SSText'
 
@@ -31,8 +31,12 @@ function SSStyledSatText({
   letterSpacing = -0.1
 }: SSStyledSatTextProps) {
   const zeroPadding = useZeroPadding || currency === 'btc'
-  const formatted = formatNumber(amount, decimals, zeroPadding)
-  const spacedFormatted = formatted.replaceAll(/(\d)(?=(\d{3})+(?!\d))/g, '$1 ')
+  const spacedFormatted = formatSpacedSatsAmount(
+    amount,
+    decimals,
+    currency,
+    useZeroPadding
+  )
 
   const firstNonZeroIndex =
     spacedFormatted.search(/[1-9]/) === -1

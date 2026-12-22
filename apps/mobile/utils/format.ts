@@ -49,6 +49,7 @@ import { i18n, t } from '@/locales'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
 import type { PageParams } from '@/types/navigation/page'
+import type { CurrencyUnit } from '@/types/ui/displayPreferences'
 import type { AddressSize, NpubSize, TxIdSize } from '@/types/ui/format'
 
 const TIME_FORMATTER = new Intl.DateTimeFormat('en-US', {
@@ -138,8 +139,31 @@ function formatMaskedFiat(fiat: number, privacyMode: boolean) {
   return privacyMode ? PRIVACY_MASK : formatNumber(fiat, 2)
 }
 
-function formatMaskedSats(sats: number, privacyMode: boolean) {
-  return `${formatMaskedNumber(sats, privacyMode)} ${t('bitcoin.sats')}`
+function formatSpacedSatsAmount(
+  sats: number,
+  decimals = 0,
+  currencyUnit: CurrencyUnit = 'sats',
+  useZeroPadding = false
+) {
+  const zeroPadding = useZeroPadding || currencyUnit === 'btc'
+  return formatNumber(sats, decimals, zeroPadding).replaceAll(
+    /(\d)(?=(\d{3})+(?!\d))/g,
+    '$1 '
+  )
+}
+
+function formatMaskedSats(
+  sats: number,
+  privacyMode: boolean,
+  currencyUnit: CurrencyUnit = 'sats',
+  useZeroPadding = false
+) {
+  const unit = currencyUnit === 'btc' ? t('bitcoin.btc') : t('bitcoin.sats')
+  if (privacyMode) {
+    return `${PRIVACY_MASK} ${unit}`
+  }
+  const zeroPadding = useZeroPadding || currencyUnit === 'btc'
+  return `${formatNumber(Math.round(sats), 0, zeroPadding)} ${unit}`
 }
 
 /**
@@ -593,6 +617,7 @@ export {
   formatSatsAsBtc,
   formatShortSats,
   formatShortPubkey,
+  formatSpacedSatsAmount,
   formatTime,
   formatTimeFromNow,
   formatTimestamp,

@@ -37,6 +37,7 @@ import { useSettingsStore } from '@/store/settings'
 import { Colors, Layout } from '@/styles'
 import type { ExplorerAddressUtxo } from '@/types/explorer/address'
 import type { Utxo } from '@/types/models/Utxo'
+import type { DisplayPreferences } from '@/types/ui/displayPreferences'
 import { analyzeExplorerAddressExposure } from '@/utils/addressExposure'
 import { formatExplorerBackendSource } from '@/utils/explorerCapabilities'
 import { formatMaskedSats } from '@/utils/format'
@@ -53,8 +54,10 @@ const SCREEN_HORIZONTAL_PADDING = SCREEN_PADDING * 2
 
 type UtxoView = 'bubbles' | 'list'
 
-type UtxoRowProps = {
-  privacyMode: boolean
+type UtxoRowProps = Pick<
+  DisplayPreferences,
+  'currencyUnit' | 'privacyMode' | 'useZeroPadding'
+> & {
   utxo: ExplorerAddressUtxo
 }
 
@@ -75,7 +78,12 @@ function toChartUtxos(utxos: ExplorerAddressUtxo[]): Utxo[] {
   }))
 }
 
-function UtxoRow({ privacyMode, utxo }: UtxoRowProps) {
+function UtxoRow({
+  currencyUnit,
+  privacyMode,
+  useZeroPadding,
+  utxo
+}: UtxoRowProps) {
   function openTx() {
     navigateToExplorerTx(utxo.txid)
   }
@@ -85,7 +93,14 @@ function UtxoRow({ privacyMode, utxo }: UtxoRowProps) {
       <SSText type="mono" size="xs">
         {utxo.txid.slice(0, 12)}…:{utxo.vout}
       </SSText>
-      <SSText size="sm">{formatMaskedSats(utxo.value, privacyMode)}</SSText>
+      <SSText size="sm">
+        {formatMaskedSats(
+          utxo.value,
+          privacyMode,
+          currencyUnit,
+          useZeroPadding
+        )}
+      </SSText>
     </Pressable>
   )
 }
@@ -239,12 +254,18 @@ export default function ExplorerAddressDetail() {
                   ) : (
                     <SSStyledSatText
                       amount={totalBalance}
+                      currency={display.currencyUnit}
                       decimals={0}
                       noColor
+                      useZeroPadding={display.useZeroPadding}
                       weight="light"
                     />
                   )}
-                  <SSText color="muted">{t('bitcoin.sats')}</SSText>
+                  <SSText color="muted">
+                    {display.currencyUnit === 'btc'
+                      ? t('bitcoin.btc')
+                      : t('bitcoin.sats')}
+                  </SSText>
                 </SSHStack>
               </SSVStack>
               <SSHStack gap="xs">
@@ -272,11 +293,21 @@ export default function ExplorerAddressDetail() {
               items={[
                 [
                   tn('confirmed'),
-                  formatMaskedSats(data.confirmed, display.privacyMode)
+                  formatMaskedSats(
+                    data.confirmed,
+                    display.privacyMode,
+                    display.currencyUnit,
+                    display.useZeroPadding
+                  )
                 ],
                 [
                   tn('unconfirmed'),
-                  formatMaskedSats(data.unconfirmed, display.privacyMode)
+                  formatMaskedSats(
+                    data.unconfirmed,
+                    display.privacyMode,
+                    display.currencyUnit,
+                    display.useZeroPadding
+                  )
                 ],
                 [tn('utxoCount'), data.utxos.length.toString()],
                 [tn('txCount'), data.txids.length.toString()]
@@ -351,7 +382,9 @@ export default function ExplorerAddressDetail() {
                   {data.utxos.map((utxo) => (
                     <UtxoRow
                       key={`${utxo.txid}:${utxo.vout}`}
+                      currencyUnit={display.currencyUnit}
                       privacyMode={display.privacyMode}
+                      useZeroPadding={display.useZeroPadding}
                       utxo={utxo}
                     />
                   ))}

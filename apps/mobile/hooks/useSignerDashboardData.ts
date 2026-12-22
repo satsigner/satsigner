@@ -75,6 +75,7 @@ export function useSignerDashboardData(): SignerDashboardData {
     privacyMode,
     fetchCurrentPrices,
     currencyUnit,
+    useZeroPadding,
     brantaLookupMode,
     flagTaprootExposure
   ] = useSettingsStore(
@@ -82,6 +83,7 @@ export function useSignerDashboardData(): SignerDashboardData {
       state.privacyMode,
       state.fetchCurrentPrices,
       state.currencyUnit,
+      state.useZeroPadding,
       state.brantaLookupMode,
       state.flagTaprootExposure
     ])
@@ -448,6 +450,7 @@ export function useSignerDashboardData(): SignerDashboardData {
     totalBalanceSats,
     txLabels,
     uncreatedLayers,
+    useZeroPadding,
     watchOnlyBalanceSats
   }
 }

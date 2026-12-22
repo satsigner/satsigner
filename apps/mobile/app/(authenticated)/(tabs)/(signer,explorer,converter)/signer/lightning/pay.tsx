@@ -111,8 +111,14 @@ function showLightningPaymentError(error: unknown) {
 }
 
 export default function PayPage() {
-  const { btcPrice, fiatCurrency, fiatEnabled, privacyMode } =
-    useDisplayPreferences()
+  const {
+    btcPrice,
+    currencyUnit,
+    fiatCurrency,
+    fiatEnabled,
+    privacyMode,
+    useZeroPadding
+  } = useDisplayPreferences()
   const router = useRouter()
   const { paymentRequest: paymentRequestParam, invoice: invoiceParam } =
     useLocalSearchParams()
@@ -680,9 +686,11 @@ export default function PayPage() {
                   ) : (
                     <SSStyledSatText
                       amount={confirmedSat}
+                      currency={currencyUnit}
                       noColor
                       showSign={false}
                       textSize="xl"
+                      useZeroPadding={useZeroPadding}
                     />
                   )}
                 </SSVStack>
