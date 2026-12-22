@@ -607,4 +607,36 @@ function hasUnfinishedDraft(
   )
 }
 
-export { hasUnfinishedDraft, useTransactionBuilderStore }
+function draftSpendsOnly(draft: SavedDraft, utxo: Utxo): boolean {
+  const outpoints = Object.keys(draft.inputs)
+  return (
+    outpoints.length === 1 &&
+    outpoints[0] === getUtxoOutpoint(utxo) &&
+    draft.outputs.length === 0 &&
+    draft.signedTx === undefined &&
+    draft.replacesTxid === undefined &&
+    draft.payjoinUri === undefined
+  )
+}
+
+/**
+ * Whether starting a fresh spend of this UTXO would throw away work: a draft
+ * that already spends only this UTXO is rebuilt as it is.
+ */
+function utxoSpendDiscardsDraft(
+  state: Pick<TransactionBuilderState, 'drafts'>,
+  accountId: string,
+  utxo: Utxo
+): boolean {
+  const draft = state.drafts[accountId]
+  if (!draft || !hasUnfinishedDraft(state, accountId)) {
+    return false
+  }
+  return !draftSpendsOnly(draft, utxo)
+}
+
+export {
+  hasUnfinishedDraft,
+  useTransactionBuilderStore,
+  utxoSpendDiscardsDraft
+}
