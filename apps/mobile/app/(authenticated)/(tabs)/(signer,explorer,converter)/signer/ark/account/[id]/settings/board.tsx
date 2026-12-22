@@ -32,6 +32,7 @@ import {
 } from '@/hooks/useArkBoardPayjoin'
 import { useArkFeeEstimate } from '@/hooks/useArkFeeEstimate'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
+import { useNow } from '@/hooks/useNow'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
@@ -58,6 +59,7 @@ import {
 import type { ArkBoardSource } from '@/utils/arkBoardSource'
 import { setClipboard } from '@/utils/clipboard'
 import { formatMaskedNumber, formatNumber, formatTxId } from '@/utils/format'
+import { formatPayjoinExpiringLabel } from '@/utils/payjoinExpiry'
 
 const DEPOSIT_QR_SIZE = 200
 const PAYJOIN_LOADER_SIZE = 18
@@ -111,6 +113,24 @@ function BoardPayjoinNotice({
         variant="outline"
       />
     </SSVStack>
+  )
+}
+
+type BoardPayjoinExpiryProps = {
+  expiresAt?: number
+}
+
+// Mounts with its QR, so the clock starts at the time the QR appears.
+function BoardPayjoinExpiry({ expiresAt }: BoardPayjoinExpiryProps) {
+  const nowMs = useNow()
+  const label = formatPayjoinExpiringLabel(expiresAt, nowMs)
+  if (!label) {
+    return null
+  }
+  return (
+    <SSText color="muted" size="xs" center>
+      {label}
+    </SSText>
   )
 }
 
@@ -645,10 +665,11 @@ export default function ArkBoardPage() {
                       </SSText>
                     </SSHStack>
                   )}
-                  {boardPayjoin.expiringLabel && (
-                    <SSText color="muted" size="xs" center>
-                      {boardPayjoin.expiringLabel}
-                    </SSText>
+                  {boardPayjoin.payjoinUri && (
+                    <BoardPayjoinExpiry
+                      key={boardPayjoin.expiresAt}
+                      expiresAt={boardPayjoin.expiresAt}
+                    />
                   )}
                 </SSVStack>
               )}

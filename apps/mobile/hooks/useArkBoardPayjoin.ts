@@ -7,14 +7,12 @@ import {
   invalidateArkBoardQueries,
   useArkOnchainAddress
 } from '@/hooks/useArkBoard'
-import { useNow } from '@/hooks/useNow'
 import { usePayjoinReceiver } from '@/hooks/usePayjoinReceiver'
 import { t } from '@/locales'
 import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
 import { useSettingsStore } from '@/store/settings'
 import type { ArkAccount } from '@/types/models/Ark'
 import type { PayjoinSession } from '@/types/payjoin'
-import { formatPayjoinExpiringLabel } from '@/utils/payjoinExpiry'
 import {
   isPayjoinFallback,
   isPayjoinSuccess
@@ -121,7 +119,6 @@ export function useArkBoardPayjoin(
   // A sender already answered this QR, so nobody else should scan it.
   const payjoinUri =
     statusLabelKey === PREPARING_LABEL_KEY ? undefined : receiver.payjoinUri
-  const nowMs = useNow({ enabled: !!payjoinUri })
 
   // The user may be on another tab when the payjoin ends.
   const outcomeLabelKey = resolveOutcomeLabelKey(session)
@@ -147,9 +144,7 @@ export function useArkBoardPayjoin(
     available: payjoinArmed && isNativeAvailable(),
     completed,
     error,
-    expiringLabel: payjoinUri
-      ? formatPayjoinExpiringLabel(session?.expiresAt, nowMs)
-      : null,
+    expiresAt: session?.expiresAt,
     fellBack,
     payjoinUri,
     restart,
