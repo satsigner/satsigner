@@ -5482,8 +5482,13 @@ async function pressDemo(token, selector, quick = false) {
 }
 
 const openAgentChatDemo = (token) => [
-  () => tapDemo(token, '#menu-list .ss-dash-card[data-go="nostr-chat"]'),
-  () => tapDemo(token, '#kit-body [data-peer]', 1800)
+  () => {
+    const card = document.querySelector('#menu-list .ss-dash-card[data-go="nostr-chat"]')
+    if (card) return tapDemo(token, card)
+    go('nostr-chat')
+    return untilDemo(token, demoOnScreen('nostr-chat'))
+  },
+  () => tapDemo(token, `#kit-body [data-peer="${noActiveAgentPeer()}"]`, 1800)
 ]
 
 async function tapDemo(token, selector, hold = 1400, quick = false) {
@@ -5584,7 +5589,7 @@ function resetDemoState() {
   }
 }
 
-async function playDemo(flow, runId) {
+async function playDemo(flow, runId, persona) {
   const run = DEMO_FLOWS[flow] || DEMO_FLOWS.send
   demoRunId = runId || 0
   demoToken += 1
@@ -5597,6 +5602,7 @@ async function playDemo(flow, runId) {
     stagePlay.parentElement.classList.add('is-playing')
   }
   resetDemoState()
+  if (persona && typeof applyPersona === 'function') applyPersona(persona, { quiet: true })
   go('signer')
   if (!(await waitDemo(500, token))) return false
 
@@ -5824,10 +5830,7 @@ window.satSignerDemo = {
       })
     }
   },
-  play(flow, runId, persona) {
-    if (persona && typeof applyPersona === 'function') applyPersona(persona)
-    return playDemo(DEMO_FLOWS[flow] ? flow : 'send', runId)
-  },
+  play: playDemo,
   stop: stopDemo
 }
 

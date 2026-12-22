@@ -860,6 +860,7 @@ function applyPersona(id, options) {
   noState.note = built.notes[0] ? built.notes[0].id : ''
   noState.zap = built.zaps[0] ? built.zaps[0].id : ''
   noState.file = built.files[0] ? built.files[0].sha256 : ''
+  noState.chatThreads = []
   noState.chats = built.chats
   noState.chatMeta = built.chatMeta
   noState.unread = built.unread

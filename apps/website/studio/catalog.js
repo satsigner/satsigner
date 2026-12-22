@@ -459,8 +459,7 @@ function flowScreensFromUrl() {
 
 function syncFlowScreensUrl() {
   const url = new URL(location.href)
-  if (flowShowScreens) url.searchParams.set('screens', '1')
-  else url.searchParams.set('screens', '0')
+  url.searchParams.set('screens', flowShowScreens ? '1' : '0')
   history.replaceState(null, '', url)
 }
 
@@ -1071,7 +1070,7 @@ function setView(mode, updateUrl) {
   if (updateUrl) {
     const url = new URL(location.href)
     url.searchParams.set('view', mode)
-    if (mode === 'map' && flowShowScreens) url.searchParams.set('screens', '1')
+    if (mode === 'map') url.searchParams.set('screens', flowShowScreens ? '1' : '0')
     else url.searchParams.delete('screens')
     history.replaceState(null, '', url)
   }

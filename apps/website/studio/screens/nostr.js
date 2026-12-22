@@ -1194,7 +1194,18 @@ function noMessage(m, idx) {
   )}${agentLabel ? `<div class="no-agent-reply">${ss.esc(agentLabel)}</div>` : ''}</div></div>`
 }
 
+function noActiveAgentPeer() {
+  return noContacts.find(({ npub, isAgent }) =>
+    isAgent && noState.chatMeta[npub]?.agentState && noState.chats[npub]?.length
+  )?.npub
+}
+
 function noEnsureAgentSession() {
+  const peer = noActiveAgentPeer()
+  if (peer) {
+    noState.peer = peer
+    return
+  }
   let thread = (noState.chatThreads || []).find((th) => th.agentState && th.messages && th.messages.length)
   if (!thread) {
     let agent = noContacts.find((c) => c.isAgent)
