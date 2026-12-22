@@ -5341,14 +5341,16 @@ document.addEventListener('DOMContentLoaded', () => {
   // ?scroll=<selector>: scroll that element into view inside the screen (homepage feature cards)
   const scrollTo = demoQuery.get('scroll')
   if (scrollTo) {
-    setTimeout(() => {
-      const target = [...document.querySelectorAll('.phone-screen > section:not([hidden]) ' + scrollTo)][0]
-      let box = target && target.parentElement
-      while (box && box.scrollHeight <= box.clientHeight + 1) box = box.parentElement
-      if (target && box) box.scrollTop += target.getBoundingClientRect().top - box.getBoundingClientRect().top - 24
-    }, 150)
+    setTimeout(() => scrollScreenTo(scrollTo), 150)
   }
 })
+
+function scrollScreenTo(selector) {
+  const target = document.querySelector('.phone-screen > section:not([hidden]) ' + selector)
+  let box = target && target.parentElement
+  while (box && box.scrollHeight <= box.clientHeight + 1) box = box.parentElement
+  if (target && box) box.scrollTop += target.getBoundingClientRect().top - box.getBoundingClientRect().top - 24
+}
 
 window.addEventListener('message', (event) => {
   if (event.origin !== location.origin) return
@@ -5481,6 +5483,16 @@ async function pressDemo(token, selector, quick = false) {
   return token === demoToken
 }
 
+const openAgentChatDemo = (token) => [
+  () => {
+    const card = document.querySelector('#menu-list .ss-dash-card[data-go="nostr-chat"]')
+    if (card) return tapDemo(token, card)
+    go('nostr-chat')
+    return untilDemo(token, demoOnScreen('nostr-chat'))
+  },
+  () => tapDemo(token, `#kit-body [data-peer="${noActiveAgentPeer()}"]`, 1800)
+]
+
 async function tapDemo(token, selector, hold = 1400, quick = false) {
   const target = demoTarget(selector)
   if (!target || !(await pressDemo(token, target, quick))) return false
@@ -5566,6 +5578,7 @@ function resetDemoState() {
   draft.feeRate = 2.2
   draft.editing = null
   replacementDraft = null
+  noState.chatTab = NO_CHAT_TAB_NIP17
   Object.assign(esReceive, { tab: 'ecash', token: '', redeemed: false, amount: '', fiatMode: false, memo: '', quote: '', status: 'pending' })
   esState.proofs = esState.proofs.filter((proof) => !proof.added)
   esState.transactions = esState.transactions.filter((tx) => !tx.added)
@@ -5579,17 +5592,20 @@ function resetDemoState() {
   }
 }
 
-async function playDemo(flow, runId) {
+async function playDemo(flow, runId, persona) {
   const run = DEMO_FLOWS[flow] || DEMO_FLOWS.send
   demoRunId = runId || 0
   demoToken += 1
   const token = demoToken
   cancelDemoWait()
   document.documentElement.classList.add('is-demo')
-  stagePlay.textContent = 'Stop'
-  stagePlay.setAttribute('aria-pressed', 'true')
-  stagePlay.parentElement.classList.add('is-playing')
+  if (stagePlay) {
+    stagePlay.textContent = 'Stop'
+    stagePlay.setAttribute('aria-pressed', 'true')
+    stagePlay.parentElement.classList.add('is-playing')
+  }
   resetDemoState()
+  if (persona && typeof applyPersona === 'function') applyPersona(persona, { quiet: true })
   go('signer')
   if (!(await waitDemo(500, token))) return false
 
@@ -5638,10 +5654,19 @@ const newAccountDemo = (token, name, policy) => [
 ]
 
 const DEMO_FLOWS = {
-  send: (token) =>
-    demoSteps([
+  send: (token) => {
+    const findSignable = () => accounts.find((a) => a.network === activeNetwork && !a.watchOnly && !a.multisig)
+    if (!findSignable() && typeof applyPersona === 'function') {
+      applyPersona('nyx')
+      go('signer')
+    }
+    const targetAccount = findSignable()
+    const accountSel = targetAccount
+      ? '#kit-body [data-lb-account="' + targetAccount.fingerprint + '"]'
+      : '#kit-body [data-lb-account]'
+    return demoSteps([
       ...openBitcoinDemo(token),
-      () => tapDemo(token, '#kit-body [data-lb-account]'),
+      () => tapDemo(token, accountSel),
       () => tapDemo(token, '#kit-body [data-lb-send]'),
       () => tapDemo(token, '#kit-body [data-coin]', 900),
       () => tapDemo(token, '#coin-use'),
@@ -5657,7 +5682,8 @@ const DEMO_FLOWS = {
       () => untilDemo(token, '#sent-body [data-go="account"]'),
       () => waitDemo(1400, token),
       () => tapDemo(token, '#sent-body [data-go="account"]', 1600)
-    ]),
+    ])
+  },
   account: (token) =>
     demoSteps([
       ...newAccountDemo(token, 'Holiday'),
@@ -5760,6 +5786,17 @@ const DEMO_FLOWS = {
       () => tapDemo(token, '#kit-body #al-board-go'),
       () => untilDemo(token, demoOnScreen('ark-account')),
       () => waitDemo(1600, token)
+    ]),
+  agentSign: (token) =>
+    demoSteps([
+      ...openAgentChatDemo(token),
+      () => tapDemo(token, '#view-kit [data-sign-toggle]', 1800),
+      () => tapDemo(token, '#view-kit [data-sign-approve]', 2200)
+    ]),
+  agentPay: (token) =>
+    demoSteps([
+      ...openAgentChatDemo(token),
+      () => tapDemo(token, '#view-kit [data-pay-msg]', 2400)
     ])
 }
 if (stageHome) {
@@ -5784,13 +5821,12 @@ if (stagePlay) {
 }
 
 window.satSignerDemo = {
-  open(screen) {
+  open(screen, scroll) {
     if (screen) go(screen)
     else startOnboarding()
+    if (scroll) requestAnimationFrame(() => scrollScreenTo(scroll))
   },
-  play(flow, runId) {
-    return playDemo(DEMO_FLOWS[flow] ? flow : 'send', runId)
-  },
+  play: playDemo,
   stop: stopDemo
 }
 
