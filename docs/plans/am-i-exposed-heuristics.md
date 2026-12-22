@@ -112,8 +112,12 @@ The adapter (`accountTxAdapter.ts`) should:
 2. Gracefully mark prevout fields as unknown when an external input's parent tx
    is not in local state, and ensure every heuristic guards missing prevouts
    cleanly (returning no false positives instead of throwing).
-3. For draft transactions in `signAndSend`, hydrate prevouts directly from the
-   selected `Utxo[]` and account `Address[]` (100% known locally).
+3. For draft transactions in `signAndSend`, resolve prevout fields from the
+   PSBT (witness/non-witness UTXO) first and enrich account-owned inputs from
+   selected `Utxo[]` and account `Address[]`. Do not assume every draft input
+   belongs to the account: a negotiated Payjoin proposal includes receiver
+   inputs not present in the sender's UTXOs, so any unavailable prevout fields
+   must be marked unknown.
 
 ### 4.3 i18n & Finding Presentation
 
@@ -160,8 +164,8 @@ Port the pure TypeScript heuristics and scoring pipeline:
   as the source of truth for cryptographic key-reuse / quantum risk (`danger`,
   `latent`, `reused`, `clean`) and surface `am-i-exposed` address findings
   alongside it rather than duplicating reuse detection.
-- **Deliverable**: Tested pure TS engine (`pnpm run test:unit`) with zero UI
-  changes yet.
+- **Deliverable**: Tested pure TS engine
+  (`pnpm --filter @satsigner/mobile run test:unit`) with zero UI changes yet.
 
 ### Phase 2 — Pre-Broadcast Privacy & Safety Check in Sign & Send
 
@@ -169,13 +173,18 @@ Surface the highest-leverage protection right before a user signs or broadcasts:
 - Port `pre-broadcast-checklist.ts` (top negative privacy findings + safety
   items: absurd/high/low fee, dust outputs, RBF signaling, missing locktime,
   reused recipient/change output, unsigned/partial status).
-- Wire into the `signAndSend` flow (`ioPreview.tsx` and
-  `previewTransaction.tsx`):
+- Wire into the `signAndSend` flow (`ioPreview.tsx`, `previewTransaction.tsx`,
+  and Payjoin proposal signing in `signTransaction.tsx`):
   - Show a compact privacy score badge (`A+`..`F`) and expandable findings
     sheet (`SSPrivacyScoreBadge`, `SSPrivacyFindingsSheet`).
   - Highlight deterministic links (grade `F`) and high-severity warnings
     (e.g. toxic change, dust co-spend, address reuse, unnecessary inputs) with
     clear one-tap links back to coin selection or Payjoin/STONEWALL options.
+  - For negotiated Payjoin proposals, run the heuristics on the proposal PSBT
+    after `validatePayjoinProposal` and before `signPsbt`, surfacing the
+    proposal's findings before the signed transaction is stored (a rejected
+    proposal or failed signature falls back to the already-analyzed original
+    PSBT).
   - Keep it strictly advisory (never block signing a valid emergency sweep).
 - Add unit tests covering draft PSBT conversion and checklist edge cases
   (STONEWALL drafts, Payjoin drafts, RBF/CPFP fee replacements).
@@ -265,8 +274,9 @@ Evaluate and ship only if justified by demand and binary-size budgets:
 - **Performance Budget**: Benchmark `analyzeTransaction` (< 15 ms on mid-range
   Android for a typical tx) and `auditWallet` (< 250 ms for a 500-tx wallet)
   under Hermes to ensure no UI jank.
-- **Lint & Format**: All new code must pass `pnpm run check` (ultracite /
-  oxlint / oxfmt) and `pnpm run test:unit`.
+- **Lint & Format**: From the repository root, all new code must pass
+  `pnpm run check` (ultracite / oxlint / oxfmt) and
+  `pnpm --filter @satsigner/mobile run test:unit`.
 
 ## 7. Open Questions to Resolve Before Phase 1
 
