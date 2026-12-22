@@ -3,7 +3,7 @@ import * as bitcoinjs from 'bitcoinjs-lib'
 import type { Output } from '@/types/models/Output'
 import {
   buildPayjoinWalletCallbacks,
-  payjoinMovedPayment
+  findPayjoinMovedPayment
 } from '@/utils/payjoinWallet'
 
 describe('buildPayjoinWalletCallbacks listCandidateOutpoints', () => {
@@ -88,7 +88,7 @@ describe('buildPayjoinWalletCallbacks payeeVerified', () => {
   })
 })
 
-describe('payjoinMovedPayment', () => {
+describe('findPayjoinMovedPayment', () => {
   const network = bitcoinjs.networks.testnet
 
   function addressFor(fill: number): string {
@@ -106,17 +106,36 @@ describe('payjoinMovedPayment', () => {
 
   const outputs = [{ to: addressFor(0x22) }, { to: addressFor(0x33) }]
 
-  it('is false when every address the user entered is still paid', () => {
+  it('finds nothing when every address the user entered is still paid', () => {
     const signedTx = txPaying([addressFor(0x33), addressFor(0x22)])
-    expect(payjoinMovedPayment(outputs, signedTx, network)).toBe(false)
+    expect(findPayjoinMovedPayment(outputs, signedTx, 'signet')).toBeUndefined()
   })
 
-  it('is true when the payment went to another address', () => {
+  it('names the address the user entered and the one that is paid', () => {
     const signedTx = txPaying([addressFor(0x44), addressFor(0x33)])
-    expect(payjoinMovedPayment(outputs, signedTx, network)).toBe(true)
+    expect(findPayjoinMovedPayment(outputs, signedTx, 'signet')).toStrictEqual({
+      enteredAddress: addressFor(0x22),
+      paidAddress: addressFor(0x44)
+    })
   })
 
-  it('is false before there is a signed transaction', () => {
-    expect(payjoinMovedPayment(outputs, '', network)).toBe(false)
+  it('still reports a payment moved to a script without an address', () => {
+    const tx = new bitcoinjs.Transaction()
+    tx.addInput(Buffer.alloc(32, 0xaa), 0)
+    tx.addOutput(Buffer.from('51', 'hex'), 1000n)
+    tx.addOutput(
+      bitcoinjs.address.toOutputScript(addressFor(0x33), network),
+      1000n
+    )
+    expect(
+      findPayjoinMovedPayment(outputs, tx.toHex(), 'signet')
+    ).toStrictEqual({
+      enteredAddress: addressFor(0x22),
+      paidAddress: undefined
+    })
+  })
+
+  it('finds nothing before there is a signed transaction', () => {
+    expect(findPayjoinMovedPayment(outputs, '', 'signet')).toBeUndefined()
   })
 })

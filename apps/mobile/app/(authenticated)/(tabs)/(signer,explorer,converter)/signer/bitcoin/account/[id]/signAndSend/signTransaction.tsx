@@ -53,6 +53,7 @@ import {
 } from '@/store/payjoinSessions'
 import { useSettingsStore } from '@/store/settings'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
+import { Colors } from '@/styles'
 import type { Output } from '@/types/models/Output'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
@@ -85,7 +86,7 @@ import {
 } from '@/utils/payjoinUri'
 import {
   buildPayjoinWalletCallbacks,
-  payjoinMovedPayment
+  findPayjoinMovedPayment
 } from '@/utils/payjoinWallet'
 import {
   extractTransactionDataFromPSBT,
@@ -331,13 +332,9 @@ export default function SignTransaction() {
   const [rawTx, setRawTx] = useState('')
 
   const trimmedRawTx = rawTx.trim()
-  const payjoinReviewHintKey = payjoinMovedPayment(
-    outputs,
-    trimmedRawTx,
-    bitcoinjsNetwork(accountNetwork)
-  )
-    ? 'transaction.build.payjoin.reviewHintMoved'
-    : 'transaction.build.payjoin.reviewHint'
+  const movedPayment = payjoinUri
+    ? findPayjoinMovedPayment(outputs, trimmedRawTx, accountNetwork)
+    : undefined
   const arkBoardIntent = useArkBoardFundingIntent(outputs)
   const isArkBoardFunding = arkBoardIntent !== undefined
   // A board funding tx must reach the network only after the Ark server
@@ -483,6 +480,11 @@ export default function SignTransaction() {
     const sentTxid = txidFromSignedDraft(undefined, signedTx) ?? displayTxid
     if (id && sentTxid) {
       recordSentTransaction(id, sentTxid)
+    }
+    // The receiver may have moved the payment to an Ark board, which has an
+    // exit only under this txid: a fee bump would strand the receiver's coins.
+    if (movedPayment && sentTxid) {
+      useArkStore.getState().addBoardFundingTxid(sentTxid)
     }
     navigateAfterBroadcast(sentTxid)
     // The next send on this account must start from an empty builder.
@@ -1028,7 +1030,36 @@ export default function SignTransaction() {
             {signed && !broadcasted && (
               <SSIconSuccess width={159} height={159} variant="outline" />
             )}
-            {signed && !broadcasted && payjoinStatus ? (
+            {signed && !broadcasted && movedPayment ? (
+              <SSVStack gap="sm" itemsCenter widthFull>
+                <SSText
+                  testID="send-payjoin-moved"
+                  size="sm"
+                  center
+                  style={{ color: Colors.warning }}
+                >
+                  {t('transaction.build.payjoin.moved.hint')}
+                </SSText>
+                <SSVStack gap="xxs" itemsCenter>
+                  <SSText color="muted" size="xs" uppercase>
+                    {t('transaction.build.payjoin.moved.entered')}
+                  </SSText>
+                  <SSText type="mono" size="xs" color="muted" center>
+                    {movedPayment.enteredAddress}
+                  </SSText>
+                </SSVStack>
+                <SSVStack gap="xxs" itemsCenter>
+                  <SSText color="muted" size="xs" uppercase>
+                    {t('transaction.build.payjoin.moved.paid')}
+                  </SSText>
+                  <SSText type="mono" size="xs" center>
+                    {movedPayment.paidAddress ??
+                      t('transaction.build.payjoin.moved.noAddress')}
+                  </SSText>
+                </SSVStack>
+              </SSVStack>
+            ) : null}
+            {signed && !broadcasted && payjoinStatus && !movedPayment ? (
               <SSVStack gap="xs" itemsCenter>
                 <SSText
                   testID="send-payjoin-ready"
@@ -1044,7 +1075,7 @@ export default function SignTransaction() {
                   size="sm"
                   center
                 >
-                  {t(payjoinReviewHintKey)}
+                  {t('transaction.build.payjoin.reviewHint')}
                 </SSText>
               </SSVStack>
             ) : null}
