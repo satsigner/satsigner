@@ -3,6 +3,7 @@ import { createElement } from 'react'
 import { __resetPayjoinMock } from 'react-native-payjoin'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
+import { toast } from 'sonner-native'
 
 import { createReceivePayjoinSession } from '@/api/payjoin'
 import { useArkOnchainAddress } from '@/hooks/useArkBoard'
@@ -11,6 +12,7 @@ import {
   useArkBoardPayjoin
 } from '@/hooks/useArkBoardPayjoin'
 import { usePayjoinReceiver } from '@/hooks/usePayjoinReceiver'
+import { t } from '@/locales'
 import {
   getPayjoinDeps,
   usePayjoinSessionsStore
@@ -83,10 +85,15 @@ function mockReceiver(receiver: Partial<Receiver>) {
   })
 }
 
-function mockAddress(query: { data?: string; error?: Error }) {
+function mockAddress(query: {
+  data?: string
+  error?: Error
+  isFetching?: boolean
+}) {
   useArkOnchainAddressMock.mockReturnValue({
     data: query.data,
     error: query.error ?? null,
+    isFetching: query.isFetching ?? false,
     isLoading: false,
     refetch: refetchAddress
   } as unknown as UseQueryResult<string, Error>)
@@ -163,6 +170,30 @@ describe('useArkBoardPayjoin', () => {
       error: undefined,
       fellBack: true
     })
+    expect(toast.info).toHaveBeenCalledWith(t('ark.board.payjoinFallback'))
+  })
+
+  it('takes the QR away once a sender answered it', async () => {
+    const payjoinUri = 'bitcoin:tb1q?pj=https://payjo.in/mailbox'
+    mockReceiver({
+      payjoinUri,
+      statusLabelKey: 'receive.payjoin.status.waiting'
+    })
+    const { ref, select } = await renderBoardPayjoin(true)
+    expect(ref.current).toMatchObject({
+      payjoinUri,
+      statusLabelKey: 'ark.board.payjoinWaitingPayment'
+    })
+
+    mockReceiver({
+      payjoinUri,
+      statusLabelKey: 'receive.payjoin.status.receivedOriginal'
+    })
+    await select(true)
+    expect(ref.current).toMatchObject({
+      payjoinUri: undefined,
+      statusLabelKey: 'ark.board.payjoinPreparing'
+    })
   })
 
   it('shows why the QR could not start, and asks a new address for the next one', async () => {
@@ -178,6 +209,21 @@ describe('useArkBoardPayjoin', () => {
     mockAddress({ error: new Error('wallet closed') })
     const { ref } = await renderBoardPayjoin(true)
     expect(ref.current?.error).toBe('wallet closed')
+  })
+
+  it('is starting while the address or the mailbox is on its way', async () => {
+    mockAddress({ data: BOARDING_WALLET_ADDRESS, isFetching: true })
+    const { ref, select } = await renderBoardPayjoin(true)
+    expect(ref.current?.starting).toBe(true)
+
+    mockAddress({ data: BOARDING_WALLET_ADDRESS })
+    mockReceiver({ starting: true })
+    await select(true)
+    expect(ref.current?.starting).toBe(true)
+
+    mockReceiver({})
+    await select(true)
+    expect(ref.current?.starting).toBe(false)
   })
 })
 

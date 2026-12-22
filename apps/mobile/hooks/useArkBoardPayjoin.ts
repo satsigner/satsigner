@@ -7,24 +7,42 @@ import {
   invalidateArkBoardQueries,
   useArkOnchainAddress
 } from '@/hooks/useArkBoard'
+import { useNow } from '@/hooks/useNow'
 import { usePayjoinReceiver } from '@/hooks/usePayjoinReceiver'
 import { t } from '@/locales'
 import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
 import { useSettingsStore } from '@/store/settings'
 import type { ArkAccount } from '@/types/models/Ark'
+import type { PayjoinSessionStatus } from '@/types/payjoin'
+import { formatPayjoinExpiringLabel } from '@/utils/payjoinExpiry'
 import {
   isPayjoinFallback,
   isPayjoinSuccess
 } from '@/utils/payjoinSessionStatus'
 
-const PENDING_STATUS_LABEL_KEYS = new Set([
-  'receive.payjoin.status.contributing',
-  'receive.payjoin.status.initializing',
-  'receive.payjoin.status.negotiating',
-  'receive.payjoin.status.polling',
-  'receive.payjoin.status.receivedOriginal',
-  'receive.payjoin.status.waiting'
+const PREPARING_LABEL_KEY = 'ark.board.payjoinPreparing'
+const WAITING_LABEL_KEY = 'ark.board.payjoinWaitingPayment'
+
+// A board receiver adds no coin, so it words these steps its own way.
+const BOARD_STATUS_LABEL_KEYS = new Map([
+  ['receive.payjoin.status.contributing', PREPARING_LABEL_KEY],
+  ['receive.payjoin.status.polling', WAITING_LABEL_KEY],
+  ['receive.payjoin.status.ready', WAITING_LABEL_KEY],
+  ['receive.payjoin.status.receivedOriginal', PREPARING_LABEL_KEY],
+  ['receive.payjoin.status.waiting', WAITING_LABEL_KEY]
 ])
+
+function resolveOutcomeLabelKey(
+  status: PayjoinSessionStatus | undefined
+): string | undefined {
+  if (!status) {
+    return undefined
+  }
+  if (isPayjoinSuccess(status)) {
+    return 'ark.board.payjoinWaitingBroadcast'
+  }
+  return isPayjoinFallback(status) ? 'ark.board.payjoinFallback' : undefined
+}
 
 /**
  * A board QR left live by an earlier visit may be mid-payment, so the screen
@@ -82,26 +100,32 @@ export function useArkBoardPayjoin(
     addressQuery.error?.message ??
     (session?.status === 'error' ? session.error : undefined) ??
     receiver.startError
-  const statusLabelKey =
+  const receiverStatusLabelKey =
     receiver.statusLabelKey ??
     (addressQuery.isLoading ? 'receive.payjoin.status.initializing' : null)
-  const busy =
-    receiver.negotiating ||
-    (!!statusLabelKey && PENDING_STATUS_LABEL_KEYS.has(statusLabelKey))
+  const statusLabelKey = receiverStatusLabelKey
+    ? (BOARD_STATUS_LABEL_KEYS.get(receiverStatusLabelKey) ??
+      receiverStatusLabelKey)
+    : null
+  // A sender already answered this QR, so nobody else should scan it.
+  const payjoinUri =
+    statusLabelKey === PREPARING_LABEL_KEY ? undefined : receiver.payjoinUri
+  const nowMs = useNow({ enabled: !!payjoinUri })
 
-  // Handshake complete is not a broadcast. Tell the sender to finish sending.
+  // The user may be on another tab when the payjoin ends.
+  const outcomeLabelKey = resolveOutcomeLabelKey(session?.status)
   const notifiedSessionIdRef = useRef<string | null>(null)
   useEffect(() => {
-    if (!completed || !session?.id || !accountId) {
+    if (!outcomeLabelKey || !session?.id || !accountId) {
       return
     }
     if (notifiedSessionIdRef.current === session.id) {
       return
     }
     notifiedSessionIdRef.current = session.id
-    toast.info(t('ark.board.payjoinWaitingBroadcast'))
+    toast.info(t(outcomeLabelKey))
     void invalidateArkBoardQueries(queryClient, accountId)
-  }, [accountId, completed, queryClient, session?.id])
+  }, [accountId, outcomeLabelKey, queryClient, session?.id])
 
   // Each QR asked for gets its own address, whose arrival starts the session.
   function restart() {
@@ -110,12 +134,15 @@ export function useArkBoardPayjoin(
 
   return {
     available: payjoinArmed && isNativeAvailable(),
-    busy,
     completed,
     error,
+    expiringLabel: payjoinUri
+      ? formatPayjoinExpiringLabel(session?.expiresAt, nowMs)
+      : null,
     fellBack,
-    payjoinUri: receiver.payjoinUri,
+    payjoinUri,
     restart,
+    starting: receiver.starting || addressQuery.isFetching,
     statusLabelKey,
     txid: session?.txid
   }
