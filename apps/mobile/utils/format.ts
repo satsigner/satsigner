@@ -119,15 +119,14 @@ function formatNumber(
         minimumFractionDigits: decimals
       })
 
-  const [integerPart, decimalPart] = formatted.split('.')
-  const formattedInteger = integerPart.replaceAll(
+  // Locales such as de-DE group thousands with '.', so there can be many parts.
+  const [firstPart, ...otherParts] = formatted.split('.')
+  const groupedFirstPart = firstPart.replaceAll(
     /(\d)(?=(\d{3})+(?!\d))/g,
     `$1${separator}`
   )
 
-  return decimalPart !== undefined
-    ? `${formattedInteger}.${decimalPart}`
-    : formattedInteger
+  return [groupedFirstPart, ...otherParts].join('.')
 }
 
 // Rounded amount label that hides the value when privacy mode is on.

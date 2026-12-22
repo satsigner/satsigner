@@ -99,6 +99,36 @@ describe('format utils', () => {
     it('should return the correct localized number with decimals', () => {
       expect(formatNumber(0.795, 2)).toBe('0.80')
     })
+
+    describe('in a locale that groups thousands with dots', () => {
+      const { toLocaleString } = Number.prototype
+
+      beforeEach(() => {
+        jest
+          .spyOn(Number.prototype, 'toLocaleString')
+          .mockImplementation(
+            function toGermanString(this: number, _locales, options) {
+              return toLocaleString.call(this, 'de-DE', options)
+            }
+          )
+      })
+
+      afterEach(() => {
+        jest.restoreAllMocks()
+      })
+
+      it('keeps every digit of amounts of a million or more', () => {
+        expect(formatNumber(42_500_000)).toBe('42.500.000')
+        expect(formatNumber(1_234_567.891, 2)).toBe('1.234.567,89')
+        expect(formatSpacedSatsAmount(42_500_000)).toBe('42.500.000')
+      })
+
+      it('keeps the BTC format unchanged', () => {
+        expect(formatSpacedSatsAmount(42_500_000, 0, 'btc')).toBe(
+          '0.42 500 000'
+        )
+      })
+    })
   })
 
   describe('formatFeeRateSatPerVb', () => {
