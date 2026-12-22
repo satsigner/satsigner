@@ -6,10 +6,7 @@ import {
   pollReceiverSession,
   startBip77Send
 } from '@/api/payjoin'
-import {
-  PAYJOIN_BIP77_SEND_TIMEOUT_MS,
-  PAYJOIN_DEFAULT_PJOS
-} from '@/constants/payjoin'
+import { PAYJOIN_BIP77_SEND_TIMEOUT_MS } from '@/constants/payjoin'
 import { t } from '@/locales'
 import type {
   PayjoinDeps,
@@ -157,7 +154,6 @@ async function pollForProposal(params: {
     const result = await pollBip77Send({
       callbacks: params.callbacks,
       deps: params.deps,
-      disableOutputSubstitution: PAYJOIN_DEFAULT_PJOS === 0,
       outputScriptsHex: params.outputScriptsHex,
       paymentAmountSats: params.paymentAmountSats,
       session: current
@@ -227,7 +223,6 @@ async function runPayjoinLiveRoundtrip(params: {
       accountId: env.senderAccountId,
       callbacks: env.senderCallbacks,
       deps: env.payjoinDeps,
-      disableOutputSubstitution: PAYJOIN_DEFAULT_PJOS === 0,
       originalPsbtBase64,
       outputScriptsHex: env.senderOutputScriptsHex,
       payjoinUri: receiverSession.uri,

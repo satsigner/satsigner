@@ -58,7 +58,10 @@ const PAYJOIN_RESUME_POLL_DEFAULT_TIMEOUT_MS = 15_000
 /** Delay between poll attempts while resuming a receiver session. */
 const PAYJOIN_RESUME_POLL_INTERVAL_MS = 500
 
-/** Default: do not allow payment output substitution (Bull Bitcoin parity). */
+/**
+ * What our receive URIs advertise, and what a URI without `pjos` means to us:
+ * no payment output substitution (Bull Bitcoin parity). Only binds v1 senders.
+ */
 const PAYJOIN_DEFAULT_PJOS: 0 | 1 = 0
 
 /**

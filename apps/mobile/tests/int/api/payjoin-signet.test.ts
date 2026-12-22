@@ -370,7 +370,6 @@ describe('payjoin Sample (segwit) Signet wallet secret', () => {
       accountId: 'sender-sample',
       callbacks,
       deps: getPayjoinDeps(),
-      disableOutputSubstitution: true,
       fetchImpl: noopFetch,
       originalPsbtBase64: original.toBase64(),
       outputScriptsHex: [wallet.receiveScript.toString('hex')],

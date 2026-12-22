@@ -6,6 +6,7 @@ import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
 import type { PayjoinWalletCallbacks } from '@/types/payjoin'
 import { filterPayjoinContributeUtxos } from '@/utils/payjoinUtxos'
+import { parseTransaction } from '@/utils/psbtInspection'
 
 function utxoScriptHex(utxo: Utxo): string {
   if (!utxo.script) {
@@ -106,4 +107,28 @@ function buildPayjoinWalletCallbacks(params: {
   }
 }
 
-export { addressScriptHex, buildPayjoinWalletCallbacks, utxoScriptHex }
+/** True when the receiver moved a payment to an address the user did not enter. */
+function payjoinMovedPayment(
+  outputs: Pick<Output, 'to'>[],
+  signedTxHex: string,
+  network: bitcoinjs.Network
+): boolean {
+  const signedTx = parseTransaction(signedTxHex)
+  if (!signedTx) {
+    return false
+  }
+  const paidScripts = new Set(
+    signedTx.outs.map((output) => hex.encode(output.script))
+  )
+  return outputs.some(({ to }) => {
+    const scriptHex = addressScriptHex(to, network)
+    return !!scriptHex && !paidScripts.has(scriptHex)
+  })
+}
+
+export {
+  addressScriptHex,
+  buildPayjoinWalletCallbacks,
+  payjoinMovedPayment,
+  utxoScriptHex
+}

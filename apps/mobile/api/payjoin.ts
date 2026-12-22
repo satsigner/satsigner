@@ -92,6 +92,13 @@ type FetchLike = (
   }
 ) => Promise<HttpResponse>
 
+/**
+ * `pjos=0` protects v1 payloads, which a directory could alter in transit, so
+ * every BIP77 receiver has to advertise it. The v2 exchange is encrypted and
+ * authenticated between the two wallets, so it does not bind a v2 sender.
+ */
+const BIP77_DISABLE_OUTPUT_SUBSTITUTION = false
+
 /** While >0, receiver polls should skip so a same-device send can POST the mailbox. */
 let senderPostDepth = 0
 
@@ -383,13 +390,12 @@ async function sendPayjoin(params: {
 
   const endpointKind =
     parsed.endpointKind ?? detectEndpointKind(parsed.params.pj)
-  const disableOutputSubstitution =
-    (parsed.params.pjos ?? PAYJOIN_DEFAULT_PJOS) === 0
 
   if (endpointKind === 'bip78') {
     return await sendBip78({
       callbacks: params.callbacks,
-      disableOutputSubstitution,
+      disableOutputSubstitution:
+        (parsed.params.pjos ?? PAYJOIN_DEFAULT_PJOS) === 0,
       endpoint: parsed.params.pj,
       fetchImpl: params.fetchImpl,
       originalPsbtBase64: params.originalPsbtBase64,
@@ -404,7 +410,6 @@ async function sendPayjoin(params: {
     accountId: params.accountId,
     callbacks: params.callbacks,
     deps: params.deps,
-    disableOutputSubstitution,
     fetchImpl: params.fetchImpl,
     originalPsbtBase64: params.originalPsbtBase64,
     outputScriptsHex: params.outputScriptsHex,
@@ -587,7 +592,6 @@ async function startBip77Send(params: {
   payjoinUri: string
   originalPsbtBase64: string
   paymentAmountSats: number
-  disableOutputSubstitution: boolean
   callbacks: PayjoinWalletCallbacks
   outputScriptsHex: string[]
   fetchImpl?: FetchLike
@@ -619,7 +623,6 @@ async function startBip77SendOnce(
     payjoinUri: string
     originalPsbtBase64: string
     paymentAmountSats: number
-    disableOutputSubstitution: boolean
     callbacks: PayjoinWalletCallbacks
     outputScriptsHex: string[]
     fetchImpl?: FetchLike
@@ -655,7 +658,7 @@ async function startBip77SendOnce(
         payjoinLog('sender try relay', { mailbox, relay })
         await fetchOhttpKeys(relay, directoryUrl)
         const created = await createSenderSession({
-          disableOutputSubstitution: params.disableOutputSubstitution,
+          disableOutputSubstitution: BIP77_DISABLE_OUTPUT_SUBSTITUTION,
           originalPsbtBase64: params.originalPsbtBase64,
           pjUri: params.payjoinUri
         })
@@ -690,7 +693,7 @@ async function startBip77SendOnce(
               processed.psbtBase64,
               params.originalPsbtBase64,
               params.paymentAmountSats,
-              params.disableOutputSubstitution,
+              BIP77_DISABLE_OUTPUT_SUBSTITUTION,
               params.callbacks,
               'v2',
               params.outputScriptsHex
@@ -736,7 +739,7 @@ async function startBip77SendOnce(
               processed.psbtBase64,
               params.originalPsbtBase64,
               params.paymentAmountSats,
-              params.disableOutputSubstitution,
+              BIP77_DISABLE_OUTPUT_SUBSTITUTION,
               params.callbacks,
               'v2',
               params.outputScriptsHex
@@ -828,7 +831,6 @@ function isDeadNativeSession(message: string): boolean {
 async function pollBip77Send(params: {
   session: PayjoinSession
   paymentAmountSats: number
-  disableOutputSubstitution: boolean
   callbacks: PayjoinWalletCallbacks
   outputScriptsHex: string[]
   fetchImpl?: FetchLike
@@ -938,7 +940,7 @@ async function pollBip77Send(params: {
             processed.psbtBase64,
             originalPsbtBase64,
             params.paymentAmountSats,
-            params.disableOutputSubstitution,
+            BIP77_DISABLE_OUTPUT_SUBSTITUTION,
             params.callbacks,
             'v2',
             params.outputScriptsHex
@@ -1016,7 +1018,6 @@ async function sendBip77(params: {
   payjoinUri: string
   originalPsbtBase64: string
   paymentAmountSats: number
-  disableOutputSubstitution: boolean
   callbacks: PayjoinWalletCallbacks
   outputScriptsHex: string[]
   fetchImpl?: FetchLike
@@ -1028,7 +1029,6 @@ async function sendBip77(params: {
     accountId: params.accountId ?? 'unknown',
     callbacks: params.callbacks,
     deps: params.deps,
-    disableOutputSubstitution: params.disableOutputSubstitution,
     fetchImpl: params.fetchImpl,
     originalPsbtBase64: params.originalPsbtBase64,
     outputScriptsHex: params.outputScriptsHex,
@@ -1052,7 +1052,6 @@ async function sendBip77(params: {
   const polled = await pollBip77Send({
     callbacks: params.callbacks,
     deps: params.deps,
-    disableOutputSubstitution: params.disableOutputSubstitution,
     fetchImpl: params.fetchImpl,
     outputScriptsHex: params.outputScriptsHex,
     paymentAmountSats: params.paymentAmountSats,

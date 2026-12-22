@@ -83,7 +83,10 @@ import {
   hasPayjoinParam,
   parsePayjoinUri
 } from '@/utils/payjoinUri'
-import { buildPayjoinWalletCallbacks } from '@/utils/payjoinWallet'
+import {
+  buildPayjoinWalletCallbacks,
+  payjoinMovedPayment
+} from '@/utils/payjoinWallet'
 import {
   extractTransactionDataFromPSBT,
   extractTransactionIdFromPSBT
@@ -328,6 +331,13 @@ export default function SignTransaction() {
   const [rawTx, setRawTx] = useState('')
 
   const trimmedRawTx = rawTx.trim()
+  const payjoinReviewHintKey = payjoinMovedPayment(
+    outputs,
+    trimmedRawTx,
+    bitcoinjsNetwork(accountNetwork)
+  )
+    ? 'transaction.build.payjoin.reviewHintMoved'
+    : 'transaction.build.payjoin.reviewHint'
   const arkBoardIntent = useArkBoardFundingIntent(outputs)
   const isArkBoardFunding = arkBoardIntent !== undefined
   // A board funding tx must reach the network only after the Ark server
@@ -646,14 +656,10 @@ export default function SignTransaction() {
   }
 
   async function pollSenderSession(session: PayjoinSession) {
-    const parsed = parsePayjoinUri(session.uri || payjoinUri || '')
-    const disableOutputSubstitution =
-      (parsed.params?.pjos ?? session.pjos) === 0
     const pollCallbacks = buildCallbacks()
     const result = await pollBip77Send({
       callbacks: pollCallbacks,
       deps: getPayjoinDeps(),
-      disableOutputSubstitution,
       outputScriptsHex: pollCallbacks.outputScriptsHex,
       paymentAmountSats: session.amountSats ?? paymentAmountSats,
       session,
@@ -811,8 +817,6 @@ export default function SignTransaction() {
       accountId: id,
       callbacks,
       deps: getPayjoinDeps(),
-      disableOutputSubstitution:
-        (parsed.params?.pjos ?? PAYJOIN_DEFAULT_PJOS) === 0,
       originalPsbtBase64: originalBase64,
       outputScriptsHex: callbacks.outputScriptsHex,
       payjoinUri,
@@ -1040,7 +1044,7 @@ export default function SignTransaction() {
                   size="sm"
                   center
                 >
-                  {t('transaction.build.payjoin.reviewHint')}
+                  {t(payjoinReviewHintKey)}
                 </SSText>
               </SSVStack>
             ) : null}

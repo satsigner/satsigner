@@ -4771,6 +4771,7 @@
     "build.payjoin.previewNote.title": "Payjoin invoice",
     "build.payjoin.reviewHint": "Receiver contributed a coin. Review the transaction before broadcasting.",
     "build.payjoin.skip": "Continue without Payjoin",
+    "build.payjoin.reviewHintMoved": "The receiver moved this payment to another of their addresses. Review the transaction before broadcasting.",
     "build.payjoin.stage.checkingProposal": "Checking mailbox for the proposal…",
     "build.payjoin.stage.checkingProposalHint": "The receiver is contributing a coin. This can take a moment.",
     "build.payjoin.stage.postingOriginal": "Sending the original to the mailbox…",
