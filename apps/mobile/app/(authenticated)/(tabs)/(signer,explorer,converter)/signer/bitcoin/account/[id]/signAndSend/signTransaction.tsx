@@ -22,6 +22,7 @@ import {
 } from '@/api/payjoin'
 import { SSIconSuccess } from '@/components/icons'
 import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
+import SSAddressDisplay from '@/components/SSAddressDisplay'
 import SSBrantaPayee from '@/components/SSBrantaPayee'
 import SSButton from '@/components/SSButton'
 import SSLoader from '@/components/SSLoader'
@@ -1044,22 +1045,31 @@ export default function SignTransaction() {
                 >
                   {t('transaction.build.payjoin.moved.hint')}
                 </SSText>
-                <SSVStack gap="xxs" itemsCenter>
-                  <SSText color="muted" size="xs" uppercase>
+                <SSVStack gap="xs" widthFull>
+                  <SSText color="muted" size="xs" uppercase center>
                     {t('transaction.build.payjoin.moved.entered')}
                   </SSText>
-                  <SSText type="mono" size="xs" color="muted" center>
-                    {movedPayment.enteredAddress}
-                  </SSText>
+                  <SSAddressDisplay
+                    address={movedPayment.enteredAddress}
+                    size="sm"
+                    variant="outline"
+                  />
                 </SSVStack>
-                <SSVStack gap="xxs" itemsCenter>
-                  <SSText color="muted" size="xs" uppercase>
+                <SSVStack gap="xs" widthFull>
+                  <SSText color="muted" size="xs" uppercase center>
                     {t('transaction.build.payjoin.moved.paid')}
                   </SSText>
-                  <SSText type="mono" size="xs" center>
-                    {movedPayment.paidAddress ??
-                      t('transaction.build.payjoin.moved.noAddress')}
-                  </SSText>
+                  {movedPayment.paidAddress ? (
+                    <SSAddressDisplay
+                      address={movedPayment.paidAddress}
+                      size="sm"
+                      variant="outline"
+                    />
+                  ) : (
+                    <SSText size="xs" center>
+                      {t('transaction.build.payjoin.moved.noAddress')}
+                    </SSText>
+                  )}
                 </SSVStack>
               </SSVStack>
             ) : null}
