@@ -5341,14 +5341,16 @@ document.addEventListener('DOMContentLoaded', () => {
   // ?scroll=<selector>: scroll that element into view inside the screen (homepage feature cards)
   const scrollTo = demoQuery.get('scroll')
   if (scrollTo) {
-    setTimeout(() => {
-      const target = [...document.querySelectorAll('.phone-screen > section:not([hidden]) ' + scrollTo)][0]
-      let box = target && target.parentElement
-      while (box && box.scrollHeight <= box.clientHeight + 1) box = box.parentElement
-      if (target && box) box.scrollTop += target.getBoundingClientRect().top - box.getBoundingClientRect().top - 24
-    }, 150)
+    setTimeout(() => scrollScreenTo(scrollTo), 150)
   }
 })
+
+function scrollScreenTo(selector) {
+  const target = document.querySelector('.phone-screen > section:not([hidden]) ' + selector)
+  let box = target && target.parentElement
+  while (box && box.scrollHeight <= box.clientHeight + 1) box = box.parentElement
+  if (target && box) box.scrollTop += target.getBoundingClientRect().top - box.getBoundingClientRect().top - 24
+}
 
 window.addEventListener('message', (event) => {
   if (event.origin !== location.origin) return
@@ -5822,14 +5824,7 @@ window.satSignerDemo = {
   open(screen, scroll) {
     if (screen) go(screen)
     else startOnboarding()
-    if (scroll) {
-      requestAnimationFrame(() => {
-        const target = [...document.querySelectorAll('.phone-screen > section:not([hidden]) ' + scroll)][0]
-        let box = target && target.parentElement
-        while (box && box.scrollHeight <= box.clientHeight + 1) box = box.parentElement
-        if (target && box) box.scrollTop += target.getBoundingClientRect().top - box.getBoundingClientRect().top - 24
-      })
-    }
+    if (scroll) requestAnimationFrame(() => scrollScreenTo(scroll))
   },
   play: playDemo,
   stop: stopDemo
