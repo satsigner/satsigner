@@ -1,7 +1,6 @@
 import type { Href } from 'expo-router'
 
 import { SATS_PER_BITCOIN } from '@/constants/btc'
-import { t } from '@/locales'
 import type {
   ConverterDashboardData,
   DashboardWidgetTone,
@@ -12,7 +11,7 @@ import type {
   SignerLayerKey
 } from '@/types/ui/dashboard'
 import type { CurrencyUnit } from '@/types/ui/displayPreferences'
-import { formatSpacedSatsAmount } from '@/utils/format'
+import { formatSpacedSatsAmount, getCurrencyUnitLabel } from '@/utils/format'
 import { nostrAccountHref } from '@/utils/nostrNavigation'
 
 export const BLOCKS_PER_HALVING = 210_000
@@ -160,7 +159,6 @@ export const EMPTY_VALUE = '—'
 // Marks where an amount node goes inside a translated sentence.
 export const AMOUNT_SLOT = '\u0000'
 
-// The unit stays hidden while masked: BTC versus sats would reveal magnitude.
 export function splitSatsAmount(
   sats: number,
   privacyMode = false,
@@ -176,8 +174,7 @@ export function splitSatsAmount(
     currencyUnit,
     useZeroPadding
   )
-  const unit = currencyUnit === 'btc' ? t('bitcoin.btc') : t('bitcoin.sats')
-  return { unit, value }
+  return { unit: getCurrencyUnitLabel(currencyUnit), value }
 }
 
 export function splitSatsPerFiat(

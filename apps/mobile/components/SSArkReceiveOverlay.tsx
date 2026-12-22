@@ -24,7 +24,7 @@ import { t } from '@/locales'
 import { Colors, Layout } from '@/styles'
 import type { ArkReceiveOverlayEvent } from '@/types/models/Ark'
 import type { DisplayPreferences } from '@/types/ui/displayPreferences'
-import { formatFiatPrice } from '@/utils/format'
+import { formatFiatPrice, getCurrencyUnitLabel } from '@/utils/format'
 
 const AnimatedCircle = createAnimatedComponent(Circle)
 const AnimatedPath = createAnimatedComponent(Path)
@@ -209,9 +209,7 @@ function ReceiveOverlayContent({
                   weight="light"
                 />
                 <SSText size="lg" color="muted">
-                  {currencyUnit === 'btc'
-                    ? t('bitcoin.btc')
-                    : t('bitcoin.sats')}
+                  {getCurrencyUnitLabel(currencyUnit)}
                 </SSText>
               </SSVStack>
             </SSVStack>

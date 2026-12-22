@@ -38,7 +38,8 @@ import {
   formatDate,
   formatFiatPrice,
   formatNumber,
-  formatSatsAsBtc
+  formatSatsAsBtc,
+  getCurrencyUnitLabel
 } from '@/utils/format'
 import { classifySpecialOutput, specialOutputTag } from '@/utils/specialOutput'
 
@@ -359,9 +360,7 @@ export default function ExplorerTransactionDetail() {
                     weight="light"
                   />
                   <SSText color="muted">
-                    {currencyUnit === 'btc'
-                      ? t('bitcoin.btc')
-                      : t('bitcoin.sats')}
+                    {getCurrencyUnitLabel(currencyUnit)}
                   </SSText>
                 </SSHStack>
               </SSVStack>

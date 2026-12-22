@@ -62,7 +62,7 @@ import { t } from '@/locales'
 import { Colors, Sizes, Typography } from '@/styles'
 import type { LNDCombinedTransaction } from '@/types/models/Lightning'
 import { satsToFiat } from '@/utils/fiat'
-import { formatNumber, truncate } from '@/utils/format'
+import { formatNumber, getCurrencyUnitLabel, truncate } from '@/utils/format'
 import type { LightningBubbleChannelRow } from '@/utils/lightningChannelsBubbleLayout'
 import {
   lightningChannelHref,
@@ -589,9 +589,7 @@ export default function NodeDetailPage() {
               size="xs"
               style={styles.transactionSatsSuffix}
             >
-              {currencyUnit === 'btc'
-                ? t('bitcoin.btc')
-                : t('bitcoin.sats').toLowerCase()}
+              {getCurrencyUnitLabel(currencyUnit)}
             </SSText>
             <SSText
               color="muted"

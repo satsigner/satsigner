@@ -138,6 +138,10 @@ function formatMaskedFiat(fiat: number, privacyMode: boolean) {
   return privacyMode ? PRIVACY_MASK : formatNumber(fiat, 2)
 }
 
+function getCurrencyUnitLabel(currencyUnit: CurrencyUnit = 'sats') {
+  return currencyUnit === 'btc' ? t('bitcoin.btc') : t('bitcoin.sats')
+}
+
 function formatSpacedSatsAmount(
   sats: number,
   decimals = 0,
@@ -157,7 +161,7 @@ function formatMaskedSats(
   currencyUnit: CurrencyUnit = 'sats',
   useZeroPadding = false
 ) {
-  const unit = currencyUnit === 'btc' ? t('bitcoin.btc') : t('bitcoin.sats')
+  const unit = getCurrencyUnitLabel(currencyUnit)
   if (privacyMode) {
     return `${PRIVACY_MASK} ${unit}`
   }
@@ -622,6 +626,7 @@ export {
   formatTimestamp,
   formatTxId,
   formatTxOutputToUtxo,
+  getCurrencyUnitLabel,
   trimOnionAddress,
   truncate
 }

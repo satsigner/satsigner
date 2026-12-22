@@ -13,6 +13,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { SSIconBubbles, SSIconList } from '@/components/icons'
 import SSAddressDisplay from '@/components/SSAddressDisplay'
 import SSAddressExposureCard from '@/components/SSAddressExposureCard'
+import SSAmountDisplay from '@/components/SSAmountDisplay'
 import SSBackendSourceLabel from '@/components/SSBackendSourceLabel'
 import SSBubbleChart from '@/components/SSBubbleChart'
 import SSButton from '@/components/SSButton'
@@ -22,10 +23,8 @@ import SSExplorerCapabilityBanner from '@/components/SSExplorerCapabilityBanner'
 import SSIconButton from '@/components/SSIconButton'
 import SSLoader from '@/components/SSLoader'
 import SSSeparator from '@/components/SSSeparator'
-import SSStyledSatText from '@/components/SSStyledSatText'
 import SSText from '@/components/SSText'
 import { getExplorerExampleAddress } from '@/constants/explorerExamples'
-import { PRIVACY_MASK } from '@/constants/privacy'
 import { FIAT_DATA_SETTINGS_ROUTE } from '@/constants/routes'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import { useExplorerAddress } from '@/hooks/useExplorerAddress'
@@ -247,25 +246,15 @@ export default function ExplorerAddressDetail() {
             <SSVStack gap="none" style={styles.header}>
               <SSVStack gap="xs" style={styles.headerAmount}>
                 <SSHStack gap="xs" style={styles.headerAmountRow}>
-                  {display.privacyMode ? (
-                    <SSText size="3xl" weight="light">
-                      {PRIVACY_MASK}
-                    </SSText>
-                  ) : (
-                    <SSStyledSatText
-                      amount={totalBalance}
-                      currency={display.currencyUnit}
-                      decimals={0}
-                      noColor
-                      useZeroPadding={display.useZeroPadding}
-                      weight="light"
-                    />
-                  )}
-                  <SSText color="muted">
-                    {display.currencyUnit === 'btc'
-                      ? t('bitcoin.btc')
-                      : t('bitcoin.sats')}
-                  </SSText>
+                  <SSAmountDisplay
+                    amount={totalBalance}
+                    currency={display.currencyUnit}
+                    decimals={0}
+                    noColor
+                    privacyMode={display.privacyMode}
+                    useZeroPadding={display.useZeroPadding}
+                    weight="light"
+                  />
                 </SSHStack>
               </SSVStack>
               <SSHStack gap="xs">

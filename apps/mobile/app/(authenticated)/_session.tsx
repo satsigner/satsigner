@@ -16,6 +16,7 @@ import { pruneCache } from '@/db/nostrCache'
 import { useArkExitWatcher } from '@/hooks/useArkExits'
 import { useArkNotifications } from '@/hooks/useArkNotifications'
 import { useArkSwapRunner } from '@/hooks/useArkSwaps'
+import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import { useEcashPendingMintRunner } from '@/hooks/useEcashPendingMintRunner'
 import { useFetchBitcoinPrice } from '@/hooks/useFetchBitcoinPrice'
 import useSyncAccountWithAddress from '@/hooks/useSyncAccountWithAddress'
@@ -26,8 +27,6 @@ import { useArkReceiveOverlayStore } from '@/store/arkReceiveOverlay'
 import { useAuthStore } from '@/store/auth'
 import { useBlockchainStore } from '@/store/blockchain'
 import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
-import { usePriceStore } from '@/store/price'
-import { useSettingsStore } from '@/store/settings'
 import { useWalletsStore } from '@/store/wallets'
 import type { Account } from '@/types/models/Account'
 import type { PageParams, PageRoute } from '@/types/navigation/page'
@@ -64,12 +63,8 @@ function ArkReceiveOverlayMount() {
       state.dismissReceive
     ])
   )
-  const [fiatCurrency, btcPrice] = usePriceStore(
-    useShallow((state) => [state.fiatCurrency, state.btcPrice])
-  )
-  const [currencyUnit, useZeroPadding] = useSettingsStore(
-    useShallow((state) => [state.currencyUnit, state.useZeroPadding])
-  )
+  const { btcPrice, currencyUnit, fiatCurrency, useZeroPadding } =
+    useDisplayPreferences()
 
   return (
     <SSArkReceiveOverlay
