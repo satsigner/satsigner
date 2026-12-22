@@ -763,13 +763,16 @@ if (typeof Swiper !== 'undefined') {
       demoWrap.classList.toggle('is-open', open);
     }
 
+    function undismissDemoMenu() {
+      demoWrap.classList.remove('is-dismissed');
+    }
+
     demoWrap.addEventListener('mouseenter', placeDemoMenu);
+    demoWrap.addEventListener('mouseenter', undismissDemoMenu);
+    demoWrap.addEventListener('mouseleave', undismissDemoMenu);
     demoWrap.addEventListener('focusin', placeDemoMenu);
-    demoWrap.addEventListener('mouseleave', function () {
-      demoWrap.classList.remove('is-dismissed');
-    });
     demoLink.addEventListener('click', function () {
-      demoWrap.classList.remove('is-dismissed');
+      undismissDemoMenu();
       setDemoMenu(!demoWrap.classList.contains('is-open'));
     });
 
