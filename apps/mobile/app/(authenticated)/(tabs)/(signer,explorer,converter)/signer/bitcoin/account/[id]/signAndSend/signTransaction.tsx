@@ -42,7 +42,10 @@ import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn as _tn } from '@/locales'
-import { cosignArkBoardFunding } from '@/services/arkBoardFunding'
+import {
+  blockMovedPaymentFeeBump,
+  cosignArkBoardFunding
+} from '@/services/arkBoardFunding'
 import { recordSentTransaction } from '@/services/sentTransaction'
 import { useAccountsStore } from '@/store/accounts'
 import { useArkStore } from '@/store/ark'
@@ -481,11 +484,6 @@ export default function SignTransaction() {
     if (id && sentTxid) {
       recordSentTransaction(id, sentTxid)
     }
-    // The receiver may have moved the payment to an Ark board, which has an
-    // exit only under this txid: a fee bump would strand the receiver's coins.
-    if (movedPayment && sentTxid) {
-      useArkStore.getState().addBoardFundingTxid(sentTxid)
-    }
     navigateAfterBroadcast(sentTxid)
     // The next send on this account must start from an empty builder.
     clearTransaction()
@@ -614,6 +612,12 @@ export default function SignTransaction() {
   function applyPayjoinProposal(psbtBase64: string) {
     const payjoinPsbt = new Psbt(psbtBase64)
     const hex = payjoinPsbt.extractTxHex()
+    // Before the signed transaction can be copied, shared or broadcast.
+    blockMovedPaymentFeeBump({
+      network: accountNetwork,
+      outputs,
+      signedTxHex: hex
+    })
     setPsbt(payjoinPsbt)
     // Persist into the draft so a crash mid-broadcast can resume signed.
     setSignedTx(hex, psbtBase64)
