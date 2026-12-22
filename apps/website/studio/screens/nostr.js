@@ -1237,6 +1237,8 @@ function noEnsureAgentSession() {
   }
 }
 
+const NO_CHAT_SCREENS = ['nostr-chat-peer', 'nostr-chat-agent']
+
 registerScreen('nostr-chat-agent', {
   source: NO_SRC + 'account/[npub]/chat/[peer].tsx',
   title: () => {
@@ -1245,6 +1247,7 @@ registerScreen('nostr-chat-agent', {
   },
   back: noBack('nostr-chat-agent', 'nostr-chat'),
   render: () => {
+    noRemember('nostr-chat-agent')
     noEnsureAgentSession()
     return kitScreens['nostr-chat-peer'].render()
   },
@@ -1406,7 +1409,7 @@ registerScreen('nostr-chat-peer', {
             at: Date.now()
           })
         }
-        return openKitScreen('nostr-chat-peer')
+        return openKitScreen(kitCurrent)
       }
       const payBtn = e.target.closest('[data-pay-msg]')
       if (payBtn && !payBtn.disabled) {
@@ -1421,7 +1424,7 @@ registerScreen('nostr-chat-peer', {
             }
           }
           ss.toast(`⚡ Paid ${(msg.paymentRequest.amountSats || 0).toLocaleString('en-US')} sats (demo)`, document.getElementById('view-kit'))
-          return openKitScreen('nostr-chat-peer')
+          return openKitScreen(kitCurrent)
         }
       }
       const signToggle = e.target.closest('[data-sign-toggle]')
@@ -1429,7 +1432,7 @@ registerScreen('nostr-chat-peer', {
         noState.chatExpandedSign = noState.chatExpandedSign || {}
         const k = signToggle.dataset.signToggle
         noState.chatExpandedSign[k] = !noState.chatExpandedSign[k]
-        return openKitScreen('nostr-chat-peer')
+        return openKitScreen(kitCurrent)
       }
       const signApprove = e.target.closest('[data-sign-approve]')
       if (signApprove) {
@@ -1437,7 +1440,7 @@ registerScreen('nostr-chat-peer', {
         if (msg && msg.signRequests) {
           msg.signRequests.state = 'answered'
           ss.toast(noT('nip46.chat.signed'), document.getElementById('view-kit'))
-          return openKitScreen('nostr-chat-peer')
+          return openKitScreen(kitCurrent)
         }
       }
       const signReject = e.target.closest('[data-sign-reject]')
@@ -1446,13 +1449,13 @@ registerScreen('nostr-chat-peer', {
         if (msg && msg.signRequests) {
           msg.signRequests.state = 'rejected'
           ss.toast(noT('nip46.chat.rejected'), document.getElementById('view-kit'))
-          return openKitScreen('nostr-chat-peer')
+          return openKitScreen(kitCurrent)
         }
       }
       if (e.target.closest('#no-chat-send') && input.value.trim()) {
         const peer = noState.peer
         ;(noState.chats[peer] = noState.chats[peer] || []).push({ from: noMe.npub, text: input.value.trim(), at: Date.now() })
-        openKitScreen('nostr-chat-peer')
+        openKitScreen(kitCurrent)
         // A fixture reply so the thread feels alive.
         const generation = noPersonaGeneration()
         setTimeout(() => {
@@ -1469,7 +1472,7 @@ registerScreen('nostr-chat-peer', {
             meta.agentState.spent = { ...meta.agentState.spent, amount: meta.agentState.spent.amount + 12 }
           }
           noState.chats[peer].push({ from: peer, text: 'Got it (demo reply).', at: Date.now(), ...(agent ? { agent } : {}) })
-          if (kitCurrent === 'nostr-chat-peer' && noState.peer === peer) openKitScreen('nostr-chat-peer')
+          if (NO_CHAT_SCREENS.includes(kitCurrent) && noState.peer === peer) openKitScreen(kitCurrent)
         }, 1400)
       }
     })
