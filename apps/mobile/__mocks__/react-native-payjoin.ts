@@ -281,7 +281,9 @@ async function receiverFinalizeWithoutInputs(
   if (!mailbox.originalPsbtBase64) {
     throw new Error('no original proposal to finalize; poll first')
   }
-  if (boardScriptHex && mailbox.senderForbidsSubstitution) {
+  const movesPayment =
+    !!boardScriptHex && boardScriptHex !== data.receiveScriptHex
+  if (movesPayment && mailbox.senderForbidsSubstitution) {
     throw new Error(
       'Changing the receiver output script pubkey is not allowed when output substitution is disabled'
     )

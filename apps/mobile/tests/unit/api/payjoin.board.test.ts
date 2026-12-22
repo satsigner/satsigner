@@ -64,7 +64,10 @@ const PENDING_BOARD = {
 }
 const SENDER_OUTPOINT_TXID = 'aa'.repeat(32)
 
-function buildOriginalPsbt(paymentSats = PAYMENT_SATS): string {
+function buildOriginalPsbt(
+  paymentSats = PAYMENT_SATS,
+  paymentScript = boardingWalletScript
+): string {
   const psbt = new bitcoinjs.Psbt({ network: TESTNET })
   psbt.addInput({
     hash: SENDER_OUTPOINT_TXID,
@@ -75,7 +78,7 @@ function buildOriginalPsbt(paymentSats = PAYMENT_SATS): string {
       value: 100_000n
     }
   })
-  psbt.addOutput({ script: boardingWalletScript, value: BigInt(paymentSats) })
+  psbt.addOutput({ script: paymentScript, value: BigInt(paymentSats) })
   psbt.addOutput({ script: changeScript, value: 49_000n })
   return psbt.toBase64()
 }
@@ -281,6 +284,39 @@ describe('payjoin ark boarding', () => {
     expect(boardArkPsbtMock).not.toHaveBeenCalled()
   })
 
+  it('finishes a QR saved by 0.3.x, which holds the board address itself', async () => {
+    const { address, ...savedBoard } = BOARD_FUNDING
+    const session = await createReceivePayjoinSession({
+      accountId: 'ark1',
+      address,
+      board: { serverId: 'second', ...savedBoard },
+      deps: getPayjoinDeps(),
+      network: 'signet'
+    })
+    await createSenderSession({
+      disableOutputSubstitution: true,
+      originalPsbtBase64: buildOriginalPsbt(PAYMENT_SATS, boardScript),
+      pjUri: session.uri
+    })
+
+    const finalized = await finalize(
+      await pollOnce(session),
+      recordingFetch([])
+    )
+
+    expect(finalized).toMatchObject({
+      status: 'completed',
+      txid: PENDING_BOARD.txid
+    })
+    expect(getArkBoardFundingAddressMock).not.toHaveBeenCalled()
+    expect(boardArkPsbtMock).toHaveBeenCalledWith(
+      'second',
+      'ark1',
+      finalized.proposalPsbtBase64,
+      expect.objectContaining(BOARD_FUNDING)
+    )
+  })
+
   it('answers with the original when the server refuses the board, and never retries', async () => {
     const session = await createBoardSessionWithOriginal()
     boardArkPsbtMock.mockRejectedValue(new Error('server rejected board'))
@@ -381,7 +417,26 @@ describe('payjoin ark boarding', () => {
     expect(boardArkPsbtMock).toHaveBeenCalledTimes(1)
   })
 
-  it('falls back when a retry derives a proposal with a different txid', async () => {
+  it('keeps a registered board when its proposal can no longer be posted', async () => {
+    const session = await createBoardSessionWithOriginal()
+    const failed = await finalize(session, recordingFetch([], 1))
+    const posts: string[] = []
+
+    const ended = await finalize(
+      { ...failed, expiresAt: Date.now() - 1 },
+      recordingFetch(posts)
+    )
+
+    expect(ended).toMatchObject({
+      nativeState: undefined,
+      status: 'completed',
+      txid: PENDING_BOARD.txid
+    })
+    expect(posts).toHaveLength(0)
+    expect(boardArkPsbtMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('posts nothing when a retry derives a proposal with a different txid', async () => {
     const session = await createBoardSessionWithOriginal()
     const posts: string[] = []
 
@@ -396,10 +451,11 @@ describe('payjoin ark boarding', () => {
     )
 
     expect(finalized).toMatchObject({
-      error: 'board proposal txid changed on retry',
-      status: 'fallback'
+      nativeState: undefined,
+      status: 'completed',
+      txid: PENDING_BOARD.txid
     })
-    expect(posts).toStrictEqual([buildOriginalPsbt()])
+    expect(posts).toHaveLength(0)
     expect(boardArkPsbtMock).not.toHaveBeenCalled()
   })
 

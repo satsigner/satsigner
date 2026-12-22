@@ -1,4 +1,9 @@
-import type { ArkBoardFunding, ArkServerId } from '@/types/models/Ark'
+import type {
+  ArkBoardFunding,
+  ArkBoardFundingInfo,
+  ArkBoardFundingKey,
+  ArkServerId
+} from '@/types/models/Ark'
 
 type PayjoinProtocolVersion = 'v1' | 'v2'
 
@@ -43,10 +48,16 @@ type PayjoinSessionRole = 'sender' | 'receiver'
  * ark server cosigned, so repeating a failed directory post derives the same
  * proposal.
  */
-type PayjoinBoardDestination = {
-  serverId: ArkServerId
-  funding?: ArkBoardFunding
-}
+type PayjoinBoardDestination =
+  | { serverId: ArkServerId; funding?: ArkBoardFunding }
+  | LegacyPayjoinBoardDestination
+
+/** Saved by 0.3.x, whose session address is the board funding address itself. */
+type LegacyPayjoinBoardDestination = { serverId: ArkServerId } & Pick<
+  ArkBoardFundingInfo,
+  'expiryHeight' | 'session'
+> &
+  ArkBoardFundingKey
 
 type PayjoinSessionStatus =
   | 'idle'
@@ -123,6 +134,8 @@ type PayjoinSendResult =
 
 type PayjoinWalletCallbacks = {
   isScriptOwned: (scriptHex: string) => boolean | Promise<boolean>
+  /** The payee was verified by its address, so the payment cannot move. */
+  payeeVerified?: boolean
   /** Read only by the BIP78 manual receive path; BIP77 uses PayjoinDeps. */
   hasSeenInput: (outpoint: string) => boolean | Promise<boolean>
   /** Read only by the BIP78 manual receive path; BIP77 uses PayjoinDeps. */
@@ -134,8 +147,6 @@ type PayjoinWalletCallbacks = {
       >
   signPsbt: (psbtBase64: string) => string | Promise<string>
   testMempoolAccept?: (txHex: string) => boolean | Promise<boolean>
-  /** The payee was verified by its address, so the payment cannot move. */
-  payeeVerified?: boolean
 }
 
 type PayjoinNativeRequest = {

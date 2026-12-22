@@ -1666,7 +1666,7 @@ type BoardProposalOutcome =
       request: PayjoinNativeRequest
       session: PayjoinSession
     }
-  | { kind: 'fallback'; session: PayjoinSession }
+  | { kind: 'ended'; session: PayjoinSession }
 
 /**
  * Finalize a board payjoin receive. The session address belongs to the ark
@@ -1677,7 +1677,8 @@ type BoardProposalOutcome =
  * only then is it posted back to the directory: once the sender can see the
  * proposal it may broadcast at any moment, so the board must already exist.
  *
- * A payment that cannot board falls back to the boarding wallet.
+ * A payment that cannot board falls back to the boarding wallet, but never
+ * once the board is registered: the sender may already hold that proposal.
  */
 async function finalizeBoardReceiverPayjoin(
   params: BoardReceiverParams
@@ -1699,10 +1700,13 @@ async function finalizeBoardReceiverPayjoin(
   })
 
   const outcome = await registerBoardProposal(params, board, nativeState).catch(
-    (error: unknown) => fallBackToBoardingWallet(params, nativeState, error)
+    (error: unknown) =>
+      session.txid
+        ? endRegisteredBoard(params, error)
+        : fallBackToBoardingWallet(params, nativeState, error)
   )
   sessions.upsertSession(outcome.session)
-  if (outcome.kind === 'fallback') {
+  if (outcome.kind === 'ended') {
     return outcome.session
   }
 
@@ -1714,19 +1718,53 @@ async function finalizeBoardReceiverPayjoin(
     return failBoardSession(sessions, outcome.session, compactError(error))
   }
 
+  const completed = toCompletedBoardSession(
+    outcome.session,
+    settings.sessionTtlMs
+  )
+  sessions.upsertSession(completed)
+  return completed
+}
+
+// The native handle goes: the pending board is registered with bark, which now
+// owns confirmation tracking.
+function toCompletedBoardSession(
+  session: PayjoinSession,
+  sessionTtlMs: number
+): PayjoinSession {
   const now = Date.now()
-  const updated: PayjoinSession = {
-    ...outcome.session,
+  return {
+    ...session,
     error: undefined,
-    expiresAt: Math.max(session.expiresAt, now + settings.sessionTtlMs),
-    // Drop native handle after the proposal is posted — the pending board is
-    // registered with bark, which now owns confirmation tracking.
+    expiresAt: Math.max(session.expiresAt, now + sessionTtlMs),
     nativeState: undefined,
     status: 'completed',
     updatedAt: now
   }
-  sessions.upsertSession(updated)
-  return updated
+}
+
+function endRegisteredBoard(
+  { deps, session }: BoardReceiverParams,
+  error: unknown
+): BoardProposalOutcome {
+  payjoinWarn('board payjoin stops posting its proposal', {
+    error: compactError(error),
+    sessionId: session.id
+  })
+  return {
+    kind: 'ended',
+    session: toCompletedBoardSession(session, deps.settings.sessionTtlMs)
+  }
+}
+
+function savedBoardFunding(
+  board: PayjoinBoardDestination,
+  address: string
+): ArkBoardFunding | undefined {
+  if (!('expiryHeight' in board)) {
+    return board.funding
+  }
+  return { ...board, address }
 }
 
 /**
@@ -1744,7 +1782,7 @@ async function registerBoardProposal(
     throw new Error(PAYJOIN_BOARD_PROPOSAL_EXPIRED_ERROR)
   }
   const funding =
-    board.funding ??
+    savedBoardFunding(board, session.address) ??
     (await getArkBoardFundingAddress(board.serverId, session.accountId))
   const boardScriptHex = addressScriptHex(
     funding.address,
@@ -1807,7 +1845,7 @@ async function fallBackToBoardingWallet(
       })
     })
   return {
-    kind: 'fallback',
+    kind: 'ended',
     session: {
       ...session,
       error: reason,
@@ -1833,8 +1871,7 @@ function failBoardSession(
   return updated
 }
 
-// The ark account owns no onchain outpoints; the replay check still guards
-// against a sender probing with an input it already used in a past session.
+// This receiver signs nothing, so a proposal cannot spend an input it owns.
 function boardWalletChecks(sessions: PayjoinSessionStore) {
   return {
     isOutpointOwned: () => false,
