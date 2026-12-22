@@ -134,6 +134,8 @@ type PayjoinWalletCallbacks = {
       >
   signPsbt: (psbtBase64: string) => string | Promise<string>
   testMempoolAccept?: (txHex: string) => boolean | Promise<boolean>
+  /** The payee was verified by its address, so the payment cannot move. */
+  payeeVerified?: boolean
 }
 
 type PayjoinNativeRequest = {

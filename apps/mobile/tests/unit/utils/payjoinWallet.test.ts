@@ -1,5 +1,6 @@
 import * as bitcoinjs from 'bitcoinjs-lib'
 
+import type { Output } from '@/types/models/Output'
 import {
   buildPayjoinWalletCallbacks,
   payjoinMovedPayment
@@ -54,6 +55,36 @@ describe('buildPayjoinWalletCallbacks listCandidateOutpoints', () => {
     })
 
     expect(callbacks.listCandidateOutpoints()).toHaveLength(0)
+  })
+})
+
+describe('buildPayjoinWalletCallbacks payeeVerified', () => {
+  const payment = {
+    amount: 50_000,
+    label: '',
+    localId: 'output-1',
+    to: 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'
+  }
+  const branta = {
+    logoUrl: '',
+    name: 'Shop',
+    verifyUrl: 'https://guardrail.branta.pro/v2/verify/shop'
+  }
+
+  function payeeVerifiedFor(outputs: Output[]) {
+    return buildPayjoinWalletCallbacks({
+      hasSeenInput: () => false,
+      markInputSeen: () => undefined,
+      network: bitcoinjs.networks.testnet,
+      outputs,
+      signPsbt: (psbt) => psbt,
+      utxos: []
+    }).payeeVerified
+  }
+
+  it('is true only when a recipient was verified by its address', () => {
+    expect(payeeVerifiedFor([{ ...payment, branta }])).toBe(true)
+    expect(payeeVerifiedFor([payment])).toBe(false)
   })
 })
 

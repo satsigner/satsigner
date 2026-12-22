@@ -258,6 +258,29 @@ describe('payjoin ark boarding', () => {
     expect(boardArkPsbtMock).not.toHaveBeenCalled()
   })
 
+  it('never moves a payment whose payee was verified by its address', async () => {
+    const session = await createBoardSession()
+    await startBip77Send({
+      accountId: 'btc1',
+      callbacks: { ...callbacks, payeeVerified: true },
+      deps: getPayjoinDeps(),
+      fetchImpl: recordingFetch([]),
+      originalPsbtBase64: buildOriginalPsbt(),
+      outputScriptsHex: [boardingWalletScript.toString('hex')],
+      payjoinUri: session.uri,
+      paymentAmountSats: PAYMENT_SATS,
+      quickPollMs: 0
+    })
+
+    const finalized = await finalize(
+      await pollOnce(session),
+      recordingFetch([])
+    )
+
+    expect(finalized.status).toBe('fallback')
+    expect(boardArkPsbtMock).not.toHaveBeenCalled()
+  })
+
   it('answers with the original when the server refuses the board, and never retries', async () => {
     const session = await createBoardSessionWithOriginal()
     boardArkPsbtMock.mockRejectedValue(new Error('server rejected board'))

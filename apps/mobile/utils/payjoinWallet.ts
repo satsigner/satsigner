@@ -5,6 +5,7 @@ import type { Output } from '@/types/models/Output'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
 import type { PayjoinWalletCallbacks } from '@/types/payjoin'
+import { payeesFromOutputs } from '@/utils/brantaPayee'
 import { filterPayjoinContributeUtxos } from '@/utils/payjoinUtxos'
 import { parseTransaction } from '@/utils/psbtInspection'
 
@@ -103,6 +104,7 @@ function buildPayjoinWalletCallbacks(params: {
     markInputSeen: params.markInputSeen,
     outputScriptsHex,
     ownedScriptsHex: [...ownedScripts],
+    payeeVerified: payeesFromOutputs(params.outputs ?? []).length > 0,
     signPsbt: params.signPsbt
   }
 }

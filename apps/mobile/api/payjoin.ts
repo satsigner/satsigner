@@ -94,10 +94,13 @@ type FetchLike = (
 
 /**
  * `pjos=0` protects v1 payloads, which a directory could alter in transit, so
- * every BIP77 receiver has to advertise it. The v2 exchange is encrypted and
- * authenticated between the two wallets, so it does not bind a v2 sender.
+ * every BIP77 receiver has to advertise it. A v2 payload is encrypted to the
+ * key in the invoice, so `pjos` does not bind a v2 sender. That key does not
+ * prove who owns the address: a payee verified by its address keeps it.
  */
-const BIP77_DISABLE_OUTPUT_SUBSTITUTION = false
+function forbidsBip77Substitution(callbacks: PayjoinWalletCallbacks): boolean {
+  return !!callbacks.payeeVerified
+}
 
 /** While >0, receiver polls should skip so a same-device send can POST the mailbox. */
 let senderPostDepth = 0
@@ -395,6 +398,7 @@ async function sendPayjoin(params: {
     return await sendBip78({
       callbacks: params.callbacks,
       disableOutputSubstitution:
+        !!params.callbacks.payeeVerified ||
         (parsed.params.pjos ?? PAYJOIN_DEFAULT_PJOS) === 0,
       endpoint: parsed.params.pj,
       fetchImpl: params.fetchImpl,
@@ -658,7 +662,7 @@ async function startBip77SendOnce(
         payjoinLog('sender try relay', { mailbox, relay })
         await fetchOhttpKeys(relay, directoryUrl)
         const created = await createSenderSession({
-          disableOutputSubstitution: BIP77_DISABLE_OUTPUT_SUBSTITUTION,
+          disableOutputSubstitution: forbidsBip77Substitution(params.callbacks),
           originalPsbtBase64: params.originalPsbtBase64,
           pjUri: params.payjoinUri
         })
@@ -693,7 +697,7 @@ async function startBip77SendOnce(
               processed.psbtBase64,
               params.originalPsbtBase64,
               params.paymentAmountSats,
-              BIP77_DISABLE_OUTPUT_SUBSTITUTION,
+              forbidsBip77Substitution(params.callbacks),
               params.callbacks,
               'v2',
               params.outputScriptsHex
@@ -739,7 +743,7 @@ async function startBip77SendOnce(
               processed.psbtBase64,
               params.originalPsbtBase64,
               params.paymentAmountSats,
-              BIP77_DISABLE_OUTPUT_SUBSTITUTION,
+              forbidsBip77Substitution(params.callbacks),
               params.callbacks,
               'v2',
               params.outputScriptsHex
@@ -940,7 +944,7 @@ async function pollBip77Send(params: {
             processed.psbtBase64,
             originalPsbtBase64,
             params.paymentAmountSats,
-            BIP77_DISABLE_OUTPUT_SUBSTITUTION,
+            forbidsBip77Substitution(params.callbacks),
             params.callbacks,
             'v2',
             params.outputScriptsHex
