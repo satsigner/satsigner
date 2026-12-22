@@ -25,24 +25,64 @@ function scriptHexOf(output: { script: Buffer | Uint8Array }): string {
   return Buffer.from(output.script).toString('hex')
 }
 
+function findPaymentIndices(
+  original: bitcoinjs.Psbt,
+  paymentScriptsHex: string[]
+): number[] {
+  const paymentScripts = new Set(paymentScriptsHex)
+  return original.txOutputs
+    .map((output, index) => ({ index, scriptHex: scriptHexOf(output) }))
+    .filter((entry) => paymentScripts.has(entry.scriptHex))
+    .map((entry) => entry.index)
+}
+
 /**
- * The intended payee outputs must survive the proposal unchanged in script and
- * never lose value — even when output substitution is enabled, the sender still
- * pays who it meant to. Anchored by index so a substituted attacker output at a
- * different position cannot masquerade as the payment.
+ * The output the receiver moved to another of its scripts. Only the single
+ * output that pays someone else can move, and only in place: with several
+ * payees the receiver could otherwise claim a payment meant for another one.
+ */
+function findSubstitutedIndex(params: {
+  original: bitcoinjs.Psbt
+  proposal: bitcoinjs.Psbt
+  paymentIndices: number[]
+  disableOutputSubstitution: boolean
+  isScriptOwned: (scriptHex: string) => boolean
+}): number | undefined {
+  const { original, proposal } = params
+  if (
+    params.disableOutputSubstitution ||
+    proposal.txOutputs.length !== original.txOutputs.length
+  ) {
+    return undefined
+  }
+  const payeeIndices = params.paymentIndices.filter(
+    (index) => !params.isScriptOwned(scriptHexOf(original.txOutputs[index]))
+  )
+  if (payeeIndices.length !== 1) {
+    return undefined
+  }
+  const [index] = payeeIndices
+  const moved = !bytesEqual(
+    original.txOutputs[index].script,
+    proposal.txOutputs[index].script
+  )
+  return moved ? index : undefined
+}
+
+/**
+ * The intended payee outputs must never lose value, and must keep their script
+ * unless the receiver was allowed to move it. Anchored by index so an attacker
+ * output at a different position cannot masquerade as the payment.
  */
 function checkPaymentOutputs(params: {
   original: bitcoinjs.Psbt
   proposal: bitcoinjs.Psbt
-  paymentScriptsHex: string[]
+  paymentIndices: number[]
+  substitutedIndex: number | undefined
   paymentAmountSats: number
   isScriptOwned: (scriptHex: string) => boolean
 }): ValidateProposalResult {
-  const paymentScripts = new Set(params.paymentScriptsHex)
-  const paymentIndices = params.original.txOutputs
-    .map((output, index) => ({ index, scriptHex: scriptHexOf(output) }))
-    .filter((entry) => paymentScripts.has(entry.scriptHex))
-    .map((entry) => entry.index)
+  const { paymentIndices } = params
 
   if (paymentIndices.length === 0) {
     // No known payee script to anchor (self-transfer or un-plumbed caller):
@@ -60,7 +100,10 @@ function checkPaymentOutputs(params: {
   for (const index of paymentIndices) {
     const originalOut = params.original.txOutputs[index]
     const proposalOut = params.proposal.txOutputs[index]
-    if (!proposalOut || !bytesEqual(originalOut.script, proposalOut.script)) {
+    const keepsPayee =
+      index === params.substitutedIndex ||
+      (!!proposalOut && bytesEqual(originalOut.script, proposalOut.script))
+    if (!keepsPayee) {
       return { ok: false, reason: 'payment output substituted or removed' }
     }
     if (proposalOut.value < originalOut.value) {
@@ -97,6 +140,7 @@ function checkSenderChange(params: {
   original: bitcoinjs.Psbt
   proposal: bitcoinjs.Psbt
   originalOutpoints: Set<string>
+  substitutedIndex: number | undefined
   isScriptOwned: (scriptHex: string) => boolean
 }): ValidateProposalResult {
   const originalScripts = new Set(params.original.txOutputs.map(scriptHexOf))
@@ -105,26 +149,24 @@ function checkSenderChange(params: {
     params.originalOutpoints
   )
   const newOutputSats = params.proposal.txOutputs
-    .filter((output) => !originalScripts.has(scriptHexOf(output)))
+    .filter(
+      (output, index) =>
+        index !== params.substitutedIndex &&
+        !originalScripts.has(scriptHexOf(output))
+    )
     .reduce((sum, output) => sum + output.value, 0n)
   const receiverNetContribution = newInputSats - newOutputSats
   const maxChangeDecrease =
     receiverNetContribution > 0n ? receiverNetContribution : 0n
-  const sameOutputCount =
-    params.proposal.txOutputs.length === params.original.txOutputs.length
 
-  for (let index = 0; index < params.original.txOutputs.length; index += 1) {
-    const originalOut = params.original.txOutputs[index]
+  for (const originalOut of params.original.txOutputs) {
     if (!params.isScriptOwned(scriptHexOf(originalOut))) {
       continue
     }
     const matched = params.proposal.txOutputs.find((output) =>
       bytesEqual(output.script, originalOut.script)
     )
-    const fallback = sameOutputCount
-      ? params.proposal.txOutputs[index]
-      : undefined
-    const proposalChange = (matched ?? fallback)?.value ?? 0n
+    const proposalChange = matched?.value ?? 0n
     if (originalOut.value - proposalChange > maxChangeDecrease) {
       return { ok: false, reason: 'sender change drained' }
     }
@@ -170,8 +212,20 @@ function validatePayjoinProposal(params: {
     }
   }
 
-  // Receiver must contribute at least one new input for a true payjoin.
-  if (proposal.txInputs.length === original.txInputs.length) {
+  const paymentIndices = findPaymentIndices(original, params.paymentScriptsHex)
+  const substitutedIndex = findSubstitutedIndex({
+    disableOutputSubstitution: params.disableOutputSubstitution,
+    isScriptOwned: params.isScriptOwned,
+    original,
+    paymentIndices,
+    proposal
+  })
+
+  // Receiver must contribute an input or move the payment for a true payjoin.
+  if (
+    proposal.txInputs.length === original.txInputs.length &&
+    substitutedIndex === undefined
+  ) {
     return { ok: false, reason: 'proposal has no receiver input' }
   }
 
@@ -196,8 +250,9 @@ function validatePayjoinProposal(params: {
     isScriptOwned: params.isScriptOwned,
     original,
     paymentAmountSats: params.paymentAmountSats,
-    paymentScriptsHex: params.paymentScriptsHex,
-    proposal
+    paymentIndices,
+    proposal,
+    substitutedIndex
   })
   if (!paymentCheck.ok) {
     return paymentCheck
@@ -207,7 +262,8 @@ function validatePayjoinProposal(params: {
     isScriptOwned: params.isScriptOwned,
     original,
     originalOutpoints,
-    proposal
+    proposal,
+    substitutedIndex
   })
 }
 

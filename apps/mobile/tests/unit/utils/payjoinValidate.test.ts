@@ -212,7 +212,7 @@ describe('payjoinValidate', () => {
       expect(result.ok).toBe(true)
     })
 
-    it('rejects a substituted payee output even when pjos=1', () => {
+    it('rejects a moved payment next to an added output when pjos=1', () => {
       const swapped = buildPsbt({
         inputs: [
           { txid: TXID_A, vout: 0 },
@@ -284,6 +284,128 @@ describe('payjoinValidate', () => {
       if (!result.ok) {
         expect(result.reason).toContain('amount')
       }
+    })
+
+    describe('payment moved by the receiver', () => {
+      const boardScript = Buffer.from(`5120${'66'.repeat(32)}`, 'hex')
+      const otherPayeeScript = Buffer.from(`0014${'77'.repeat(20)}`, 'hex')
+
+      function validateMove(params: {
+        original?: bitcoinjs.Psbt
+        outputs: { script: Buffer; value: number }[]
+        inputs?: { txid: string; vout: number }[]
+        disableOutputSubstitution?: boolean
+        paymentScriptsHex?: string[]
+      }) {
+        return validatePayjoinProposal({
+          disableOutputSubstitution: params.disableOutputSubstitution ?? false,
+          isScriptOwned: (scriptHex) => scriptHex === changeScriptHex,
+          originalPsbtBase64: (params.original ?? original).toBase64(),
+          paymentAmountSats: 50_000,
+          paymentScriptsHex: params.paymentScriptsHex ?? [
+            paymentScriptHex,
+            changeScriptHex
+          ],
+          proposalPsbtBase64: buildPsbt({
+            inputs: params.inputs ?? [{ txid: TXID_A, vout: 0 }],
+            outputs: params.outputs
+          }).toBase64()
+        })
+      }
+
+      it('is accepted without a receiver input', () => {
+        expect(
+          validateMove({
+            outputs: [
+              { script: boardScript, value: 50_000 },
+              { script: changeScript, value: 49_000 }
+            ]
+          })
+        ).toStrictEqual({ ok: true })
+      })
+
+      it('is accepted with a receiver input that shares the fee', () => {
+        expect(
+          validateMove({
+            inputs: [
+              { txid: TXID_A, vout: 0 },
+              { txid: TXID_B, vout: 1 }
+            ],
+            outputs: [
+              { script: boardScript, value: 149_900 },
+              { script: changeScript, value: 48_900 }
+            ],
+            paymentScriptsHex: [paymentScriptHex]
+          })
+        ).toStrictEqual({ ok: true })
+      })
+
+      it('is rejected when substitution is disabled', () => {
+        expect(
+          validateMove({
+            disableOutputSubstitution: true,
+            outputs: [
+              { script: boardScript, value: 50_000 },
+              { script: changeScript, value: 49_000 }
+            ]
+          })
+        ).toStrictEqual({ ok: false, reason: 'proposal has no receiver input' })
+      })
+
+      it('is rejected when it loses value', () => {
+        expect(
+          validateMove({
+            outputs: [
+              { script: boardScript, value: 49_999 },
+              { script: changeScript, value: 49_000 }
+            ]
+          })
+        ).toStrictEqual({
+          ok: false,
+          reason: 'receiver payment amount reduced'
+        })
+      })
+
+      it('is rejected when the sender change moves too', () => {
+        expect(
+          validateMove({
+            outputs: [
+              { script: boardScript, value: 50_000 },
+              { script: attackerScript, value: 49_000 }
+            ],
+            paymentScriptsHex: [paymentScriptHex]
+          })
+        ).toStrictEqual({ ok: false, reason: 'sender change drained' })
+      })
+
+      it('is rejected when another payee could lose its payment', () => {
+        expect(
+          validateMove({
+            inputs: [
+              { txid: TXID_A, vout: 0 },
+              { txid: TXID_B, vout: 1 }
+            ],
+            original: buildPsbt({
+              inputs: [{ txid: TXID_A, vout: 0 }],
+              outputs: [
+                { script: paymentScript, value: 50_000 },
+                { script: otherPayeeScript, value: 49_000 }
+              ]
+            }),
+            outputs: [
+              { script: paymentScript, value: 50_000 },
+              { script: attackerScript, value: 49_000 }
+            ],
+            paymentScriptsHex: [
+              paymentScriptHex,
+              otherPayeeScript.toString('hex')
+            ]
+          })
+        ).toStrictEqual({
+          ok: false,
+          reason: 'payment output substituted or removed'
+        })
+      })
     })
   })
 })
