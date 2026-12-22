@@ -841,9 +841,9 @@ function applyPersona(id, options) {
     explorerDashNetwork = persona.dashboard.explorer.preferredNetwork
   }
 
-  replaceList(accounts, persona.accounts.map((a) => ({ ...a })))
+  replaceList(accounts, persona.accounts.map((a) => ({ ...a, stats: a.stats.map((row) => row.slice()) })))
   Object.keys(activity).forEach((key) => delete activity[key])
-  Object.assign(activity, persona.activity)
+  Object.entries(persona.activity).forEach(([fingerprint, txs]) => { activity[fingerprint] = txs.slice() })
   openAccountData = accounts[0]
 
   Object.keys(noMe).forEach((key) => delete noMe[key])
