@@ -1,16 +1,17 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
+import { StyleSheet } from 'react-native'
 import { toast } from 'sonner-native'
 
 import SSIconBackArrow from '@/components/icons/SSIconBackArrow'
+import SSAmountDisplay from '@/components/SSAmountDisplay'
 import SSAmountInput from '@/components/SSAmountInput'
 import SSButton from '@/components/SSButton'
 import SSCameraModal from '@/components/SSCameraModal'
 import SSCheckbox from '@/components/SSCheckbox'
 import SSIconButton from '@/components/SSIconButton'
 import SSNumberInput from '@/components/SSNumberInput'
-import SSStyledSatText from '@/components/SSStyledSatText'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
 import {
@@ -27,6 +28,7 @@ import {
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import { useLND } from '@/hooks/useLND'
 import SSFormLayout from '@/layouts/SSFormLayout'
+import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
@@ -384,14 +386,17 @@ export default function OpenChannelPage() {
                       center={false}
                       label={t('lightning.openChannel.confirmedBalance')}
                     />
-                    <SSStyledSatText
-                      amount={confirmedSat}
-                      currency={currencyUnit}
-                      noColor
-                      showSign={false}
-                      textSize="xl"
-                      useZeroPadding={useZeroPadding}
-                    />
+                    <SSHStack gap="xs" style={styles.amountRow}>
+                      <SSAmountDisplay
+                        amount={confirmedSat}
+                        currency={currencyUnit}
+                        noColor
+                        privacyMode={privacyMode}
+                        showSign={false}
+                        textSize="xl"
+                        useZeroPadding={useZeroPadding}
+                      />
+                    </SSHStack>
                   </SSFormLayout.Item>
                   <SSFormLayout.Item>
                     <SSAmountInput
@@ -473,25 +478,33 @@ export default function OpenChannelPage() {
                 <OpenChannelReviewRow
                   label={t('lightning.openChannel.localAmount')}
                 >
-                  <SSStyledSatText
-                    amount={localFundingSat}
-                    currency={currencyUnit}
-                    noColor={false}
-                    showSign={false}
-                    textSize="xl"
-                    type="send"
-                    useZeroPadding={useZeroPadding}
-                  />
+                  <SSHStack gap="xs" style={styles.amountRow}>
+                    <SSAmountDisplay
+                      amount={localFundingSat}
+                      currency={currencyUnit}
+                      noColor={false}
+                      privacyMode={privacyMode}
+                      showSign={false}
+                      textSize="xl"
+                      type="send"
+                      useZeroPadding={useZeroPadding}
+                    />
+                  </SSHStack>
                 </OpenChannelReviewRow>
-                <OpenChannelReviewRow label={t('lightning.openChannel.push')}>
-                  <SSStyledSatText
-                    amount={pushSat}
-                    currency={currencyUnit}
-                    noColor
-                    showSign={false}
-                    textSize="lg"
-                    useZeroPadding={useZeroPadding}
-                  />
+                <OpenChannelReviewRow
+                  label={t('lightning.openChannel.pushAmount')}
+                >
+                  <SSHStack gap="xs" style={styles.amountRow}>
+                    <SSAmountDisplay
+                      amount={pushSat}
+                      currency={currencyUnit}
+                      noColor
+                      privacyMode={privacyMode}
+                      showSign={false}
+                      textSize="lg"
+                      useZeroPadding={useZeroPadding}
+                    />
+                  </SSHStack>
                 </OpenChannelReviewRow>
                 <OpenChannelReviewRow
                   label={t('lightning.openChannel.private')}
@@ -540,3 +553,9 @@ export default function OpenChannelPage() {
     </>
   )
 }
+
+const styles = StyleSheet.create({
+  amountRow: {
+    alignItems: 'baseline'
+  }
+})
