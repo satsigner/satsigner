@@ -1,0 +1,100 @@
+import { StyleSheet } from 'react-native'
+
+import { UTXO_FLOW_COLORS } from '@/constants/utxoFlow'
+import SSHStack from '@/layouts/SSHStack'
+import SSVStack from '@/layouts/SSVStack'
+import { t } from '@/locales'
+import { Colors, Layout, Sizes } from '@/styles'
+import type {
+  UtxoFlowAmountPreferences,
+  UtxoFlowNode
+} from '@/types/models/UtxoFlow'
+import { formatTxId } from '@/utils/format'
+
+import SSAmountDisplay from './SSAmountDisplay'
+import SSButton from './SSButton'
+import SSText from './SSText'
+
+type SSUtxoFlowNodeDetailsProps = UtxoFlowAmountPreferences & {
+  node: UtxoFlowNode
+  onClear: () => void
+}
+
+function getNodeTitle(node: UtxoFlowNode) {
+  if (node.kind === 'tx') {
+    return t('utxoFlow.details.tx')
+  }
+  if (!node.isChange) {
+    return t(`utxoFlow.details.output.${node.state}`)
+  }
+  if (node.state === 'external') {
+    return t('utxoFlow.details.output.senderChange')
+  }
+  return t(`utxoFlow.details.output.change.${node.state}`)
+}
+
+function SSUtxoFlowNodeDetails({
+  node,
+  currencyUnit,
+  privacyMode,
+  useZeroPadding,
+  onClear
+}: SSUtxoFlowNodeDetailsProps) {
+  const isMerge = node.kind === 'tx' && node.isMerge
+  const reference =
+    node.kind === 'tx'
+      ? formatTxId(node.txid, 'compact')
+      : `${formatTxId(node.txid, 'compact')}:${node.vout}`
+  return (
+    <SSVStack gap="xs" style={styles.panel}>
+      <SSHStack justifyBetween>
+        <SSText uppercase size="xs" color="muted">
+          {getNodeTitle(node)}
+        </SSText>
+        <SSText size="xs" color="muted">
+          {reference}
+        </SSText>
+      </SSHStack>
+      <SSHStack gap="xs">
+        <SSAmountDisplay
+          privacyMode={privacyMode}
+          amount={node.value}
+          decimals={0}
+          useZeroPadding={useZeroPadding}
+          currency={currencyUnit}
+          textSize="lg"
+          weight="light"
+          noColor
+        />
+      </SSHStack>
+      <SSText size="sm">{node.label || t('utxo.noLabel')}</SSText>
+      <SSText size="xs" color="muted">
+        {`${t('utxoFlow.details.linkedSources')}: ${node.sourceTxids.size}`}
+      </SSText>
+      {isMerge && (
+        <SSText size="xs" style={styles.warning}>
+          {t('utxoFlow.details.mergeWarning')}
+        </SSText>
+      )}
+      <SSButton
+        label={t('utxoFlow.details.clear')}
+        variant="outline"
+        onPress={onClear}
+      />
+    </SSVStack>
+  )
+}
+
+const styles = StyleSheet.create({
+  panel: {
+    borderColor: Colors.gray[700],
+    borderRadius: Sizes.panel.borderRadius,
+    borderWidth: Sizes.panel.borderWidth,
+    padding: Layout.vStack.gap.sm
+  },
+  warning: {
+    color: UTXO_FLOW_COLORS.mergeTx
+  }
+})
+
+export default SSUtxoFlowNodeDetails
