@@ -493,34 +493,46 @@ export default function ArkBoardPage() {
               <SSText color="muted" size="xs">
                 {t('ark.board.payjoinDescription')}
               </SSText>
+              {minBoardAmountSats !== undefined && (
+                <SSText color="muted" size="xs">
+                  {t('ark.board.minAmount', {
+                    amount: formatNumber(minAmountSats),
+                    unit: t('bitcoin.sats')
+                  })}
+                </SSText>
+              )}
               <SSArkBoardTimeNotice
                 confirmationsTimeLabel={confirmationsTimeLabel}
               />
-              {boardPayjoin.expired ? (
-                <SSVStack gap="sm" itemsCenter style={styles.qrContainer}>
-                  <SSText size="sm" center>
-                    {t('ark.board.payjoinExpired')}
-                  </SSText>
-                  {pendingBoards.length > 0 ? (
-                    <SSText color="muted" size="xs" center>
-                      {t('ark.board.payjoinExpiredPendingHint')}
-                    </SSText>
-                  ) : null}
-                  {showResumeBroadcast ? null : (
-                    <SSButton
-                      label={t('ark.board.payjoinNewQr')}
-                      onPress={handleRestartPayjoin}
-                      variant="outline"
-                    />
-                  )}
-                </SSVStack>
-              ) : boardPayjoin.error ? (
+              {pendingSats > 0 && (
+                <SSText color="muted" size="xs">
+                  {t('ark.board.payjoinIncomingHint', {
+                    amount: formatNumber(pendingSats),
+                    unit: t('bitcoin.sats')
+                  })}
+                </SSText>
+              )}
+              {boardPayjoin.error ? (
                 <SSVStack gap="sm" itemsCenter style={styles.qrContainer}>
                   <SSText size="sm" center style={{ color: Colors.warning }}>
                     {t('ark.board.payjoinError')}
                   </SSText>
                   <SSText color="muted" size="xs" center>
                     {boardPayjoin.error}
+                  </SSText>
+                  <SSButton
+                    label={t('ark.board.payjoinNewQr')}
+                    onPress={handleRestartPayjoin}
+                    variant="outline"
+                  />
+                </SSVStack>
+              ) : boardPayjoin.fellBack ? (
+                <SSVStack gap="sm" itemsCenter style={styles.qrContainer}>
+                  <SSText size="sm" center>
+                    {t('ark.board.payjoinFallback')}
+                  </SSText>
+                  <SSText color="muted" size="xs" center>
+                    {t('ark.board.payjoinFallbackHint')}
                   </SSText>
                   <SSButton
                     label={t('ark.board.payjoinNewQr')}

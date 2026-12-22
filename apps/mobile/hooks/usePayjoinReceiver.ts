@@ -21,6 +21,7 @@ import { useSettingsStore } from '@/store/settings'
 import type { Account } from '@/types/models/Account'
 import type { Utxo } from '@/types/models/Utxo'
 import type { PayjoinBoardDestination, PayjoinSession } from '@/types/payjoin'
+import type { Network } from '@/types/settings/blockchain'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import { SigningCancelledError } from '@/utils/errors'
 import {
@@ -53,15 +54,15 @@ type UsePayjoinReceiverParams = {
   address?: string
   amountSats?: number
   /**
-   * When set, this receive funds an Ark board: the receiver contributes no
-   * inputs and the finalized proposal is cosigned with the ark server before
-   * posting, so the onchain-wallet gating (singlesig + spendable utxos) does
-   * not apply.
+   * When set, `address` is the Ark boarding wallet and the payjoin moves the
+   * payment to a board: the receiver contributes no inputs and the proposal is
+   * cosigned with the ark server before posting, so the onchain-wallet gating
+   * (singlesig + spendable utxos) does not apply.
    */
   board?: PayjoinBoardDestination
   label?: string
-  /** Mailbox lifetime. Defaults to the user's payjoin session TTL setting. */
-  ttlMs?: number
+  /** Network of `address`. Defaults to the selected network. */
+  network?: Network
   utxos: Utxo[]
   signPsbt?: (psbtBase64: string) => Promise<string> | string
 }
@@ -88,7 +89,7 @@ function shouldReplaceMailbox(message: string): boolean {
  * stays in `error` and the user must start a new receive.
  */
 function isTerminalFinalizeError(message: string): boolean {
-  return /no utxos to contribute|missing proposal state|missing directory post|missing board destination|proposal txid not stable|board cosign failed|board proposal txid changed|missing payment|missing receive script/i.test(
+  return /no utxos to contribute|missing proposal state|missing directory post|missing board destination|missing payment|missing receive script/i.test(
     message
   )
 }
@@ -130,7 +131,7 @@ function usePayjoinReceiver({
   amountSats,
   board,
   label,
-  ttlMs,
+  network,
   utxos,
   signPsbt
 }: UsePayjoinReceiverParams) {
@@ -138,7 +139,8 @@ function usePayjoinReceiver({
   const payjoinCoordinationMode = useSettingsStore(
     (s) => s.payjoinCoordinationMode
   )
-  const networkName = useBlockchainStore((s) => s.selectedNetwork)
+  const selectedNetwork = useBlockchainStore((s) => s.selectedNetwork)
+  const networkName = network ?? selectedNetwork
   const [session, setSession] = useState<PayjoinSession | null>(() => {
     const existing = usePayjoinSessionsStore
       .getState()
@@ -167,7 +169,6 @@ function usePayjoinReceiver({
     label,
     networkName,
     signPsbt,
-    ttlMs,
     utxos
   })
 
@@ -199,7 +200,6 @@ function usePayjoinReceiver({
       label,
       networkName,
       signPsbt,
-      ttlMs,
       utxos
     }
   })
@@ -267,8 +267,7 @@ function usePayjoinReceiver({
       board: paramsRef.current.board,
       deps,
       label: paramsRef.current.label,
-      network: currentNetwork,
-      ttlMs: paramsRef.current.ttlMs
+      network: currentNetwork
     })
     setReceiverSession(created)
     return created
@@ -324,32 +323,10 @@ function usePayjoinReceiver({
       .finally(releaseStartLock)
   }
 
-  // A board mailbox is capped to its funding address's cosign session, so a
-  // new mailbox for that address could only live out what is left of it. The
-  // QR ends as expired and a new one starts from a new funding address.
-  function expireDeadBoardSession(failedSession: PayjoinSession) {
-    payjoinWarn('receiver board mailbox closed — needs a new funding address', {
-      mailbox: mailboxFromEndpoint(failedSession.pjEndpoint),
-      sessionId: failedSession.id
-    })
-    setReceiverSession(
-      persistSession({
-        ...failedSession,
-        nativeState: undefined,
-        status: 'expired',
-        updatedAt: Date.now()
-      })
-    )
-  }
-
   async function replaceDeadSession(
     failedSession: PayjoinSession | null,
     message: string
   ) {
-    if (failedSession?.board) {
-      expireDeadBoardSession(failedSession)
-      return
-    }
     const expired = isMailboxExpiredError(message)
     payjoinWarn(
       expired
@@ -374,11 +351,13 @@ function usePayjoinReceiver({
     }
     startingRef.current = true
     setStarting(true)
+    setStartError(undefined)
     await createFreshSession()
       .catch((error: unknown) => {
         payjoinWarn('replaceDeadSession create failed', {
           error: compactError(error)
         })
+        setStartError(error instanceof Error ? error.message : String(error))
       })
       .finally(releaseStartLock)
   }
@@ -393,6 +372,7 @@ function usePayjoinReceiver({
     const finalized = target.board
       ? await finalizeBoardReceiverPayjoin({
           deps: getPayjoinDeps(),
+          network: paramsRef.current.networkName,
           session: target
         })
       : await finalizeReceiverPayjoin({
@@ -462,8 +442,8 @@ function usePayjoinReceiver({
       return
     }
     const message = error instanceof Error ? error.message : String(error)
-    // Thrown terminal errors (e.g. a board proposal whose txid is not
-    // stable) can never succeed on retry — surface them instead of looping.
+    // Thrown terminal errors (e.g. a proposal that does not pay this address)
+    // can never succeed on retry — surface them instead of looping.
     if (isTerminalFinalizeError(message)) {
       payjoinWarn('receiver finalize terminal error', {
         error: compactError(message),

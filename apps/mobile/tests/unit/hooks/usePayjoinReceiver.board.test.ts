@@ -4,15 +4,12 @@ import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
 
 import { createReceivePayjoinSession, pollReceiverSession } from '@/api/payjoin'
-import {
-  ARK_BOARD_COSIGN_SESSION_EXPIRED,
-  ARK_BOARD_COSIGN_SESSION_WINDOW_MS
-} from '@/constants/ark'
 import { usePayjoinReceiver } from '@/hooks/usePayjoinReceiver'
 import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
 
 jest.mock<typeof import('@/api/ark')>('@/api/ark', () => ({
-  boardArkPsbt: jest.fn()
+  boardArkPsbt: jest.fn(),
+  getArkBoardFundingAddress: jest.fn()
 }))
 
 jest.mock<typeof import('@/api/payjoin')>('@/api/payjoin', () => {
@@ -28,31 +25,17 @@ jest.mock<typeof import('@/api/payjoin')>('@/api/payjoin', () => {
 const createReceivePayjoinSessionMock = jest.mocked(createReceivePayjoinSession)
 const pollReceiverSessionMock = jest.mocked(pollReceiverSession)
 
-const BOARD_ADDRESS = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'
 const MAILBOX_EXPIRED_ERROR = 'Session expired at 1700000000'
 const MAX_SETTLE_ROUNDS = 20
-const SHORT_SESSION_MS = 30_000
 
 type ReceiverParams = Parameters<typeof usePayjoinReceiver>[0]
 type Receiver = ReturnType<typeof usePayjoinReceiver>
 
-const BOARD_SESSION = {
-  ephemeralServerPubkey: `03${'22'.repeat(32)}`,
-  expiresAt: Date.now() + ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
-  serverPubNonce: '33'.repeat(66)
-}
-const BOARD_DESTINATION = {
-  expiryHeight: 900_000,
-  serverId: 'second',
-  session: BOARD_SESSION,
-  userPubkey: `02${'11'.repeat(32)}`
-} satisfies ReceiverParams['board']
-
 const boardParams: ReceiverParams = {
   accountId: 'ark1',
-  address: BOARD_ADDRESS,
-  board: BOARD_DESTINATION,
-  ttlMs: ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
+  address: 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx',
+  board: { serverId: 'second' },
+  network: 'signet',
   utxos: []
 }
 
@@ -91,6 +74,14 @@ describe('usePayjoinReceiver board mailbox', () => {
     usePayjoinSessionsStore.getState().clearAll()
     createReceivePayjoinSessionMock.mockClear()
     pollReceiverSessionMock.mockReset()
+    pollReceiverSessionMock.mockImplementation(({ session }) =>
+      Promise.resolve({ session: { ...session, status: 'waiting' } })
+    )
+    pollReceiverSessionMock.mockImplementationOnce(({ session }) =>
+      Promise.resolve({
+        session: { ...session, error: MAILBOX_EXPIRED_ERROR, status: 'error' }
+      })
+    )
   })
 
   afterEach(async () => {
@@ -101,35 +92,30 @@ describe('usePayjoinReceiver board mailbox', () => {
     })
   })
 
-  it('ends an expired board mailbox as expired instead of minting a new one', async () => {
-    pollReceiverSessionMock.mockImplementation(({ session }) =>
-      Promise.resolve({
-        session: { ...session, error: MAILBOX_EXPIRED_ERROR, status: 'error' }
+  it('replaces an expired board mailbox with a new QR', async () => {
+    const receiver = await renderReceiver(boardParams)
+    await settleUntil(() => receiver.current?.session?.status === 'waiting')
+
+    expect(createReceivePayjoinSessionMock).toHaveBeenCalledTimes(2)
+    expect(createReceivePayjoinSessionMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        address: boardParams.address,
+        board: boardParams.board,
+        network: 'signet'
       })
     )
-
-    const receiver = await renderReceiver(boardParams)
-    await settleUntil(() => receiver.current?.session?.status === 'expired')
-
-    expect(receiver.current?.session).toMatchObject({
-      nativeState: undefined,
-      status: 'expired'
-    })
-    expect(receiver.current?.payjoinUri).toBeUndefined()
-    expect(createReceivePayjoinSessionMock).toHaveBeenCalledTimes(1)
+    expect(receiver.current?.payjoinUri).toContain('pj=')
+    expect(receiver.current?.startError).toBeUndefined()
   })
 
-  it('reports a start refused because the cosign session closes too soon', async () => {
-    const receiver = await renderReceiver({
-      ...boardParams,
-      board: {
-        ...BOARD_DESTINATION,
-        session: { ...BOARD_SESSION, expiresAt: Date.now() + SHORT_SESSION_MS }
-      }
-    })
+  it('reports why an expired board mailbox could not be replaced', async () => {
+    const receiver = await renderReceiver(boardParams)
+    createReceivePayjoinSessionMock.mockRejectedValueOnce(
+      new Error('all relays failed')
+    )
     await settleUntil(() => receiver.current?.startError !== undefined)
 
-    expect(receiver.current?.startError).toBe(ARK_BOARD_COSIGN_SESSION_EXPIRED)
+    expect(receiver.current?.startError).toBe('all relays failed')
     expect(receiver.current?.session).toBeNull()
   })
 })

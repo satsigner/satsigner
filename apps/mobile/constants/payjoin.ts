@@ -108,16 +108,13 @@ const PAYJOIN_NATIVE_PROBE_URI =
  * signs (legacy or P2SH-wrapped inputs). Bark registers the pending board
  * under the unsigned proposal's txid and watches the chain for it, so an
  * unstable txid would leave the board funds unclaimable without manual
- * recovery. Matched as a terminal error by the receiver hook.
+ * recovery.
  */
 const PAYJOIN_BOARD_TXID_UNSTABLE_ERROR =
   'board payjoin requires segwit sender inputs (proposal txid not stable)'
 
-/**
- * Bark refused to cosign the board. The native proposal is consumed by then,
- * so the receiver hook treats this as terminal and the user mints a new QR.
- */
-const PAYJOIN_BOARD_COSIGN_FAILED_ERROR = 'board cosign failed'
+/** The sender's proposal outlived its session before the board was ready. */
+const PAYJOIN_BOARD_PROPOSAL_EXPIRED_ERROR = 'board payjoin proposal expired'
 
 /**
  * A retry re-derived a proposal whose txid differs from the one bark already
@@ -136,7 +133,7 @@ const PAYJOIN_MISSING_RECEIVE_SCRIPT_ERROR =
 export {
   PAYJOIN_BIP77_SEND_TIMEOUT_MS,
   PAYJOIN_BIP78_TIMEOUT_MS,
-  PAYJOIN_BOARD_COSIGN_FAILED_ERROR,
+  PAYJOIN_BOARD_PROPOSAL_EXPIRED_ERROR,
   PAYJOIN_BOARD_TXID_MISMATCH_ERROR,
   PAYJOIN_BOARD_TXID_UNSTABLE_ERROR,
   PAYJOIN_DEFAULT_COORDINATION_MODE,

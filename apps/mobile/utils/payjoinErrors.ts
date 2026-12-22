@@ -22,4 +22,12 @@ function isAlreadyHasProposalError(message: string): boolean {
   )
 }
 
-export { isAlreadyHasProposalError, isMailboxExpiredError }
+function isMissingPaymentError(message: string): boolean {
+  return message.toLowerCase().includes('missing payment')
+}
+
+export {
+  isAlreadyHasProposalError,
+  isMailboxExpiredError,
+  isMissingPaymentError
+}

@@ -1,4 +1,4 @@
-import { boardArkPsbt } from '@/api/ark'
+import { boardArkPsbt, getArkBoardFundingAddress } from '@/api/ark'
 import {
   createReceiverSession,
   createSenderSession,
@@ -15,16 +15,14 @@ import {
   senderExtractRequest,
   senderProcessResponse
 } from '@/api/payjoinNative'
-import { ARK_BOARD_COSIGN_SESSION_EXPIRED } from '@/constants/ark'
 import { PSBT_MAGIC_BASE64 } from '@/constants/btc'
 import {
   PAYJOIN_BIP77_SEND_TIMEOUT_MS,
   PAYJOIN_BIP78_TIMEOUT_MS,
-  PAYJOIN_BOARD_COSIGN_FAILED_ERROR,
+  PAYJOIN_BOARD_PROPOSAL_EXPIRED_ERROR,
   PAYJOIN_BOARD_TXID_MISMATCH_ERROR,
   PAYJOIN_DEFAULT_PJOS,
   PAYJOIN_FETCH_TIMEOUT_MS,
-  PAYJOIN_MIN_SESSION_EXPIRE_SECONDS,
   PAYJOIN_MISSING_RECEIVE_SCRIPT_ERROR,
   PAYJOIN_NATIVE_HTTP_TIMEOUT_MS,
   PAYJOIN_QUICK_POLL_DEFAULT_MS,
@@ -34,19 +32,21 @@ import {
   PAYJOIN_RESUME_POLL_INTERVAL_MS
 } from '@/constants/payjoin'
 import { MS_PER_SECOND } from '@/constants/time'
+import type { ArkBoardFunding, ArkServerId } from '@/types/models/Ark'
 import type {
   PayjoinBoardDestination,
   PayjoinDeps,
+  PayjoinNativeRequest,
   PayjoinSendResult,
   PayjoinSession,
   PayjoinSessionStore,
   PayjoinWalletCallbacks
 } from '@/types/payjoin'
 import type { Network as AppNetwork } from '@/types/settings/blockchain'
-import { capTtlToArkBoardCosignSession } from '@/utils/arkBoardFunding'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import { SigningCancelledError } from '@/utils/errors'
 import { isSuccessfulHttpStatus } from '@/utils/http'
+import { isMissingPaymentError } from '@/utils/payjoinErrors'
 import {
   compactError,
   mailboxFromEndpoint,
@@ -1254,50 +1254,6 @@ async function resumePersistedReceiverSession(
   }
 }
 
-const MIN_RECEIVER_MAILBOX_MS =
-  PAYJOIN_MIN_SESSION_EXPIRE_SECONDS * MS_PER_SECOND
-
-// Read at each use, not once up front: relay attempts take time, and a board
-// mailbox must still close before its cosign session.
-function capReceiverTtlMs(
-  requestedTtlMs: number,
-  board: PayjoinBoardDestination | undefined
-): number {
-  if (!board) {
-    return requestedTtlMs
-  }
-  return Math.max(
-    0,
-    capTtlToArkBoardCosignSession(requestedTtlMs, board, Date.now())
-  )
-}
-
-// The native mailbox lives at least MIN_RECEIVER_MAILBOX_MS, so a board
-// cosign session with less left cannot get one that closes in time.
-function resolveMailboxTtlMs(
-  requestedTtlMs: number,
-  board: PayjoinBoardDestination | undefined
-): number {
-  const ttlMs = capReceiverTtlMs(requestedTtlMs, board)
-  if (board && ttlMs < MIN_RECEIVER_MAILBOX_MS) {
-    throw new Error(ARK_BOARD_COSIGN_SESSION_EXPIRED)
-  }
-  return ttlMs
-}
-
-function resolveCreatedReceiverStatus(
-  nativeState: string | undefined,
-  ttlMs: number
-): 'error' | 'expired' | 'ready' {
-  if (!nativeState) {
-    return 'error'
-  }
-  if (ttlMs === 0) {
-    return 'expired'
-  }
-  return 'ready'
-}
-
 async function createReceivePayjoinSession(params: {
   accountId: string
   address: string
@@ -1305,7 +1261,6 @@ async function createReceivePayjoinSession(params: {
   board?: PayjoinBoardDestination
   label?: string
   network: AppNetwork
-  ttlMs?: number
   deps: PayjoinDeps
 }): Promise<PayjoinSession> {
   // PDK matches the sender's outputs against this script to find the payment.
@@ -1320,8 +1275,8 @@ async function createReceivePayjoinSession(params: {
   }
 
   const relays = getShuffledOhttpRelays()
-  const { directoryUrl, hasCustomDirectory } = params.deps.settings
-  const requestedTtlMs = params.ttlMs ?? params.deps.settings.sessionTtlMs
+  const { directoryUrl, hasCustomDirectory, sessionTtlMs } =
+    params.deps.settings
 
   let pjUri: string | undefined
   let nativeState: string | undefined
@@ -1336,13 +1291,11 @@ async function createReceivePayjoinSession(params: {
           address: params.address.slice(0, 12),
           relay
         })
-        resolveMailboxTtlMs(requestedTtlMs, params.board)
         await fetchOhttpKeys(relay, directoryUrl)
-        const mailboxTtlMs = resolveMailboxTtlMs(requestedTtlMs, params.board)
         const handle = await createReceiverSession({
           address: params.address,
           directoryUrl,
-          expireSeconds: Math.floor(mailboxTtlMs / MS_PER_SECOND),
+          expireSeconds: Math.floor(sessionTtlMs / MS_PER_SECOND),
           ohttpRelayUrl: relay,
           receiveScriptHex
         })
@@ -1360,12 +1313,6 @@ async function createReceivePayjoinSession(params: {
         })
         break
       } catch (error) {
-        if (
-          error instanceof Error &&
-          error.message === ARK_BOARD_COSIGN_SESSION_EXPIRED
-        ) {
-          throw error
-        }
         lastError = error
         payjoinWarn('receiver create relay failed', {
           error: compactError(error),
@@ -1378,12 +1325,6 @@ async function createReceivePayjoinSession(params: {
         lastError instanceof Error
           ? lastError.message
           : 'failed to create payjoin session'
-      // A board funding address is only spendable through the boardPsbt
-      // cosign path — never hand out a scannable URI for it without a live
-      // mailbox, or a plain send would strand the funds.
-      if (params.board) {
-        throw new Error(createError)
-      }
       // Custom directory must not silently fall back to the default host.
       if (hasCustomDirectory) {
         throw new Error(createError)
@@ -1398,9 +1339,6 @@ async function createReceivePayjoinSession(params: {
       })
     }
   } else {
-    if (params.board) {
-      throw new Error('native module unavailable')
-    }
     // Offline / unlinked: still produce a structurally valid BIP21+pj URI
     // so QR/copy flows and unit tests work. Negotiation requires native PDK.
     const placeholderEndpoint = `${directoryUrl}/unlinked#RK1-pending`
@@ -1420,9 +1358,6 @@ async function createReceivePayjoinSession(params: {
   }
   const parsed = parsePayjoinUri(pjUri)
 
-  // The mailbox exists now: a session that closed meanwhile stores as already
-  // expired instead of throwing away the mailbox's handle.
-  const ttlMs = capReceiverTtlMs(requestedTtlMs, params.board)
   const session = buildNewSession({
     accountId: params.accountId,
     address: params.address,
@@ -1436,8 +1371,8 @@ async function createReceivePayjoinSession(params: {
     protocol,
     role: 'receiver',
     // 'ready' = mailbox created (URI has pj=); poll moves it to 'waiting'.
-    status: resolveCreatedReceiverStatus(nativeState, ttlMs),
-    ttlMs,
+    status: nativeState ? 'ready' : 'error',
+    ttlMs: sessionTtlMs,
     uri: pjUri
   })
 
@@ -1714,27 +1649,39 @@ async function finalizeReceiverPayjoin(params: {
   return updated
 }
 
-/**
- * Finalize a board payjoin receive: the receiver contributes no inputs, so
- * the proposal is finalized in one native pass, cosigned with the ark server
- * (which registers the pending board and then watches the chain for the
- * funding tx) and only then posted back to the directory — once the sender
- * can see the proposal it may broadcast at any moment, so the board must
- * already exist. The sender broadcasts; bark confirms the board on sight.
- */
-async function finalizeBoardReceiverPayjoin(params: {
+type BoardReceiverParams = {
   session: PayjoinSession
   fetchImpl?: FetchLike
+  network: AppNetwork
   deps: PayjoinDeps
-}): Promise<PayjoinSession> {
+}
+
+type BoardProposalOutcome =
+  | {
+      kind: 'registered'
+      request: PayjoinNativeRequest
+      session: PayjoinSession
+    }
+  | { kind: 'fallback'; session: PayjoinSession }
+
+/**
+ * Finalize a board payjoin receive. The session address belongs to the ark
+ * account's boarding wallet, so a sender that pays it without payjoin never
+ * strands the funds. When the sender does payjoin, its payment output moves to
+ * a board funding address, the ark server cosigns that proposal (which
+ * registers the pending board and watches the chain for the funding tx) and
+ * only then is it posted back to the directory: once the sender can see the
+ * proposal it may broadcast at any moment, so the board must already exist.
+ *
+ * A payment that cannot board falls back to the boarding wallet.
+ */
+async function finalizeBoardReceiverPayjoin(
+  params: BoardReceiverParams
+): Promise<PayjoinSession> {
   const { session } = params
-  const { board } = session
-  const { sessions } = params.deps
-  if (!canFinalizePayjoinProposal(session)) {
-    return failBoardSession(sessions, session, 'missing proposal state')
-  }
-  const { nativeState } = session
-  if (!nativeState) {
+  const { board, nativeState } = session
+  const { sessions, settings } = params.deps
+  if (!canFinalizePayjoinProposal(session) || !nativeState) {
     return failBoardSession(sessions, session, 'missing proposal state')
   }
   if (!board) {
@@ -1747,93 +1694,133 @@ async function finalizeBoardReceiverPayjoin(params: {
     sessionId: session.id
   })
 
-  // The ark account owns no onchain outpoints; the replay check still guards
-  // against a sender probing with an input it already used in a past session.
-  const prepared = await receiverFinalizeWithoutInputs(nativeState, {
-    isOutpointOwned: () => false,
-    isOutpointSeen: (outpoint) => sessions.hasSeenInput(outpoint)
-  })
-
-  if (!prepared.request.url) {
-    return failBoardSession(
-      sessions,
-      session,
-      'missing directory post after finalize',
-      {
-        nativeState: prepared.state,
-        payjoinPsbtBase64: prepared.psbtBase64,
-        proposalPsbtBase64: prepared.psbtBase64
-      }
-    )
+  const outcome = await registerBoardProposal(params, board, nativeState).catch(
+    (error: unknown) => fallBackToBoardingWallet(params, nativeState, error)
+  )
+  sessions.upsertSession(outcome.session)
+  if (outcome.kind === 'fallback') {
+    return outcome.session
   }
 
-  // A retry after a failed directory post must not register the board twice.
-  const cosign = session.txid
-    ? reuseRegisteredBoard(sessions, session, prepared.psbtBase64)
-    : await cosignBoard(sessions, session, board, prepared.psbtBase64)
-  if ('failed' in cosign) {
-    return cosign.failed
-  }
-
-  const fetchImpl = params.fetchImpl ?? defaultFetch
-  if (!session.txid) {
-    sessions.upsertSession({
-      ...session,
-      payjoinPsbtBase64: prepared.psbtBase64,
-      proposalPsbtBase64: prepared.psbtBase64,
-      txid: cosign.txid,
-      updatedAt: Date.now()
-    })
-  }
   try {
-    const res = await fetchImpl(prepared.request.url, {
-      body: prepared.request.body,
-      headers: { 'Content-Type': prepared.request.contentType },
-      method: 'POST'
-    })
-    assertPayjoinHttpOk(res, 'bip77 board receiver proposal post')
+    await postBoardProposal(params, outcome.request)
   } catch (error) {
     // Keep the pre-finalize native handle so the poll loop re-derives the same
     // proposal and only repeats the post.
-    return failBoardSession(sessions, session, compactError(error), {
-      payjoinPsbtBase64: prepared.psbtBase64,
-      proposalPsbtBase64: prepared.psbtBase64,
-      txid: cosign.txid
-    })
+    return failBoardSession(sessions, outcome.session, compactError(error))
   }
 
   const now = Date.now()
   const updated: PayjoinSession = {
-    ...session,
+    ...outcome.session,
     error: undefined,
-    expiresAt: Math.max(
-      session.expiresAt,
-      now + params.deps.settings.sessionTtlMs
-    ),
+    expiresAt: Math.max(session.expiresAt, now + settings.sessionTtlMs),
     // Drop native handle after the proposal is posted — the pending board is
     // registered with bark, which now owns confirmation tracking.
     nativeState: undefined,
-    payjoinPsbtBase64: prepared.psbtBase64,
-    proposalPsbtBase64: prepared.psbtBase64,
     status: 'completed',
-    txid: cosign.txid,
     updatedAt: now
   }
   sessions.upsertSession(updated)
   return updated
 }
 
-type BoardCosignResult = { txid: string } | { failed: PayjoinSession }
+/**
+ * Derives the proposal that pays the board and has the ark server cosign it.
+ * The funding address is made here, not with the QR, because the server only
+ * cosigns within minutes of making it.
+ */
+async function registerBoardProposal(
+  { deps, network, session }: BoardReceiverParams,
+  board: PayjoinBoardDestination,
+  nativeState: string
+): Promise<BoardProposalOutcome> {
+  // By now the sender gave up waiting and broadcast its own transaction.
+  if (session.expiresAt <= Date.now()) {
+    throw new Error(PAYJOIN_BOARD_PROPOSAL_EXPIRED_ERROR)
+  }
+  const funding =
+    board.funding ??
+    (await getArkBoardFundingAddress(board.serverId, session.accountId))
+  const boardScriptHex = addressScriptHex(
+    funding.address,
+    bitcoinjsNetwork(network)
+  )
+  if (!boardScriptHex) {
+    throw new Error(PAYJOIN_MISSING_RECEIVE_SCRIPT_ERROR)
+  }
+
+  const { psbtBase64, request } = await receiverFinalizeWithoutInputs(
+    nativeState,
+    { boardScriptHex, checks: boardWalletChecks(deps.sessions) }
+  )
+  // A retry after a failed directory post must not register the board twice.
+  const txid = session.txid
+    ? reuseRegisteredBoard(session, session.txid, psbtBase64)
+    : await cosignBoard(session, board.serverId, funding, psbtBase64)
+  return {
+    kind: 'registered',
+    request,
+    session: {
+      ...session,
+      board: { ...board, funding },
+      payjoinPsbtBase64: psbtBase64,
+      proposalPsbtBase64: psbtBase64,
+      txid,
+      updatedAt: Date.now()
+    }
+  }
+}
+
+/**
+ * Ends a payjoin that cannot board. Answering with the sender's own transaction
+ * lets the sender finish now; without an answer it times out and broadcasts the
+ * same transaction. Either way the payment lands in the boarding wallet.
+ */
+async function fallBackToBoardingWallet(
+  params: BoardReceiverParams,
+  nativeState: string,
+  error: unknown
+): Promise<BoardProposalOutcome> {
+  const { deps, session } = params
+  const reason = compactError(error)
+  // The sender's transaction pays someone else, so nothing falls back.
+  if (isMissingPaymentError(reason)) {
+    throw error
+  }
+  payjoinWarn('board payjoin falls back to the boarding wallet', {
+    error: reason,
+    sessionId: session.id
+  })
+  await receiverFinalizeWithoutInputs(nativeState, {
+    checks: boardWalletChecks(deps.sessions)
+  })
+    .then(({ request }) => postBoardProposal(params, request))
+    .catch((answerError: unknown) => {
+      payjoinWarn('board payjoin fallback answer failed', {
+        error: compactError(answerError),
+        sessionId: session.id
+      })
+    })
+  return {
+    kind: 'fallback',
+    session: {
+      ...session,
+      error: reason,
+      nativeState: undefined,
+      status: 'fallback',
+      updatedAt: Date.now()
+    }
+  }
+}
 
 function failBoardSession(
   sessions: PayjoinSessionStore,
   session: PayjoinSession,
-  error: string,
-  patch: Partial<PayjoinSession> = {}
+  error: string
 ): PayjoinSession {
   const updated: PayjoinSession = {
     ...session,
-    ...patch,
     error,
     status: 'error',
     updatedAt: Date.now()
@@ -1842,48 +1829,45 @@ function failBoardSession(
   return updated
 }
 
-/**
- * Cosigns the board with the ark server. The native proposal is already
- * consumed by the time this runs, so a rejection drops the native handle: the
- * session ends in a terminal error and the user mints a fresh QR.
- */
-async function cosignBoard(
-  sessions: PayjoinSessionStore,
-  session: PayjoinSession,
-  board: PayjoinBoardDestination,
-  psbtBase64: string
-): Promise<BoardCosignResult> {
-  try {
-    const pendingBoard = await boardArkPsbt(
-      board.serverId,
-      session.accountId,
-      psbtBase64,
-      { ...board, address: session.address }
-    )
-    payjoinLog('board cosigned', {
-      sessionId: session.id,
-      txid: pendingBoard.txid,
-      vtxoId: pendingBoard.vtxoId
-    })
-    return { txid: pendingBoard.txid }
-  } catch (error) {
-    payjoinWarn('board cosign failed', {
-      error: compactError(error),
-      sessionId: session.id
-    })
-    return {
-      failed: failBoardSession(
-        sessions,
-        session,
-        `${PAYJOIN_BOARD_COSIGN_FAILED_ERROR}: ${compactError(error)}`,
-        {
-          nativeState: undefined,
-          payjoinPsbtBase64: psbtBase64,
-          proposalPsbtBase64: psbtBase64
-        }
-      )
-    }
+// The ark account owns no onchain outpoints; the replay check still guards
+// against a sender probing with an input it already used in a past session.
+function boardWalletChecks(sessions: PayjoinSessionStore) {
+  return {
+    isOutpointOwned: () => false,
+    isOutpointSeen: (outpoint: string) => sessions.hasSeenInput(outpoint)
   }
+}
+
+async function postBoardProposal(
+  { fetchImpl = defaultFetch }: BoardReceiverParams,
+  request: PayjoinNativeRequest
+): Promise<void> {
+  const res = await fetchImpl(request.url, {
+    body: request.body,
+    headers: { 'Content-Type': request.contentType },
+    method: 'POST'
+  })
+  assertPayjoinHttpOk(res, 'bip77 board receiver proposal post')
+}
+
+async function cosignBoard(
+  session: PayjoinSession,
+  serverId: ArkServerId,
+  funding: ArkBoardFunding,
+  psbtBase64: string
+): Promise<string> {
+  const pendingBoard = await boardArkPsbt(
+    serverId,
+    session.accountId,
+    psbtBase64,
+    funding
+  )
+  payjoinLog('board cosigned', {
+    sessionId: session.id,
+    txid: pendingBoard.txid,
+    vtxoId: pendingBoard.vtxoId
+  })
+  return pendingBoard.txid
 }
 
 /**
@@ -1892,27 +1876,18 @@ async function cosignBoard(
  * would broadcast a transaction bark is not watching.
  */
 function reuseRegisteredBoard(
-  sessions: PayjoinSessionStore,
   session: PayjoinSession,
+  boardTxid: string,
   psbtBase64: string
-): BoardCosignResult {
+): string {
   const registeredTxid = session.proposalPsbtBase64
     ? extractTransactionIdFromPSBT(session.proposalPsbtBase64)
     : null
   const replayedTxid = extractTransactionIdFromPSBT(psbtBase64)
-  if (!session.txid || !registeredTxid || registeredTxid !== replayedTxid) {
-    return {
-      failed: failBoardSession(
-        sessions,
-        session,
-        PAYJOIN_BOARD_TXID_MISMATCH_ERROR,
-        {
-          nativeState: undefined
-        }
-      )
-    }
+  if (!registeredTxid || registeredTxid !== replayedTxid) {
+    throw new Error(PAYJOIN_BOARD_TXID_MISMATCH_ERROR)
   }
-  return { txid: session.txid }
+  return boardTxid
 }
 
 /**
