@@ -13,7 +13,6 @@
   if (!ctx) return;
 
   var btnLabel = btn.querySelector('.hero-reel-label');
-  var btnClock = btn.querySelector('.hero-reel-clock');
   var wordEl = reelEl.querySelector('.hero-reel-word span');
   var progressBar = reelEl.querySelector('.hero-reel-progress i');
 
@@ -33,12 +32,6 @@
 
   function easeInOutCubic(t) {
     return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-  }
-
-  function fmtTimecode(sec) {
-    var s = Math.max(0, Math.min(DURATION, sec));
-    var whole = Math.floor(s);
-    return '00:' + String(whole).padStart(2, '0');
   }
 
   function roundedRectPath(x, y, w, h, r) {
@@ -1190,7 +1183,6 @@
 
       var pct = clamp01(elapsed / DURATION);
       if (progressBar) progressBar.style.transform = 'scaleX(' + pct.toFixed(4) + ')';
-      if (btnClock) btnClock.textContent = fmtTimecode(DURATION - elapsed);
 
       ctx.save();
       ctx.scale(dpr, dpr);
@@ -1255,8 +1247,7 @@
     root.classList.add('is-reel-playing');
     hero.classList.add('is-reel');
     btn.classList.add('is-playing');
-    btn.setAttribute('aria-pressed', 'true');
-    btn.setAttribute('aria-label', 'Stop dynamic app demo');
+    btn.setAttribute('aria-label', 'Stop app reel');
     if (btnLabel) btnLabel.textContent = 'Stop';
     if (progressBar) progressBar.style.transform = 'scaleX(0)';
 
@@ -1278,10 +1269,8 @@
     root.classList.remove('is-reel-playing');
     hero.classList.remove('is-reel');
     btn.classList.remove('is-playing');
-    btn.setAttribute('aria-pressed', 'false');
-    btn.setAttribute('aria-label', 'Play 21-second dynamic app demo');
+    btn.setAttribute('aria-label', 'Play app reel');
     if (btnLabel) btnLabel.textContent = 'Play';
-    if (btnClock) btnClock.textContent = '00:21';
     phoneBeat?.cancel();
 
     clearTimer = setTimeout(function () {
