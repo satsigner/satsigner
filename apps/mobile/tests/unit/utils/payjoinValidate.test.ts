@@ -340,6 +340,22 @@ describe('payjoinValidate', () => {
         ).toStrictEqual({ ok: true })
       })
 
+      it('is rejected when the receiver takes sender change for itself', () => {
+        expect(
+          validateMove({
+            inputs: [
+              { txid: TXID_A, vout: 0 },
+              { txid: TXID_B, vout: 1 }
+            ],
+            outputs: [
+              { script: boardScript, value: 149_900 },
+              { script: changeScript, value: 1 }
+            ],
+            paymentScriptsHex: [paymentScriptHex]
+          })
+        ).toStrictEqual({ ok: false, reason: 'sender change drained' })
+      })
+
       it('is rejected when substitution is disabled', () => {
         expect(
           validateMove({

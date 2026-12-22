@@ -131,15 +131,30 @@ function sumNewInputValues(
     .reduce((sum, value) => sum + value, 0n)
 }
 
+function sumPaymentIncrease(
+  original: bitcoinjs.Psbt,
+  proposal: bitcoinjs.Psbt,
+  paymentIndices: number[]
+): bigint {
+  return paymentIndices
+    .map(
+      (index) =>
+        proposal.txOutputs[index].value - original.txOutputs[index].value
+    )
+    .reduce((sum, value) => sum + value, 0n)
+}
+
 /**
  * Sender-owned change may only shrink by what the receiver actually added to
- * the transaction (its new inputs minus its new outputs). Without this bound a
- * receiver could drain the sender's change to miner fees.
+ * the transaction: its new inputs minus what it pays itself, in new outputs or
+ * in a larger payment. Without this bound a receiver could drain the sender's
+ * change to miner fees or to itself.
  */
 function checkSenderChange(params: {
   original: bitcoinjs.Psbt
   proposal: bitcoinjs.Psbt
   originalOutpoints: Set<string>
+  paymentIndices: number[]
   substitutedIndex: number | undefined
   isScriptOwned: (scriptHex: string) => boolean
 }): ValidateProposalResult {
@@ -155,7 +170,13 @@ function checkSenderChange(params: {
         !originalScripts.has(scriptHexOf(output))
     )
     .reduce((sum, output) => sum + output.value, 0n)
-  const receiverNetContribution = newInputSats - newOutputSats
+  const paymentIncreaseSats = sumPaymentIncrease(
+    params.original,
+    params.proposal,
+    params.paymentIndices
+  )
+  const receiverNetContribution =
+    newInputSats - newOutputSats - paymentIncreaseSats
   const maxChangeDecrease =
     receiverNetContribution > 0n ? receiverNetContribution : 0n
 
@@ -262,6 +283,7 @@ function validatePayjoinProposal(params: {
     isScriptOwned: params.isScriptOwned,
     original,
     originalOutpoints,
+    paymentIndices,
     proposal,
     substitutedIndex
   })
