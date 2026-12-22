@@ -116,6 +116,10 @@ const PAYJOIN_BOARD_TXID_UNSTABLE_ERROR =
 /** The sender's proposal outlived its session before the board was ready. */
 const PAYJOIN_BOARD_PROPOSAL_EXPIRED_ERROR = 'board payjoin proposal expired'
 
+/** The board is registered, but no post of its proposal was confirmed. */
+const PAYJOIN_BOARD_UNDELIVERED_ERROR =
+  'board payjoin proposal may not have reached the sender'
+
 /**
  * A retry re-derived a proposal whose txid differs from the one bark already
  * registered. Posting it would fund an untracked board, so the retry stops.
@@ -136,6 +140,7 @@ export {
   PAYJOIN_BOARD_PROPOSAL_EXPIRED_ERROR,
   PAYJOIN_BOARD_TXID_MISMATCH_ERROR,
   PAYJOIN_BOARD_TXID_UNSTABLE_ERROR,
+  PAYJOIN_BOARD_UNDELIVERED_ERROR,
   PAYJOIN_DEFAULT_COORDINATION_MODE,
   PAYJOIN_DEFAULT_PJOS,
   PAYJOIN_DIRECTORY_URL,

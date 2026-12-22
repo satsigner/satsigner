@@ -21,6 +21,7 @@ import {
   PAYJOIN_BIP78_TIMEOUT_MS,
   PAYJOIN_BOARD_PROPOSAL_EXPIRED_ERROR,
   PAYJOIN_BOARD_TXID_MISMATCH_ERROR,
+  PAYJOIN_BOARD_UNDELIVERED_ERROR,
   PAYJOIN_DEFAULT_PJOS,
   PAYJOIN_FETCH_TIMEOUT_MS,
   PAYJOIN_MISSING_RECEIVE_SCRIPT_ERROR,
@@ -1702,7 +1703,7 @@ async function finalizeBoardReceiverPayjoin(
   const outcome = await registerBoardProposal(params, board, nativeState).catch(
     (error: unknown) =>
       session.txid
-        ? endRegisteredBoard(params, error)
+        ? endRegisteredBoard(session, error)
         : fallBackToBoardingWallet(params, nativeState, error)
   )
   sessions.upsertSession(outcome.session)
@@ -1718,33 +1719,28 @@ async function finalizeBoardReceiverPayjoin(
     return failBoardSession(sessions, outcome.session, compactError(error))
   }
 
-  const completed = toCompletedBoardSession(
-    outcome.session,
-    settings.sessionTtlMs
-  )
-  sessions.upsertSession(completed)
-  return completed
-}
-
-// The native handle goes: the pending board is registered with bark, which now
-// owns confirmation tracking.
-function toCompletedBoardSession(
-  session: PayjoinSession,
-  sessionTtlMs: number
-): PayjoinSession {
   const now = Date.now()
-  return {
-    ...session,
+  const completed: PayjoinSession = {
+    ...outcome.session,
     error: undefined,
-    expiresAt: Math.max(session.expiresAt, now + sessionTtlMs),
+    expiresAt: Math.max(session.expiresAt, now + settings.sessionTtlMs),
+    // Drop native handle after the proposal is posted — the pending board is
+    // registered with bark, which now owns confirmation tracking.
     nativeState: undefined,
     status: 'completed',
     updatedAt: now
   }
+  sessions.upsertSession(completed)
+  return completed
 }
 
+/**
+ * Stops posting the proposal of a registered board. An earlier post may have
+ * reached the sender even though it failed here, so neither the board nor the
+ * boarding wallet is certain to get the payment.
+ */
 function endRegisteredBoard(
-  { deps, session }: BoardReceiverParams,
+  session: PayjoinSession,
   error: unknown
 ): BoardProposalOutcome {
   payjoinWarn('board payjoin stops posting its proposal', {
@@ -1753,7 +1749,13 @@ function endRegisteredBoard(
   })
   return {
     kind: 'ended',
-    session: toCompletedBoardSession(session, deps.settings.sessionTtlMs)
+    session: {
+      ...session,
+      error: PAYJOIN_BOARD_UNDELIVERED_ERROR,
+      nativeState: undefined,
+      status: 'error',
+      updatedAt: Date.now()
+    }
   }
 }
 

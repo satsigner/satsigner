@@ -13,7 +13,7 @@ import { t } from '@/locales'
 import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
 import { useSettingsStore } from '@/store/settings'
 import type { ArkAccount } from '@/types/models/Ark'
-import type { PayjoinSessionStatus } from '@/types/payjoin'
+import type { PayjoinSession } from '@/types/payjoin'
 import { formatPayjoinExpiringLabel } from '@/utils/payjoinExpiry'
 import {
   isPayjoinFallback,
@@ -32,16 +32,26 @@ const BOARD_STATUS_LABEL_KEYS = new Map([
   ['receive.payjoin.status.waiting', WAITING_LABEL_KEY]
 ])
 
+// A board has a txid once registered, so its error is about the delivery.
+function isBoardUndelivered(session: PayjoinSession): boolean {
+  return session.status === 'error' && !!session.txid
+}
+
 function resolveOutcomeLabelKey(
-  status: PayjoinSessionStatus | undefined
+  session: PayjoinSession | null
 ): string | undefined {
-  if (!status) {
+  if (!session) {
     return undefined
   }
-  if (isPayjoinSuccess(status)) {
+  if (isPayjoinSuccess(session.status)) {
     return 'ark.board.payjoinWaitingBroadcast'
   }
-  return isPayjoinFallback(status) ? 'ark.board.payjoinFallback' : undefined
+  if (isBoardUndelivered(session)) {
+    return 'ark.board.payjoinUndelivered'
+  }
+  return isPayjoinFallback(session.status)
+    ? 'ark.board.payjoinFallback'
+    : undefined
 }
 
 /**
@@ -96,9 +106,10 @@ export function useArkBoardPayjoin(
   const accountId = account?.id
   const completed = !!session && isPayjoinSuccess(session.status)
   const fellBack = !!session && isPayjoinFallback(session.status)
+  const undelivered = !!session && isBoardUndelivered(session)
   const error =
     addressQuery.error?.message ??
-    (session?.status === 'error' ? session.error : undefined) ??
+    (session?.status === 'error' && !undelivered ? session.error : undefined) ??
     receiver.startError
   const receiverStatusLabelKey =
     receiver.statusLabelKey ??
@@ -113,7 +124,7 @@ export function useArkBoardPayjoin(
   const nowMs = useNow({ enabled: !!payjoinUri })
 
   // The user may be on another tab when the payjoin ends.
-  const outcomeLabelKey = resolveOutcomeLabelKey(session?.status)
+  const outcomeLabelKey = resolveOutcomeLabelKey(session)
   const notifiedSessionIdRef = useRef<string | null>(null)
   useEffect(() => {
     if (!outcomeLabelKey || !session?.id || !accountId) {
@@ -144,6 +155,7 @@ export function useArkBoardPayjoin(
     restart,
     starting: receiver.starting || addressQuery.isFetching,
     statusLabelKey,
-    txid: session?.txid
+    txid: session?.txid,
+    undelivered
   }
 }

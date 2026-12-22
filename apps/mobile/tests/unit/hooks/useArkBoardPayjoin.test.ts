@@ -173,6 +173,26 @@ describe('useArkBoardPayjoin', () => {
     expect(toast.info).toHaveBeenCalledWith(t('ark.board.payjoinFallback'))
   })
 
+  it('tells an undelivered board apart from an error', async () => {
+    mockReceiver({
+      session: {
+        error: 'board payjoin proposal may not have reached the sender',
+        id: 'pj1',
+        status: 'error',
+        txid: 'txid-board'
+      } as PayjoinSession
+    })
+
+    const { ref } = await renderBoardPayjoin(true)
+
+    expect(ref.current).toMatchObject({
+      completed: false,
+      error: undefined,
+      undelivered: true
+    })
+    expect(toast.info).toHaveBeenCalledWith(t('ark.board.payjoinUndelivered'))
+  })
+
   it('takes the QR away once a sender answered it', async () => {
     const payjoinUri = 'bitcoin:tb1q?pj=https://payjo.in/mailbox'
     mockReceiver({

@@ -11,6 +11,7 @@ import {
 } from '@/api/payjoin'
 import type { FetchLike } from '@/api/payjoin'
 import * as payjoinNative from '@/api/payjoinNative'
+import { PAYJOIN_BOARD_UNDELIVERED_ERROR } from '@/constants/payjoin'
 import {
   getPayjoinDeps,
   usePayjoinSessionsStore
@@ -417,7 +418,7 @@ describe('payjoin ark boarding', () => {
     expect(boardArkPsbtMock).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps a registered board when its proposal can no longer be posted', async () => {
+  it('reports a registered board whose proposal can no longer be posted', async () => {
     const session = await createBoardSessionWithOriginal()
     const failed = await finalize(session, recordingFetch([], 1))
     const posts: string[] = []
@@ -428,8 +429,9 @@ describe('payjoin ark boarding', () => {
     )
 
     expect(ended).toMatchObject({
+      error: PAYJOIN_BOARD_UNDELIVERED_ERROR,
       nativeState: undefined,
-      status: 'completed',
+      status: 'error',
       txid: PENDING_BOARD.txid
     })
     expect(posts).toHaveLength(0)
@@ -451,8 +453,9 @@ describe('payjoin ark boarding', () => {
     )
 
     expect(finalized).toMatchObject({
+      error: PAYJOIN_BOARD_UNDELIVERED_ERROR,
       nativeState: undefined,
-      status: 'completed',
+      status: 'error',
       txid: PENDING_BOARD.txid
     })
     expect(posts).toHaveLength(0)

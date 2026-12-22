@@ -588,6 +588,19 @@ export default function ArkBoardPage() {
                     })}
                   </SSText>
                 </BoardPayjoinNotice>
+              ) : boardPayjoin.undelivered ? (
+                <BoardPayjoinNotice
+                  color={Colors.warning}
+                  onNewQr={handleRestartPayjoin}
+                  starting={boardPayjoin.starting}
+                  title={t('ark.board.payjoinUndelivered')}
+                >
+                  <SSText color="muted" size="xs" center>
+                    {t('ark.board.payjoinUndeliveredHint', {
+                      nextStep: boardingWalletNextStep
+                    })}
+                  </SSText>
+                </BoardPayjoinNotice>
               ) : boardPayjoin.completed ? (
                 <BoardPayjoinNotice
                   onNewQr={handleRestartPayjoin}

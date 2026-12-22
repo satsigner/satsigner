@@ -865,6 +865,8 @@
     "board.payjoinNewQr": "New Payjoin QR",
     "board.payjoinPreparing": "The sender is paying. Preparing the board…",
     "board.payjoinTab": "Payjoin",
+    "board.payjoinUndelivered": "The sender may not have received the board",
+    "board.payjoinUndeliveredHint": "If they broadcast it, the payment boards. If not, it goes to your Ark boarding wallet. %{nextStep}",
     "board.payjoinWaitingBroadcast": "The board is ready. It starts when the sender broadcasts the payment.",
     "board.payjoinWaitingPayment": "Waiting for a payment",
     "board.pendingConfirmationsWithTime": "Spendable in Ark after %{time}, counted from the broadcast",
