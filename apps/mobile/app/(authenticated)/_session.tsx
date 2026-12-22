@@ -63,7 +63,7 @@ function ArkReceiveOverlayMount() {
       state.dismissReceive
     ])
   )
-  const { btcPrice, currencyUnit, fiatCurrency, useZeroPadding } =
+  const { btcPrice, currencyUnit, fiatCurrency, privacyMode, useZeroPadding } =
     useDisplayPreferences()
 
   return (
@@ -73,6 +73,7 @@ function ArkReceiveOverlayMount() {
       btcPrice={btcPrice}
       currencyUnit={currencyUnit}
       fiatCurrency={fiatCurrency}
+      privacyMode={privacyMode}
       useZeroPadding={useZeroPadding}
       onDismiss={dismissReceive}
     />

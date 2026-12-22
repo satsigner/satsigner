@@ -15,16 +15,17 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Path } from 'react-native-svg'
 
+import SSAmountDisplay from '@/components/SSAmountDisplay'
 import SSButton from '@/components/SSButton'
-import SSStyledSatText from '@/components/SSStyledSatText'
 import SSText from '@/components/SSText'
+import { PRIVACY_MASK } from '@/constants/privacy'
 import { useMountEffect } from '@/hooks/useMountEffect'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors, Layout } from '@/styles'
 import type { ArkReceiveOverlayEvent } from '@/types/models/Ark'
 import type { DisplayPreferences } from '@/types/ui/displayPreferences'
-import { formatFiatPrice, getCurrencyUnitLabel } from '@/utils/format'
+import { formatFiatPrice } from '@/utils/format'
 
 const AnimatedCircle = createAnimatedComponent(Circle)
 const AnimatedPath = createAnimatedComponent(Path)
@@ -137,7 +138,11 @@ function ReceiveCheckIcon() {
 
 type ReceiveOverlayContentProps = Pick<
   DisplayPreferences,
-  'btcPrice' | 'currencyUnit' | 'fiatCurrency' | 'useZeroPadding'
+  | 'btcPrice'
+  | 'currencyUnit'
+  | 'fiatCurrency'
+  | 'privacyMode'
+  | 'useZeroPadding'
 > & {
   event: ArkReceiveOverlayEvent
   pendingCount: number
@@ -154,6 +159,7 @@ function ReceiveOverlayContent({
   btcPrice,
   currencyUnit,
   fiatCurrency,
+  privacyMode,
   useZeroPadding,
   onDismiss
 }: ReceiveOverlayContentProps) {
@@ -170,10 +176,10 @@ function ReceiveOverlayContent({
     return () => subscription.remove()
   }, [onDismiss])
 
-  const fiatDisplay =
-    btcPrice > 0
-      ? `${formatFiatPrice(event.amountSats, btcPrice)} ${fiatCurrency}`
-      : ''
+  const fiatAmount = privacyMode
+    ? PRIVACY_MASK
+    : formatFiatPrice(event.amountSats, btcPrice)
+  const fiatDisplay = btcPrice > 0 ? `${fiatAmount} ${fiatCurrency}` : ''
 
   return (
     <Animated.View
@@ -199,18 +205,17 @@ function ReceiveOverlayContent({
                 {t('ark.notifications.receivedTitle')}
               </SSText>
               <SSVStack gap="none" itemsCenter>
-                <SSStyledSatText
+                <SSAmountDisplay
                   amount={event.amountSats}
                   currency={currencyUnit}
+                  privacyMode={privacyMode}
                   type="receive"
                   noColor={false}
                   textSize="7xl"
+                  unitSize="lg"
                   useZeroPadding={useZeroPadding}
                   weight="light"
                 />
-                <SSText size="lg" color="muted">
-                  {getCurrencyUnitLabel(currencyUnit)}
-                </SSText>
               </SSVStack>
             </SSVStack>
           </Animated.View>
