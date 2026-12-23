@@ -3402,7 +3402,7 @@
     "profile.uploadSuccess": "Image uploaded",
     "relays.addCustom": "Add Custom Relay",
     "relays.custom": "Custom Relays",
-    "relays.inputPlaceholder": "wss://relay.example.com",
+    "relays.inputPlaceholder": "relay.example.com",
     "relays.public": "Public Relays",
     "relays.saved": "Identity relays saved",
     "relays.search": "Search relays…",
