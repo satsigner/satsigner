@@ -107,6 +107,7 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import { useAccountVaultSessionStore } from '@/store/accountVaultSession'
+import { useArkStore } from '@/store/ark'
 import { useBlockchainStore } from '@/store/blockchain'
 import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
 import { usePriceStore } from '@/store/price'
@@ -118,6 +119,8 @@ import { addressTableStyles } from '@/styles/addressTable'
 import type { Direction } from '@/types/logic/sort'
 import type { Account } from '@/types/models/Account'
 import type { Address } from '@/types/models/Address'
+import type { FeeReplacementKind } from '@/types/models/FeeReplacement'
+import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import type { PayjoinSession } from '@/types/payjoin'
@@ -151,6 +154,7 @@ import {
 } from '@/utils/draftSelection'
 import type { DraftResumeStep } from '@/utils/draftSelection'
 import { toggleUtxoExcluded } from '@/utils/excludeUtxo'
+import { getFeeReplacementOptions } from '@/utils/feeReplacement'
 import { satsToFiat } from '@/utils/fiat'
 import {
   formatAddress,
@@ -163,6 +167,7 @@ import { parseLabel } from '@/utils/parse'
 import { formatPayjoinExpiringLabel } from '@/utils/payjoinExpiry'
 import { isPayjoinSuccess } from '@/utils/payjoinSessionStatus'
 import { parsePayjoinUri } from '@/utils/payjoinUri'
+import { buildOwnedOutpoints } from '@/utils/sankeyInputOwnership'
 import {
   createScanThroughputTracker,
   formatBlocksPerSec,
@@ -1990,6 +1995,70 @@ function SpendableOutputs({
   )
 }
 
+type MempoolTransactionActionsProps = {
+  account: Account
+  transaction: Transaction
+}
+
+function MempoolTransactionActions({
+  account,
+  transaction
+}: MempoolTransactionActionsProps) {
+  const router = useRouter()
+  const backend = useBlockchainStore(
+    (state) => state.configs[state.selectedNetwork].server.backend
+  )
+  const isArkBoardFunding = useArkStore((state) =>
+    state.boardFundingTxids.includes(transaction.id)
+  )
+  const { actions } = getFeeReplacementOptions({
+    account,
+    backend,
+    isArkBoardFunding,
+    ownedOutpoints: buildOwnedOutpoints(account),
+    tx: transaction
+  })
+
+  function openFeeReplacement(kind: FeeReplacementKind) {
+    router.navigate(
+      `/signer/bitcoin/account/${account.id}/transaction/${transaction.id}/feeReplacement?kind=${kind}`
+    )
+  }
+
+  function handleReplaceByFee() {
+    openFeeReplacement('bump')
+  }
+
+  function handleAccelerate() {
+    openFeeReplacement('cpfp')
+  }
+
+  if (!actions.bump && !actions.cpfp) {
+    return null
+  }
+
+  return (
+    <SSHStack gap="sm">
+      {actions.bump ? (
+        <SSButton
+          label={t('bitcoin.rbf')}
+          variant="outline"
+          style={{ flex: 1 }}
+          onPress={handleReplaceByFee}
+        />
+      ) : null}
+      {actions.cpfp ? (
+        <SSButton
+          label={t('bitcoin.accelerate')}
+          variant="outline"
+          style={{ flex: 1 }}
+          onPress={handleAccelerate}
+        />
+      ) : null}
+    </SSHStack>
+  )
+}
+
 function SatsInMempool({
   account,
   blockchainHeight
@@ -2043,20 +2112,7 @@ function SatsInMempool({
                 router.navigate('/settings/features/fiatData')
               }
             />
-            <SSHStack gap="sm">
-              <SSButton
-                label={t('bitcoin.rbf')}
-                variant="outline"
-                style={{ flex: 1 }}
-                onPress={() => toast.info(t('common.comingSoon'))}
-              />
-              <SSButton
-                label={t('bitcoin.accelerate')}
-                variant="outline"
-                style={{ flex: 1 }}
-                onPress={() => toast.info(t('common.comingSoon'))}
-              />
-            </SSHStack>
+            <MempoolTransactionActions account={account} transaction={item} />
             <SSSeparator />
           </SSVStack>
         )}
