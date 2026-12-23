@@ -4553,6 +4553,7 @@
     "build.options.timelock": "Timelock",
     "build.options.timeLock": "Time Lock",
     "build.options.title": "Options",
+    "build.payjoin.manual.importFailed": "Could not sign the Payjoin proposal. Try again or continue without Payjoin.",
     "build.preview.contents": "Contents",
     "build.preview.decoded": "Decoded",
     "build.preview.detectedSignature": "Detected existing signature for cosigner %{cosigner}",

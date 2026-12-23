@@ -15,6 +15,7 @@ import {
   PAYJOIN_MIN_CONTRIBUTE_SATS
 } from '@/constants/payjoin'
 import { t } from '@/locales'
+import { fetchRawTransactions } from '@/services/rawTransactions'
 import { useBlockchainStore } from '@/store/blockchain'
 import { getPayjoinDeps } from '@/store/payjoinSessions'
 import type { Account } from '@/types/models/Account'
@@ -134,8 +135,9 @@ async function buildPayjoinLiveRoundtripEnv(
       markInputSeen: (outpoint) => sessions.markInputSeen(outpoint),
       network,
       ownedAddresses: (sender.addresses ?? []).map((a) => a.address),
-      signPsbt: (proposalBase64) => {
-        const prepared = preparePayjoinPsbtForWalletSign({
+      signPsbt: async (proposalBase64) => {
+        const prepared = await preparePayjoinPsbtForWalletSign({
+          fetchPrevTxHexes: (txids) => fetchRawTransactions(txids, server),
           getPrevTxHex: (txid) => senderWallet.getTx(txid),
           psbtBase64: proposalBase64,
           utxos: sender.utxos
@@ -158,8 +160,9 @@ async function buildPayjoinLiveRoundtripEnv(
         receiverAddress,
         ...(receiver.addresses ?? []).map((a) => a.address)
       ],
-      signPsbt: (proposalBase64) => {
-        const prepared = preparePayjoinPsbtForWalletSign({
+      signPsbt: async (proposalBase64) => {
+        const prepared = await preparePayjoinPsbtForWalletSign({
+          fetchPrevTxHexes: (txids) => fetchRawTransactions(txids, server),
           getPrevTxHex: (txid) => receiverWallet.getTx(txid),
           psbtBase64: proposalBase64,
           utxos: receiver.utxos

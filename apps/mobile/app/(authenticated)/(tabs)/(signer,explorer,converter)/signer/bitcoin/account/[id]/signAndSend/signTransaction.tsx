@@ -43,6 +43,7 @@ import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn as _tn } from '@/locales'
 import { cosignArkBoardFunding } from '@/services/arkBoardFunding'
+import { fetchRawTransactions } from '@/services/rawTransactions'
 import { recordSentTransaction } from '@/services/sentTransaction'
 import { useAccountsStore } from '@/store/accounts'
 import { useArkStore } from '@/store/ark'
@@ -119,6 +120,13 @@ function senderPayjoinHintKey(params: {
     return 'transaction.build.payjoin.manual.hint'
   }
   return 'transaction.build.payjoin.stage.postingOriginalHint'
+}
+
+function reportManualImportError(error: unknown) {
+  if (error instanceof SigningCancelledError) {
+    return
+  }
+  toast.error(t('transaction.build.payjoin.manual.importFailed'))
 }
 
 function buildSignTransactionChartModel(
@@ -576,7 +584,9 @@ export default function SignTransaction() {
       // fallback that signs the original instead.
       signPsbt: async (proposalBase64) => {
         const utxos = [...inputs.values()]
-        const prepared = preparePayjoinPsbtForWalletSign({
+        const prepared = await preparePayjoinPsbtForWalletSign({
+          fetchPrevTxHexes: (txids) =>
+            fetchRawTransactions(txids, currentConfig.server),
           getPrevTxHex: (txid) => wallet.getTx(txid),
           psbtBase64: proposalBase64,
           utxos
@@ -745,9 +755,9 @@ export default function SignTransaction() {
       return
     }
     setManualBusy(true)
-    await importManualProposal(proposalPsbtBase64, manualOriginalPsbt).finally(
-      () => setManualBusy(false)
-    )
+    await importManualProposal(proposalPsbtBase64, manualOriginalPsbt)
+      .catch(reportManualImportError)
+      .finally(() => setManualBusy(false))
   }
 
   function enterManualPayjoinHandoff() {

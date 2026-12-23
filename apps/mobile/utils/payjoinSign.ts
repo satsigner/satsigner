@@ -8,16 +8,47 @@ function txidFromPsbtInputHash(hash: Buffer | Uint8Array): string {
   return Buffer.from(hash).reverse().toString('hex')
 }
 
+async function addMissingPrevTxs(
+  psbt: bitcoinjs.Psbt,
+  fetchPrevTxHexes: (txids: string[]) => Promise<string[]>
+) {
+  const missing = psbt.txInputs.flatMap((txInput, index) =>
+    psbt.data.inputs[index]?.nonWitnessUtxo
+      ? []
+      : [{ index, txid: txidFromPsbtInputHash(txInput.hash) }]
+  )
+  if (missing.length === 0) {
+    return
+  }
+
+  const txids = [...new Set(missing.map(({ txid }) => txid))]
+  const prevTxHexes = await fetchPrevTxHexes(txids)
+  const prevTxs = new Map(
+    prevTxHexes.map((hex) => [
+      bitcoinjs.Transaction.fromHex(hex).getId(),
+      Buffer.from(hex, 'hex')
+    ])
+  )
+  for (const { index, txid } of missing) {
+    const nonWitnessUtxo = prevTxs.get(txid)
+    if (nonWitnessUtxo) {
+      psbt.updateInput(index, { nonWitnessUtxo })
+    }
+  }
+}
+
 /**
- * BDK `wallet.sign` throws `SignerMissingNonWitnessUtxo` when a wallet input
- * lacks the previous transaction — Payjoin provisional PSBTs often only carry
- * `witness_utxo`. Fill prev-tx bytes (and witness_utxo) for our UTXOs first.
+ * BDK `wallet.sign` throws `SignerMissingNonWitnessUtxo` when any input lacks
+ * the previous transaction, also the one of the other party — Payjoin PSBTs
+ * often only carry `witness_utxo`. Fill prev-tx bytes (and witness_utxo) for our
+ * UTXOs from the wallet, and ask the server for the ones still missing.
  */
-function preparePayjoinPsbtForWalletSign(params: {
+async function preparePayjoinPsbtForWalletSign(params: {
   psbtBase64: string
   utxos: Utxo[]
   getPrevTxHex: (txid: string) => string | undefined
-}): string {
+  fetchPrevTxHexes: (txids: string[]) => Promise<string[]>
+}): Promise<string> {
   const psbt = bitcoinjs.Psbt.fromBase64(params.psbtBase64)
   const owned = new Map(
     params.utxos.map((utxo) => [`${utxo.txid}:${utxo.vout}`, utxo])
@@ -58,6 +89,8 @@ function preparePayjoinPsbtForWalletSign(params: {
       psbt.updateInput(index, patch)
     }
   }
+
+  await addMissingPrevTxs(psbt, params.fetchPrevTxHexes)
 
   return psbt.toBase64()
 }

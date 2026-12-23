@@ -51,7 +51,9 @@ import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
+import { fetchRawTransactions } from '@/services/rawTransactions'
 import { useAccountsStore } from '@/store/accounts'
+import { useBlockchainStore } from '@/store/blockchain'
 import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
 import { useSettingsStore } from '@/store/settings'
 import { Colors, Typography } from '@/styles'
@@ -305,7 +307,9 @@ export default function Receive() {
     if (!wallet || !account) {
       return psbtBase64
     }
-    const prepared = preparePayjoinPsbtForWalletSign({
+    const { server } = useBlockchainStore.getState().configs[account.network]
+    const prepared = await preparePayjoinPsbtForWalletSign({
+      fetchPrevTxHexes: (txids) => fetchRawTransactions(txids, server),
       getPrevTxHex: (txid) => wallet.getTx(txid),
       psbtBase64,
       utxos: account.utxos ?? []
