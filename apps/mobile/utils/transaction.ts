@@ -9,7 +9,6 @@ import {
   LEGACY_OUTPUT_BYTES,
   LEGACY_TX_BASE_BYTES,
   MAX_PARTIAL_SIGNATURE_BYTES,
-  MIN_TYPED_ADDRESS_LENGTH_TO_VALIDATE,
   P2WSH_SCRIPT_BYTES,
   PSBT_MAGIC_HEX,
   TXID_HEX_PATTERN,
@@ -556,7 +555,6 @@ export function findFirstInvalidOutputAddress(
   const invalidOutput = outputs.find(
     (output) =>
       !output.to.startsWith(UNDECODABLE_OUTPUT_ADDRESS_PREFIX) &&
-      output.to.trim().length >= MIN_TYPED_ADDRESS_LENGTH_TO_VALIDATE &&
       !validateAddress(output.to, bitcoinjsNet)
   )
   return invalidOutput?.to

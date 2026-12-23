@@ -4673,6 +4673,8 @@
     "error.previewMissingOutputs": "No outputs in this transaction.",
     "error.previewMissingWallet": "Wallet is not available to build this transaction.",
     "error.psbtCannotBeUsedForOutputs": "PSBTs cannot be used for individual outputs",
+    "error.recipientInvalid": "Enter a valid Bitcoin address",
+    "error.recipientOtherNetwork": "This address is for a different network",
     "fee": "Fee",
     "feeBytes": "Fee sat/b",
     "feeReplacement.bump": "Increase fee",

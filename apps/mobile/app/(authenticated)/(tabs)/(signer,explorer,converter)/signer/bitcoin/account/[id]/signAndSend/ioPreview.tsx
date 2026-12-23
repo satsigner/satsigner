@@ -92,6 +92,7 @@ import {
   shouldAutoSelectUtxosFromParsedAmount
 } from '@/utils/autoSelectUtxos'
 import { parseBitcoinPaymentUri } from '@/utils/bip321'
+import { matchAddressNetwork } from '@/utils/bitcoin'
 import { detectContentByContext } from '@/utils/contentDetector'
 import type { DetectedContent } from '@/utils/contentDetector'
 import { processContentForOutput } from '@/utils/contentProcessor'
@@ -933,6 +934,20 @@ export default function IOPreview() {
       return
     }
 
+    const recipientAddress = stripBitcoinPrefix(outputTo).trim()
+    const recipientMatch = matchAddressNetwork(
+      recipientAddress,
+      account.network
+    )
+    if (recipientMatch !== 'match') {
+      toast.error(
+        recipientMatch === 'otherNetwork'
+          ? t('transaction.error.recipientOtherNetwork')
+          : t('transaction.error.recipientInvalid')
+      )
+      return
+    }
+
     if (isStonewallPreviewLocalId(currentOutputLocalId)) {
       if (!currentOutputLocalId || !outputLabel.trim()) {
         return
@@ -975,7 +990,7 @@ export default function IOPreview() {
       branta: resolvedPayee ?? undefined,
       kind: existing?.kind,
       label: outputLabel,
-      to: stripBitcoinPrefix(outputTo)
+      to: recipientAddress
     }
 
     if (outputIndex === -1) {

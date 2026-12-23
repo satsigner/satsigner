@@ -367,15 +367,18 @@ describe('useTransactionPsbt', () => {
     useTransactionBuilderStore
       .getState()
       .addOutput({ amount: 1000, label: '', to: testnetAddress })
-    mockBuildPsbt.mockResolvedValue(
-      createMockPsbt(routePsbtBase64(), 'built-txid', 1000)
-    )
 
-    const { onNotice, rerender } = await renderTransactionPsbt({
+    const { hook, onNotice, rerender } = await renderTransactionPsbt({
       account: makeAccount(),
       importedPsbtBase64: undefined
     })
     await rerender({ account: makeAccount(), importedPsbtBase64: undefined })
+
+    expect(mockBuildPsbt).not.toHaveBeenCalled()
+    expect(hook.current?.psbtBuildError).toStrictEqual({
+      key: 'transaction.preview.invalidAddressFormat',
+      params: { address: testnetAddress }
+    })
 
     const invalidAddressNotices = onNotice.mock.calls.filter(
       ([notice]) => notice.key === 'transaction.preview.invalidAddressFormat'

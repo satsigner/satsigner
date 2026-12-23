@@ -845,10 +845,10 @@ describe('findFirstInvalidOutputAddress', () => {
     ).toBeUndefined()
   })
 
-  it('skips addresses still too short to validate', () => {
+  it('returns text that is no address at all', () => {
     expect(
-      findFirstInvalidOutputAddress([{ ...output, to: 'bc1q' }], 'bitcoin')
-    ).toBeUndefined()
+      findFirstInvalidOutputAddress([{ ...output, to: 'hello' }], 'bitcoin')
+    ).toBe('hello')
   })
 })
 
