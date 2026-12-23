@@ -223,7 +223,8 @@ describe('addSentTransactionToAccount', () => {
         vout: 1
       })
     ])
-    expect(updated?.summary.balance).toBe(10_000 - (10_000 - 8800))
+    expect(updated?.summary.balance).toBe(0)
+    expect(updated?.summary.satsInMempool).toBe(8800)
     expect(updated?.summary.numberOfTransactions).toBe(2)
     expect(updated?.summary.numberOfUtxos).toBe(1)
   })
@@ -277,7 +278,8 @@ describe('addSentTransactionToAccount', () => {
       makeSent({ vouts: [0, undefined] })
     )
     expect(updated?.utxos).toStrictEqual([])
-    expect(updated?.summary.balance).toBe(8800)
+    expect(updated?.summary.balance).toBe(0)
+    expect(updated?.summary.satsInMempool).toBe(8800)
   })
 
   it('takes the amounts of the sent transaction after a payjoin', () => {
@@ -297,7 +299,52 @@ describe('addSentTransactionToAccount', () => {
     ])
     expect(updated?.transactions[0].received).toBe(8600)
     expect(updated?.transactions[0].vout?.[1].value).toBe(8600)
-    expect(updated?.summary.balance).toBe(8600)
+    expect(updated?.summary.balance).toBe(0)
+    expect(updated?.summary.satsInMempool).toBe(8600)
+  })
+
+  it('counts only unconfirmed coins as sats in the mempool', () => {
+    const untouchedCoin = makeUtxo({ value: 3000, vout: 1 })
+    const account = makeAccount({
+      summary: {
+        balance: 13_000,
+        numberOfAddresses: 2,
+        numberOfTransactions: 1,
+        numberOfUtxos: 2,
+        satsInMempool: 0
+      },
+      utxos: [makeUtxo(), untouchedCoin]
+    })
+    const updated = addSentTransactionToAccount(account, makeSent())
+
+    expect(updated?.summary.balance).toBe(3000)
+    expect(updated?.summary.satsInMempool).toBe(8800)
+  })
+
+  it('takes the change of a replaced transaction out of the mempool', () => {
+    const sent = addSentTransactionToAccount(makeAccount(), makeSent())
+    const replacement = makeSent({
+      fee: 700,
+      outputs: [
+        makeOutput({ amount: 1000, label: 'rent', localId: 'pay' }),
+        makeOutput({
+          amount: 8300,
+          label: 'Change',
+          localId: 'change',
+          to: CHANGE
+        })
+      ],
+      replacesTxid: TXID,
+      txid: 'c'.repeat(64)
+    })
+    const updated = addSentTransactionToAccount(
+      sent ?? makeAccount(),
+      replacement
+    )
+
+    expect(updated?.summary.balance).toBe(0)
+    expect(updated?.summary.satsInMempool).toBe(8300)
+    expect(updated?.summary.numberOfUtxos).toBe(1)
   })
 
   it('marks the inputs as replaceable only when RBF is on', () => {
