@@ -1,4 +1,8 @@
-import type { EcashMint, EcashProof } from '@/types/models/Ecash'
+import type {
+  EcashMint,
+  EcashProof,
+  EcashTransaction
+} from '@/types/models/Ecash'
 import {
   buildEcashBackupPayload,
   collectMintUrlsForRestore,
@@ -123,6 +127,46 @@ describe('ecash backup', () => {
     expect(parsed.mints[0].keysets).toStrictEqual([
       { active: true, id: 'ks1', unit: 'sat' }
     ])
+  })
+
+  it('restores the transaction history as it was', () => {
+    const transactions: EcashTransaction[] = [
+      {
+        amount: 21,
+        expiry: 1_800_000_000,
+        id: 'melt-1',
+        invoice: 'lnbc1',
+        label: 'Rent',
+        memo: 'May',
+        mintUrl: 'https://a.example',
+        quoteId: 'quote-1',
+        status: 'settled',
+        timestamp: '2026-01-01T00:00:00.000Z',
+        type: 'melt'
+      },
+      {
+        amount: 5,
+        id: 'send-1',
+        mintUrl: 'https://a.example',
+        status: 'completed',
+        timestamp: '2026-01-02T00:00:00.000Z',
+        token: 'cashuB',
+        tokenStatus: 'spent',
+        type: 'send'
+      }
+    ]
+    const payload = buildEcashBackupPayload({
+      includeMintInformation: true,
+      includeTokenProofs: true,
+      includeTransactionHistory: true,
+      mints: [mint('https://a.example')],
+      proofs: [],
+      transactions
+    })
+
+    const restored = parseEcashBackupJson(JSON.stringify(payload))
+
+    expect(restored.transactions).toMatchObject(transactions)
   })
 
   it('refuses backups that omit proofs', () => {
