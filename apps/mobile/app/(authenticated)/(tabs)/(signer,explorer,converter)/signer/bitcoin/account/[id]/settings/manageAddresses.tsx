@@ -6,7 +6,6 @@ import DraggableFlatList, {
 } from 'react-native-draggable-flatlist'
 import type { RenderItemParams } from 'react-native-draggable-flatlist'
 import { toast } from 'sonner-native'
-import { useShallow } from 'zustand/react/shallow'
 
 import { AddressCard } from '@/components/SSAddressCard'
 import SSAddressDisplay from '@/components/SSAddressDisplay'
@@ -21,17 +20,17 @@ import { t, tn } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
-import type { Account, Key, Secret } from '@/types/models/Account'
+import type { Account } from '@/types/models/Account'
 import type { Address, WatchedAddress } from '@/types/models/Address'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import { getScriptVersionType, hasSameAddresses } from '@/utils/address'
 import { getAllClipboardContent } from '@/utils/clipboard'
-import { randomIv } from '@/utils/crypto'
 import { validateAddress } from '@/utils/validation'
+import { saveWatchedAddresses } from '@/utils/watchedAddresses'
 
 type ManageAccountAddressesProps = {
   account: Account
-  onUpdateAccount: (newAccount: Account) => void
+  onSave: (addresses: WatchedAddress[]) => void
   onViewAddressDetails: (address: Address['address']) => void
 }
 
@@ -40,11 +39,8 @@ const tl = tn('account.settings.manageAddresses')
 export default function ManageAccountAddressesPage() {
   const { id: accountId } = useLocalSearchParams<AccountSearchParams>()
 
-  const [account, updateAccount] = useAccountsStore(
-    useShallow((state) => [
-      state.accounts.find((_account) => _account.id === accountId),
-      state.updateAccount
-    ])
+  const account = useAccountsStore((state) =>
+    state.accounts.find((_account) => _account.id === accountId)
   )
 
   const isMultiAddressWatchOnly = useMemo(
@@ -55,13 +51,20 @@ export default function ManageAccountAddressesPage() {
     [account]
   )
 
-  function handleUpdateAccount(newAccount: Account) {
-    if (account && hasSameAddresses(account.addresses, newAccount.addresses)) {
-      router.back()
+  async function handleSave(addresses: WatchedAddress[]) {
+    if (!account) {
       return
     }
 
-    updateAccount(newAccount)
+    if (!hasSameAddresses(account.addresses, addresses)) {
+      try {
+        await saveWatchedAddresses(account, addresses)
+      } catch {
+        toast.error(tl('error.save'))
+        return
+      }
+    }
+
     router.back()
   }
 
@@ -76,7 +79,7 @@ export default function ManageAccountAddressesPage() {
   return (
     <ManageAccountAddresses
       account={account}
-      onUpdateAccount={handleUpdateAccount}
+      onSave={handleSave}
       onViewAddressDetails={handleOnViewAddressDetails}
     />
   )
@@ -84,7 +87,7 @@ export default function ManageAccountAddressesPage() {
 
 export function ManageAccountAddresses({
   account,
-  onUpdateAccount,
+  onSave,
   onViewAddressDetails
 }: ManageAccountAddressesProps) {
   const [addresses, setAddresses] = useState<WatchedAddress[]>([
@@ -181,41 +184,6 @@ export function ManageAccountAddresses({
     setAddressToDelete(address)
   }
 
-  function handleSaveChanges() {
-    const keys = addresses.map((addr, index) => {
-      const secret: Secret = {
-        externalDescriptor: `addr(${addr.address})`
-      }
-      const key: Key = {
-        creationType: 'importAddress',
-        index,
-        iv: randomIv(),
-        secret
-      }
-      return key
-    })
-    const keyCount = keys.length
-
-    const updatedAccount: Account = {
-      ...account,
-      addresses,
-      keyCount,
-      keys,
-      summary: {
-        balance: 0,
-        numberOfAddresses: addresses.length,
-        numberOfTransactions: 0,
-        numberOfUtxos: 0,
-        satsInMempool: 0
-      },
-      syncStatus: 'unsynced',
-      transactions: [],
-      utxos: []
-    }
-
-    onUpdateAccount(updatedAccount)
-  }
-
   return (
     <SSMainLayout style={[styles.container, styles.mainContainer]}>
       <Stack.Screen
@@ -250,7 +218,7 @@ export function ManageAccountAddresses({
             variant="secondary"
             uppercase
             disabled={addresses.length < 2}
-            onPress={handleSaveChanges}
+            onPress={() => onSave(addresses)}
           />
         </SSVStack>
       </SSVStack>

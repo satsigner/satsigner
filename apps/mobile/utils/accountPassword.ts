@@ -193,6 +193,18 @@ function sealAll(
   )
 }
 
+/** Stores a new list of key secrets, sealed when the account has a password. */
+async function storeAccountSecrets(
+  account: AccountKeys,
+  secrets: UnlockedSecret[],
+  passwordKey?: PasswordKey
+): Promise<void> {
+  const next = passwordKey
+    ? sealAll(secrets, passwordKey)
+    : secrets.map((secret) => JSON.stringify(secret))
+  await replaceAccountSecrets(account, next, await getPin())
+}
+
 /** True when any key of the account is sealed under a password. */
 async function isAccountPasswordProtected(
   account: AccountKeys
@@ -290,8 +302,7 @@ async function changeAccountPassword(
     return null
   }
   const passwordKey = await derivePasswordKey(nextPassword)
-  const next = sealAll(unlocked, passwordKey)
-  await replaceAccountSecrets(account, next, await getPin())
+  await storeAccountSecrets(account, unlocked, passwordKey)
   return { passwordKey, secrets: unlocked }
 }
 
@@ -303,11 +314,7 @@ async function removeAccountPassword(
   if (!unlocked) {
     return null
   }
-  await replaceAccountSecrets(
-    account,
-    unlocked.map((secret) => JSON.stringify(secret)),
-    await getPin()
-  )
+  await storeAccountSecrets(account, unlocked)
   return unlocked
 }
 
@@ -323,6 +330,7 @@ export {
   readRawAccountSecrets,
   removeAccountPassword,
   setAccountPassword,
+  storeAccountSecrets,
   unlockAccountSecrets,
   unlockAccountSecretsWithKey,
   type UnlockedVaultResult,

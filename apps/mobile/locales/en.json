@@ -396,6 +396,7 @@
     "policy.watchOnly.description": "Watch addresses or xpubs for external signing",
     "policy.watchOnly.title": "Watch Only",
     "rescan.successManual": "Wallet history cleared. Refresh the account to sync from the start.",
+    "settings.manageAddresses.error.save": "Could not save the addresses",
     "sweep.balanceFound": "Balance found",
     "sweep.broadcasting": "Broadcasting…",
     "sweep.checkingBalance": "Checking balance across all script types…",
