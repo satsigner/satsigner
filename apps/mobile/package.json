@@ -10,17 +10,17 @@
     "fs": "react-native-tcp-socket"
   },
   "scripts": {
-    "android": "expo run:android",
-    "android:dev": "cross-env APP_VARIANT=development expo run:android",
-    "android:prod": "cross-env APP_VARIANT=production expo run:android",
-    "ios": "expo run:ios",
-    "ios:dev": "cross-env APP_VARIANT=development expo run:ios",
-    "ios:prod": "cross-env APP_VARIANT=production expo run:ios",
-    "prebuild:dev": "cross-env APP_VARIANT=development expo prebuild --clean",
-    "prebuild:prod": "cross-env APP_VARIANT=production expo prebuild --clean",
-    "sb:android": "cross-env EXPO_PUBLIC_STORYBOOK_ENABLED=true expo run:android",
-    "sb:ios": "cross-env EXPO_PUBLIC_STORYBOOK_ENABLED=true expo run:ios",
-    "start": "expo start",
+    "android": "node scripts/expo.mjs run:android",
+    "android:dev": "cross-env APP_VARIANT=development node scripts/expo.mjs run:android",
+    "android:prod": "cross-env APP_VARIANT=production node scripts/expo.mjs run:android",
+    "ios": "node scripts/expo.mjs run:ios",
+    "ios:dev": "cross-env APP_VARIANT=development node scripts/expo.mjs run:ios",
+    "ios:prod": "cross-env APP_VARIANT=production node scripts/expo.mjs run:ios",
+    "prebuild:dev": "cross-env APP_VARIANT=development node scripts/expo.mjs prebuild --clean",
+    "prebuild:prod": "cross-env APP_VARIANT=production node scripts/expo.mjs prebuild --clean",
+    "sb:android": "cross-env EXPO_PUBLIC_STORYBOOK_ENABLED=true node scripts/expo.mjs run:android",
+    "sb:ios": "cross-env EXPO_PUBLIC_STORYBOOK_ENABLED=true node scripts/expo.mjs run:ios",
+    "start": "node scripts/expo.mjs start",
     "variant": "node --experimental-strip-types scripts/variant.ts",
     "storybook-generate": "sb-rn-get-stories",
     "test": "pnpm test:unit && pnpm test:int && pnpm test:relay && pnpm test:scripts",
@@ -53,7 +53,7 @@
     "publish:zapstore": "node scripts/publish-zapstore.mjs",
     "typecheck": "tsc --noEmit",
     "check:compiler": "node scripts/check-react-compiler.mjs",
-    "types": "expo customize tsconfig.json"
+    "types": "node scripts/expo.mjs customize tsconfig.json"
   },
   "dependencies": {
     "@babel/runtime": "^7.29.2",
