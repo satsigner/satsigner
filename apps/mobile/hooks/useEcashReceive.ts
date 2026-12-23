@@ -58,11 +58,10 @@ export function useEcashReceive() {
   const [isAddingMint, setIsAddingMint] = useState(false)
   const [selectedMintUrlForLightning, setSelectedMintUrlForLightning] =
     useState<string | null>(null)
-  const selectedMintForLightning = selectedMintUrlForLightning
-    ? (mints.find((m) => m.url === selectedMintUrlForLightning) ?? null)
-    : mints.length === 1
-      ? mints[0]
-      : null
+  const selectedMintForLightning =
+    mints.find((mint) => mint.url === selectedMintUrlForLightning) ??
+    mints[0] ??
+    null
 
   function setSelectedMintForLightning(mint: EcashMint | null) {
     setSelectedMintUrlForLightning(mint?.url ?? null)
@@ -307,21 +306,14 @@ export function useEcashReceive() {
       return
     }
 
-    if (mints.length > 1 && !selectedMintForLightning) {
-      toast.error(t('ecash.mint.noMintSelected'))
-      return
-    }
-
-    const mintUrl = selectedMintForLightning?.url ?? mints[0]?.url
-
-    if (!mintUrl) {
+    if (!selectedMintForLightning) {
       toast.error(t('ecash.error.noMintConnected'))
       return
     }
 
     setIsCreatingQuote(true)
     try {
-      await createInvoiceForMint(mintUrl)
+      await createInvoiceForMint(selectedMintForLightning.url)
     } catch {
       // Error handling is done in the hook
     }

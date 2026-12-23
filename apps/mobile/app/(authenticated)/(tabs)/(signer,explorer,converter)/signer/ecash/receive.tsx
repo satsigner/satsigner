@@ -315,6 +315,7 @@ export default function EcashReceivePage() {
           {activeTab === 'lightning' && (
             <SSVStack gap="md">
               <SSEcashMintSelector
+                hasAutoOption={false}
                 mints={mints}
                 selectedMint={selectedMintForLightning}
                 onSelect={setSelectedMintForLightning}
