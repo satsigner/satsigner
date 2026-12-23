@@ -1770,7 +1770,7 @@
     "error.lnurlPaymentFailed": "Failed to process LNURL payment",
     "error.lnurlWithdrawInSendTab": "LNURL withdraw codes should be used in the Receive tab",
     "error.meltFailed": "Melt failed",
-    "error.meltPending": "The mint reports this Lightning payment as pending. Its ecash stays reserved and is released if the payment fails.",
+    "error.meltPending": "This Lightning payment is still pending. Its ecash stays reserved and is released if the payment fails.",
     "error.meltUnpaid": "The Lightning payment failed. Your ecash was returned to the wallet.",
     "error.mintConnectionFailed": "Could not connect to the mint: %{error}",
     "error.mintServerError": "the mint server reported an error (%{status})",

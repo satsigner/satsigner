@@ -1,15 +1,18 @@
-import { EcashMeltFailedError, meltProofs } from '@/api/ecash'
+import {
+  HttpResponseError,
+  MintOperationError,
+  NetworkError
+} from '@cashu/cashu-ts'
+
+import { EcashMeltFailedError, meltProofs, sendEcash } from '@/api/ecash'
 import type { EcashProof, MeltQuote } from '@/types/models/Ecash'
 
 const mockSend = jest.fn()
 const mockMeltProofs = jest.fn()
 
 jest.mock<typeof import('@cashu/cashu-ts')>('@cashu/cashu-ts', () => {
-  const CheckStateEnum = {
-    PENDING: 'PENDING',
-    SPENT: 'SPENT',
-    UNSPENT: 'UNSPENT'
-  }
+  const actual =
+    jest.requireActual<typeof import('@cashu/cashu-ts')>('@cashu/cashu-ts')
 
   class MockMint {
     _mintUrl: string
@@ -21,8 +24,15 @@ jest.mock<typeof import('@cashu/cashu-ts')>('@cashu/cashu-ts', () => {
   class MockWallet {
     mint: MockMint
     loadMint = jest.fn().mockResolvedValue(undefined)
-    checkProofsStates = jest.fn((proofs: unknown[]) =>
-      Promise.resolve(proofs.map(() => ({ state: CheckStateEnum.UNSPENT })))
+    checkProofsStates = jest.fn((proofs: EcashProof[]) =>
+      Promise.resolve(
+        proofs.map(({ secret }) => ({
+          state:
+            actual.CheckStateEnum[
+              secret === LOCKED_SECRET ? 'PENDING' : 'UNSPENT'
+            ]
+        }))
+      )
     )
     send = mockSend
     meltProofs = mockMeltProofs
@@ -33,17 +43,16 @@ jest.mock<typeof import('@cashu/cashu-ts')>('@cashu/cashu-ts', () => {
   }
 
   return {
-    CheckStateEnum,
-    MeltQuoteState: { PAID: 'PAID', PENDING: 'PENDING', UNPAID: 'UNPAID' },
+    ...actual,
     Mint: MockMint,
     Wallet: MockWallet,
-    getDecodedToken: jest.fn(),
-    getEncodedTokenV3: jest.fn(),
-    getEncodedTokenV4: jest.fn()
+    getEncodedTokenV3: () => 'cashuA',
+    getEncodedTokenV4: () => 'cashuB'
   }
 })
 
 const MINT_URL = 'https://mint.example'
+const LOCKED_SECRET = 'locked'
 
 const QUOTE: MeltQuote = {
   amount: 90,
@@ -58,6 +67,14 @@ const INPUTS: EcashProof[] = [
   { C: 'c1', amount: 64, id: 'ks', mintUrl: MINT_URL, secret: 'in1' },
   { C: 'c2', amount: 32, id: 'ks', mintUrl: MINT_URL, secret: 'in2' }
 ]
+
+const LOCKED_INPUT: EcashProof = {
+  C: 'c3',
+  amount: 16,
+  id: 'ks',
+  mintUrl: MINT_URL,
+  secret: LOCKED_SECRET
+}
 
 const SWAPPED_KEEP = [{ C: 'k', amount: 4, id: 'ks', secret: 'keep1' }]
 const SWAPPED_SEND = [
@@ -109,6 +126,33 @@ describe('meltProofs', () => {
     }
   )
 
+  it.each([
+    ['says the quote is pending', new MintOperationError(20_005, 'pending')],
+    ['answers with a server error', new HttpResponseError('timeout', 504)],
+    ['cannot be reached', new NetworkError('Network request failed')]
+  ])('keeps the melt pending when the mint %s', async (_case, meltError) => {
+    mockMeltProofs.mockRejectedValue(meltError)
+
+    const result = await meltProofs('acc', MINT_URL, QUOTE, INPUTS)
+
+    expect(result).toStrictEqual({
+      keep: [{ ...SWAPPED_KEEP[0], mintUrl: MINT_URL }],
+      send: SWAPPED_SEND.map((proof) => ({ ...proof, mintUrl: MINT_URL })),
+      status: 'pending'
+    })
+  })
+
+  it.each([
+    new MintOperationError(20_004, 'Lightning payment failed'),
+    new HttpResponseError('too many requests', 429)
+  ])('fails the melt when the mint rejects it: $message', async (meltError) => {
+    mockMeltProofs.mockRejectedValue(meltError)
+
+    await expect(
+      meltProofs('acc', MINT_URL, QUOTE, INPUTS)
+    ).rejects.toMatchObject({ cause: meltError })
+  })
+
   it('hands back the swapped proofs when the melt fails after the swap', async () => {
     const meltError = new Error('Lightning payment failed')
     mockMeltProofs.mockRejectedValue(meltError)
@@ -126,6 +170,23 @@ describe('meltProofs', () => {
     })
   })
 
+  it('keeps the proofs that another payment still locks', async () => {
+    mockMeltProofs.mockResolvedValue({
+      change: [],
+      quote: { payment_preimage: null, state: 'PAID' }
+    })
+
+    const { keep } = await meltProofs('acc', MINT_URL, QUOTE, [
+      ...INPUTS,
+      LOCKED_INPUT
+    ])
+
+    expect(keep).toStrictEqual([
+      { ...SWAPPED_KEEP[0], mintUrl: MINT_URL },
+      LOCKED_INPUT
+    ])
+  })
+
   it('does not wrap a failure before the swap', async () => {
     const swapError = new Error('mint offline')
     mockSend.mockRejectedValue(swapError)
@@ -134,5 +195,21 @@ describe('meltProofs', () => {
       swapError
     )
     expect(mockMeltProofs).not.toHaveBeenCalled()
+  })
+})
+
+describe('sendEcash', () => {
+  it('keeps the proofs that a payment still locks', async () => {
+    mockSend.mockResolvedValue({ keep: SWAPPED_KEEP, send: SWAPPED_SEND })
+
+    const { keep } = await sendEcash('acc', MINT_URL, 90, [
+      ...INPUTS,
+      LOCKED_INPUT
+    ])
+
+    expect(keep).toStrictEqual([
+      { ...SWAPPED_KEEP[0], mintUrl: MINT_URL },
+      LOCKED_INPUT
+    ])
   })
 })

@@ -3,7 +3,10 @@ import {
   getDecodedToken,
   getEncodedTokenV3,
   getEncodedTokenV4,
+  HttpResponseError,
   Mint,
+  MintOperationError,
+  NetworkError,
   splitAmount,
   Wallet
 } from '@cashu/cashu-ts'
@@ -19,11 +22,13 @@ import { MILLISATS_PER_SAT } from '@/constants/btc'
 import {
   BOLT11_METHOD,
   ECASH_MAX_EMPTY_BATCHES,
+  ECASH_QUOTE_PENDING_ERROR_CODE,
   ECASH_RESTORE_BATCH_SIZE,
   ECASH_RESTORE_TIMEOUT_MS,
   NUT15_MPP,
   SAT_UNIT
 } from '@/constants/ecash'
+import { HTTP_SERVER_ERROR_RANGE_START } from '@/constants/http'
 import type {
   EcashMeltResult,
   EcashMint,
@@ -359,6 +364,17 @@ export class EcashMeltFailedError extends AppError {
   }
 }
 
+/** Without a final answer from the mint, the Lightning payment can still settle. */
+function isMeltInFlight(error: unknown): boolean {
+  if (error instanceof MintOperationError) {
+    return error.code === ECASH_QUOTE_PENDING_ERROR_CODE
+  }
+  if (error instanceof HttpResponseError) {
+    return error.status >= HTTP_SERVER_ERROR_RANGE_START
+  }
+  return error instanceof NetworkError
+}
+
 export async function meltProofs(
   accountId: string,
   mintUrl: string,
@@ -369,7 +385,7 @@ export async function meltProofs(
   const wallet = getWallet(accountId, mintUrl, options)
   await wallet.loadMint()
 
-  const { validProofs, spentProofs } = await validateProofs(
+  const { pendingProofs, spentProofs, validProofs } = await validateProofs(
     accountId,
     mintUrl,
     proofs,
@@ -396,13 +412,19 @@ export async function meltProofs(
   const { keep, send } = await wallet.send(meltSatsNeeded(quote), validProofs, {
     includeFees: true
   })
-  const keepProofs = keep.map((p) => ({ ...p, mintUrl }))
+  const keepProofs = [...keep.map((p) => ({ ...p, mintUrl })), ...pendingProofs]
   const sendProofs = send.map((p) => ({ ...p, mintUrl }))
   const result = await wallet
     .meltProofs(cashuQuote, send)
     .catch((error: unknown) => {
+      if (isMeltInFlight(error)) {
+        return null
+      }
       throw new EcashMeltFailedError(keepProofs, sendProofs, error)
     })
+  if (!result) {
+    return { keep: keepProofs, send: sendProofs, status: 'pending' }
+  }
 
   const status = toEcashMeltStatus(result.quote.state)
   if (status !== 'paid') {
@@ -460,7 +482,7 @@ export async function sendEcash(
     throw new Error('No proofs available to send')
   }
 
-  const { validProofs, spentProofs } = await validateProofs(
+  const { pendingProofs, spentProofs, validProofs } = await validateProofs(
     accountId,
     mintUrl,
     proofs,
@@ -498,7 +520,7 @@ export async function sendEcash(
   const tokenV3 = getEncodedTokenV3(tokenPayload)
 
   return {
-    keep: keep.map((p) => ({ ...p, mintUrl })),
+    keep: [...keep.map((p) => ({ ...p, mintUrl })), ...pendingProofs],
     send: send.map((p) => ({ ...p, mintUrl })),
     token,
     tokenV3

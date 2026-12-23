@@ -29,6 +29,8 @@ export const ECASH_INCOMPLETE_RESTORE_RETRY_MS = 600_000
 export const ECASH_PENDING_MELT_POLL_INTERVAL_MS = 15_000
 // Budget for one pending Lightning payment check in a runner pass.
 export const ECASH_PENDING_MELT_TIMEOUT_MS = 30_000
+// NUT error code of a melt whose Lightning payment is still in flight.
+export const ECASH_QUOTE_PENDING_ERROR_CODE = 20_005
 export const ECASH_PAYMENT_ERROR_I18N_KEYS = {
   insufficientForFees: 'ecash.error.insufficientForFees',
   insufficientProofs: 'ecash.error.insufficientProofs',
