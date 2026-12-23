@@ -19,6 +19,7 @@ import { useBlockchainStore } from '@/store/blockchain'
 import type { TransactionConfirmationSearchParams } from '@/types/navigation/searchParams'
 import { formatArkBoardConfirmationsTime } from '@/utils/arkBoard'
 import { formatAddress } from '@/utils/format'
+import { getExplorerTxUrl } from '@/utils/url'
 
 const TITLE_DELAY_MS = 350
 const DETAILS_DELAY_MS = 550
@@ -45,7 +46,7 @@ export default function TransactionConfirmation() {
   const mempoolServerUrl = account ? mempoolConfig[account.network] : ''
   const mempoolTxUrl =
     mempoolServerUrl && isValidTxid
-      ? `${mempoolServerUrl.replace(/\/api\/?$/, '')}/tx/${txid}`
+      ? getExplorerTxUrl(mempoolServerUrl, txid)
       : ''
 
   function handleViewOnMempool() {
