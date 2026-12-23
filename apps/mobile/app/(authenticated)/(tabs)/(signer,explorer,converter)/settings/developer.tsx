@@ -4,7 +4,6 @@ import { Share, StyleSheet, TextInput } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
-import { resetBrantaLookupPermits } from '@/api/branta'
 import SSIconWarning from '@/components/icons/SSIconWarning'
 import SSBackupPayloadSummary from '@/components/SSBackupPayloadSummary'
 import SSButton from '@/components/SSButton'
@@ -13,14 +12,6 @@ import SSModal from '@/components/SSModal'
 import SSPinAuth from '@/components/SSPinAuth'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
-import {
-  DEFAULT_LOCK_DELTA_TIME_SECONDS,
-  DEFAULT_PIN_MAX_TRIES,
-  DURESS_PIN_KEY,
-  PIN_KDF_COMMIT_KEY,
-  PIN_KEY,
-  SALT_KEY
-} from '@/config/auth'
 import { SECRET_INPUT_PROPS } from '@/constants/secretInput'
 import { APP_VERSION, BUILD_NUMBER } from '@/constants/version'
 import { getAccountLockedData } from '@/db/queries/accounts'
@@ -28,8 +19,7 @@ import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { deleteItem, getEcashMnemonic } from '@/storage/encrypted'
-import { clearAllStorage } from '@/storage/mmkv'
+import { getEcashMnemonic } from '@/storage/encrypted'
 import { useAccountsStore } from '@/store/accounts'
 import { useAuthStore } from '@/store/auth'
 import { useBlockchainStore } from '@/store/blockchain'
@@ -41,7 +31,6 @@ import { useNostrIdentityStore } from '@/store/nostrIdentity'
 import { useSettingsStore } from '@/store/settings'
 import { useWalletsStore } from '@/store/wallets'
 import { Colors, Typography } from '@/styles'
-import { DEFAULT_WORD_LIST } from '@/types/bips/39'
 import type { Account } from '@/types/models/Account'
 import { readRawAccountSecrets } from '@/utils/accountPassword'
 import { collectArkBackup } from '@/utils/arkBackup'
@@ -52,14 +41,12 @@ import {
   MIN_BACKUP_PASSPHRASE_LENGTH
 } from '@/utils/backupPassphrase'
 import { collectBlockchainBackup } from '@/utils/blockchainBackup'
-import { resetBrantaLogoConsent } from '@/utils/brantaLogoConsent'
-import { DEFAULT_BRANTA_LOOKUP_MODE } from '@/utils/brantaLookupMode'
 import { decryptAccountKeySecretUsingPin } from '@/utils/decryption'
 import {
   isDevConsoleAvailable,
-  toggleDevConsoleEnabled,
-  wipeDevConsoleLog
+  toggleDevConsoleEnabled
 } from '@/utils/devConsole'
+import { resetToFreshInstall } from '@/utils/factoryReset'
 import { saveFile } from '@/utils/filesystem'
 import { backupKeySecretFields } from '@/utils/keyBackup'
 import { resetInstance as resetNostrSync } from '@/utils/nostrSyncService'
@@ -362,44 +349,7 @@ export default function Developer() {
 
   async function handleClearStorage() {
     try {
-      clearAllStorage()
-      wipeDevConsoleLog()
-      await Promise.all([
-        deleteItem(PIN_KEY),
-        deleteItem(PIN_KDF_COMMIT_KEY),
-        deleteItem(SALT_KEY),
-        deleteItem(DURESS_PIN_KEY)
-      ])
-      await resetNostrSync()
-      await deleteAccounts()
-      deleteWallets()
-      useAuthStore.setState({
-        duressPinEnabled: false,
-        firstTime: true,
-        justUnlocked: false,
-        lockDeltaTime: DEFAULT_LOCK_DELTA_TIME_SECONDS,
-        lockTriggered: false,
-        pageHistory: [],
-        pinLockedUntil: 0,
-        pinMaxTries: DEFAULT_PIN_MAX_TRIES,
-        pinTries: 0,
-        pinTriesPolicy: 'wipe',
-        requiresAuth: false,
-        skipPin: false
-      })
-      useSettingsStore.setState({
-        brantaClearnetLogoAllowed: false,
-        brantaLabelSyncEnabled: false,
-        brantaLookupMode: DEFAULT_BRANTA_LOOKUP_MODE,
-        brantaLookupWarningDismissed: false,
-        currencyUnit: 'sats',
-        mnemonicWordList: DEFAULT_WORD_LIST,
-        showWarning: true,
-        skipSeedConfirmation: true,
-        useZeroPadding: false
-      })
-      resetBrantaLookupPermits()
-      resetBrantaLogoConsent()
+      await resetToFreshInstall()
       setSheet({ kind: 'none' })
       toast.success(t('settings.developer.storageCleared'))
     } catch (error) {
