@@ -46,6 +46,7 @@ import {
   parseEcashBackupJson
 } from '@/utils/ecashBackup'
 import { proofsAfterMeltResult } from '@/utils/ecashMelt'
+import { getMintConnectionErrorReason } from '@/utils/ecashMintError'
 import { toPaymentErrorMessage } from '@/utils/ecashPaymentError'
 import { proofsAfterSend, removeSpentSecrets } from '@/utils/ecashProofs'
 import { toError } from '@/utils/error'
@@ -150,7 +151,9 @@ export function useEcash() {
     // Callers rely on the rethrow to keep what the user typed.
     const mint = await connectToMint(mintUrl).catch((error: unknown) => {
       toast.error(
-        t('ecash.error.mintConnectionFailed', { error: toError(error).message })
+        t('ecash.error.mintConnectionFailed', {
+          error: getMintConnectionErrorReason(error)
+        })
       )
       throw error
     })
