@@ -61,12 +61,6 @@ function collectTxidsFromRecord(
       into.add(txid)
     }
   }
-  for (const value of Object.values(record)) {
-    const txid = txidFromHexOrOutpoint(value)
-    if (txid) {
-      into.add(txid)
-    }
-  }
 }
 
 function parseMetadataRecord(raw: string): Record<string, unknown> | null {
@@ -243,11 +237,8 @@ export function getArkMovementTxids(movement: ArkMovement): string[] {
   if (metadata) {
     collectTxidsFromRecord(metadata, txids)
   }
-  for (const vtxoId of [
-    ...movement.outputVtxoIds,
-    ...movement.inputVtxoIds,
-    ...movement.exitedVtxoIds
-  ]) {
+  // Only an exit puts the transaction behind a VTXO on-chain.
+  for (const vtxoId of movement.exitedVtxoIds) {
     const txid = txidFromHexOrOutpoint(vtxoId)
     if (txid) {
       txids.add(txid)
