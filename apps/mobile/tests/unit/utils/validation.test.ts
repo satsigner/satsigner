@@ -178,6 +178,29 @@ describe('validates combined descriptors', () => {
   })
 })
 
+describe('validates combined descriptors of any derivation path length', () => {
+  const tpub =
+    'tpubDDxv9NWcumyxu5KYn42hcPqihQDwTH4w6ejfQhptkV1CwGSX6kjVi9XQGuceuDkXdMvrAPv5JNLdFp7qQEcxtm1Htis1x22bAmMUUKimMug'
+
+  it.each([
+    `wsh(pk([bd2ea5de/48'/1'/0'/2']${tpub}/<0;1>/*))`,
+    `wpkh([bd2ea5de/84'/1'/0']${tpub}/<0;1>/*)`,
+    `wpkh([bd2ea5de/84h/1h/0h]${tpub}/<0,1>/*)`,
+    `pkh([bd2ea5de/0']${tpub}/<0;1>/*)`,
+    `wpkh([84'/1'/0']${tpub}/<0;1>/*)`,
+    `wpkh(${tpub}/<0;1>/*)`
+  ])('accepts %s', (descriptor) => {
+    expect(validateDescriptor(descriptor)).toBe(true)
+  })
+
+  it.each([
+    `wpkh([bd2ea5de/84'/1'/0']${tpub}/<0;2>/*)`,
+    `wpkh([bd2ea5de/84'/1'/0']${tpub}<0;1>/*)`
+  ])('rejects %s', (descriptor) => {
+    expect(validateDescriptor(descriptor)).toBe(false)
+  })
+})
+
 describe('validates multisig descriptors in every script wrapper', () => {
   const descriptors = {
     'sh(sortedmulti)': P2SH_MULTISIG_DESCRIPTOR,
