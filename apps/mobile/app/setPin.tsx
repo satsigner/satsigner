@@ -53,6 +53,7 @@ type Stage = 'verify' | 'set' | 're-enter' | 'done'
 type PinChangeNotice = 'duressCleared' | 'duressClearFailed'
 
 const BOTTOM_ACTIONS_MIN_HEIGHT = Sizes.button.height * 2 + Layout.vStack.gap.md
+const SINGLE_ACTION_MIN_HEIGHT = Sizes.button.height
 const AUTH_MODES: readonly AuthMode[] = ['pin', 'password']
 
 type SetPinFormProps = {
@@ -542,6 +543,8 @@ function SetPinForm({
 
   const hasTypedNext =
     targetAuthMode === 'password' ? newPassword.length > 0 : nextFilled
+  // The length picker leaves room for one action only; the keypad clears.
+  const isChoosingPin = stage === 'set' && targetAuthMode === 'pin'
 
   return (
     <SSMainLayout
@@ -676,7 +679,9 @@ function SetPinForm({
           widthFull
           style={{
             justifyContent: 'flex-end',
-            minHeight: BOTTOM_ACTIONS_MIN_HEIGHT
+            minHeight: isChoosingPin
+              ? SINGLE_ACTION_MIN_HEIGHT
+              : BOTTOM_ACTIONS_MIN_HEIGHT
           }}
         >
           {stage === 'verify' && currentFilled && (
@@ -760,7 +765,7 @@ function SetPinForm({
               onPress={handleCancelPinChange}
             />
           ) : null}
-          {stage === 'set' && hasTypedNext && (
+          {stage === 'set' && hasTypedNext && !isChoosingPin && (
             <SSButton
               label={t('common.clear')}
               variant="ghost"
