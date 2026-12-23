@@ -100,6 +100,10 @@ function SSBubble({
   const descriptionFontSize = fontSize / 2.5
 
   const label = normalizeUtxoLabelForDisplay(utxo.label || '')
+  const labelText = privacyMode ? PRIVACY_MASK : formatAddress(label)
+  const addressText = privacyMode
+    ? PRIVACY_MASK
+    : formatAddress(utxo.addressTo || '')
 
   const mainParagraph = useMemo(() => {
     if (!customFontManager) {
@@ -234,12 +238,12 @@ function SSBubble({
           weight: 500
         }
       })
-      .addText(`  ${formatAddress(label)}`)
+      .addText(`  ${labelText}`)
       .pop()
       .build()
     para.layout(150)
     return para
-  }, [customFontManager, label, descriptionFontSize])
+  }, [customFontManager, label, labelText, descriptionFontSize])
 
   const fromY = useMemo(() => {
     if (!label) {
@@ -286,12 +290,12 @@ function SSBubble({
           weight: 500
         }
       })
-      .addText(`  ${formatAddress(utxo.addressTo)}`)
+      .addText(`  ${addressText}`)
       .pop()
       .build()
     para.layout(150)
     return para
-  }, [customFontManager, utxo.addressTo, descriptionFontSize])
+  }, [customFontManager, utxo.addressTo, addressText, descriptionFontSize])
 
   if (!customFontManager) {
     return null

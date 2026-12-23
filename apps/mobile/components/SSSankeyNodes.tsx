@@ -16,6 +16,7 @@ import type { SkTypefaceFontProvider } from '@shopify/react-native-skia'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 
 import { DUST_LIMIT } from '@/constants/btc'
+import { PRIVACY_MASK } from '@/constants/privacy'
 import { BLOCK_WIDTH } from '@/constants/sankey'
 import { useGeistFonts } from '@/hooks/useGeistFonts'
 import type { TxNode } from '@/hooks/useNodesAndLinks'
@@ -23,7 +24,7 @@ import { t } from '@/locales'
 import { Colors, Typography } from '@/styles'
 import { gray, mainGreen, mainRed, warning, white } from '@/styles/colors'
 import type { Node, SankeyOutputRole } from '@/types/ui/sankey'
-import { formatFeeRateSatPerVb, formatNumber } from '@/utils/format'
+import { formatFeeRateSatPerVb, formatMaskedNumber } from '@/utils/format'
 import {
   totalThroughputToBandHeight,
   txSizeToBlockStripHeight
@@ -35,6 +36,7 @@ import {
   getSankeyOutputRole,
   getSpentOutputTag,
   getUnspentOutputTag,
+  maskSankeyNodeData,
   trimNodeLabel
 } from '@/utils/sankeyNodeText'
 import {
@@ -52,6 +54,7 @@ type SSSankeyNodesProps = {
   dimUnselected?: boolean
   /** When false, hides the “unspent” line on output cards (e.g. while composing a new tx). */
   showUnspentLabel?: boolean
+  privacyMode?: boolean
   /** Fires once Skia fonts are loaded and label paragraphs can paint. */
   onLabelsReady?: (ready: boolean) => void
 }
@@ -67,6 +70,7 @@ type NodeTextProps = {
   isTransactionChart: boolean
   selectedOutputNode?: string
   outputRole: SankeyOutputRole
+  privacyMode: boolean
   showUnspentLabel?: boolean
   labelIconSvg: ReturnType<typeof useSVG>
   changeIconSvg: ReturnType<typeof useSVG>
@@ -158,6 +162,7 @@ function SSSankeyNodes({
   selectedOutputNode,
   dimUnselected = false,
   showUnspentLabel = true,
+  privacyMode = false,
   onLabelsReady
 }: SSSankeyNodesProps) {
   const customFontManager = useGeistFonts()
@@ -289,7 +294,8 @@ function SSSankeyNodes({
             y={
               (Number.isNaN(node.y0) ? 0 : (node.y0 ?? 0)) + NODE_TEXT_OFFSET_Y
             }
-            ioData={node.ioData}
+            ioData={privacyMode ? maskSankeyNodeData(node.ioData) : node.ioData}
+            privacyMode={privacyMode}
             customFontManager={customFontManager}
             localId={node?.localId ?? ''}
             isTransactionChart={isTransactionChart}
@@ -320,6 +326,7 @@ function NodeText({
   isTransactionChart,
   selectedOutputNode,
   outputRole,
+  privacyMode,
   showUnspentLabel = true,
   labelIconSvg,
   changeIconSvg,
@@ -328,6 +335,7 @@ function NodeText({
 }: NodeTextProps) {
   const { isChange, isFakeMix, isReceive, isSelfSend } = outputRole
   const isMiningFee = localId.includes('minerFee')
+  const amountText = formatMaskedNumber(ioData?.value ?? 0, privacyMode)
   const isHigherMinerFee = ioData?.higherFee === true
   const isFeeValueWarning = isHigherMinerFee || ioData?.elevatedFeeRate === true
   const isUnspent = ioData?.isUnspent === true
@@ -495,7 +503,11 @@ function NodeText({
           color: Skia.Color(feeRateColor),
           fontSize: XS_FONT_SIZE
         })
-        .addText(`${formatFeeRateSatPerVb(ioData?.feeRate ?? 0)}`)
+        .addText(
+          privacyMode
+            ? PRIVACY_MASK
+            : formatFeeRateSatPerVb(ioData?.feeRate ?? 0)
+        )
         .pushStyle({
           ...baseTextStyle,
           color: Skia.Color(satVbLabelColor),
@@ -508,7 +520,7 @@ function NodeText({
           fontSize: BASE_FONT_SIZE
         })
 
-        .addText(formatNumber(ioData?.value ?? 0))
+        .addText(amountText)
         .pushStyle({
           ...baseTextStyle,
           color: Skia.Color(Colors.gray[200]),
@@ -576,11 +588,7 @@ function NodeText({
           color: Skia.Color(satsValueColor),
           fontSize: BASE_FONT_SIZE
         })
-        .addText(
-          showUnspentLabel
-            ? `\n${formatNumber(ioData?.value ?? 0)}`
-            : formatNumber(ioData?.value ?? 0)
-        )
+        .addText(showUnspentLabel ? `\n${amountText}` : amountText)
         .pushStyle({
           ...baseTextStyle,
           color: Skia.Color(gray[200]),
@@ -648,7 +656,7 @@ function NodeText({
           ...baseTextStyle,
           fontSize: BASE_FONT_SIZE
         })
-        .addText(formatNumber(ioData?.value ?? 0))
+        .addText(amountText)
         .pushStyle({
           ...baseTextStyle,
           color: Skia.Color(Colors.gray[200]),
@@ -693,7 +701,7 @@ function NodeText({
           ...baseTextStyle,
           fontSize: BASE_FONT_SIZE
         })
-        .addText(formatNumber(ioData?.value ?? 0))
+        .addText(amountText)
         .pushStyle({
           ...baseTextStyle,
           color: Skia.Color(Colors.gray[200]),
@@ -759,7 +767,7 @@ function NodeText({
           ...baseTextStyle,
           fontSize: BASE_FONT_SIZE
         })
-        .addText(`\n${formatNumber(ioData?.value ?? 0)}`)
+        .addText(`\n${amountText}`)
         .pushStyle({
           ...baseTextStyle,
           color: Skia.Color(Colors.gray[200]),
@@ -821,6 +829,8 @@ function NodeText({
     ioData.vSize,
     ioData.feeRate,
     ioData.value,
+    amountText,
+    privacyMode,
     ioData.maxAllowedSats,
     ioData.fiatValue,
     ioData.fiatCurrency,

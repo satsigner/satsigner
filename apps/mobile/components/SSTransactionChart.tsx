@@ -95,6 +95,8 @@ type SSTransactionChartProps = {
    * Use for explorer; wallet screens leave the default.
    */
   walletSpendColors?: boolean
+  /** Hides amounts, labels and addresses. */
+  privacyMode?: boolean
   /** Called with `false` once the chart (including labels) has painted. */
   onLoadingChange?: (loading: boolean) => void
   /** Called with a linked transaction id when its input/output link is pressed. */
@@ -199,6 +201,7 @@ function SSTransactionChartCanvas({
   scale = 1,
   showUnspentLabel = true,
   walletSpendColors = true,
+  privacyMode = false,
   onLoadingChange,
   onOpenLinkedTx
 }: SSTransactionChartProps) {
@@ -737,6 +740,7 @@ function SSTransactionChartCanvas({
               }
               dimUnselected={dimUnselected}
               showUnspentLabel={showUnspentLabel}
+              privacyMode={privacyMode}
               onLabelsReady={setLabelsReady}
             />
           </Group>
