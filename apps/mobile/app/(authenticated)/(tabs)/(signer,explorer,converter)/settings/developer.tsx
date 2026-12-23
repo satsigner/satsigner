@@ -21,6 +21,7 @@ import {
   PIN_KEY,
   SALT_KEY
 } from '@/config/auth'
+import { SECRET_INPUT_PROPS } from '@/constants/secretInput'
 import { APP_VERSION, BUILD_NUMBER } from '@/constants/version'
 import { getAccountLockedData } from '@/db/queries/accounts'
 import SSMainLayout from '@/layouts/SSMainLayout'
@@ -621,6 +622,7 @@ export default function Developer() {
                 )}
                 placeholderTextColor={Colors.gray[400]}
                 secureTextEntry
+                {...SECRET_INPUT_PROPS}
                 style={styles.passphraseInput}
                 value={backupPassphrase}
                 onChangeText={setBackupPassphrase}

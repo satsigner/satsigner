@@ -1,6 +1,7 @@
 import { StyleSheet, TextInput, View } from 'react-native'
 import type { TextInputInstance } from 'react-native'
 
+import { SECRET_INPUT_PROPS } from '@/constants/secretInput'
 import SSVStack from '@/layouts/SSVStack'
 import { Colors, Sizes, Typography } from '@/styles'
 import { isAutoDimension } from '@/utils/buttonLayout'
@@ -72,6 +73,7 @@ function SSTextInput({
             value={value}
             style={textInputStyle}
             scrollEnabled={!growsWithContent}
+            {...(props.secureTextEntry && SECRET_INPUT_PROPS)}
             {...props}
           />
           <View style={styles.actionRightBase}>{actionRight}</View>
