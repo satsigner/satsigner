@@ -259,13 +259,11 @@ export default function WatchOnly() {
   }
 
   function extractAndSetFingerprint(descriptor: string) {
-    if (localFingerprint) {
+    // A fingerprint can only be typed in next to an extended public key.
+    if (localFingerprint && selectedOption === 'importExtendedPub') {
       return
     }
-    const extractedFingerprint = getFingerprint(descriptor)
-    if (!extractedFingerprint) {
-      return
-    }
+    const extractedFingerprint = getFingerprint(descriptor) || ''
     setLocalFingerprint(extractedFingerprint)
     setFingerprint(extractedFingerprint)
   }
@@ -434,9 +432,7 @@ export default function WatchOnly() {
       await handleCombinedDescriptor(original)
     } else {
       await updateExternalDescriptor(original)
-      if (internal) {
-        await updateInternalDescriptor(internal)
-      }
+      await updateInternalDescriptor(internal)
       extractAndSetFingerprint(external)
     }
   }
@@ -453,9 +449,7 @@ export default function WatchOnly() {
     }
 
     await updateExternalDescriptor(external)
-    if (internal) {
-      await updateInternalDescriptor(internal)
-    }
+    await updateInternalDescriptor(internal)
 
     extractAndSetFingerprint(external)
   }
@@ -465,6 +459,7 @@ export default function WatchOnly() {
       await handleCombinedDescriptor(descriptor)
     } else {
       await updateExternalDescriptor(descriptor)
+      await updateInternalDescriptor('')
       extractAndSetFingerprint(descriptor)
     }
   }
@@ -636,9 +631,7 @@ export default function WatchOnly() {
         if (externalDescriptor) {
           updateExternalDescriptor(externalDescriptor)
         }
-        if (internalDescriptor) {
-          updateInternalDescriptor(internalDescriptor)
-        }
+        updateInternalDescriptor(internalDescriptor)
         extractAndSetFingerprint(externalDescriptor)
       }
     }
