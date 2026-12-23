@@ -824,25 +824,6 @@ async function openLegacyWallet(
   }
 }
 
-async function getExtendedPublicKeyFromAccountKey(key: Key, network: Network) {
-  if (
-    typeof key.secret === 'string' ||
-    !key.secret.mnemonic ||
-    !key.scriptVersion
-  ) {
-    return
-  }
-
-  const externalDescriptor = await getDescriptorString(
-    key.secret.mnemonic,
-    key.scriptVersion,
-    KeychainKind.External,
-    key.secret.passphrase,
-    network
-  )
-  return getExtendedKeyFromDescriptor(externalDescriptor)
-}
-
 function electrumHost(url: string): string {
   try {
     return new URL(url).host
@@ -1613,7 +1594,6 @@ export {
   buildTransactionWithRpc,
   deleteWalletDb,
   getDescriptorString,
-  getExtendedPublicKeyFromAccountKey,
   getLastUnusedAddressFromWallet,
   getPublicDescriptorsForAccount,
   getTransactionInputValues,
