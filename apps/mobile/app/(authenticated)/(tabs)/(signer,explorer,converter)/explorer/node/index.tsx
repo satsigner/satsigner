@@ -44,8 +44,11 @@ export default function ExplorerNode() {
     isLoading: isLoadingInfo,
     refetch: refetchInfo
   } = useBackendServerInfo()
-  const { data: bitnodesInfo, isLoading: isLoadingBitnodes } =
-    useBitnodesNodeInfo(showExternal)
+  const {
+    data: bitnodesInfo,
+    isError: isBitnodesError,
+    isLoading: isLoadingBitnodes
+  } = useBitnodesNodeInfo(showExternal)
   const nowMs = useNow()
 
   const showServerInfo =
@@ -226,6 +229,16 @@ export default function ExplorerNode() {
                 <View style={styles.inlineLoading}>
                   <SSLoader size={64} />
                 </View>
+              )}
+              {selectedNetwork !== 'bitcoin' && (
+                <SSText size="sm" style={styles.labelText}>
+                  {tn('bitnodesMainnetOnly')}
+                </SSText>
+              )}
+              {isBitnodesError && (
+                <SSText size="sm" style={styles.labelText}>
+                  {tn('bitnodesError')}
+                </SSText>
               )}
               {!isLoadingBitnodes && bitnodesInfo === null && (
                 <SSText size="sm" style={styles.labelText}>
