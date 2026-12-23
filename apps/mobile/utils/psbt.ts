@@ -18,7 +18,11 @@ import type { MockPsbt, PsbtInputWithSignatures } from '@/types/models/Psbt'
 import type { MultisigScriptType } from '@/types/models/Script'
 import type { Network as AppNetwork } from '@/types/settings/blockchain'
 import type { Notice } from '@/types/ui/notice'
-import { mnemonicToSeed, validateMnemonic } from '@/utils/bip39'
+import {
+  getFingerprintFromMnemonic,
+  mnemonicToSeed,
+  validateMnemonic
+} from '@/utils/bip39'
 import {
   bitcoinjsNetwork,
   getMultisigScriptTypeFromScriptVersion
@@ -313,22 +317,40 @@ function signPSBTWithSeed(
   }
 }
 
+function isSeedInPsbt(
+  psbtBase64: string,
+  mnemonic: string,
+  passphrase: string | undefined
+) {
+  const fingerprint = getFingerprintFromMnemonic(mnemonic, passphrase)
+  const psbt = bitcoinjs.Psbt.fromBase64(psbtBase64)
+  return findDerivedPublicKey(psbt, fingerprint) !== ''
+}
+
 export function signPsbtAsCosigner(
   psbtBase64: string,
   cosignerKey: Key,
   mnemonic: string,
   passphrase?: string
 ): { signedPsbtBase64: string } | { errorKey: string } {
-  const { signedPSBT } = signPSBTWithSeed(
-    psbtBase64,
-    mnemonic,
-    passphrase,
-    getMultisigScriptTypeFromScriptVersion(cosignerKey.scriptVersion || 'P2WSH')
-  )
-  if (lacksCosignerSignature(signedPSBT, cosignerKey)) {
-    return { errorKey: 'transaction.preview.seedOfOtherKey' }
+  try {
+    if (!isSeedInPsbt(psbtBase64, mnemonic, passphrase)) {
+      return { errorKey: 'transaction.preview.seedNotInWallet' }
+    }
+    const { signedPSBT } = signPSBTWithSeed(
+      psbtBase64,
+      mnemonic,
+      passphrase,
+      getMultisigScriptTypeFromScriptVersion(
+        cosignerKey.scriptVersion || 'P2WSH'
+      )
+    )
+    return lacksCosignerSignature(signedPSBT, cosignerKey)
+      ? { errorKey: 'transaction.preview.seedOfOtherKey' }
+      : { signedPsbtBase64: signedPSBT }
+  } catch {
+    return { errorKey: 'transaction.preview.signingFailed' }
   }
-  return { signedPsbtBase64: signedPSBT }
 }
 
 function getSignedPSBTValidationInfo(signedPSBT: string) {

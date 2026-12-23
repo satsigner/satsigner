@@ -314,6 +314,31 @@ describe('signPsbtAsCosigner', () => {
       errorKey: 'transaction.preview.seedOfOtherKey'
     })
   })
+
+  it('says that the seed is not part of the wallet', () => {
+    const [mnemonic] = COSIGNER_MNEMONICS
+    const derivation = cosignerDerivation(mnemonic)
+    const result = signPsbtAsCosigner(
+      buildCosignerPsbt([derivation]),
+      cosignerKey(derivation),
+      `${'abandon '.repeat(11)}about`
+    )
+    expect(result).toStrictEqual({
+      errorKey: 'transaction.preview.seedNotInWallet'
+    })
+  })
+
+  it('reports words that are not a seed', () => {
+    const [derivation] = derivations
+    const result = signPsbtAsCosigner(
+      buildCosignerPsbt([derivation]),
+      cosignerKey(derivation),
+      'not a seed'
+    )
+    expect(result).toStrictEqual({
+      errorKey: 'transaction.preview.signingFailed'
+    })
+  })
 })
 
 describe('countValidSignatures', () => {
