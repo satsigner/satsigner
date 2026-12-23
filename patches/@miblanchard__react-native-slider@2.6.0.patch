@@ -1,0 +1,60 @@
+diff --git a/lib/index.js b/lib/index.js
+index 92df57a..10430cd 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -86,7 +86,7 @@ export class Slider extends PureComponent {
+             onPanResponderMove: this._handlePanResponderMove,
+             onPanResponderRelease: this._handlePanResponderEnd,
+             onPanResponderTerminationRequest: this._handlePanResponderRequestEnd,
+-            onPanResponderTerminate: this._handlePanResponderEnd,
++            onPanResponderTerminate: this._handlePanResponderTerminate,
+         });
+         this.state = {
+             allMeasured: false,
+@@ -194,6 +194,8 @@ export class Slider extends PureComponent {
+             this._previousLeft -=
+                 (this.props.thumbTouchSize.width - thumbSize.width) / 2;
+         }
++        this._valueBeforeSliding = this._getCurrentValue(this._activeThumbIndex);
++        this._valuePropBeforeSliding = this.props.value;
+         this.props?.onSlidingStart?.(this._getRawValues(this.state.values), this._activeThumbIndex);
+     };
+     _handlePanResponderMove = (_e, gestureState) => {
+@@ -204,9 +206,25 @@ export class Slider extends PureComponent {
+             this.props?.onValueChange?.(this._getRawValues(this.state.values), this._activeThumbIndex);
+         });
+     };
+-    _handlePanResponderRequestEnd = () => /* e, gestureState: GestureState */ {
+-        // Should we allow another component to take over this pan?
+-        return false;
++    _handlePanResponderRequestEnd = (_e, gestureState) => {
++        // Let the page scroll when the finger moves across the slider, not along it.
++        const { dx, dy } = gestureState;
++        return this.props.vertical
++            ? Math.abs(dx) > Math.abs(dy)
++            : Math.abs(dy) > Math.abs(dx);
++    };
++    _handlePanResponderTerminate = () => {
++        if (!this.props.disabled) {
++            // The touch belonged to something else, so undo what it changed here.
++            this._setCurrentValue(this._valueBeforeSliding, this._activeThumbIndex, () => {
++                // The prop can lie outside the range, where the thumb only shows the closest value.
++                const values = typeof this._valuePropBeforeSliding === 'number'
++                    ? [this._valuePropBeforeSliding]
++                    : this._getRawValues(this.state.values);
++                this.props?.onValueChange?.(values, this._activeThumbIndex);
++            });
++        }
++        this._activeThumbIndex = 0;
+     };
+     _handlePanResponderEnd = (_e, gestureState) => {
+         if (this.props.disabled) {
+@@ -402,6 +420,8 @@ export class Slider extends PureComponent {
+     _containerSize;
+     _panResponder;
+     _previousLeft = 0;
++    _valueBeforeSliding = 0;
++    _valuePropBeforeSliding;
+     _thumbSize;
+     _trackSize;
+     _renderDebugThumbTouchRect = (thumbLeft, index) => {

@@ -28,6 +28,7 @@ overrides:
   react: 19.3.0
   react-dom: 19.3.0
 patchedDependencies:
+  '@miblanchard/react-native-slider@2.6.0': patches/@miblanchard__react-native-slider@2.6.0.patch
   '@ubjs/core@0.31.0-5': patches/@ubjs__core@0.31.0-5.patch
   expo-screen-capture@58.0.6: patches/expo-screen-capture@58.0.6.patch
   react-native-bdk-sdk@0.9.0: patches/react-native-bdk-sdk@0.9.0.patch
