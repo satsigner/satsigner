@@ -39,6 +39,7 @@ import type {
   NostrRelayConnectionInfo,
   ZapReceiptInfo
 } from '@/types/models/Nostr'
+import type { DetectedContent } from '@/utils/contentDetector'
 import { canNostrIdentitySignRemotely } from '@/utils/nip46'
 import { getPubKeyHexFromNpub, validateNip05 } from '@/utils/nostr'
 import {
@@ -51,6 +52,7 @@ import {
   nostrAuthorProfileHref,
   nostrBunkerConnectHref,
   nostrNoteHref,
+  nostrScannedContentHref,
   nostrZapDetailHref
 } from '@/utils/nostrNavigation'
 import { getIdentityProfileUpdate } from '@/utils/nostrProfile'
@@ -137,17 +139,17 @@ export default function NostrAccountLanding() {
     router.navigate(nostrBunkerConnectHref(npub, connectUri))
   }
 
-  function handleContentScanned(detected: {
-    type: string
-    raw: string
-    cleaned: string
-  }) {
+  function handleContentScanned(detected: DetectedContent) {
     if (detected.type === 'nostr_connect') {
       handleConnectUri(detected.cleaned || detected.raw)
       return
     }
-    const nostrUri = detected.cleaned || detected.raw
-    router.navigate(nostrNoteHref(npub, nostrUri))
+    const href = nostrScannedContentHref(npub, detected)
+    if (!href) {
+      toast.error(t('nostrIdentity.note.invalidContent'))
+      return
+    }
+    router.navigate(href)
   }
 
   function handleNotePress(payload: {
