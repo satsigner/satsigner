@@ -26,6 +26,7 @@ import type {
   ArkOnchainToLightningJob,
   ArkSwapEndpointKind,
   ArkSwapJob,
+  ArkSwapQuote,
   ArkSwapRequest,
   ArkSwapRoute
 } from '@/types/models/ArkSwap'
@@ -536,6 +537,30 @@ function computeMaxInvoiceSats({
   return Math.max(0, boardSats - boardFeeSats - lightningFeeSats)
 }
 
+/**
+ * What paying an invoice through a board costs. The board can be bigger than
+ * the swap needs, because the server sets a minimum.
+ */
+function computeInvoiceSwapQuote({
+  boardSats,
+  invoiceSats,
+  boardFeeSats,
+  lightningFeeSats
+}: {
+  boardSats: number
+  invoiceSats: number
+  boardFeeSats: number
+  lightningFeeSats: number
+}): ArkSwapQuote {
+  const feeSats = boardFeeSats + lightningFeeSats
+  return {
+    feeSats,
+    leftoverSats: Math.max(0, boardSats - invoiceSats - feeSats),
+    receiveSats: invoiceSats,
+    sendSats: boardSats
+  }
+}
+
 type RequiredBoardSearch = {
   invoiceSats: number
   lightningFeeSats: number
@@ -703,6 +728,7 @@ export {
   canSubmitArkSwapInvoice,
   clampArkSwapAmount,
   computeArkSwapPayout,
+  computeInvoiceSwapQuote,
   computeMaxInvoiceSats,
   computeRequiredBoardSats,
   evaluateArkSwapInvoice,

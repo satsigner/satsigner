@@ -48,6 +48,7 @@ import { canAccountReceiveArkSweep } from '@/utils/arkOnchainSweep'
 import {
   canSubmitArkSwapInvoice,
   computeArkSwapPayout,
+  computeInvoiceSwapQuote,
   computeMaxInvoiceSats,
   computeRequiredBoardSats,
   findRequiredBoardSats,
@@ -449,11 +450,20 @@ async function quoteOnchainToLightning(
     return { feeSats, receiveSats: amountSats - feeSats, sendSats: amountSats }
   }
   const sendSats = await computeBoardForInvoice(arkAccount, invoice.amountSats)
-  return {
-    feeSats: sendSats - invoice.amountSats,
-    receiveSats: invoice.amountSats,
-    sendSats
-  }
+  const [boardFee, lightningFee] = await Promise.all([
+    estimateArkBoardFee(arkAccount.serverId, arkAccount.id, sendSats),
+    estimateArkLightningSendFee(
+      arkAccount.serverId,
+      arkAccount.id,
+      invoice.amountSats
+    )
+  ])
+  return computeInvoiceSwapQuote({
+    boardFeeSats: boardFee.feeSats,
+    boardSats: sendSats,
+    invoiceSats: invoice.amountSats,
+    lightningFeeSats: lightningFee.feeSats
+  })
 }
 
 async function estimateLightningReceiveFeeSats(

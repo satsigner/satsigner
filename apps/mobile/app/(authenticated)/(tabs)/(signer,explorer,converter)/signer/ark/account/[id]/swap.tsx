@@ -514,6 +514,16 @@ export default function ArkSwapPage() {
                   {formatSats(quote.receiveSats, privacyMode)}
                 </SSText>
               </SSHStack>
+              {quote.leftoverSats ? (
+                <SSHStack justifyBetween style={styles.row}>
+                  <SSText color="muted" size="xs" uppercase>
+                    {t('ark.swap.quote.leftover')}
+                  </SSText>
+                  <SSText size="sm">
+                    {formatSats(quote.leftoverSats, privacyMode)}
+                  </SSText>
+                </SSHStack>
+              ) : null}
               {fromKind === 'onchain' && (
                 <SSText color="muted" size="xs">
                   {t('ark.swap.quote.minerFeeLater')}

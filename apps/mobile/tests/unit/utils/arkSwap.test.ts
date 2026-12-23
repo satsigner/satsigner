@@ -25,6 +25,7 @@ import {
   canSubmitArkSwapInvoice,
   clampArkSwapAmount,
   computeArkSwapPayout,
+  computeInvoiceSwapQuote,
   computeMaxInvoiceSats,
   computeRequiredBoardSats,
   evaluateArkSwapInvoice,
@@ -543,6 +544,24 @@ describe('getArkSwapPayoutOutcome', () => {
     expect(
       getArkSwapPayoutOutcome([sentTo(ADDRESS, 'successful')], undefined)
     ).toBe('notFound')
+  })
+})
+
+describe('computeInvoiceSwapQuote', () => {
+  it('keeps sats above the swap out of the fee', () => {
+    expect(
+      computeInvoiceSwapQuote({
+        boardFeeSats: 0,
+        boardSats: 10_000,
+        invoiceSats: 9000,
+        lightningFeeSats: 20
+      })
+    ).toStrictEqual({
+      feeSats: 20,
+      leftoverSats: 980,
+      receiveSats: 9000,
+      sendSats: 10_000
+    })
   })
 })
 
