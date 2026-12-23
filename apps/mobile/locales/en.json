@@ -894,7 +894,7 @@
     "exit.allDescription": "Unilaterally move all VTXOs on-chain. Use only when the Ark server is unresponsive.",
     "exit.allTitle": "Emergency Exit All",
     "exit.claim.action": "Claim to %{name}",
-    "exit.claim.blocker.claimInProgress": "A claim of these exits is already on its way. Wait for it to confirm, or retry its broadcast below.",
+    "exit.claim.blocker.claimInProgress": "A claim of these exits is already on its way. Wait for it to confirm, or retry its broadcast above.",
     "exit.claim.blocker.loading": "Checking your exits…",
     "exit.claim.blocker.noDestination": "Add an on-chain wallet on this network to claim to.",
     "exit.claim.blocker.nothingClaimable": "No exit is ready to claim yet.",
