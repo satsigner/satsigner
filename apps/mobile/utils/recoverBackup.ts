@@ -1,4 +1,7 @@
-import { RESTORE_ROLLBACK_ATTEMPTS } from '@/constants/backup'
+import {
+  BACKUP_KEY_MISSING_DATA_ERROR,
+  RESTORE_ROLLBACK_ATTEMPTS
+} from '@/constants/backup'
 import { insertLockedAccount } from '@/db/mutations/accounts'
 import {
   deleteArkMnemonic,
@@ -246,7 +249,7 @@ function assertBackupData(value: unknown): asserts value is BackupData {
     const seenKeyIndexes = new Set<number>()
     for (const key of acc.keys) {
       if (!hasSeedData(key)) {
-        throw new Error('Backup key missing seed data')
+        throw new Error(BACKUP_KEY_MISSING_DATA_ERROR)
       }
       if (
         !isRecord(key) ||

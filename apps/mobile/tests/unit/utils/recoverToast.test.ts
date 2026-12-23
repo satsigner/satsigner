@@ -1,6 +1,9 @@
 import { toast } from 'sonner-native'
 
-import { RESTORE_ROLLBACK_INCOMPLETE_TOAST_DURATION_MS } from '@/constants/backup'
+import {
+  BACKUP_KEY_MISSING_DATA_ERROR,
+  RESTORE_ROLLBACK_INCOMPLETE_TOAST_DURATION_MS
+} from '@/constants/backup'
 import { t } from '@/locales'
 import { showRecoverResultToast } from '@/utils/recoverToast'
 
@@ -26,6 +29,17 @@ describe('showRecoverResultToast', () => {
 
     expect(mockToastError).toHaveBeenCalledWith(
       t('settings.developer.recoverOverwriteError')
+    )
+  })
+
+  it('says when the backup lacks the data of a key', () => {
+    showRecoverResultToast({
+      error: BACKUP_KEY_MISSING_DATA_ERROR,
+      success: false
+    })
+
+    expect(mockToastError).toHaveBeenCalledWith(
+      t('settings.developer.recoverKeyMissing')
     )
   })
 

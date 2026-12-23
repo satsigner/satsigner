@@ -809,6 +809,42 @@ describe('performRecoverOverwrite restore', () => {
     })
   })
 
+  it('restores a watch-only key from its public data', async () => {
+    const { aesEncrypt } = jest.requireMock('@/utils/crypto') as {
+      aesEncrypt: jest.Mock
+    }
+    const result = await performRecoverOverwrite(
+      JSON.stringify({
+        accounts: [
+          {
+            id: 'acc-watch',
+            keys: [
+              {
+                creationType: 'importExtendedPub',
+                extendedPublicKey: 'xpub',
+                fingerprint: '73c5da0a',
+                index: 0,
+                name: 'k1',
+                scriptVersion: 'P2WPKH'
+              }
+            ],
+            name: 'Watch',
+            network: 'bitcoin',
+            policyType: 'watchonly'
+          }
+        ],
+        version: 1
+      })
+    )
+
+    expect(result).toStrictEqual({ success: true })
+    const [[stored]] = aesEncrypt.mock.calls
+    expect(JSON.parse(stored)).toStrictEqual({
+      extendedPublicKey: 'xpub',
+      fingerprint: '73c5da0a'
+    })
+  })
+
   it('refuses a WIF key whose private key is out of range', async () => {
     const result = await performRecoverOverwrite(
       JSON.stringify({

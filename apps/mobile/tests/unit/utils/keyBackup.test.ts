@@ -1,4 +1,4 @@
-import type { Secret } from '@/types/models/Account'
+import type { Key, Secret } from '@/types/models/Account'
 import {
   backupKeySecretFields,
   hasBackupKeySecret,
@@ -12,7 +12,7 @@ const PRIVATE_KEY_HEX =
 const MNEMONIC = 'abandon abandon abandon'
 
 describe('backupKeySecretFields', () => {
-  it('keeps the seed words and passphrase of a mnemonic key', () => {
+  it('keeps the seed words, passphrase and public data of a mnemonic key', () => {
     expect(
       backupKeySecretFields({
         externalDescriptor: 'wpkh(xpub)',
@@ -20,7 +20,12 @@ describe('backupKeySecretFields', () => {
         mnemonic: MNEMONIC,
         passphrase: 'pass'
       })
-    ).toStrictEqual({ passphrase: 'pass', seedWords: MNEMONIC })
+    ).toStrictEqual({
+      externalDescriptor: 'wpkh(xpub)',
+      fingerprint: '00000000',
+      passphrase: 'pass',
+      seedWords: MNEMONIC
+    })
   })
 
   it('keeps the private key of a WIF key', () => {
@@ -31,15 +36,10 @@ describe('backupKeySecretFields', () => {
         privateKeyCompressed: false
       })
     ).toStrictEqual({
+      externalDescriptor: 'wpkh(02ab)',
       privateKey: PRIVATE_KEY_HEX,
       privateKeyCompressed: false
     })
-  })
-
-  it('carries nothing for a watch-only key', () => {
-    expect(backupKeySecretFields({ extendedPublicKey: 'xpub' })).toStrictEqual(
-      {}
-    )
   })
 })
 
@@ -50,8 +50,36 @@ describe('hasBackupKeySecret', () => {
     expect(hasBackupKeySecret({ privateKey: PRIVATE_KEY_HEX })).toBe(true)
   })
 
-  it('refuses a key without secret data', () => {
-    expect(hasBackupKeySecret({ index: 0, name: 'k1' })).toBe(false)
+  it('refuses a key without secret or public key data', () => {
+    expect(
+      hasBackupKeySecret({ fingerprint: '00000000', index: 0, name: 'k1' })
+    ).toBe(false)
+  })
+})
+
+describe('watch-only keys in backups', () => {
+  it.each<[Key['creationType'], Secret]>([
+    [
+      'importExtendedPub',
+      { extendedPublicKey: 'xpub', fingerprint: '73c5da0a' }
+    ],
+    [
+      'importDescriptor',
+      {
+        externalDescriptor: 'wpkh(xpub/0/*)',
+        internalDescriptor: 'wpkh(xpub/1/*)'
+      }
+    ],
+    ['importAddress', { externalDescriptor: 'addr(bc1q)' }],
+    ['importMnemonic', { extendedPublicKey: 'xpub', fingerprint: '73c5da0a' }],
+    ['importWif', { externalDescriptor: 'wpkh(02ab)' }]
+  ])('restores an %s key without private data', (creationType, secret) => {
+    const fields = backupKeySecretFields(secret)
+
+    expect(hasBackupKeySecret(fields)).toBe(true)
+    expect(secretFromBackupKey({ creationType, ...fields })).toStrictEqual(
+      secret
+    )
   })
 })
 

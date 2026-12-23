@@ -42,7 +42,7 @@ import { useSettingsStore } from '@/store/settings'
 import { useWalletsStore } from '@/store/wallets'
 import { Colors, Typography } from '@/styles'
 import { DEFAULT_WORD_LIST } from '@/types/bips/39'
-import type { Key } from '@/types/models/Account'
+import type { Account } from '@/types/models/Account'
 import { readRawAccountSecrets } from '@/utils/accountPassword'
 import { collectArkBackup } from '@/utils/arkBackup'
 import { encryptBackup } from '@/utils/backupEncryption'
@@ -62,7 +62,6 @@ import {
 } from '@/utils/devConsole'
 import { saveFile } from '@/utils/filesystem'
 import { backupKeySecretFields } from '@/utils/keyBackup'
-import type { BackupKeySecret } from '@/utils/keyBackup'
 import { resetInstance as resetNostrSync } from '@/utils/nostrSyncService'
 import { getPin } from '@/utils/pin'
 
@@ -124,9 +123,9 @@ export default function Developer() {
 
   async function buildBackupWithSeeds(): Promise<string> {
     const pin = await getPin()
-    const keysWithSeeds = async (accountId: string, keys: Key[]) => {
+    const keysWithSeeds = async (account: Account) => {
       const result = []
-      for (const key of keys) {
+      for (const key of account.keys) {
         const base = {
           creationType: key.creationType,
           derivationPath: key.derivationPath,
@@ -137,20 +136,18 @@ export default function Developer() {
           name: key.name,
           scriptVersion: key.scriptVersion
         }
-        let secretFields: BackupKeySecret = {}
-        if (pin) {
-          try {
-            const secret = await decryptAccountKeySecretUsingPin(
-              accountId,
-              key.index,
-              pin
-            )
-            secretFields = backupKeySecretFields(secret)
-          } catch {
-            // leave the key without secret fields
-          }
+        const secret = await decryptAccountKeySecretUsingPin(
+          account.id,
+          key.index,
+          pin
+        ).catch(() => null)
+        // A key without its data would make the whole file unrestorable.
+        if (!secret) {
+          throw new Error(
+            t('settings.developer.backupKeyUnreadable', { name: account.name })
+          )
         }
-        result.push({ ...base, ...secretFields })
+        result.push({ ...base, ...backupKeySecretFields(secret) })
       }
       return result
     }
@@ -176,7 +173,7 @@ export default function Developer() {
           birthdayDate: account.birthdayDate,
           excludedUtxoOutpoints: account.excludedUtxoOutpoints ?? [],
           id: account.id,
-          keys: await keysWithSeeds(account.id, account.keys),
+          keys: await keysWithSeeds(account),
           // branta_payees stay on the device. The payee name is already in
           // labels when that setting is on.
           labels: account.labels,
@@ -253,10 +250,19 @@ export default function Developer() {
     try {
       const payload = await buildBackupWithSeeds()
       setSheet({ kind: 'backupPreview', payload, returnTo })
-    } catch {
+    } catch (error) {
       setSheet(returnTo)
-      toast.error(t('settings.developer.backupError'))
+      showBackupError(error)
     }
+  }
+
+  function showBackupError(error: unknown) {
+    const message = error instanceof Error ? error.message : undefined
+    toast.error(
+      message
+        ? `${t('settings.developer.backupError')}: ${message}`
+        : t('settings.developer.backupError')
+    )
   }
 
   // The backup decrypts every seed, so it asks for the PIN like seed export.
@@ -340,12 +346,7 @@ export default function Developer() {
       toast.success(t('settings.developer.backupSuccess'))
       closeBackupPreview()
     } catch (error) {
-      const message = error instanceof Error ? error.message : undefined
-      toast.error(
-        message
-          ? `${t('settings.developer.backupError')}: ${message}`
-          : t('settings.developer.backupError')
-      )
+      showBackupError(error)
     }
   }
 
