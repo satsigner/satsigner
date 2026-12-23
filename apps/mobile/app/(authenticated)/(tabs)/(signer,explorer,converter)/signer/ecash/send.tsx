@@ -141,6 +141,7 @@ export default function EcashSendPage() {
                 mints={mints}
                 selectedMint={selectedMint}
                 onSelect={setSelectedMint}
+                privacyMode={privacyMode}
                 proofs={proofs}
               />
               <SSVStack gap="xs">
@@ -269,6 +270,7 @@ export default function EcashSendPage() {
                 mints={mints}
                 selectedMint={selectedMint}
                 onSelect={setSelectedMint}
+                privacyMode={privacyMode}
                 proofs={proofs}
               />
               <SSVStack gap="sm">

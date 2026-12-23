@@ -178,9 +178,12 @@ export default function EcashAccountDetailPage() {
                       size="sm"
                       style={styles.moreTransactions}
                     >
-                      {t('ecash.moreTransactions', {
-                        count: transactions.length - MAX_VISIBLE_TRANSACTIONS
-                      })}
+                      {privacyMode
+                        ? PRIVACY_MASK
+                        : t('ecash.moreTransactions', {
+                            count:
+                              transactions.length - MAX_VISIBLE_TRANSACTIONS
+                          })}
                     </SSText>
                   )}
                 </SSVStack>
@@ -202,15 +205,19 @@ export default function EcashAccountDetailPage() {
                   <SSHStack justifyBetween style={styles.proofsSummary}>
                     <SSHStack gap="xs">
                       <SSText color="muted" size="xs">
-                        {t('ecash.accountDetail.totalProofs', {
-                          count: proofs.length
-                        })}
+                        {privacyMode
+                          ? PRIVACY_MASK
+                          : t('ecash.accountDetail.totalProofs', {
+                              count: proofs.length
+                            })}
                       </SSText>
-                      <SSText color="muted" size="xs">
-                        {t('ecash.accountDetail.uniqueKeysets', {
-                          count: new Set(proofs.map((p) => p.id)).size
-                        })}
-                      </SSText>
+                      {!privacyMode && (
+                        <SSText color="muted" size="xs">
+                          {t('ecash.accountDetail.uniqueKeysets', {
+                            count: new Set(proofs.map((p) => p.id)).size
+                          })}
+                        </SSText>
+                      )}
                     </SSHStack>
                     <SSIconButton
                       onPress={() =>

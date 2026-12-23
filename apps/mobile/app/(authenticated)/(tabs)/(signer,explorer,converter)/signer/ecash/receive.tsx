@@ -321,6 +321,7 @@ export default function EcashReceivePage() {
                 mints={mints}
                 selectedMint={selectedMintForLightning}
                 onSelect={setSelectedMintForLightning}
+                privacyMode={privacyMode}
                 proofs={proofs}
               />
               {isLNURLWithdrawMode && lnurlWithdrawDetails && (

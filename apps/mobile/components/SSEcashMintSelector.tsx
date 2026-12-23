@@ -5,6 +5,7 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors, Sizes } from '@/styles'
 import type { EcashMint, EcashProof } from '@/types/models/Ecash'
+import { formatMaskedSats } from '@/utils/format'
 
 type Props = {
   disabled?: boolean
@@ -12,7 +13,13 @@ type Props = {
   mints: EcashMint[]
   selectedMint: EcashMint | null
   onSelect: (mint: EcashMint | null) => void
+  privacyMode: boolean
   proofs: EcashProof[]
+}
+
+function sumBalance(proofs: EcashProof[], privacyMode: boolean) {
+  const balance = proofs.reduce((sum, proof) => sum + proof.amount, 0)
+  return formatMaskedSats(balance, privacyMode)
 }
 
 function SSEcashMintSelector({
@@ -21,6 +28,7 @@ function SSEcashMintSelector({
   mints,
   selectedMint,
   onSelect,
+  privacyMode,
   proofs
 }: Props) {
   if (mints.length <= 1) {
@@ -66,15 +74,12 @@ function SSEcashMintSelector({
                 color: autoSelected ? Colors.gray[200] : Colors.gray[500]
               }}
             >
-              {proofs.reduce((sum, proof) => sum + proof.amount, 0)}{' '}
-              {t('bitcoin.sats')}
+              {sumBalance(proofs, privacyMode)}
             </SSText>
           </Pressable>
         )}
         {mints.map((mint) => {
-          const balance = proofs
-            .filter((p) => p.mintUrl === mint.url)
-            .reduce((sum, p) => sum + p.amount, 0)
+          const mintProofs = proofs.filter((p) => p.mintUrl === mint.url)
           const isSelected = selectedMint?.url === mint.url
           const label = mint.name ?? mint.url
 
@@ -107,7 +112,7 @@ function SSEcashMintSelector({
                   color: isSelected ? Colors.gray[200] : Colors.gray[500]
                 }}
               >
-                {balance} {t('bitcoin.sats')}
+                {sumBalance(mintProofs, privacyMode)}
               </SSText>
             </Pressable>
           )
