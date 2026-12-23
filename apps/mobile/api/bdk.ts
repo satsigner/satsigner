@@ -1387,6 +1387,11 @@ function hasInputsMissingFromWallet(
   return inputs.some((utxo) => !isUtxoInWallet(wallet, utxo))
 }
 
+/** Whether any of these output scripts (hex) pays the wallet. */
+function ownsAnyScript(wallet: BdkWallet, scripts: string[]): boolean {
+  return scripts.some((script) => wallet.isMine(script))
+}
+
 function buildPsbtWithRpcOrBdkWallet(
   wallet: BdkWallet,
   server: Server,
@@ -1604,6 +1609,7 @@ export {
   hasInputsMissingFromWallet,
   isUtxoInWallet,
   moveWalletDb,
+  ownsAnyScript,
   parseDescriptor,
   resolveRpcWalletName,
   signTransaction,

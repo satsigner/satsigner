@@ -3,7 +3,8 @@ import { useShallow } from 'zustand/react/shallow'
 
 import {
   buildPsbtWithRpcOrBdkWallet,
-  hasInputsMissingFromWallet
+  hasInputsMissingFromWallet,
+  ownsAnyScript
 } from '@/api/bdk'
 import { PRE_BUILD_SYNC_TIMEOUT_MS } from '@/constants/sync'
 import useGetAccountWallet from '@/hooks/useGetAccountWallet'
@@ -181,6 +182,22 @@ export function useTransactionPsbt({
     }
   }
 
+  // An input without its previous output has no script to compare.
+  function warnAboutForeignInputs(extractedData: ExtractedTransactionData) {
+    const scripts = extractedData.inputs.map((input) => input.script)
+    if (
+      !wallet ||
+      scripts.some((script) => !script) ||
+      ownsAnyScript(wallet, scripts)
+    ) {
+      return
+    }
+    onNotice({
+      key: 'transaction.preview.psbtOfOtherAccount',
+      type: 'warning'
+    })
+  }
+
   function importPsbtWithAccount(
     psbtBase64: string,
     accountData: NonNullable<typeof account>
@@ -194,6 +211,7 @@ export function useTransactionPsbt({
       return
     }
 
+    warnAboutForeignInputs(extractedData)
     addExtractedPsbtDataToBuilder(extractedData)
     const txid = generateTransactionId(psbtBase64)
     setTransactionId(txid)

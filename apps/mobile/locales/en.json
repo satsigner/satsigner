@@ -4740,6 +4740,7 @@
     "preview.nip17groupComingSoon": "NIP-17 GROUP import coming soon",
     "preview.processingPsbt": "Processing PSBT...",
     "preview.PSBT": "PSBT",
+    "preview.psbtOfOtherAccount": "None of the coins in this PSBT belong to this account",
     "preview.rawPSBT": "Raw PSBT",
     "preview.scanAllChunks": "Chunk %{current} of %{total}",
     "preview.seedNotInWallet": "This seed does not belong to this wallet",

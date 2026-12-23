@@ -315,14 +315,14 @@ export default function Receive() {
       utxos: account.utxos ?? []
     })
     const proposal = new Psbt(prepared)
-    const signed = await signAccountPsbt({
+    const outcome = await signAccountPsbt({
       account,
       psbt: proposal,
       reason: t('accountPassword.reason.payjoinReceive'),
       requestSecrets: passwordPrompt.requestAccountSecrets,
       wallet
     })
-    if (!signed) {
+    if (outcome === 'cancelled') {
       throw new SigningCancelledError('payjoin receive signing cancelled')
     }
     return proposal.toBase64()

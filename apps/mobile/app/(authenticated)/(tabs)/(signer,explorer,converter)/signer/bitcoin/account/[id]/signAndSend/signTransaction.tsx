@@ -60,7 +60,7 @@ import type { Utxo } from '@/types/models/Utxo'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import type { PayjoinSession } from '@/types/payjoin'
 import type { Network as AppNetwork } from '@/types/settings/blockchain'
-import { signAccountPsbt } from '@/utils/accountSigning'
+import { signAccountPsbt, signAccountTransaction } from '@/utils/accountSigning'
 import {
   isArkBoardPayjoinSend,
   txidFromSignedDraft
@@ -615,14 +615,14 @@ export default function SignTransaction() {
           utxos
         })
         const proposal = new Psbt(prepared)
-        const signedProposal = await signAccountPsbt({
+        const outcome = await signAccountPsbt({
           account,
           psbt: proposal,
           reason: t('accountPassword.reason.payjoinProposal'),
           requestSecrets: passwordPrompt.requestAccountSecrets,
           wallet
         })
-        if (!signedProposal) {
+        if (outcome === 'cancelled') {
           throw new SigningCancelledError('payjoin proposal signing cancelled')
         }
         return proposal.toBase64()
@@ -650,29 +650,28 @@ export default function SignTransaction() {
       return
     }
     setSigningStopped(false)
-    const signedOriginal = await signAccountPsbt({
+    const result = await signAccountTransaction({
       account,
-      psbt,
+      psbtBase64: psbt.toBase64(),
       reason: t('accountPassword.reason.sign'),
       requestSecrets: passwordPrompt.requestAccountSecrets,
       wallet
     })
-    if (!signedOriginal) {
-      setSigningStopped(true)
-      setPayjoinStatus(null)
-      setWaitingForReceiver(false)
+    setWaitingForReceiver(false)
+    setPayjoinStatus(null)
+    if (result.status === 'signed') {
+      setSigned(true)
+      setPsbt(result.psbt)
+      setSignedTx(result.hex, result.psbtBase64)
+      setRawTx(result.hex)
+      return
+    }
+    setSigningStopped(true)
+    if (result.status === 'cancelled') {
       toast.info(t('accountPassword.prompt.signCancelled'))
       return
     }
-    const signedBase64 = psbt.toBase64()
-    const signedPsbt = new Psbt(signedBase64)
-    const hex = signedPsbt.extractTxHex()
-    setSigned(true)
-    setPsbt(signedPsbt)
-    setSignedTx(hex, signedBase64)
-    setRawTx(hex)
-    setWaitingForReceiver(false)
-    setPayjoinStatus(null)
+    toast.error(t('transaction.preview.signingFailed'))
   }
 
   function enterWaitingForReceiver() {

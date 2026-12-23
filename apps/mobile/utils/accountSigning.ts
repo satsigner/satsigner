@@ -1,3 +1,4 @@
+import { Psbt } from 'react-native-bdk-sdk'
 import type { BdkWallet, PsbtLike } from 'react-native-bdk-sdk'
 
 import { signTransaction, signTransactionWithSecret } from '@/api/bdk'
@@ -10,35 +11,75 @@ type SecretsRequest = (
   reason: string
 ) => Promise<UnlockedSecret[] | null>
 
-/**
- * Signs with the loaded wallet, or for a protected account with the secret
- * the password unlocks, asked for this signature only. Resolves false when
- * the user cancels the prompt.
- */
-async function signAccountPsbt(params: {
+type AccountSigningParams = {
   account: Account
   psbt: PsbtLike
   reason: string
   requestSecrets: SecretsRequest
   wallet: BdkWallet
-}): Promise<boolean> {
+}
+
+type SigningOutcome = 'cancelled' | 'finalized' | 'incomplete'
+
+type SignedTransactionResult =
+  | { status: 'cancelled' | 'failed' }
+  | { hex: string; psbt: Psbt; psbtBase64: string; status: 'signed' }
+
+function toSigningOutcome(isFinalized: boolean): SigningOutcome {
+  return isFinalized ? 'finalized' : 'incomplete'
+}
+
+/**
+ * Signs with the loaded wallet, or for a protected account with the secret
+ * the password unlocks, asked for this signature only. The outcome is
+ * 'incomplete' while an input still misses a signature.
+ */
+async function signAccountPsbt(
+  params: AccountSigningParams
+): Promise<SigningOutcome> {
   const { account, psbt, reason, requestSecrets, wallet } = params
   if (!account.passwordProtected) {
-    signTransaction(psbt, wallet)
-    return true
+    return toSigningOutcome(signTransaction(psbt, wallet))
   }
   const secrets = await requestSecrets(account, reason)
   if (!secrets) {
-    return false
+    return 'cancelled'
   }
   const [key] = account.keys
-  await signTransactionWithSecret(
+  const isFinalized = await signTransactionWithSecret(
     psbt,
     wallet,
     { ...key, secret: secrets[0] },
     appNetworkToBdkNetwork(account.network)
   )
-  return true
+  return toSigningOutcome(isFinalized)
+}
+
+/**
+ * Signs a PSBT into a transaction ready to broadcast. It takes the PSBT as
+ * text because an imported one is held as a stand-in that BDK cannot sign.
+ */
+async function signAccountTransaction({
+  psbtBase64,
+  ...params
+}: Omit<AccountSigningParams, 'psbt'> & {
+  psbtBase64: string
+}): Promise<SignedTransactionResult> {
+  try {
+    const psbt = new Psbt(psbtBase64)
+    const outcome = await signAccountPsbt({ ...params, psbt })
+    if (outcome !== 'finalized') {
+      return { status: outcome === 'cancelled' ? 'cancelled' : 'failed' }
+    }
+    return {
+      hex: psbt.extractTxHex(),
+      psbt,
+      psbtBase64: psbt.toBase64(),
+      status: 'signed'
+    }
+  } catch {
+    return { status: 'failed' }
+  }
 }
 
 /**
@@ -65,4 +106,9 @@ async function resolveKeySecret(params: {
   return secrets?.[keyIndex] ?? null
 }
 
-export { resolveKeySecret, type SecretsRequest, signAccountPsbt }
+export {
+  resolveKeySecret,
+  type SecretsRequest,
+  signAccountPsbt,
+  signAccountTransaction
+}
