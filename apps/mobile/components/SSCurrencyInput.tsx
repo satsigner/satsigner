@@ -3,6 +3,7 @@ import { StyleSheet, TextInput, View } from 'react-native'
 import type { TextInputInstance } from 'react-native'
 
 import { Colors, Sizes, Typography } from '@/styles'
+import { replaceTypedComma } from '@/utils/decimalInput'
 
 const formatNumberWithCommas = (numStr: string, decimal: number) => {
   let rawText = ''
@@ -84,7 +85,8 @@ function SSCurrencyInput({
       return
     }
 
-    const rawValue = text.replaceAll(',', '')
+    const typedText = decimal > 0 ? replaceTypedComma(text, localValue) : text
+    const rawValue = typedText.replaceAll(',', '')
     if (/^(\d*\.?\d*)$/.test(rawValue)) {
       const formattedValue = formatNumberWithCommas(rawValue, decimal)
       setLocalValue(formattedValue)

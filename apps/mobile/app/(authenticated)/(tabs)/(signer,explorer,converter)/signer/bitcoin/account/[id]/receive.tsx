@@ -62,6 +62,7 @@ import type { PayjoinSession } from '@/types/payjoin'
 import { signAccountPsbt } from '@/utils/accountSigning'
 import { isAddressUsed } from '@/utils/address'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
+import { cleanDecimalInput } from '@/utils/decimalInput'
 import { SigningCancelledError } from '@/utils/errors'
 import {
   findExternalAddressIndex,
@@ -713,10 +714,7 @@ export default function Receive() {
   }
 
   function handleFiatAmountChange(text: string) {
-    // Allow digits and a single decimal point
-    const cleaned = text
-      .replaceAll(/[^0-9.]/g, '')
-      .replace(/^(\d*\.?\d*).*$/, '$1')
+    const cleaned = cleanDecimalInput(text)
     setLocalFiatAmount(cleaned)
     const sats = getSatsFromFiat(cleaned)
     setLocalCustomAmount(sats !== null ? sats.toString() : '')

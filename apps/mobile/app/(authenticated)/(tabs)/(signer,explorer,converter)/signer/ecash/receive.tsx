@@ -24,6 +24,7 @@ import { Colors, Typography } from '@/styles'
 import { error, success, warning } from '@/styles/colors'
 import { assertNever } from '@/utils/assertNever'
 import type { DetectedContent } from '@/utils/contentDetector'
+import { cleanDecimalInput } from '@/utils/decimalInput'
 import type { MintInvoiceStatus } from '@/utils/ecashMintQuote'
 import { fiatToSats, satsToFiat } from '@/utils/fiat'
 import { formatNumber } from '@/utils/format'
@@ -145,7 +146,7 @@ export default function EcashReceivePage() {
   }, [tokenParam, lnurlParam])
 
   function handleFiatAmountChange(text: string) {
-    const cleaned = text.replaceAll(/[^0-9.]/g, '')
+    const cleaned = cleanDecimalInput(text)
     setLocalFiatAmount(cleaned)
     const fiat = Number(cleaned)
     if (!Number.isNaN(fiat) && btcPrice && btcPrice > 0) {
