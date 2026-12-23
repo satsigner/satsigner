@@ -224,7 +224,7 @@ export default function EcashProofDetailPage() {
 
             <SSVStack gap="none">
               <SSText color="muted" size="xs" uppercase>
-                {t('ecash.proofs.blindingFactor')}
+                {t('ecash.proofs.signature')}
               </SSText>
               <SSText
                 type="mono"
