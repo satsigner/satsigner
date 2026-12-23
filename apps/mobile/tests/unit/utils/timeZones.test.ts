@@ -1,4 +1,5 @@
 import {
+  getZoneAbbreviation,
   buildHourCells,
   buildHourColumns,
   formatClockDate,
@@ -15,6 +16,18 @@ import {
 
 const SUMMER = new Date(Date.UTC(2026, 5, 15, 12, 0))
 const WINTER = new Date(Date.UTC(2026, 0, 15, 12, 0))
+
+const originalFormatToParts = Intl.DateTimeFormat.prototype.formatToParts
+
+function formatPartsLikeHermes(this: Intl.DateTimeFormat, date?: Date) {
+  return originalFormatToParts
+    .call(this, date)
+    .map((part) =>
+      part.type === 'timeZoneName' && part.value.startsWith('GMT')
+        ? { ...part, value: 'GMT' }
+        : part
+    )
+}
 
 describe('timeZones', () => {
   it('reads UTC offsets, including daylight saving and half hours', () => {
@@ -96,6 +109,30 @@ describe('timeZones', () => {
 
     const delhi = buildHourCells('Asia/Kolkata', columns)
     expect(delhi[0].minute).toBe(30)
+  })
+
+  it('adds the offset when the engine only names a zone "GMT"', () => {
+    const summer = new Date(Date.UTC(2026, 6, 1, 12, 0))
+    const winter = new Date(Date.UTC(2026, 0, 1, 12, 0))
+    const formatToParts = jest
+      .spyOn(Intl.DateTimeFormat.prototype, 'formatToParts')
+      .mockImplementation(formatPartsLikeHermes)
+
+    expect(getZoneAbbreviation('Asia/Tokyo', summer)).toBe('GMT+9')
+    expect(getZoneAbbreviation('Asia/Kolkata', summer)).toBe('GMT+5:30')
+    expect(getZoneAbbreviation('America/Sao_Paulo', summer)).toBe('GMT-3')
+    expect(getZoneAbbreviation('Europe/London', summer)).toBe('GMT+1')
+    expect(getZoneAbbreviation('Europe/London', winter)).toBe('GMT')
+    formatToParts.mockRestore()
+  })
+
+  it('keeps the name of a zone that has one', () => {
+    expect(
+      getZoneAbbreviation(
+        'America/New_York',
+        new Date(Date.UTC(2026, 0, 1, 12, 0))
+      )
+    ).toBe('EST')
   })
 
   it('marks the new day where daylight saving skips midnight', () => {
