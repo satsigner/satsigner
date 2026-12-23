@@ -445,9 +445,11 @@ function SetPinForm({
 
     setSkipPin(false)
     setRequirePinMigration(false)
+    // Also when changing: the first PIN may have been skipped, which leaves the
+    // lock off.
+    setRequiresAuth(true)
     if (!changingPin) {
       setFirstTime(false)
-      setRequiresAuth(true)
     }
 
     if (result === 'duressCleared' || result === 'duressClearFailed') {
