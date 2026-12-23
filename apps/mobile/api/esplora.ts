@@ -253,10 +253,8 @@ export default class Esplora {
 
     try {
       const result = await Promise.race([fetchPromise, timeoutPromise])
-      if (result !== null && result !== undefined && result !== '') {
-        return true
-      }
-      return false
+      // A web page answers too, but not with a height; an empty body reads as 0.
+      return Number.isInteger(result) && result !== 0
     } catch (error) {
       throw new Error(getVerboseErrorMessage(error), { cause: error })
     }
