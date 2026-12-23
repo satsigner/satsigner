@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
+import SSArkWalletLoadError from '@/components/SSArkWalletLoadError'
 import SSButton from '@/components/SSButton'
 import SSCameraModal from '@/components/SSCameraModal'
 import SSCheckbox from '@/components/SSCheckbox'
@@ -15,6 +16,7 @@ import { VTXO_ID_TRUNCATE_CHARS } from '@/constants/format'
 import { useArkFeeEstimate } from '@/hooks/useArkFeeEstimate'
 import { useArkOffboard } from '@/hooks/useArkOffboard'
 import { useArkSpendableVtxos } from '@/hooks/useArkSpendableVtxos'
+import { useArkWallet } from '@/hooks/useArkWallet'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
@@ -60,6 +62,7 @@ export default function ArkSendOffboardPage() {
 
   const privacyMode = useSettingsStore((state) => state.privacyMode)
 
+  const walletQuery = useArkWallet(id)
   const vtxosQuery = useArkSpendableVtxos(id)
   const offboardMutation = useArkOffboard(id)
 
@@ -114,6 +117,10 @@ export default function ArkSendOffboardPage() {
       }
       return next
     })
+  }
+
+  function handleRetryWallet() {
+    walletQuery.refetch()
   }
 
   function handleSelectAll() {
@@ -236,7 +243,7 @@ export default function ArkSendOffboardPage() {
               </SSText>
             )}
           </SSHStack>
-          {vtxosQuery.isLoading && (
+          {(walletQuery.isLoading || vtxosQuery.isLoading) && (
             <SSText color="muted" size="xs">
               {t('common.loading')}
             </SSText>
@@ -246,7 +253,11 @@ export default function ArkSendOffboardPage() {
               {t('ark.offboard.error.load')}
             </SSText>
           )}
-          {!vtxosQuery.isLoading && vtxos.length === 0 && (
+          <SSArkWalletLoadError
+            error={walletQuery.error}
+            onRetry={handleRetryWallet}
+          />
+          {vtxosQuery.data?.length === 0 && (
             <SSText color="muted" size="xs">
               {t('ark.offboard.noVtxos')}
             </SSText>

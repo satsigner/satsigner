@@ -62,3 +62,10 @@ export function getArkWalletLoadErrorMessage(error: Error): string {
   }
   return t('ark.error.walletLoad')
 }
+
+export function getArkWalletLoadRetryMessage(error: Error): string {
+  if (error instanceof ArkSeedInUseError) {
+    return error.message
+  }
+  return t('ark.error.walletLoadRetry')
+}

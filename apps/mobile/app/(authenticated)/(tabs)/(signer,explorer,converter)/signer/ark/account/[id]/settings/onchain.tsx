@@ -4,6 +4,7 @@ import { StyleSheet } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
+import SSArkWalletLoadError from '@/components/SSArkWalletLoadError'
 import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
 import SSText from '@/components/SSText'
@@ -18,6 +19,7 @@ import {
   useArkOnchainSweep,
   useArkOnchainSweepPreview
 } from '@/hooks/useArkOnchainSweep'
+import { useArkWallet } from '@/hooks/useArkWallet'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
@@ -55,15 +57,22 @@ function formatSats(amountSats: number, privacyMode: boolean): string {
 export default function ArkOnchainWalletPage() {
   const { privacyMode } = useDisplayPreferences()
   const { id } = useLocalSearchParams<{ id: string }>()
-  const [account, autoBoardDisabled, setAutoBoardEnabled] = useArkStore(
+  const [
+    account,
+    cachedOnchainBalance,
+    autoBoardDisabled,
+    setAutoBoardEnabled
+  ] = useArkStore(
     useShallow((state) => [
       state.accounts.find((arkAccount) => arkAccount.id === id),
+      state.onchainBalances[id],
       state.autoBoardDisabledIds.includes(id),
       state.setAutoBoardEnabled
     ])
   )
   const bitcoinAccounts = useAccountsStore((state) => state.accounts)
 
+  const walletQuery = useArkWallet(id)
   const onchainBalanceQuery = useArkOnchainBalance(id)
   const arkBalanceQuery = useArkBalance(id)
   const previewQuery = useArkOnchainSweepPreview(id)
@@ -71,8 +80,8 @@ export default function ArkOnchainWalletPage() {
   const spendInFlight = useArkOnchainSpendInFlight(id)
   const [pickedDestinationId, setPickedDestinationId] = useState<string>()
 
-  const confirmedSats = onchainBalanceQuery.data?.confirmedSats ?? 0
-  const pendingSats = onchainBalanceQuery.data?.pendingSats ?? 0
+  const onchainBalance = onchainBalanceQuery.data ?? cachedOnchainBalance
+  const pendingSats = onchainBalance?.pendingSats ?? 0
   const destinations = account
     ? getArkSweepDestinations(bitcoinAccounts, account.network)
     : []
@@ -91,6 +100,10 @@ export default function ArkOnchainWalletPage() {
 
   function handleToggleAutoBoard() {
     setAutoBoardEnabled(id, autoBoardDisabled)
+  }
+
+  function handleRetryWallet() {
+    walletQuery.refetch()
   }
 
   function handleRetryPreview() {
@@ -134,15 +147,22 @@ export default function ArkOnchainWalletPage() {
             {t('ark.onchain.description')}
           </SSText>
 
+          <SSArkWalletLoadError
+            error={walletQuery.error}
+            onRetry={handleRetryWallet}
+          />
+
           <SSVStack gap="xs">
-            <SSHStack justifyBetween style={styles.row}>
-              <SSText color="muted" size="xs" uppercase>
-                {t('ark.onchain.confirmed')}
-              </SSText>
-              <SSText size="sm">
-                {formatSats(confirmedSats, privacyMode)}
-              </SSText>
-            </SSHStack>
+            {onchainBalance && (
+              <SSHStack justifyBetween style={styles.row}>
+                <SSText color="muted" size="xs" uppercase>
+                  {t('ark.onchain.confirmed')}
+                </SSText>
+                <SSText size="sm">
+                  {formatSats(onchainBalance.confirmedSats, privacyMode)}
+                </SSText>
+              </SSHStack>
+            )}
             {pendingSats > 0 && (
               <SSHStack justifyBetween style={styles.row}>
                 <SSText color="muted" size="xs" uppercase>

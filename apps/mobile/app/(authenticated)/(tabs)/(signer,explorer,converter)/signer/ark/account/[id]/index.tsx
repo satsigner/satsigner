@@ -91,7 +91,10 @@ import type { Direction } from '@/types/logic/sort'
 import type { ArkMovement } from '@/types/models/Ark'
 import { getArkBalanceBreakdown } from '@/utils/ark'
 import { countUsedArkAddresses } from '@/utils/arkAddress'
-import { getArkWalletLoadErrorMessage } from '@/utils/arkError'
+import {
+  getArkWalletLoadErrorMessage,
+  getArkWalletLoadRetryMessage
+} from '@/utils/arkError'
 import {
   countArkVtxosNearExpiry,
   getArkExitsRoute,
@@ -135,15 +138,21 @@ export default function ArkAccountDetailPage() {
   const router = useRouter()
   const { id } = useLocalSearchParams<{ id: string }>()
   const { width } = useWindowDimensions()
-  const [accounts, cachedBalance, cachedOnchainBalance, autoBoardDisabled] =
-    useArkStore(
-      useShallow((state) => [
-        state.accounts,
-        state.balances[id],
-        state.onchainBalances[id],
-        state.autoBoardDisabledIds.includes(id)
-      ])
-    )
+  const [
+    accounts,
+    cachedBalance,
+    cachedOnchainBalance,
+    cachedStats,
+    autoBoardDisabled
+  ] = useArkStore(
+    useShallow((state) => [
+      state.accounts,
+      state.balances[id],
+      state.onchainBalances[id],
+      state.stats[id],
+      state.autoBoardDisabledIds.includes(id)
+    ])
+  )
   const account = accounts.find((a) => a.id === id)
 
   const walletQuery = useArkWallet(id)
@@ -251,23 +260,39 @@ export default function ArkAccountDetailPage() {
     count: number
   }[] = [
     {
-      count: transactions.length,
+      count: movementsQuery.data
+        ? transactions.length
+        : (cachedStats?.numberOfTransactions ?? 0),
       key: 'transactions',
       label: t('accounts.totalTransactions')
     },
     {
-      count: countUsedArkAddresses(addresses),
+      count: walletQuery.data
+        ? countUsedArkAddresses(addresses)
+        : (cachedStats?.numberOfAddresses ?? 0),
       key: 'addresses',
       label: t('ark.tab.addresses')
     },
-    { count: vtxos.length, key: 'vtxos', label: t('ark.tab.vtxos') },
     {
-      count: refreshes.length,
+      count: vtxosQuery.data ? vtxos.length : (cachedStats?.numberOfVtxos ?? 0),
+      key: 'vtxos',
+      label: t('ark.tab.vtxos')
+    },
+    {
+      count: movementsQuery.data
+        ? refreshes.length
+        : (cachedStats?.numberOfRefreshes ?? 0),
       key: 'refreshes',
       label: t('ark.tab.refreshes')
     }
   ]
   const routes: ArkTabRoute[] = tabConfig.map((tab) => ({ key: tab.key }))
+
+  function getEmptyLabel(emptyLabel: string) {
+    return walletQuery.error
+      ? getArkWalletLoadErrorMessage(walletQuery.error)
+      : emptyLabel
+  }
 
   function syncAccount() {
     syncMutation.mutate()
@@ -563,7 +588,7 @@ export default function ArkAccountDetailPage() {
           ListEmptyComponent={
             movementsQuery.isLoading ? null : (
               <SSVStack style={styles.emptyContainer}>
-                <SSText color="muted">{emptyLabel}</SSText>
+                <SSText color="muted">{getEmptyLabel(emptyLabel)}</SSText>
               </SSVStack>
             )
           }
@@ -653,7 +678,7 @@ export default function ArkAccountDetailPage() {
                 selectedSpendableIds,
                 privacyMode
               )}
-              emptyText={t('ark.vtxo.empty')}
+              emptyText={getEmptyLabel(t('ark.vtxo.empty'))}
               width={width}
               height={width * 0.8}
               onPress={handleVtxoBubblePress}
@@ -681,7 +706,9 @@ export default function ArkAccountDetailPage() {
           ListEmptyComponent={
             vtxosQuery.isLoading ? null : (
               <SSVStack style={styles.emptyContainer}>
-                <SSText color="muted">{t('ark.vtxo.empty')}</SSText>
+                <SSText color="muted">
+                  {getEmptyLabel(t('ark.vtxo.empty'))}
+                </SSText>
               </SSVStack>
             )
           }
@@ -715,7 +742,9 @@ export default function ArkAccountDetailPage() {
                     {t('ark.error.addressList')}
                   </SSText>
                 ) : (
-                  <SSText color="muted">{t('ark.address.empty')}</SSText>
+                  <SSText color="muted">
+                    {getEmptyLabel(t('ark.address.empty'))}
+                  </SSText>
                 )}
               </SSVStack>
             )
@@ -841,8 +870,13 @@ export default function ArkAccountDetailPage() {
               </SSText>
             )}
             {!!loadError && !isLoading && (
-              <SSText style={{ color: Colors.warning }} size="xs" center>
-                {getArkWalletLoadErrorMessage(loadError)}
+              <SSText
+                style={{ color: Colors.warning }}
+                size="xs"
+                center
+                onPress={syncAccount}
+              >
+                {getArkWalletLoadRetryMessage(loadError)}
               </SSText>
             )}
           </SSVStack>

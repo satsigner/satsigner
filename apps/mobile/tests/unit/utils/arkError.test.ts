@@ -6,6 +6,7 @@ import {
   getArkOffboardErrorMessage,
   getArkSwapQuoteErrorMessage,
   getArkWalletLoadErrorMessage,
+  getArkWalletLoadRetryMessage,
   isArkOutcomeUnknownError
 } from '@/utils/arkError'
 
@@ -77,5 +78,18 @@ describe('getArkSwapQuoteErrorMessage', () => {
         new Error('Exception.Inner: transport error: tcp connect error')
       )
     ).toBe(t('ark.swap.quote.error'))
+  })
+})
+
+describe('getArkWalletLoadRetryMessage', () => {
+  it('offers another try after a failed load', () => {
+    expect(getArkWalletLoadRetryMessage(new Error('esplora timeout'))).toBe(
+      t('ark.error.walletLoadRetry')
+    )
+  })
+
+  it('offers no other try for a seed in use', () => {
+    const error = new ArkSeedInUseError('Berlin')
+    expect(getArkWalletLoadRetryMessage(error)).toBe(error.message)
   })
 })

@@ -6,6 +6,7 @@ import { toast } from 'sonner-native'
 
 import SSAmountInput from '@/components/SSAmountInput'
 import SSArkBoardTimeNotice from '@/components/SSArkBoardTimeNotice'
+import SSArkWalletLoadError from '@/components/SSArkWalletLoadError'
 import SSButton from '@/components/SSButton'
 import SSPairedTabs from '@/components/SSPairedTabs'
 import SSShareableQR from '@/components/SSShareableQR'
@@ -23,6 +24,7 @@ import {
   useArkAddress,
   useArkBolt11InvoiceMutation
 } from '@/hooks/useArkReceive'
+import { useArkWallet } from '@/hooks/useArkWallet'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
@@ -57,6 +59,7 @@ export default function ArkReceivePage() {
   const [amount, setAmount] = useState('')
   const [description, setDescription] = useState('')
 
+  const walletQuery = useArkWallet(id)
   const addressQuery = useArkAddress(id)
   const invoiceMutation = useArkBolt11InvoiceMutation(id)
   const onchainAddressQuery = useArkOnchainAddress(id)
@@ -120,6 +123,10 @@ export default function ArkReceivePage() {
     )
   }
 
+  function handleRetryWallet() {
+    walletQuery.refetch()
+  }
+
   function handleResetInvoice() {
     invoiceMutation.reset()
     setDescription('')
@@ -146,6 +153,10 @@ export default function ArkReceivePage() {
               label: t('ark.receive.onchainTab')
             }}
             onChange={setActiveTab}
+          />
+          <SSArkWalletLoadError
+            error={walletQuery.error}
+            onRetry={handleRetryWallet}
           />
           {activeTab === 'ark' && (
             <SSVStack gap="md">

@@ -888,6 +888,7 @@
     "error.seedInUse": "Another Ark wallet in Satsigner uses the same seed on this Ark server and is already open. Only one of them can run, or they get in each other's way when refreshing the same coins.",
     "error.seedInUseBy": "The Ark wallet {{name}} uses the same seed on this Ark server, so this one stays closed. Two wallets on one seed get in each other's way when refreshing the same coins. Use {{name}}, but do not delete this wallet: it may hold boards or exits that {{name}} does not know about.",
     "error.walletLoad": "Failed to load Ark wallet",
+    "error.walletLoadRetry": "Failed to load Ark wallet — tap to retry",
     "exit.action": "Emergency Exit",
     "exit.allConfirmTitle": "Emergency exit all VTXOs?",
     "exit.allDescription": "Unilaterally move all VTXOs on-chain. Use only when the Ark server is unresponsive.",
