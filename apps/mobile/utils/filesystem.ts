@@ -10,6 +10,12 @@ const ENCODING_BASE64 = 'base64'
 // Exports hold addresses and labels in plain text, so the copy made for the
 // share sheet stays out of device backups and does not outlive the share.
 const EXPORT_DIR = `${FileSystem.cacheDirectory}exports/`
+const COPIED_FILES_DIRS = [
+  EXPORT_DIR,
+  `${FileSystem.cacheDirectory}DocumentPicker/`,
+  `${FileSystem.cacheDirectory}Print/`
+]
+const EXPORT_FILENAME = /\.(csv|hex|json|jsonl|pdf|txt)$/i
 
 type ShareFileProps = {
   filename: string
@@ -54,6 +60,26 @@ export async function shareFile({
       await deleteExportCopies()
     }
   }
+}
+
+/** Up to version 0.3.15, exported files stayed in the document directory. */
+async function findOldExports(directory: string) {
+  const names = await FileSystem.readDirectoryAsync(directory)
+  return names
+    .filter((name) => EXPORT_FILENAME.test(name))
+    .map((name) => `${directory}${name}`)
+}
+
+/** Deletes the app's own copies of every exported, printed and picked file. */
+export async function deleteCopiedFiles() {
+  const oldExports = FileSystem.documentDirectory
+    ? await findOldExports(FileSystem.documentDirectory)
+    : []
+  await Promise.all(
+    [...COPIED_FILES_DIRS, ...oldExports].map((uri) =>
+      FileSystem.deleteAsync(uri, { idempotent: true })
+    )
+  )
 }
 
 type ShareExistingFileProps = {

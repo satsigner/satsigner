@@ -36,6 +36,7 @@ import { useWalletsStore } from '@/store/wallets'
 import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
 import { getStoredKeySlotCount } from '@/utils/accountVaultData'
 import { wipeDevConsoleLog } from '@/utils/devConsole'
+import { deleteCopiedFiles } from '@/utils/filesystem'
 import { closeActiveChatPipeline } from '@/utils/nostrChat'
 import { stopNostrLifecycle } from '@/utils/nostrLifecycle'
 import { deleteAllNostrSecretsForWipe } from '@/utils/nostrSecrets'
@@ -314,6 +315,12 @@ export async function secureWipeAllWalletData(): Promise<void> {
     wipeDevConsoleLog()
   } catch {
     /* best-effort: continue wiping remaining data */
+  }
+
+  try {
+    await deleteCopiedFiles()
+  } catch {
+    hadWipeFailure = true
   }
 
   useBlockchainStore.getState().stripAllRpcCredentials()

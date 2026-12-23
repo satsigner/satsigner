@@ -34,6 +34,7 @@ import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
 import type { ArkAccount } from '@/types/models/Ark'
 import type { DevConsoleEntry } from '@/types/models/DevConsole'
 import * as devConsole from '@/utils/devConsole'
+import * as filesystem from '@/utils/filesystem'
 import { getPin } from '@/utils/pin'
 import { getSessionPinDigest, setSessionPinDigest } from '@/utils/pinSession'
 import {
@@ -320,6 +321,16 @@ describe('secureWipeAfterMaxPinTries', () => {
 
     expect(secureStore[mnemonicKey]).toBeUndefined()
     expect(secureStore[sk(PIN_KEY)]).toBeUndefined()
+  })
+
+  it('deletes the copies of exported files', async () => {
+    const deleteCopies = jest
+      .spyOn(filesystem, 'deleteCopiedFiles')
+      .mockResolvedValue()
+
+    await secureWipeAllWalletData()
+
+    expect(deleteCopies).toHaveBeenCalledTimes(1)
   })
 
   it('resets the app to a fresh install', async () => {

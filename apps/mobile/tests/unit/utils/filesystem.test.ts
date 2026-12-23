@@ -4,6 +4,7 @@ import { Platform } from 'react-native'
 
 import { saveDocument } from '@/modules/saf-save'
 import {
+  deleteCopiedFiles,
   saveExistingFile,
   saveFile,
   shareExistingFile,
@@ -23,6 +24,7 @@ jest.mock<typeof import('expo-file-system/legacy')>(
     documentDirectory: 'file:///doc/',
     makeDirectoryAsync: jest.fn(),
     readAsStringAsync: jest.fn(),
+    readDirectoryAsync: jest.fn(),
     writeAsStringAsync: jest.fn()
   })
 )
@@ -134,6 +136,36 @@ describe('shareFile', () => {
     expect(mockDelete.mock.invocationCallOrder[0]).toBeLessThan(
       mockWriteAsString.mock.invocationCallOrder[0]
     )
+  })
+})
+
+describe('deleteCopiedFiles', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+  })
+
+  it('deletes exported, printed and picked files but not the app data', async () => {
+    jest
+      .mocked(FileSystem.readDirectoryAsync)
+      .mockResolvedValueOnce([
+        'Labels_1.json',
+        'Descriptors_1.txt',
+        'ark',
+        'mmkv',
+        'satsigner.db',
+        'satsigner.db-wal',
+        'wallets'
+      ])
+
+    await deleteCopiedFiles()
+
+    expect(mockDelete.mock.calls.map(([uri]) => uri)).toStrictEqual([
+      'file:///cache/exports/',
+      'file:///cache/DocumentPicker/',
+      'file:///cache/Print/',
+      'file:///doc/Labels_1.json',
+      'file:///doc/Descriptors_1.txt'
+    ])
   })
 })
 
