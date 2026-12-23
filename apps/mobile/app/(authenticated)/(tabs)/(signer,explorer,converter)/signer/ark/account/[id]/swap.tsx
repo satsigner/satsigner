@@ -48,7 +48,11 @@ import {
   hasExternalSigners,
   resolveArkBoardSource
 } from '@/utils/arkBoardSource'
-import { getArkSwapQuoteErrorMessage } from '@/utils/arkError'
+import {
+  getArkSwapQuoteErrorMessage,
+  getArkSwapStartErrorMessage,
+  isArkSwapOutcomeUnknownError
+} from '@/utils/arkError'
 import { getArkSweepDestinations } from '@/utils/arkOnchainSweep'
 import {
   buildArkSwapRequest,
@@ -270,7 +274,10 @@ export default function ArkSwapPage() {
     const invoiceGiven = invoice.trim() !== ''
     startMutation.mutate(request, {
       onError: (error) => {
-        toast.error(`${t('ark.swap.error.generic')}: ${error.message}`)
+        toast.error(getArkSwapStartErrorMessage(error, request.route))
+        if (isArkSwapOutcomeUnknownError(error, request.route)) {
+          handleNewSwap()
+        }
       },
       onSuccess: (result) => {
         if (result.route === 'lightningToArk') {

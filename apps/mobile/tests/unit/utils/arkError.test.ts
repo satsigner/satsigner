@@ -4,7 +4,9 @@ import {
   ArkSeedInUseError,
   ArkSwapError,
   getArkOffboardErrorMessage,
+  getArkSendErrorMessage,
   getArkSwapQuoteErrorMessage,
+  getArkSwapStartErrorMessage,
   getArkWalletLoadErrorMessage,
   getArkWalletLoadRetryMessage,
   isArkOutcomeUnknownError
@@ -62,6 +64,37 @@ describe('getArkOffboardErrorMessage', () => {
     expect(getArkOffboardErrorMessage(new Error('dust amount'))).toBe(
       `${t('ark.offboard.error.generic')}: dust amount`
     )
+  })
+})
+
+describe('getArkSendErrorMessage', () => {
+  it('does not call a payment failed when the answer got lost', () => {
+    expect(getArkSendErrorMessage(new Error('request timeout'))).toBe(
+      t('ark.send.error.unknownOutcome')
+    )
+  })
+
+  it('keeps the reason of a refusal', () => {
+    expect(getArkSendErrorMessage(new Error('dust amount'))).toBe(
+      `${t('ark.send.error.generic')}: dust amount`
+    )
+  })
+})
+
+describe('getArkSwapStartErrorMessage', () => {
+  it.each(['arkToLightning', 'arkToOnchain'] as const)(
+    'does not call a %s swap failed when the answer got lost',
+    (route) => {
+      expect(
+        getArkSwapStartErrorMessage(new Error('request timeout'), route)
+      ).toBe(t('ark.swap.error.unknownOutcome'))
+    }
+  )
+
+  it('calls a swap that sends nothing at its start failed', () => {
+    expect(
+      getArkSwapStartErrorMessage(new Error('request timeout'), 'onchainToArk')
+    ).toBe(`${t('ark.swap.error.generic')}: request timeout`)
   })
 })
 

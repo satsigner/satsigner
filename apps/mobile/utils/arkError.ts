@@ -1,4 +1,5 @@
 import { t } from '@/locales'
+import type { ArkSwapRoute } from '@/types/models/ArkSwap'
 
 // Thrown before an Ark wallet operation starts, while the same operation is
 // still running for the account. Nothing was sent, so it is safe to retry.
@@ -47,6 +48,32 @@ export function getArkOffboardErrorMessage(error: Error): string {
     return t('ark.offboard.error.unknownOutcome')
   }
   return `${t('ark.offboard.error.generic')}: ${error.message}`
+}
+
+export function getArkSendErrorMessage(error: Error): string {
+  if (isArkOutcomeUnknownError(error)) {
+    return t('ark.send.error.unknownOutcome')
+  }
+  return `${t('ark.send.error.generic')}: ${error.message}`
+}
+
+// The other routes send nothing yet when a swap starts.
+export function isArkSwapOutcomeUnknownError(
+  error: Error,
+  route: ArkSwapRoute
+): boolean {
+  const isSendingRoute = route === 'arkToLightning' || route === 'arkToOnchain'
+  return isSendingRoute && isArkOutcomeUnknownError(error)
+}
+
+export function getArkSwapStartErrorMessage(
+  error: Error,
+  route: ArkSwapRoute
+): string {
+  if (isArkSwapOutcomeUnknownError(error, route)) {
+    return t('ark.swap.error.unknownOutcome')
+  }
+  return `${t('ark.swap.error.generic')}: ${error.message}`
 }
 
 export function getArkSwapQuoteErrorMessage(error: Error): string {

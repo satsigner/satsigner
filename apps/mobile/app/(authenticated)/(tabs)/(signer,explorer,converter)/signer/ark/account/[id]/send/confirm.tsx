@@ -39,6 +39,10 @@ import type {
 import { arkSendFeeRequest } from '@/utils/ark'
 import { parseArkDestination } from '@/utils/arkDestination'
 import {
+  getArkSendErrorMessage,
+  isArkOutcomeUnknownError
+} from '@/utils/arkError'
+import {
   formatArkInvoiceLabel,
   truncateArkCounterparty
 } from '@/utils/arkMovement'
@@ -186,6 +190,13 @@ export default function ArkSendConfirmPage() {
     void feeEstimateQuery.refetch()
   }
 
+  function returnToAccount() {
+    router.dismissTo({
+      params: { id },
+      pathname: '/signer/ark/account/[id]'
+    })
+  }
+
   function handleConfirm() {
     if (sendMutation.isPending) {
       return
@@ -200,15 +211,14 @@ export default function ArkSendConfirmPage() {
     const input = buildSendInput(draft, amountSats, comment)
     sendMutation.mutate(input, {
       onError: (error) => {
-        const reason = error instanceof Error ? error.message : 'unknown'
-        toast.error(`${t('ark.send.error.generic')}: ${reason}`)
+        toast.error(getArkSendErrorMessage(error))
+        if (isArkOutcomeUnknownError(error)) {
+          returnToAccount()
+        }
       },
       onSuccess: (outcome) => {
         toast.success(t(successToastKey(outcome)))
-        router.dismissTo({
-          params: { id },
-          pathname: '/signer/ark/account/[id]'
-        })
+        returnToAccount()
       }
     })
   }

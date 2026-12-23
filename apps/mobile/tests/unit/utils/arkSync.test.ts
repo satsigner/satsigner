@@ -1,9 +1,12 @@
 import type { QueryClient } from '@tanstack/react-query'
 
 import { syncArkWallet } from '@/api/ark'
+import { ARK_LOST_ANSWER_RECHECK_DELAY_MS } from '@/constants/ark'
 import { useArkStore } from '@/store/ark'
+import { ArkOperationBusyError } from '@/utils/arkError'
 import {
   invalidateArkAccountQueries,
+  syncArkAccountAfterSendError,
   syncArkAccountAndInvalidate
 } from '@/utils/arkSync'
 
@@ -81,5 +84,25 @@ describe('arkSync', () => {
     await syncArkAccountAndInvalidate(queryClient, 'missing')
     expect(syncArkWalletMock).not.toHaveBeenCalled()
     expect(queryClient.invalidateQueries).toHaveBeenCalledTimes(4)
+  })
+  describe('syncArkAccountAfterSendError', () => {
+    beforeEach(() => {
+      jest.useFakeTimers()
+      syncArkWalletMock.mockResolvedValue(undefined)
+    })
+
+    afterEach(() => {
+      jest.useRealTimers()
+    })
+
+    it.each([
+      ['once after a refusal', new Error('dust amount'), 1],
+      ['again later after a lost answer', new Error('request timeout'), 2],
+      ['not at all when nothing was sent', new ArkOperationBusyError(), 0]
+    ])('syncs %s', (_name, error, syncCount) => {
+      syncArkAccountAfterSendError(buildQueryClient(), ACCOUNT_ID, error)
+      jest.advanceTimersByTime(ARK_LOST_ANSWER_RECHECK_DELAY_MS)
+      expect(syncArkWalletMock).toHaveBeenCalledTimes(syncCount)
+    })
   })
 })
