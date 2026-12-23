@@ -305,7 +305,10 @@ export default function IOPreview() {
     setSelectedAutoSelectUtxos(selection)
   }
 
-  function applyStonewallSelection(excluded: Set<string>): boolean {
+  function applyStonewallSelection(
+    excluded: Set<string>,
+    nextOutputs = outputs
+  ): boolean {
     if (!decoyAddress) {
       toast.error(t('transaction.error.ChangeAddressNotAvailable'))
       return false
@@ -323,7 +326,7 @@ export default function IOPreview() {
       decoyAddress,
       localFeeRate,
       nextBlockFee: useBlockchainStore.getState().nextBlockFee,
-      outputs
+      outputs: nextOutputs
     })
 
     const selectableUtxos = applyUtxoDenylist(
@@ -850,13 +853,18 @@ export default function IOPreview() {
     totalInputSats: utxosSelectedValue
   })
 
+  // The selection from a payment link runs in the same commit that adds its
+  // output, so the inputs seen here are still the old ones.
+  const isAutoSelectRunning =
+    uriAutoSelectPending && getUsableFeeRate(nextBlockFee) !== null
+
   useEffect(() => {
-    if (deferUnderfundedWarning || !isUnderfunded) {
+    if (deferUnderfundedWarning || isAutoSelectRunning || !isUnderfunded) {
       return
     }
 
     toast.error(t('transaction.error.insufficientInputs'))
-  }, [deferUnderfundedWarning, isUnderfunded])
+  }, [deferUnderfundedWarning, isAutoSelectRunning, isUnderfunded])
 
   const raiseZeroFeeRateOnMount = useEffectEvent(() => {
     if (feeRate === 0) {
@@ -997,6 +1005,17 @@ export default function IOPreview() {
       addOutput(output)
     } else {
       updateOutput(outputs[outputIndex].localId, output)
+    }
+
+    if (
+      selectedAutoSelectUtxos === 'privacy' &&
+      existing?.amount !== output.amount &&
+      !applyStonewallSelection(
+        excludedUtxoOutpoints,
+        useTransactionBuilderStore.getState().outputs
+      )
+    ) {
+      clearStonewallPreview()
     }
 
     setOutputsCount((prev: number) => prev + 1)
@@ -1799,7 +1818,7 @@ export default function IOPreview() {
                             )
                           : Math.max(remainingSats - minerFee, DUST_LIMIT)
                       }
-                      value={currentOutputLocalId ? outputAmount : DUST_LIMIT}
+                      value={outputAmount}
                       remainingSats={
                         currentOutputLocalId
                           ? remainingSats + originalOutputAmount - minerFee
