@@ -6,7 +6,8 @@ import { saveDocument } from '@/modules/saf-save'
 import {
   saveExistingFile,
   saveFile,
-  shareExistingFile
+  shareExistingFile,
+  shareFile
 } from '@/utils/filesystem'
 
 jest.mock<typeof import('@/modules/saf-save')>('@/modules/saf-save', () => ({
@@ -17,7 +18,10 @@ jest.mock<typeof import('expo-file-system/legacy')>(
   'expo-file-system/legacy',
   () => ({
     EncodingType: { Base64: 'base64', UTF8: 'utf8' },
+    cacheDirectory: 'file:///cache/',
+    deleteAsync: jest.fn(),
     documentDirectory: 'file:///doc/',
+    makeDirectoryAsync: jest.fn(),
     readAsStringAsync: jest.fn(),
     writeAsStringAsync: jest.fn()
   })
@@ -43,6 +47,7 @@ const mockIsAvailable = jest.mocked(Sharing.isAvailableAsync)
 const mockShare = jest.mocked(Sharing.shareAsync)
 const mockReadAsString = jest.mocked(FileSystem.readAsStringAsync)
 const mockWriteAsString = jest.mocked(FileSystem.writeAsStringAsync)
+const mockDelete = jest.mocked(FileSystem.deleteAsync)
 const mockSaveDocument = jest.mocked(saveDocument)
 
 const SRC_URI = 'file:///doc/ark/acc-1/bark.db'
@@ -83,6 +88,52 @@ describe('shareExistingFile', () => {
       dialogTitle: DIALOG,
       mimeType: MIME
     })
+  })
+})
+
+describe('shareFile', () => {
+  const LABELS = {
+    dialogTitle: 'Save file',
+    fileContent: '{}',
+    filename: 'Labels.json',
+    mimeType: 'application/json'
+  }
+  const EXPORT_URI = 'file:///cache/exports/Labels.json'
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    Platform.OS = 'ios'
+  })
+
+  it('shares a cached copy and deletes it afterwards', async () => {
+    await shareFile(LABELS)
+
+    expect(mockWriteAsString).toHaveBeenCalledWith(EXPORT_URI, '{}')
+    expect(mockShare).toHaveBeenCalledWith(EXPORT_URI, {
+      dialogTitle: 'Save file',
+      mimeType: 'application/json'
+    })
+    expect(mockDelete.mock.invocationCallOrder.at(-1)).toBeGreaterThan(
+      mockShare.mock.invocationCallOrder[0]
+    )
+  })
+
+  it('deletes the copy when sharing fails', async () => {
+    mockShare.mockRejectedValueOnce(new Error('no share sheet'))
+
+    await expect(shareFile(LABELS)).rejects.toThrow('no share sheet')
+    expect(mockDelete).toHaveBeenCalledTimes(2)
+  })
+
+  it('leaves the copy on Android for the app that was picked', async () => {
+    Platform.OS = 'android'
+
+    await shareFile(LABELS)
+
+    expect(mockDelete).toHaveBeenCalledTimes(1)
+    expect(mockDelete.mock.invocationCallOrder[0]).toBeLessThan(
+      mockWriteAsString.mock.invocationCallOrder[0]
+    )
   })
 })
 

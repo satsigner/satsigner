@@ -7,6 +7,9 @@ import { saveDocument } from '@/modules/saf-save'
 import { sanitizeFilenamePart } from '@/utils/safePath'
 
 const ENCODING_BASE64 = 'base64'
+// Exports hold addresses and labels in plain text, so the copy made for the
+// share sheet stays out of device backups and does not outlive the share.
+const EXPORT_DIR = `${FileSystem.cacheDirectory}exports/`
 
 type ShareFileProps = {
   filename: string
@@ -26,6 +29,10 @@ function sanitizeExportFilename(filename: string): string {
   return `${base}.${ext}`
 }
 
+function deleteExportCopies() {
+  return FileSystem.deleteAsync(EXPORT_DIR, { idempotent: true })
+}
+
 export async function shareFile({
   filename,
   fileContent,
@@ -33,10 +40,20 @@ export async function shareFile({
   mimeType
 }: ShareFileProps) {
   const safeFilename = sanitizeExportFilename(filename)
-  const fileUri = `${FileSystem.documentDirectory}${safeFilename}`
+  const fileUri = `${EXPORT_DIR}${safeFilename}`
 
-  await FileSystem.writeAsStringAsync(fileUri, fileContent)
-  await Sharing.shareAsync(fileUri, { dialogTitle, mimeType })
+  await deleteExportCopies()
+  await FileSystem.makeDirectoryAsync(EXPORT_DIR, { intermediates: true })
+  try {
+    await FileSystem.writeAsStringAsync(fileUri, fileContent)
+    await Sharing.shareAsync(fileUri, { dialogTitle, mimeType })
+  } finally {
+    // Android settles once an app is picked, before that app reads the file:
+    // there the copy goes with the next export.
+    if (Platform.OS === 'ios') {
+      await deleteExportCopies()
+    }
+  }
 }
 
 type ShareExistingFileProps = {
