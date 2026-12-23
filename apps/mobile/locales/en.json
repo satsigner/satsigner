@@ -1057,6 +1057,7 @@
     "offboard.error.invalidAddress": "Invalid Bitcoin address",
     "offboard.error.load": "Failed to load VTXOs",
     "offboard.error.noSelection": "Select at least one VTXO",
+    "offboard.error.unknownOutcome": "The Ark server did not answer in time. The offboard may still go through. Check your balance before you try again.",
     "offboard.fee": "Offboard fee",
     "offboard.feeEstimating": "Estimating…",
     "offboard.feeUnavailable": "Fee unavailable — tap to retry",

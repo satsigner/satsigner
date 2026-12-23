@@ -24,6 +24,26 @@ export class ArkSeedInUseError extends Error {
   }
 }
 
+// The wallet library only passes the text of gRPC and network errors on.
+const LOST_ANSWER_PATTERN =
+  /timeout|timed out|deadline|currently unavailable|transport error|connection (?:reset|closed)/i
+
+// True when the server may have carried out the request although its answer
+// never arrived, so the operation must not be reported as failed.
+export function isArkOutcomeUnknownError(error: Error): boolean {
+  if (error instanceof ArkOperationBusyError) {
+    return false
+  }
+  return LOST_ANSWER_PATTERN.test(error.message)
+}
+
+export function getArkOffboardErrorMessage(error: Error): string {
+  if (isArkOutcomeUnknownError(error)) {
+    return t('ark.offboard.error.unknownOutcome')
+  }
+  return `${t('ark.offboard.error.generic')}: ${error.message}`
+}
+
 export function getArkWalletLoadErrorMessage(error: Error): string {
   if (error instanceof ArkSeedInUseError) {
     return error.message

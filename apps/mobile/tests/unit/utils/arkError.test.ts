@@ -1,7 +1,10 @@
 import { t } from '@/locales'
 import {
+  ArkOperationBusyError,
   ArkSeedInUseError,
-  getArkWalletLoadErrorMessage
+  getArkOffboardErrorMessage,
+  getArkWalletLoadErrorMessage,
+  isArkOutcomeUnknownError
 } from '@/utils/arkError'
 
 describe('getArkWalletLoadErrorMessage', () => {
@@ -20,6 +23,41 @@ describe('getArkWalletLoadErrorMessage', () => {
   it('keeps other load errors generic', () => {
     expect(getArkWalletLoadErrorMessage(new Error('esplora timeout'))).toBe(
       t('ark.error.walletLoad')
+    )
+  })
+})
+
+describe('isArkOutcomeUnknownError', () => {
+  it.each([
+    'code: \'The service is currently unavailable\', message: "upstream request timeout"',
+    'operation timed out',
+    'transport error',
+    'connection reset by peer'
+  ])('treats "%s" as a lost answer', (message) => {
+    expect(isArkOutcomeUnknownError(new Error(message))).toBe(true)
+  })
+
+  it('treats a refusal as failed', () => {
+    expect(isArkOutcomeUnknownError(new Error('vtxo already spent'))).toBe(
+      false
+    )
+  })
+
+  it('knows that nothing was sent while another operation runs', () => {
+    expect(isArkOutcomeUnknownError(new ArkOperationBusyError())).toBe(false)
+  })
+})
+
+describe('getArkOffboardErrorMessage', () => {
+  it('does not call an offboard failed when the answer got lost', () => {
+    expect(getArkOffboardErrorMessage(new Error('request timeout'))).toBe(
+      t('ark.offboard.error.unknownOutcome')
+    )
+  })
+
+  it('keeps the reason of a refusal', () => {
+    expect(getArkOffboardErrorMessage(new Error('dust amount'))).toBe(
+      `${t('ark.offboard.error.generic')}: dust amount`
     )
   })
 })

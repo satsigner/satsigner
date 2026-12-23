@@ -23,6 +23,10 @@ import { useArkStore } from '@/store/ark'
 import { usePriceStore } from '@/store/price'
 import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
+import {
+  getArkOffboardErrorMessage,
+  isArkOutcomeUnknownError
+} from '@/utils/arkError'
 import { sumArkVtxoSats } from '@/utils/arkVtxo'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import type { DetectedContent } from '@/utils/contentDetector'
@@ -126,6 +130,13 @@ export default function ArkSendOffboardPage() {
     setAddress((content.cleaned ?? content.raw ?? '').trim())
   }
 
+  function returnToAccount() {
+    router.dismissTo({
+      params: { id },
+      pathname: '/signer/ark/account/[id]'
+    })
+  }
+
   function handleConfirm() {
     if (!addressValid) {
       toast.error(t('ark.offboard.error.invalidAddress'))
@@ -149,15 +160,14 @@ export default function ArkSendOffboardPage() {
       },
       {
         onError: (error) => {
-          const reason = error instanceof Error ? error.message : 'unknown'
-          toast.error(`${t('ark.offboard.error.generic')}: ${reason}`)
+          toast.error(getArkOffboardErrorMessage(error))
+          if (isArkOutcomeUnknownError(error)) {
+            returnToAccount()
+          }
         },
         onSuccess: () => {
           toast.success(t('ark.offboard.success'))
-          router.dismissTo({
-            params: { id },
-            pathname: '/signer/ark/account/[id]'
-          })
+          returnToAccount()
         }
       }
     )

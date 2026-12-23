@@ -119,6 +119,8 @@ export const ARK_SAT_PER_KWU_PER_SAT_PER_VB = 250
 export const ARK_ONCHAIN_SWEEP_OVERHEAD_VBYTES = 11
 export const ARK_ONCHAIN_SWEEP_INPUT_VBYTES = 68
 export const ARK_ONCHAIN_SWEEP_OUTPUT_VBYTES = 43
+// The server can take about a minute to finish a request it stopped answering.
+export const ARK_LOST_ANSWER_RECHECK_DELAY_MS = 90_000
 export const ARK_SWAP_POLL_INTERVAL_MS = 15_000
 // A job that keeps throwing is retried with a doubling delay, capped so a
 // recovered server is picked up again within minutes.
