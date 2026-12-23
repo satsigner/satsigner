@@ -126,6 +126,7 @@ import {
   getAccountSpendableUtxoCount,
   isAutoSyncDue
 } from '@/utils/account'
+import { withWalletAddresses } from '@/utils/accountAddresses'
 import { lockAccountVaultFlow } from '@/utils/accountPasswordFlow'
 import { isTransactionHistoryLoading } from '@/utils/accountSync'
 import {
@@ -155,7 +156,7 @@ import {
   formatNumber
 } from '@/utils/format'
 import { nostrSyncService } from '@/utils/nostrSyncService'
-import { parseAccountAddressesDetails, parseLabel } from '@/utils/parse'
+import { parseLabel } from '@/utils/parse'
 import { formatPayjoinExpiringLabel } from '@/utils/payjoinExpiry'
 import { isPayjoinSuccess } from '@/utils/payjoinSessionStatus'
 import { parsePayjoinUri } from '@/utils/payjoinUri'
@@ -1269,22 +1270,19 @@ async function syncDerivedAddressPage({
   }
 
   if (account.addresses.length >= addressCount) {
-    let newAddresses = await getWalletAddresses(wallet, network, addressCount)
-    newAddresses = parseAccountAddressesDetails({
-      ...account,
-      addresses: newAddresses
-    })
-    updateAccount({ ...account, addresses: newAddresses })
+    updateAccount(
+      withWalletAddresses(
+        account,
+        getWalletAddresses(wallet, network, addressCount)
+      )
+    )
     return
   }
 
-  let newAddresses = await getWalletAddresses(wallet, network, minItems)
-  newAddresses = parseAccountAddressesDetails({
-    ...account,
-    addresses: newAddresses
-  })
   setAddressCount(minItems)
-  updateAccount({ ...account, addresses: newAddresses })
+  updateAccount(
+    withWalletAddresses(account, getWalletAddresses(wallet, network, minItems))
+  )
 }
 
 /**
@@ -1412,7 +1410,7 @@ function DerivedAddresses({
     return label.length > 14 ? `${label.slice(0, 14)}...` : label
   }
 
-  async function refreshAddresses() {
+  function refreshAddresses() {
     if (isMultiAddressWatchOnly) {
       loadExactAccountAddresses()
       return
@@ -1422,9 +1420,12 @@ function DerivedAddresses({
       toast.error(t('error.notFound.wallet'))
       return
     }
-    let addresses = await getWalletAddresses(wallet, network, addressCount)
-    addresses = parseAccountAddressesDetails({ ...account, addresses })
-    updateAccount({ ...account, addresses })
+    updateAccount(
+      withWalletAddresses(
+        account,
+        getWalletAddresses(wallet, network, addressCount)
+      )
+    )
   }
 
   async function loadMoreAddresses() {
@@ -1444,13 +1445,13 @@ function DerivedAddresses({
     setAddressCount(newAddressCount)
     setIsLoadingAddresses(true)
 
-    let addrList = await getWalletAddresses(wallet, network, newAddressCount)
-    addrList = parseAccountAddressesDetails({
-      ...account,
-      addresses: addrList
-    })
+    const walletAddresses = await getWalletAddresses(
+      wallet,
+      network,
+      newAddressCount
+    )
     setIsLoadingAddresses(false)
-    updateAccount({ ...account, addresses: addrList })
+    updateAccount(withWalletAddresses(account, walletAddresses))
   }
 
   async function updateAddresses() {
