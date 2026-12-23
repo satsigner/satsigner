@@ -299,6 +299,7 @@ export default function SignTransaction() {
   )
   const [manualBusy, setManualBusy] = useState(false)
   const payjoinBusyRef = useRef(false)
+  const payjoinSkippedRef = useRef(false)
   const account = useAccountsStore(
     useShallow((state) => state.accounts.find((account) => account.id === id))
   )
@@ -583,6 +584,9 @@ export default function SignTransaction() {
       // signature. A cancel throws, which every payjoin path turns into the
       // fallback that signs the original instead.
       signPsbt: async (proposalBase64) => {
+        if (payjoinSkippedRef.current) {
+          throw new SigningCancelledError('user skipped payjoin')
+        }
         const utxos = [...inputs.values()]
         const prepared = await preparePayjoinPsbtForWalletSign({
           fetchPrevTxHexes: (txids) =>
@@ -708,18 +712,24 @@ export default function SignTransaction() {
       })
   }
 
-  function skipPayjoinAndSign() {
+  function endSkippedSenderSession() {
     const session = id
       ? usePayjoinSessionsStore.getState().getActiveSenderSession(id)
       : undefined
-    if (session) {
-      usePayjoinSessionsStore
-        .getState()
-        .updateSessionStatus(session.id, 'fallback', {
-          error: 'user skipped payjoin',
-          nativeState: undefined
-        })
+    if (!session) {
+      return
     }
+    usePayjoinSessionsStore
+      .getState()
+      .updateSessionStatus(session.id, 'fallback', {
+        error: 'user skipped payjoin',
+        nativeState: undefined
+      })
+  }
+
+  function skipPayjoinAndSign() {
+    payjoinSkippedRef.current = true
+    endSkippedSenderSession()
     setManualOriginalPsbt(null)
     toast.warning(t('transaction.build.payjoin.fallback'))
     void signOriginalTransaction()
@@ -800,6 +810,9 @@ export default function SignTransaction() {
         ok: result.ok,
         usedPayjoin: result.ok ? result.usedPayjoin : false
       })
+      if (payjoinSkippedRef.current) {
+        return
+      }
       if (result.ok && result.usedPayjoin) {
         applyPayjoinProposal(result.psbtBase64)
         return
@@ -836,6 +849,10 @@ export default function SignTransaction() {
         started.kind === 'fallback' ? compactError(started.reason) : undefined
     })
 
+    if (payjoinSkippedRef.current) {
+      endSkippedSenderSession()
+      return
+    }
     if (started.kind === 'proposal') {
       applyPayjoinProposal(started.result.psbtBase64)
       return
@@ -910,6 +927,9 @@ export default function SignTransaction() {
     await sendOriginalForPayjoin(psbt, payjoinUri, id)
       .catch((error: unknown) => {
         payjoinWarn('ui send threw', { error: compactError(error) })
+        if (payjoinSkippedRef.current) {
+          return
+        }
         toast.warning(t('transaction.build.payjoin.fallback'))
         void signOriginalTransaction()
       })
