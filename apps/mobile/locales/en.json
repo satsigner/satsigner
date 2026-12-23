@@ -231,6 +231,7 @@
     "import.vpub": "Import VPub",
     "import.watchOnly.title": "Import watch-only",
     "import.wif.bip38Detected": "BIP38 encrypted key detected. Enter the passphrase to unlock it.",
+    "import.wif.bip38Failed": "This key could not be decrypted on this device.",
     "import.wif.bip38Passphrase": "BIP38 Passphrase",
     "import.wif.bip38Unlock": "Unlock key",
     "import.wif.bip38Unlocking": "Decrypting key…",

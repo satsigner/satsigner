@@ -2,10 +2,10 @@
 // https://github.com/bitcoin/bips/blob/master/bip-0038.mediawiki
 import ecc from '@bitcoinerlab/secp256k1'
 import { ecb } from '@noble/ciphers/aes.js'
-import { scryptAsync } from '@noble/hashes/scrypt'
 import { concatBytes } from '@noble/hashes/utils'
 import * as bitcoinjs from 'bitcoinjs-lib'
 import bs58check from 'bs58check'
+import QuickCrypto from 'react-native-quick-crypto'
 
 import {
   BIP38_ADDRESS_HASH_LENGTH,
@@ -42,6 +42,8 @@ import {
   bytesToBigInt,
   xorBytes
 } from '@/utils/byteArray'
+
+type Bip38ScryptParams = { N: number; dkLen: number; p: number; r: number }
 
 function decodeBip38Payload(value: string): Uint8Array | undefined {
   const trimmed = value.trim()
@@ -114,6 +116,25 @@ function decryptAesEcbBlock(key: Uint8Array, block: Uint8Array): Uint8Array {
   return cipher.decrypt(block)
 }
 
+// The native scrypt runs outside the JavaScript thread. In JavaScript these
+// parameters take long enough to freeze the app.
+function deriveScryptKey(
+  password: Uint8Array,
+  salt: Uint8Array,
+  { N, dkLen, p, r }: Bip38ScryptParams
+): Promise<Uint8Array> {
+  return new Promise((resolve, reject) => {
+    // oxlint-disable-next-line promise/prefer-await-to-callbacks -- callback-only API
+    QuickCrypto.scrypt(password, salt, dkLen, { N, p, r }, (error, key) => {
+      if (error || !key) {
+        reject(error ?? new Error('scrypt returned no key'))
+        return
+      }
+      resolve(new Uint8Array(key))
+    })
+  })
+}
+
 async function decryptNoEcMultiply(
   payload: Uint8Array,
   passphraseBytes: Uint8Array
@@ -136,7 +157,7 @@ async function decryptNoEcMultiply(
   )
   const encryptedHalf2 = payload.subarray(BIP38_ENCRYPTED_HALF2_OFFSET)
 
-  const derived = await scryptAsync(
+  const derived = await deriveScryptKey(
     passphraseBytes,
     addressHash,
     BIP38_NO_EC_SCRYPT_PARAMS
@@ -189,7 +210,7 @@ async function decryptEcMultiply(
   )
   const encryptedPart2 = payload.subarray(BIP38_EC_ENCRYPTED_PART2_OFFSET)
 
-  const preFactor = await scryptAsync(
+  const preFactor = await deriveScryptKey(
     passphraseBytes,
     ownerSalt,
     BIP38_EC_PREFACTOR_SCRYPT_PARAMS
@@ -206,7 +227,7 @@ async function decryptEcMultiply(
     return { ok: false, reason: 'wrongPassphrase' }
   }
 
-  const derived = await scryptAsync(
+  const derived = await deriveScryptKey(
     passPoint,
     concatBytes(addressHash, ownerEntropy),
     BIP38_EC_SEEDB_SCRYPT_PARAMS

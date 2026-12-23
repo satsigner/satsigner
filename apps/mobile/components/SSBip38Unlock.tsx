@@ -42,14 +42,19 @@ function SSBip38Unlock({
     }
     setDecrypting(true)
     setError('')
-    const result = await unlockBip38Wif(encryptedKey, passphrase, network)
-    setDecrypting(false)
-    if (!result.ok) {
-      setError(unlockErrorText(result.reason))
-      return
+    try {
+      const result = await unlockBip38Wif(encryptedKey, passphrase, network)
+      if (!result.ok) {
+        setError(unlockErrorText(result.reason))
+        return
+      }
+      setPassphrase('')
+      onUnlock(result)
+    } catch {
+      setError(t('account.import.wif.bip38Failed'))
+    } finally {
+      setDecrypting(false)
     }
-    setPassphrase('')
-    onUnlock(result)
   }
 
   return (
