@@ -4664,6 +4664,7 @@
     "edit.label.utxo": "Edit UTXO label",
     "error.ChangeAddressNotAvailable": "Change address not available. Please try again.",
     "error.dustOutputBelowLimit": "Amount is below the dust limit (546 sats). Enter at least 546 sats or leave the amount unset.",
+    "error.importedAmountInvalid": "The amount for %{address} must be a whole number of at least %{min} sats",
     "error.insufficientFundsForAmount": "Insufficient funds for the specified amount",
     "error.insufficientInputs": "Amount exceed max with selected inputs. Add more inputs.",
     "error.invalidContent": "Invalid content",
