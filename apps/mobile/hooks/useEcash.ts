@@ -47,6 +47,7 @@ import {
 } from '@/utils/ecashBackup'
 import { proofsAfterMeltResult } from '@/utils/ecashMelt'
 import { getMintConnectionErrorReason } from '@/utils/ecashMintError'
+import { isSameMintUrl, normalizeMintUrl } from '@/utils/ecashMintUrl'
 import { toPaymentErrorMessage } from '@/utils/ecashPaymentError'
 import { proofsAfterSend, removeSpentSecrets } from '@/utils/ecashProofs'
 import { toError } from '@/utils/error'
@@ -137,16 +138,25 @@ export function useEcash() {
     toast.info(t('ecash.info.noProofsFound'))
   }
 
-  async function connectToMintHandler(mintUrl: string): Promise<EcashMint> {
+  async function connectToMintHandler(
+    enteredMintUrl: string
+  ): Promise<EcashMint> {
     if (!activeAccountId) {
       throw new Error('No active account')
     }
 
-    const existingMint = mints.find((m) => m.url === mintUrl)
+    const existingMint = mints.find((mint) =>
+      isSameMintUrl(mint.url, enteredMintUrl)
+    )
     if (existingMint) {
       toast.info(t('ecash.info.mintAlreadyConnected'))
       return existingMint
     }
+
+    // Proofs outlive the removal of their mint and are found by its exact URL.
+    const mintUrl =
+      proofs.find((proof) => isSameMintUrl(proof.mintUrl, enteredMintUrl))
+        ?.mintUrl ?? normalizeMintUrl(enteredMintUrl)
 
     // Callers rely on the rethrow to keep what the user typed.
     const mint = await connectToMint(mintUrl).catch((error: unknown) => {

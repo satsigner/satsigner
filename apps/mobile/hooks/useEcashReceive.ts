@@ -9,6 +9,7 @@ import type { EcashMint, EcashToken } from '@/types/models/Ecash'
 import type { LNURLWithdrawDetails } from '@/types/models/Lightning'
 import { prepareEcashTokenInput } from '@/utils/contentDetector'
 import { toMintInvoiceStatus } from '@/utils/ecashMintQuote'
+import { isSameMintUrl } from '@/utils/ecashMintUrl'
 import { readEcashToken } from '@/utils/ecashToken'
 import {
   decodeLNURL,
@@ -16,10 +17,6 @@ import {
   getLNURLType,
   requestLNURLWithdrawInvoice
 } from '@/utils/lnurl'
-
-function normalizeMintUrl(url: string): string {
-  return url.trim().replace(/\/+$/, '').toLowerCase()
-}
 
 type TokenSpentStatus = 'unknown' | 'checking' | 'unspent' | 'spent' | 'error'
 
@@ -107,13 +104,14 @@ export function useEcashReceive() {
     checkTokenStatusRef.current = checkTokenStatus
   }, [checkTokenStatus])
 
-  // Compute whether the decoded token's mint matches one of the user's
-  // connected mints. We normalize to absorb trailing-slash / casing variance
-  // between mint metadata and the stored mint list.
-  const connectedMintUrls = mints.map((m) => normalizeMintUrl(m.url))
-  const tokenMintUrl = decodedToken?.mint ?? ''
-  const isTokenMintConnected =
-    !!tokenMintUrl && connectedMintUrls.includes(normalizeMintUrl(tokenMintUrl))
+  // The sender may spell the URL of the mint in another way. The proofs have to
+  // be stored under the URL of the connected mint to count in its balance.
+  const mintUrlInToken = decodedToken?.mint ?? ''
+  const connectedTokenMint = mints.find((mint) =>
+    isSameMintUrl(mint.url, mintUrlInToken)
+  )
+  const tokenMintUrl = connectedTokenMint?.url ?? mintUrlInToken
+  const isTokenMintConnected = connectedTokenMint !== undefined
 
   // Proactively check if the decoded token has already been claimed so we can
   // warn the user *before* they press redeem (instead of failing silently at

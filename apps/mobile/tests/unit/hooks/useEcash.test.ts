@@ -91,6 +91,60 @@ describe('useEcash', () => {
         useEcashStore.getState().mints[ACCOUNT_ID]?.map(({ url }) => url)
       ).toStrictEqual([MINT_URL])
     })
+
+    it('does not add a mint twice when its URL ends with a slash', async () => {
+      jest.mocked(connectToMint).mockImplementation((url) =>
+        Promise.resolve({
+          balance: 0,
+          isConnected: true,
+          keysets: [],
+          name: 'Mint',
+          url
+        })
+      )
+      const result = renderUseEcash()
+
+      await act(async () => {
+        await result.current?.connectToMint(`${MINT_URL}/`)
+      })
+      await act(async () => {
+        await result.current?.connectToMint(MINT_URL)
+      })
+
+      expect(
+        useEcashStore.getState().mints[ACCOUNT_ID]?.map(({ url }) => url)
+      ).toStrictEqual([MINT_URL])
+    })
+
+    it('finds the proofs of a removed mint again', async () => {
+      jest.mocked(connectToMint).mockImplementation((url) =>
+        Promise.resolve({
+          balance: 0,
+          isConnected: true,
+          keysets: [],
+          name: 'Mint',
+          url
+        })
+      )
+      useEcashStore.getState().addProofs(ACCOUNT_ID, [
+        {
+          C: 'c',
+          amount: 8,
+          id: 'keyset',
+          mintUrl: `${MINT_URL}/`,
+          secret: 'secret'
+        }
+      ])
+      const result = renderUseEcash()
+
+      await act(async () => {
+        await result.current?.connectToMint(MINT_URL)
+      })
+
+      expect(
+        useEcashStore.getState().mints[ACCOUNT_ID]?.map(({ url }) => url)
+      ).toStrictEqual([`${MINT_URL}/`])
+    })
   })
 
   describe('createMintQuote', () => {
