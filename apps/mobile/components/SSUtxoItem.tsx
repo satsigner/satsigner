@@ -204,7 +204,10 @@ const styles = StyleSheet.create({
     alignItems: 'baseline'
   },
   body: {
-    flex: 1,
+    // Keeps the height of the content outside of a scrolling list too.
+    flexBasis: 'auto',
+    flexGrow: 1,
+    flexShrink: 1,
     paddingHorizontal: '5%',
     paddingVertical: 14
   },
