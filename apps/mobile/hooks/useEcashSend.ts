@@ -28,10 +28,7 @@ import {
   handleLNURLPay
 } from '@/utils/lnurl'
 import { sleep } from '@/utils/time'
-import { getURBytesFragments } from '@/utils/ur'
 
-const ANIMATED_QR_FRAGMENT_SIZE = 200
-const ANIMATED_QR_INTERVAL_MS = 500
 const LNURL_PAY_DELAY_MS = 1000
 const LIGHTNING_URI_PREFIX = /^lightning:/i
 
@@ -55,8 +52,6 @@ export function useEcashSend() {
   const [isFetchingLNURL, setIsFetchingLNURL] = useState(false)
   const [statusMessage, setStatusMessage] = useState('')
   const [showQRCode, setShowQRCode] = useState(false)
-  const [animatedQR, setAnimatedQR] = useState(false)
-  const [currentChunkIndex, setCurrentChunkIndex] = useState(0)
   const [tokenVersion, setTokenVersion] = useState<'v3' | 'v4'>('v4')
 
   const { activeAccount, mints, payLightningInvoice, proofs, sendEcash } =
@@ -407,31 +402,6 @@ export function useEcashSend() {
     }
   }
 
-  function getTokenURFragments(
-    fragmentSize = ANIMATED_QR_FRAGMENT_SIZE
-  ): string[] {
-    if (!generatedToken) {
-      return []
-    }
-    try {
-      return getURBytesFragments(generatedToken, fragmentSize)
-    } catch {
-      // Fall back to the raw token as a single static QR if UR encoding
-      // fails for any reason. This preserves the copy/NFC path.
-      return [generatedToken]
-    }
-  }
-
-  function getQRValue(chunks: string[]): string {
-    if (!generatedToken) {
-      return ''
-    }
-    if (animatedQR && chunks.length > 1) {
-      return chunks[currentChunkIndex % chunks.length] ?? generatedToken
-    }
-    return generatedToken
-  }
-
   const amountNum = Number.parseInt(amount, 10)
   const mintBalances = mints.map((mint) => ({
     balance: getMintBalance(mint.url, proofs),
@@ -451,15 +421,11 @@ export function useEcashSend() {
   return {
     activeAccount,
     amount,
-    animatedQR,
     applyInvoiceInput,
     comment,
-    currentChunkIndex,
     decodedInvoice,
     generateToken,
     generatedToken,
-    getQRValue,
-    getTokenURFragments,
     handleInvoiceChange,
     invoice,
     isFetchingLNURL,
@@ -475,9 +441,7 @@ export function useEcashSend() {
     proofs,
     selectedMint,
     setAmount,
-    setAnimatedQR,
     setComment,
-    setCurrentChunkIndex,
     setMemo,
     setSelectedMint,
     setShowQRCode,
@@ -489,5 +453,3 @@ export function useEcashSend() {
     tokenVersion
   }
 }
-
-export { ANIMATED_QR_INTERVAL_MS }

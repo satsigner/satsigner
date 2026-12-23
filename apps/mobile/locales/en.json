@@ -1892,6 +1892,8 @@
     "send.memo": "Memo",
     "send.memoPlaceholder": "Enter memo (optional)",
     "send.payingFrom": "Paying from",
+    "send.qrAnimatedReason": "This token is long. The animated QR code is easier to scan.",
+    "send.qrStaticTooLong": "This token is too long for one QR code. Use the animated one.",
     "send.scanLightningInvoice": "Scan Lightning Invoice",
     "send.staticQR": "Static",
     "send.title": "Send",

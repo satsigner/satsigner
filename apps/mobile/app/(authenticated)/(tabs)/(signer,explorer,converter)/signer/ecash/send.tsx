@@ -1,8 +1,7 @@
 import * as Clipboard from 'expo-clipboard'
 import { Stack, useLocalSearchParams } from 'expo-router'
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { Pressable, StyleSheet, useWindowDimensions } from 'react-native'
-import type { ViewInstance } from 'react-native'
+import { useEffect, useEffectEvent, useState } from 'react'
+import { Pressable, StyleSheet } from 'react-native'
 import { toast } from 'sonner-native'
 
 import SSAmountInput from '@/components/SSAmountInput'
@@ -10,16 +9,14 @@ import SSButton from '@/components/SSButton'
 import SSCameraModal from '@/components/SSCameraModal'
 import SSEcashLightningTabs from '@/components/SSEcashLightningTabs'
 import SSEcashMintSelector from '@/components/SSEcashMintSelector'
+import SSEcashTokenQR from '@/components/SSEcashTokenQR'
 import SSLNURLDetails from '@/components/SSLNURLDetails'
 import SSNFCModal from '@/components/SSNFCModal'
 import SSPaymentDetails from '@/components/SSPaymentDetails'
-import SSShareableQR from '@/components/SSShareableQR'
-import SSShareButton from '@/components/SSShareButton'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
-import { useAnimatedQrFrameCycle } from '@/hooks/useAnimatedQrFrameCycle'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
-import { ANIMATED_QR_INTERVAL_MS, useEcashSend } from '@/hooks/useEcashSend'
+import { useEcashSend } from '@/hooks/useEcashSend'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
@@ -36,20 +33,15 @@ export default function EcashSendPage() {
   const [activeTab, setActiveTab] = useState<'ecash' | 'lightning'>('ecash')
   const [cameraModalVisible, setCameraModalVisible] = useState(false)
   const [nfcModalVisible, setNfcModalVisible] = useState(false)
-  const qrRef = useRef<ViewInstance>(null)
 
   const {
     activeAccount,
     amount,
-    animatedQR,
     applyInvoiceInput,
     comment,
-    currentChunkIndex,
     decodedInvoice,
     generatedToken,
     generateToken,
-    getQRValue,
-    getTokenURFragments,
     handleInvoiceChange,
     invoice,
     isFetchingLNURL,
@@ -64,9 +56,7 @@ export default function EcashSendPage() {
     proofs,
     selectedMint,
     setAmount,
-    setAnimatedQR,
     setComment,
-    setCurrentChunkIndex,
     setMemo,
     setSelectedMint,
     setTokenVersion,
@@ -76,8 +66,6 @@ export default function EcashSendPage() {
     tokenVersion
   } = useEcashSend()
 
-  const { width } = useWindowDimensions()
-  const qrSize = Math.floor(width * 0.88)
   const routeLabel = describeTokenRoute(tokenRoute, mints)
 
   const applyInvoiceParam = useEffectEvent((invoiceValue: string) => {
@@ -95,16 +83,6 @@ export default function EcashSendPage() {
       }
     }
   }, [invoiceParam])
-
-  const chunks = getTokenURFragments()
-  const totalChunks = chunks.length
-  const isMultiPart = totalChunks > 1
-
-  useAnimatedQrFrameCycle(
-    () => setCurrentChunkIndex((prev) => (prev + 1) % totalChunks),
-    ANIMATED_QR_INTERVAL_MS,
-    animatedQR && isMultiPart
-  )
 
   async function handlePasteInvoice() {
     try {
@@ -255,91 +233,32 @@ export default function EcashSendPage() {
                       </SSText>
                     </Pressable>
                   </SSHStack>
-                  <SSVStack gap="xs" itemsCenter>
-                    <SSShareableQR
-                      qrRef={qrRef}
-                      value={getQRValue(chunks)}
-                      size={qrSize}
-                      ecl={animatedQR && isMultiPart ? 'M' : 'H'}
-                      hideShareButton
-                    />
-                    <SSText color="muted" size="xs" style={styles.chunkCounter}>
-                      {animatedQR && isMultiPart
-                        ? `${(currentChunkIndex % totalChunks) + 1} / ${totalChunks}`
-                        : ''}
+                  <SSEcashTokenQR token={generatedToken}>
+                    <SSText color="muted" size="xs" uppercase>
+                      {t('ecash.send.generatedToken')}
                     </SSText>
-                    {isMultiPart && (
-                      <SSHStack gap="sm">
-                        <Pressable
-                          onPress={() => setAnimatedQR(false)}
-                          style={[
-                            styles.qrToggleTab,
-                            animatedQR
-                              ? styles.qrToggleTabInactive
-                              : styles.qrToggleTabActive
-                          ]}
-                        >
-                          <SSText
-                            center
-                            uppercase
-                            weight="medium"
-                            style={{
-                              color: animatedQR ? Colors.gray[50] : Colors.white
-                            }}
-                          >
-                            {t('ecash.send.staticQR')}
-                          </SSText>
-                        </Pressable>
-                        <Pressable
-                          onPress={() => setAnimatedQR(true)}
-                          style={[
-                            styles.qrToggleTab,
-                            animatedQR
-                              ? styles.qrToggleTabActive
-                              : styles.qrToggleTabInactive
-                          ]}
-                        >
-                          <SSText
-                            center
-                            uppercase
-                            weight="medium"
-                            style={{
-                              color: animatedQR ? Colors.white : Colors.gray[50]
-                            }}
-                          >
-                            {t('ecash.send.animatedQR')}
-                          </SSText>
-                        </Pressable>
-                      </SSHStack>
-                    )}
-                  </SSVStack>
-                  <SSText color="muted" size="xs" uppercase>
-                    {t('ecash.send.generatedToken')}
-                  </SSText>
-                  <SSTextInput
-                    value={generatedToken}
-                    multiline
-                    editable={false}
-                    style={styles.tokenInput}
-                  />
-                  <SSHStack gap="sm">
-                    <SSButton
-                      label={t('common.copy')}
-                      onPress={handleCopyToken}
-                      variant="subtle"
-                      style={{ flex: 1 }}
+                    <SSTextInput
+                      value={generatedToken}
+                      multiline
+                      editable={false}
+                      style={styles.tokenInput}
                     />
-                    <SSButton
-                      label={t('common.emitNFC')}
-                      onPress={() => setNfcModalVisible(true)}
-                      variant="subtle"
-                      disabled={!nfcHardwareSupported || !generatedToken}
-                      style={{ flex: 1 }}
-                    />
-                  </SSHStack>
-                  {!(animatedQR && isMultiPart) && (
-                    <SSShareButton qrRef={qrRef} />
-                  )}
+                    <SSHStack gap="sm">
+                      <SSButton
+                        label={t('common.copy')}
+                        onPress={handleCopyToken}
+                        variant="subtle"
+                        style={{ flex: 1 }}
+                      />
+                      <SSButton
+                        label={t('common.emitNFC')}
+                        onPress={() => setNfcModalVisible(true)}
+                        variant="subtle"
+                        disabled={!nfcHardwareSupported || !generatedToken}
+                        style={{ flex: 1 }}
+                      />
+                    </SSHStack>
+                  </SSEcashTokenQR>
                 </SSVStack>
               )}
             </SSVStack>
@@ -441,9 +360,6 @@ export default function EcashSendPage() {
 }
 
 const styles = StyleSheet.create({
-  chunkCounter: {
-    height: 16
-  },
   input: {
     backgroundColor: Colors.gray[850],
     borderRadius: 3,
