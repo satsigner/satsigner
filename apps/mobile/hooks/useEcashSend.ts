@@ -29,6 +29,7 @@ import {
 } from '@/utils/lnurl'
 import { sleep } from '@/utils/time'
 
+const INVOICE_TYPING_PAUSE_MS = 1000
 const LNURL_PAY_DELAY_MS = 1000
 const LIGHTNING_URI_PREFIX = /^lightning:/i
 
@@ -284,7 +285,7 @@ export function useEcashSend() {
 
   // Each edit starts a new resolution; a slower answer for older text must
   // not set the amount or details the payment and its MPP split then use.
-  async function handleInvoiceChange(text: string) {
+  async function resolveInvoiceInput(text: string, undecodableDelayMs: number) {
     resolveRequestId.current += 1
     const requestId = resolveRequestId.current
     const isCurrentRequest = () => requestId === resolveRequestId.current
@@ -332,8 +333,11 @@ export function useEcashSend() {
         setAmount(decoded.num_satoshis)
       }
     } catch {
+      await sleep(undecodableDelayMs)
+      if (!isCurrentRequest()) {
+        return 'unresolved'
+      }
       if (!isConnected) {
-        setDecodedInvoice(null)
         toast.warning(t('ecash.error.invoiceDecodeFailed'))
         return 'unresolved'
       }
@@ -350,11 +354,18 @@ export function useEcashSend() {
     return 'invoice'
   }
 
+  // A half-typed invoice can't be decoded yet; that is only worth a warning
+  // once the typing stops.
+  function handleInvoiceChange(text: string) {
+    return resolveInvoiceInput(text, INVOICE_TYPING_PAUSE_MS)
+  }
+
   // Unlike typing, a paste or scan fills the whole field at once, so it tells
   // the user whether the content is something this screen can pay.
   async function applyInvoiceInput(text: string, successMessage: string) {
-    const inputKind = await handleInvoiceChange(
-      text.trim().replace(LIGHTNING_URI_PREFIX, '')
+    const inputKind = await resolveInvoiceInput(
+      text.trim().replace(LIGHTNING_URI_PREFIX, ''),
+      0
     )
     if (inputKind === 'invoice' || inputKind === 'lnurlPay') {
       toast.success(successMessage)
