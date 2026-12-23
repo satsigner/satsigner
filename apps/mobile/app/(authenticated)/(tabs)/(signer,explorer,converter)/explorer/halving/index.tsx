@@ -9,12 +9,7 @@ import SSLoader from '@/components/SSLoader'
 import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSText from '@/components/SSText'
 import { SATS_PER_BITCOIN, ZERO_BTC_LABEL } from '@/constants/btc'
-import {
-  HALVING_INTERVAL,
-  INITIAL_SUBSIDY_SATS,
-  TARGET_BLOCK_TIME_SECONDS
-} from '@/constants/consensus'
-import { MS_PER_SECOND } from '@/constants/time'
+import { HALVING_INTERVAL, INITIAL_SUBSIDY_SATS } from '@/constants/consensus'
 import { useChainData } from '@/hooks/useChainData'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
@@ -33,18 +28,11 @@ import {
   totalMinedSats
 } from '@/utils/bitcoin/consensus'
 import { formatDate, formatSatsAsBtc } from '@/utils/format'
+import { halvingDateLabel } from '@/utils/halvingDate'
 
 const tn = _tn('explorer.halving')
 
 const MAX_CIRCLE_RADIUS = 50
-
-const HISTORICAL_HALVING_DATES: Record<number, string> = {
-  0: '2009-01-03',
-  1: '2012-11-28',
-  2: '2016-07-09',
-  3: '2020-05-11',
-  4: '2024-04-19'
-}
 
 export default function ExplorerHalving() {
   const router = useRouter()
@@ -216,19 +204,11 @@ export default function ExplorerHalving() {
                   const halvingHeight = h.epoch * HALVING_INTERVAL
                   const isPast = height !== null && halvingHeight < height
                   const isCurrent = epoch !== null && h.epoch === epoch
-                  const date = (() => {
-                    if (HISTORICAL_HALVING_DATES[h.epoch]) {
-                      return formatDate(HISTORICAL_HALVING_DATES[h.epoch])
-                    }
-                    if (height !== null) {
-                      const blocksUntil = halvingHeight - height
-                      const ms =
-                        Date.now() +
-                        blocksUntil * TARGET_BLOCK_TIME_SECONDS * MS_PER_SECOND
-                      return `~${formatDate(ms)}`
-                    }
-                    return '--'
-                  })()
+                  const date = halvingDateLabel(
+                    h.epoch,
+                    height,
+                    selectedNetwork
+                  )
                   const textStyle = isCurrent
                     ? styles.halvingCurrent
                     : isPast
