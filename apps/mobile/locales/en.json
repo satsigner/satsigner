@@ -3453,7 +3453,11 @@
   },
   "numbers": {
     "billiard": "billiard",
+    "billion": "billion",
+    "milliard": "milliard",
+    "million": "million",
     "quadrillion": "quadrillion",
+    "thousand": "thousand",
     "trilliard": "trilliard",
     "trillion": "trillion"
   },
