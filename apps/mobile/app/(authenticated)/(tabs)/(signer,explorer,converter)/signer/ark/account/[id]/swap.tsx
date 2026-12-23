@@ -45,6 +45,7 @@ import {
 } from '@/utils/accountKindLabel'
 import {
   getArkBoardAccountSources,
+  hasExternalSigners,
   resolveArkBoardSource
 } from '@/utils/arkBoardSource'
 import { getArkSweepDestinations } from '@/utils/arkOnchainSweep'
@@ -350,6 +351,11 @@ export default function ArkSwapPage() {
                   onSelect={setPickedSourceId}
                 />
               ))}
+              {source && hasExternalSigners(source) && (
+                <SSText size="xs" style={{ color: Colors.warning }}>
+                  {t('ark.board.fromWallet.externalSignerWarning')}
+                </SSText>
+              )}
             </SSVStack>
           )}
 

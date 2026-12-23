@@ -52,6 +52,7 @@ import {
 } from '@/utils/arkBoardDeposit'
 import {
   getArkBoardSources,
+  hasExternalSigners,
   resolveArkBoardSource
 } from '@/utils/arkBoardSource'
 import type { ArkBoardSource } from '@/utils/arkBoardSource'
@@ -176,8 +177,7 @@ export default function ArkBoardPage() {
     fromBoardingWallet && validation.valid ? amountSats >= availableSats : false
   const showMainnetWarning = fromAccount && account?.network === 'bitcoin'
   const showExternalSignerWarning =
-    selectedSource?.kind === 'account' &&
-    selectedSource.policyType !== 'singlesig'
+    selectedSource !== undefined && hasExternalSigners(selectedSource)
 
   const feeQuery = useArkFeeEstimate({
     accountId: id,

@@ -42,6 +42,14 @@ function toAccountSource(
   }
 }
 
+/**
+ * Whether the source's transaction can be signed, and so broadcast, by
+ * something other than this device.
+ */
+function hasExternalSigners(source: ArkBoardSource): boolean {
+  return source.kind === 'account' && source.policyType !== 'singlesig'
+}
+
 type GetArkBoardSourcesParams = {
   accounts: ArkBoardFundingAccount[]
   boardingWalletSats: number
@@ -110,5 +118,6 @@ export {
   type ArkBoardSource,
   getArkBoardAccountSources,
   getArkBoardSources,
+  hasExternalSigners,
   resolveArkBoardSource
 }
