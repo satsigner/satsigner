@@ -143,10 +143,36 @@ function requirePayableInvoice(
   return parsed.invoice
 }
 
+/**
+ * Bark reports an invoice it paid before as paid again, so a swap would end
+ * as completed without sending anything.
+ */
+async function wasInvoicePaidBefore(
+  arkAccount: ArkAccount,
+  paymentHash: string
+): Promise<boolean> {
+  const state = await checkArkLightningSend(
+    arkAccount.serverId,
+    arkAccount.id,
+    paymentHash
+  )
+  return state.status !== 'unknown'
+}
+
+async function assertInvoiceNotPaidBefore(
+  arkAccount: ArkAccount,
+  paymentHash: string
+) {
+  if (await wasInvoicePaidBefore(arkAccount, paymentHash)) {
+    throw new Error(t('ark.swap.error.invoice.alreadyPaid'))
+  }
+}
+
 async function payFromArk(arkAccountId: string, rawInvoice: string) {
   const arkAccount = getArkAccountOrThrow(arkAccountId)
   const invoice = requirePayableInvoice(rawInvoice, arkAccount)
   await ensureArkWalletOpen(arkAccountId)
+  await assertInvoiceNotPaidBefore(arkAccount, invoice.paymentHash)
   await payArkBolt11(arkAccount.serverId, arkAccountId, invoice.invoice)
   return { amountSats: invoice.amountSats, route: 'arkToLightning' as const }
 }
@@ -339,6 +365,9 @@ async function startOnchainToLightning(
   const invoice = rawInvoice?.trim()
     ? requirePayableInvoice(rawInvoice, arkAccount)
     : undefined
+  if (invoice) {
+    await assertInvoiceNotPaidBefore(arkAccount, invoice.paymentHash)
+  }
   const [boardSats, invoiceHeld] = invoice
     ? await Promise.all([
         computeBoardForInvoice(arkAccount, invoice.amountSats),
@@ -621,6 +650,20 @@ async function payJobInvoice(job: ArkOnchainToLightningJob) {
   }
 }
 
+function askForInvoice(
+  job: ArkOnchainToLightningJob,
+  error: string | undefined
+) {
+  updateJob({
+    ...job,
+    error,
+    invoice: undefined,
+    invoiceExpiresAt: undefined,
+    paymentHash: undefined,
+    status: 'awaitingInvoice'
+  })
+}
+
 async function advanceBoardingJob(job: ArkOnchainToLightningJob) {
   const cosigned =
     useArkStore.getState().boardIntents[job.boardAddress]?.cosigned
@@ -650,18 +693,21 @@ async function advanceBoardingJob(job: ArkOnchainToLightningJob) {
     return
   }
   const nextStatus = getBoardedSwapStatus(job.invoiceExpiresAt, nowSeconds())
-  if (nextStatus === 'paying') {
-    await payJobInvoice(job)
+  if (nextStatus === 'awaitingInvoice') {
+    askForInvoice(
+      job,
+      job.invoice ? t('ark.swap.error.invoice.expired') : undefined
+    )
     return
   }
-  updateJob({
-    ...job,
-    error: job.invoice ? t('ark.swap.error.invoice.expired') : undefined,
-    invoice: undefined,
-    invoiceExpiresAt: undefined,
-    paymentHash: undefined,
-    status: 'awaitingInvoice'
-  })
+  if (
+    job.paymentHash &&
+    (await wasInvoicePaidBefore(arkAccount, job.paymentHash))
+  ) {
+    askForInvoice(job, t('ark.swap.error.invoice.alreadyPaid'))
+    return
+  }
+  await payJobInvoice(job)
 }
 
 async function advancePayingJob(job: ArkOnchainToLightningJob) {
@@ -995,6 +1041,9 @@ async function payLateInvoice(jobId: string, rawInvoice: string) {
   const arkAccount = getArkAccountOrThrow(job.arkAccountId)
   const invoice = requirePayableInvoice(rawInvoice, arkAccount)
   await ensureArkWalletOpen(job.arkAccountId)
+  if (invoice.paymentHash !== job.paymentHash) {
+    await assertInvoiceNotPaidBefore(arkAccount, invoice.paymentHash)
+  }
   await assertInvoiceFitsBoard(arkAccount, invoice.amountSats, job.amountSats)
   // The job may have been dismissed while the checks above awaited.
   const current = getJobAwaitingInvoice(jobId)

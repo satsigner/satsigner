@@ -1189,6 +1189,7 @@
     "swap.error.busy": "This swap is busy. Try again in a moment.",
     "swap.error.destinationIneligible": "This wallet cannot receive from Ark on this network",
     "swap.error.generic": "Swap failed",
+    "swap.error.invoice.alreadyPaid": "This invoice is already paid or being paid. Use a new one.",
     "swap.error.invoice.amountless": "The invoice must include an amount",
     "swap.error.invoice.expired": "The invoice has expired or expires too soon",
     "swap.error.invoice.invalid": "Not a valid Lightning invoice",
