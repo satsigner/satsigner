@@ -15,6 +15,7 @@ import {
   combineAndFinalizePsbts,
   combineSignaturesForSharing,
   extractTransactionDataFromPSBT,
+  finalizeOpenInputs,
   getCollectedSignedPsbts,
   getPsbtExtractionNotice,
   getPsbtTxidOrFallback,
@@ -585,11 +586,57 @@ describe('2-of-2 multisig signatures', () => {
 
   it('finalizes a PSBT imported for watch-only broadcast', () => {
     const original = buildMultisigPsbt()
-    const finalize = jest.fn(() => 'final-tx-hex')
+    const result = combineAndFinalizePsbts(original, signAll(original))
+    if (!('hex' in result)) {
+      throw new Error('expected a finalized transaction')
+    }
 
     expect(
-      bindImportedSignature(original, original, true, finalize)
-    ).toStrictEqual({ boundData: 'final-tx-hex' })
+      bindImportedSignature(original, original, true, () => result.hex)
+    ).toStrictEqual({ boundData: result.hex })
+  })
+
+  it('rejects an unsigned PSBT imported for watch-only broadcast', () => {
+    const original = buildMultisigPsbt()
+
+    expect(
+      bindImportedSignature(original, original, true, () => original)
+    ).toStrictEqual({ errorKey: 'transaction.preview.unsignedPsbt' })
+  })
+
+  it('rejects an unsigned transaction imported for watch-only broadcast', () => {
+    const original = buildMultisigPsbt()
+    const unsignedTxHex = bitcoinjs.Transaction.fromBuffer(
+      bitcoinjs.Psbt.fromBase64(original).data.globalMap.unsignedTx.toBuffer()
+    ).toHex()
+
+    expect(
+      bindImportedSignature(unsignedTxHex, original, true, jest.fn())
+    ).toStrictEqual({ errorKey: 'transaction.preview.unsignedPsbt' })
+  })
+
+  it('keeps a partly signed PSBT imported for watch-only broadcast', () => {
+    const original = buildMultisigPsbt()
+    const [firstSignature] = signAll(original)
+
+    expect(
+      bindImportedSignature(
+        firstSignature,
+        original,
+        true,
+        () => firstSignature
+      )
+    ).toStrictEqual({ boundData: firstSignature })
+  })
+
+  it('leaves inputs that are already final alone when finalizing', () => {
+    const original = buildMultisigPsbt()
+    const psbt = bitcoinjs.Psbt.fromBase64(combinePsbts(signAll(original)))
+
+    finalizeOpenInputs(psbt)
+    finalizeOpenInputs(psbt)
+
+    expect(psbt.extractTransaction().ins[0].witness).not.toHaveLength(0)
   })
 
   it('reports a missing PSBT under review when finalizing', () => {

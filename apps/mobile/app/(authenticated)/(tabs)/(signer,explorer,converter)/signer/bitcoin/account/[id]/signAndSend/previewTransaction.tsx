@@ -50,7 +50,7 @@ import type { PayjoinInvoice } from '@/types/payjoin'
 import type { Network } from '@/types/settings/blockchain'
 import type { Notice } from '@/types/ui/notice'
 import { appNetworkToBdkNetwork } from '@/utils/bitcoin'
-import { isPSBT } from '@/utils/bitcoinContent'
+import { isFinalTransactionHex, isPSBT } from '@/utils/bitcoinContent'
 import type { DetectedContent } from '@/utils/contentDetector'
 import { formatMessage } from '@/utils/notice'
 import { formatPayjoinSummary } from '@/utils/payjoinInvoice'
@@ -405,6 +405,17 @@ function PreviewTransaction() {
     router.navigate(`/signer/bitcoin/account/${id}/signAndSend/signTransaction`)
   }
 
+  function handleCheckSignature() {
+    if (!isFinalTransactionHex(signedPsbt)) {
+      showNoticeAsToast({
+        key: 'transaction.preview.notEnoughSignatures',
+        type: 'error'
+      })
+      return
+    }
+    navigateToSignTransaction()
+  }
+
   function handleSign() {
     if (isMultisig && !combineAndFinalizeSignatures()) {
       return
@@ -439,7 +450,7 @@ function PreviewTransaction() {
     isEmitting,
     isReading,
     nfcHardwareSupported: isNfcSupported,
-    onCheckSignature: navigateToSignTransaction,
+    onCheckSignature: handleCheckSignature,
     onCopy: handleCopyUnsignedPsbt,
     onNFCExport: startOrCancelNfcExport,
     onNFCScan: handleWatchOnlyNFCScan,

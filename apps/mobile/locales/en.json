@@ -4773,6 +4773,7 @@
     "preview.invalidAddressFormat": "Invalid address format: %{address}. Please check your transaction configuration.",
     "preview.errorCombiningPsbt": "Error combining signed PSBT %{index}",
     "preview.notEnoughSignatures": "Not all inputs have enough signatures to finalize the transaction",
+    "preview.unsignedPsbt": "This transaction has no signatures yet",
     "preview.utxoNotFound": "UTXO not found in wallet database. Please sync your wallet or check your inputs.",
     "size": "Raw size",
     "lockingScript": "Locking script",

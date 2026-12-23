@@ -7,7 +7,7 @@ import { t } from '@/locales'
 import type { Account, Key } from '@/types/models/Account'
 import { isSecretLocked } from '@/utils/accountPasswordEnvelope'
 import type { SecretsRequest } from '@/utils/accountSigning'
-import { signPsbtAsCosigner } from '@/utils/psbt'
+import { finalizeOpenInputs, signPsbtAsCosigner } from '@/utils/psbt'
 
 type SigningAccount = Pick<Account, 'id' | 'keys' | 'passwordProtected'>
 
@@ -79,7 +79,7 @@ export function usePSBTManagement({
           )
         }
         try {
-          combinedPsbt.finalizeAllInputs()
+          finalizeOpenInputs(combinedPsbt)
           const tx = combinedPsbt.extractTransaction()
           const finalTxHex = tx.toHex().toUpperCase()
           return finalTxHex

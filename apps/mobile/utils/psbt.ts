@@ -27,6 +27,7 @@ import {
   bitcoinjsNetwork,
   getMultisigScriptTypeFromScriptVersion
 } from '@/utils/bitcoin'
+import { isPSBT } from '@/utils/bitcoinContent'
 import { bytesEqual } from '@/utils/byteArray'
 import { stripBitcoinPrefix } from '@/utils/parse'
 
@@ -629,6 +630,44 @@ export function signedTransactionMatchesPsbt(
   } catch {
     return false
   }
+}
+
+type PsbtInput = bitcoinjs.Psbt['data']['inputs'][number]
+
+function isFinalizedInput(input: PsbtInput): boolean {
+  return !!input.finalScriptSig || !!input.finalScriptWitness
+}
+
+function isSignedInput(input: PsbtInput): boolean {
+  return (
+    isFinalizedInput(input) ||
+    (input.partialSig?.length ?? 0) > 0 ||
+    (input.tapScriptSig?.length ?? 0) > 0 ||
+    !!input.tapKeySig
+  )
+}
+
+/**
+ * Finalizes the inputs that another signer left open; bitcoinjs-lib refuses
+ * to finalize an input that already is.
+ */
+export function finalizeOpenInputs(psbt: bitcoinjs.Psbt) {
+  for (const [index, input] of psbt.data.inputs.entries()) {
+    if (!isFinalizedInput(input)) {
+      psbt.finalizeInput(index)
+    }
+  }
+}
+
+function hasAnySignature(signedData: string): boolean {
+  if (isPSBT(signedData)) {
+    const psbt = bitcoinjs.Psbt.fromBase64(normalizePsbtToBase64(signedData))
+    return psbt.data.inputs.some(isSignedInput)
+  }
+  const { ins } = bitcoinjs.Transaction.fromHex(signedData)
+  return ins.some(
+    (input) => input.script.length > 0 || input.witness.length > 0
+  )
 }
 
 // Parses a PSBT that already carries partial signatures, returning it with
@@ -1459,12 +1498,14 @@ export function bindImportedSignature(
   convertPsbtToFinalTransaction: (psbtHex: string) => string
 ): BindImportedSignatureResult {
   if (isWatchOnly) {
-    return toBindResult(() =>
-      bindScannedDataToPsbt(
-        data,
-        originalPsbtBase64,
-        convertPsbtToFinalTransaction
-      )
+    return toBindResult(
+      () =>
+        bindScannedDataToPsbt(
+          data,
+          originalPsbtBase64,
+          convertPsbtToFinalTransaction
+        ),
+      requireAnySignature
     )
   }
   if (!originalPsbtBase64) {
@@ -1492,7 +1533,10 @@ function requireCosignerPsbt(boundData: string): BindImportedSignatureResult {
   return { boundData }
 }
 
-function acceptBoundData(boundData: string): BindImportedSignatureResult {
+function requireAnySignature(boundData: string): BindImportedSignatureResult {
+  if (!hasAnySignature(boundData)) {
+    return { errorKey: 'transaction.preview.unsignedPsbt' }
+  }
   return { boundData }
 }
 
@@ -1500,7 +1544,7 @@ function acceptBoundData(boundData: string): BindImportedSignatureResult {
 // processing error; bound data goes through `classify`.
 function toBindResult(
   bind: () => string | null,
-  classify: (boundData: string) => BindImportedSignatureResult = acceptBoundData
+  classify: (boundData: string) => BindImportedSignatureResult
 ): BindImportedSignatureResult {
   try {
     const boundData = bind()
