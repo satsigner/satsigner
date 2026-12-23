@@ -4577,6 +4577,7 @@
     "build.set.fee": "Set fee",
     "build.sign.copySignedTx": "Copy signed tx",
     "build.sign.copySignedTxUnavailable": "Signed transaction is not available to copy yet",
+    "build.sign.notSigned": "Transaction not signed",
     "build.sign.readyToBroadcast": "Ready to Broadcast",
     "build.sign.signed": "Transaction Signed",
     "build.sign.signing": "Signing transaction",

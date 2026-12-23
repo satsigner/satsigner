@@ -122,6 +122,24 @@ function senderPayjoinHintKey(params: {
   return 'transaction.build.payjoin.stage.postingOriginalHint'
 }
 
+function signStatusTitle(params: {
+  broadcasted: boolean
+  isMultisigFinal: boolean
+  signed: boolean
+  signingStopped: boolean
+}): string {
+  if (params.broadcasted) {
+    return t('sent.broadcasted')
+  }
+  if (params.isMultisigFinal) {
+    return tn('readyToBroadcast')
+  }
+  if (params.signed) {
+    return tn('signed')
+  }
+  return tn(params.signingStopped ? 'notSigned' : 'signing')
+}
+
 function reportManualImportError(error: unknown) {
   if (error instanceof SigningCancelledError) {
     return
@@ -329,6 +347,7 @@ export default function SignTransaction() {
   const currentConfig = configs[accountNetwork]
 
   const [signed, setSigned] = useState(false)
+  const [signingStopped, setSigningStopped] = useState(false)
   const { state: broadcastState, send: sendBroadcastEvent } = useStateMachine(
     transitionBroadcast,
     BROADCAST_IDLE
@@ -630,6 +649,7 @@ export default function SignTransaction() {
     if (!wallet || !psbt || !account) {
       return
     }
+    setSigningStopped(false)
     const signedOriginal = await signAccountPsbt({
       account,
       psbt,
@@ -638,6 +658,7 @@ export default function SignTransaction() {
       wallet
     })
     if (!signedOriginal) {
+      setSigningStopped(true)
       setPayjoinStatus(null)
       setWaitingForReceiver(false)
       toast.info(t('accountPassword.prompt.signCancelled'))
@@ -1043,11 +1064,13 @@ export default function SignTransaction() {
                 uppercase
                 weight="light"
               >
-                {broadcasted
-                  ? t('sent.broadcasted')
-                  : account?.policyType === 'multisig' && signedTx
-                    ? tn('readyToBroadcast')
-                    : tn(signed ? 'signed' : 'signing')}
+                {signStatusTitle({
+                  broadcasted,
+                  isMultisigFinal:
+                    account.policyType === 'multisig' && !!signedTx,
+                  signed,
+                  signingStopped
+                })}
               </SSText>
             )}
 
@@ -1074,7 +1097,7 @@ export default function SignTransaction() {
                 </SSText>
               </SSVStack>
             ) : null}
-            {!signed && !broadcasted && !payjoinStatus ? (
+            {!signed && !signingStopped && !broadcasted && !payjoinStatus ? (
               <SSLoader size={160} />
             ) : null}
             {broadcasted && <SSSuccessCheckAnimation />}
@@ -1224,6 +1247,13 @@ export default function SignTransaction() {
                 onPress={skipPayjoinAndSign}
               />
             </SSVStack>
+          ) : signingStopped && !signed ? (
+            <SSButton
+              testID="send-sign-again"
+              variant="secondary"
+              label={t('sign.transaction')}
+              onPress={signOriginalTransaction}
+            />
           ) : (
             <SSButton
               testID="send-broadcast"
