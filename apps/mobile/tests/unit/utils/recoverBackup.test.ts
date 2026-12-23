@@ -4,6 +4,7 @@ import {
   cancelAllAccountSyncs,
   settleCancelledSyncStatuses
 } from '@/utils/accountSyncRuns'
+import { backupKeySecretFields } from '@/utils/keyBackup'
 import { performRecoverOverwrite } from '@/utils/recoverBackup'
 
 jest.mock<typeof import('@/utils/crypto')>('@/utils/crypto', () => ({
@@ -843,6 +844,46 @@ describe('performRecoverOverwrite restore', () => {
       extendedPublicKey: 'xpub',
       fingerprint: '73c5da0a'
     })
+  })
+
+  it('restores a multisig with its threshold and extended public keys', async () => {
+    const { aesEncrypt } = jest.requireMock('@/utils/crypto') as {
+      aesEncrypt: jest.Mock
+    }
+    const secrets = [0, 1, 2].map((index) => ({
+      extendedPublicKey: `xpub${index}`,
+      fingerprint: `0000000${index}`,
+      mnemonic: `seed ${index}`
+    }))
+    const result = await performRecoverOverwrite(
+      JSON.stringify({
+        accounts: [
+          {
+            id: 'acc-multisig',
+            keys: secrets.map((secret, index) => ({
+              creationType: 'importMnemonic',
+              index,
+              name: `k${index}`,
+              scriptVersion: 'P2WSH',
+              ...backupKeySecretFields(secret)
+            })),
+            keysRequired: 2,
+            name: 'Two of three',
+            network: 'bitcoin',
+            policyType: 'multisig'
+          }
+        ],
+        version: 1
+      })
+    )
+
+    expect(result).toStrictEqual({ success: true })
+    expect(addAccount).toHaveBeenCalledWith(
+      expect.objectContaining({ keyCount: 3, keysRequired: 2 })
+    )
+    expect(
+      aesEncrypt.mock.calls.map(([stored]) => JSON.parse(stored))
+    ).toStrictEqual(secrets)
   })
 
   it('refuses a WIF key whose private key is out of range', async () => {
