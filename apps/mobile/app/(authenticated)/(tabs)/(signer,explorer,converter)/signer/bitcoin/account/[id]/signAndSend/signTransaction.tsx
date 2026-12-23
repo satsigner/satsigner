@@ -302,7 +302,9 @@ export default function SignTransaction() {
   )
   const isManualPayjoin = payjoinCoordinationMode === 'manual'
   const senderSessionExpiresAt = usePayjoinSessionsStore((state) =>
-    id ? state.getActiveSenderSession(id)?.expiresAt : undefined
+    id && payjoinUri
+      ? state.getActiveSenderSession(id, payjoinUri)?.expiresAt
+      : undefined
   )
   const nowMs = useNow()
   const payjoinExpiringLabel = formatPayjoinExpiringLabel(
@@ -732,10 +734,17 @@ export default function SignTransaction() {
       })
   }
 
+  function findSenderSession() {
+    if (!id || !payjoinUri) {
+      return undefined
+    }
+    return usePayjoinSessionsStore
+      .getState()
+      .getActiveSenderSession(id, payjoinUri)
+  }
+
   function endSkippedSenderSession() {
-    const session = id
-      ? usePayjoinSessionsStore.getState().getActiveSenderSession(id)
-      : undefined
+    const session = findSenderSession()
     if (!session) {
       return
     }
@@ -934,9 +943,7 @@ export default function SignTransaction() {
       return
     }
 
-    const activeSender = usePayjoinSessionsStore
-      .getState()
-      .getActiveSenderSession(id)
+    const activeSender = findSenderSession()
     if (activeSender) {
       await pollPersistedSender(activeSender)
       return
@@ -966,12 +973,7 @@ export default function SignTransaction() {
   useFocusEffect(startOrResumePayjoinSignOnFocus)
 
   function handleCheckPayjoinResponse() {
-    if (!id) {
-      return
-    }
-    const session = usePayjoinSessionsStore
-      .getState()
-      .getActiveSenderSession(id)
+    const session = findSenderSession()
     if (!session) {
       toast.warning(t('transaction.build.payjoin.fallback'))
       void signOriginalTransaction()
