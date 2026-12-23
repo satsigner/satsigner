@@ -24,6 +24,7 @@ import type { Account } from '@/types/models/Account'
 import type { Address, WatchedAddress } from '@/types/models/Address'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import { getScriptVersionType, hasSameAddresses } from '@/utils/address'
+import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import { getAllClipboardContent } from '@/utils/clipboard'
 import { validateAddress } from '@/utils/validation'
 import { saveWatchedAddresses } from '@/utils/watchedAddresses'
@@ -99,6 +100,10 @@ export function ManageAccountAddresses({
   const [addressToDelete, setAddressToDelete] = useState('')
   const privacyMode = useSettingsStore((state) => state.privacyMode)
 
+  function isAccountNetworkAddress(address: string) {
+    return validateAddress(address.trim(), bitcoinjsNetwork(account.network))
+  }
+
   function renderItem({
     item,
     getIndex,
@@ -150,7 +155,7 @@ export function ManageAccountAddresses({
     setShowAddAddressModal(true)
     setAddressInput('')
     const content = await getAllClipboardContent()
-    if (content && validateAddress(content)) {
+    if (content && isAccountNetworkAddress(content)) {
       setAddressInput(content)
       toast.info(tl('info.pasted'))
     }
@@ -158,7 +163,7 @@ export function ManageAccountAddresses({
 
   function handleAddAddress() {
     const address = addressInput.trim()
-    if (!validateAddress(address)) {
+    if (!isAccountNetworkAddress(address)) {
       toast.error(tl('error.invalid'))
       return
     }
@@ -268,7 +273,7 @@ export function ManageAccountAddresses({
             <SSButton
               label={t('common.save')}
               variant="secondary"
-              disabled={!addressInput || !validateAddress(addressInput)}
+              disabled={!isAccountNetworkAddress(addressInput)}
               uppercase
               onPress={() => handleAddAddress()}
             />
