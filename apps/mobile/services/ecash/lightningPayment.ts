@@ -1,5 +1,6 @@
 import {
   createMppMeltQuote,
+  getMeltInputFee,
   getMintBalance,
   mintSupportsBolt11Mpp
 } from '@/api/ecash'
@@ -54,6 +55,7 @@ type PayInvoiceParams = {
 }
 
 type PaymentRoute = PayInvoiceParams & {
+  startProofs: EcashProof[]
   mintBalances: MintSpendBalance[]
   quoteErrors: Error[]
 }
@@ -99,11 +101,7 @@ function getMintBalances(
 }
 
 /** Pays from the first mint whose quote fits its balance; false if none. */
-async function payFromCoveringMint(
-  route: PaymentRoute,
-  mintUrls: string[],
-  startProofs: EcashProof[]
-) {
+async function payFromCoveringMint(route: PaymentRoute, mintUrls: string[]) {
   for (const mintUrl of mintUrls) {
     const quoteResult = await settleQuote(
       route.createAndRecordMeltQuote(mintUrl, route.invoice)
@@ -113,17 +111,20 @@ async function payFromCoveringMint(
       continue
     }
     const { quote } = quoteResult
+    const proofs = proofsForMint(route.startProofs, mintUrl)
     const balance =
       route.mintBalances.find((mint) => mint.mintUrl === mintUrl)?.balance ?? 0
-    if (!mintCoversMeltQuote(balance, quote)) {
+    const inputFee = await getMeltInputFee(
+      route.accountId,
+      quote,
+      proofs,
+      route.options
+    )
+    if (!mintCoversMeltQuote(balance, quote, inputFee)) {
       route.removeMeltQuote(quote.quote)
       continue
     }
-    await route.meltProofsAndUpdateStore(
-      mintUrl,
-      quote,
-      proofsForMint(startProofs, mintUrl)
-    )
+    await route.meltProofsAndUpdateStore(mintUrl, quote, proofs)
     return true
   }
   return false
@@ -152,13 +153,19 @@ async function quoteCoveredSlice(
     return null
   }
   const { quote } = quoteResult
-  if (mintCoversMeltQuote(mint.balance, quote)) {
+  const inputFee = await getMeltInputFee(
+    route.accountId,
+    quote,
+    proofsForMint(route.startProofs, mint.mintUrl),
+    route.options
+  )
+  if (mintCoversMeltQuote(mint.balance, quote, inputFee)) {
     return quote
   }
   const nextTake = sliceAmountAfterFeeMiss(
     mint.balance,
     remainingSats,
-    quote.fee_reserve
+    quote.fee_reserve + inputFee
   )
   if (nextTake <= 0 || nextTake >= take) {
     return null
@@ -247,20 +254,26 @@ async function payLightningInvoiceFromMints(params: PayInvoiceParams) {
     throw new EcashPaymentError({ reason: 'insufficientProofs' })
   }
 
-  const route: PaymentRoute = { ...params, mintBalances, quoteErrors: [] }
+  const route: PaymentRoute = {
+    ...params,
+    mintBalances,
+    quoteErrors: [],
+    startProofs
+  }
   const coveringUrls = coveringMintUrls(
     amountSats,
     mintBalances,
     params.selectedMintUrl
   )
-  if (await payFromCoveringMint(route, coveringUrls, startProofs)) {
+  if (await payFromCoveringMint(route, coveringUrls)) {
     return
   }
 
   const mppMints = mintBalances
     .filter((mint) => mint.supportsMpp && mint.balance > 0)
     .toSorted((a, b) => b.balance - a.balance)
-  if (mppMints.length === 0) {
+  const mppBalance = mppMints.reduce((sum, mint) => sum + mint.balance, 0)
+  if (mppBalance < amountSats) {
     const coveringQuoteError = route.quoteErrors.at(-1)
     if (coveringQuoteError) {
       rethrowQuoteError(coveringQuoteError)

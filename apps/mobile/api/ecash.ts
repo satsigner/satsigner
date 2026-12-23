@@ -4,6 +4,7 @@ import {
   getEncodedTokenV3,
   getEncodedTokenV4,
   Mint,
+  splitAmount,
   Wallet
 } from '@cashu/cashu-ts'
 import type {
@@ -36,6 +37,7 @@ import type {
   WalletOptions
 } from '@/types/models/Ecash'
 import { toEcashMeltStatus } from '@/utils/ecashMelt'
+import { meltSatsNeeded } from '@/utils/ecashMintRoute'
 import { toError } from '@/utils/error'
 import { AppError } from '@/utils/errors'
 import { isRecord } from '@/utils/object'
@@ -298,6 +300,36 @@ export async function mintSupportsBolt11Mpp(
   )
 }
 
+/** Fee to spend the proofs that are worth `amount` after paying that same fee. */
+function getSendProofsFee(wallet: Wallet, amount: number, fee = 0): number {
+  const { id, keys } = wallet.getKeyset()
+  const proofCount =
+    splitAmount(amount, keys).length + splitAmount(fee, keys).length
+  return wallet.getFeesForKeyset(proofCount, id) > fee
+    ? getSendProofsFee(wallet, amount, fee + 1)
+    : fee
+}
+
+/**
+ * Input fees `meltProofs` pays on top of the quote: one to swap the proofs for
+ * the needed amount and one to melt the swapped proofs.
+ */
+export async function getMeltInputFee(
+  accountId: string,
+  quote: MeltQuote,
+  proofs: EcashProof[],
+  options?: WalletOptions
+): Promise<number> {
+  const wallet = getWallet(accountId, quote.mintUrl, options)
+  await wallet.loadMint()
+
+  const satsNeeded = meltSatsNeeded(quote)
+  const meltFee = getSendProofsFee(wallet, satsNeeded)
+  const { send } = wallet.selectProofsToSend(proofs, satsNeeded + meltFee, true)
+  const swapFee = wallet.getFeesForProofs(send.length > 0 ? send : proofs)
+  return meltFee + swapFee
+}
+
 export class EcashSpentProofsError extends AppError {
   readonly spentProofSecrets: string[]
 
@@ -361,8 +393,7 @@ export async function meltProofs(
     unit: 'sat'
   }
 
-  const needed = quote.amount + quote.fee_reserve
-  const { keep, send } = await wallet.send(needed, validProofs, {
+  const { keep, send } = await wallet.send(meltSatsNeeded(quote), validProofs, {
     includeFees: true
   })
   const keepProofs = keep.map((p) => ({ ...p, mintUrl }))

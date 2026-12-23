@@ -1756,7 +1756,7 @@
     "error.failedToPaste": "Failed to paste from clipboard",
     "error.failedToRequestLnurlWithdraw": "Failed to request LNURL withdraw",
     "error.insufficientBalance": "Insufficient balance in LND node",
-    "error.insufficientForFees": "A mint has enough for the invoice but not for the Lightning fee reserve",
+    "error.insufficientForFees": "Your eCash covers the invoice but not the fees on top of it",
     "error.insufficientOnMint": "No single mint has enough balance for this amount",
     "error.insufficientProofs": "Insufficient proofs for this amount",
     "error.invalidAmount": "Invalid amount",
