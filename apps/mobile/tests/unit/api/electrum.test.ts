@@ -63,7 +63,7 @@ describe('electrumClient TLS', () => {
 })
 
 describe('electrumClient connect', () => {
-  type MockedSocket = { connect: jest.Mock }
+  type MockedSocket = { connect: jest.Mock; on: jest.Mock }
   const sockets = (TcpSocket.Socket as unknown as { instances: MockedSocket[] })
     .instances
 
@@ -82,6 +82,34 @@ describe('electrumClient connect', () => {
     expect(connectCalls).toStrictEqual([
       [{ connectTimeout, host, port: 50_002 }, expect.any(Function)]
     ])
+  })
+
+  const tlsFailure = new Error('certificate has expired')
+
+  it.each([
+    [
+      'Connection refused',
+      'Electrum server electrum.example.com:50001 is unreachable (Connection refused)'
+    ],
+    [undefined, 'Electrum server electrum.example.com:50001 is unreachable'],
+    [tlsFailure, 'certificate has expired']
+  ])('explains the socket failure %p', async (failure, message) => {
+    const firstNewSocket = sockets.length
+    const client = ElectrumClient.fromUrl(
+      'tcp://electrum.example.com:50001',
+      'bitcoin'
+    )
+    const connecting = client.init()
+
+    for (const socket of sockets.slice(firstNewSocket)) {
+      for (const [event, listener] of socket.on.mock.calls) {
+        if (event === 'error') {
+          listener(failure)
+        }
+      }
+    }
+
+    await expect(connecting).rejects.toThrow(message)
   })
 })
 
