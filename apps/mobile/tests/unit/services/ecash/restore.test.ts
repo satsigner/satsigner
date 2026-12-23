@@ -170,6 +170,21 @@ describe('restoreProofsFromMints', () => {
     expect(state.counters).toStrictEqual([{ counter: 4, keysetId: 'ks1' }])
   })
 
+  it('counts only the proofs the wallet did not have yet', async () => {
+    jest.mocked(restoreProofsFromSeed).mockResolvedValue({
+      complete: true,
+      proofs: [proof(8), proof(2)]
+    })
+    const { state, store } = createStore()
+    store.addMint(mint(MINT_URL))
+    store.addProofs([proof(8)])
+
+    const summary = await restoreProofsFromMints('acc', [MINT_URL], SEED, store)
+
+    expect(summary).toMatchObject({ proofsFound: 1, totalAmount: 2 })
+    expect(state.proofs).toStrictEqual([proof(8), proof(2)])
+  })
+
   it('counts a mint whose scan skipped a keyset as incomplete', async () => {
     jest.mocked(restoreProofsFromSeed).mockResolvedValue({
       complete: false,

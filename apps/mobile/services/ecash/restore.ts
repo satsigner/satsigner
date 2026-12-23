@@ -53,7 +53,10 @@ async function restoreMint(
     seed,
     buildCounterInit(store.getCounters())
   )
-  const proofs = withoutSentProofs(result.proofs, store)
+  const ownedSecrets = new Set(store.getProofs().map(({ secret }) => secret))
+  const proofs = withoutSentProofs(result.proofs, store).filter(
+    ({ secret }) => !ownedSecrets.has(secret)
+  )
   if (proofs.length > 0) {
     store.addProofs(proofs)
     store.updateMintBalance(mintUrl, getMintBalance(mintUrl, store.getProofs()))
