@@ -6,7 +6,6 @@ import type {
   EcashTransaction
 } from '@/types/models/Ecash'
 import { assertNever } from '@/utils/assertNever'
-import { proofsAfterMelt } from '@/utils/ecashProofs'
 
 type EcashMeltStatus = EcashMeltResult['status']
 
@@ -41,41 +40,6 @@ function toEcashMeltStatus(state: MeltQuoteState): EcashMeltStatus {
     }
     default: {
       return assertNever(state)
-    }
-  }
-}
-
-/**
- * The account's proofs after a melt. An unpaid melt releases `send` at the
- * mint. A pending one leaves `send` out: it stays reserved on the melt
- * transaction until the payment settles or fails.
- */
-function proofsAfterMeltResult(
-  allProofs: EcashProof[],
-  meltedProofs: EcashProof[],
-  result: EcashMeltResult
-): EcashProof[] {
-  return proofsAfterMelt(
-    allProofs,
-    meltedProofs,
-    result.keep,
-    returnedProofs(result)
-  )
-}
-
-function returnedProofs(result: EcashMeltResult): EcashProof[] {
-  switch (result.status) {
-    case 'paid': {
-      return result.change
-    }
-    case 'unpaid': {
-      return result.send
-    }
-    case 'pending': {
-      return []
-    }
-    default: {
-      return assertNever(result)
     }
   }
 }
@@ -115,6 +79,5 @@ export {
   hasPendingMelts,
   listPendingMelts,
   type PendingMelt,
-  proofsAfterMeltResult,
   toEcashMeltStatus
 }

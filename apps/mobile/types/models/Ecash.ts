@@ -96,13 +96,8 @@ export type EcashReceiveResult = {
 }
 
 export type EcashMeltResult =
-  | {
-      status: 'paid'
-      keep: EcashProof[]
-      change: EcashProof[]
-      preimage?: string
-    }
-  | { status: 'pending' | 'unpaid'; keep: EcashProof[]; send: EcashProof[] }
+  | { status: 'paid'; change: EcashProof[] }
+  | { status: 'pending' | 'unpaid' }
 
 export type EcashTokenValidation = {
   isValid: boolean

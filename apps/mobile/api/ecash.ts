@@ -43,7 +43,6 @@ import type {
 } from '@/types/models/Ecash'
 import { toEcashMeltStatus } from '@/utils/ecashMelt'
 import { meltSatsNeeded } from '@/utils/ecashMintRoute'
-import { toError } from '@/utils/error'
 import { AppError } from '@/utils/errors'
 import { isRecord } from '@/utils/object'
 import { withTimeout } from '@/utils/time'
@@ -316,8 +315,8 @@ function getSendProofsFee(wallet: Wallet, amount: number, fee = 0): number {
 }
 
 /**
- * Input fees `meltProofs` pays on top of the quote: one to swap the proofs for
- * the needed amount and one to melt the swapped proofs.
+ * Input fees a melt pays on top of the quote: one to swap the proofs for the
+ * needed amount and one to melt the swapped proofs.
  */
 export async function getMeltInputFee(
   accountId: string,
@@ -347,23 +346,6 @@ export class EcashSpentProofsError extends AppError {
   }
 }
 
-/**
- * The melt failed after the mint swapped the input proofs, so the inputs are
- * spent and `keep` and `send` hold the value. `send` can still be pending at
- * the mint when the payment is in flight.
- */
-export class EcashMeltFailedError extends AppError {
-  readonly keep: EcashProof[]
-  readonly send: EcashProof[]
-
-  constructor(keep: EcashProof[], send: EcashProof[], cause: unknown) {
-    super(toError(cause).message, { cause })
-    this.name = 'EcashMeltFailedError'
-    this.keep = keep
-    this.send = send
-  }
-}
-
 /** Without a final answer from the mint, the Lightning payment can still settle. */
 function isMeltInFlight(error: unknown): boolean {
   if (error instanceof MintOperationError) {
@@ -375,13 +357,17 @@ function isMeltInFlight(error: unknown): boolean {
   return error instanceof NetworkError
 }
 
-export async function meltProofs(
+/**
+ * Swaps `proofs` at the mint for exact ones that pay the quote (`send`) and
+ * the rest (`keep`). The inputs are spent afterwards.
+ */
+export async function swapProofsForMelt(
   accountId: string,
-  mintUrl: string,
   quote: MeltQuote,
   proofs: EcashProof[],
   options?: WalletOptions
-): Promise<EcashMeltResult> {
+): Promise<{ keep: EcashProof[]; send: EcashProof[] }> {
+  const { mintUrl } = quote
   const wallet = getWallet(accountId, mintUrl, options)
   await wallet.loadMint()
 
@@ -398,6 +384,26 @@ export async function meltProofs(
     throw new Error('No valid proofs available to melt')
   }
 
+  const { keep, send } = await wallet.send(meltSatsNeeded(quote), validProofs, {
+    includeFees: true
+  })
+  return {
+    keep: [...keep.map((p) => ({ ...p, mintUrl })), ...pendingProofs],
+    send: send.map((p) => ({ ...p, mintUrl }))
+  }
+}
+
+/** Pays the quote with the exact proofs from `swapProofsForMelt`. */
+export async function meltProofs(
+  accountId: string,
+  quote: MeltQuote,
+  proofs: EcashProof[],
+  options?: WalletOptions
+): Promise<EcashMeltResult> {
+  const { mintUrl } = quote
+  const wallet = getWallet(accountId, mintUrl, options)
+  await wallet.loadMint()
+
   const cashuQuote: MeltQuoteBolt11Response = {
     amount: quote.amount,
     expiry: quote.expiry,
@@ -408,34 +414,23 @@ export async function meltProofs(
     state: 'UNPAID',
     unit: 'sat'
   }
-
-  const { keep, send } = await wallet.send(meltSatsNeeded(quote), validProofs, {
-    includeFees: true
-  })
-  const keepProofs = [...keep.map((p) => ({ ...p, mintUrl })), ...pendingProofs]
-  const sendProofs = send.map((p) => ({ ...p, mintUrl }))
   const result = await wallet
-    .meltProofs(cashuQuote, send)
+    .meltProofs(cashuQuote, proofs)
     .catch((error: unknown) => {
       if (isMeltInFlight(error)) {
         return null
       }
-      throw new EcashMeltFailedError(keepProofs, sendProofs, error)
+      throw error
     })
   if (!result) {
-    return { keep: keepProofs, send: sendProofs, status: 'pending' }
+    return { status: 'pending' }
   }
 
   const status = toEcashMeltStatus(result.quote.state)
   if (status !== 'paid') {
-    return { keep: keepProofs, send: sendProofs, status }
+    return { status }
   }
-  return {
-    change: result.change.map((p) => ({ ...p, mintUrl })),
-    keep: keepProofs,
-    preimage: result.quote.payment_preimage ?? undefined,
-    status
-  }
+  return { change: result.change.map((p) => ({ ...p, mintUrl })), status }
 }
 
 async function validateProofs(

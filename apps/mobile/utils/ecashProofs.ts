@@ -25,24 +25,7 @@ export function uniqueProofsBySecret(proofs: EcashProof[]) {
   })
 }
 
-export function proofsAfterSend(
-  allProofs: EcashProof[],
-  consumedProofs: EcashProof[],
-  keep: EcashProof[]
-): EcashProof[] {
-  return replaceConsumedProofs(allProofs, consumedProofs, keep)
-}
-
-export function proofsAfterMelt(
-  allProofs: EcashProof[],
-  consumedProofs: EcashProof[],
-  keep: EcashProof[],
-  change: EcashProof[]
-): EcashProof[] {
-  return replaceConsumedProofs(allProofs, consumedProofs, [...keep, ...change])
-}
-
-function replaceConsumedProofs(
+export function replaceConsumedProofs(
   allProofs: EcashProof[],
   consumedProofs: EcashProof[],
   nextProofs: EcashProof[]

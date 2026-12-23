@@ -4,7 +4,7 @@ import {
   NetworkError
 } from '@cashu/cashu-ts'
 
-import { EcashMeltFailedError, meltProofs, sendEcash } from '@/api/ecash'
+import { meltProofs, sendEcash, swapProofsForMelt } from '@/api/ecash'
 import type { EcashProof, MeltQuote } from '@/types/models/Ecash'
 
 const mockSend = jest.fn()
@@ -82,7 +82,10 @@ const SWAPPED_SEND = [
   { C: 's2', amount: 28, id: 'ks', secret: 'send2' }
 ]
 
-describe('meltProofs', () => {
+const STORED_KEEP = SWAPPED_KEEP.map((item) => ({ ...item, mintUrl: MINT_URL }))
+const STORED_SEND = SWAPPED_SEND.map((item) => ({ ...item, mintUrl: MINT_URL }))
+
+describe('swapProofsForMelt', () => {
   beforeEach(() => {
     mockSend.mockResolvedValue({ keep: SWAPPED_KEEP, send: SWAPPED_SEND })
   })
@@ -91,38 +94,55 @@ describe('meltProofs', () => {
     jest.clearAllMocks()
   })
 
-  it('returns the swapped keep proofs and the change after a paid melt', async () => {
+  it('swaps the proofs for the amount, the fee reserve and the input fees', async () => {
+    const swapped = await swapProofsForMelt('acc', QUOTE, INPUTS)
+
+    expect(mockSend).toHaveBeenCalledWith(92, INPUTS, { includeFees: true })
+    expect(swapped).toStrictEqual({ keep: STORED_KEEP, send: STORED_SEND })
+  })
+
+  it('keeps the proofs that another payment still locks', async () => {
+    const { keep } = await swapProofsForMelt('acc', QUOTE, [
+      ...INPUTS,
+      LOCKED_INPUT
+    ])
+
+    expect(mockSend).toHaveBeenCalledWith(92, INPUTS, { includeFees: true })
+    expect(keep).toStrictEqual([...STORED_KEEP, LOCKED_INPUT])
+  })
+})
+
+describe('meltProofs', () => {
+  afterEach(() => {
+    jest.clearAllMocks()
+  })
+
+  it('returns the change after a paid melt', async () => {
     const change = [{ C: 'ch', amount: 1, id: 'ks', secret: 'change1' }]
     mockMeltProofs.mockResolvedValue({
       change,
       quote: { payment_preimage: 'preimage', state: 'PAID' }
     })
 
-    const result = await meltProofs('acc', MINT_URL, QUOTE, INPUTS)
+    const result = await meltProofs('acc', QUOTE, STORED_SEND)
 
     expect(result).toStrictEqual({
       change: [{ ...change[0], mintUrl: MINT_URL }],
-      keep: [{ ...SWAPPED_KEEP[0], mintUrl: MINT_URL }],
-      preimage: 'preimage',
       status: 'paid'
     })
   })
 
   it.each(['PENDING', 'UNPAID'])(
-    'hands back the send proofs when the mint reports the melt %s',
+    'returns the status when the mint reports the melt %s',
     async (state) => {
       mockMeltProofs.mockResolvedValue({
         change: [],
         quote: { payment_preimage: null, state }
       })
 
-      const result = await meltProofs('acc', MINT_URL, QUOTE, INPUTS)
+      const result = await meltProofs('acc', QUOTE, STORED_SEND)
 
-      expect(result).toStrictEqual({
-        keep: [{ ...SWAPPED_KEEP[0], mintUrl: MINT_URL }],
-        send: SWAPPED_SEND.map((proof) => ({ ...proof, mintUrl: MINT_URL })),
-        status: state.toLowerCase()
-      })
+      expect(result).toStrictEqual({ status: state.toLowerCase() })
     }
   )
 
@@ -133,11 +153,7 @@ describe('meltProofs', () => {
   ])('keeps the melt pending when the mint %s', async (_case, meltError) => {
     mockMeltProofs.mockRejectedValue(meltError)
 
-    const result = await meltProofs('acc', MINT_URL, QUOTE, INPUTS)
-
-    expect(result).toStrictEqual({
-      keep: [{ ...SWAPPED_KEEP[0], mintUrl: MINT_URL }],
-      send: SWAPPED_SEND.map((proof) => ({ ...proof, mintUrl: MINT_URL })),
+    await expect(meltProofs('acc', QUOTE, STORED_SEND)).resolves.toStrictEqual({
       status: 'pending'
     })
   })
@@ -148,53 +164,7 @@ describe('meltProofs', () => {
   ])('fails the melt when the mint rejects it: $message', async (meltError) => {
     mockMeltProofs.mockRejectedValue(meltError)
 
-    await expect(
-      meltProofs('acc', MINT_URL, QUOTE, INPUTS)
-    ).rejects.toMatchObject({ cause: meltError })
-  })
-
-  it('hands back the swapped proofs when the melt fails after the swap', async () => {
-    const meltError = new Error('Lightning payment failed')
-    mockMeltProofs.mockRejectedValue(meltError)
-
-    const error = await meltProofs('acc', MINT_URL, QUOTE, INPUTS).catch(
-      (error: unknown) => error
-    )
-
-    expect(error).toBeInstanceOf(EcashMeltFailedError)
-    expect(error).toMatchObject({
-      cause: meltError,
-      keep: [{ ...SWAPPED_KEEP[0], mintUrl: MINT_URL }],
-      message: 'Lightning payment failed',
-      send: SWAPPED_SEND.map((proof) => ({ ...proof, mintUrl: MINT_URL }))
-    })
-  })
-
-  it('keeps the proofs that another payment still locks', async () => {
-    mockMeltProofs.mockResolvedValue({
-      change: [],
-      quote: { payment_preimage: null, state: 'PAID' }
-    })
-
-    const { keep } = await meltProofs('acc', MINT_URL, QUOTE, [
-      ...INPUTS,
-      LOCKED_INPUT
-    ])
-
-    expect(keep).toStrictEqual([
-      { ...SWAPPED_KEEP[0], mintUrl: MINT_URL },
-      LOCKED_INPUT
-    ])
-  })
-
-  it('does not wrap a failure before the swap', async () => {
-    const swapError = new Error('mint offline')
-    mockSend.mockRejectedValue(swapError)
-
-    await expect(meltProofs('acc', MINT_URL, QUOTE, INPUTS)).rejects.toBe(
-      swapError
-    )
-    expect(mockMeltProofs).not.toHaveBeenCalled()
+    await expect(meltProofs('acc', QUOTE, STORED_SEND)).rejects.toBe(meltError)
   })
 })
 
@@ -207,9 +177,6 @@ describe('sendEcash', () => {
       LOCKED_INPUT
     ])
 
-    expect(keep).toStrictEqual([
-      { ...SWAPPED_KEEP[0], mintUrl: MINT_URL },
-      LOCKED_INPUT
-    ])
+    expect(keep).toStrictEqual([...STORED_KEEP, LOCKED_INPUT])
   })
 })
