@@ -19,7 +19,8 @@ import {
   legacyEstimateTransactionSize,
   mapBuildTransactionError,
   recalculateDepthH,
-  weightToVsize
+  weightToVsize,
+  withFirstSeenTimes
 } from '../../../utils/transaction'
 
 const minimalTxProps = {
@@ -1009,5 +1010,38 @@ describe('isSelfSend', () => {
       vout: [...tx.vout, { address: 'tb1qother', script: '', value: 50 }]
     }
     expect(isSelfSend(payment, own)).toBe(false)
+  })
+})
+
+describe('withFirstSeenTimes', () => {
+  const now = new Date('2026-01-02T00:00:00Z')
+  const sentAt = new Date('2026-01-01T00:00:00Z')
+  const minedAt = new Date('2026-01-01T06:00:00Z')
+
+  function makeTx(id: string, overrides = {}) {
+    return { ...minimalTxProps, id, timestamp: undefined, ...overrides }
+  }
+
+  it('keeps the time an unconfirmed transaction was sent', () => {
+    const [tx] = withFirstSeenTimes(
+      [makeTx('a', { timestamp: sentAt })],
+      [makeTx('a')],
+      now
+    )
+    expect(tx.timestamp).toStrictEqual(sentAt)
+  })
+
+  it('dates an unconfirmed transaction it has not seen before', () => {
+    const [tx] = withFirstSeenTimes([], [makeTx('a')], now)
+    expect(tx.timestamp).toStrictEqual(now)
+  })
+
+  it('uses the block time once a transaction is confirmed', () => {
+    const [tx] = withFirstSeenTimes(
+      [makeTx('a', { timestamp: sentAt })],
+      [makeTx('a', { blockHeight: 100, timestamp: minedAt })],
+      now
+    )
+    expect(tx.timestamp).toStrictEqual(minedAt)
   })
 })

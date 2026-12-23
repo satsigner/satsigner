@@ -74,6 +74,23 @@ export function reconcileTransactions(
   })
 }
 
+/**
+ * A wallet only knows the time of a block, so a transaction in the mempool
+ * keeps the time the app first saw it.
+ */
+export function withFirstSeenTimes(
+  previous: Transaction[],
+  next: Transaction[],
+  now: Date
+): Transaction[] {
+  const seenAt = new Map(previous.map((tx) => [tx.id, tx.timestamp]))
+  return next.map((tx) =>
+    tx.timestamp || tx.blockHeight
+      ? tx
+      : { ...tx, timestamp: seenAt.get(tx.id) ?? now }
+  )
+}
+
 const BASE_SIZE = 10
 // Segwit marker + flag: 2 bytes, witness-discounted (1 weight unit each)
 const SEGWIT_MARKER_FLAG_WEIGHT = 2
