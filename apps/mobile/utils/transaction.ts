@@ -283,11 +283,16 @@ type TransactionSizeOptions = {
   multisig?: MultisigSpendPolicy
 }
 
+export type TransactionSize = {
+  size: number
+  vsize: number
+}
+
 export function estimateTransactionSize(
   inputs: Utxo[],
   outputs: Output[],
   { hasChange = false, multisig }: TransactionSizeOptions = {}
-) {
+): TransactionSize {
   const inputTypeSizes = inputs.map((utxo) =>
     getInputSize(getUtxoScriptType(utxo), multisig)
   )

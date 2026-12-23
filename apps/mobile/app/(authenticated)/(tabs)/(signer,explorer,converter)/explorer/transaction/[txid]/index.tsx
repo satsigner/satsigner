@@ -276,6 +276,7 @@ export default function ExplorerTransactionDetail() {
           outputs={outputsList}
           feeRate={historyFee.feeRate}
           minerFeeSats={historyFee.minerFeeSats}
+          knownSize={tx}
           walletSpendColors={false}
         />
         <View
