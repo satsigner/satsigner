@@ -61,6 +61,8 @@ type FeedTabDisplayPreferences = Pick<
 type FeedTabCallbacks = {
   onAuthorPress?: (authorNpub: string) => void
   onNotePress?: (payload: NostrNotePressPayload) => void
+  /** Called next to the reload of the open tab, for what the screen loads itself. */
+  onRetry?: () => void
   onZapPress?: (receipt: ZapReceiptInfo) => void
 }
 
@@ -185,6 +187,7 @@ function NotesTabContent({
   npub,
   onAuthorPress,
   onNotePress,
+  onRetry,
   privacyMode,
   relays
 }: FeedTabContentProps) {
@@ -216,6 +219,11 @@ function NotesTabContent({
     relays,
     tab: 'notes'
   })
+
+  function retry() {
+    notes.refetch()
+    onRetry?.()
+  }
 
   function openSheet() {
     setSheetOpen(true)
@@ -253,7 +261,7 @@ function NotesTabContent({
         </SSHStack>
         <SSNostrSourceBanner
           error={notes.error}
-          onRetry={notes.refetch}
+          onRetry={retry}
           retrying={notes.isRefetching}
           source={notes.source}
         />
@@ -305,6 +313,7 @@ function FollowingTabContent({
   npub,
   onAuthorPress,
   onNotePress,
+  onRetry,
   privacyMode,
   relays
 }: FeedTabContentProps) {
@@ -350,6 +359,16 @@ function FollowingTabContent({
     followsResult && (followsResult.source !== 'relay' || followsResult.error)
   )
 
+  function retryFollows() {
+    follows.refetch()
+    onRetry?.()
+  }
+
+  function retryFeed() {
+    feed.refetch()
+    onRetry?.()
+  }
+
   function openSheet() {
     setSheetOpen(true)
   }
@@ -387,14 +406,14 @@ function FollowingTabContent({
         {followsDegraded && followsResult ? (
           <SSNostrSourceBanner
             error={followsResult.error}
-            onRetry={follows.refetch}
+            onRetry={retryFollows}
             retrying={follows.isRefetching}
             source={followsResult.source}
           />
         ) : (
           <SSNostrSourceBanner
             error={feed.error}
-            onRetry={feed.refetch}
+            onRetry={retryFeed}
             retrying={feed.isRefetching}
             source={feed.source}
           />
@@ -450,6 +469,7 @@ function ZapsTabContent({
   fiatCurrency,
   header,
   npub,
+  onRetry,
   onZapPress,
   privacyMode,
   relays
@@ -462,6 +482,11 @@ function ZapsTabContent({
     pubkeyHex,
     relays
   })
+
+  function retry() {
+    zaps.refetch()
+    onRetry?.()
+  }
 
   function sortByDate() {
     setSort((current) => getNextZapSort(current, 'date'))
@@ -477,7 +502,7 @@ function ZapsTabContent({
       <SSVStack gap="sm" style={styles.tabHeader}>
         <SSNostrSourceBanner
           error={zaps.error}
-          onRetry={zaps.refetch}
+          onRetry={retry}
           retrying={zaps.isRefetching}
           source={zaps.source}
         />
@@ -540,6 +565,7 @@ function SSNostrFeedTabs({
   npub,
   onAuthorPress,
   onNotePress,
+  onRetry,
   onZapPress,
   privacyMode,
   relayConnected,
@@ -608,6 +634,7 @@ function SSNostrFeedTabs({
     npub,
     onAuthorPress,
     onNotePress,
+    onRetry,
     onZapPress,
     privacyMode,
     relays

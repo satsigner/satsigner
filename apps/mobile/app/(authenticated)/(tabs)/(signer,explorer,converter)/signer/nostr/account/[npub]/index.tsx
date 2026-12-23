@@ -129,6 +129,10 @@ export default function NostrAccountLanding() {
     staleTime: NOSTR_RELAY_REACHABILITY_STALE_TIME_MS
   })
 
+  function handleFeedRetry() {
+    connectionQuery.refetch()
+  }
+
   function handleConnectUri(connectUri: string) {
     if (!canNostrIdentitySignRemotely(identity)) {
       toast.error(t('nip46.watchOnly'))
@@ -290,6 +294,7 @@ export default function NostrAccountLanding() {
         relayConnected={relayConnected}
         relays={effectiveRelays}
         onNotePress={handleNotePress}
+        onRetry={handleFeedRetry}
         onZapPress={handleZapPress}
         onAuthorPress={handleAuthorPress}
       />
