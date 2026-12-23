@@ -127,6 +127,7 @@ import type { PayjoinSession } from '@/types/payjoin'
 import {
   getAccountBalance,
   getAccountSpendableUtxoCount,
+  getAccountTotalBalance,
   isAutoSyncDue
 } from '@/utils/account'
 import {
@@ -1488,6 +1489,7 @@ function DerivedAddresses({
 
   const renderItem = ({ item }: { item: Address }) => {
     const exposureRisk = exposureSummary.byAddress.get(item.address)?.risk
+    const totalBalance = getAccountTotalBalance(item.summary)
     return (
       <SSPressable
         onPress={() =>
@@ -1524,13 +1526,13 @@ function DerivedAddresses({
           <SSText
             style={[
               addressTableStyles.columnSats,
-              { color: item.summary.balance === 0 ? '#333' : '#fff' }
+              { color: totalBalance === 0 ? '#333' : '#fff' }
             ]}
           >
             {privacyMode ? (
               PRIVACY_MASK
             ) : (
-              <SSStyledSatText amount={item.summary.balance} textSize="xs" />
+              <SSStyledSatText amount={totalBalance} textSize="xs" />
             )}
           </SSText>
           <SSText

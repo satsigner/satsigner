@@ -18,7 +18,9 @@ import { getUtxoOutpoint, sumUtxoValues } from '@/utils/utxo'
  * Confirmed UTXOs plus unconfirmed (mempool) value.
  * Use for display; spendability still depends on confirmed coins.
  */
-export function getAccountTotalBalance(summary: Account['summary']): number {
+export function getAccountTotalBalance(
+  summary: Pick<Account['summary'], 'balance' | 'satsInMempool'>
+): number {
   return summary.balance + summary.satsInMempool
 }
 

@@ -100,13 +100,18 @@ function parseAccountAddressesDetails({
     }
   }
 
+  const unconfirmedTxids = new Set(
+    transactions.filter((tx) => !tx.blockHeight).map((tx) => tx.id)
+  )
+
   for (const utxo of utxos) {
     if (!utxo.addressTo || addrDictionary[utxo.addressTo] === undefined) {
       continue
     }
     const index = addrDictionary[utxo.addressTo]
+    const total = unconfirmedTxids.has(utxo.txid) ? 'satsInMempool' : 'balance'
     addressesDetailed[index].summary.utxos += 1
-    addressesDetailed[index].summary.balance += utxo.value
+    addressesDetailed[index].summary[total] += utxo.value
     addressesDetailed[index].utxos.push(getUtxoOutpoint(utxo))
   }
 

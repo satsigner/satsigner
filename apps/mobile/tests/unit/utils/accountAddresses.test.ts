@@ -1,5 +1,7 @@
 import type { Account } from '@/types/models/Account'
 import type { Address } from '@/types/models/Address'
+import type { Transaction } from '@/types/models/Transaction'
+import type { Utxo } from '@/types/models/Utxo'
 import {
   getReceiveAddressCount,
   withWalletAddresses
@@ -33,6 +35,31 @@ function accountWith(overrides: Partial<Account>): Account {
   }
 }
 
+function makeTransaction(id: string, blockHeight?: number): Transaction {
+  return {
+    blockHeight,
+    id,
+    lockTimeEnabled: false,
+    prices: {},
+    received: 0,
+    sent: 0,
+    type: 'receive',
+    vin: [],
+    vout: []
+  }
+}
+
+function makeCoin(txid: string, value: number): Utxo {
+  return {
+    addressTo: 'a',
+    keychain: 'external',
+    label: '',
+    txid,
+    value,
+    vout: 0
+  }
+}
+
 describe('withWalletAddresses', () => {
   it('puts the stored labels on the addresses of the wallet', () => {
     const account = accountWith({
@@ -62,6 +89,26 @@ describe('withWalletAddresses', () => {
       'b',
       'far'
     ])
+  })
+})
+
+describe('address balances', () => {
+  it('keeps unconfirmed coins apart from confirmed ones', () => {
+    const account = accountWith({
+      transactions: [
+        makeTransaction('confirmed', 100),
+        makeTransaction('pending')
+      ],
+      utxos: [makeCoin('confirmed', 5000), makeCoin('pending', 1000)]
+    })
+
+    const { addresses } = withWalletAddresses(account, [walletAddress('a')])
+
+    expect(addresses[0]?.summary).toMatchObject({
+      balance: 5000,
+      satsInMempool: 1000,
+      utxos: 2
+    })
   })
 })
 
