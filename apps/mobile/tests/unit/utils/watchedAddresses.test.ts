@@ -5,6 +5,7 @@ import { useWalletsStore } from '@/store/wallets'
 import type { Account } from '@/types/models/Account'
 import type { WatchedAddress } from '@/types/models/Address'
 import { storeAccountSecrets } from '@/utils/accountPassword'
+import { decryptAccountKeySecrets } from '@/utils/decryption'
 import { saveWatchedAddresses } from '@/utils/watchedAddresses'
 
 jest.mock<typeof import('@/utils/accountPassword')>(
@@ -16,6 +17,13 @@ jest.mock<typeof import('@/utils/accountPassword')>(
     storeAccountSecrets: jest.fn()
   })
 )
+
+jest.mock<typeof import('@/utils/decryption')>('@/utils/decryption', () => ({
+  ...jest.requireActual<typeof import('@/utils/decryption')>(
+    '@/utils/decryption'
+  ),
+  decryptAccountKeySecrets: jest.fn()
+}))
 
 const ACCOUNT_ID = 'watch-1'
 const PASSWORD_KEY = { kdf: 'kdf', key: 'key', salt: 'salt' }
@@ -81,6 +89,12 @@ describe('saveWatchedAddresses', () => {
 
   beforeEach(() => {
     jest.mocked(storeAccountSecrets).mockResolvedValue()
+    jest
+      .mocked(decryptAccountKeySecrets)
+      .mockResolvedValue([
+        { externalDescriptor: 'addr(a)' },
+        { externalDescriptor: 'addr(b)' }
+      ])
     useAccountsStore.setState({ ...initialAccountsState, updateAccount })
     useWalletsStore.setState({ addresses: { [ACCOUNT_ID]: 'a' } })
     useAccountVaultSessionStore.getState().clearAllUnlockedVaults()
@@ -161,6 +175,30 @@ describe('saveWatchedAddresses', () => {
     )
     expect(storeAccountSecrets).not.toHaveBeenCalled()
     expect(updateAccount).not.toHaveBeenCalled()
+  })
+
+  it('stores nothing when the same addresses are stored already', async () => {
+    await saveWatchedAddresses(
+      watchOnlyAccount(['a', 'b']),
+      ['a', 'b'].map(watched)
+    )
+
+    expect(storeAccountSecrets).not.toHaveBeenCalled()
+    expect(updateAccount).not.toHaveBeenCalled()
+  })
+
+  it('stores the same addresses again when one is missing', async () => {
+    jest
+      .mocked(decryptAccountKeySecrets)
+      .mockRejectedValue(new Error('no secret in slot 1'))
+
+    await saveWatchedAddresses(
+      watchOnlyAccount(['a', 'b']),
+      ['a', 'b'].map(watched)
+    )
+
+    expect(storeAccountSecrets).toHaveBeenCalledTimes(1)
+    expect(updateAccount).toHaveBeenCalledTimes(1)
   })
 
   it('keeps the account when the secrets cannot be stored', async () => {

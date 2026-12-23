@@ -73,6 +73,7 @@ import type { BackupKeySecret } from '@/utils/keyBackup'
 import { restoreLightningFromBackup } from '@/utils/lightningBackup'
 import { resetInstance as resetNostrSync } from '@/utils/nostrSyncService'
 import { isRecord } from '@/utils/object'
+import { findDescriptorAddress } from '@/utils/parse'
 import { getPin } from '@/utils/pin'
 import {
   rollbackPersistedState,
@@ -80,6 +81,7 @@ import {
 } from '@/utils/restoreRollback'
 import type { PersistedSnapshot, RestoredIds } from '@/utils/restoreRollback'
 import { getRestoredPublicServer } from '@/utils/serverPrivacy'
+import { createWatchedAddress } from '@/utils/watchedAddresses'
 
 type BackupKey = Key & BackupKeySecret
 type BackupAccount = {
@@ -427,6 +429,17 @@ function isBlockchainBackup(value: unknown): value is BlockchainBackup {
   return true
 }
 
+/** A watch-only account knows its addresses before its first sync. */
+function restoreWatchedAddresses(keys: BackupKey[]) {
+  return keys.flatMap(({ creationType, externalDescriptor }) => {
+    const address =
+      creationType === 'importAddress'
+        ? findDescriptorAddress(externalDescriptor)
+        : undefined
+    return address ? [createWatchedAddress(address)] : []
+  })
+}
+
 async function prepareRestore(
   data: BackupData,
   pin: string
@@ -501,8 +514,10 @@ async function prepareRestore(
       continue
     }
 
+    const addresses = restoreWatchedAddresses(acc.keys)
+
     accounts.push({
-      addresses: [],
+      addresses,
       birthdayDate: acc.birthdayDate ? new Date(acc.birthdayDate) : undefined,
       createdAt:
         typeof acc.createdAt === 'string'
@@ -526,7 +541,7 @@ async function prepareRestore(
       rpcLastBlockHash: acc.rpcLastBlockHash,
       summary: {
         balance: 0,
-        numberOfAddresses: 0,
+        numberOfAddresses: addresses.length,
         numberOfTransactions: 0,
         numberOfUtxos: 0,
         satsInMempool: 0

@@ -23,11 +23,13 @@ import { Colors } from '@/styles'
 import type { Account } from '@/types/models/Account'
 import type { Address, WatchedAddress } from '@/types/models/Address'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
-import { getScriptVersionType, hasSameAddresses } from '@/utils/address'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import { getAllClipboardContent } from '@/utils/clipboard'
 import { validateAddress } from '@/utils/validation'
-import { saveWatchedAddresses } from '@/utils/watchedAddresses'
+import {
+  createWatchedAddress,
+  saveWatchedAddresses
+} from '@/utils/watchedAddresses'
 
 type ManageAccountAddressesProps = {
   account: Account
@@ -57,13 +59,11 @@ export default function ManageAccountAddressesPage() {
       return
     }
 
-    if (!hasSameAddresses(account.addresses, addresses)) {
-      try {
-        await saveWatchedAddresses(account, addresses)
-      } catch {
-        toast.error(tl('error.save'))
-        return
-      }
+    try {
+      await saveWatchedAddresses(account, addresses)
+    } catch {
+      toast.error(tl('error.save'))
+      return
     }
 
     router.back()
@@ -134,21 +134,10 @@ export function ManageAccountAddresses({
   }
 
   function addAddress(address: string) {
-    const newAddress: WatchedAddress = {
-      address,
-      label: '',
-      new: true,
-      scriptVersion: getScriptVersionType(address) || undefined,
-      summary: {
-        balance: 0,
-        satsInMempool: 0,
-        transactions: 0,
-        utxos: 0
-      },
-      transactions: [],
-      utxos: []
-    }
-    setAddresses([...addresses, newAddress])
+    setAddresses([
+      ...addresses,
+      { ...createWatchedAddress(address), new: true }
+    ])
   }
 
   async function handleShowAddAddress() {

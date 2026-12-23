@@ -846,6 +846,39 @@ describe('performRecoverOverwrite restore', () => {
     })
   })
 
+  it('lists the addresses of a watch-only account before its first sync', async () => {
+    const addresses = [
+      'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx',
+      'tb1qzfrh7avv5d9v2yzx75d7wlqy39mz0quxgfqddy'
+    ]
+    const result = await performRecoverOverwrite(
+      JSON.stringify({
+        accounts: [
+          {
+            id: 'acc-addresses',
+            keys: addresses.map((address, index) => ({
+              creationType: 'importAddress',
+              externalDescriptor: `addr(${address})`,
+              index,
+              scriptVersion: 'P2WPKH'
+            })),
+            name: 'Watched',
+            network: 'signet',
+            policyType: 'watchonly'
+          }
+        ],
+        version: 1
+      })
+    )
+
+    expect(result).toStrictEqual({ success: true })
+    const [[restored]] = addAccount.mock.calls
+    expect(
+      restored.addresses.map((entry: { address: string }) => entry.address)
+    ).toStrictEqual(addresses)
+    expect(restored.summary.numberOfAddresses).toBe(2)
+  })
+
   it('restores a multisig with its threshold and extended public keys', async () => {
     const { aesEncrypt } = jest.requireMock('@/utils/crypto') as {
       aesEncrypt: jest.Mock
