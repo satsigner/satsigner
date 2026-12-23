@@ -344,14 +344,15 @@ export default function ArkVtxoDetailPage() {
   })
 
   const amountSats = vtxo?.amountSats ?? decoded?.data.amount
-  const expiryHeight = vtxo?.expiryHeight ?? decoded?.data.expiryHeight
   const tipHeight = tipHeightQuery.data
   const lifetimeBlocks = serverInfoQuery.data?.vtxoLifetime
   const expiry =
-    expiryHeight !== undefined &&
-    tipHeight !== undefined &&
-    lifetimeBlocks !== undefined
-      ? getArkVtxoExpiry({ expiryHeight, lifetimeBlocks, tipHeight })
+    vtxo && tipHeight !== undefined && lifetimeBlocks !== undefined
+      ? getArkVtxoExpiry({
+          expiryHeight: vtxo.expiryHeight,
+          lifetimeBlocks,
+          tipHeight
+        })
       : undefined
   const { createdBy, spentBy } = findArkVtxoMovements(
     movementsQuery.data ?? [],
@@ -440,8 +441,8 @@ export default function ArkVtxoDetailPage() {
             </SSText>
           </SSVStack>
 
-          {expiry && expiryHeight !== undefined && (
-            <ExpirySection expiry={expiry} expiryHeight={expiryHeight} />
+          {vtxo && expiry && (
+            <ExpirySection expiry={expiry} expiryHeight={vtxo.expiryHeight} />
           )}
 
           {vtxo?.spendable && (
