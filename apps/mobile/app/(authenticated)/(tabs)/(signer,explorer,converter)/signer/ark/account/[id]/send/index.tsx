@@ -1,12 +1,19 @@
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { router, Stack, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Platform, StyleSheet, View } from 'react-native'
 
+import { SSIconSettings } from '@/components/icons'
 import SSButton from '@/components/SSButton'
 import SSCameraModal from '@/components/SSCameraModal'
+import SSIconButton from '@/components/SSIconButton'
 import SSPaste from '@/components/SSPaste'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
+import {
+  HEADER_CHROME_EDGE_NUDGE,
+  HEADER_CHROME_HIT_BOX,
+  HEADER_CHROME_SETTINGS_ICON_SIZE
+} from '@/constants/headerChrome'
 import { useArkSendNavigation } from '@/hooks/useArkSendNavigation'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
@@ -16,9 +23,38 @@ import { t } from '@/locales'
 import type { DetectedContent } from '@/utils/contentDetector'
 
 const ARK_SEND_CONTEXT = 'ark' as const
+const HEADER_ICON_STROKE = '#828282'
+const SETTINGS_BUTTON_STYLE = Platform.OS === 'android' && [
+  HEADER_CHROME_HIT_BOX,
+  { marginRight: -HEADER_CHROME_EDGE_NUDGE }
+]
+
+function openSettings() {
+  router.navigate('/settings')
+}
+
+function ArkSendSettingsButton() {
+  return (
+    <SSIconButton style={SETTINGS_BUTTON_STYLE} onPress={openSettings}>
+      <SSIconSettings
+        height={HEADER_CHROME_SETTINGS_ICON_SIZE}
+        stroke={HEADER_ICON_STROKE}
+        width={HEADER_CHROME_SETTINGS_ICON_SIZE}
+      />
+    </SSIconButton>
+  )
+}
+
+function ArkSendTitle() {
+  return <SSText uppercase>{t('ark.send.title')}</SSText>
+}
+
+const SCREEN_OPTIONS = {
+  headerRight: ArkSendSettingsButton,
+  headerTitle: ArkSendTitle
+}
 
 export default function ArkSendEntryPage() {
-  const router = useRouter()
   const { id } = useLocalSearchParams<{ id: string }>()
   const { handleContentReady, processDestination } = useArkSendNavigation(id)
 
@@ -44,6 +80,7 @@ export default function ArkSendEntryPage() {
 
   return (
     <SSMainLayout>
+      <Stack.Screen options={SCREEN_OPTIONS} />
       <SSScrollView>
         <SSVStack gap="lg" style={styles.container}>
           <SSVStack gap="xs">

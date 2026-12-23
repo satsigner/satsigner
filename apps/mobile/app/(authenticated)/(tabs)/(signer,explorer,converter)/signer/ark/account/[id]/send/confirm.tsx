@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
 import { toast } from 'sonner-native'
@@ -49,6 +49,15 @@ import { formatFiatPrice, formatNumber } from '@/utils/format'
 import { validateAddress } from '@/utils/validation'
 
 import { ArkInvoiceStats, styles } from '../../[id]/pay-invoice'
+
+function ArkSendConfirmTitle() {
+  return <SSText uppercase>{t('ark.send.confirmTitle')}</SSText>
+}
+
+const SCREEN_OPTIONS = {
+  headerRight: undefined,
+  headerTitle: ArkSendConfirmTitle
+}
 
 export default function ArkSendConfirmPage() {
   const router = useRouter()
@@ -203,6 +212,7 @@ export default function ArkSendConfirmPage() {
 
   return (
     <SSMainLayout>
+      <Stack.Screen options={SCREEN_OPTIONS} />
       <SSScrollView>
         <SSVStack gap="lg" style={styles.container}>
           {parsedQuery.isLoading && (
