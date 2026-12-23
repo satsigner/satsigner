@@ -41,6 +41,7 @@ import SSSeedLayout from '@/layouts/SSSeedLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
+import { useBlockchainStore } from '@/store/blockchain'
 import { useWalletsStore } from '@/store/wallets'
 import { Colors } from '@/styles'
 import type { Account } from '@/types/models/Account'
@@ -231,8 +232,16 @@ export default function AccountSettings() {
       syncStatus: 'unsynced'
     })
     removeAccountWallet(currentAccountId)
-    toast.success(t('account.rescan.success'))
-    router.replace(`/signer/bitcoin/account/${currentAccountId}/`)
+    const { configs, selectedNetwork } = useBlockchainStore.getState()
+    const syncsItself =
+      configs[selectedNetwork].config.connectionMode === 'auto'
+    toast.success(
+      syncsItself
+        ? t('account.rescan.success')
+        : t('account.rescan.successManual')
+    )
+    // Goes back to the open account screen: a second copy would sync twice.
+    router.dismissTo(`/signer/bitcoin/account/${currentAccountId}`)
   }
 
   // After the PIN, a protected account also asks for its password.

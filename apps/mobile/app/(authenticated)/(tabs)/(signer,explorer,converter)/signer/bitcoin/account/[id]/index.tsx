@@ -2430,8 +2430,11 @@ function UnlockedAccountView() {
     animateTransition(state)
   }
 
+  const hasWallet = Boolean(wallet)
+
+  // The wallet can load after the screen opens, and again after a rescan.
   useEffect(() => {
-    if (!wallet || !account || connectionMode !== 'auto') {
+    if (!hasWallet || !account || connectionMode !== 'auto') {
       return
     }
 
@@ -2440,7 +2443,7 @@ function UnlockedAccountView() {
     }
 
     void handleOnRefresh()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hasWallet]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!account) {
     return <Redirect href="/" />
