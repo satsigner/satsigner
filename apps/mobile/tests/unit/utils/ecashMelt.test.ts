@@ -53,6 +53,7 @@ describe('listPendingMelts', () => {
     expect(pending).toStrictEqual([
       {
         accountId: 'acc',
+        changeOutputs: [],
         mintUrl: MINT_URL,
         quoteId: 'quote-1',
         reservedProofs: [SEND],

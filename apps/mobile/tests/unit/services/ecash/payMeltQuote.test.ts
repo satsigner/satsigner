@@ -1,8 +1,9 @@
-import { checkMeltQuoteState, meltProofs, swapProofsForMelt } from '@/api/ecash'
+import { checkMeltQuote, meltProofs, swapProofsForMelt } from '@/api/ecash'
 import { payMeltQuote } from '@/services/ecash/payMeltQuote'
 import { settlePendingMelts } from '@/services/ecash/pendingMelts'
 import { useEcashStore } from '@/store/ecash'
 import type {
+  EcashChangeOutput,
   EcashMeltResult,
   EcashProof,
   MeltQuote
@@ -10,7 +11,7 @@ import type {
 
 jest.mock<Partial<typeof import('@/api/ecash')>>('@/api/ecash', () => ({
   __esModule: true,
-  checkMeltQuoteState: jest.fn(),
+  checkMeltQuote: jest.fn(),
   getMintBalance: (mintUrl: string, proofs: EcashProof[]) =>
     proofs
       .filter((p) => p.mintUrl === mintUrl)
@@ -55,6 +56,13 @@ const OTHER = proof('other', 8)
 const KEEP = proof('keep', 52)
 const SEND = proof('send', 12)
 const CHANGE = proof('change', 1)
+const CHANGE_OUTPUT: EcashChangeOutput = {
+  B_: 'b',
+  amount: 0,
+  blindingFactor: '7',
+  id: 'ks1',
+  secret: '00'
+}
 
 function pay() {
   return payMeltQuote({
@@ -126,7 +134,7 @@ describe('payMeltQuote', () => {
       status: 'pending'
     })
     await expect(settlePendingMelts()).resolves.toStrictEqual([])
-    expect(checkMeltQuoteState).not.toHaveBeenCalled()
+    expect(checkMeltQuote).not.toHaveBeenCalled()
 
     finishPayment({ change: [], status: 'paid' })
     await payment
@@ -139,7 +147,13 @@ describe('payMeltQuote', () => {
 
     await pay()
 
-    expect(meltProofs).toHaveBeenCalledWith(ACCOUNT, QUOTE, [SEND], {})
+    expect(meltProofs).toHaveBeenCalledWith(
+      ACCOUNT,
+      QUOTE,
+      [SEND],
+      expect.any(Function),
+      {}
+    )
     expect(storedProofs()).toStrictEqual([OTHER, KEEP, CHANGE])
     expect(storedMintBalance()).toBe(61)
     expect(storedMelt()).toMatchObject({
@@ -171,8 +185,15 @@ describe('payMeltQuote', () => {
   })
 
   it('leaves a pending payment to the pending melt runner', async () => {
-    jest.mocked(meltProofs).mockResolvedValue({ status: 'pending' })
-    jest.mocked(checkMeltQuoteState).mockResolvedValue('paid')
+    jest
+      .mocked(meltProofs)
+      .mockImplementation((_account, _quote, _proofs, onChangeOutputs) => {
+        onChangeOutputs([CHANGE_OUTPUT])
+        return Promise.resolve({ status: 'pending' })
+      })
+    jest
+      .mocked(checkMeltQuote)
+      .mockResolvedValue({ change: [CHANGE], status: 'paid' })
 
     await expect(pay()).rejects.toMatchObject({
       failure: { reason: 'meltPending' }
@@ -180,7 +201,15 @@ describe('payMeltQuote', () => {
     expect(storedMelt()).toMatchObject({ status: 'pending' })
 
     await expect(settlePendingMelts()).resolves.toStrictEqual(['paid'])
-    expect(storedProofs()).toStrictEqual([OTHER, KEEP])
+    expect(checkMeltQuote).toHaveBeenCalledWith(
+      ACCOUNT,
+      MINT_URL,
+      QUOTE.quote,
+      [CHANGE_OUTPUT],
+      {}
+    )
+    expect(storedProofs()).toStrictEqual([OTHER, KEEP, CHANGE])
+    expect(storedMelt()?.changeOutputs).toBeUndefined()
   })
 
   it('changes nothing when the swap fails', async () => {

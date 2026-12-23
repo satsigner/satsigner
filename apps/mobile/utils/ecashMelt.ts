@@ -1,6 +1,7 @@
 import { MeltQuoteState } from '@cashu/cashu-ts'
 
 import type {
+  EcashChangeOutput,
   EcashMeltResult,
   EcashProof,
   EcashTransaction
@@ -12,6 +13,7 @@ type EcashMeltStatus = EcashMeltResult['status']
 /** A Lightning payment from ecash that the mint has not settled yet. */
 type PendingMelt = {
   accountId: string
+  changeOutputs: EcashChangeOutput[]
   mintUrl: string
   quoteId: string
   reservedProofs: EcashProof[]
@@ -46,13 +48,22 @@ function toEcashMeltStatus(state: MeltQuoteState): EcashMeltStatus {
 
 function toPendingMelt(
   accountId: string,
-  { id, mintUrl, quoteId, reservedProofs, status, type }: EcashTransaction
+  {
+    changeOutputs,
+    id,
+    mintUrl,
+    quoteId,
+    reservedProofs,
+    status,
+    type
+  }: EcashTransaction
 ): PendingMelt | undefined {
   if (type !== 'melt' || status !== 'pending' || !quoteId) {
     return undefined
   }
   return {
     accountId,
+    changeOutputs: changeOutputs ?? [],
     mintUrl,
     quoteId,
     reservedProofs: reservedProofs ?? [],

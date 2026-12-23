@@ -1,4 +1,4 @@
-import { checkMeltQuoteState } from '@/api/ecash'
+import { checkMeltQuote } from '@/api/ecash'
 import { ECASH_PENDING_MELT_TIMEOUT_MS } from '@/constants/ecash'
 import { recordFailedMelt, recordPaidMelt } from '@/services/ecash/meltRecord'
 import { getEcashWalletOptions } from '@/services/ecash/walletOptions'
@@ -19,30 +19,37 @@ function isAccountKnown(accountId: string) {
 
 async function askMint({
   accountId,
+  changeOutputs,
   mintUrl,
   quoteId
-}: PendingMelt): Promise<EcashMeltResult['status']> {
+}: PendingMelt): Promise<EcashMeltResult> {
   const options = await getEcashWalletOptions(accountId)
   try {
-    return await checkMeltQuoteState(accountId, mintUrl, quoteId, options)
+    return await checkMeltQuote(
+      accountId,
+      mintUrl,
+      quoteId,
+      changeOutputs,
+      options
+    )
   } catch {
-    return 'pending'
+    return { status: 'pending' }
   }
 }
 
 async function advancePendingMelt(
   pendingMelt: PendingMelt
 ): Promise<PendingMeltResult> {
-  const status = await askMint(pendingMelt)
+  const result = await askMint(pendingMelt)
   if (!isAccountKnown(pendingMelt.accountId)) {
     return 'waiting'
   }
-  switch (status) {
+  switch (result.status) {
     case 'pending': {
       return 'waiting'
     }
     case 'paid': {
-      recordPaidMelt(pendingMelt)
+      recordPaidMelt(pendingMelt, result.change)
       return 'paid'
     }
     case 'unpaid': {
@@ -50,7 +57,7 @@ async function advancePendingMelt(
       return 'released'
     }
     default: {
-      return assertNever(status)
+      return assertNever(result)
     }
   }
 }

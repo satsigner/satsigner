@@ -2,6 +2,7 @@ import { meltProofs, swapProofsForMelt } from '@/api/ecash'
 import { EcashPaymentError } from '@/services/ecash/lightningPayment'
 import {
   recordFailedMelt,
+  recordMeltChangeOutputs,
   recordPaidMelt,
   recordStartedMelt
 } from '@/services/ecash/meltRecord'
@@ -28,6 +29,7 @@ async function settleStartedMelt(
     accountId,
     quote,
     startedMelt.reservedProofs,
+    (changeOutputs) => recordMeltChangeOutputs(startedMelt, changeOutputs),
     options
   ).catch((error: unknown) => {
     recordFailedMelt(startedMelt)

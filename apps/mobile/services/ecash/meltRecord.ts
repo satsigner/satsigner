@@ -1,6 +1,10 @@
 import { getMintBalance } from '@/api/ecash'
 import { useEcashStore } from '@/store/ecash'
-import type { EcashProof, MeltQuote } from '@/types/models/Ecash'
+import type {
+  EcashChangeOutput,
+  EcashProof,
+  MeltQuote
+} from '@/types/models/Ecash'
 import type { PendingMelt } from '@/utils/ecashMelt'
 import { replaceConsumedProofs } from '@/utils/ecashProofs'
 
@@ -60,17 +64,35 @@ function recordStartedMelt({
   )
   syncMintBalance(accountId, mintUrl)
   store.removeMeltQuote(accountId, quoteId)
-  return { accountId, mintUrl, quoteId, reservedProofs: send, transactionId }
+  return {
+    accountId,
+    changeOutputs: [],
+    mintUrl,
+    quoteId,
+    reservedProofs: send,
+    transactionId
+  }
+}
+
+/** Without its outputs, the change of a payment that settles late is lost. */
+function recordMeltChangeOutputs(
+  { accountId, transactionId }: PendingMelt,
+  changeOutputs: EcashChangeOutput[]
+) {
+  useEcashStore
+    .getState()
+    .updateTransaction(accountId, transactionId, { changeOutputs })
 }
 
 function recordPaidMelt(
   { accountId, mintUrl, transactionId }: PendingMelt,
-  change: EcashProof[] = []
+  change: EcashProof[]
 ) {
   const store = useEcashStore.getState()
   store.addProofs(accountId, change)
   syncMintBalance(accountId, mintUrl)
   store.updateTransaction(accountId, transactionId, {
+    changeOutputs: undefined,
     reservedProofs: undefined,
     status: 'settled'
   })
@@ -87,9 +109,15 @@ function recordFailedMelt({
   store.addProofs(accountId, reservedProofs)
   syncMintBalance(accountId, mintUrl)
   store.updateTransaction(accountId, transactionId, {
+    changeOutputs: undefined,
     reservedProofs: undefined,
     status: 'failed'
   })
 }
 
-export { recordFailedMelt, recordPaidMelt, recordStartedMelt }
+export {
+  recordFailedMelt,
+  recordMeltChangeOutputs,
+  recordPaidMelt,
+  recordStartedMelt
+}

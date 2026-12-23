@@ -6,7 +6,6 @@ import {
   HttpResponseError,
   Mint,
   MintOperationError,
-  NetworkError,
   splitAmount,
   Wallet
 } from '@cashu/cashu-ts'
@@ -15,6 +14,7 @@ import type {
   MeltQuoteBolt11Response,
   MintQuoteState,
   Proof,
+  SerializedBlindedSignature,
   Token
 } from '@cashu/cashu-ts'
 
@@ -28,8 +28,12 @@ import {
   NUT15_MPP,
   SAT_UNIT
 } from '@/constants/ecash'
-import { HTTP_SERVER_ERROR_RANGE_START } from '@/constants/http'
+import {
+  HTTP_CLIENT_ERROR_RANGE_START,
+  HTTP_SERVER_ERROR_RANGE_START
+} from '@/constants/http'
 import type {
+  EcashChangeOutput,
   EcashKeysetCounter,
   EcashMeltResult,
   EcashMint,
@@ -43,6 +47,7 @@ import type {
   WalletOptions
 } from '@/types/models/Ecash'
 import { toEcashMeltStatus } from '@/utils/ecashMelt'
+import { toChangeOutput, unblindChange } from '@/utils/ecashMeltChange'
 import { meltSatsNeeded } from '@/utils/ecashMintRoute'
 import { isSameMintUrl } from '@/utils/ecashMintUrl'
 import { AppError } from '@/utils/errors'
@@ -221,16 +226,45 @@ export async function checkMintQuote(
   return quoteStatus.state
 }
 
-export async function checkMeltQuoteState(
+/** Change of a melt the mint paid after its own request had ended. */
+async function unblindLateChange(
+  wallet: Wallet,
+  signatures: SerializedBlindedSignature[],
+  changeOutputs: EcashChangeOutput[]
+): Promise<Proof[]> {
+  const [firstOutput] = changeOutputs
+  if (!firstOutput || signatures.length === 0) {
+    return []
+  }
+  const keyset = await wallet.keyChain.ensureKeysetKeys(firstOutput.id)
+  try {
+    return unblindChange(signatures, changeOutputs, keyset)
+  } catch {
+    // A wrongly signed change never gets right, and the payment is done.
+    return []
+  }
+}
+
+export async function checkMeltQuote(
   accountId: string,
   mintUrl: string,
   quoteId: string,
+  changeOutputs: EcashChangeOutput[],
   options?: WalletOptions
-): Promise<EcashMeltResult['status']> {
+): Promise<EcashMeltResult> {
   const wallet = getWallet(accountId, mintUrl, options)
   await wallet.loadMint()
-  const quoteStatus = await wallet.checkMeltQuoteBolt11(quoteId)
-  return toEcashMeltStatus(quoteStatus.state)
+  const quote = await wallet.checkMeltQuoteBolt11(quoteId)
+  const status = toEcashMeltStatus(quote.state)
+  if (status !== 'paid') {
+    return { status }
+  }
+  const change = await unblindLateChange(
+    wallet,
+    quote.change ?? [],
+    changeOutputs
+  )
+  return { change: change.map((proof) => ({ ...proof, mintUrl })), status }
 }
 
 export async function mintProofs(
@@ -350,15 +384,19 @@ export class EcashSpentProofsError extends AppError {
   }
 }
 
-/** Without a final answer from the mint, the Lightning payment can still settle. */
-function isMeltInFlight(error: unknown): boolean {
+/**
+ * Whether the mint refused to pay. After any other error, such as an answer
+ * that cannot be read, the Lightning payment can still settle.
+ */
+function isMeltRejected(error: unknown): boolean {
   if (error instanceof MintOperationError) {
-    return error.code === ECASH_QUOTE_PENDING_ERROR_CODE
+    return error.code !== ECASH_QUOTE_PENDING_ERROR_CODE
   }
-  if (error instanceof HttpResponseError) {
-    return error.status >= HTTP_SERVER_ERROR_RANGE_START
-  }
-  return error instanceof NetworkError
+  return (
+    error instanceof HttpResponseError &&
+    error.status >= HTTP_CLIENT_ERROR_RANGE_START &&
+    error.status < HTTP_SERVER_ERROR_RANGE_START
+  )
 }
 
 /**
@@ -402,6 +440,7 @@ export async function meltProofs(
   accountId: string,
   quote: MeltQuote,
   proofs: EcashProof[],
+  onChangeOutputs: (changeOutputs: EcashChangeOutput[]) => void,
   options?: WalletOptions
 ): Promise<EcashMeltResult> {
   const { mintUrl } = quote
@@ -418,14 +457,14 @@ export async function meltProofs(
     state: 'UNPAID',
     unit: 'sat'
   }
-  const result = await wallet
-    .meltProofs(cashuQuote, proofs)
-    .catch((error: unknown) => {
-      if (isMeltInFlight(error)) {
-        return null
-      }
+  const preview = await wallet.prepareMelt(BOLT11_METHOD, cashuQuote, proofs)
+  onChangeOutputs(preview.outputData.map(toChangeOutput))
+  const result = await wallet.completeMelt(preview).catch((error: unknown) => {
+    if (isMeltRejected(error)) {
       throw error
-    })
+    }
+    return null
+  })
   if (!result) {
     return { status: 'pending' }
   }
