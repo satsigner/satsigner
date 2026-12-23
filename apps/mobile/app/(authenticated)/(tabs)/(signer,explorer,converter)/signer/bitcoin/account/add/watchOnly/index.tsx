@@ -247,7 +247,7 @@ export default function WatchOnly() {
     setIsValidMasterFingerprint(validFingerprint)
 
     if (selectedOption === 'importExtendedPub') {
-      setIsDisabled(!isValidXpub || !validFingerprint)
+      setIsDisabled(!xpub || !isValidXpub || !validFingerprint)
     }
 
     setLocalFingerprint(fingerprint)
