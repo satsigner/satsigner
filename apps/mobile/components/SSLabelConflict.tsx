@@ -248,7 +248,7 @@ function SSLabelConflict({ conflicts, onResolve }: SSLabelConflictProps) {
         <SSVStack>
           <SSVStack gap="none">
             <SSText size="md">
-              {tl('intro', { conflictsCount: conflicts.length })}
+              {tl('intro', { count: conflicts.length })}
             </SSText>
             <SSText size="md">{tl('selection')}</SSText>
           </SSVStack>

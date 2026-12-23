@@ -81,7 +81,9 @@ function SSFeeInput({
             <SSHStack style={{ justifyContent: 'center' }} gap="xs">
               <SSText color="muted">~</SSText>
               <SSText>{estimatedBlock}</SSText>
-              <SSText color="muted">{t('bitcoin.blocks')}</SSText>
+              <SSText color="muted">
+                {t(estimatedBlock === 1 ? 'bitcoin.block' : 'bitcoin.blocks')}
+              </SSText>
             </SSHStack>
           )}
         </SSHStack>
