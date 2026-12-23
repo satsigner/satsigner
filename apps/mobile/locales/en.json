@@ -720,7 +720,7 @@
     "exposure.privacyWarningBody": "These exposed coins carry %{count} different labels (%{labels}). Sweeping them in one transaction will link them on-chain. You can consolidate now or sweep each address separately from its details screen.",
     "exposure.privacyWarningConfirm": "Consolidate & sweep anyway",
     "exposure.privacyWarningTitle": "Consolidation privacy notice",
-    "exposure.spendAllOnAddress": "Spend all coins on this address together",
+    "exposure.spendAllOnAddress": "Spend all coins together",
     "exposure.sweepButton": "Move",
     "exposure.sweepLabel": "Sweep exposed key",
     "exposure.sweepUnavailable": "These coins are no longer available to sweep.",
