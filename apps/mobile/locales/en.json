@@ -1774,7 +1774,7 @@
     "error.meltUnpaid": "The Lightning payment failed. Your ecash was returned to the wallet.",
     "error.mintConnectionFailed": "Could not connect to the mint: %{error}",
     "error.mintServerError": "the mint server reported an error (%{status})",
-    "error.mintsLackMpp": "This invoice needs more than one mint, but none of your mints support multi-path Lightning payments",
+    "error.mintsLackMpp": "No single mint holds enough for this invoice, and not all of your mints can share a Lightning payment",
     "error.mppPartialPayment": "Part of this Lightning payment already settled (%{settled} of %{total} paths). Do not retry the full amount; check the invoice and remaining proofs.",
     "error.networkError": "Network error occurred",
     "error.noAmountEntered": "No amount entered",
