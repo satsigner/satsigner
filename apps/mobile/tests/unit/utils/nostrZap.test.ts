@@ -1,4 +1,9 @@
-import { parseZapReceiptFromTags, requestZapInvoice } from '@/utils/nostrZap'
+import { NostrZapError } from '@/utils/errors'
+import {
+  initiateZap,
+  parseZapReceiptFromTags,
+  requestZapInvoice
+} from '@/utils/nostrZap'
 
 import { INVOICE_1000_SATS, INVOICE_AMOUNTLESS } from './bolt11Samples'
 
@@ -165,6 +170,48 @@ describe('requestZapInvoice', () => {
     mockFetchJsonOnce(null)
     await expect(requestZapInvoice(CALLBACK_URL, 21, '{}')).rejects.toThrow(
       'No invoice returned from LNURL callback'
+    )
+  })
+})
+
+describe('initiateZap', () => {
+  const zap = {
+    amountSats: 21,
+    recipientLud16: 'alice@ln.example',
+    recipientPubkeyHex: RECIPIENT,
+    relays: [],
+    senderNsec: 'nsec'
+  }
+  const payDetails = {
+    allowsNostr: true,
+    callback: CALLBACK_URL,
+    maxSendable: 100_000,
+    metadata: '[]',
+    minSendable: 1000,
+    nostrPubkey: ZAPPER,
+    tag: 'payRequest'
+  }
+
+  beforeEach(() => {
+    jest.spyOn(global, 'fetch').mockImplementation()
+  })
+
+  afterAll(() => {
+    jest.restoreAllMocks()
+  })
+
+  it.each([
+    [
+      { allowsNostr: false },
+      "The recipient's Lightning server does not support zaps"
+    ],
+    [{ minSendable: 50_000 }, 'The recipient does not take zaps under 50 sats'],
+    [{ maxSendable: 10_000 }, 'The recipient does not take zaps over 10 sats']
+  ])('explains why a zap cannot start: %j', async (details, message) => {
+    mockFetchJsonOnce({ ...payDetails, ...details })
+
+    await expect(initiateZap(zap)).rejects.toStrictEqual(
+      new NostrZapError(message)
     )
   })
 })

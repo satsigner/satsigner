@@ -17,7 +17,7 @@ import { useSettingsStore } from '@/store/settings'
 import { useZapFlowStore } from '@/store/zapFlow'
 import type { NostrIdentity } from '@/types/models/Nostr'
 import type { PaymentMethod } from '@/types/models/PaymentMethod'
-import { getNostrErrorMessage } from '@/utils/nostrErrorMessage'
+import { getNostrZapErrorMessage } from '@/utils/nostrErrorMessage'
 import { initiateZap } from '@/utils/nostrZap'
 import {
   buildPaymentMethods,
@@ -198,7 +198,7 @@ function useNostrZapFlow({
       pickPaymentMethod()
     } catch (error) {
       toast.error(
-        `${t('nostrIdentity.note.zapFailed')}: ${getNostrErrorMessage(error)}`
+        `${t('nostrIdentity.note.zapFailed')}: ${getNostrZapErrorMessage(error)}`
       )
     }
     setZapping(false)

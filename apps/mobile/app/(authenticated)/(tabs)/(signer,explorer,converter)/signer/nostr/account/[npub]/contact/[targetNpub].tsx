@@ -44,7 +44,7 @@ import {
   getContactShareProfileName
 } from '@/utils/nostrContactProfile'
 import { getNostrIdentityRelays } from '@/utils/nostrContacts'
-import { getNostrErrorMessage } from '@/utils/nostrErrorMessage'
+import { getNostrZapErrorMessage } from '@/utils/nostrErrorMessage'
 import {
   nostrAuthorProfileHref,
   nostrZapDetailHref
@@ -254,7 +254,7 @@ export default function NostrContactProfile() {
     } catch (error) {
       setZapLoading(false)
       toast.error(
-        `${t('nostrIdentity.note.zapFailed')}: ${getNostrErrorMessage(error)}`
+        `${t('nostrIdentity.note.zapFailed')}: ${getNostrZapErrorMessage(error)}`
       )
     }
   }

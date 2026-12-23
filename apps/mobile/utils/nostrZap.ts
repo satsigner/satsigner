@@ -28,6 +28,7 @@ import {
   getNewestCachedZapTimestamp
 } from '@/db/nostrCache'
 import type { CachedEvent } from '@/db/nostrCache'
+import { t } from '@/locales'
 import type { LNURLPayResponse } from '@/types/models/Lightning'
 import type {
   NostrFetchResult,
@@ -38,7 +39,8 @@ import type {
   ZapFlowResult,
   ZapSortField
 } from '@/types/models/Nostr'
-import { formatNpub } from '@/utils/format'
+import { NostrZapError } from '@/utils/errors'
+import { formatNpub, formatNumber } from '@/utils/format'
 import {
   assertHttpsUrl,
   assertInvoiceMatchesRequest,
@@ -431,18 +433,26 @@ export async function initiateZap(
   const lnurlDetails = await resolveZapEndpoint(params.recipientLud16)
 
   if (!lnurlDetails.allowsNostr || !lnurlDetails.nostrPubkey) {
-    throw new Error('Recipient does not support Nostr zaps')
+    throw new NostrZapError(t('nostrIdentity.note.zapUnsupported'))
   }
 
   const amountMsats = params.amountSats * MILLISATS_PER_SAT
   if (amountMsats < lnurlDetails.minSendable) {
-    throw new Error(
-      `Minimum zap is ${Math.ceil(lnurlDetails.minSendable / MILLISATS_PER_SAT)} sats`
+    throw new NostrZapError(
+      t('nostrIdentity.note.zapTooSmall', {
+        amount: formatNumber(
+          Math.ceil(lnurlDetails.minSendable / MILLISATS_PER_SAT)
+        )
+      })
     )
   }
   if (amountMsats > lnurlDetails.maxSendable) {
-    throw new Error(
-      `Maximum zap is ${Math.floor(lnurlDetails.maxSendable / MILLISATS_PER_SAT)} sats`
+    throw new NostrZapError(
+      t('nostrIdentity.note.zapTooLarge', {
+        amount: formatNumber(
+          Math.floor(lnurlDetails.maxSendable / MILLISATS_PER_SAT)
+        )
+      })
     )
   }
 
