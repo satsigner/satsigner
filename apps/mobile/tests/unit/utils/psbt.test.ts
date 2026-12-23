@@ -292,6 +292,18 @@ describe('signPsbtAsCosigner', () => {
     expect(result).toHaveProperty('signedPsbtBase64')
   })
 
+  it('signs with a seed that has a passphrase', () => {
+    const [mnemonic] = COSIGNER_MNEMONICS
+    const derivation = cosignerDerivation(mnemonic, 'orange harbor')
+    const result = signPsbtAsCosigner(
+      buildCosignerPsbt([derivation, derivations[1]]),
+      cosignerKey(derivation),
+      mnemonic,
+      'orange harbor'
+    )
+    expect(result).toHaveProperty('signedPsbtBase64')
+  })
+
   it('refuses the seed of another cosigner', () => {
     const result = signPsbtAsCosigner(
       buildCosignerPsbt(derivations),

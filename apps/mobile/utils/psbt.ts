@@ -168,7 +168,8 @@ export function findMatchingAccount(
 function signPSBTWithSeed(
   psbtBase64: string,
   seedWords: string,
-  scriptType: MultisigScriptType = 'P2WSH'
+  passphrase: string | undefined,
+  scriptType: MultisigScriptType
 ): SigningResult {
   const psbt = bitcoinjs.Psbt.fromBase64(psbtBase64)
 
@@ -177,7 +178,7 @@ function signPSBTWithSeed(
     throw new Error('Invalid mnemonic')
   }
 
-  const seed = mnemonicToSeed(mnemonic)
+  const seed = mnemonicToSeed(mnemonic, passphrase)
   const root = bip32.fromSeed(seed)
 
   const seedFingerprint = Buffer.from(
@@ -315,11 +316,13 @@ function signPSBTWithSeed(
 export function signPsbtAsCosigner(
   psbtBase64: string,
   cosignerKey: Key,
-  mnemonic: string
+  mnemonic: string,
+  passphrase?: string
 ): { signedPsbtBase64: string } | { errorKey: string } {
   const { signedPSBT } = signPSBTWithSeed(
     psbtBase64,
     mnemonic,
+    passphrase,
     getMultisigScriptTypeFromScriptVersion(cosignerKey.scriptVersion || 'P2WSH')
   )
   if (lacksCosignerSignature(signedPSBT, cosignerKey)) {

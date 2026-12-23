@@ -4,6 +4,8 @@ import { act, create } from 'react-test-renderer'
 import { useSeedWordsSigning } from '@/hooks/useSeedWordsSigning'
 
 const MNEMONIC = `${'abandon '.repeat(11)}about`
+const FINGERPRINT = '73c5da0a'
+const PASSPHRASE = 'orange harbor'
 
 type SeedSigning = ReturnType<typeof useSeedWordsSigning>
 
@@ -51,13 +53,13 @@ describe('useSeedWordsSigning', () => {
     expect(hook.current?.selectedWordCount).toBe(12)
 
     act(() => {
-      hook.current?.handleMnemonicValid(MNEMONIC)
+      hook.current?.handleMnemonicValid(MNEMONIC, FINGERPRINT, PASSPHRASE)
     })
     act(() => {
       hook.current?.submitSeedWords()
     })
 
-    expect(signWithMnemonic).toHaveBeenCalledWith(2, MNEMONIC)
+    expect(signWithMnemonic).toHaveBeenCalledWith(2, MNEMONIC, PASSPHRASE)
     expect(hook.current?.seedWordsModalVisible).toBe(false)
     expect(hook.cosignerIndex).toBeNull()
   })
@@ -69,7 +71,7 @@ describe('useSeedWordsSigning', () => {
     act(() => {
       hook.current?.startSeedWordsSigning(2)
       hook.current?.confirmWordCount()
-      hook.current?.handleMnemonicValid(MNEMONIC)
+      hook.current?.handleMnemonicValid(MNEMONIC, FINGERPRINT, PASSPHRASE)
     })
     act(() => {
       hook.current?.submitSeedWords()
@@ -85,7 +87,7 @@ describe('useSeedWordsSigning', () => {
     act(() => {
       hook.current?.startSeedWordsSigning(0)
       hook.current?.confirmWordCount()
-      hook.current?.handleMnemonicValid(MNEMONIC)
+      hook.current?.handleMnemonicValid(MNEMONIC, FINGERPRINT, PASSPHRASE)
     })
     act(() => {
       hook.current?.handleMnemonicInvalid()
@@ -108,7 +110,7 @@ describe('useSeedWordsSigning', () => {
     act(() => {
       hook.current?.startSeedWordsSigning(1)
       hook.current?.confirmWordCount()
-      hook.current?.handleMnemonicValid(MNEMONIC)
+      hook.current?.handleMnemonicValid(MNEMONIC, FINGERPRINT, PASSPHRASE)
     })
     act(() => {
       hook.current?.closeSeedWordsModal()

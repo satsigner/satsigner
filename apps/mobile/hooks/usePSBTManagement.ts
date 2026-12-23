@@ -153,7 +153,12 @@ export function usePSBTManagement({
   }, [])
 
   const signAsCosigner = useCallback(
-    (index: number, cosignerKey: Key, mnemonic: string) => {
+    (
+      index: number,
+      cosignerKey: Key,
+      mnemonic: string,
+      passphrase?: string
+    ) => {
       const originalPsbtBase64 = txBuilderPsbt?.toBase64()
       if (!originalPsbtBase64) {
         toast.error(t('common.error.noOriginalPSBT'))
@@ -163,7 +168,8 @@ export function usePSBTManagement({
       const result = signPsbtAsCosigner(
         originalPsbtBase64,
         cosignerKey,
-        mnemonic
+        mnemonic,
+        passphrase
       )
       if ('errorKey' in result) {
         toast.error(t(result.errorKey))
@@ -201,20 +207,25 @@ export function usePSBTManagement({
         return
       }
 
-      signAsCosigner(index, { ...cosignerKey, secret }, secret.mnemonic)
+      signAsCosigner(
+        index,
+        { ...cosignerKey, secret },
+        secret.mnemonic,
+        secret.passphrase
+      )
     },
     [account, decryptedKeys, requestSecrets, signAsCosigner]
   )
 
   const handleSignWithMnemonic = useCallback(
-    (index: number, mnemonic: string) => {
+    (index: number, mnemonic: string, passphrase?: string) => {
       const cosignerKey = account?.keys?.[index]
       if (!cosignerKey) {
         toast.error('No key found for this cosigner')
         return false
       }
 
-      return signAsCosigner(index, cosignerKey, mnemonic)
+      return signAsCosigner(index, cosignerKey, mnemonic, passphrase)
     },
     [account, signAsCosigner]
   )
