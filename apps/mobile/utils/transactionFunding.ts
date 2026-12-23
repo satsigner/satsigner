@@ -1,8 +1,14 @@
+import { DUST_LIMIT } from '@/constants/btc'
 import type { AutoSelectUtxosAlgorithm } from '@/types/models/AutoSelectUtxos'
 import type { Output } from '@/types/models/Output'
 import type { Utxo } from '@/types/models/Utxo'
 import { estimateTransactionSize } from '@/utils/transaction'
-import type { MultisigSpendPolicy } from '@/utils/transaction'
+import type { MultisigSpendPolicy, TransactionSize } from '@/utils/transaction'
+import { sumUtxoValues } from '@/utils/utxo'
+
+function sumOutputAmounts(outputs: readonly Output[]): number {
+  return outputs.reduce((sum, output) => sum + output.amount, 0)
+}
 
 export function getTransactionRemainingBalance(
   totalInputSats: number,
@@ -64,33 +70,65 @@ export function getFundingMinerFeeSats(params: {
   return params.projectedMinerFeeSats
 }
 
-export function getProjectedMinerFeeSats(params: {
-  committedOutputSats: number
+/**
+ * Size and fee of the transaction as it will be built. Change that would be
+ * below the dust limit after paying for its own output is never created.
+ */
+export function estimateFundedTransaction(params: {
   feeRate: number
-  fundingOutputs: Output[]
   inputs: Utxo[]
   multisig?: MultisigSpendPolicy
-  totalInputSats: number
-}): number {
-  if (params.inputs.length === 0) {
-    return 0
+  outputs: Output[]
+}): TransactionSize & { hasChange: boolean; minerFeeSats: number } {
+  const { feeRate, inputs, multisig, outputs } = params
+  const sizeWithoutChange = estimateTransactionSize(inputs, outputs, {
+    multisig
+  })
+  if (inputs.length === 0) {
+    return { ...sizeWithoutChange, hasChange: false, minerFeeSats: 0 }
   }
 
-  const { vsize: baseVsize } = estimateTransactionSize(
-    params.inputs,
-    params.fundingOutputs,
-    { multisig: params.multisig }
+  const sizeWithChange = estimateTransactionSize(inputs, outputs, {
+    hasChange: true,
+    multisig
+  })
+  const changeSats = getTransactionRemainingBalance(
+    sumUtxoValues(inputs),
+    sumOutputAmounts(outputs),
+    Math.round(feeRate * sizeWithChange.vsize)
   )
-  const baseFee = Math.round(params.feeRate * baseVsize)
-  const hasFundingChange =
-    params.totalInputSats > params.committedOutputSats + baseFee
-  const { vsize } = estimateTransactionSize(
-    params.inputs,
-    params.fundingOutputs,
-    { hasChange: hasFundingChange, multisig: params.multisig }
-  )
+  const hasChange = changeSats >= DUST_LIMIT
+  const size = hasChange ? sizeWithChange : sizeWithoutChange
 
-  return Math.round(params.feeRate * vsize)
+  return {
+    ...size,
+    hasChange,
+    minerFeeSats: Math.round(feeRate * size.vsize)
+  }
+}
+
+/** The most the last output can take when nothing is left over for change. */
+export function getMaxSpendableSats(params: {
+  feeRate: number
+  inputs: Utxo[]
+  multisig?: MultisigSpendPolicy
+  otherOutputs: Output[]
+  recipientAddress: string
+}): number {
+  const { feeRate, inputs, multisig, otherOutputs, recipientAddress } = params
+  const { vsize } = estimateTransactionSize(
+    inputs,
+    [
+      ...otherOutputs,
+      { amount: 0, label: '', localId: '', to: recipientAddress }
+    ],
+    { multisig }
+  )
+  return getTransactionRemainingBalance(
+    sumUtxoValues(inputs),
+    sumOutputAmounts(otherOutputs),
+    Math.round(feeRate * vsize)
+  )
 }
 
 export function shouldDeferUnderfundedWarning(params: {

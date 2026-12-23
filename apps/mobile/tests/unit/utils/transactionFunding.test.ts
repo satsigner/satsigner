@@ -1,8 +1,11 @@
+import type { Output } from '@/types/models/Output'
+import type { Utxo } from '@/types/models/Utxo'
 import {
+  estimateFundedTransaction,
   getCommittedTransactionOutputSats,
   getFundingMinerFeeSats,
+  getMaxSpendableSats,
   getOutputMaxAllowedSats,
-  getProjectedMinerFeeSats,
   getTransactionRemainingBalance,
   isTransactionUnderfunded,
   shouldDeferUnderfundedWarning
@@ -73,41 +76,101 @@ describe('getFundingMinerFeeSats', () => {
   })
 })
 
-describe('getProjectedMinerFeeSats', () => {
-  it('returns 0 when there are no inputs', () => {
+const SEGWIT_ADDRESS = 'tb1qzfrh7avv5d9v2yzx75d7wlqy39mz0quxgfqddy'
+
+function makeSegwitInputs(...values: number[]): Utxo[] {
+  return values.map((value, vout) => ({
+    addressTo: SEGWIT_ADDRESS,
+    keychain: 'external',
+    label: '',
+    txid: 'aa'.repeat(32),
+    value,
+    vout
+  }))
+}
+
+function makeOutput(amount: number): Output {
+  return { amount, label: '', localId: '1', to: SEGWIT_ADDRESS }
+}
+
+describe('estimateFundedTransaction', () => {
+  it('has no fee when there are no inputs', () => {
     expect(
-      getProjectedMinerFeeSats({
-        committedOutputSats: 50_000,
+      estimateFundedTransaction({
         feeRate: 2,
-        fundingOutputs: [
-          { amount: 50_000, label: '', localId: '1', to: 'bc1q' }
-        ],
         inputs: [],
-        totalInputSats: 0
+        outputs: [makeOutput(50_000)]
       })
-    ).toBe(0)
+    ).toMatchObject({ hasChange: false, minerFeeSats: 0 })
   })
 
-  it('includes change output vsize when inputs cover committed outputs and fee', () => {
-    const input = {
-      address: 'bc1qinput',
-      txid: 'aa'.repeat(32),
-      value: 200_000,
-      vout: 0
-    }
-    const fundingOutputs = [
-      { amount: 50_000, label: '', localId: '1', to: 'bc1qpay' }
-    ]
+  it('counts a change output that is above the dust limit', () => {
+    expect(
+      estimateFundedTransaction({
+        feeRate: 1,
+        inputs: makeSegwitInputs(200_000),
+        outputs: [makeOutput(50_000)]
+      })
+    ).toMatchObject({ hasChange: true, minerFeeSats: 141, vsize: 141 })
+  })
 
-    const feeWithoutChange = getProjectedMinerFeeSats({
-      committedOutputSats: 50_000,
+  it('leaves out change below the dust limit', () => {
+    expect(
+      estimateFundedTransaction({
+        feeRate: 1,
+        inputs: makeSegwitInputs(1000),
+        outputs: [makeOutput(859)]
+      })
+    ).toMatchObject({ hasChange: false, minerFeeSats: 110, vsize: 110 })
+  })
+
+  it.each([
+    [686, false],
+    [687, true]
+  ])(
+    'with %i sats over the payment, change is created: %s',
+    (surplusSats, hasChange) => {
+      expect(
+        estimateFundedTransaction({
+          feeRate: 1,
+          inputs: makeSegwitInputs(10_000 + surplusSats),
+          outputs: [makeOutput(10_000)]
+        }).hasChange
+      ).toBe(hasChange)
+    }
+  )
+
+  it('accepts a payment that is only covered without change', () => {
+    const inputs = makeSegwitInputs(2000, 2000, 2000, 1314)
+    const { minerFeeSats } = estimateFundedTransaction({
       feeRate: 1,
-      fundingOutputs,
-      inputs: [input],
-      totalInputSats: 200_000
+      inputs,
+      outputs: [makeOutput(7000)]
     })
 
-    expect(feeWithoutChange).toBeGreaterThan(0)
+    expect(isTransactionUnderfunded(7314, 7000, minerFeeSats)).toBe(false)
+  })
+})
+
+describe('getMaxSpendableSats', () => {
+  it('leaves nothing over when the maximum is spent', () => {
+    const inputs = makeSegwitInputs(100_000)
+    const maxSats = getMaxSpendableSats({
+      feeRate: 3,
+      inputs,
+      otherOutputs: [makeOutput(20_000)],
+      recipientAddress: SEGWIT_ADDRESS
+    })
+    const { hasChange, minerFeeSats } = estimateFundedTransaction({
+      feeRate: 3,
+      inputs,
+      outputs: [makeOutput(20_000), makeOutput(maxSats)]
+    })
+
+    expect(hasChange).toBe(false)
+    expect(
+      getTransactionRemainingBalance(100_000, 20_000 + maxSats, minerFeeSats)
+    ).toBe(0)
   })
 })
 

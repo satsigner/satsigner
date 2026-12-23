@@ -39,7 +39,7 @@ import {
   classifyChartOutputs
 } from '@/utils/stonewall'
 import { estimateTransactionSize } from '@/utils/transaction'
-import type { MultisigSpendPolicy } from '@/utils/transaction'
+import type { MultisigSpendPolicy, TransactionSize } from '@/utils/transaction'
 import {
   getOutputMaxAllowedSats,
   isTransactionUnderfunded
@@ -59,6 +59,8 @@ type SSCurrentTransactionChartProps = Pick<
   inputs: Map<string, Utxo>
   outputs: (Omit<Output, 'to'> & { to?: string })[]
   feeRate: number
+  /** Size of the transaction as it will be built, when the caller knows it. */
+  knownSize?: TransactionSize
   effectiveMinerFeeSats?: number
   /** Sizes the inputs of a multisig account by its policy. */
   multisig?: MultisigSpendPolicy
@@ -81,6 +83,7 @@ function SSCurrentTransactionChart({
   inputs: inputMap,
   outputs: outputArray,
   feeRate: feeRateProp,
+  knownSize,
   effectiveMinerFeeSats,
   multisig,
   elevatedFeeRateHighlight = false,
@@ -106,21 +109,13 @@ function SSCurrentTransactionChart({
     [outputArray]
   )
 
-  const baseSize = estimateTransactionSize(
-    [...inputMap.values()],
-    outputArray.map((o) => ({ ...o, to: o.to || '' })),
-    { multisig }
-  )
-
-  const baseFee = Math.round(feeRateProp * baseSize.vsize)
-
-  const hasChange = totalInputValue > totalOutputValue + baseFee
-
-  const { size: txSize, vsize: txVsize } = estimateTransactionSize(
-    [...inputMap.values()],
-    outputArray.map((o) => ({ ...o, to: o.to || '' })),
-    { hasChange, multisig }
-  )
+  const { size: txSize, vsize: txVsize } =
+    knownSize ??
+    estimateTransactionSize(
+      inputArray,
+      outputArray.map((o) => ({ ...o, to: o.to || '' })),
+      { multisig }
+    )
 
   const safeTxSize = Number.isNaN(txSize) ? 0 : txSize
   const safeTxVsize = Number.isNaN(txVsize) ? 0 : txVsize

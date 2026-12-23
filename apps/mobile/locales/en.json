@@ -4658,7 +4658,7 @@
     "draftWarningTitle": "Unfinished transaction",
     "dustChange.addToFee": "Add to miner fee",
     "dustChange.addToOutputs": "Distribute to outputs",
-    "dustChange.description": "Remaining change of %{amount} sats is below the dust limit (546 sats) and cannot be sent as a separate output.",
+    "dustChange.description": "The remaining %{amount} sats are too few for a change output of their own. Add them to the miner fee or to the outputs.",
     "dustChange.title": "Dust change",
     "edit.label.transaction": "Edit transaction label",
     "edit.label.utxo": "Edit UTXO label",

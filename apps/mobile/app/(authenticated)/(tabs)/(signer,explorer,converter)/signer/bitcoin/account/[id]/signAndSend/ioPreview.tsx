@@ -135,9 +135,10 @@ import {
   getMultisigSpendPolicy
 } from '@/utils/transaction'
 import {
+  estimateFundedTransaction,
   getCommittedTransactionOutputSats,
   getFundingMinerFeeSats,
-  getProjectedMinerFeeSats,
+  getMaxSpendableSats,
   getTransactionRemainingBalance,
   isTransactionUnderfunded,
   shouldDeferUnderfundedWarning
@@ -529,25 +530,10 @@ export default function IOPreview() {
   )
   const utxosSelectedValue = sumUtxoValues([...inputs.values()])
 
-  const baseTransactionSize = useMemo(() => {
-    const { size, vsize } = estimateTransactionSize(
-      [...inputs.values()],
-      outputs,
-      { multisig }
-    )
-    return { size, vsize }
-  }, [inputs, outputs, multisig])
-
-  const baseMinerFee = useMemo(
-    () => Math.round(localFeeRate * baseTransactionSize.vsize),
-    [localFeeRate, baseTransactionSize.vsize]
-  )
-
   const totalOutputValue = useMemo(
     () => outputs.reduce((sum, output) => sum + output.amount, 0),
     [outputs]
   )
-  const hasChange = utxosSelectedValue > totalOutputValue + baseMinerFee
 
   const orphanedInputs = getOrphanedInputs(inputs.values(), account.utxos)
   const hasOrphanedInputs = orphanedInputs.length > 0
@@ -560,7 +546,6 @@ export default function IOPreview() {
   const [currentOutputNumber, setCurrentOutputNumber] = useState(1)
   const [outputTo, setOutputTo] = useState('')
   const [outputAmount, setOutputAmount] = useState(DUST_LIMIT)
-  const [originalOutputAmount, setOriginalOutputAmount] = useState(0)
   const [outputLabel, setOutputLabel] = useState('')
   const {
     adopt: adoptBrantaPayee,
@@ -705,20 +690,6 @@ export default function IOPreview() {
     }
   })
 
-  const transactionSize = useMemo(() => {
-    const { size, vsize } = estimateTransactionSize(
-      [...inputs.values()],
-      outputs,
-      { hasChange, multisig }
-    )
-    return { size, vsize }
-  }, [inputs, outputs, hasChange, multisig])
-
-  const minerFee = useMemo(
-    () => Math.round(localFeeRate * transactionSize.vsize),
-    [localFeeRate, transactionSize.vsize]
-  )
-
   const stonewallPaymentContext = getStonewallPaymentContext({
     accountAddresses: account.addresses,
     accountScriptVersion: account.keys[0]?.scriptVersion,
@@ -756,15 +727,16 @@ export default function IOPreview() {
     chartStonewallPreviewOutputs.map((output) => output.amount)
   )
 
-  const fundingOutputsForSize = [...outputs, ...chartStonewallPreviewOutputs]
-
-  const projectedMinerFee = getProjectedMinerFeeSats({
-    committedOutputSats,
+  const {
+    hasChange,
+    minerFeeSats: projectedMinerFee,
+    size,
+    vsize
+  } = estimateFundedTransaction({
     feeRate: localFeeRate,
-    fundingOutputs: fundingOutputsForSize,
     inputs: [...inputs.values()],
     multisig,
-    totalInputSats: utxosSelectedValue
+    outputs: [...outputs, ...chartStonewallPreviewOutputs]
   })
 
   const fundingMinerFee = getFundingMinerFeeSats({
@@ -836,6 +808,16 @@ export default function IOPreview() {
       fundingMinerFee
     )
 
+  const outputMaxSats = getMaxSpendableSats({
+    feeRate: localFeeRate,
+    inputs: [...inputs.values()],
+    multisig,
+    otherOutputs: outputs.filter(
+      (output) => output.localId !== currentOutputLocalId
+    ),
+    recipientAddress: stripBitcoinPrefix(outputTo).trim() || changeAddress
+  })
+
   const singleTxOutputs = buildSingleTxChartOutputs({
     changeAddress,
     outputs,
@@ -902,8 +884,8 @@ export default function IOPreview() {
     if (selectedAutoSelectUtxos === 'privacy') {
       return
     }
-    setFee(Math.round(localFeeRate * transactionSize.vsize))
-  }, [localFeeRate, transactionSize, selectedAutoSelectUtxos, setFee])
+    setFee(projectedMinerFee)
+  }, [projectedMinerFee, selectedAutoSelectUtxos, setFee])
 
   function handleContentScanned(content: DetectedContent) {
     if (addingOutputRef.current) {
@@ -925,7 +907,6 @@ export default function IOPreview() {
     setCurrentOutputNumber(outputs.length + 1)
     setOutputTo('')
     setOutputAmount(DUST_LIMIT)
-    setOriginalOutputAmount(0)
     setOutputLabel('')
     adoptBrantaPayee(null)
   }
@@ -1142,7 +1123,6 @@ export default function IOPreview() {
     if (outputIndex !== -1) {
       setOutputTo(outputs[outputIndex].to)
       setOutputAmount(outputs[outputIndex].amount)
-      setOriginalOutputAmount(outputs[outputIndex].amount)
       setOutputLabel(outputs[outputIndex].label)
       adoptBrantaPayee(outputs[outputIndex].branta ?? null)
       setCurrentOutputNumber(outputIndex + 1)
@@ -1160,7 +1140,6 @@ export default function IOPreview() {
     const preview = chartStonewallPreviewOutputs[previewIndex]
     setOutputTo(preview.to)
     setOutputAmount(preview.amount)
-    setOriginalOutputAmount(preview.amount)
     setOutputLabel(preview.label)
     setCurrentOutputNumber(outputs.length + previewIndex + 1)
     setAddOutputModalVisible(true)
@@ -1236,13 +1215,13 @@ export default function IOPreview() {
       return
     }
 
-    if (remainingBalance > 0 && remainingBalance < DUST_LIMIT) {
+    if (remainingBalance > 0 && !hasChange) {
       setPendingDustAmount(remainingBalance)
       setDustChangeModalVisible(true)
       return
     }
 
-    if (remainingBalance >= DUST_LIMIT) {
+    if (hasChange) {
       if (!changeAddress) {
         toast.error(t('transaction.error.ChangeAddressNotAvailable'))
         return
@@ -1332,7 +1311,7 @@ export default function IOPreview() {
 
   function handleDustToFee() {
     setDustChangeModalVisible(false)
-    // Dust absorbed into miner fee — proceed without change output
+    setFee(fundingMinerFee + pendingDustAmount)
     proceedToPreview()
   }
 
@@ -1427,6 +1406,7 @@ export default function IOPreview() {
               inputs={inputs}
               outputs={singleTxOutputs}
               feeRate={localFeeRate}
+              knownSize={{ size, vsize }}
               minerFeeSats={fundingMinerFee}
               multisig={multisig}
               elevatedFeeRateHighlight={elevatedFeeRateHighlight}
@@ -1443,6 +1423,7 @@ export default function IOPreview() {
               inputs={inputs}
               outputs={singleTxOutputs}
               feeRate={localFeeRate}
+              knownSize={{ size, vsize }}
               effectiveMinerFeeSats={fundingMinerFee}
               multisig={multisig}
               elevatedFeeRateHighlight={elevatedFeeRateHighlight}
@@ -1810,20 +1791,9 @@ export default function IOPreview() {
                       privacyMode={privacyMode}
                       key={`amount-input-${outputsCount}`}
                       min={DUST_LIMIT}
-                      max={
-                        currentOutputLocalId
-                          ? Math.max(
-                              remainingSats + originalOutputAmount - minerFee,
-                              DUST_LIMIT
-                            )
-                          : Math.max(remainingSats - minerFee, DUST_LIMIT)
-                      }
+                      max={Math.max(outputMaxSats, DUST_LIMIT)}
                       value={outputAmount}
-                      remainingSats={
-                        currentOutputLocalId
-                          ? remainingSats + originalOutputAmount - minerFee
-                          : remainingSats - minerFee
-                      }
+                      remainingSats={outputMaxSats}
                       onValueChange={(value) => {
                         if (addingOutputRef.current) {
                           return
@@ -2190,7 +2160,7 @@ export default function IOPreview() {
           <SSFeeInput
             value={sheetFeeRate}
             onValueChange={handleFeeRateChange}
-            vbytes={transactionSize.vsize}
+            vbytes={vsize}
             max={feeRateSliderMax}
             inputMax={feeRateInputMax}
             estimatedBlock={estimatedTargetBlocks}
