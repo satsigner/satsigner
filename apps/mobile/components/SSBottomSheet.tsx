@@ -1,9 +1,11 @@
 import BottomSheet, {
   BottomSheetScrollView,
-  BottomSheetView
+  BottomSheetView,
+  useBottomSheetInternal
 } from '@gorhom/bottom-sheet'
 import type { BottomSheetMethods } from '@gorhom/bottom-sheet/lib/typescript/types'
-import { StyleSheet } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import type { BlurEvent, FocusEvent } from 'react-native'
 
 import SSVStack from '@/layouts/SSVStack'
 import { Colors, Layout } from '@/styles'
@@ -22,6 +24,28 @@ type SSBottomSheetProps = {
   onClose?: () => void
 }
 
+// The sheet only moves above the keyboard for inputs it knows are focused.
+function SSBottomSheetContent({ children }: { children: React.ReactNode }) {
+  const { animatedKeyboardState } = useBottomSheetInternal()
+
+  function trackFocusedInput({ nativeEvent: { target } }: FocusEvent) {
+    animatedKeyboardState.set((state) => ({ ...state, target }))
+  }
+
+  function releaseFocusedInput({ nativeEvent: { target } }: BlurEvent) {
+    if (animatedKeyboardState.get().target !== target) {
+      return
+    }
+    animatedKeyboardState.set((state) => ({ ...state, target: undefined }))
+  }
+
+  return (
+    <View onFocus={trackFocusedInput} onBlur={releaseFocusedInput}>
+      {children}
+    </View>
+  )
+}
+
 function SSBottomSheet({
   title,
   snapPoints = ['50%'],
@@ -35,12 +59,14 @@ function SSBottomSheet({
     paddingHorizontal: paddingX ? Layout.mainContainer.paddingHorizontal : 0
   }
   const content = (
-    <SSVStack>
-      <SSText uppercase center>
-        {title}
-      </SSText>
-      {children}
-    </SSVStack>
+    <SSBottomSheetContent>
+      <SSVStack>
+        <SSText uppercase center>
+          {title}
+        </SSText>
+        {children}
+      </SSVStack>
+    </SSBottomSheetContent>
   )
 
   return (
@@ -50,6 +76,7 @@ function SSBottomSheet({
       snapPoints={snapPoints}
       enablePanDownToClose
       enableContentPanningGesture={scrollable}
+      keyboardBlurBehavior="restore"
       onClose={onClose}
       backgroundStyle={styles.background}
       handleStyle={styles.handle}
