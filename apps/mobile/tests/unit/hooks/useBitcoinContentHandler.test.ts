@@ -1,3 +1,4 @@
+import * as bitcoinjs from 'bitcoinjs-lib'
 import { createElement } from 'react'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
@@ -73,6 +74,15 @@ function uriContent(uri: string): DetectedContent {
   return { cleaned: uri, isValid: true, raw: uri, type: 'bitcoin_uri' }
 }
 
+function rawTransactionContent(witness: Uint8Array[]): DetectedContent {
+  const transaction = new bitcoinjs.Transaction()
+  transaction.addInput(new Uint8Array(32), 0)
+  transaction.setWitness(0, witness)
+  transaction.addOutput(bitcoinjs.address.toOutputScript(ADDRESS), 500n)
+  const cleaned = transaction.toHex()
+  return { cleaned, isValid: true, raw: cleaned, type: 'bitcoin_transaction' }
+}
+
 const mounted: ReactTestRenderer[] = []
 
 type BitcoinContentHandler = ReturnType<typeof useBitcoinContentHandler>
@@ -128,6 +138,33 @@ describe('useBitcoinContentHandler', () => {
       expect(outputs[0]).toMatchObject({ amount: 100_000, to: ADDRESS })
     }
   )
+
+  it('opens a signed transaction ready to broadcast', async () => {
+    const { hook, onError } = renderHandler(makeAccount(1_000_000))
+    const content = rawTransactionContent([new Uint8Array(64)])
+    await act(async () => {
+      await hook.current?.handleContentScanned(content)
+    })
+    expect(onError).not.toHaveBeenCalled()
+    expect(useTransactionBuilderStore.getState()).toMatchObject({
+      accountId: 'acc-1',
+      signedTx: content.cleaned
+    })
+    expect(mockNavigate).toHaveBeenCalledWith({
+      params: { id: 'acc-1' },
+      pathname: '/signer/bitcoin/account/[id]/signAndSend/signTransaction'
+    })
+  })
+
+  it('refuses a raw transaction without signatures', async () => {
+    const { hook, onError } = renderHandler(makeAccount(1_000_000))
+    await act(async () => {
+      await hook.current?.handleContentScanned(rawTransactionContent([]))
+    })
+    expect(onError).toHaveBeenCalledWith(t('transaction.preview.unsignedPsbt'))
+    expect(useTransactionBuilderStore.getState().signedTx).toBeUndefined()
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
 
   it('tells the user when a bitcoin uri holds no usable address', async () => {
     const { hook, onError } = renderHandler(makeAccount(1_000_000))

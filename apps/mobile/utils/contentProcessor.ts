@@ -63,6 +63,7 @@ export type BitcoinContentActions = {
   setFeeRate?: (rate: number) => void
   setRbf?: (enabled: boolean) => void
   setSignedPsbts?: (psbts: Map<number, string>) => void
+  setSignedTx?: (signedTx: string) => void
   setPsbt?: (psbt: PsbtLike) => void
   setPayjoinUri?: (uri: string | undefined) => void
   promptBitcoinUriExceedsBalance?: (
@@ -287,8 +288,8 @@ export function getBitcoinContentHref(
     }
     case 'bitcoin_transaction': {
       return {
-        params: { id: accountId, signedPsbt: content.cleaned },
-        pathname: '/signer/bitcoin/account/[id]/signAndSend/previewTransaction'
+        params: { id: accountId },
+        pathname: '/signer/bitcoin/account/[id]/signAndSend/signTransaction'
       }
     }
     case 'bitcoin_descriptor': {
@@ -307,6 +308,27 @@ export function getBitcoinContentHref(
       return null
     }
   }
+}
+
+export function startNewDraft(
+  actions: Pick<BitcoinContentActions, 'clearTransaction' | 'setAccountId'>,
+  accountId: string
+) {
+  actions.clearTransaction?.()
+  actions.setAccountId?.(accountId)
+}
+
+/** Replaces the account's draft with a transaction that only needs sending. */
+export function startSignedTransactionDraft(
+  actions: Pick<
+    BitcoinContentActions,
+    'clearTransaction' | 'setAccountId' | 'setSignedTx'
+  >,
+  accountId: string,
+  signedTx: string
+) {
+  startNewDraft(actions, accountId)
+  actions.setSignedTx?.(signedTx)
 }
 
 export function indexSignedPsbts(

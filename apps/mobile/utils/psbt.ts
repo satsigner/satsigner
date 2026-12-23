@@ -659,7 +659,7 @@ export function finalizeOpenInputs(psbt: bitcoinjs.Psbt) {
   }
 }
 
-function hasAnySignature(signedData: string): boolean {
+export function hasAnySignature(signedData: string): boolean {
   if (isPSBT(signedData)) {
     const psbt = bitcoinjs.Psbt.fromBase64(normalizePsbtToBase64(signedData))
     return psbt.data.inputs.some(isSignedInput)

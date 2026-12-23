@@ -102,6 +102,17 @@ describe('recordSentTransaction', () => {
     expect(updateAccount).not.toHaveBeenCalled()
   })
 
+  it('leaves a pasted transaction with unknown amounts to the sync', () => {
+    const builder = useTransactionBuilderStore.getState()
+    builder.clearTransaction()
+    builder.setSignedTx(sentTransactionHex())
+
+    recordSentTransaction(ACCOUNT_ID, TXID)
+
+    expect(importLabels).not.toHaveBeenCalled()
+    expect(updateAccount).not.toHaveBeenCalled()
+  })
+
   it('leaves an unknown account alone', () => {
     recordSentTransaction('missing', TXID)
 
