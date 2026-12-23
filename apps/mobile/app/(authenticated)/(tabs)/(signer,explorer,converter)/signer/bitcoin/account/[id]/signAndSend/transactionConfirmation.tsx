@@ -52,9 +52,11 @@ export default function TransactionConfirmation() {
     setExternalWarningModalVisible(true)
   }
 
-  function handleOpenExternalWebsite() {
+  // iOS shows the browser on top of the modal and takes it down together with
+  // it, so the modal has to stay until the browser is closed.
+  async function handleOpenExternalWebsite() {
     if (mempoolTxUrl) {
-      WebBrowser.openBrowserAsync(mempoolTxUrl)
+      await WebBrowser.openBrowserAsync(mempoolTxUrl).catch(() => null)
     }
     setExternalWarningModalVisible(false)
   }
