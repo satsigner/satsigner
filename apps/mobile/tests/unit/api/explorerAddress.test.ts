@@ -114,6 +114,22 @@ describe('fetchExplorerAddressFromBackend', () => {
     expect(result.utxos[0]?.value).toBe(2000)
   })
 
+  it('keeps the total transaction count of an esplora address', async () => {
+    mockGetAddress.mockResolvedValueOnce({
+      chain_stats: { funded_txo_sum: 2000, spent_txo_sum: 0, tx_count: 120 },
+      mempool_stats: { funded_txo_sum: 0, spent_txo_sum: 0, tx_count: 3 }
+    })
+
+    const result = await fetchExplorerAddressFromBackend(
+      'bc1qtest',
+      'https://esplora.example',
+      'esplora',
+      'bitcoin'
+    )
+    expect(result.txCount).toBe(123)
+    expect(result.txids).toHaveLength(1)
+  })
+
   it('keeps balance when utxo list is rejected', async () => {
     mockGetAddressUtxos.mockRejectedValueOnce(new Error('HTTP 400'))
 

@@ -1949,6 +1949,7 @@
     "require.rpcUsername": "RPC username is required"
   },
   "explorer": {
+    "address.utxosNotListed": "This address has too many UTXOs for the server to list",
     "block.date": "Date (from header)",
     "block.dateMedian": "Date (from median)",
     "block.difficulty": "Difficulty",

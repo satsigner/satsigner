@@ -38,6 +38,7 @@ import type { ExplorerAddressUtxo } from '@/types/explorer/address'
 import type { Utxo } from '@/types/models/Utxo'
 import type { DisplayPreferences } from '@/types/ui/displayPreferences'
 import { analyzeExplorerAddressExposure } from '@/utils/addressExposure'
+import { getExplorerAddressCounts } from '@/utils/explorerAddressCounts'
 import { formatExplorerBackendSource } from '@/utils/explorerCapabilities'
 import { formatMaskedSats } from '@/utils/format'
 import { resolveExplorerAddressParam } from '@/utils/parse'
@@ -45,6 +46,7 @@ import { resolveExplorerAddressParam } from '@/utils/parse'
 const tn = _tn('explorer.address')
 
 const EMPTY_UTXO_SELECTION: Utxo[] = []
+const EMPTY_COUNTS = { txCount: 0, utxoCount: 0 }
 const UTXO_BUBBLE_CHART_HEIGHT = 280
 const TOGGLE_ICON_SIZE = 16
 const LOADER_SIZE = 80
@@ -145,6 +147,9 @@ export default function ExplorerAddressDetail() {
       : sourceLabel
 
   const totalBalance = data ? Math.max(0, data.confirmed + data.unconfirmed) : 0
+  const { txCount, utxoCount } = data
+    ? getExplorerAddressCounts(data)
+    : EMPTY_COUNTS
   const exposureAnalysis = data
     ? analyzeExplorerAddressExposure(
         {
@@ -152,8 +157,8 @@ export default function ExplorerAddressDetail() {
           balance: totalBalance,
           fundedCount: data.fundedTxoCount,
           spentCount: data.spentTxoCount,
-          txCount: data.txids.length,
-          utxoCount: data.utxos.length
+          txCount,
+          utxoCount
         },
         { taprootExposed: flagTaprootExposure }
       )
@@ -259,15 +264,15 @@ export default function ExplorerAddressDetail() {
               </SSVStack>
               <SSHStack gap="xs">
                 <SSText>
-                  {data.utxos.length}{' '}
-                  {data.utxos.length === 1
+                  {utxoCount.toLocaleString()}{' '}
+                  {utxoCount === 1
                     ? t('bitcoin.utxo').toLowerCase()
                     : t('bitcoin.utxos').toLowerCase()}
                 </SSText>
                 <SSText color="muted">·</SSText>
                 <SSText>
-                  {data.txids.length}{' '}
-                  {data.txids.length === 1
+                  {txCount.toLocaleString()}{' '}
+                  {txCount === 1
                     ? t('bitcoin.transaction').toLowerCase()
                     : t('bitcoin.transactions').toLowerCase()}
                 </SSText>
@@ -298,8 +303,8 @@ export default function ExplorerAddressDetail() {
                     display.useZeroPadding
                   )
                 ],
-                [tn('utxoCount'), data.utxos.length.toString()],
-                [tn('txCount'), data.txids.length.toString()]
+                [tn('utxoCount'), utxoCount.toLocaleString()],
+                [tn('txCount'), txCount.toLocaleString()]
               ]}
             />
 
@@ -351,7 +356,7 @@ export default function ExplorerAddressDetail() {
 
               {data.utxos.length === 0 ? (
                 <SSText color="muted" size="sm">
-                  {tn('noUtxos')}
+                  {utxoCount === 0 ? tn('noUtxos') : tn('utxosNotListed')}
                 </SSText>
               ) : utxoView === 'bubbles' ? (
                 <GestureHandlerRootView style={styles.bubbleChart}>
