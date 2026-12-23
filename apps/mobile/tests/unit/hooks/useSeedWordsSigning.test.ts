@@ -9,7 +9,7 @@ type SeedSigning = ReturnType<typeof useSeedWordsSigning>
 
 // Renders the hook with the cosigner index held in state, as the page does.
 async function renderSeedSigning() {
-  const signWithMnemonic = jest.fn()
+  const signWithMnemonic = jest.fn(() => true)
   const onNotice = jest.fn()
   const hook: { current: SeedSigning | null; cosignerIndex: number | null } = {
     cosignerIndex: null,
@@ -60,6 +60,23 @@ describe('useSeedWordsSigning', () => {
     expect(signWithMnemonic).toHaveBeenCalledWith(2, MNEMONIC)
     expect(hook.current?.seedWordsModalVisible).toBe(false)
     expect(hook.cosignerIndex).toBeNull()
+  })
+
+  it('keeps the form open when the seed cannot sign', async () => {
+    const { hook, signWithMnemonic } = await renderSeedSigning()
+    signWithMnemonic.mockReturnValue(false)
+
+    act(() => {
+      hook.current?.startSeedWordsSigning(2)
+      hook.current?.confirmWordCount()
+      hook.current?.handleMnemonicValid(MNEMONIC)
+    })
+    act(() => {
+      hook.current?.submitSeedWords()
+    })
+
+    expect(hook.current?.seedWordsModalVisible).toBe(true)
+    expect(hook.cosignerIndex).toBe(2)
   })
 
   it('refuses to sign once the mnemonic became invalid', async () => {

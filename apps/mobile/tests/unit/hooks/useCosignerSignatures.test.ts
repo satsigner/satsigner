@@ -87,6 +87,31 @@ function makeAccount(): Account {
   }
 }
 
+const FINGERPRINTS = ['aaaaaaaa', 'bbbbbbbb']
+
+function accountWithFingerprints(): Account {
+  const account = makeAccount()
+  return {
+    ...account,
+    keys: account.keys.map((key, index) => ({
+      ...key,
+      fingerprint: FINGERPRINTS[index]
+    }))
+  }
+}
+
+function withDerivations(psbtBase64: string) {
+  return bitcoinjs.Psbt.fromBase64(psbtBase64)
+    .updateInput(0, {
+      bip32Derivation: PUBKEYS.map((pubkey, index) => ({
+        masterFingerprint: Buffer.from(FINGERPRINTS[index], 'hex'),
+        path: 'm/0/0',
+        pubkey
+      }))
+    })
+    .toBase64()
+}
+
 const mounted: ReactTestRenderer[] = []
 
 type CosignerSignatures = ReturnType<typeof useCosignerSignatures>
@@ -168,6 +193,26 @@ describe('useCosignerSignatures', () => {
     expect(hook.current?.signedPsbts.has(0)).toBe(false)
     expect(onNotice).toHaveBeenCalledWith({
       key: 'common.error.transactionMismatch',
+      type: 'error'
+    })
+  })
+
+  it('rejects a PSBT without a signature of the chosen key', async () => {
+    const original = withDerivations(buildMultisigPsbt())
+    reviewPsbt(original)
+    const { hook, onNotice } = await renderCosignerSignatures({
+      account: accountWithFingerprints()
+    })
+
+    act(() => {
+      expect(
+        hook.current?.importSignedDataMatchingPsbt(0, signAs(1, original))
+      ).toBe(false)
+    })
+
+    expect(hook.current?.signedPsbts.has(0)).toBe(false)
+    expect(onNotice).toHaveBeenCalledWith({
+      key: 'transaction.preview.missingCosignerSignature',
       type: 'error'
     })
   })

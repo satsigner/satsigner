@@ -19,7 +19,10 @@ import type { MultisigScriptType } from '@/types/models/Script'
 import type { Network as AppNetwork } from '@/types/settings/blockchain'
 import type { Notice } from '@/types/ui/notice'
 import { mnemonicToSeed, validateMnemonic } from '@/utils/bip39'
-import { bitcoinjsNetwork } from '@/utils/bitcoin'
+import {
+  bitcoinjsNetwork,
+  getMultisigScriptTypeFromScriptVersion
+} from '@/utils/bitcoin'
 import { bytesEqual } from '@/utils/byteArray'
 import { stripBitcoinPrefix } from '@/utils/parse'
 
@@ -59,7 +62,7 @@ type PsbtValidation = {
 type SigningResult = {
   success: boolean
   originalPSBT?: string
-  signedPSBT?: string
+  signedPSBT: string
   inputIndex?: number
   inputIndices?: number[]
   publicKey?: string
@@ -162,7 +165,7 @@ export function findMatchingAccount(
   return null
 }
 
-export function signPSBTWithSeed(
+function signPSBTWithSeed(
   psbtBase64: string,
   seedWords: string,
   scriptType: MultisigScriptType = 'P2WSH'
@@ -307,6 +310,22 @@ export function signPSBTWithSeed(
     success: true,
     validation
   }
+}
+
+export function signPsbtAsCosigner(
+  psbtBase64: string,
+  cosignerKey: Key,
+  mnemonic: string
+): { signedPsbtBase64: string } | { errorKey: string } {
+  const { signedPSBT } = signPSBTWithSeed(
+    psbtBase64,
+    mnemonic,
+    getMultisigScriptTypeFromScriptVersion(cosignerKey.scriptVersion || 'P2WSH')
+  )
+  if (lacksCosignerSignature(signedPSBT, cosignerKey)) {
+    return { errorKey: 'transaction.preview.seedOfOtherKey' }
+  }
+  return { signedPsbtBase64: signedPSBT }
 }
 
 function getSignedPSBTValidationInfo(signedPSBT: string) {
@@ -1037,6 +1056,17 @@ function validateCosignerSignature(
   return hasSignature
 }
 
+// False too when the PSBT doesn't name the cosigner's public key: whether the
+// signature is there can't be told then.
+export function lacksCosignerSignature(psbtBase64: string, cosignerKey: Key) {
+  const psbt = bitcoinjs.Psbt.fromBase64(psbtBase64)
+  const cosignerPublicKey = extractCosignerPublicKey(psbt, cosignerKey)
+  return (
+    cosignerPublicKey !== '' &&
+    !checkSignatureForPublicKey(psbt, cosignerPublicKey)
+  )
+}
+
 function extractCosignerPublicKey(
   psbt: bitcoinjs.Psbt,
   cosignerKey: Key
@@ -1282,6 +1312,10 @@ export function getCollectedSignedPsbts(signedPsbts: Map<number, string>) {
   )
 }
 
+export function countValidSignatures(validationResults: Map<number, boolean>) {
+  return [...validationResults.values()].filter(Boolean).length
+}
+
 // True when a multisig account has at least `keysRequired` valid signatures.
 export function hasAllRequiredSignatures(
   account: Account | undefined,
@@ -1291,8 +1325,7 @@ export function hasAllRequiredSignatures(
     return false
   }
   const requiredSignatures = account.keysRequired || account.keys.length
-  const validSignatures = [...validationResults.values()].filter(Boolean).length
-  return validSignatures >= requiredSignatures
+  return countValidSignatures(validationResults) >= requiredSignatures
 }
 
 // A failed PSBT operation: the i18n key (and params) of what to tell the user.

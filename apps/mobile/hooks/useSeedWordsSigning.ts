@@ -7,7 +7,7 @@ import type { Notice } from '@/types/ui/notice'
 type UseSeedWordsSigningParams = {
   selectedCosignerIndex: number | null
   setSelectedCosignerIndex: (cosignerIndex: number | null) => void
-  signWithMnemonic: (cosignerIndex: number, mnemonic: string) => void
+  signWithMnemonic: (cosignerIndex: number, mnemonic: string) => boolean
   onNotice: (notice: Notice) => void
 }
 
@@ -53,11 +53,9 @@ export function useSeedWordsSigning({
       return
     }
 
-    signWithMnemonic(selectedCosignerIndex, currentMnemonic)
-
-    setSeedWordsModalVisible(false)
-    setCurrentMnemonic('')
-    setSelectedCosignerIndex(null)
+    if (signWithMnemonic(selectedCosignerIndex, currentMnemonic)) {
+      closeSeedWordsModal()
+    }
   }
 
   function closeSeedWordsModal() {

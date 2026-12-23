@@ -54,7 +54,11 @@ import { isPSBT } from '@/utils/bitcoinContent'
 import type { DetectedContent } from '@/utils/contentDetector'
 import { formatMessage } from '@/utils/notice'
 import { formatPayjoinSummary } from '@/utils/payjoinInvoice'
-import { getCollectedSignedPsbts, getPsbtTxidOrFallback } from '@/utils/psbt'
+import {
+  countValidSignatures,
+  getCollectedSignedPsbts,
+  getPsbtTxidOrFallback
+} from '@/utils/psbt'
 import {
   buildKnownTxIds,
   buildOutpointLabelsByRef,
@@ -421,7 +425,7 @@ function PreviewTransaction() {
     account,
     canShareWithGroup:
       !!account.nostr?.autoSync && !!txBuilderResult?.toBase64(),
-    collectedSignatures: getCollectedSignedPsbts(signedPsbts).size,
+    collectedSignatures: countValidSignatures(validationResults),
     isSignDisabled:
       !transactionId ||
       psbtBuildStatus !== 'idle' ||

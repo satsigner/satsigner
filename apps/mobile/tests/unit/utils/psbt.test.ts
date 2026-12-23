@@ -1,9 +1,11 @@
 import * as ecc from '@bitcoinerlab/secp256k1'
+import BIP32Factory from 'bip32'
 import * as bitcoinjs from 'bitcoinjs-lib'
 
 import { PSBT_MAGIC_BASE64, PSBT_MAGIC_HEX } from '@/constants/btc'
 import { required } from '@/tests/utils/required'
 import type { Account, Key } from '@/types/models/Account'
+import { mnemonicToSeed } from '@/utils/bip39'
 import {
   bindImportedSignature,
   combinePsbts,
@@ -17,11 +19,13 @@ import {
   getPsbtExtractionNotice,
   getPsbtTxidOrFallback,
   hasAllRequiredSignatures,
+  countValidSignatures,
   hasEnoughSignatures,
   normalizePsbtToBase64,
   parseWitnessScript,
   validateCosignerSignatures,
   readPartiallySignedPsbt,
+  signPsbtAsCosigner,
   signedTransactionMatchesPsbt
 } from '@/utils/psbt'
 
@@ -228,6 +232,88 @@ const MULTISIG_KEY: Key = {
   iv: '',
   secret: ''
 }
+
+const COSIGNER_MNEMONICS = [
+  'peanut give off swap name wool avoid pattern airport ordinary average spoil',
+  'hope problem brown spray custom receive remember hole junior help marriage dream'
+]
+const COSIGNER_PATH = "m/48'/1'/0'/2'/0/0"
+
+function cosignerDerivation(mnemonic: string, passphrase = '') {
+  const root = BIP32Factory(ecc).fromSeed(mnemonicToSeed(mnemonic, passphrase))
+  return {
+    masterFingerprint: root.fingerprint,
+    path: COSIGNER_PATH,
+    pubkey: root.derivePath(COSIGNER_PATH).publicKey
+  }
+}
+
+function buildCosignerPsbt(
+  derivations: ReturnType<typeof cosignerDerivation>[]
+) {
+  const p2wsh = bitcoinjs.payments.p2wsh({
+    redeem: bitcoinjs.payments.p2ms({
+      m: 1,
+      pubkeys: derivations.map(({ pubkey }) => pubkey)
+    })
+  })
+  const script = required(p2wsh.output)
+  const psbt = new bitcoinjs.Psbt()
+  psbt.addInput({
+    bip32Derivation: derivations,
+    hash: Buffer.alloc(32, 0x11),
+    index: 0,
+    witnessScript: p2wsh.redeem?.output,
+    witnessUtxo: { script, value: 100_000n }
+  })
+  psbt.addOutput({ script, value: 90_000n })
+  return psbt.toBase64()
+}
+
+function cosignerKey(derivation: ReturnType<typeof cosignerDerivation>): Key {
+  return {
+    ...MULTISIG_KEY,
+    fingerprint: Buffer.from(derivation.masterFingerprint).toString('hex'),
+    scriptVersion: 'P2WSH'
+  }
+}
+
+describe('signPsbtAsCosigner', () => {
+  const derivations = COSIGNER_MNEMONICS.map((mnemonic) =>
+    cosignerDerivation(mnemonic)
+  )
+
+  it("signs with the seed of the cosigner's key", () => {
+    const result = signPsbtAsCosigner(
+      buildCosignerPsbt(derivations),
+      cosignerKey(derivations[0]),
+      COSIGNER_MNEMONICS[0]
+    )
+    expect(result).toHaveProperty('signedPsbtBase64')
+  })
+
+  it('refuses the seed of another cosigner', () => {
+    const result = signPsbtAsCosigner(
+      buildCosignerPsbt(derivations),
+      cosignerKey(derivations[0]),
+      COSIGNER_MNEMONICS[1]
+    )
+    expect(result).toStrictEqual({
+      errorKey: 'transaction.preview.seedOfOtherKey'
+    })
+  })
+})
+
+describe('countValidSignatures', () => {
+  it('leaves out the signatures of a wrong key', () => {
+    const validationResults = new Map([
+      [0, true],
+      [1, false]
+    ])
+    expect(countValidSignatures(validationResults)).toBe(1)
+  })
+})
+
 const MULTISIG_ACCOUNT: Account = {
   addresses: [],
   createdAt: new Date('2024-01-01'),
