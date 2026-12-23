@@ -21,11 +21,12 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useArkStore } from '@/store/ark'
 import { usePriceStore } from '@/store/price'
+import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
 import { sumArkVtxoSats } from '@/utils/arkVtxo'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import type { DetectedContent } from '@/utils/contentDetector'
-import { formatFiatPrice, formatNumber, truncate } from '@/utils/format'
+import { formatFiatPrice, formatMaskedNumber, truncate } from '@/utils/format'
 import { validateAddress } from '@/utils/validation'
 
 const OFFBOARD_CONTEXT = 'bitcoin' as const
@@ -52,6 +53,8 @@ export default function ArkSendOffboardPage() {
   const [btcPrice, fiatCurrency] = usePriceStore(
     useShallow((state) => [state.btcPrice, state.fiatCurrency])
   )
+
+  const privacyMode = useSettingsStore((state) => state.privacyMode)
 
   const vtxosQuery = useArkSpendableVtxos(id)
   const offboardMutation = useArkOffboard(id)
@@ -245,7 +248,7 @@ export default function ArkSendOffboardPage() {
               renderItem={({ item }) => {
                 const truncatedId = truncate(item.id, VTXO_ID_TRUNCATE_CHARS)
                 const description =
-                  btcPrice > 0
+                  btcPrice > 0 && !privacyMode
                     ? `${formatFiatPrice(item.amountSats, btcPrice)} ${fiatCurrency}`
                     : ''
                 return (
@@ -254,7 +257,7 @@ export default function ArkSendOffboardPage() {
                       <SSCheckbox
                         selected={selectedIds.has(item.id)}
                         onPress={() => toggleVtxo(item.id)}
-                        label={`${formatNumber(item.amountSats)} ${t('bitcoin.sats')}`}
+                        label={`${formatMaskedNumber(item.amountSats, privacyMode)} ${t('bitcoin.sats')}`}
                         description={description}
                         labelProps={{ color: 'white', size: 'sm' }}
                       />
@@ -282,7 +285,7 @@ export default function ArkSendOffboardPage() {
           <SSVStack gap="xs">
             <SSText color="muted" size="xs">
               {t('ark.offboard.selectedSummary', {
-                amount: formatNumber(selectedAmount),
+                amount: formatMaskedNumber(selectedAmount, privacyMode),
                 count: selectedIds.size
               })}
             </SSText>
@@ -296,7 +299,8 @@ export default function ArkSendOffboardPage() {
                     size="xs"
                     style={feeExceedsAmount ? { color: Colors.warning } : null}
                   >
-                    {formatNumber(feeSats)} {t('bitcoin.sats')}
+                    {formatMaskedNumber(feeSats, privacyMode)}{' '}
+                    {t('bitcoin.sats')}
                   </SSText>
                 ) : feeEstimateQuery.isPending ? (
                   <SSText color="muted" size="xs">

@@ -31,7 +31,7 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors, Sizes, Typography } from '@/styles'
 import { formatArkBoardConfirmationsTime } from '@/utils/arkBoard'
-import { formatNumber, formatTxId } from '@/utils/format'
+import { formatMaskedNumber, formatNumber, formatTxId } from '@/utils/format'
 
 type ReceiveTab = 'ark' | 'lightning' | 'onchain'
 
@@ -311,7 +311,10 @@ export default function ArkReceivePage() {
               {autoBoard.status === 'waitingConfirmation' && (
                 <SSText color="muted" size="sm" center>
                   {t('ark.receive.onchain.waitingConfirmation', {
-                    amount: formatNumber(autoBoard.pendingSats),
+                    amount: formatMaskedNumber(
+                      autoBoard.pendingSats,
+                      privacyMode
+                    ),
                     unit: t('bitcoin.sats')
                   })}
                 </SSText>
@@ -319,7 +322,10 @@ export default function ArkReceivePage() {
               {autoBoard.status === 'belowMinimum' && (
                 <SSText size="sm" style={{ color: Colors.warning }} center>
                   {t('ark.receive.onchain.belowMinimum', {
-                    amount: formatNumber(autoBoard.confirmedSats),
+                    amount: formatMaskedNumber(
+                      autoBoard.confirmedSats,
+                      privacyMode
+                    ),
                     unit: t('bitcoin.sats')
                   })}
                 </SSText>
@@ -361,7 +367,10 @@ export default function ArkReceivePage() {
                       style={styles.pendingRow}
                     >
                       <SSText size="sm">
-                        {formatNumber(pendingBoard.amountSats)}{' '}
+                        {formatMaskedNumber(
+                          pendingBoard.amountSats,
+                          privacyMode
+                        )}{' '}
                         {t('bitcoin.sats')}
                       </SSText>
                       <SSText color="muted" size="xs" style={styles.monospace}>

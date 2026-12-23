@@ -56,7 +56,7 @@ import {
 } from '@/utils/arkBoardSource'
 import type { ArkBoardSource } from '@/utils/arkBoardSource'
 import { setClipboard } from '@/utils/clipboard'
-import { formatNumber, formatTxId } from '@/utils/format'
+import { formatMaskedNumber, formatNumber, formatTxId } from '@/utils/format'
 
 const DEPOSIT_QR_SIZE = 200
 const PAYJOIN_LOADER_SIZE = 18
@@ -439,7 +439,7 @@ export default function ArkBoardPage() {
               {pendingSats > 0 && (
                 <SSText color="muted" size="xs">
                   {t('ark.board.balancePendingHint', {
-                    amount: formatNumber(pendingSats),
+                    amount: formatMaskedNumber(pendingSats, privacyMode),
                     unit: t('bitcoin.sats')
                   })}
                 </SSText>
@@ -603,7 +603,8 @@ export default function ArkBoardPage() {
                   style={styles.pendingRow}
                 >
                   <SSText size="sm">
-                    {formatNumber(pendingBoard.amountSats)} {t('bitcoin.sats')}
+                    {formatMaskedNumber(pendingBoard.amountSats, privacyMode)}{' '}
+                    {t('bitcoin.sats')}
                   </SSText>
                   <SSText color="muted" size="xs" style={styles.monospace}>
                     {formatTxId(pendingBoard.txid, 'wide')}
