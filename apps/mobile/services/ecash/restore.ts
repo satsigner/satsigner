@@ -4,6 +4,7 @@ import {
   getTokenProofSecrets,
   restoreProofsFromSeed
 } from '@/api/ecash'
+import { ECASH_RESTORE_COUNTER_MARGIN } from '@/constants/ecash'
 import type { EcashAccountStore, EcashProof } from '@/types/models/Ecash'
 import { buildCounterInit } from '@/utils/ecashKeysetCounters'
 
@@ -61,21 +62,17 @@ async function restoreMint(
     store.addProofs(proofs)
     store.updateMintBalance(mintUrl, getMintBalance(mintUrl, store.getProofs()))
   }
-  const restored = {
+  for (const { counter, keysetId } of result.lastCounters) {
+    store.advanceKeysetCounter(
+      keysetId,
+      counter + 1 + ECASH_RESTORE_COUNTER_MARGIN
+    )
+  }
+  return {
     complete: result.complete,
     proofsFound: proofs.length,
     totalAmount: proofs.reduce((sum, proof) => sum + proof.amount, 0)
   }
-
-  const activeKeyset = store
-    .getMints()
-    .find((mint) => mint.url === mintUrl)
-    ?.keysets.find((ks) => ks.active)
-  if (result.lastCounter === undefined || !activeKeyset) {
-    return restored
-  }
-  store.advanceKeysetCounter(activeKeyset.id, result.lastCounter + 1)
-  return restored
 }
 
 /**

@@ -30,6 +30,7 @@ import {
 } from '@/constants/ecash'
 import { HTTP_SERVER_ERROR_RANGE_START } from '@/constants/http'
 import type {
+  EcashKeysetCounter,
   EcashMeltResult,
   EcashMint,
   EcashMintResult,
@@ -660,7 +661,8 @@ export async function validateEcashToken(
 
 type SeedRestoreResult = {
   proofs: EcashProof[]
-  lastCounter?: number
+  /** Counter of the last secret the mint has signed, for each keyset. */
+  lastCounters: EcashKeysetCounter[]
   /** False when a keyset could not be scanned, so proofs may be missing. */
   complete: boolean
 }
@@ -705,7 +707,7 @@ async function scanProofsFromSeed(
 
   const allProofs: Proof[] = []
   const unscannedKeysetIds: string[] = []
-  let lastCounter: number | undefined
+  const lastCounters = new Map<string, number>()
 
   for (const keyset of sortedKeysets) {
     try {
@@ -719,12 +721,8 @@ async function scanProofsFromSeed(
       }
 
       allProofs.push(...result.proofs)
-      if (
-        result.lastCounterWithSignature !== undefined &&
-        (lastCounter === undefined ||
-          result.lastCounterWithSignature > lastCounter)
-      ) {
-        lastCounter = result.lastCounterWithSignature
+      if (result.lastCounterWithSignature !== undefined) {
+        lastCounters.set(keyset.id, result.lastCounterWithSignature)
       }
 
       let nextCounter = ECASH_RESTORE_BATCH_SIZE
@@ -739,12 +737,8 @@ async function scanProofsFromSeed(
         if (contResult.proofs.length > 0) {
           allProofs.push(...contResult.proofs)
           emptyBatches = 0
-          if (
-            contResult.lastCounterWithSignature !== undefined &&
-            (lastCounter === undefined ||
-              contResult.lastCounterWithSignature > lastCounter)
-          ) {
-            lastCounter = contResult.lastCounterWithSignature
+          if (contResult.lastCounterWithSignature !== undefined) {
+            lastCounters.set(keyset.id, contResult.lastCounterWithSignature)
           }
         } else {
           emptyBatches += 1
@@ -758,7 +752,7 @@ async function scanProofsFromSeed(
 
   const complete = unscannedKeysetIds.length === 0
   if (allProofs.length === 0) {
-    return { complete, proofs: [] }
+    return { complete, lastCounters: [], proofs: [] }
   }
 
   const proofStates = await wallet.checkProofsStates(allProofs)
@@ -769,7 +763,10 @@ async function scanProofsFromSeed(
 
   return {
     complete,
-    lastCounter,
+    lastCounters: Array.from(lastCounters, ([keysetId, counter]) => ({
+      counter,
+      keysetId
+    })),
     proofs: unspentProofs
   }
 }

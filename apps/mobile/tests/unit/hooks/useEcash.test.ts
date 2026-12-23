@@ -5,6 +5,9 @@ import { toast } from 'sonner-native'
 
 import { connectToMint, createMintQuote } from '@/api/ecash'
 import { useEcash } from '@/hooks/useEcash'
+import { restoreProofsFromMints } from '@/services/ecash/restore'
+import type { RestoreSummary } from '@/services/ecash/restore'
+import { getEcashSeed } from '@/services/ecash/walletOptions'
 import { useEcashStore } from '@/store/ecash'
 
 jest.mock<typeof import('@/api/ecash')>('@/api/ecash', () => ({
@@ -13,8 +16,37 @@ jest.mock<typeof import('@/api/ecash')>('@/api/ecash', () => ({
   createMintQuote: jest.fn()
 }))
 
+jest.mock<typeof import('@/services/ecash/restore')>(
+  '@/services/ecash/restore',
+  () => ({
+    __esModule: true,
+    restoreProofsFromMints: jest.fn()
+  })
+)
+jest.mock<typeof import('@/services/ecash/walletOptions')>(
+  '@/services/ecash/walletOptions',
+  () => ({
+    ...jest.requireActual<typeof import('@/services/ecash/walletOptions')>(
+      '@/services/ecash/walletOptions'
+    ),
+    getEcashSeed: jest.fn()
+  })
+)
+
 const ACCOUNT_ID = 'acc-1'
 const MINT_URL = 'https://unreachable.invalid'
+
+const BACKUP = JSON.stringify({
+  mints: [{ url: MINT_URL }],
+  proofs: [{ C: 'c', amount: 8, id: 'ks1', mintUrl: MINT_URL, secret: 's1' }]
+})
+const SCANNED: RestoreSummary = {
+  mintsFailed: 0,
+  mintsIncomplete: 0,
+  mintsScanned: 1,
+  proofsFound: 0,
+  totalAmount: 0
+}
 
 const mountedRenderers: ReactTestRenderer[] = []
 
@@ -188,17 +220,65 @@ describe('useEcash', () => {
   })
 
   describe('restoreFromBackup', () => {
-    it('explains that text which is not JSON is not a backup', () => {
+    it('explains that text which is not JSON is not a backup', async () => {
       const result = renderUseEcash()
 
-      act(() => {
-        result.current?.restoreFromBackup('abc')
+      await act(async () => {
+        await result.current?.restoreFromBackup('abc')
       })
 
       expect(toast.error).toHaveBeenCalledWith(
         'Backup data is not a valid ecash backup'
       )
       expect(toast.success).not.toHaveBeenCalled()
+      expect(restoreProofsFromMints).not.toHaveBeenCalled()
+    })
+
+    it('scans the mints of the backup, so used secrets are not derived again', async () => {
+      const seed = new Uint8Array(64)
+      jest.mocked(getEcashSeed).mockResolvedValue(seed)
+      jest.mocked(restoreProofsFromMints).mockResolvedValue(SCANNED)
+      const result = renderUseEcash()
+
+      await act(async () => {
+        await result.current?.restoreFromBackup(BACKUP)
+      })
+
+      expect(restoreProofsFromMints).toHaveBeenCalledWith(
+        ACCOUNT_ID,
+        [MINT_URL],
+        seed,
+        expect.anything()
+      )
+      expect(toast.success).toHaveBeenCalledTimes(1)
+      expect(toast.warning).not.toHaveBeenCalled()
+    })
+
+    it('warns when a mint of the backup could not be scanned', async () => {
+      jest.mocked(getEcashSeed).mockResolvedValue(new Uint8Array(64))
+      jest
+        .mocked(restoreProofsFromMints)
+        .mockResolvedValue({ ...SCANNED, mintsFailed: 1 })
+      const result = renderUseEcash()
+
+      await act(async () => {
+        await result.current?.restoreFromBackup(BACKUP)
+      })
+
+      expect(toast.warning).toHaveBeenCalledTimes(1)
+      expect(useEcashStore.getState().proofs[ACCOUNT_ID]).toHaveLength(1)
+    })
+
+    it('does not scan for an account without a seed', async () => {
+      jest.mocked(getEcashSeed).mockResolvedValue(null)
+      const result = renderUseEcash()
+
+      await act(async () => {
+        await result.current?.restoreFromBackup(BACKUP)
+      })
+
+      expect(restoreProofsFromMints).not.toHaveBeenCalled()
+      expect(toast.warning).not.toHaveBeenCalled()
     })
   })
 })

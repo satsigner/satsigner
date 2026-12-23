@@ -227,9 +227,10 @@ export const useEcashStore = create<EcashState & EcashAction>()(
             )
           }
         })),
+      // The counters stay: the account keeps its seed, and the mints refuse
+      // secrets derived from a counter they have seen before.
       clearAccountData: (accountId) =>
         set((state) => ({
-          counters: { ...state.counters, [accountId]: [] },
           mints: { ...state.mints, [accountId]: [] },
           proofs: { ...state.proofs, [accountId]: [] },
           quotes: {

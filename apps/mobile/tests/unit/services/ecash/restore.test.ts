@@ -3,6 +3,7 @@ import {
   getTokenProofSecrets,
   restoreProofsFromSeed
 } from '@/api/ecash'
+import { ECASH_RESTORE_COUNTER_MARGIN } from '@/constants/ecash'
 import { restoreProofsFromMints } from '@/services/ecash/restore'
 import type {
   EcashAccountStore,
@@ -85,7 +86,7 @@ describe('restoreProofsFromMints', () => {
     jest.mocked(connectToMint).mockResolvedValue(mint(MINT_URL))
     jest.mocked(restoreProofsFromSeed).mockResolvedValue({
       complete: true,
-      lastCounter: 4,
+      lastCounters: [{ counter: 4, keysetId: 'ks1' }],
       proofs: [proof(2), proof(8)]
     })
     const { state, store } = createStore()
@@ -104,7 +105,9 @@ describe('restoreProofsFromMints', () => {
       proofsFound: 2,
       totalAmount: 10
     })
-    expect(state.counters).toStrictEqual([{ counter: 5, keysetId: 'ks1' }])
+    expect(state.counters).toStrictEqual([
+      { counter: 5 + ECASH_RESTORE_COUNTER_MARGIN, keysetId: 'ks1' }
+    ])
     expect(store.updateMintBalance).toHaveBeenCalledWith(MINT_URL, 10)
   })
 
@@ -121,7 +124,7 @@ describe('restoreProofsFromMints', () => {
   it('reuses a listed mint and leaves counters alone without a last counter', async () => {
     jest.mocked(restoreProofsFromSeed).mockResolvedValue({
       complete: true,
-      lastCounter: undefined,
+      lastCounters: [],
       proofs: [proof(4)]
     })
     const { state, store } = createStore()
@@ -136,9 +139,11 @@ describe('restoreProofsFromMints', () => {
   })
 
   it('keeps other keyset counters when advancing the active one', async () => {
-    jest
-      .mocked(restoreProofsFromSeed)
-      .mockResolvedValue({ complete: true, lastCounter: 1, proofs: [proof(4)] })
+    jest.mocked(restoreProofsFromSeed).mockResolvedValue({
+      complete: true,
+      lastCounters: [{ counter: 1, keysetId: 'ks1' }],
+      proofs: [proof(4)]
+    })
     const { state, store } = createStore()
     store.addMint(mint(MINT_URL))
     state.counters = [{ counter: 9, keysetId: 'other' }]
@@ -147,14 +152,14 @@ describe('restoreProofsFromMints', () => {
 
     expect(state.counters).toStrictEqual([
       { counter: 9, keysetId: 'other' },
-      { counter: 2, keysetId: 'ks1' }
+      { counter: 2 + ECASH_RESTORE_COUNTER_MARGIN, keysetId: 'ks1' }
     ])
   })
 
   it('leaves out proofs of sent tokens, which belong to the recipient', async () => {
     jest.mocked(restoreProofsFromSeed).mockResolvedValue({
       complete: true,
-      lastCounter: 3,
+      lastCounters: [{ counter: 3, keysetId: 'ks1' }],
       proofs: [proof(2), proof(8)]
     })
     jest.mocked(getTokenProofSecrets).mockReturnValueOnce(['s8'])
@@ -167,12 +172,15 @@ describe('restoreProofsFromMints', () => {
     expect(getTokenProofSecrets).toHaveBeenCalledWith('cashuBsent', ['ks1'])
     expect(state.proofs).toStrictEqual([proof(2)])
     expect(summary.proofsFound).toBe(1)
-    expect(state.counters).toStrictEqual([{ counter: 4, keysetId: 'ks1' }])
+    expect(state.counters).toStrictEqual([
+      { counter: 4 + ECASH_RESTORE_COUNTER_MARGIN, keysetId: 'ks1' }
+    ])
   })
 
   it('counts only the proofs the wallet did not have yet', async () => {
     jest.mocked(restoreProofsFromSeed).mockResolvedValue({
       complete: true,
+      lastCounters: [],
       proofs: [proof(8), proof(2)]
     })
     const { state, store } = createStore()
@@ -188,6 +196,7 @@ describe('restoreProofsFromMints', () => {
   it('counts a mint whose scan skipped a keyset as incomplete', async () => {
     jest.mocked(restoreProofsFromSeed).mockResolvedValue({
       complete: false,
+      lastCounters: [],
       proofs: []
     })
     const { store } = createStore()

@@ -1855,6 +1855,7 @@
     "receive.withdraw": "Withdraw",
     "receive.withdrawPending": "Withdraw request sent. Waiting for payment...",
     "recovery.backupInstructions": "Paste your backup data below to restore your ecash wallet.",
+    "recovery.backupNotScanned": "Not every mint could be scanned. Use \"Restore all mints\" before you pay, or the payment may fail.",
     "recovery.backupPlaceholder": "{\n  \"version\": \"1.0\",\n  \"mints\": [\n    {\n      \"url\": \"https://mint.minibits.cash/Bitcoin\",\n      \"name\": \"Minibits mint\",\n      \"balance\": 11,\n      \"isConnected\": true\n    }\n  ],\n  \"proofs\": [\n    {\n      \"id\": \"00500550f0494146\",\n      \"amount\": 1,\n      \"secret\": \"19efe24ff6c750a757265f17c782984c2cad09427f3caf5f045c7db5c1b32755\",\n      \"C\": \"038777d58fbbaaa10ffeeea397eab7c2f70f52f39eca91ae274d8b889a37ebc447\"\n    }\n  ],\n  \"transactions\": []\n}",
     "recovery.backupTab": "Backup Data",
     "recovery.clear": "Clear",

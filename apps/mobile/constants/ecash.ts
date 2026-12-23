@@ -4,6 +4,9 @@ export const ECASH_RESTORE_BATCH_SIZE = 25
 export const ECASH_RESTORE_TIMEOUT_MS = 15_000
 // Consecutive empty batches before the restore scan gives up (gap limit).
 export const ECASH_MAX_EMPTY_BATCHES = 2
+// Counters skipped after a restore scan. Blank change outputs of a payment that
+// the mint left unsigned are missing from the scan, yet it refuses them again.
+export const ECASH_RESTORE_COUNTER_MARGIN = 20
 export const ECASH_BACKUP_VERSION = '1.1'
 export const NUT15_MPP = 15 as const
 export const BOLT11_METHOD = 'bolt11'

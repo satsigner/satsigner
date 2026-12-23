@@ -43,6 +43,7 @@ import {
   EcashBackupValidationError,
   parseEcashBackupJson
 } from '@/utils/ecashBackup'
+import type { ParsedEcashBackup } from '@/utils/ecashBackup'
 import { getMintConnectionErrorReason } from '@/utils/ecashMintError'
 import { isSameMintUrl, normalizeMintUrl } from '@/utils/ecashMintUrl'
 import { toPaymentErrorMessage } from '@/utils/ecashPaymentError'
@@ -548,22 +549,57 @@ export function useEcash() {
     }
   }
 
-  function restoreFromBackupHandler(backupJson: string) {
-    if (!activeAccountId) {
-      return
-    }
+  function applyBackup(accountId: string, backupJson: string) {
     try {
-      restoreFromBackup(activeAccountId, parseEcashBackupJson(backupJson))
+      const backup = parseEcashBackupJson(backupJson)
+      restoreFromBackup(accountId, backup)
       toast.success(t('ecash.success.backupRestored'))
+      return backup
     } catch (error) {
       if (
         error instanceof EcashBackupValidationError &&
         error.reason === 'proofs_missing'
       ) {
         toast.error(t('ecash.error.backupProofsRequired'))
-        return
+        return null
       }
       toast.error(t('ecash.error.backupInvalidSchema'))
+      return null
+    }
+  }
+
+  async function scanMintsOfBackup(
+    accountId: string,
+    { mints: backupMints, proofs: backupProofs }: ParsedEcashBackup
+  ) {
+    const seed = await getEcashSeed(accountId)
+    if (!seed) {
+      return true
+    }
+    const { mintsFailed, mintsIncomplete } = await restoreProofsFromMints(
+      accountId,
+      collectMintUrlsForRestore(backupMints, backupProofs),
+      seed,
+      getEcashAccountStore(accountId)
+    )
+    return mintsFailed === 0 && mintsIncomplete === 0
+  }
+
+  // The backup does not say how far the seed was used. Only a scan moves the
+  // keyset counters past the secrets the mints have signed already.
+  async function restoreFromBackupHandler(backupJson: string) {
+    if (!activeAccountId) {
+      return
+    }
+    const backup = applyBackup(activeAccountId, backupJson)
+    if (!backup) {
+      return
+    }
+    const isScanned = await scanMintsOfBackup(activeAccountId, backup).catch(
+      () => false
+    )
+    if (!isScanned) {
+      toast.warning(t('ecash.recovery.backupNotScanned'))
     }
   }
 
