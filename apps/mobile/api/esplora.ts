@@ -18,6 +18,8 @@ const EsploraAddressStatsSchema = z.object({
   mempool_stats: z.object({ tx_count: z.number().int().nonnegative() })
 })
 
+const BLOCK_HEIGHT_PATTERN = /^\d+$/
+
 const parseBlocks = z.array(BlockSchema).parse
 const parseTxs = z.array(EsploraTxSchema).parse
 const parseTxIds = z.array(EsploraTxSchema.shape.txid).parse
@@ -159,6 +161,10 @@ export default class Esplora {
 
   async getLatestBlockHeight() {
     const data = await this._call('/blocks/tip/height')
+    // A web page answers too, but not with a height.
+    if (!BLOCK_HEIGHT_PATTERN.test(String(data).trim())) {
+      throw new Error('The server did not return a block height')
+    }
     return Number(data)
   }
 
@@ -252,9 +258,8 @@ export default class Esplora {
     })
 
     try {
-      const result = await Promise.race([fetchPromise, timeoutPromise])
-      // A web page answers too, but not with a height; an empty body reads as 0.
-      return Number.isInteger(result) && result !== 0
+      await Promise.race([fetchPromise, timeoutPromise])
+      return true
     } catch (error) {
       throw new Error(getVerboseErrorMessage(error), { cause: error })
     }

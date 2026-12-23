@@ -137,8 +137,8 @@ describe('esplora connection test', () => {
     'rejects an answer that is not a height: %p',
     async (body) => {
       mockText(body)
-      await expect(Esplora.test('https://esplora', TIMEOUT_MS)).resolves.toBe(
-        false
+      await expect(Esplora.test('https://esplora', TIMEOUT_MS)).rejects.toThrow(
+        'did not return a block height'
       )
     }
   )
