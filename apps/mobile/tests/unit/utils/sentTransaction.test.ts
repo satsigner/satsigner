@@ -13,6 +13,7 @@ import {
   matchOutputVouts
 } from '@/utils/sentTransaction'
 import type { SentTransaction } from '@/utils/sentTransaction'
+import { classifySpecialOutput } from '@/utils/specialOutput'
 
 const TXID = 'b'.repeat(64)
 const SPENT_TXID = 'a'.repeat(64)
@@ -227,6 +228,23 @@ describe('addSentTransactionToAccount', () => {
     expect(updated?.summary.satsInMempool).toBe(8800)
     expect(updated?.summary.numberOfTransactions).toBe(2)
     expect(updated?.summary.numberOfUtxos).toBe(1)
+  })
+
+  it('gives each output its script, so that it is not shown as empty', () => {
+    const address = 'tb1q65u0llw2fqlwul8zfzgn94tg8ceca2udgpzq4p'
+    const updated = addSentTransactionToAccount(
+      makeAccount(),
+      makeSent({
+        outputs: [makeOutput({ label: 'rent', to: address })],
+        vouts: [0]
+      })
+    )
+
+    const script = updated?.transactions[0]?.vout[0]?.script
+    expect(script).toStrictEqual([
+      ...bitcoinjs.address.toOutputScript(address, bitcoinjs.networks.testnet)
+    ])
+    expect(classifySpecialOutput(script)).toBeUndefined()
   })
 
   it('labels the change coin as the next sync will', () => {

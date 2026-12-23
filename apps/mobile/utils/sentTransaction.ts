@@ -95,6 +95,11 @@ function addressScriptHex(address: string, network: Network) {
   }
 }
 
+function addressScriptBytes(address: string, network: Network) {
+  const scriptHex = addressScriptHex(address, network)
+  return scriptHex ? [...hex.decode(scriptHex)] : []
+}
+
 function toTransactionOutput(output: { script: Uint8Array; value: bigint }) {
   return { script: hex.encode(output.script), value: Number(output.value) }
 }
@@ -363,7 +368,7 @@ function addSentTransactionToAccount(
         { label: payeeOutputLabel(output, includePayeeName) },
         txLabel
       ),
-      script: '',
+      script: addressScriptBytes(output.to, account.network),
       value: output.amount
     })),
     ...(signedTx ? getRawTransactionSizes(signedTx) : {})
