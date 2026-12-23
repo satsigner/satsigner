@@ -509,41 +509,70 @@ describe('isArkSwapInvoiceAbandoned', () => {
   })
 })
 
-function sentTo(address: string, status: string) {
-  return { sentToAddresses: [address], status }
+const PAYOUT_ADDRESS = 'tb1qpayout'
+const PAYOUT_JOB = {
+  createdAt: Date.parse('2026-01-02T00:00:00.000Z'),
+  destinationAddress: PAYOUT_ADDRESS
+}
+
+function sentTo(
+  address: string,
+  status: string,
+  createdAt = '2026-01-02T00:01:00.096591+00:00'
+) {
+  return { createdAt, sentToAddresses: [address], status }
 }
 
 describe('getArkSwapPayoutOutcome', () => {
-  const ADDRESS = 'tb1qpayout'
-
   it('completes only once a movement to the address is successful', () => {
     expect(
       getArkSwapPayoutOutcome(
-        [sentTo(ADDRESS, 'failed'), sentTo(ADDRESS, 'successful')],
-        ADDRESS
+        [
+          sentTo(PAYOUT_ADDRESS, 'failed'),
+          sentTo(PAYOUT_ADDRESS, 'successful')
+        ],
+        PAYOUT_JOB
       )
     ).toBe('completed')
-    expect(getArkSwapPayoutOutcome([sentTo(ADDRESS, 'pending')], ADDRESS)).toBe(
-      'pending'
-    )
+    expect(
+      getArkSwapPayoutOutcome([sentTo(PAYOUT_ADDRESS, 'pending')], PAYOUT_JOB)
+    ).toBe('pending')
   })
 
   it('fails when every movement to the address failed or was canceled', () => {
     expect(
       getArkSwapPayoutOutcome(
-        [sentTo(ADDRESS, 'failed'), sentTo(ADDRESS, 'canceled')],
-        ADDRESS
+        [sentTo(PAYOUT_ADDRESS, 'failed'), sentTo(PAYOUT_ADDRESS, 'canceled')],
+        PAYOUT_JOB
       )
     ).toBe('failed')
   })
 
   it('finds nothing without a movement to the address', () => {
     expect(
-      getArkSwapPayoutOutcome([sentTo('tb1qother', 'successful')], ADDRESS)
+      getArkSwapPayoutOutcome([sentTo('tb1qother', 'successful')], PAYOUT_JOB)
     ).toBe('notFound')
     expect(
-      getArkSwapPayoutOutcome([sentTo(ADDRESS, 'successful')], undefined)
+      getArkSwapPayoutOutcome([sentTo(PAYOUT_ADDRESS, 'successful')], {
+        ...PAYOUT_JOB,
+        destinationAddress: undefined
+      })
     ).toBe('notFound')
+  })
+
+  it('ignores payments the address got before the swap', () => {
+    const older = sentTo(
+      PAYOUT_ADDRESS,
+      'successful',
+      '2026-01-01T23:59:00.096591+00:00'
+    )
+    expect(getArkSwapPayoutOutcome([older], PAYOUT_JOB)).toBe('notFound')
+    expect(
+      getArkSwapPayoutOutcome(
+        [older, sentTo(PAYOUT_ADDRESS, 'failed')],
+        PAYOUT_JOB
+      )
+    ).toBe('failed')
   })
 })
 
@@ -566,16 +595,16 @@ describe('computeInvoiceSwapQuote', () => {
 })
 
 describe('swap payouts as Bark reports them', () => {
-  const ADDRESS = 'tb1qpayout'
+  const OTHER_JOB = { ...PAYOUT_JOB, destinationAddress: 'tb1qother' }
   const TXID = 'ab'.repeat(32)
-  const barkAddress = JSON.stringify({ type: 'bitcoin', value: ADDRESS })
+  const barkAddress = JSON.stringify({ type: 'bitcoin', value: PAYOUT_ADDRESS })
 
   it('recognizes the address inside the JSON destination', () => {
     expect(
-      getArkSwapPayoutOutcome([sentTo(barkAddress, 'successful')], ADDRESS)
+      getArkSwapPayoutOutcome([sentTo(barkAddress, 'successful')], PAYOUT_JOB)
     ).toBe('completed')
     expect(
-      getArkSwapPayoutOutcome([sentTo(barkAddress, 'successful')], 'tb1qother')
+      getArkSwapPayoutOutcome([sentTo(barkAddress, 'successful')], OTHER_JOB)
     ).toBe('notFound')
   })
 
@@ -584,10 +613,10 @@ describe('swap payouts as Bark reports them', () => {
       ...sentTo(barkAddress, 'successful'),
       metadataJson: JSON.stringify({ offboard_txid: TXID })
     }
-    expect(getArkSwapPayoutTxid([payout], ADDRESS)).toBe(TXID)
-    expect(getArkSwapPayoutTxid([payout], 'tb1qother')).toBeUndefined()
+    expect(getArkSwapPayoutTxid([payout], PAYOUT_JOB)).toBe(TXID)
+    expect(getArkSwapPayoutTxid([payout], OTHER_JOB)).toBeUndefined()
     expect(
-      getArkSwapPayoutTxid([{ ...payout, status: 'pending' }], ADDRESS)
+      getArkSwapPayoutTxid([{ ...payout, status: 'pending' }], PAYOUT_JOB)
     ).toBeUndefined()
   })
 })

@@ -888,7 +888,7 @@ async function reconcileSendingJob(job: ArkLightningToOnchainJob) {
     arkAccount.serverId,
     job.arkAccountId
   )
-  const outcome = getArkSwapPayoutOutcome(movements, job.destinationAddress)
+  const outcome = getArkSwapPayoutOutcome(movements, job)
   if (outcome === 'pending') {
     return
   }
@@ -897,7 +897,7 @@ async function reconcileSendingJob(job: ArkLightningToOnchainJob) {
       ...job,
       error: undefined,
       status: 'completed',
-      txid: getArkSwapPayoutTxid(movements, job.destinationAddress)
+      txid: getArkSwapPayoutTxid(movements, job)
     })
     return
   }

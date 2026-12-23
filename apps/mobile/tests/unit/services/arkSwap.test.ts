@@ -226,14 +226,12 @@ describe('advanceArkSwapJobs', () => {
       useArkSwapsStore.getState().saveJob(boardedJob())
       jest.mocked(listArkPendingBoards).mockResolvedValue([])
       jest.mocked(fetchArkVtxoState).mockResolvedValue('Spendable')
-      jest
-        .mocked(payArkBolt11)
-        .mockResolvedValue({
-          amountSats: RECEIVED_SATS,
-          htlcVtxoCount: 1,
-          invoice: 'lntbs1invoice',
-          preimage: 'preimage'
-        })
+      jest.mocked(payArkBolt11).mockResolvedValue({
+        amountSats: RECEIVED_SATS,
+        htlcVtxoCount: 1,
+        invoice: 'lntbs1invoice',
+        preimage: 'preimage'
+      })
     })
 
     it('pays the invoice it holds', async () => {

@@ -100,6 +100,11 @@ type ArkSwapPayout =
   | { ok: true; amountSats: number; feeSats: number }
   | { ok: false; reason: 'belowDust' }
 
+type ArkSwapPayoutTarget = Pick<
+  ArkLightningToOnchainJob,
+  'createdAt' | 'destinationAddress'
+>
+
 type ArkSwapAmountRangeInput = {
   fromKind: ArkSwapEndpointKind
   arkSpendableSats: number
@@ -667,12 +672,16 @@ function getLightningSendOutcome(
   return undefined
 }
 
-function isArkMovementTo(
-  movement: Pick<ArkMovement, 'sentToAddresses'>,
-  address: string
+// A movement older than the swap paid the same address for another reason.
+function isArkSwapPayoutMovement(
+  movement: Pick<ArkMovement, 'createdAt' | 'sentToAddresses'>,
+  job: ArkSwapPayoutTarget
 ): boolean {
+  if (Date.parse(movement.createdAt) < job.createdAt) {
+    return false
+  }
   return movement.sentToAddresses.some(
-    (sentTo) => parseArkCounterparty(sentTo) === address
+    (sentTo) => parseArkCounterparty(sentTo) === job.destinationAddress
   )
 }
 
@@ -682,14 +691,14 @@ function isArkMovementTo(
  * return the sats to Ark.
  */
 function getArkSwapPayoutOutcome(
-  movements: Pick<ArkMovement, 'sentToAddresses' | 'status'>[],
-  destinationAddress: string | undefined
+  movements: Pick<ArkMovement, 'createdAt' | 'sentToAddresses' | 'status'>[],
+  job: ArkSwapPayoutTarget
 ): 'completed' | 'pending' | 'failed' | 'notFound' {
-  if (destinationAddress === undefined) {
+  if (job.destinationAddress === undefined) {
     return 'notFound'
   }
   const statuses = movements
-    .filter((movement) => isArkMovementTo(movement, destinationAddress))
+    .filter((movement) => isArkSwapPayoutMovement(movement, job))
     .map((movement) => movement.status)
   if (statuses.includes('successful')) {
     return 'completed'
@@ -701,16 +710,18 @@ function getArkSwapPayoutOutcome(
 }
 
 function getArkSwapPayoutTxid(
-  movements: Pick<ArkMovement, 'metadataJson' | 'sentToAddresses' | 'status'>[],
-  destinationAddress: string | undefined
+  movements: Pick<
+    ArkMovement,
+    'createdAt' | 'metadataJson' | 'sentToAddresses' | 'status'
+  >[],
+  job: ArkSwapPayoutTarget
 ): string | undefined {
-  if (destinationAddress === undefined) {
+  if (job.destinationAddress === undefined) {
     return undefined
   }
   const payout = movements.find(
     (movement) =>
-      movement.status === 'successful' &&
-      isArkMovementTo(movement, destinationAddress)
+      movement.status === 'successful' && isArkSwapPayoutMovement(movement, job)
   )
   return payout && getArkMovementOffboardTxid(payout)
 }
