@@ -1,18 +1,19 @@
 import { Stack, useFocusEffect } from 'expo-router'
 import { useCallback, useRef, useState } from 'react'
 import { ScrollView, StyleSheet } from 'react-native'
+import type { ViewStyle } from 'react-native'
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
   withTiming
 } from 'react-native-reanimated'
+import type { AnimatedStyle } from 'react-native-reanimated'
 
 import SSButton from '@/components/SSButton'
 import SSCurrencyInput from '@/components/SSCurrencyInput'
 import SSDatePicker from '@/components/SSDatePicker'
 import SSText from '@/components/SSText'
-import { SATS_PER_BITCOIN } from '@/constants/btc'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useNow } from '@/hooks/useNow'
 import SSHStack from '@/layouts/SSHStack'
@@ -23,6 +24,14 @@ import { isAutoConnection } from '@/store/blockchain'
 import { usePriceStore } from '@/store/price'
 import { Colors, Layout, Sizes } from '@/styles'
 import { transparent } from '@/styles/colors'
+import type { Prices } from '@/types/models/Blockchain'
+import { convertCurrencies } from '@/utils/currencyConversion'
+import type {
+  CurrencyKey,
+  CurrencyValues,
+  FiatKey
+} from '@/utils/currencyConversion'
+import { EMPTY_VALUE } from '@/utils/dashboardData'
 import { isToday } from '@/utils/date'
 import { formatBtc, formatLargeNumber } from '@/utils/format'
 import { resolvePricesAt } from '@/utils/resolveHistoricalPrices'
@@ -38,23 +47,20 @@ const DATE_PICKER_MARK_HEIGHT = 46
 const WRITTEN_NUMBER_HEIGHT = 20
 const WRITTEN_NUMBER_DURATION = 180
 
-type CurrencyKey =
-  | 'sats'
-  | 'bitcoin'
-  | 'USD'
-  | 'EUR'
-  | 'GBP'
-  | 'CAD'
-  | 'CHF'
-  | 'JPY'
-
-type PricesMap = ReturnType<typeof usePriceStore.getState>['prices']
+const FIAT_LABELS: Record<FiatKey, string> = {
+  CAD: `🇨🇦 ${t('converter.currency.cad')}`,
+  CHF: `🇨🇭 ${t('converter.currency.chf')}`,
+  EUR: `🇪🇺 ${t('converter.currency.eur')}`,
+  GBP: `🇬🇧 ${t('converter.currency.gbp')}`,
+  JPY: `🇯🇵 ${t('converter.currency.jpy')}`,
+  USD: `🇺🇸 ${t('converter.currency.usd')}`
+}
 
 /**
  * Currency to keep fixed when prices change. Falls back to bitcoin when the
  * anchored fiat currency has no price, so the other values don't drop to 0.
  */
-function getAnchorKey(key: CurrencyKey, priceMap: PricesMap): CurrencyKey {
+function getAnchorKey(key: CurrencyKey, priceMap: Prices): CurrencyKey {
   if (key === 'sats' || key === 'bitcoin' || priceMap[key]) {
     return key
   }
@@ -69,6 +75,59 @@ function ConverterHeader() {
   )
 }
 
+type FiatInputProps = {
+  currency: FiatKey
+  isLast?: boolean
+  useEuropeanScale: boolean
+  value: number | null
+  writtenNumberStyle: AnimatedStyle<ViewStyle>
+  onChangeValue: (key: CurrencyKey, value: number) => void
+}
+
+function FiatInput({
+  currency,
+  isLast = false,
+  useEuropeanScale,
+  value,
+  writtenNumberStyle,
+  onChangeValue
+}: FiatInputProps) {
+  function handleChangeValue(nextValue: number) {
+    onChangeValue(currency, nextValue)
+  }
+
+  return (
+    <SSVStack
+      itemsCenter
+      gap="none"
+      style={isLast ? styles.currencyBlockNoBorder : styles.currencyBlock}
+    >
+      {value === null ? (
+        <SSText center color="muted" style={styles.currencyNoPrice}>
+          {EMPTY_VALUE}
+        </SSText>
+      ) : (
+        <SSCurrencyInput
+          decimal={2}
+          value={value.toString()}
+          size="small"
+          onChangeValue={handleChangeValue}
+          align="center"
+          style={styles.currencyInput}
+        />
+      )}
+      <Animated.View style={writtenNumberStyle}>
+        <SSText size="xs" color="muted" style={styles.writtenNumber}>
+          {formatLargeNumber(value ?? 0, useEuropeanScale)}
+        </SSText>
+      </Animated.View>
+      <SSText size="xs" color="muted" style={styles.currencyLabel}>
+        {FIAT_LABELS[currency]}
+      </SSText>
+    </SSVStack>
+  )
+}
+
 export default function Converter() {
   const hasInitializedRef = useRef(false)
   const priceRequestIdRef = useRef(0)
@@ -80,7 +139,7 @@ export default function Converter() {
   const [lastChangeKey, setLastChangedKey] = useState<CurrencyKey>('bitcoin')
   const [showWrittenNumbers, setShowWrittenNumbers] = useState(false)
   const [useEuropeanScale, setUseEuropeanScale] = useState(false)
-  const [currencyValues, setCurrencyValues] = useState({
+  const [currencyValues, setCurrencyValues] = useState<CurrencyValues>({
     CAD: 0,
     CHF: 0,
     EUR: 0,
@@ -92,7 +151,7 @@ export default function Converter() {
   })
 
   // Prices at the picked date; null falls back to the current prices.
-  const datePricesRef = useRef<PricesMap | null>(null)
+  const datePricesRef = useRef<Prices | null>(null)
   const lastChangeKeyRef = useRef(lastChangeKey)
   const currencyValuesRef = useRef(currencyValues)
 
@@ -171,39 +230,12 @@ export default function Converter() {
     )
   }
 
-  function getBitcoinValue(
-    key: CurrencyKey,
-    value: number,
-    priceMap: PricesMap
-  ): number {
-    if (key === 'sats') {
-      return value / SATS_PER_BITCOIN
-    }
-    if (key === 'bitcoin') {
-      return value
-    }
-    const price = priceMap[key]
-    return price ? value / price : 0
-  }
-
   function getActivePrices() {
     return datePricesRef.current ?? usePriceStore.getState().prices
   }
 
   function applyAnchoredValues(key: CurrencyKey, anchoredValue: number) {
-    const priceMap = getActivePrices()
-    const btc = getBitcoinValue(key, anchoredValue, priceMap)
-    const nextValues = {
-      CAD: (priceMap.CAD || 0) * btc,
-      CHF: (priceMap.CHF || 0) * btc,
-      EUR: (priceMap.EUR || 0) * btc,
-      GBP: (priceMap.GBP || 0) * btc,
-      JPY: (priceMap.JPY || 0) * btc,
-      USD: (priceMap.USD || 0) * btc,
-      bitcoin: btc,
-      sats: Math.round(btc * SATS_PER_BITCOIN),
-      [key]: anchoredValue
-    }
+    const nextValues = convertCurrencies(key, anchoredValue, getActivePrices())
     currencyValuesRef.current = nextValues
     setCurrencyValues(nextValues)
   }
@@ -214,12 +246,12 @@ export default function Converter() {
     applyAnchoredValues(key, value)
   }
 
-  function applyDatePrices(datePrices: PricesMap | null) {
+  function applyDatePrices(datePrices: Prices | null) {
     datePricesRef.current = datePrices
     const key = getAnchorKey(lastChangeKeyRef.current, getActivePrices())
     lastChangeKeyRef.current = key
     setLastChangedKey(key)
-    const anchoredValue = currencyValuesRef.current[key]
+    const anchoredValue = currencyValuesRef.current[key] ?? 0
     applyAnchoredValues(key, hasInitializedRef.current ? anchoredValue : 1)
     hasInitializedRef.current = true
   }
@@ -374,224 +406,59 @@ export default function Converter() {
               <SSVStack gap="none" style={styles.currencySection}>
                 <Animated.View style={animStyle2}>
                   <SSHStack gap="none" style={styles.rowSeparator}>
-                    <SSVStack
-                      itemsCenter
-                      gap="none"
-                      style={styles.currencyBlock}
-                    >
-                      <SSCurrencyInput
-                        decimal={2}
-                        value={currencyValues.USD.toString()}
-                        size="small"
-                        onChangeValue={(value) =>
-                          handleValueChange('USD', value)
-                        }
-                        align="center"
-                        style={styles.currencyInput}
-                      />
-                      <Animated.View style={writtenNumberAnimStyle}>
-                        <SSText
-                          size="xs"
-                          color="muted"
-                          style={styles.writtenNumber}
-                        >
-                          {formatLargeNumber(
-                            currencyValues.USD,
-                            useEuropeanScale
-                          )}
-                        </SSText>
-                      </Animated.View>
-                      <SSText
-                        size="xs"
-                        color="muted"
-                        style={styles.currencyLabel}
-                      >
-                        🇺🇸 {t('converter.currency.usd')}
-                      </SSText>
-                    </SSVStack>
-                    <SSVStack
-                      itemsCenter
-                      gap="none"
-                      style={styles.currencyBlockNoBorder}
-                    >
-                      <SSCurrencyInput
-                        decimal={2}
-                        value={currencyValues.EUR.toString()}
-                        size="small"
-                        onChangeValue={(value) =>
-                          handleValueChange('EUR', value)
-                        }
-                        align="center"
-                        style={styles.currencyInput}
-                      />
-                      <Animated.View style={writtenNumberAnimStyle}>
-                        <SSText
-                          size="xs"
-                          color="muted"
-                          style={styles.writtenNumber}
-                        >
-                          {formatLargeNumber(
-                            currencyValues.EUR,
-                            useEuropeanScale
-                          )}
-                        </SSText>
-                      </Animated.View>
-                      <SSText
-                        size="xs"
-                        color="muted"
-                        style={styles.currencyLabel}
-                      >
-                        🇪🇺 {t('converter.currency.eur')}
-                      </SSText>
-                    </SSVStack>
+                    <FiatInput
+                      currency="USD"
+                      useEuropeanScale={useEuropeanScale}
+                      value={currencyValues.USD}
+                      writtenNumberStyle={writtenNumberAnimStyle}
+                      onChangeValue={handleValueChange}
+                    />
+                    <FiatInput
+                      currency="EUR"
+                      isLast
+                      useEuropeanScale={useEuropeanScale}
+                      value={currencyValues.EUR}
+                      writtenNumberStyle={writtenNumberAnimStyle}
+                      onChangeValue={handleValueChange}
+                    />
                   </SSHStack>
                 </Animated.View>
                 <Animated.View style={animStyle3}>
                   <SSHStack gap="none" style={styles.rowSeparator}>
-                    <SSVStack
-                      itemsCenter
-                      gap="none"
-                      style={styles.currencyBlock}
-                    >
-                      <SSCurrencyInput
-                        decimal={2}
-                        value={currencyValues.GBP.toString()}
-                        size="small"
-                        onChangeValue={(value) =>
-                          handleValueChange('GBP', value)
-                        }
-                        align="center"
-                        style={styles.currencyInput}
-                      />
-                      <Animated.View style={writtenNumberAnimStyle}>
-                        <SSText
-                          size="xs"
-                          color="muted"
-                          style={styles.writtenNumber}
-                        >
-                          {formatLargeNumber(
-                            currencyValues.GBP,
-                            useEuropeanScale
-                          )}
-                        </SSText>
-                      </Animated.View>
-                      <SSText
-                        size="xs"
-                        color="muted"
-                        style={styles.currencyLabel}
-                      >
-                        🇬🇧 {t('converter.currency.gbp')}
-                      </SSText>
-                    </SSVStack>
-                    <SSVStack
-                      itemsCenter
-                      gap="none"
-                      style={styles.currencyBlockNoBorder}
-                    >
-                      <SSCurrencyInput
-                        decimal={2}
-                        value={currencyValues.CAD.toString()}
-                        size="small"
-                        onChangeValue={(value) =>
-                          handleValueChange('CAD', value)
-                        }
-                        align="center"
-                        style={styles.currencyInput}
-                      />
-                      <Animated.View style={writtenNumberAnimStyle}>
-                        <SSText
-                          size="xs"
-                          color="muted"
-                          style={styles.writtenNumber}
-                        >
-                          {formatLargeNumber(
-                            currencyValues.CAD,
-                            useEuropeanScale
-                          )}
-                        </SSText>
-                      </Animated.View>
-                      <SSText
-                        size="xs"
-                        color="muted"
-                        style={styles.currencyLabel}
-                      >
-                        🇨🇦 {t('converter.currency.cad')}
-                      </SSText>
-                    </SSVStack>
+                    <FiatInput
+                      currency="GBP"
+                      useEuropeanScale={useEuropeanScale}
+                      value={currencyValues.GBP}
+                      writtenNumberStyle={writtenNumberAnimStyle}
+                      onChangeValue={handleValueChange}
+                    />
+                    <FiatInput
+                      currency="CAD"
+                      isLast
+                      useEuropeanScale={useEuropeanScale}
+                      value={currencyValues.CAD}
+                      writtenNumberStyle={writtenNumberAnimStyle}
+                      onChangeValue={handleValueChange}
+                    />
                   </SSHStack>
                 </Animated.View>
                 <Animated.View style={animStyle4}>
                   <SSHStack gap="none" style={styles.rowSeparator}>
-                    <SSVStack
-                      itemsCenter
-                      gap="none"
-                      style={styles.currencyBlock}
-                    >
-                      <SSCurrencyInput
-                        decimal={2}
-                        value={currencyValues.CHF.toString()}
-                        size="small"
-                        onChangeValue={(value) =>
-                          handleValueChange('CHF', value)
-                        }
-                        align="center"
-                        style={styles.currencyInput}
-                      />
-                      <Animated.View style={writtenNumberAnimStyle}>
-                        <SSText
-                          size="xs"
-                          color="muted"
-                          style={styles.writtenNumber}
-                        >
-                          {formatLargeNumber(
-                            currencyValues.CHF,
-                            useEuropeanScale
-                          )}
-                        </SSText>
-                      </Animated.View>
-                      <SSText
-                        size="xs"
-                        color="muted"
-                        style={styles.currencyLabel}
-                      >
-                        🇨🇭 {t('converter.currency.chf')}
-                      </SSText>
-                    </SSVStack>
-                    <SSVStack
-                      itemsCenter
-                      gap="none"
-                      style={styles.currencyBlockNoBorder}
-                    >
-                      <SSCurrencyInput
-                        decimal={2}
-                        value={currencyValues.JPY.toString()}
-                        size="small"
-                        onChangeValue={(value) =>
-                          handleValueChange('JPY', value)
-                        }
-                        align="center"
-                        style={styles.currencyInput}
-                      />
-                      <Animated.View style={writtenNumberAnimStyle}>
-                        <SSText
-                          size="xs"
-                          color="muted"
-                          style={styles.writtenNumber}
-                        >
-                          {formatLargeNumber(
-                            currencyValues.JPY,
-                            useEuropeanScale
-                          )}
-                        </SSText>
-                      </Animated.View>
-                      <SSText
-                        size="xs"
-                        color="muted"
-                        style={styles.currencyLabel}
-                      >
-                        🇯🇵 {t('converter.currency.jpy')}
-                      </SSText>
-                    </SSVStack>
+                    <FiatInput
+                      currency="CHF"
+                      useEuropeanScale={useEuropeanScale}
+                      value={currencyValues.CHF}
+                      writtenNumberStyle={writtenNumberAnimStyle}
+                      onChangeValue={handleValueChange}
+                    />
+                    <FiatInput
+                      currency="JPY"
+                      isLast
+                      useEuropeanScale={useEuropeanScale}
+                      value={currencyValues.JPY}
+                      writtenNumberStyle={writtenNumberAnimStyle}
+                      onChangeValue={handleValueChange}
+                    />
                   </SSHStack>
                 </Animated.View>
               </SSVStack>
@@ -687,6 +554,11 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
     paddingTop: 2,
     textAlign: 'center',
+    width: '100%'
+  },
+  currencyNoPrice: {
+    height: 32,
+    paddingTop: 8,
     width: '100%'
   },
   currencySection: {
