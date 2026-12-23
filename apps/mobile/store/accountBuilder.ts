@@ -1,7 +1,10 @@
 import { create } from 'zustand'
 import { immer } from 'zustand/middleware/immer'
 
-import { INITIAL_DISPLAY_INDEX } from '@/constants/account'
+import {
+  DEFAULT_SCRIPT_VERSION,
+  INITIAL_DISPLAY_INDEX
+} from '@/constants/account'
 import { UNKNOWN_MASTER_FINGERPRINT } from '@/constants/btc'
 import type { EntropyType } from '@/types/logic/entropy'
 import type { Account, Key, Secret } from '@/types/models/Account'
@@ -10,7 +13,6 @@ import { pickKeyDraftSecret } from '@/utils/accountBuilderKey'
 import { randomIv, randomUuid } from '@/utils/crypto'
 
 const DEFAULT_MNEMONIC_WORD_COUNT = 24
-const DEFAULT_SCRIPT_VERSION = 'P2WPKH'
 
 type AccountBuilderState = {
   name: Account['name']

@@ -7,6 +7,7 @@ import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
+import { DEFAULT_SCRIPT_VERSION } from '@/constants/account'
 import useAccountNameValidation from '@/hooks/useAccountNameValidation'
 import SSFormLayout from '@/layouts/SSFormLayout'
 import SSMainLayout from '@/layouts/SSMainLayout'
@@ -33,7 +34,8 @@ export default function Add() {
     setDisplayIndex,
     setAccountNetwork,
     setKeyCount,
-    setKeysRequired
+    setKeysRequired,
+    setScriptVersion
   ] = useAccountBuilderStore(
     useShallow((state) => [
       state.name,
@@ -42,7 +44,8 @@ export default function Add() {
       state.setDisplayIndex,
       state.setNetwork,
       state.setKeyCount,
-      state.setKeysRequired
+      state.setKeysRequired,
+      state.setScriptVersion
     ])
   )
 
@@ -69,6 +72,7 @@ export default function Add() {
 
     setAccountName(accountName)
     setAccountPolicyType(localPolicyType)
+    setScriptVersion(DEFAULT_SCRIPT_VERSION)
     setDisplayIndex(getNextDisplayIndex(accounts))
     setAccountNetwork(network)
 
