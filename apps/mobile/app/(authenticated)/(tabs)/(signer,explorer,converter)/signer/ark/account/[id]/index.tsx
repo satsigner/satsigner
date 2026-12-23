@@ -5,6 +5,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   RefreshControl,
+  ScrollView,
   StyleSheet,
   useWindowDimensions,
   View
@@ -121,6 +122,7 @@ const VTXOS_TAB_INDEX = 2
 const SCENE_LOADER_SIZE = 32
 const REFRESH_PROGRESS_VIEW_OFFSET = 9999
 const SELECTION_ICON_SIZE = 15
+const SELECTION_BAR_CLEARANCE = 160
 const STATUS_CHEVRON_SIZE = 8
 
 type ArkTabKey = 'transactions' | 'addresses' | 'vtxos' | 'refreshes'
@@ -640,17 +642,23 @@ export default function ArkAccountDetailPage() {
       return renderListWithLoader(
         <>
           {renderVtxosControls()}
-          <SSPackedBubbleChart
-            data={arkVtxosToBubbleData(
-              vtxos,
-              selectedSpendableIds,
-              privacyMode
-            )}
-            emptyText={t('ark.vtxo.empty')}
-            width={width}
-            height={width * 0.8}
-            onPress={handleVtxoBubblePress}
-          />
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={hasSelection && styles.aboveSelectionBar}
+            refreshControl={renderRefreshControl(refreshing)}
+          >
+            <SSPackedBubbleChart
+              data={arkVtxosToBubbleData(
+                vtxos,
+                selectedSpendableIds,
+                privacyMode
+              )}
+              emptyText={t('ark.vtxo.empty')}
+              width={width}
+              height={width * 0.8}
+              onPress={handleVtxoBubblePress}
+            />
+          </ScrollView>
         </>,
         refreshing
       )
@@ -664,7 +672,10 @@ export default function ArkAccountDetailPage() {
           keyExtractor={(item) => item.key}
           getItemType={(item) => item.type}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[
+            styles.listContent,
+            hasSelection && styles.aboveSelectionBar
+          ]}
           refreshControl={renderRefreshControl(refreshing)}
           renderItem={renderVtxoItem}
           ListEmptyComponent={
@@ -1042,6 +1053,9 @@ function renderSeparator() {
 }
 
 const styles = StyleSheet.create({
+  aboveSelectionBar: {
+    paddingBottom: SELECTION_BAR_CLEARANCE
+  },
   actionRow: {
     marginBottom: 8,
     paddingVertical: 12,
