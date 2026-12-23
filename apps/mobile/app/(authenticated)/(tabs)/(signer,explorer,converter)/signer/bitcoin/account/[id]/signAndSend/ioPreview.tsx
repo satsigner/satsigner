@@ -454,7 +454,7 @@ export default function IOPreview() {
             hasChange,
             multisig
           })
-          return Math.floor(effectiveFeeRate * vsize)
+          return Math.round(effectiveFeeRate * vsize)
         }
 
         const optimizationResult = selectEfficientUtxos(

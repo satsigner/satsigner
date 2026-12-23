@@ -24,6 +24,7 @@ const DEFAULT_CHANGE_SCRIPT_TYPE: ScriptVersionType = 'P2WPKH'
 const DEFAULT_RECIPIENT_SCRIPT_TYPE: ScriptVersionType = 'P2WPKH'
 
 const BNB_TOTAL_TRIES = 100_000
+const MAX_FEE_SHORTFALL_RETRIES = 20
 const KNAPSACK_ITERATIONS = 1000
 // Sparrow uses SATOSHIS_PER_BITCOIN / 1000 as the knapsack minimum change
 const KNAPSACK_MIN_CHANGE = 100_000
@@ -682,16 +683,11 @@ function estimateFee(
   )
 }
 
-function buildSingleSetResult(
-  groups: OutputGroup[],
-  target: number,
+function getSingleSetFees(
+  inputs: Utxo[],
   feeRate: number,
-  costOfChange: number,
   options: UtxoSelectionOptions
-): SelectionResult {
-  const inputs = flattenUtxos(groups)
-  const totalValue = sumValue(groups)
-
+) {
   const recipientVbytes = getRecipientVbytes(
     options.outputs,
     options.recipientScriptType
@@ -709,6 +705,58 @@ function buildSingleSetResult(
   const feeWithoutChange = options.feeFn
     ? options.feeFn(inputs.length, false)
     : estimateFee(inputs, recipientVbytes, feeRate, options.multisig)
+
+  return { feeWithChange, feeWithoutChange }
+}
+
+/**
+ * The selectors round the fee of every input down, so a set can miss the fee of
+ * the whole transaction by a few sats. Selects again with the missing sats
+ * added until a set covers it.
+ */
+function selectSetCoveringFee(
+  selectSet: (noInputsFee: number) => OutputGroup[] | null,
+  target: number,
+  noInputsFee: number,
+  feeRate: number,
+  options: UtxoSelectionOptions
+): OutputGroup[] | null {
+  let raisedFee = noInputsFee
+
+  for (let retry = 0; retry <= MAX_FEE_SHORTFALL_RETRIES; retry += 1) {
+    const selected = selectSet(raisedFee)
+    if (!selected || selected.length === 0) {
+      return null
+    }
+    const { feeWithoutChange } = getSingleSetFees(
+      flattenUtxos(selected),
+      feeRate,
+      options
+    )
+    const shortfall = target + feeWithoutChange - sumValue(selected)
+    if (shortfall <= 0) {
+      return selected
+    }
+    raisedFee += shortfall
+  }
+
+  return null
+}
+
+function buildSingleSetResult(
+  groups: OutputGroup[],
+  target: number,
+  feeRate: number,
+  costOfChange: number,
+  options: UtxoSelectionOptions
+): SelectionResult {
+  const inputs = flattenUtxos(groups)
+  const totalValue = sumValue(groups)
+  const { feeWithChange, feeWithoutChange } = getSingleSetFees(
+    inputs,
+    feeRate,
+    options
+  )
 
   if (totalValue < target + feeWithoutChange) {
     return { change: 0, error: 'Insufficient funds', fee: 0, inputs: [] }
@@ -906,18 +954,31 @@ function selectUtxos(
   )
   const random = seededRandom(opts.seed)
 
-  let selected =
-    strategy === 'efficiency'
-      ? selectBranchAndBound(targetAmount, groups, noInputsFee, costOfChange)
-      : null
+  function selectCovering(
+    selectSet: (raisedFee: number) => OutputGroup[] | null
+  ) {
+    return selectSetCoveringFee(
+      selectSet,
+      targetAmount,
+      noInputsFee,
+      feeRate,
+      opts
+    )
+  }
 
+  const changeless =
+    strategy === 'efficiency'
+      ? selectCovering((fee) =>
+          selectBranchAndBound(targetAmount, groups, fee, costOfChange)
+        )
+      : null
+  const selected =
+    changeless ??
+    selectCovering((fee) =>
+      selectKnapsack(targetAmount, groups, fee, random)
+    ) ??
+    selectCovering((fee) => selectAccumulative(targetAmount, groups, fee))
   if (!selected) {
-    selected = selectKnapsack(targetAmount, groups, noInputsFee, random)
-  }
-  if (!selected) {
-    selected = selectAccumulative(targetAmount, groups, noInputsFee)
-  }
-  if (!selected || selected.length === 0) {
     return { change: 0, error: 'Insufficient funds', fee: 0, inputs: [] }
   }
 
