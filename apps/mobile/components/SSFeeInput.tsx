@@ -53,7 +53,7 @@ function SSFeeInput({
       <SSHStack justifyBetween>
         <SSHStack style={{ justifyContent: 'center' }} gap="xs">
           <SSText>{min}</SSText>
-          <SSText color="muted">{t('bitcoin.sat')}</SSText>
+          <SSText color="muted">{t('bitcoin.satVb')}</SSText>
         </SSHStack>
         <SSHStack gap="sm">
           {vbytes && (
