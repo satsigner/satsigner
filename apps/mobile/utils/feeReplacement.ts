@@ -27,6 +27,13 @@ type ReplaceableTransaction = Pick<
   'blockHeight' | 'fee' | 'id' | 'vin' | 'vout' | 'vsize'
 >
 
+export type LabeledRecipient = {
+  address: string
+  label: string
+  /** Not known for a sweep, whose amount depends on the new fee. */
+  value?: number
+}
+
 const NO_ACTIONS: FeeReplacementActions = {
   bump: false,
   cancel: false,
@@ -299,6 +306,23 @@ function removeReplacedTransaction(
   }
 }
 
+// Two recipients can share an address, so the amount tells them apart. BDK
+// does not keep the order of the outputs.
+function takeRecipient(
+  recipients: LabeledRecipient[],
+  output: { address: string; value: number }
+): LabeledRecipient | undefined {
+  const sameAddress = recipients.filter(
+    (recipient) => recipient.address === output.address
+  )
+  const recipient =
+    sameAddress.find(({ value }) => value === output.value) ?? sameAddress[0]
+  if (recipient) {
+    recipients.splice(recipients.indexOf(recipient), 1)
+  }
+  return recipient
+}
+
 // Outputs that are neither a kept recipient nor the sweep destination are the
 // change output BDK added, at an address the account may not know yet.
 function buildDraftFromReplacementPsbt(input: {
@@ -306,11 +330,12 @@ function buildDraftFromReplacementPsbt(input: {
   changeLabel: string
   extracted: Pick<ExtractedTransactionData, 'fee' | 'inputs' | 'outputs'>
   feeRate: number
-  labelByAddress: Map<string, string>
+  labeledRecipients: LabeledRecipient[]
 }): FeeReplacementDraft {
   const keychainByAddress = new Map(
     input.addresses.map((entry) => [entry.address, entry.keychain] as const)
   )
+  const unmatchedRecipients = [...input.labeledRecipients]
   return {
     fee: input.extracted.fee,
     feeRate: input.feeRate,
@@ -326,8 +351,8 @@ function buildDraftFromReplacementPsbt(input: {
       vout: entry.vout
     })),
     outputs: input.extracted.outputs.map((entry) => {
-      const label = input.labelByAddress.get(entry.address)
-      if (label === undefined) {
+      const recipient = takeRecipient(unmatchedRecipients, entry)
+      if (!recipient) {
         return {
           amount: entry.value,
           kind: 'change',
@@ -335,7 +360,11 @@ function buildDraftFromReplacementPsbt(input: {
           to: entry.address
         }
       }
-      return { amount: entry.value, label, to: entry.address }
+      return {
+        amount: entry.value,
+        label: recipient.label,
+        to: entry.address
+      }
     })
   }
 }

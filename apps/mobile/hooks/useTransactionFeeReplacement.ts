@@ -37,6 +37,7 @@ import {
   minimumReplacementFeeRate,
   pickCpfpUtxo
 } from '@/utils/feeReplacement'
+import type { LabeledRecipient } from '@/utils/feeReplacement'
 import {
   getFeeRateInputMax,
   getFeeRateSliderMax,
@@ -118,22 +119,17 @@ async function walletHoldingUtxo(
   return syncedWallet
 }
 
-function getOutputLabels(
+function getLabeledRecipients(
   tx: Transaction,
-  changeAddresses: Set<string>,
-  destination?: { address: string; label: string }
-): Map<string, string> {
-  const labels = new Map(
-    tx.vout
-      .filter((output) => !changeAddresses.has(output.address))
-      .map(
-        (output) => [output.address, output.label || tx.label || ''] as const
-      )
-  )
-  if (destination) {
-    labels.set(destination.address, destination.label)
-  }
-  return labels
+  changeAddresses: Set<string>
+): LabeledRecipient[] {
+  return tx.vout
+    .filter((output) => !changeAddresses.has(output.address))
+    .map(({ address, label, value }) => ({
+      address,
+      label: label || tx.label || '',
+      value
+    }))
 }
 
 function getSelfDestination(account: Account, wallet: BdkWallet): string {
@@ -206,19 +202,21 @@ async function buildRbfReplacement(
   if (!extracted) {
     throw new FeeReplacementError('transaction.feeReplacement.error.failed')
   }
-  const destination = sweepTo
-    ? {
-        address: sweepTo,
-        label: t('transaction.feeReplacement.cancel.action')
-      }
-    : undefined
+  const labeledRecipients = sweepTo
+    ? [
+        {
+          address: sweepTo,
+          label: t('transaction.feeReplacement.cancel.action')
+        }
+      ]
+    : getLabeledRecipients(tx, changeAddresses)
   return {
     draft: buildDraftFromReplacementPsbt({
       addresses: account.addresses,
       changeLabel: t('sign.changeAddressLabelDefault'),
       extracted,
       feeRate,
-      labelByAddress: getOutputLabels(tx, changeAddresses, destination)
+      labeledRecipients
     }),
     replacement: { psbt, replacesTxid: tx.id }
   }
