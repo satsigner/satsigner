@@ -39,7 +39,11 @@ import type {
   ZapSortField
 } from '@/types/models/Nostr'
 import { formatNpub } from '@/utils/format'
-import { assertHttpsUrl, fetchLNURLPayDetails } from '@/utils/lnurl'
+import {
+  assertHttpsUrl,
+  assertInvoiceMatchesRequest,
+  fetchLNURLPayDetails
+} from '@/utils/lnurl'
 import { getSecretFromNsec } from '@/utils/nostr'
 import { getNostrErrorCode } from '@/utils/nostrErrorMessage'
 import { getNostrTagValue } from '@/utils/nostrEvent'
@@ -364,6 +368,7 @@ export async function requestZapInvoice(
   if (!isRecord(data) || typeof data.pr !== 'string' || !data.pr) {
     throw new Error('No invoice returned from LNURL callback')
   }
+  assertInvoiceMatchesRequest(data.pr, amountMsats)
 
   return data.pr
 }

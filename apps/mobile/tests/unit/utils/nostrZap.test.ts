@@ -1,5 +1,7 @@
 import { parseZapReceiptFromTags, requestZapInvoice } from '@/utils/nostrZap'
 
+import { INVOICE_1000_SATS, INVOICE_AMOUNTLESS } from './bolt11Samples'
+
 const RECEIPT_ID = 'r'.repeat(64)
 const ZAPPER = 'a'.repeat(64)
 const RECIPIENT = 'b'.repeat(64)
@@ -122,10 +124,22 @@ describe('requestZapInvoice', () => {
   })
 
   it('returns the invoice from the LNURL callback', async () => {
-    mockFetchJsonOnce({ pr: 'lnbc210n1invoice' })
+    mockFetchJsonOnce({ pr: INVOICE_1000_SATS })
 
-    await expect(requestZapInvoice(CALLBACK_URL, 21, '{}')).resolves.toBe(
-      'lnbc210n1invoice'
+    await expect(requestZapInvoice(CALLBACK_URL, 1000, '{}')).resolves.toBe(
+      INVOICE_1000_SATS
+    )
+  })
+
+  it('refuses an invoice for another amount than the zap', async () => {
+    mockFetchJsonOnce({ pr: INVOICE_1000_SATS })
+    await expect(requestZapInvoice(CALLBACK_URL, 21, '{}')).rejects.toThrow(
+      'different amount'
+    )
+
+    mockFetchJsonOnce({ pr: INVOICE_AMOUNTLESS })
+    await expect(requestZapInvoice(CALLBACK_URL, 21, '{}')).rejects.toThrow(
+      'without an amount'
     )
   })
 
