@@ -1,3 +1,4 @@
+const DIGITS_PER_GROUP = 3
 const GROUPED_BY_COMMA = /^\d{1,3}(?:,\d{3})+\.\d+$/
 const GROUPED_BY_DOT = /^\d{1,3}(?:\.\d{3})+,\d+$/
 
@@ -22,21 +23,36 @@ function cleanDecimalInput(text: string): string {
     .replace(/^(\d*\.?\d*).*$/, '$1')
 }
 
+function countDigits(text: string): number {
+  return text.replaceAll(/\D/g, '').length
+}
+
+function putPointAt(text: string, index: number): string {
+  return `${text.slice(0, index)}.${text.slice(index + 1)}`
+}
+
 /**
  * Turns a comma that was just typed into a decimal point. For fields that show
  * grouping commas themselves, where the other commas must stay as they are.
+ * With fast typing the text can still have the grouping of an earlier value.
  */
 function replaceTypedComma(text: string, previousText: string): string {
-  if (text.length !== previousText.length + 1) {
-    return text
-  }
   const typedAt = [...text].findIndex(
-    (character, index) => character !== previousText[index]
+    (character, index) =>
+      character === ',' &&
+      text.slice(0, index) + text.slice(index + 1) === previousText
   )
-  if (text[typedAt] !== ',') {
+  if (typedAt !== -1) {
+    return putPointAt(text, typedAt)
+  }
+
+  const lastCommaAt = text.lastIndexOf(',')
+  if (lastCommaAt === -1 || text.includes('.')) {
     return text
   }
-  return `${text.slice(0, typedAt)}.${text.slice(typedAt + 1)}`
+  const isGrouping = text.length - lastCommaAt > DIGITS_PER_GROUP
+  const isDeleting = countDigits(text) < countDigits(previousText)
+  return isGrouping || isDeleting ? text : putPointAt(text, lastCommaAt)
 }
 
 /**

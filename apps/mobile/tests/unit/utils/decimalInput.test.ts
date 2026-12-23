@@ -34,14 +34,17 @@ describe('replaceTypedComma', () => {
   it.each([
     ['1,', '1', '1.'],
     ['1,234,', '1,234', '1,234.'],
-    ['1,,234', '1,234', '1,.234'],
-    ['12,34', '1234', '12.34']
+    ['1,,234', '1,234', '1.,234'],
+    ['12,34', '1234', '12.34'],
+    ['01,', '1', '01.'],
+    ['01,5', '1.', '01.5']
   ])('turns the comma typed in %s into a point', (text, previous, expected) => {
     expect(replaceTypedComma(text, previous)).toBe(expected)
   })
 
   it.each([
     ['1,2345', '1,234'],
+    ['1,23456', '12,345'],
     ['1,23', '1,234'],
     ['1,234', '']
   ])('keeps the grouping commas of %s', (text, previous) => {
