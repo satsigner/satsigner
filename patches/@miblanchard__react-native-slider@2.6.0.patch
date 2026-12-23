@@ -1,5 +1,5 @@
 diff --git a/lib/index.js b/lib/index.js
-index 92df57a..10430cd 100644
+index 92df57a..962a87e 100644
 --- a/lib/index.js
 +++ b/lib/index.js
 @@ -86,7 +86,7 @@ export class Slider extends PureComponent {
@@ -20,7 +20,7 @@ index 92df57a..10430cd 100644
          this.props?.onSlidingStart?.(this._getRawValues(this.state.values), this._activeThumbIndex);
      };
      _handlePanResponderMove = (_e, gestureState) => {
-@@ -204,9 +206,25 @@ export class Slider extends PureComponent {
+@@ -204,9 +206,26 @@ export class Slider extends PureComponent {
              this.props?.onValueChange?.(this._getRawValues(this.state.values), this._activeThumbIndex);
          });
      };
@@ -43,13 +43,14 @@ index 92df57a..10430cd 100644
 +                    ? [this._valuePropBeforeSliding]
 +                    : this._getRawValues(this.state.values);
 +                this.props?.onValueChange?.(values, this._activeThumbIndex);
++                this.props?.onSlidingComplete?.(values, this._activeThumbIndex);
 +            });
 +        }
 +        this._activeThumbIndex = 0;
      };
      _handlePanResponderEnd = (_e, gestureState) => {
          if (this.props.disabled) {
-@@ -402,6 +420,8 @@ export class Slider extends PureComponent {
+@@ -402,6 +421,8 @@ export class Slider extends PureComponent {
      _containerSize;
      _panResponder;
      _previousLeft = 0;
