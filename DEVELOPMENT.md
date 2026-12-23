@@ -143,8 +143,9 @@ Two layers turn this on, with no setup needed:
 - The `apps/mobile` scripts run Expo CLI through `scripts/expo.mjs`, which sets
   the variables in `constants/expoEnv.cjs`. Add new Expo variables there.
 
-A variable set in your shell wins. For a command that needs expo.dev, such as
-an `expo install` that must fetch the latest versions, turn it off once:
+A variable set in your shell wins. Offline mode also turns off `expo login`,
+`expo whoami`, `expo start --tunnel` and the expo.dev version lookup of
+`expo install`. For a command that needs expo.dev, turn it off once:
 
 ```bash
 EXPO_OFFLINE=0 npx expo install <package>
@@ -153,10 +154,11 @@ EXPO_OFFLINE=0 npx expo install <package>
 `npx expo-doctor` is a separate package and still calls expo.dev.
 
 The `withoutGooglePlayServices` config plugin removes Google Play services,
-ML Kit and Firebase from every Android build. `expo-dev-client` adds them to
-debug builds for its QR scanner, and ML Kit sends usage logs to Google. The dev
-launcher's "scan QR" button does not work as a result. Connect to Metro with
-`adb reverse` or type the URL.
+ML Kit and Firebase from Android debug builds. `expo-dev-client` adds them for
+its QR scanner, and ML Kit sends usage logs to Google. Tapping the dev
+launcher's "scan QR" button crashes the dev app as a result. Connect to Metro
+with `adb reverse` or type the URL. A release build that pulls in any of these
+libraries fails, so a new dependency on them shows up at build time.
 
 Outside the repo's control:
 
