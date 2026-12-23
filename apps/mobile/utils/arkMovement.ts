@@ -230,6 +230,13 @@ export function isMutedArkMovement(movement: ArkMovement): boolean {
   return MUTED_STATUSES.has(movement.status)
 }
 
+export function getArkMovementOffboardTxid(
+  movement: Pick<ArkMovement, 'metadataJson'>
+): string | undefined {
+  const metadata = parseMetadataRecord(movement.metadataJson)
+  return txidFromHexOrOutpoint(metadata?.offboard_txid) ?? undefined
+}
+
 export function getArkMovementTxids(movement: ArkMovement): string[] {
   const txids = new Set<string>()
   const metadata = parseMetadataRecord(movement.metadataJson)

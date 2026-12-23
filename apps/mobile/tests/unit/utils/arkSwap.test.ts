@@ -38,6 +38,7 @@ import {
   getArkSwapMinSats,
   getArkSwapPayoutAddresses,
   getArkSwapPayoutOutcome,
+  getArkSwapPayoutTxid,
   getArkSwapRequiredBoardSats,
   getBoardedSwapStatus,
   getLightningSendOutcome,
@@ -542,6 +543,33 @@ describe('getArkSwapPayoutOutcome', () => {
     expect(
       getArkSwapPayoutOutcome([sentTo(ADDRESS, 'successful')], undefined)
     ).toBe('notFound')
+  })
+})
+
+describe('swap payouts as Bark reports them', () => {
+  const ADDRESS = 'tb1qpayout'
+  const TXID = 'ab'.repeat(32)
+  const barkAddress = JSON.stringify({ type: 'bitcoin', value: ADDRESS })
+
+  it('recognizes the address inside the JSON destination', () => {
+    expect(
+      getArkSwapPayoutOutcome([sentTo(barkAddress, 'successful')], ADDRESS)
+    ).toBe('completed')
+    expect(
+      getArkSwapPayoutOutcome([sentTo(barkAddress, 'successful')], 'tb1qother')
+    ).toBe('notFound')
+  })
+
+  it('reads the txid of the successful payout', () => {
+    const payout = {
+      ...sentTo(barkAddress, 'successful'),
+      metadataJson: JSON.stringify({ offboard_txid: TXID })
+    }
+    expect(getArkSwapPayoutTxid([payout], ADDRESS)).toBe(TXID)
+    expect(getArkSwapPayoutTxid([payout], 'tb1qother')).toBeUndefined()
+    expect(
+      getArkSwapPayoutTxid([{ ...payout, status: 'pending' }], ADDRESS)
+    ).toBeUndefined()
   })
 })
 

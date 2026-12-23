@@ -54,6 +54,7 @@ import {
   getArkSwapBoardProgress,
   getArkSwapPayoutAddresses,
   getArkSwapPayoutOutcome,
+  getArkSwapPayoutTxid,
   getBoardedSwapStatus,
   getLightningSendOutcome,
   hasInvoiceTimeToPay,
@@ -836,7 +837,12 @@ async function reconcileSendingJob(job: ArkLightningToOnchainJob) {
     return
   }
   if (outcome === 'completed') {
-    updateJob({ ...job, error: undefined, status: 'completed' })
+    updateJob({
+      ...job,
+      error: undefined,
+      status: 'completed',
+      txid: getArkSwapPayoutTxid(movements, job.destinationAddress)
+    })
     return
   }
   if (outcome === 'failed') {

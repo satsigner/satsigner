@@ -30,6 +30,10 @@ import type {
   ArkSwapRoute
 } from '@/types/models/ArkSwap'
 import type { Network } from '@/types/settings/blockchain'
+import {
+  getArkMovementOffboardTxid,
+  parseArkCounterparty
+} from '@/utils/arkMovement'
 import { getBolt11Network } from '@/utils/bolt11Network'
 import {
   bolt11AmountSats,
@@ -638,6 +642,15 @@ function getLightningSendOutcome(
   return undefined
 }
 
+function isArkMovementTo(
+  movement: Pick<ArkMovement, 'sentToAddresses'>,
+  address: string
+): boolean {
+  return movement.sentToAddresses.some(
+    (sentTo) => parseArkCounterparty(sentTo) === address
+  )
+}
+
 /**
  * What the Ark movements paying a payout's destination say about the send.
  * Only a successful movement completes it: a pending one can still fail and
@@ -651,7 +664,7 @@ function getArkSwapPayoutOutcome(
     return 'notFound'
   }
   const statuses = movements
-    .filter((movement) => movement.sentToAddresses.includes(destinationAddress))
+    .filter((movement) => isArkMovementTo(movement, destinationAddress))
     .map((movement) => movement.status)
   if (statuses.includes('successful')) {
     return 'completed'
@@ -660,6 +673,21 @@ function getArkSwapPayoutOutcome(
     return 'pending'
   }
   return statuses.length > 0 ? 'failed' : 'notFound'
+}
+
+function getArkSwapPayoutTxid(
+  movements: Pick<ArkMovement, 'metadataJson' | 'sentToAddresses' | 'status'>[],
+  destinationAddress: string | undefined
+): string | undefined {
+  if (destinationAddress === undefined) {
+    return undefined
+  }
+  const payout = movements.find(
+    (movement) =>
+      movement.status === 'successful' &&
+      isArkMovementTo(movement, destinationAddress)
+  )
+  return payout && getArkMovementOffboardTxid(payout)
 }
 
 export {
@@ -688,6 +716,7 @@ export {
   getArkSwapMinSats,
   getArkSwapPayoutAddresses,
   getArkSwapPayoutOutcome,
+  getArkSwapPayoutTxid,
   getArkSwapRequiredBoardSats,
   getBoardedSwapStatus,
   getLightningSendOutcome,
