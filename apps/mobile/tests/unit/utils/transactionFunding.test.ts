@@ -6,6 +6,7 @@ import {
   getFundingMinerFeeSats,
   getMaxSpendableSats,
   getOutputMaxAllowedSats,
+  getPaidFeeRate,
   getTransactionRemainingBalance,
   isTransactionUnderfunded,
   shouldDeferUnderfundedWarning
@@ -251,5 +252,19 @@ describe('shouldDeferUnderfundedWarning', () => {
         selectedAlgorithm: 'user'
       })
     ).toBe(false)
+  })
+})
+
+describe('getPaidFeeRate', () => {
+  it('counts a leftover that went to the fee', () => {
+    expect(
+      getPaidFeeRate({ chosenFeeRate: 1, minerFeeSats: 1188, vsize: 403 })
+    ).toBeCloseTo(2.95, 2)
+  })
+
+  it('is the chosen rate while the size is unknown', () => {
+    expect(
+      getPaidFeeRate({ chosenFeeRate: 5, minerFeeSats: 0, vsize: 0 })
+    ).toBe(5)
   })
 })

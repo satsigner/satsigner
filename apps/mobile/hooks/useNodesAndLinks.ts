@@ -15,6 +15,7 @@ import {
 } from '@/utils/stonewall'
 import { estimateTransactionSize, weightToVsize } from '@/utils/transaction'
 import type { MultisigSpendPolicy, TransactionSize } from '@/utils/transaction'
+import { getPaidFeeRate } from '@/utils/transactionFunding'
 import { getUtxoOutpoint } from '@/utils/utxo'
 
 import type { ExtendedTransaction } from './useInputTransactions'
@@ -240,7 +241,11 @@ export const useNodesAndLinks = ({
         minerFeeSats !== undefined
           ? Math.max(0, Math.round(minerFeeSats))
           : Math.round(feeRate * vsize)
-      const displayFeeRate = vsize > 0 ? minerFee / vsize : feeRate
+      const displayFeeRate = getPaidFeeRate({
+        chosenFeeRate: feeRate,
+        minerFeeSats: minerFee,
+        vsize
+      })
 
       const totalInputValue = [...inputs.values()].reduce(
         (sum, input) => sum + input.value,

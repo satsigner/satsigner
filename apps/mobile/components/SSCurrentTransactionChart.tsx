@@ -42,6 +42,7 @@ import { estimateTransactionSize } from '@/utils/transaction'
 import type { MultisigSpendPolicy, TransactionSize } from '@/utils/transaction'
 import {
   getOutputMaxAllowedSats,
+  getPaidFeeRate,
   isTransactionUnderfunded
 } from '@/utils/transactionFunding'
 import { getUtxoOutpoint } from '@/utils/utxo'
@@ -347,7 +348,11 @@ function SSCurrentTransactionChart({
         ioData: {
           elevatedFeeRate,
           feePercentage: Math.round(feePercentage * 10_000) / 100,
-          feeRate: feeRateProp,
+          feeRate: getPaidFeeRate({
+            chosenFeeRate: feeRateProp,
+            minerFeeSats: minerFee,
+            vsize: safeTxVsize
+          }),
           fiatCurrency,
           fiatValue: formatNumber(
             satsToFiat(minerFee, btcPrice, fiatEnabled),

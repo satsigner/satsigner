@@ -71,6 +71,19 @@ export function getFundingMinerFeeSats(params: {
 }
 
 /**
+ * The rate a fee pays for a size. It is above the chosen rate when a leftover
+ * too small for change goes to the fee.
+ */
+export function getPaidFeeRate(params: {
+  chosenFeeRate: number
+  minerFeeSats: number
+  vsize: number
+}): number {
+  const { chosenFeeRate, minerFeeSats, vsize } = params
+  return vsize > 0 ? minerFeeSats / vsize : chosenFeeRate
+}
+
+/**
  * Size and fee of the transaction as it will be built. Change that would be
  * below the dust limit after paying for its own output is never created.
  */
