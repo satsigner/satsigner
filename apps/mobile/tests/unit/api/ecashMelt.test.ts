@@ -58,6 +58,7 @@ const QUOTE: MeltQuote = {
   amount: 90,
   expiry: 0,
   fee_reserve: 2,
+  invoice: 'lnbc900n1invoice',
   mintUrl: MINT_URL,
   paid: false,
   quote: 'quote-1'

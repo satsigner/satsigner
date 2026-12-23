@@ -40,6 +40,7 @@ const QUOTE: MeltQuote = {
   amount: 10,
   expiry: 0,
   fee_reserve: 2,
+  invoice: 'lnbc100n1invoice',
   mintUrl: MINT_URL,
   paid: false,
   quote: 'quote-1'
@@ -119,6 +120,7 @@ describe('payMeltQuote', () => {
     expect(storedProofs()).toStrictEqual([OTHER, KEEP])
     expect(storedMintBalance()).toBe(60)
     expect(storedMelt()).toMatchObject({
+      invoice: QUOTE.invoice,
       quoteId: QUOTE.quote,
       reservedProofs: [SEND],
       status: 'pending'

@@ -256,7 +256,7 @@ export async function createMeltQuote(
 ): Promise<MeltQuote> {
   const wallet = getWallet(accountId, mintUrl, options)
   const quote = await wallet.createMeltQuote(invoice)
-  return mapMeltQuote(quote, mintUrl)
+  return mapMeltQuote(quote, mintUrl, invoice)
 }
 
 export async function createMppMeltQuote(
@@ -272,17 +272,19 @@ export async function createMppMeltQuote(
     invoice,
     amountSats * MILLISATS_PER_SAT
   )
-  return mapMeltQuote(quote, mintUrl)
+  return mapMeltQuote(quote, mintUrl, invoice)
 }
 
 function mapMeltQuote(
   quote: MeltQuoteBolt11Response,
-  mintUrl: string
+  mintUrl: string,
+  invoice: string
 ): MeltQuote {
   return {
     amount: quote.amount,
     expiry: quote.expiry,
     fee_reserve: quote.fee_reserve,
+    invoice,
     mintUrl,
     paid: false,
     quote: quote.quote

@@ -75,7 +75,16 @@ function hasPendingMelts(source: PendingMeltSource): boolean {
   return listPendingMelts(source).length > 0
 }
 
+/** Earlier versions stored the quote id of a payment in place of its invoice. */
+function getPaidInvoice({
+  invoice,
+  quoteId
+}: Pick<EcashTransaction, 'invoice' | 'quoteId'>): string | undefined {
+  return invoice === quoteId ? undefined : invoice
+}
+
 export {
+  getPaidInvoice,
   hasPendingMelts,
   listPendingMelts,
   type PendingMelt,

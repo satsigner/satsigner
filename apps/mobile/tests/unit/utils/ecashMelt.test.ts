@@ -1,5 +1,9 @@
 import type { EcashProof, EcashTransaction } from '@/types/models/Ecash'
-import { listPendingMelts, toEcashMeltStatus } from '@/utils/ecashMelt'
+import {
+  getPaidInvoice,
+  listPendingMelts,
+  toEcashMeltStatus
+} from '@/utils/ecashMelt'
 
 const MINT_URL = 'https://mint.example'
 
@@ -64,5 +68,19 @@ describe('listPendingMelts', () => {
     })
 
     expect(pending.reservedProofs).toStrictEqual([])
+  })
+})
+
+describe('getPaidInvoice', () => {
+  it('gives the invoice a payment was made for', () => {
+    expect(
+      getPaidInvoice({ invoice: 'lnbc100n1invoice', quoteId: 'quote-1' })
+    ).toBe('lnbc100n1invoice')
+  })
+
+  it('gives nothing when only the quote id was stored', () => {
+    expect(
+      getPaidInvoice({ invoice: 'quote-1', quoteId: 'quote-1' })
+    ).toBeUndefined()
   })
 })

@@ -31,6 +31,7 @@ import { useSettingsStore } from '@/store/settings'
 import { Colors, Typography } from '@/styles'
 import type { EcashTransaction } from '@/types/models/Ecash'
 import type { EcashSearchParams } from '@/types/navigation/searchParams'
+import { getPaidInvoice } from '@/utils/ecashMelt'
 import { toCheckedTokenStatus } from '@/utils/ecashToken'
 import { formatFiatPrice } from '@/utils/format'
 
@@ -89,6 +90,7 @@ export default function EcashTransactionDetailPage() {
     ? mintQuotes.find((q) => q.quote === transaction.quoteId)
     : null
   const lightningInvoice = mintQuote?.request || null
+  const paidInvoice = transaction ? getPaidInvoice(transaction) : null
 
   async function handleCopyToken() {
     if (!transaction?.token) {
@@ -104,12 +106,12 @@ export default function EcashTransactionDetailPage() {
   }
 
   async function handleCopyInvoice() {
-    if (!transaction?.invoice) {
+    if (!paidInvoice) {
       return
     }
 
     try {
-      await Clipboard.setStringAsync(transaction.invoice)
+      await Clipboard.setStringAsync(paidInvoice)
       toast.success(t('common.copiedToClipboard'))
     } catch {
       toast.error(t('ecash.error.failedToCopy'))
@@ -480,7 +482,7 @@ export default function EcashTransactionDetailPage() {
               )}
             </SSVStack>
           </SSVStack>
-          {(transaction.token || transaction.invoice) && (
+          {(transaction.token || paidInvoice) && (
             <SSVStack gap="md">
               <SSText uppercase>
                 {transaction.token
@@ -489,7 +491,7 @@ export default function EcashTransactionDetailPage() {
               </SSText>
               <SSVStack gap="sm">
                 <SSTextInput
-                  value={transaction.token || transaction.invoice || ''}
+                  value={transaction.token || paidInvoice || ''}
                   multiline
                   editable={false}
                   style={styles.dataInput}

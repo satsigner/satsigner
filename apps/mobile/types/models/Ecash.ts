@@ -69,6 +69,7 @@ export type MeltQuote = {
   quote: string
   amount: number
   fee_reserve: number
+  invoice: string
   paid: boolean
   expiry: number
   mintUrl: string

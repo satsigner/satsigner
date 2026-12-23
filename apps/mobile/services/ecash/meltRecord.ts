@@ -41,12 +41,12 @@ function recordStartedMelt({
   transactionId
 }: StartedMelt): PendingMelt {
   const store = useEcashStore.getState()
-  const { mintUrl, quote: quoteId } = quote
+  const { invoice, mintUrl, quote: quoteId } = quote
   store.addTransaction(accountId, {
     amount: quote.amount,
     expiry: quote.expiry,
     id: transactionId,
-    invoice: quoteId,
+    invoice,
     mintUrl,
     quoteId,
     reservedProofs: send,

@@ -38,6 +38,7 @@ function quote(mintUrl: string, amount: number, fee = 1): MeltQuote {
     amount,
     expiry: 0,
     fee_reserve: fee,
+    invoice: 'lnbc1invoice',
     mintUrl,
     paid: false,
     quote: `${mintUrl}-${amount}`
