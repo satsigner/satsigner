@@ -50,6 +50,8 @@ export type SSButtonProps = {
   loading?: boolean
   withSelect?: boolean
   uppercase?: boolean
+  /** Shrinks a label that is too long for the button instead of cutting it. */
+  shrinkLabelToFit?: boolean
   gradientType?: 'default' | 'special'
   textStyle?: StyleProp<TextStyle>
   horizontalIndex?: number
@@ -65,6 +67,7 @@ function SSButton({
   loading,
   withSelect,
   uppercase = true,
+  shrinkLabelToFit = false,
   gradientType = 'default',
   textStyle,
   disabled,
@@ -241,6 +244,7 @@ function SSButton({
         ) : (
           <View pointerEvents="none" style={labelLayerStyle}>
             <SSText
+              adjustsFontSizeToFit={shrinkLabelToFit}
               center
               color={getLabelColor(variant)}
               ellipsizeMode="tail"

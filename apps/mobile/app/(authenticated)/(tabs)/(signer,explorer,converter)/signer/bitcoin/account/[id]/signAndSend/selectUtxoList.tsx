@@ -303,6 +303,7 @@ export default function SelectUtxoList() {
         <View style={{ flexShrink: 1, minWidth: 0 }}>
           <SSButton
             variant="ghost"
+            shrinkLabelToFit
             label={`${
               selectedAllUtxos
                 ? t('common.deselectAll').toUpperCase()
@@ -315,6 +316,8 @@ export default function SelectUtxoList() {
             style={{ alignSelf: 'flex-start', width: undefined }}
             textStyle={{
               color: Colors.gray[75],
+              letterSpacing: 0,
+              paddingHorizontal: 0,
               textAlign: 'left',
               textDecorationLine: 'underline',
               textTransform: 'none'
