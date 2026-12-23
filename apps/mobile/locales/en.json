@@ -1227,7 +1227,7 @@
     "swap.newSwap": "New swap",
     "swap.noDestinationWallets": "No wallet on this network can receive from Ark.",
     "swap.noSourceWallets": "No native segwit wallet (P2WPKH, P2WSH or P2TR) on this network can fund a board.",
-    "swap.quote.error": "Could not estimate fees",
+    "swap.quote.error": "Could not estimate fees — tap to retry",
     "swap.quote.fee": "Ark fees",
     "swap.quote.leftover": "Stays in your Ark balance",
     "swap.quote.minerFeeLater": "Plus the on-chain miner fee, set in the next step.",

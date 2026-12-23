@@ -24,6 +24,11 @@ export class ArkSeedInUseError extends Error {
   }
 }
 
+// Carries a reason written for the user, unlike errors of the wallet library.
+export class ArkSwapError extends Error {
+  name = 'ArkSwapError'
+}
+
 // The wallet library only passes the text of gRPC and network errors on.
 const LOST_ANSWER_PATTERN =
   /timeout|timed out|deadline|currently unavailable|transport error|connection (?:reset|closed)/i
@@ -42,6 +47,13 @@ export function getArkOffboardErrorMessage(error: Error): string {
     return t('ark.offboard.error.unknownOutcome')
   }
   return `${t('ark.offboard.error.generic')}: ${error.message}`
+}
+
+export function getArkSwapQuoteErrorMessage(error: Error): string {
+  if (error instanceof ArkSwapError || error instanceof ArkSeedInUseError) {
+    return error.message
+  }
+  return t('ark.swap.quote.error')
 }
 
 export function getArkWalletLoadErrorMessage(error: Error): string {

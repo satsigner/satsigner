@@ -43,7 +43,7 @@ import type {
 } from '@/types/models/ArkSwap'
 import { getArkMinBoardAmount } from '@/utils/arkBoard'
 import { canAccountFundArkBoard } from '@/utils/arkBoardFunding'
-import { ArkOperationBusyError } from '@/utils/arkError'
+import { ArkOperationBusyError, ArkSwapError } from '@/utils/arkError'
 import { canAccountReceiveArkSweep } from '@/utils/arkOnchainSweep'
 import {
   canSubmitArkSwapInvoice,
@@ -112,7 +112,7 @@ function requireDestination(
 ): Account {
   const account = findAccount(accountId)
   if (!account || !canAccountReceiveArkSweep(account, arkAccount.network)) {
-    throw new Error(t('ark.swap.error.destinationIneligible'))
+    throw new ArkSwapError(t('ark.swap.error.destinationIneligible'))
   }
   return account
 }
@@ -120,7 +120,7 @@ function requireDestination(
 function requireSource(accountId: string, arkAccount: ArkAccount): Account {
   const account = findAccount(accountId)
   if (!account || !canAccountFundArkBoard(account, arkAccount.network)) {
-    throw new Error(t('ark.board.fromWallet.error.ineligible'))
+    throw new ArkSwapError(t('ark.board.fromWallet.error.ineligible'))
   }
   return account
 }
@@ -135,10 +135,10 @@ function requirePayableInvoice(
     nowSeconds()
   )
   if (!parsed.ok) {
-    throw new Error(t(`ark.swap.error.invoice.${parsed.reason}`))
+    throw new ArkSwapError(t(`ark.swap.error.invoice.${parsed.reason}`))
   }
   if (!hasInvoiceTimeToPay(parsed.invoice.expiresAt, nowSeconds())) {
-    throw new Error(t('ark.swap.error.invoice.expired'))
+    throw new ArkSwapError(t('ark.swap.error.invoice.expired'))
   }
   return parsed.invoice
 }
@@ -164,7 +164,7 @@ async function assertInvoiceNotPaidBefore(
   paymentHash: string
 ) {
   if (await wasInvoicePaidBefore(arkAccount, paymentHash)) {
-    throw new Error(t('ark.swap.error.invoice.alreadyPaid'))
+    throw new ArkSwapError(t('ark.swap.error.invoice.alreadyPaid'))
   }
 }
 
@@ -222,7 +222,7 @@ async function startLightningToOnchain(
   )
   const parsed = parseArkSwapInvoice(invoice, arkAccount.network, nowSeconds())
   if (!parsed.ok) {
-    throw new Error(t(`ark.swap.error.invoice.${parsed.reason}`))
+    throw new ArkSwapError(t(`ark.swap.error.invoice.${parsed.reason}`))
   }
   const now = Date.now()
   const job: ArkLightningToOnchainJob = {
@@ -272,14 +272,14 @@ async function assertInvoiceFitsBoard(
     lightningFeeSats: lightningFee.feeSats
   })
   if (requiredSats > boardSats) {
-    throw new Error(t('ark.swap.error.boardTooSmall'))
+    throw new ArkSwapError(t('ark.swap.error.boardTooSmall'))
   }
 }
 
 async function assertArkCoversSend(arkAccount: ArkAccount, sendSats: number) {
   const balance = await fetchArkBalance(arkAccount.serverId, arkAccount.id)
   if (sendSats > balance.spendableSats) {
-    throw new Error(t('ark.send.error.insufficientBalanceWithFee'))
+    throw new ArkSwapError(t('ark.send.error.insufficientBalanceWithFee'))
   }
 }
 
@@ -329,7 +329,7 @@ async function computeBoardForInvoice(
       getArkMinBoardAmount(serverInfo?.minBoardAmountSats) ?? DUST_LIMIT
   })
   if (boardSats === undefined) {
-    throw new Error(t('ark.swap.error.boardFeeUnsettled'))
+    throw new ArkSwapError(t('ark.swap.error.boardFeeUnsettled'))
   }
   return boardSats
 }
@@ -1031,7 +1031,7 @@ export async function advanceArkSwapJobs(): Promise<string[]> {
 function getJobAwaitingInvoice(jobId: string): ArkOnchainToLightningJob {
   const job = getArkSwapJob(jobId)
   if (job?.kind !== 'onchainToLightning' || !canSubmitArkSwapInvoice(job)) {
-    throw new Error(t('ark.swap.error.notAwaitingInvoice'))
+    throw new ArkSwapError(t('ark.swap.error.notAwaitingInvoice'))
   }
   return job
 }
@@ -1067,6 +1067,6 @@ export async function submitArkSwapInvoice(
 ): Promise<void> {
   const ran = await withJobLock(jobId, () => payLateInvoice(jobId, rawInvoice))
   if (!ran) {
-    throw new Error(t('ark.swap.error.busy'))
+    throw new ArkSwapError(t('ark.swap.error.busy'))
   }
 }

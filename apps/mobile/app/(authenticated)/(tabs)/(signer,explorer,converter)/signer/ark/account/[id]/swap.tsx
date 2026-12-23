@@ -48,6 +48,7 @@ import {
   hasExternalSigners,
   resolveArkBoardSource
 } from '@/utils/arkBoardSource'
+import { getArkSwapQuoteErrorMessage } from '@/utils/arkError'
 import { getArkSweepDestinations } from '@/utils/arkOnchainSweep'
 import {
   buildArkSwapRequest,
@@ -236,6 +237,10 @@ export default function ArkSwapPage() {
   function handleToChange(kind: ArkSwapEndpointKind) {
     setPickedToKind(kind)
     setReceivedInvoice(undefined)
+  }
+
+  function handleRetryQuote() {
+    quoteQuery.refetch()
   }
 
   async function handlePasteInvoice() {
@@ -538,8 +543,12 @@ export default function ArkSwapPage() {
             </SSVStack>
           )}
           {!receivedInvoice && request && quoteQuery.error && (
-            <SSText size="xs" style={{ color: Colors.warning }}>
-              {quoteQuery.error.message || t('ark.swap.quote.error')}
+            <SSText
+              size="xs"
+              style={{ color: Colors.warning }}
+              onPress={handleRetryQuote}
+            >
+              {getArkSwapQuoteErrorMessage(quoteQuery.error)}
             </SSText>
           )}
 

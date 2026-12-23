@@ -2,7 +2,9 @@ import { t } from '@/locales'
 import {
   ArkOperationBusyError,
   ArkSeedInUseError,
+  ArkSwapError,
   getArkOffboardErrorMessage,
+  getArkSwapQuoteErrorMessage,
   getArkWalletLoadErrorMessage,
   isArkOutcomeUnknownError
 } from '@/utils/arkError'
@@ -59,5 +61,21 @@ describe('getArkOffboardErrorMessage', () => {
     expect(getArkOffboardErrorMessage(new Error('dust amount'))).toBe(
       `${t('ark.offboard.error.generic')}: dust amount`
     )
+  })
+})
+
+describe('getArkSwapQuoteErrorMessage', () => {
+  it('keeps a reason written for the user', () => {
+    expect(
+      getArkSwapQuoteErrorMessage(new ArkSwapError('Invoice expired'))
+    ).toBe('Invoice expired')
+  })
+
+  it('hides technical errors of the wallet library', () => {
+    expect(
+      getArkSwapQuoteErrorMessage(
+        new Error('Exception.Inner: transport error: tcp connect error')
+      )
+    ).toBe(t('ark.swap.quote.error'))
   })
 })
