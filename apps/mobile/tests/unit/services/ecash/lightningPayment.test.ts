@@ -311,6 +311,21 @@ describe('payLightningInvoiceFromMints', () => {
     })
   })
 
+  it('reports a pending payment when one MPP melt fails and another is in flight', async () => {
+    jest
+      .mocked(createMppMeltQuote)
+      .mockImplementation((_account, mintUrl, _invoice, amount) =>
+        Promise.resolve(quote(mintUrl, amount))
+      )
+    const pendingError = new EcashPaymentError({ reason: 'meltPending' })
+    const p = params([proof(MINT_A, 61), proof(MINT_B, 51)])
+    p.meltProofsAndUpdateStore
+      .mockRejectedValueOnce(new Error('melt failed'))
+      .mockRejectedValueOnce(pendingError)
+
+    await expect(payLightningInvoiceFromMints(p)).rejects.toBe(pendingError)
+  })
+
   it('reports a partial payment when the first MPP melt fails and a later one settles', async () => {
     jest
       .mocked(createMppMeltQuote)

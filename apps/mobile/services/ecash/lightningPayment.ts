@@ -31,6 +31,21 @@ class EcashPaymentError extends Error {
   }
 }
 
+/**
+ * The mint reports the payment as still in flight, so it may yet be paid.
+ * The hook rethrows payment errors with the original one as their cause.
+ */
+function isPendingMeltError(error: unknown): boolean {
+  const paymentError =
+    error instanceof Error && error.cause instanceof EcashPaymentError
+      ? error.cause
+      : error
+  return (
+    paymentError instanceof EcashPaymentError &&
+    paymentError.failure.reason === 'meltPending'
+  )
+}
+
 type PlannedQuote = { mintUrl: string; quote: MeltQuote }
 
 type PayInvoiceParams = {
@@ -205,7 +220,8 @@ async function planMppQuotes(
 /**
  * Melts every planned quote at once: the payee only settles a multi-path
  * payment after all parts arrive, so a part melted alone waits on parts that
- * were never sent. When some parts fail and others settle, throws
+ * were never sent. While a part is in flight the payment is pending, whatever
+ * became of the others. When some parts fail and others settle, throws
  * `EcashPaymentError` with how many parts were paid.
  */
 async function meltPlannedQuotes(
@@ -222,11 +238,14 @@ async function meltPlannedQuotes(
       )
     )
   )
-  const failure = results.find(
-    (result): result is PromiseRejectedResult => result.status === 'rejected'
-  )
+  const failures = results.filter((result) => result.status === 'rejected')
+  const [failure] = failures
   if (!failure) {
     return
+  }
+  const pending = failures.find(({ reason }) => isPendingMeltError(reason))
+  if (pending) {
+    throw pending.reason
   }
   const settled = results.filter(
     (result) => result.status === 'fulfilled'
@@ -301,21 +320,6 @@ async function payLightningInvoiceFromMints(params: PayInvoiceParams) {
     params.addMeltQuote(item.quote)
   }
   await meltPlannedQuotes(route, plannedQuotes)
-}
-
-/**
- * The mint reports the payment as still in flight, so it may yet be paid.
- * The hook rethrows payment errors with the original one as their cause.
- */
-function isPendingMeltError(error: unknown): boolean {
-  const paymentError =
-    error instanceof Error && error.cause instanceof EcashPaymentError
-      ? error.cause
-      : error
-  return (
-    paymentError instanceof EcashPaymentError &&
-    paymentError.failure.reason === 'meltPending'
-  )
 }
 
 export { EcashPaymentError, isPendingMeltError, payLightningInvoiceFromMints }
