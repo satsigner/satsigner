@@ -44,6 +44,7 @@ import type {
 } from '@/types/models/Ecash'
 import { toEcashMeltStatus } from '@/utils/ecashMelt'
 import { meltSatsNeeded } from '@/utils/ecashMintRoute'
+import { isSameMintUrl } from '@/utils/ecashMintUrl'
 import { AppError } from '@/utils/errors'
 import { isRecord } from '@/utils/object'
 import { withTimeout } from '@/utils/time'
@@ -557,11 +558,11 @@ export async function receiveEcash(
 ): Promise<EcashReceiveResult> {
   const wallet = getWallet(accountId, mintUrl, options)
   const decodedToken = await decodeTokenAtMint(wallet, token)
-  if (decodedToken.mint !== mintUrl) {
+  if (!isSameMintUrl(decodedToken.mint, mintUrl)) {
     throw new Error('Token mint URL does not match current mint')
   }
 
-  const proofs = await wallet.receive(decodedToken)
+  const proofs = await wallet.receive({ ...decodedToken, mint: mintUrl })
   const totalAmount = proofs.reduce((sum, proof) => sum + proof.amount, 0)
 
   return {
