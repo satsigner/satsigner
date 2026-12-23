@@ -39,4 +39,30 @@ function replaceTypedComma(text: string, previousText: string): string {
   return `${text.slice(0, typedAt)}.${text.slice(typedAt + 1)}`
 }
 
-export { cleanDecimalInput, normalizeDecimalSeparator, replaceTypedComma }
+/**
+ * The nearest allowed number for a text that is still being typed. A text that
+ * holds no number yet counts as untouched and gives the fallback.
+ */
+function clampNumberText(
+  text: string,
+  { fallback, max, min }: { fallback: string; max: number; min: number }
+): string {
+  const typed = Number(text)
+  if (text === '' || Number.isNaN(typed) || max < min) {
+    return fallback
+  }
+  if (typed < min) {
+    return String(min)
+  }
+  if (typed > max) {
+    return String(max)
+  }
+  return String(typed)
+}
+
+export {
+  clampNumberText,
+  cleanDecimalInput,
+  normalizeDecimalSeparator,
+  replaceTypedComma
+}
