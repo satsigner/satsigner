@@ -146,11 +146,13 @@ function SSBubble({
   const mainTextheight = mainParagraph?.getHeight() || 0
   const mainY = y - (mainTextheight / 2 || 0)
 
-  const dateText = new Date(utxo?.timestamp || '').toLocaleDateString('en-US', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric'
-  })
+  const dateText = utxo.timestamp
+    ? new Date(utxo.timestamp).toLocaleDateString('en-US', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric'
+      })
+    : ''
   const dateY = useMemo(() => {
     if (radius > 10) {
       return mainY - radius / 8
@@ -163,7 +165,7 @@ function SSBubble({
 
   const dateX = x - 100 / 2
   const dateParagraph = useMemo(() => {
-    if (!customFontManager) {
+    if (!customFontManager || !dateText) {
       return null
     }
 
@@ -254,7 +256,7 @@ function SSBubble({
   }, [radius, mainY, memoY, label])
 
   const fromParagraph = useMemo(() => {
-    if (!customFontManager) {
+    if (!customFontManager || !utxo.addressTo) {
       return null
     }
 
@@ -284,7 +286,7 @@ function SSBubble({
           weight: 500
         }
       })
-      .addText(`  ${formatAddress(utxo.addressTo || '')}`)
+      .addText(`  ${formatAddress(utxo.addressTo)}`)
       .pop()
       .build()
     para.layout(150)
@@ -306,14 +308,16 @@ function SSBubble({
         antiAlias
       />
       <Group>
-        <Group layer={<Paint opacity={dateAddressOpacity} />}>
-          <Paragraph
-            paragraph={dateParagraph}
-            x={dateX}
-            y={dateY}
-            width={100}
-          />
-        </Group>
+        {dateParagraph ? (
+          <Group layer={<Paint opacity={dateAddressOpacity} />}>
+            <Paragraph
+              paragraph={dateParagraph}
+              x={dateX}
+              y={dateY}
+              width={100}
+            />
+          </Group>
+        ) : null}
         <Paragraph paragraph={mainParagraph} x={mainX} y={mainY} width={200} />
         {memoParagraph ? (
           <Group layer={<Paint opacity={descriptionOpacity} />}>
@@ -325,14 +329,16 @@ function SSBubble({
             />
           </Group>
         ) : null}
-        <Group layer={<Paint opacity={dateAddressOpacity} />}>
-          <Paragraph
-            paragraph={fromParagraph}
-            x={memoX}
-            y={fromY}
-            width={150}
-          />
-        </Group>
+        {fromParagraph ? (
+          <Group layer={<Paint opacity={dateAddressOpacity} />}>
+            <Paragraph
+              paragraph={fromParagraph}
+              x={memoX}
+              y={fromY}
+              width={150}
+            />
+          </Group>
+        ) : null}
       </Group>
     </Group>
   )
