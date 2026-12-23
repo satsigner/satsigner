@@ -1503,17 +1503,14 @@ function DerivedAddresses({
           >
             {item.index}
           </SSText>
-          <SSHStack
-            gap="xs"
-            style={[addressTableStyles.columnAddress, { alignItems: 'center' }]}
-          >
+          <SSVStack gap="xs" style={addressTableStyles.columnAddress}>
             <SSText type="mono" style={addressTableStyles.addressText}>
               {formatAddress(item.address, 'default')}
             </SSText>
             {exposureRisk ? (
               <SSExposureBadge risk={exposureRisk} compact />
             ) : null}
-          </SSHStack>
+          </SSVStack>
           <SSText
             style={[
               addressTableStyles.columnLabel,
