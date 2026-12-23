@@ -1,6 +1,9 @@
 import type { Account } from '@/types/models/Account'
 import type { Address } from '@/types/models/Address'
-import { withWalletAddresses } from '@/utils/accountAddresses'
+import {
+  getReceiveAddressCount,
+  withWalletAddresses
+} from '@/utils/accountAddresses'
 import { createLockedAccountStub } from '@/utils/accountVaultData'
 
 function walletAddress(address: string, index = 0): Address {
@@ -42,5 +45,34 @@ describe('withWalletAddresses', () => {
     ])
 
     expect(addresses.map(({ label }) => label)).toStrictEqual(['Donations', ''])
+  })
+
+  it('keeps stored addresses the wallet list does not reach', () => {
+    const account = accountWith({
+      addresses: [walletAddress('a'), walletAddress('far', 90)]
+    })
+
+    const { addresses } = withWalletAddresses(account, [
+      walletAddress('a'),
+      walletAddress('b', 1)
+    ])
+
+    expect(addresses.map(({ address }) => address)).toStrictEqual([
+      'a',
+      'b',
+      'far'
+    ])
+  })
+})
+
+describe('getReceiveAddressCount', () => {
+  it('leaves out change addresses', () => {
+    const addresses: Address[] = [
+      walletAddress('a'),
+      { ...walletAddress('change'), keychain: 'internal' },
+      walletAddress('b', 1)
+    ]
+
+    expect(getReceiveAddressCount({ addresses })).toBe(2)
   })
 })

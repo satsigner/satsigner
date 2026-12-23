@@ -126,7 +126,10 @@ import {
   getAccountSpendableUtxoCount,
   isAutoSyncDue
 } from '@/utils/account'
-import { withWalletAddresses } from '@/utils/accountAddresses'
+import {
+  getReceiveAddressCount,
+  withWalletAddresses
+} from '@/utils/accountAddresses'
 import { lockAccountVaultFlow } from '@/utils/accountPasswordFlow'
 import { isTransactionHistoryLoading } from '@/utils/accountSync'
 import {
@@ -1258,7 +1261,7 @@ async function syncDerivedAddressPage({
   if (!result) {
     return
   }
-  const minItems = Math.max(1, Math.ceil(result.index / perPage)) * perPage
+  const minItems = Math.ceil((result.index + 1) / perPage) * perPage
 
   // When `addressCount` defaults to `perPage` but `account.addresses` is still
   // empty, `minItems <= addressCount` is true and we must not bail out or the
@@ -1269,19 +1272,10 @@ async function syncDerivedAddressPage({
     return
   }
 
-  if (account.addresses.length >= addressCount) {
-    updateAccount(
-      withWalletAddresses(
-        account,
-        getWalletAddresses(wallet, network, addressCount)
-      )
-    )
-    return
-  }
-
-  setAddressCount(minItems)
+  const nextCount = Math.max(minItems, addressCount)
+  setAddressCount(nextCount)
   updateAccount(
-    withWalletAddresses(account, getWalletAddresses(wallet, network, minItems))
+    withWalletAddresses(account, getWalletAddresses(wallet, network, nextCount))
   )
 }
 
@@ -1352,8 +1346,9 @@ function DerivedAddresses({
   )
 
   const [addressPath, setAddressPath] = useState('')
+  // How many addresses to read from the wallet for each of receive and change.
   const [addressCount, setAddressCount] = useState(
-    Math.max(1, Math.ceil(account.addresses.length / perPage)) * perPage
+    Math.max(perPage, getReceiveAddressCount(account))
   )
   const [isLoadingAddresses, setIsLoadingAddresses] = useState(false)
   const [addressView, setAddressView] = useState<'table' | 'list'>('table')
@@ -1439,7 +1434,7 @@ function DerivedAddresses({
       return
     }
     const newAddressCount =
-      account.addresses.length < addressCount
+      getReceiveAddressCount(account) < addressCount
         ? addressCount
         : addressCount + perPage
     setAddressCount(newAddressCount)
