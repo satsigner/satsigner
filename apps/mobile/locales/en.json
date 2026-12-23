@@ -1118,6 +1118,7 @@
     "receive.onchain.belowMinimum": "%{amount} %{unit} received — below minimum board amount",
     "receive.onchain.boarding": "Boarding funds into Ark...",
     "receive.onchain.description": "Send bitcoin on-chain to this address. Once confirmed, funds are automatically boarded into Ark.",
+    "receive.onchain.descriptionAutoBoardOff": "Send bitcoin on-chain to this address. Auto-board is off, so the funds stay in your on-chain wallet.",
     "receive.onchain.failed": "Automatic board failed",
     "receive.onchain.minAmount": "Minimum board amount: %{amount} %{unit}",
     "receive.onchain.retry": "Retry board",

@@ -29,6 +29,7 @@ import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
+import { useArkStore } from '@/store/ark'
 import { Colors, Sizes, Typography } from '@/styles'
 import { formatArkBoardConfirmationsTime } from '@/utils/arkBoard'
 import { formatMaskedNumber, formatNumber, formatTxId } from '@/utils/format'
@@ -61,9 +62,12 @@ export default function ArkReceivePage() {
   const onchainAddressQuery = useArkOnchainAddress(id)
   const pendingBoardsQuery = useArkPendingBoards(id)
   const serverInfoQuery = useArkServerInfo(id)
+  const autoBoardEnabled = useArkStore(
+    (state) => !state.autoBoardDisabledIds.includes(id)
+  )
   const autoBoard = useArkAutoBoard({
     accountId: id,
-    enabled: activeTab === 'onchain',
+    enabled: autoBoardEnabled && activeTab === 'onchain',
     onBoarded: handleBoarded
   })
 
@@ -257,11 +261,17 @@ export default function ArkReceivePage() {
             <SSVStack gap="md">
               <SSVStack gap="xs">
                 <SSText color="muted" size="xs">
-                  {t('ark.receive.onchain.description')}
+                  {t(
+                    autoBoardEnabled
+                      ? 'ark.receive.onchain.description'
+                      : 'ark.receive.onchain.descriptionAutoBoardOff'
+                  )}
                 </SSText>
-                <SSArkBoardTimeNotice
-                  confirmationsTimeLabel={confirmationsTimeLabel}
-                />
+                {autoBoardEnabled && (
+                  <SSArkBoardTimeNotice
+                    confirmationsTimeLabel={confirmationsTimeLabel}
+                  />
+                )}
               </SSVStack>
               {onchainAddressQuery.isLoading && (
                 <SSText color="muted" center>
@@ -295,7 +305,7 @@ export default function ArkReceivePage() {
                   />
                 </SSShareableQR>
               )}
-              {autoBoard.minAmountSats !== undefined && (
+              {autoBoardEnabled && autoBoard.minAmountSats !== undefined && (
                 <SSText color="muted" size="xs" center>
                   {t('ark.receive.onchain.minAmount', {
                     amount: formatNumber(autoBoard.minAmountSats),
@@ -319,7 +329,7 @@ export default function ArkReceivePage() {
                   })}
                 </SSText>
               )}
-              {autoBoard.status === 'belowMinimum' && (
+              {autoBoardEnabled && autoBoard.status === 'belowMinimum' && (
                 <SSText size="sm" style={{ color: Colors.warning }} center>
                   {t('ark.receive.onchain.belowMinimum', {
                     amount: formatMaskedNumber(
@@ -330,7 +340,7 @@ export default function ArkReceivePage() {
                   })}
                 </SSText>
               )}
-              {(autoBoard.status === 'readyToBoard' ||
+              {((autoBoardEnabled && autoBoard.status === 'readyToBoard') ||
                 autoBoard.status === 'boarding') && (
                 <SSText color="muted" size="sm" center>
                   {t('ark.receive.onchain.boarding')}
