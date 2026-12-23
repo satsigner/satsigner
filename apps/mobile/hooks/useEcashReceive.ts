@@ -82,6 +82,10 @@ export function useEcashReceive() {
     ? transactions.find(({ quoteId }) => quoteId === mintQuote.quote)
     : undefined
   const invoiceStatus = toMintInvoiceStatus(invoiceTransaction?.status)
+  const isInvoiceUsable =
+    invoiceStatus === 'waiting' || invoiceStatus === 'received'
+  const isInvoiceFormLocked =
+    isCreatingQuote || (mintQuote !== null && isInvoiceUsable)
 
   function navigateToAccount() {
     router.dismissTo(
@@ -351,6 +355,7 @@ export function useEcashReceive() {
     isAddingMint,
     isCreatingQuote,
     isFetchingLNURL,
+    isInvoiceFormLocked,
     isLNURLWithdrawMode,
     isRedeeming,
     isTokenMintConnected,

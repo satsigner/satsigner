@@ -7,6 +7,7 @@ import { Colors, Sizes } from '@/styles'
 import type { EcashMint, EcashProof } from '@/types/models/Ecash'
 
 type Props = {
+  disabled?: boolean
   hasAutoOption?: boolean
   mints: EcashMint[]
   selectedMint: EcashMint | null
@@ -15,6 +16,7 @@ type Props = {
 }
 
 function SSEcashMintSelector({
+  disabled = false,
   hasAutoOption = true,
   mints,
   selectedMint,
@@ -40,12 +42,13 @@ function SSEcashMintSelector({
         {hasAutoOption && (
           <Pressable
             onPress={() => onSelect(null)}
+            disabled={disabled}
             style={[
               styles.pill,
               autoSelected ? styles.pillSelected : styles.pillUnselected
             ]}
             accessibilityRole="radio"
-            accessibilityState={{ checked: autoSelected }}
+            accessibilityState={{ checked: autoSelected, disabled }}
           >
             <SSText
               size="xs"
@@ -79,12 +82,13 @@ function SSEcashMintSelector({
             <Pressable
               key={mint.url}
               onPress={() => onSelect(mint)}
+              disabled={disabled}
               style={[
                 styles.pill,
                 isSelected ? styles.pillSelected : styles.pillUnselected
               ]}
               accessibilityRole="radio"
-              accessibilityState={{ checked: isSelected }}
+              accessibilityState={{ checked: isSelected, disabled }}
             >
               <SSText
                 size="xs"

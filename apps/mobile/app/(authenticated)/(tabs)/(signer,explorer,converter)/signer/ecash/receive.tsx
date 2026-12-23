@@ -95,6 +95,7 @@ export default function EcashReceivePage() {
     isCreatingQuote,
     invoiceStatus,
     isFetchingLNURL,
+    isInvoiceFormLocked,
     isLNURLWithdrawMode,
     isRedeeming,
     isTokenMintConnected,
@@ -315,6 +316,7 @@ export default function EcashReceivePage() {
           {activeTab === 'lightning' && (
             <SSVStack gap="md">
               <SSEcashMintSelector
+                disabled={isInvoiceFormLocked}
                 hasAutoOption={false}
                 mints={mints}
                 selectedMint={selectedMintForLightning}
@@ -367,7 +369,7 @@ export default function EcashReceivePage() {
                     }
                     placeholder="0"
                     keyboardType="numeric"
-                    editable={!isFetchingLNURL}
+                    editable={!isFetchingLNURL && !isInvoiceFormLocked}
                   />
                 ) : (
                   <SSTextInput
@@ -375,7 +377,7 @@ export default function EcashReceivePage() {
                     onChangeText={handleFiatAmountChange}
                     placeholder="0"
                     keyboardType="decimal-pad"
-                    editable={!isFetchingLNURL}
+                    editable={!isFetchingLNURL && !isInvoiceFormLocked}
                   />
                 )}
                 {amountMode === 'sats' ? (
@@ -436,6 +438,7 @@ export default function EcashReceivePage() {
                 <SSTextInput
                   value={memo}
                   onChangeText={setMemo}
+                  editable={!isInvoiceFormLocked}
                   placeholder={
                     lnurlWithdrawDetails?.defaultDescription ||
                     t('ecash.receive.memoPlaceholder')
