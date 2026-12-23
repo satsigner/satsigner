@@ -59,7 +59,7 @@ export default function EcashProofDetailPage() {
           }}
         />
         <SSVStack gap="md">
-          <SSText color="muted">{t('ecash.transactionDetail.notFound')}</SSText>
+          <SSText color="muted">{t('ecash.proofDetail.notFound')}</SSText>
           <SSButton
             label={t('common.goBack')}
             onPress={() => router.back()}
