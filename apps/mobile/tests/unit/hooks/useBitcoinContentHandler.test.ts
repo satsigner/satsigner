@@ -111,7 +111,7 @@ function renderHandler(account: Account) {
 describe('useBitcoinContentHandler', () => {
   beforeEach(() => {
     jest.clearAllMocks()
-    useTransactionBuilderStore.getState().clearTransaction()
+    useTransactionBuilderStore.getState().clearAllData()
     useWifSweepDraftStore.getState().clearDraft()
   })
 
@@ -154,6 +154,28 @@ describe('useBitcoinContentHandler', () => {
       params: { id: 'acc-1' },
       pathname: '/signer/bitcoin/account/[id]/signAndSend/signTransaction'
     })
+  })
+
+  it('drops the old draft of the account and keeps the one of another', async () => {
+    const store = useTransactionBuilderStore.getState()
+    store.setAccountId('acc-1')
+    store.addOutput({ amount: 7000, label: 'old', to: ADDRESS })
+    store.setSignedTx('old-tx', 'old-psbt')
+    store.setAccountId('acc-2')
+    store.addOutput({ amount: 9000, label: 'other', to: ADDRESS })
+
+    const { hook } = renderHandler(makeAccount(1_000_000))
+    const content = rawTransactionContent([new Uint8Array(64)])
+    await act(async () => {
+      await hook.current?.handleContentScanned(content)
+    })
+
+    const { drafts, outputs, signedPsbtBase64, signedTx } =
+      useTransactionBuilderStore.getState()
+    expect(signedTx).toBe(content.cleaned)
+    expect(signedPsbtBase64).toBeUndefined()
+    expect(outputs).toHaveLength(0)
+    expect(drafts['acc-2'].outputs).toHaveLength(1)
   })
 
   it('refuses a raw transaction without signatures', async () => {

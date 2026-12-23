@@ -316,10 +316,15 @@ export function getBitcoinContentHref(
   }
 }
 
+/**
+ * Opens an empty draft on the account. Switching to it first saves the draft
+ * of the account being left; clearing then drops the account's own old draft.
+ */
 export function startNewDraft(
   actions: Pick<BitcoinContentActions, 'clearTransaction' | 'setAccountId'>,
   accountId: string
 ) {
+  actions.setAccountId?.(accountId)
   actions.clearTransaction?.()
   actions.setAccountId?.(accountId)
 }
