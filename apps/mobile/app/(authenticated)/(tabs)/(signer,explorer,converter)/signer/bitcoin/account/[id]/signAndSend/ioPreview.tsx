@@ -130,10 +130,7 @@ import {
 } from '@/utils/stonewall'
 import { lastSyncedLabel, syncProgressLabel } from '@/utils/syncLabels'
 import { time } from '@/utils/time'
-import {
-  estimateTransactionSize,
-  getMultisigSpendPolicy
-} from '@/utils/transaction'
+import { getMultisigSpendPolicy } from '@/utils/transaction'
 import {
   estimateFundedTransaction,
   getCommittedTransactionOutputSats,
@@ -145,6 +142,7 @@ import {
 } from '@/utils/transactionFunding'
 import { getUnusedInternalAddresses } from '@/utils/unusedInternalAddresses'
 import {
+  createSelectionFeeFn,
   filterUtxosByExcludedOutpoints,
   getOrphanedInputs,
   getUtxoOutpoint,
@@ -449,14 +447,12 @@ export default function IOPreview() {
           account.excludedUtxoOutpoints ?? []
         )
 
-        const feeFn = (inputCount: number, hasChange: boolean) => {
-          const mockInputs = selectableUtxos.slice(0, inputCount)
-          const { vsize } = estimateTransactionSize(mockInputs, outputs, {
-            hasChange,
-            multisig
-          })
-          return Math.round(effectiveFeeRate * vsize)
-        }
+        const feeFn = createSelectionFeeFn(
+          selectableUtxos,
+          outputs,
+          effectiveFeeRate,
+          multisig
+        )
 
         const optimizationResult = selectEfficientUtxos(
           selectableUtxos,

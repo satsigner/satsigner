@@ -7,6 +7,7 @@ import { getScriptVersionType } from '@/utils/address'
 import { shuffle, shuffleWithJavaRandom } from '@/utils/array'
 import { javaSeededRandom, randomNum, seededRandom } from '@/utils/crypto'
 import {
+  estimateTransactionSize,
   getInputVbytes,
   getOutputVbytes,
   getUtxoScriptType,
@@ -991,6 +992,23 @@ function selectUtxos(
   )
 }
 
+/** Fee of paying `outputs` with a number of the wallet's coins. */
+function createSelectionFeeFn(
+  utxos: Utxo[],
+  outputs: Output[],
+  feeRate: number,
+  multisig?: MultisigSpendPolicy
+) {
+  return (inputCount: number, hasChange: boolean) => {
+    const { vsize } = estimateTransactionSize(
+      utxos.slice(0, inputCount),
+      outputs,
+      { hasChange, multisig }
+    )
+    return Math.round(feeRate * vsize)
+  }
+}
+
 function selectEfficientUtxos(
   utxos: Utxo[],
   targetAmount: number,
@@ -1073,6 +1091,7 @@ function splitStonewallOutputValues(outputs: StonewallOutput[]) {
 }
 
 export {
+  createSelectionFeeFn,
   filterUtxosByExcludedOutpoints,
   getOrphanedInputs,
   getUtxoOutpoint,

@@ -61,7 +61,7 @@ export function prefillSendFromAccount({
   startFreshTransaction(account)
   const store = useTransactionBuilderStore.getState()
   store.addOutput({ amount: amountSats, label, to: address })
-  autoSelectUtxos(account, amountSats, feeRateSatPerVb, {
+  autoSelectUtxos(account, { address, amountSats }, feeRateSatPerVb, {
     addInput: store.addInput,
     setFeeRate: store.setFeeRate
   })
