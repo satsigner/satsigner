@@ -132,6 +132,42 @@ Make sure to select "Development build" and disable "Build with Expo Application
 
 Note: When starting a development server, do NOT run: `npx expo start`
 
+### Telemetry
+
+Expo CLI sends no usage events and makes no calls to expo.dev in this repo:
+no dependency version check, no development session ping, no account lookup.
+Two layers turn this on, with no setup needed:
+
+- A pnpm patch of `@expo/cli` makes `EXPO_NO_TELEMETRY` and `EXPO_OFFLINE`
+  default to on, so `npx expo ...` is covered too.
+- The `apps/mobile` scripts run Expo CLI through `scripts/expo.mjs`, which sets
+  the variables in `constants/expoEnv.cjs`. Add new Expo variables there.
+
+A variable set in your shell wins. For a command that needs expo.dev, such as
+an `expo install` that must fetch the latest versions, turn it off once:
+
+```bash
+EXPO_OFFLINE=0 npx expo install <package>
+```
+
+`npx expo-doctor` is a separate package and still calls expo.dev.
+
+The `withoutGooglePlayServices` config plugin removes Google Play services,
+ML Kit and Firebase from every Android build. `expo-dev-client` adds them to
+debug builds for its QR scanner, and ML Kit sends usage logs to Google. The dev
+launcher's "scan QR" button does not work as a result. Connect to Metro with
+`adb reverse` or type the URL.
+
+Outside the repo's control:
+
+- Do not sign in to an Expo account in the dev launcher. Signed in, it queries
+  the Expo GraphQL API.
+- Gradle downloads dependencies from Google's Maven repository. After the
+  first build, pass `--offline` to Gradle.
+- Android Studio sends usage statistics only if you opted in. Check
+  Settings > Appearance & Behavior > System Settings > Data Sharing.
+- React Native DevTools runs in Chrome or Edge, which contact their vendors.
+
 ### Run the app
 
 Make sure you are on the `mobile` folder
