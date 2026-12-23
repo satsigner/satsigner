@@ -273,6 +273,17 @@ describe('csv to labels', () => {
     }
   })
 
+  it.each(['this is not labels', 'label', 'some,other,table\n1,2,3'])(
+    'rejects text without a column to label: %s',
+    (text) => {
+      expect(() => CSVtoLabels(text)).toThrow('Invalid CSV header')
+    }
+  )
+
+  it('accepts the export of an account without labels', () => {
+    expect(CSVtoLabels('type,ref,spendable,label')).toStrictEqual([])
+  })
+
   it('reads spendable cells as booleans', () => {
     const csv = `type,ref,spendable,label\noutput,${TXID}:0,false,frozen\noutput,${TXID}:1,true,change`
     expect(CSVtoLabels(csv)).toStrictEqual([
