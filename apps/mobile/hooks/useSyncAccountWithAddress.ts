@@ -16,7 +16,10 @@ import type { Account } from '@/types/models/Account'
 import type { Currency } from '@/types/models/Blockchain'
 import type { Transaction } from '@/types/models/Transaction'
 import { updateAccountObjectLabels } from '@/utils/account'
-import { applyAddressSnapshot } from '@/utils/addressSync'
+import {
+  applyAddressSnapshot,
+  combineAddressAmounts
+} from '@/utils/addressSync'
 import { decryptAccountKeySecrets } from '@/utils/decryption'
 import { formatTimestamp } from '@/utils/format'
 import { parseAddressDescriptorToAddress } from '@/utils/parse'
@@ -257,6 +260,7 @@ function useSyncAccountWithAddress() {
       updatedAccount = updatedData
     }
 
+    updatedAccount.transactions = combineAddressAmounts(updatedAccount)
     updatedAccount.summary = {
       ...updatedAccount.summary,
       numberOfTransactions: updatedAccount.transactions.length,
