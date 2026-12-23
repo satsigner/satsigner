@@ -880,12 +880,14 @@ export default function IOPreview() {
     hasHydratedRecommendedFeeRate.current = true
   }, [feeRate, nextBlockFee, setFeeRate])
 
+  // Behind another screen this one still sees the draft, which can be a fee
+  // bump whose exact fee must not change.
   useEffect(() => {
-    if (selectedAutoSelectUtxos === 'privacy') {
+    if (!isFocused || selectedAutoSelectUtxos === 'privacy') {
       return
     }
     setFee(projectedMinerFee)
-  }, [projectedMinerFee, selectedAutoSelectUtxos, setFee])
+  }, [isFocused, projectedMinerFee, selectedAutoSelectUtxos, setFee])
 
   function handleContentScanned(content: DetectedContent) {
     if (addingOutputRef.current) {
