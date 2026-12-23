@@ -1231,6 +1231,7 @@ export default function IOPreview() {
 
       addOutput({
         amount: remainingBalance,
+        kind: 'change',
         label: t('sign.changeAddressLabelDefault'),
         to: changeAddress
       })
