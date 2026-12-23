@@ -157,7 +157,7 @@ export async function fetchKind10063Servers(
 }
 
 type UploadParams = {
-  fileUri: string
+  fileBytes: Uint8Array
   mimeType: string
   nsec: string
   serverUrl: string
@@ -176,6 +176,13 @@ export async function pickImageForUpload(): Promise<{
     mimeType: asset.mimeType ?? 'application/octet-stream',
     uri: asset.uri
   }
+}
+
+export async function readImageFile(fileUri: string): Promise<Uint8Array> {
+  const base64 = await FileSystem.readAsStringAsync(fileUri, {
+    encoding: FileSystem.EncodingType.Base64
+  })
+  return Buffer.from(base64, 'base64')
 }
 
 function buildListAuthHeader(secretKey: Uint8Array, serverUrl: string): string {
@@ -245,17 +252,12 @@ function putBinary(
 }
 
 export async function uploadToBlossom(params: UploadParams): Promise<string> {
-  const { fileUri, mimeType, nsec, serverUrl } = params
+  const { fileBytes, mimeType, nsec, serverUrl } = params
 
   const secretKey = getSecretFromNsec(nsec)
   if (!secretKey) {
     throw new Error('Could not read private key from nsec')
   }
-
-  const base64 = await FileSystem.readAsStringAsync(fileUri, {
-    encoding: FileSystem.EncodingType.Base64
-  })
-  const fileBytes = Buffer.from(base64, 'base64')
 
   const payloadHash = QuickCrypto.createHash('sha256')
     .update(fileBytes)
