@@ -478,6 +478,7 @@ export type ArkDestinationDraft =
   | {
       kind: 'arkoor'
       address: string
+      requestedAmountSats?: number
     }
   | {
       kind: 'bolt11'
@@ -496,6 +497,7 @@ export type ArkDestinationDraft =
   | {
       kind: 'onchain'
       address: string
+      requestedAmountSats?: number
     }
 
 export type ArkDestinationParseResult =

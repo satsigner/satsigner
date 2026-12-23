@@ -126,8 +126,11 @@ export default function ArkSendConfirmPage() {
   const lnurlCommentAllowed = lnurlPayDetails?.commentAllowed
   const amountFromInvoice =
     draft?.kind === 'bolt11' ? draft.amountSatsFromInvoice : undefined
-  const effectiveAmountInput =
-    amountInput ?? (lnurlMinSats !== undefined ? String(lnurlMinSats) : '')
+  const requestedAmountSats =
+    draft && 'requestedAmountSats' in draft
+      ? draft.requestedAmountSats
+      : lnurlMinSats
+  const effectiveAmountInput = amountInput ?? String(requestedAmountSats ?? '')
   const amountSats =
     amountFromInvoice ?? (Number.parseInt(effectiveAmountInput, 10) || 0)
   const amountIsEditable = amountFromInvoice === undefined
