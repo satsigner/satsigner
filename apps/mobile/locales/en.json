@@ -3682,6 +3682,7 @@
     "includeLabel": "Label",
     "label": "Label",
     "neverUsed": "Never used",
+    "payjoin.status.otherAddress": "Payjoin is still waiting on the previous address. This address takes normal payments.",
     "usedBefore": "Used before",
     "noPrefix": "Prefix",
     "pasteAmount": "Paste Amount",

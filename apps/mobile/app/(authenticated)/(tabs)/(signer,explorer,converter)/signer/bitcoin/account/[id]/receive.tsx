@@ -397,8 +397,10 @@ export default function Receive() {
   }
 
   const nowMs = useNow()
+  const addressPayjoinSession =
+    payjoinSession?.address === localAddress ? payjoinSession : undefined
   const payjoinExpiringLabel = formatPayjoinExpiringLabel(
-    payjoinSession?.expiresAt,
+    addressPayjoinSession?.expiresAt,
     nowMs
   )
   const payjoinCompleted =
@@ -1027,14 +1029,14 @@ export default function Receive() {
                               {payjoinExpiringLabel}
                             </SSText>
                           ) : null}
-                          {payjoinSession?.pjEndpoint ? (
+                          {addressPayjoinSession?.pjEndpoint ? (
                             <SSText
                               testID="receive-payjoin-poll-url"
                               color="muted"
                               size="xs"
                               center
                             >
-                              {payjoinSession.pjEndpoint.split('#')[0]}
+                              {addressPayjoinSession.pjEndpoint.split('#')[0]}
                             </SSText>
                           ) : null}
                         </SSVStack>
