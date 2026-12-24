@@ -6,4 +6,8 @@ const EXPO_PRIVACY_ENV = {
   EXPO_OFFLINE: '1'
 }
 
-module.exports = { EXPO_PRIVACY_ENV }
+function buildExpoEnv(processEnv) {
+  return { ...EXPO_PRIVACY_ENV, ...processEnv }
+}
+
+module.exports = { EXPO_PRIVACY_ENV, buildExpoEnv }
