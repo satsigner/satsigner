@@ -1,51 +1,43 @@
+import type { StoreApi } from 'zustand'
+
 import { resetBrantaLookupPermits } from '@/api/branta'
-import {
-  DEFAULT_LOCK_DELTA_TIME_SECONDS,
-  DEFAULT_PIN_MAX_TRIES
-} from '@/config/auth'
 import { clearAllStorage } from '@/storage/mmkv'
 import { useAuthStore } from '@/store/auth'
+import { useBlockchainStore } from '@/store/blockchain'
+import { useChartSettingStore } from '@/store/chartSettings'
+import { useDevConsoleStore } from '@/store/devConsole'
+import { useEnergyStore } from '@/store/energy'
+import { usePriceStore } from '@/store/price'
 import { useSettingsStore } from '@/store/settings'
-import { DEFAULT_WORD_LIST } from '@/types/bips/39'
+import { useWorldClockStore } from '@/store/worldClock'
 import { resetBrantaLogoConsent } from '@/utils/brantaLogoConsent'
-import { DEFAULT_BRANTA_LOOKUP_MODE } from '@/utils/brantaLookupMode'
 import { secureWipeAllWalletData } from '@/utils/secureWipe'
+
+function resetStore<T>(
+  store: Pick<StoreApi<T>, 'getInitialState' | 'setState'>
+) {
+  store.setState(store.getInitialState(), true)
+}
 
 /**
  * Erases all wallets, identities, secrets and settings. The wipe comes first:
- * a failed one leaves its retry list in the storage cleared after it.
+ * a failed one leaves its retry list in the storage cleared after it. The
+ * stores still hold the old settings in memory and would save them again.
  */
 async function resetToFreshInstall(): Promise<void> {
   await secureWipeAllWalletData()
   await useAuthStore.getState().clearPin()
   clearAllStorage()
-  useSettingsStore.setState({
-    brantaClearnetLogoAllowed: false,
-    brantaLabelSyncEnabled: false,
-    brantaLookupMode: DEFAULT_BRANTA_LOOKUP_MODE,
-    brantaLookupWarningDismissed: false,
-    currencyUnit: 'sats',
-    mnemonicWordList: DEFAULT_WORD_LIST,
-    showWarning: true,
-    skipSeedConfirmation: true,
-    useZeroPadding: false
-  })
+  resetStore(useBlockchainStore)
+  resetStore(useChartSettingStore)
+  resetStore(useDevConsoleStore)
+  resetStore(useEnergyStore)
+  resetStore(usePriceStore)
+  resetStore(useSettingsStore)
+  resetStore(useWorldClockStore)
   resetBrantaLookupPermits()
   resetBrantaLogoConsent()
-  useAuthStore.setState({
-    duressPinEnabled: false,
-    firstTime: true,
-    justUnlocked: false,
-    lockDeltaTime: DEFAULT_LOCK_DELTA_TIME_SECONDS,
-    lockTriggered: false,
-    pageHistory: [],
-    pinLockedUntil: 0,
-    pinMaxTries: DEFAULT_PIN_MAX_TRIES,
-    pinTries: 0,
-    pinTriesPolicy: 'wipe',
-    requiresAuth: false,
-    skipPin: false
-  })
+  resetStore(useAuthStore)
 }
 
 export { resetToFreshInstall }

@@ -13,8 +13,16 @@ import {
 import { mmkvStorage } from '@/storage/mmkv'
 import { useArkStore } from '@/store/ark'
 import { useAuthStore } from '@/store/auth'
+import { useBlockchainStore } from '@/store/blockchain'
+import { useChartSettingStore } from '@/store/chartSettings'
+import { useDevConsoleStore } from '@/store/devConsole'
 import { useEcashStore } from '@/store/ecash'
+import { useEnergyStore } from '@/store/energy'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
+import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
+import { usePriceStore } from '@/store/price'
+import { useSettingsStore } from '@/store/settings'
+import { useWorldClockStore } from '@/store/worldClock'
 import { resetToFreshInstall } from '@/utils/factoryReset'
 
 jest.mock<typeof import('@/storage/arkDatadir')>(
@@ -79,6 +87,46 @@ describe('resetToFreshInstall', () => {
     expect(useAuthStore.getState()).toMatchObject({
       firstTime: true,
       requiresAuth: false
+    })
+  })
+
+  it('puts every setting back to its default', async () => {
+    useAuthStore.setState({
+      accountPasswordTriesPolicy: 'delete',
+      scramblePinKeyboard: true
+    })
+    useBlockchainStore.setState({ selectedNetwork: 'testnet' })
+    useChartSettingStore.setState({ showOutputField: true })
+    useDevConsoleStore.setState({ enabled: true })
+    useEnergyStore.setState({ rpcUrl: 'https://node.example' })
+    usePriceStore.setState({ fiatCurrency: 'EUR' })
+    useSettingsStore.setState({ fiatPriceApiUrl: 'https://prices.example' })
+    useWorldClockStore.setState({ homeId: 'lisbon' })
+
+    await resetToFreshInstall()
+
+    for (const store of [
+      useAuthStore,
+      useBlockchainStore,
+      useChartSettingStore,
+      useDevConsoleStore,
+      useEnergyStore,
+      usePriceStore,
+      useSettingsStore,
+      useWorldClockStore
+    ]) {
+      expect(store.getState()).toStrictEqual(store.getInitialState())
+    }
+  })
+
+  it('forgets the payjoin sessions', async () => {
+    usePayjoinSessionsStore.setState({ seenInputs: ['txid:0'] })
+
+    await resetToFreshInstall()
+
+    expect(usePayjoinSessionsStore.getState()).toMatchObject({
+      seenInputs: [],
+      sessions: []
     })
   })
 
