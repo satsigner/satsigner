@@ -12,6 +12,9 @@ import { Colors, Layout } from '@/styles'
 
 import SSText from './SSText'
 
+// Sideways movement is left to the content, such as a slider.
+const PAN_START_DISTANCE: [number, number] = [-10, 10]
+
 type SSBottomSheetProps = {
   title: string
   snapPoints?: (string | number)[]
@@ -76,6 +79,8 @@ function SSBottomSheet({
       snapPoints={snapPoints}
       enablePanDownToClose
       enableContentPanningGesture={scrollable}
+      activeOffsetY={PAN_START_DISTANCE}
+      failOffsetX={PAN_START_DISTANCE}
       keyboardBlurBehavior="restore"
       onClose={onClose}
       backgroundStyle={styles.background}
