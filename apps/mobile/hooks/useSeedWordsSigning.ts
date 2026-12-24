@@ -58,6 +58,12 @@ export function useSeedWordsSigning({
     setCurrentPassphrase('')
   }
 
+  function closeSeedWordsModal() {
+    setSeedWordsModalVisible(false)
+    handleMnemonicInvalid()
+    setSelectedCosignerIndex(null)
+  }
+
   function submitSeedWords() {
     if (!currentMnemonic || selectedCosignerIndex === null) {
       onNotice({ key: 'common.error.validMnemonic', type: 'error' })
@@ -73,12 +79,6 @@ export function useSeedWordsSigning({
     ) {
       closeSeedWordsModal()
     }
-  }
-
-  function closeSeedWordsModal() {
-    setSeedWordsModalVisible(false)
-    handleMnemonicInvalid()
-    setSelectedCosignerIndex(null)
   }
 
   return {

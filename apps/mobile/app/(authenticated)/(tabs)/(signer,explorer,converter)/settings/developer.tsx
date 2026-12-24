@@ -234,6 +234,15 @@ export default function Developer() {
     return JSON.stringify(backupData)
   }
 
+  function showBackupError(error: unknown) {
+    const message = error instanceof Error ? error.message : undefined
+    toast.error(
+      message
+        ? `${t('settings.developer.backupError')}: ${message}`
+        : t('settings.developer.backupError')
+    )
+  }
+
   async function openBackupPreview(returnTo: DeveloperSheet) {
     try {
       const payload = await buildBackupWithSeeds()
@@ -242,15 +251,6 @@ export default function Developer() {
       setSheet(returnTo)
       showBackupError(error)
     }
-  }
-
-  function showBackupError(error: unknown) {
-    const message = error instanceof Error ? error.message : undefined
-    toast.error(
-      message
-        ? `${t('settings.developer.backupError')}: ${message}`
-        : t('settings.developer.backupError')
-    )
   }
 
   // The backup decrypts every seed, so it asks for the PIN like seed export.

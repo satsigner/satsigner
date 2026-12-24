@@ -116,6 +116,26 @@ function findStoredAccount(id: Account['id']) {
   return useAccountsStore.getState().accounts.find((entry) => entry.id === id)
 }
 
+async function syncUntilAddressesSettle(
+  account: Account,
+  syncAddresses: (latest: Account) => Promise<Account>,
+  saveAccount: (synced: Account) => void
+): Promise<Account> {
+  const latest = findStoredAccount(account.id) ?? account
+  const syncedAccount = await syncAddresses(latest)
+
+  // Other addresses were saved, or the account was locked, during the sync.
+  const current = findStoredAccount(account.id)
+  if (current && !hasSameAddresses(current.addresses, latest.addresses)) {
+    return current.keys.length > 0
+      ? syncUntilAddressesSettle(current, syncAddresses, saveAccount)
+      : current
+  }
+
+  saveAccount(syncedAccount)
+  return syncedAccount
+}
+
 // Hook required because bdk does not support address descriptor
 function useSyncAccountWithAddress() {
   const [setSyncStatus, updateAccount, setSyncProgress] = useAccountsStore(
@@ -270,23 +290,15 @@ function useSyncAccountWithAddress() {
     }
   }
 
-  async function syncAccountWithAddress(
+  function syncAccountWithAddress(
     account: Account,
     reportError: SyncErrorReporter = reportSyncFailure
-  ): Promise<Account> {
-    const latest = findStoredAccount(account.id) ?? account
-    const syncedAccount = await syncAddresses(latest, reportError)
-
-    // Other addresses were saved, or the account was locked, during the sync.
-    const current = findStoredAccount(account.id)
-    if (current && !hasSameAddresses(current.addresses, latest.addresses)) {
-      return current.keys.length > 0
-        ? syncAccountWithAddress(current, reportError)
-        : current
-    }
-
-    updateAccount(syncedAccount)
-    return syncedAccount
+  ) {
+    return syncUntilAddressesSettle(
+      account,
+      (latest) => syncAddresses(latest, reportError),
+      updateAccount
+    )
   }
 
   return {
