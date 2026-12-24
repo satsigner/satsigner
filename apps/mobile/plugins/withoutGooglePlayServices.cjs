@@ -5,8 +5,9 @@ const { withAppBuildGradle } = require('expo/config-plugins')
 // through Firebase datatransport. Debug builds drop these groups, so tapping
 // that button crashes the dev app; connect to Metro by URL or adb reverse.
 // Release builds fail instead of dropping them: a library that needs Play
-// services would otherwise crash at runtime. Only resolvable configurations
-// get the exclusion: one on `implementation` would reach release silently.
+// services would otherwise crash at runtime. Debug classpaths get the
+// exclusion; a release configuration that inherits one fails too, since an
+// exclusion hides the dependency from the release check.
 const MARKER = '// satsigner: without Google Play services'
 const GOOGLE_SERVICE_GROUPS = [
   'com.google.android.datatransport',
@@ -18,17 +19,24 @@ const GOOGLE_SERVICE_GROUPS = [
 const GUARD_BLOCK = `${MARKER}
 def googleServiceGroups = [${GOOGLE_SERVICE_GROUPS.map((group) => `'${group}'`).join(', ')}]
 configurations.configureEach { configuration ->
-  if (!configuration.canBeResolved) {
-    return
-  }
-  if (!configuration.name.startsWith('release')) {
-    googleServiceGroups.each { group -> configuration.exclude(group: group) }
-    return
-  }
-  configuration.resolutionStrategy.eachDependency { details ->
-    if (googleServiceGroups.contains(details.requested.group)) {
-      throw new GradleException("\${details.requested} must not ship in release builds")
+  if (configuration.name.startsWith('release')) {
+    configuration.incoming.beforeResolve {
+      def leak = configuration.hierarchy.find { parent ->
+        parent.excludeRules.any { rule -> googleServiceGroups.contains(rule.group) }
+      }
+      if (leak) {
+        throw new GradleException("\${configuration.name} inherits Google service exclusions from \${leak.name}")
+      }
     }
+    configuration.resolutionStrategy.eachDependency { details ->
+      if (googleServiceGroups.contains(details.requested.group)) {
+        throw new GradleException("\${details.requested} must not ship in release builds")
+      }
+    }
+    return
+  }
+  if (configuration.name.startsWith('debug') && configuration.name.endsWith('Classpath')) {
+    googleServiceGroups.each { group -> configuration.exclude(group: group) }
   }
 }
 `
