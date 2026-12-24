@@ -7,7 +7,8 @@ const { withAppBuildGradle } = require('expo/config-plugins')
 // Release builds fail instead of dropping them: a library that needs Play
 // services would otherwise crash at runtime. Debug classpaths get the
 // exclusion; a release configuration that inherits one fails too, since an
-// exclusion hides the dependency from the release check.
+// exclusion hides the dependency from the release check. Names match the
+// debug/release build types; product flavors would need their prefixes here.
 const MARKER = '// satsigner: without Google Play services'
 const GOOGLE_SERVICE_GROUPS = [
   'com.google.android.datatransport',
