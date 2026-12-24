@@ -269,6 +269,7 @@ import {
   ingestChatMessage,
   restartChatPipeline,
   removeChatReactions,
+  resendChatMessage,
   resolveChatSessionId,
   sendChatReaction,
   sendNip04Chat,
@@ -1856,6 +1857,118 @@ describe('nostrChat', () => {
 
       expect(sessionStateStore.size).toBe(0)
       expect(processedWraps.size).toBe(rumors.length)
+    })
+  })
+
+  describe('resendChatMessage', () => {
+    it('re-sends a failed NIP-17 message with its reply and session, replacing the old row', async () => {
+      const api = new NostrAPI(['wss://test.relay'])
+      const publishSpy = jest
+        .spyOn(api, 'publishEvent')
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockRejectedValueOnce(new Error('offline'))
+
+      await expect(
+        sendNip17Chat(api, sender, peerNpub, 'retry me', {
+          replyToId: 'parent-1',
+          sessionId: 'sess-1'
+        })
+      ).rejects.toThrow('offline')
+
+      const failed = storedMessages()
+      expect(failed).toHaveLength(1)
+      expect(failed[0]).toMatchObject({
+        content: 'retry me',
+        replyToId: 'parent-1',
+        sessionId: 'sess-1',
+        status: 'failed'
+      })
+      const failedId = String(failed[0].id)
+
+      const published: Awaited<ReturnType<NDKEvent['toNostrEvent']>>[] = []
+      publishSpy.mockImplementation(async (event) => {
+        published.push(await event.toNostrEvent())
+      })
+
+      await resendChatMessage(api, sender, failedId)
+
+      const after = storedMessages()
+      expect(after).toHaveLength(1)
+      expect(after[0]).toMatchObject({
+        content: 'retry me',
+        replyToId: 'parent-1',
+        sessionId: 'sess-1',
+        status: 'sent'
+      })
+      const rumor = unwrapPublished(published[0], peerSecretKey)
+      expect(rumor.content).toBe('retry me')
+      expect(rumor.tags).toContainEqual(['e', 'parent-1', '', 'reply'])
+      expect(rumor.tags).toContainEqual(['session', 'sess-1'])
+    })
+
+    it('re-sends a failed NIP-04 message and drops the old failed row', async () => {
+      const api = new NostrAPI(['wss://test.relay'])
+      const publishSpy = jest
+        .spyOn(api, 'publishEvent')
+        .mockRejectedValueOnce(new Error('offline'))
+
+      await expect(
+        sendNip04Chat(api, sender, peerNpub, 'retry nip04')
+      ).rejects.toThrow('offline')
+
+      const failedId = String(storedMessages()[0].id)
+      publishSpy.mockResolvedValueOnce(undefined)
+
+      await resendChatMessage(api, sender, failedId)
+
+      expect(storedMessages()).toStrictEqual([
+        expect.objectContaining({
+          content: 'retry nip04',
+          protocol: 'nip04',
+          status: 'sent'
+        })
+      ])
+    })
+
+    it('keeps a single failed row when resend fails again', async () => {
+      const api = new NostrAPI(['wss://test.relay'])
+      jest.spyOn(api, 'publishEvent').mockRejectedValue(new Error('still down'))
+
+      await expect(
+        sendNip17Chat(api, sender, peerNpub, 'flaky')
+      ).rejects.toThrow('still down')
+      const firstId = String(storedMessages()[0].id)
+
+      await expect(resendChatMessage(api, sender, firstId)).rejects.toThrow(
+        'still down'
+      )
+
+      expect(storedMessages()).toStrictEqual([
+        expect.objectContaining({ content: 'flaky', status: 'failed' })
+      ])
+    })
+
+    it('ignores messages that are not failed outgoing messages', async () => {
+      const api = new NostrAPI(['wss://test.relay'])
+      const publishSpy = jest.spyOn(api, 'publishEvent').mockResolvedValue()
+
+      chatStore.set('sent-id', {
+        content: 'already sent',
+        created_at: 1,
+        direction: 'out',
+        id: 'sent-id',
+        identityNpub: senderNpub,
+        peerPubkey,
+        protocol: 'nip17',
+        read: true,
+        sessionId: '',
+        status: 'sent'
+      })
+
+      await resendChatMessage(api, sender, 'sent-id')
+      await resendChatMessage(api, sender, 'missing-id')
+
+      expect(publishSpy).not.toHaveBeenCalled()
     })
   })
 })

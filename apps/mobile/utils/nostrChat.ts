@@ -676,6 +676,37 @@ async function sendNip04Chat(
   }
 }
 
+/**
+ * Re-sends a failed outgoing chat message. Deletes the old failed row once a
+ * fresh event is queued (or re-publishes under the same content, reply and
+ * session), so a successful retry never leaves a stale failed bubble behind.
+ */
+async function resendChatMessage(
+  api: NostrAPI,
+  identity: ChatIdentity,
+  messageId: string
+): Promise<void> {
+  const message = getChatMessage(identity.npub, messageId)
+  if (!message || message.direction !== 'out' || message.status !== 'failed') {
+    return
+  }
+  const peerNpub = safeNpubEncode(message.peerPubkey)
+  // The old failed row is replaced by the newly sent row. Remove it first so
+  // the thread shows one pending bubble instead of two while publishing.
+  deleteChatMessages(identity.npub, [message.id])
+  deleteMessageWraps(chatScope(identity.npub), [message.id])
+  try {
+    await (message.protocol === 'nip17'
+      ? sendNip17Chat(api, identity, peerNpub, message.content, {
+          replyToId: message.replyToId,
+          sessionId: message.sessionId
+        })
+      : sendNip04Chat(api, identity, peerNpub, message.content))
+  } finally {
+    invalidateChatQueries(identity.npub)
+  }
+}
+
 function getChatMessageAuthor(
   message: NostrChatMessage,
   ownHex: string | null
@@ -2025,6 +2056,7 @@ export {
   loadOlderChatHistory,
   nostrChatQueryKeys,
   removeChatReactions,
+  resendChatMessage,
   resolveChatSessionId,
   restartChatPipeline,
   sendNip04Chat,

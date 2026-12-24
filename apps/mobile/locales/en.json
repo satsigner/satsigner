@@ -2961,6 +2961,7 @@
     "chat.message.replies": "Replies (%{count})",
     "chat.message.reply": "Reply",
     "chat.message.replyTo": "Reply to",
+    "chat.message.resend": "Resend",
     "chat.message.status.failed": "Failed",
     "chat.message.status.label": "Status",
     "chat.message.status.pending": "Pending",
