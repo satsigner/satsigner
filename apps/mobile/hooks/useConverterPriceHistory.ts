@@ -1,0 +1,116 @@
+import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
+
+import { MempoolOracle } from '@/api/blockchain'
+import { getLocalPriceSeries } from '@/api/localPrices'
+import { usePriceStore } from '@/store/price'
+import { getFiatPriceApiUrl, useSettingsStore } from '@/store/settings'
+import type { Currency } from '@/types/models/Blockchain'
+import type {
+  ConverterPriceChartData,
+  ConverterPriceChartInterval,
+  ConverterPriceChartSource
+} from '@/types/ui/dashboard'
+import {
+  buildPriceChartData,
+  DEFAULT_CONVERTER_CHART_INTERVAL,
+  getRemoteProviderLabel
+} from '@/utils/converterPriceChart'
+import { withExplorerTimeout } from '@/utils/explorerTimeout'
+import { time } from '@/utils/time'
+
+type UseConverterPriceHistoryOptions = {
+  initialInterval?: ConverterPriceChartInterval
+  fetchRemoteSeries?: boolean
+}
+
+export type ConverterPriceHistoryResult = {
+  btcPrice: number
+  chart: ConverterPriceChartData
+  fetchCurrentPrices: boolean
+  fetchHistoricalPrices: boolean
+  fiatCurrency: Currency
+  interval: ConverterPriceChartInterval
+  isLoadingRemote: boolean
+  privacyMode: boolean
+  setInterval: (interval: ConverterPriceChartInterval) => void
+}
+
+export function useConverterPriceHistory({
+  initialInterval = DEFAULT_CONVERTER_CHART_INTERVAL,
+  fetchRemoteSeries = false
+}: UseConverterPriceHistoryOptions = {}): ConverterPriceHistoryResult {
+  const [interval, setInterval] =
+    useState<ConverterPriceChartInterval>(initialInterval)
+  const [
+    btcPrice,
+    fiatCurrency,
+    priceFetchedAtSec,
+    storePriceSource,
+    priceProviderUrl
+  ] = usePriceStore(
+    useShallow((state) => [
+      state.btcPrice,
+      state.fiatCurrency,
+      state.priceFetchedAtSec,
+      state.priceSource,
+      state.priceProviderUrl
+    ])
+  )
+  const [fetchCurrentPrices, fetchHistoricalPrices, privacyMode] =
+    useSettingsStore(
+      useShallow((state) => [
+        state.fetchCurrentPrices,
+        state.fetchHistoricalPrices,
+        state.privacyMode
+      ])
+    )
+
+  const effectivePrice = fetchCurrentPrices ? btcPrice : 0
+  const effectiveSource: ConverterPriceChartSource =
+    effectivePrice > 0 ? storePriceSource : 'none'
+  const apiUrl = getFiatPriceApiUrl()
+  const remoteProviderLabel = getRemoteProviderLabel(priceProviderUrl ?? apiUrl)
+
+  const remoteQuery = useQuery({
+    enabled: fetchRemoteSeries && fetchHistoricalPrices && interval === '1D',
+    queryFn: () => {
+      const oracle = new MempoolOracle(apiUrl)
+      return withExplorerTimeout(
+        oracle.getHistoricalPriceSeries(fiatCurrency),
+        oracle.baseUrl
+      )
+    },
+    queryKey: ['converter-price-history-remote', fiatCurrency, apiUrl],
+    staleTime: time.minutes(10)
+  })
+
+  const localSeries = fetchHistoricalPrices
+    ? getLocalPriceSeries(fiatCurrency)
+    : []
+
+  const chart = buildPriceChartData({
+    btcPrice: effectivePrice,
+    fetchCurrentPrices,
+    fetchHistoricalPrices,
+    interval,
+    localSeries,
+    priceFetchedAtSec,
+    priceSource: effectiveSource,
+    remoteProviderLabel,
+    remoteSeries: remoteQuery.data
+  })
+
+  return {
+    btcPrice: effectivePrice,
+    chart,
+    fetchCurrentPrices,
+    fetchHistoricalPrices,
+    fiatCurrency,
+    interval,
+    isLoadingRemote: remoteQuery.isFetching,
+    privacyMode,
+    setInterval
+  }
+}
