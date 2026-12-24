@@ -289,6 +289,9 @@ export default function ArkAccountDetailPage() {
   const routes: ArkTabRoute[] = tabConfig.map((tab) => ({ key: tab.key }))
 
   function getEmptyLabel(emptyLabel: string) {
+    if (walletQuery.isLoading) {
+      return t('common.loading')
+    }
     return walletQuery.error
       ? getArkWalletLoadErrorMessage(walletQuery.error)
       : emptyLabel
