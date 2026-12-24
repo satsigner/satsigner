@@ -264,11 +264,19 @@ export default function DevicesGroupChat() {
     clearReplyTo(chatKey)
   }
 
+  function handleResendMessage(messageId: string) {
+    void handleRetry(messageId)
+  }
+
   const messageActions = useNostrChatMessageActions({
     messages,
     onDetails: handleOpenMessage,
-    onReply: handleReplyTo
+    onReply: handleReplyTo,
+    onResend: handleResendMessage
   })
+  const canResendSelected =
+    messageActions.selectedMessage !== undefined &&
+    (failedSends[messageActions.selectedMessage.id]?.length ?? 0) > 0
   const isSyncInProgress = syncStatus === 'connecting' || isAccountSyncing
 
   const authorInput = account?.nostr
@@ -558,6 +566,7 @@ export default function DevicesGroupChat() {
         onCopy={messageActions.handleCopy}
         onDetails={messageActions.handleDetails}
         onClose={messageActions.closeActions}
+        onResend={canResendSelected ? messageActions.handleResend : undefined}
       />
       <SSModal
         visible={isShareModalVisible}

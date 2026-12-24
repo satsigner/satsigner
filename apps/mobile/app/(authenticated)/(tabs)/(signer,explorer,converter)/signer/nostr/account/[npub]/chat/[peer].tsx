@@ -117,6 +117,7 @@ export default function NostrChatThread() {
     loadOlder,
     loadingOlder,
     replyParent,
+    resend,
     send,
     sending,
     setInput,
@@ -165,10 +166,23 @@ export default function NostrChatThread() {
     router.push(nostrChatMessageHref(identity.npub, messageId))
   }
 
+  async function resendOrReport(messageId: string) {
+    try {
+      await resend(messageId)
+    } catch (error) {
+      toast.error(getNostrErrorMessage(error))
+    }
+  }
+
+  function handleResend(messageId: string) {
+    void resendOrReport(messageId)
+  }
+
   const messageActions = useNostrChatMessageActions({
     messages: items.map((item) => item.dm),
     onDetails: handleOpenMessage,
-    onReply: setReplyTo
+    onReply: setReplyTo,
+    onResend: handleResend
   })
   const selectedItem = items.find(
     (item) => item.dm.id === messageActions.selectedMessage?.id
@@ -177,6 +191,8 @@ export default function NostrChatThread() {
     canReact &&
     selectedItem !== undefined &&
     isChatThreadItemDelivered(selectedItem)
+  const canResendSelected =
+    selectedItem?.failed === true && isNonEmptyString(identity?.nsec)
 
   if (!canShowThread) {
     return (
@@ -368,6 +384,7 @@ export default function NostrChatThread() {
         onDetails={messageActions.handleDetails}
         onClose={messageActions.closeActions}
         onReact={canReactToSelected ? handleReact : undefined}
+        onResend={canResendSelected ? messageActions.handleResend : undefined}
       />
       <SSChatSessionMenu
         visible={sessionMenuVisible}

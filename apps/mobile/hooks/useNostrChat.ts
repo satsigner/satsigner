@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useFocusEffect } from 'expo-router'
 import { useIsFocused } from 'expo-router/react-navigation'
-import { useCallback, useState, useSyncExternalStore } from 'react'
+import { useCallback, useRef, useState, useSyncExternalStore } from 'react'
 
 import { NostrAPI } from '@/api/nostr'
 import {
@@ -29,6 +29,7 @@ import {
   loadChatThreadItems,
   loadOlderChatHistory,
   nostrChatQueryKeys,
+  resendChatMessage,
   restartChatPipeline,
   sendNip04Chat,
   sendNip17Chat,
@@ -158,6 +159,7 @@ export function useNostrChatThread(
   const [limit, setLimit] = useState(NOSTR_CHAT_THREAD_PAGE_SIZE)
   const [loadingOlder, setLoadingOlder] = useState(false)
   const [historyExhausted, setHistoryExhausted] = useState(false)
+  const resendingIds = useRef(new Set<string>())
   const identityNpub = identity?.npub ?? ''
   const focused = useIsFocused()
   const thread = {
@@ -264,6 +266,31 @@ export function useNostrChatThread(
     }
   }
 
+  async function resend(messageId: string) {
+    if (!isNonEmptyString(identity?.nsec)) {
+      return
+    }
+    if (resendingIds.current.has(messageId)) {
+      return
+    }
+    resendingIds.current.add(messageId)
+    const pipelineApi = getChatPipelineApi(identity.npub)
+    const api =
+      pipelineApi ?? new NostrAPI(getNostrContactsRelays(identity.relays))
+    try {
+      await resendChatMessage(
+        api,
+        { npub: identity.npub, nsec: identity.nsec },
+        messageId
+      )
+    } finally {
+      resendingIds.current.delete(messageId)
+      if (!pipelineApi) {
+        api.closeAllSubscriptions()
+      }
+    }
+  }
+
   return {
     clearReplyTo,
     input,
@@ -271,6 +298,7 @@ export function useNostrChatThread(
     loadOlder,
     loadingOlder,
     replyParent,
+    resend,
     send,
     sending,
     setInput,
