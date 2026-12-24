@@ -1592,11 +1592,17 @@ async function deleteWalletDb(dbPath: string): Promise<void> {
   }
 }
 
+/** Also deletes databases of accounts removed while they were not open. */
+async function deleteAllWalletDbs(): Promise<void> {
+  await FileSystem.deleteAsync(WALLETS_DIR, { idempotent: true })
+}
+
 export {
   broadcastTransaction,
   buildPsbtWithRpcOrBdkWallet,
   buildReplacementPsbt,
   buildTransactionWithRpc,
+  deleteAllWalletDbs,
   deleteWalletDb,
   getDescriptorString,
   getLastUnusedAddressFromWallet,
