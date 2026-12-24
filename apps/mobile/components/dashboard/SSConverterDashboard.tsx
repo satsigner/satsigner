@@ -1,4 +1,5 @@
 import type { Href } from 'expo-router'
+import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import SSDashboardAmount from '@/components/dashboard/SSDashboardAmount'
@@ -16,6 +17,7 @@ import SSDashboardWidgetHeader from '@/components/dashboard/SSDashboardWidgetHea
 import {
   SSIconCurrency,
   SSIconFiat,
+  SSIconHistoryChart,
   SSIconLightning,
   SSIconTime
 } from '@/components/icons'
@@ -30,9 +32,14 @@ import { t } from '@/locales'
 import { Colors } from '@/styles'
 import type {
   ConverterDashboardData,
+  ConverterPriceChartInterval,
   ConverterPriceChartSource
 } from '@/types/ui/dashboard'
 import { formatMonthYear } from '@/utils/bitcoinTime'
+import {
+  CONVERTER_DASHBOARD_CHART_INTERVALS,
+  DEFAULT_CONVERTER_CHART_INTERVAL
+} from '@/utils/converterPriceChart'
 import {
   buildConverterDashboardWidgets,
   plainAmount,
@@ -48,6 +55,8 @@ const ONE_HUNDRED_K_SATS = 100_000
 
 type SSConverterDashboardProps = {
   data: ConverterDashboardData
+  chartInterval?: ConverterPriceChartInterval
+  onChartIntervalChange?: (interval: ConverterPriceChartInterval) => void
   layoutKey?: string
   onNavigate?: (route: Href) => void
 }
@@ -80,9 +89,17 @@ function SourceBadge({
 
 function SSConverterDashboard({
   data,
+  chartInterval,
+  onChartIntervalChange,
   layoutKey = 'converter-live',
   onNavigate
 }: SSConverterDashboardProps) {
+  const [fallbackInterval, setFallbackInterval] =
+    useState<ConverterPriceChartInterval>(
+      data.priceChart.interval ?? DEFAULT_CONVERTER_CHART_INTERVAL
+    )
+  const activeInterval = chartInterval ?? fallbackInterval
+  const handleIntervalChange = onChartIntervalChange ?? setFallbackInterval
   const widgets = buildConverterDashboardWidgets(data)
   const bands = planDashboardLayout(widgets)
 
@@ -164,7 +181,7 @@ function SSConverterDashboard({
           <View style={styles.stack}>
             <SSDashboardWidgetHeader
               icon={
-                <SSIconCurrency
+                <SSIconHistoryChart
                   width={WIDGET_ICON_SIZE}
                   height={WIDGET_ICON_SIZE}
                 />
@@ -180,7 +197,10 @@ function SSConverterDashboard({
             <SSDashboardPriceChart
               chart={data.priceChart}
               fiatCurrency={data.fiatCurrency}
+              intervals={CONVERTER_DASHBOARD_CHART_INTERVALS}
+              onSelectInterval={handleIntervalChange}
               privacyMode={data.privacyMode}
+              selectedInterval={activeInterval}
             />
           </View>
         </SSDashboardCard>
@@ -275,11 +295,11 @@ function SSConverterDashboard({
         },
         {
           icon: (color, size) => (
-            <SSIconLightning width={size} height={size} color={color} />
+            <SSIconHistoryChart width={size} height={size} color={color} />
           ),
-          id: 'energy',
-          label: t('navigation.item.energy'),
-          onPress: () => openRoute('/converter/energy')
+          id: 'price-chart',
+          label: t('navigation.item.priceChart'),
+          onPress: () => openRoute('/converter/priceChart')
         },
         {
           icon: (color, size) => (

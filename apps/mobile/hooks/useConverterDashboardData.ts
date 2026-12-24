@@ -11,17 +11,21 @@ import { usePriceStore } from '@/store/price'
 import { useSettingsStore } from '@/store/settings'
 import type {
   ConverterDashboardData,
+  ConverterPriceChartInterval,
   ConverterPriceChartSource
 } from '@/types/ui/dashboard'
 import { nextHalvingHeight } from '@/utils/bitcoin/consensus'
 import { estimateDateForHeight } from '@/utils/bitcoinTime'
 import {
   buildPriceChartData,
+  DEFAULT_CONVERTER_CHART_INTERVAL,
   getRemoteProviderLabel
 } from '@/utils/converterPriceChart'
 import { computeHalvingSnapshot } from '@/utils/dashboardData'
 
-export function useConverterDashboardData(): ConverterDashboardData {
+export function useConverterDashboardData(
+  chartInterval: ConverterPriceChartInterval = DEFAULT_CONVERTER_CHART_INTERVAL
+): ConverterDashboardData {
   const [
     btcPrice,
     fiatCurrency,
@@ -81,6 +85,7 @@ export function useConverterDashboardData(): ConverterDashboardData {
     btcPrice: effectivePrice,
     fetchCurrentPrices,
     fetchHistoricalPrices,
+    interval: chartInterval,
     localSeries,
     priceFetchedAtSec,
     priceSource: effectiveSource,

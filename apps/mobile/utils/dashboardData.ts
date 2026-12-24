@@ -735,7 +735,7 @@ export function buildConverterDashboardWidgets(
     {
       id: 'converter-price-chart',
       kind: 'priceChart',
-      route: '/converter/currency',
+      route: '/converter/priceChart',
       size: 'full',
       tone: 'default'
     },
