@@ -2277,18 +2277,19 @@ function bundledPriceAt(unix) {
   return series.prices[lo]
 }
 
-function historyChart(txs, boxW, boxH) {
+function historyChart(txs, boxW, boxH, options) {
   loadBundledPrices()
+  const simple = Boolean(options && options.simple)
   const balances = txs.length ? txs.map((tx) => tx.balance) : [0]
   const max = Math.max(...balances)
   const min = 0
   const span = Math.max(max - min, 1)
   const width = Math.max(240, Math.round(boxW || 340))
   const height = Math.max(140, Math.round(boxH || 260))
-  const plotTop = 36
-  const floor = height - 32
-  const left = 54
-  const right = width - 50
+  const plotTop = simple ? 18 : 36
+  const floor = simple ? height - 16 : height - 32
+  const left = simple ? 12 : 54
+  const right = simple ? width - 12 : width - 50
   const now = Math.floor(Date.now() / 1000)
   const txUnix = (tx) => now - (tx.conf || 0) * 600
   const oldest = Math.max(...txs.map((tx) => tx.conf || 0), 144)
@@ -2343,17 +2344,20 @@ function historyChart(txs, boxW, boxH) {
   const showFiat = !opts || opts.showHistoricalFiatLine !== false
   const fiatColor = FIAT_LINE_COLORS[chartCurrency()]
   const fiatAxis = showFiat && fiatValues.length
-    ? '<text x="' + (width - 8) + '" y="14" text-anchor="end" fill="' + fiatColor + '" font-size="10">' + chartCurrency() + '</text>' +
-      '<text x="' + (width - 8) + '" y="' + (plotTop + 4) + '" text-anchor="end" fill="' + fiatColor + '" font-size="10">' +
-      fiatAxisTick(fiatMax) +
-      '</text><text x="' + (width - 8) + '" y="' + (floor + 3) + '" text-anchor="end" fill="' + fiatColor + '" font-size="10">' +
-      fiatAxisTick(fiatMin) +
-      '</text><path d="' +
+    ? (simple
+        ? ''
+        : '<text x="' + (width - 8) + '" y="14" text-anchor="end" fill="' + fiatColor + '" font-size="10">' + chartCurrency() + '</text>' +
+          '<text x="' + (width - 8) + '" y="' + (plotTop + 4) + '" text-anchor="end" fill="' + fiatColor + '" font-size="10">' +
+          fiatAxisTick(fiatMax) +
+          '</text><text x="' + (width - 8) + '" y="' + (floor + 3) + '" text-anchor="end" fill="' + fiatColor + '" font-size="10">' +
+          fiatAxisTick(fiatMin) +
+          '</text>') +
+      '<path d="' +
       fiatLine +
       '" fill="none" stroke="' + fiatColor + '" stroke-width="1.75" stroke-linecap="butt" stroke-linejoin="miter"/>'
     : ''
   const callouts = []
-  if (opts) {
+  if (opts && !simple) {
     let lastX = -80
     byTime.forEach((tx) => {
       const x = xOfConf(tx.conf || 0)
@@ -2376,6 +2380,18 @@ function historyChart(txs, boxW, boxH) {
       })
     })
   }
+  const satsAxis = simple
+    ? ''
+    : '<text x="6" y="14" fill="var(--gray-400)" font-size="10">sats</text>' +
+      '<text x="6" y="' + (plotTop + 4) + '" fill="var(--gray-400)" font-size="10">' +
+      tick(max) +
+      '</text><text x="6" y="' +
+      ((plotTop + floor) / 2 + 3) +
+      '" fill="var(--gray-400)" font-size="10">' +
+      tick((max + min) / 2) +
+      '</text><text x="6" y="' + (floor + 3) + '" fill="var(--gray-400)" font-size="10">' +
+      tick(min) +
+      '</text>'
   return (
     '<svg class="history-chart' +
     (opts && opts.lockZoomToXAxis ? ' is-lock-x' : '') +
@@ -2392,16 +2408,7 @@ function historyChart(txs, boxW, boxH) {
     '" fill="none" stroke="var(--white)" stroke-width="1.75" stroke-linecap="butt" stroke-linejoin="miter"/>' +
     fiatAxis +
     callouts.join('') +
-    '<text x="6" y="14" fill="var(--gray-400)" font-size="10">sats</text>' +
-    '<text x="6" y="' + (plotTop + 4) + '" fill="var(--gray-400)" font-size="10">' +
-    tick(max) +
-    '</text><text x="6" y="' +
-    ((plotTop + floor) / 2 + 3) +
-    '" fill="var(--gray-400)" font-size="10">' +
-    tick((max + min) / 2) +
-    '</text><text x="6" y="' + (floor + 3) + '" fill="var(--gray-400)" font-size="10">' +
-    tick(min) +
-    '</text>' +
+    satsAxis +
     '</svg>'
   )
 }
@@ -5817,13 +5824,45 @@ if (stagePlay) {
   })
 }
 
+function openReelScreen(screen, scroll) {
+  // Render the demo tab without changing the visitor's selected tab or fixtures.
+  const previous = [lhArkUi.tab, lhArkUi.vtxosView, ltDiff.fetched, homeViewMode, lhLnUi.tab]
+  try {
+    if (screen === 'lightning-node') {
+      lhLnUi.tab = 1
+      lhLnUi.reel = true
+    }
+    if (screen === 'ark-account') {
+      lhArkUi.tab = 2
+      lhArkUi.vtxosView = 'bubbles'
+    }
+    if (screen === 'difficulty') ltDiff.fetched = LT_MAX_EPOCH
+    if (screen === 'signer') homeViewMode = 'dashboard'
+    window.satSignerDemo.open(screen, scroll)
+    if (screen === 'chart') lbAcct.reelChart = true
+  } finally {
+    lhLnUi.reel = false
+    ;[lhArkUi.tab, lhArkUi.vtxosView, ltDiff.fetched, homeViewMode, lhLnUi.tab] = previous
+  }
+  return document.querySelector('.phone-screen > section:not([hidden])')
+}
+
 window.satSignerDemo = {
-  open(screen, scroll) {
-    if (screen) go(screen)
-    else startOnboarding()
+  openReelScreen,
+  reelChannels() {
+    return lhReelChannels.map(channel => channel.peerLabel)
+  },
+  paintChannels(svg, progress) {
+    lhReelChart(svg, progress)
+  },
+    open(screen, scroll) {
+      lbAcct.reelChart = false
+      if (screen) go(screen)
+      else startOnboarding()
     if (scroll) {
       requestAnimationFrame(() => {
-        const target = [...document.querySelectorAll('.phone-screen > section:not([hidden]) ' + scroll)][0]
+        if (routeId !== screen) return
+        const target = document.querySelector('.phone-screen > section:not([hidden]) ' + scroll)
         let box = target && target.parentElement
         while (box && box.scrollHeight <= box.clientHeight + 1) box = box.parentElement
         if (target && box) box.scrollTop += target.getBoundingClientRect().top - box.getBoundingClientRect().top - 24

@@ -1,1356 +1,836 @@
 (function initHeroReel() {
-  var DURATION = 21.0;
+  const hero = document.querySelector('.hero');
+  const reel = hero?.querySelector('.hero-reel');
+  const canvas = reel?.querySelector('canvas');
+  const ctx = canvas?.getContext('2d');
+  const button = hero?.querySelector('.hero-reel-btn');
+  const phone = hero?.querySelector('.hero-mark');
+  if (!ctx || !button || !phone) return;
 
-  var root = document.documentElement;
-  var hero = document.querySelector('.hero');
-  var reelEl = document.querySelector('.hero-reel');
-  var canvas = reelEl && reelEl.querySelector('.hero-reel-canvas');
-  var btn = document.querySelector('.hero-reel-btn');
-  var mark = document.querySelector('.hero-mark');
-  if (!hero || !reelEl || !canvas || !btn) return;
-
-  var ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
-  var btnLabel = btn.querySelector('.hero-reel-label');
-  var btnClock = btn.querySelector('.hero-reel-clock');
-  var wordEl = reelEl.querySelector('.hero-reel-word span');
-  var progressBar = reelEl.querySelector('.hero-reel-progress i');
-
-  function clamp01(v) {
-    return v < 0 ? 0 : v > 1 ? 1 : v;
-  }
-
-  function easeOutExpo(t) {
-    return t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);
-  }
-
-  function easeOutBack(t) {
-    var c1 = 1.25;
-    var c3 = c1 + 1;
-    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
-  }
-
-  function easeInOutCubic(t) {
-    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-  }
-
-  function fmtTimecode(sec) {
-    var s = Math.max(0, Math.min(DURATION, sec));
-    var whole = Math.floor(s);
-    return '00:' + String(whole).padStart(2, '0');
-  }
-
-  function roundedRectPath(x, y, w, h, r) {
-    var rad = Math.min(r, w * 0.5, h * 0.5);
-    ctx.beginPath();
-    ctx.moveTo(x + rad, y);
-    ctx.lineTo(x + w - rad, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
-    ctx.lineTo(x + w, y + h - rad);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
-    ctx.lineTo(x + rad, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
-    ctx.lineTo(x, y + rad);
-    ctx.quadraticCurveTo(x, y, x + rad, y);
-    ctx.closePath();
-  }
-
-  // 13 fast-paced scenes, 18 Studio screens, 13 unique background animations (no repeats)
-  var SCENES = [
-    {
-      visual: 'arcs',
-      start: 0.0,
-      end: 1.5,
-      word: 'SATSIGNER',
-      screen: 'signer'
-    },
-    {
-      visual: 'bubbles',
-      start: 1.5,
-      end: 3.3,
-      word: 'EVERY COIN',
-      screen: 'coins',
-      secondScreenAt: 2.4,
-      secondScreen: 'send'
-    },
-    {
-      visual: 'history',
-      start: 3.3,
-      end: 4.9,
-      word: 'HISTORY',
-      screen: 'chart'
-    },
-    {
-      visual: 'decoded',
-      start: 4.9,
-      end: 6.5,
-      word: 'RAW TX',
-      screen: 'tx',
-      scroll: '.tx-decode-tools'
-    },
-    {
-      visual: 'sankey',
-      start: 6.5,
-      end: 8.1,
-      word: 'PAYJOIN',
-      screen: 'payjoin-tx'
-    },
-    {
-      visual: 'multisig',
-      start: 8.1,
-      end: 9.7,
-      word: 'MULTISIG',
-      screen: 'multisig-sign'
-    },
-    {
-      visual: 'qr',
-      start: 9.7,
-      end: 11.3,
-      word: 'AIR-GAPPED',
-      screen: 'psbt-qr'
-    },
-    {
-      visual: 'spiral',
-      start: 11.3,
-      end: 13.0,
-      word: 'EXPLORER',
-      screen: 'difficulty'
-    },
-    {
-      visual: 'vtxoTree',
-      start: 13.0,
-      end: 14.6,
-      word: 'ARK VTXOS',
-      screen: 'ark-account'
-    },
-    {
-      visual: 'channels',
-      start: 14.6,
-      end: 16.2,
-      word: 'LIGHTNING',
-      screen: 'lightning',
-      secondScreenAt: 15.4,
-      secondScreen: 'ecash'
-    },
-    {
-      visual: 'relays',
-      start: 16.2,
-      end: 17.8,
-      word: 'NOSTR SYNC',
-      screen: 'nostr-chat-peer',
-      secondScreenAt: 17.0,
-      secondScreen: 'nostr-calendar'
-    },
-    {
-      visual: 'bento',
-      start: 17.8,
-      end: 19.4,
-      word: 'DASHBOARDS',
-      screen: 'converter-time',
-      secondScreenAt: 18.6,
-      secondScreen: 'settings-design-dashboards'
-    },
-    {
-      visual: 'finale',
-      start: 19.4,
-      end: 21.0,
-      word: '21M YOURS',
-      screen: 'duress',
-      secondScreenAt: 20.2,
-      secondScreen: 'signer'
-    }
+  const root = document.documentElement;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const title = reel.querySelector('.hero-reel-type');
+  const word = title.querySelector('.hero-reel-word span');
+  const progress = hero.querySelector('.hero-reel-progress');
+  const label = button.querySelector('.hero-reel-label');
+  const duration = Number(progress.max);
+  let scrubbing = false;
+  let seeking = false;
+  const scenes = [
+    { start: 0, word: 'SATSIGNER', screen: 'signer', prepare: contours },
+    { start: 1.5, word: 'EVERY COIN', screen: 'coin-bubbles', prepare: coins },
+    { start: 3.3, word: 'HISTORY', screen: 'chart', prepare: history },
+    { start: 4.9, word: 'RAW TX', screen: 'tx', scroll: '.tx-decode-tools', prepare: bytes },
+    { start: 6.5, word: 'TX FLOW', screen: 'send', prepare: flow },
+    { start: 8.1, word: 'MULTISIG', screen: 'multisig-sign', scroll: '.lx-sigs', prepare: signatures },
+    { start: 9.7, word: 'AIR-GAPPED', screen: 'psbt-qr', prepare: qr },
+    { start: 11.3, word: 'EXPLORER', screen: 'difficulty', scroll: '.lt-spiral', prepare: spiral },
+    { start: 13, word: 'ARK VTXOS', screen: 'ark-account', scroll: '.lh-tabs', prepare: vtxos },
+    { start: 14.6, word: 'LIGHTNING', screen: 'lightning-node', prepare: liquidity },
+    { start: 16.2, word: 'NOSTR RELAYS', screen: 'nostr-relays', prepare: relays },
+    { start: 17.8, word: 'DASHBOARDS', screen: 'settings-design-dashboards', prepare: dashboard },
+    { start: 19.4, word: '21M YOURS', screen: 'explorer-halving', prepare: halving }
   ];
 
-  // Real scannable Version 1 (21x21) QR code for "satsigner.com"
-  var QR_ROWS = [
-    '111111101011101111111',
-    '100000100011001000001',
-    '101110101101001011101',
-    '101110101100101011101',
-    '101110101001001011101',
-    '100000100111101000001',
-    '111111101010101111111',
-    '000000000001100000000',
-    '111100101111110011101',
-    '000001011000110110101',
-    '010111110011011100011',
-    '001100011001000001001',
-    '101000110011011011000',
-    '000000001111101010010',
-    '111111100101011110000',
-    '100000100101000011110',
-    '101110100110100100110',
-    '101110101000101000010',
-    '101110101011101001000',
-    '100000101100111100001',
-    '111111101100011000100'
-  ];
-
-  var QR_CELLS = [];
-  (function buildQrCells() {
-    var n = QR_ROWS.length;
-    var maxDiag = (n - 1) * 2;
-    for (var r = 0; r < n; r += 1) {
-      for (var c = 0; c < n; c += 1) {
-        if (QR_ROWS[r][c] !== '1') continue;
-        var diag = (r + c) / maxDiag;
-        var jitter = ((r * 17 + c * 31) % 13) / 13 * 0.14;
-        QR_CELLS.push({ r: r, c: c, delay: diag * 0.52 + jitter });
-      }
-    }
-  })();
-
-  // Exact tangent circle-packing algorithm from Studio's packCoins()
-  var COIN_ITEMS = [
-    { value: 71600000, sel: true },
-    { value: 41800000, sel: false },
-    { value: 37200000, sel: true },
-    { value: 24500000, sel: false },
-    { value: 18400000, sel: false },
-    { value: 14200000, sel: true },
-    { value: 9800000, sel: false },
-    { value: 7600000, sel: false },
-    { value: 6180000, sel: true },
-    { value: 4900000, sel: false },
-    { value: 3800000, sel: false },
-    { value: 3290000, sel: false },
-    { value: 2400000, sel: true },
-    { value: 1880000, sel: false },
-    { value: 1450000, sel: false },
-    { value: 1120000, sel: false },
-    { value: 807000, sel: false },
-    { value: 620000, sel: false },
-    { value: 484000, sel: false },
-    { value: 340000, sel: false },
-    { value: 210000, sel: false },
-    { value: 120000, sel: false }
-  ];
-
-  function tangentPoints(a, b, radius) {
-    var dx = b.x - a.x;
-    var dy = b.y - a.y;
-    var distance = Math.hypot(dx, dy);
-    var reachA = a.r + radius;
-    var reachB = b.r + radius;
-    if (!distance || distance > reachA + reachB || distance < Math.abs(reachA - reachB)) return [];
-    var along = (reachA * reachA + distance * distance - reachB * reachB) / (2 * reachA * distance);
-    var clamped = Math.max(-1, Math.min(1, along));
-    var across = Math.sqrt(Math.max(0, 1 - clamped * clamped));
-    var ux = dx / distance;
-    var uy = dy / distance;
-    var px = a.x + ux * reachA * clamped;
-    var py = a.y + uy * reachA * clamped;
-    var ox = -uy * reachA * across;
-    var oy = ux * reachA * across;
-    return [
-      { x: px + ox, y: py + oy },
-      { x: px - ox, y: py - oy }
-    ];
-  }
-
-  function buildPackedBubbles(items) {
-    var gap = 220;
-    var nodes = items
-      .map(function (item) {
-        return { item: item, r: Math.sqrt(Math.max(item.value, 1)) + gap };
-      })
-      .sort(function (a, b) {
-        return b.r - a.r;
-      });
-    if (!nodes.length) return [];
-    nodes[0].x = 0;
-    nodes[0].y = 0;
-    if (nodes[1]) {
-      nodes[1].x = nodes[0].r + nodes[1].r;
-      nodes[1].y = 0;
-    }
-    var placed = nodes.slice(0, Math.min(2, nodes.length));
-
-    function overlaps(x, y, radius) {
-      for (var i = 0; i < placed.length; i += 1) {
-        var peer = placed[i];
-        var dx = peer.x - x;
-        var dy = peer.y - y;
-        var min = peer.r + radius;
-        if (dx * dx + dy * dy < min * min - 0.5) return true;
-      }
-      return false;
-    }
-
-    for (var index = 2; index < nodes.length; index += 1) {
-      var node = nodes[index];
-      var best = null;
-      var bestScore = Infinity;
-      for (var left = 0; left < placed.length; left += 1) {
-        for (var right = left + 1; right < placed.length; right += 1) {
-          var pts = tangentPoints(placed[left], placed[right], node.r);
-          for (var p = 0; p < pts.length; p += 1) {
-            var point = pts[p];
-            if (overlaps(point.x, point.y, node.r)) continue;
-            var score = point.x * point.x + point.y * point.y;
-            if (score < bestScore) {
-              bestScore = score;
-              best = point;
-            }
-          }
-        }
-      }
-      node.x = best ? best.x : nodes[0].r + node.r;
-      node.y = best ? best.y : index * node.r;
-      placed.push(node);
-    }
-
-    var minX = Infinity;
-    var minY = Infinity;
-    var maxX = -Infinity;
-    var maxY = -Infinity;
-    nodes.forEach(function (n) {
-      var r = n.r - gap;
-      if (n.x - r < minX) minX = n.x - r;
-      if (n.y - r < minY) minY = n.y - r;
-      if (n.x + r > maxX) maxX = n.x + r;
-      if (n.y + r > maxY) maxY = n.y + r;
-    });
-    var midX = (minX + maxX) * 0.5;
-    var midY = (minY + maxY) * 0.5;
-    var span = Math.max(maxX - minX, maxY - minY, 1);
-
-    return nodes.map(function (n, idx) {
-      return {
-        nx: (n.x - midX) / span,
-        ny: (n.y - midY) / span,
-        nr: (n.r - gap) / span,
-        sel: n.item.sel,
-        delay: idx * 0.024
-      };
-    });
-  }
-
-  var PACKED_BUBBLES = buildPackedBubbles(COIN_ITEMS);
-
-  // Precomputed Archimedean difficulty spiral matching Studio's difficultySpiral()
-  function buildDifficultySpiral(count) {
-    var growth = 0.97;
-    var step = 0.055;
-    var phi = 1 / growth;
-    var arc = growth * (Math.asinh(phi) + phi * Math.sqrt(phi * phi + 1));
-    var pts = [];
-    var maxR = 1;
-    for (var i = 0; i < count; i += 1) {
-      var gap = i === 0 ? 0 : 280 + ((i * 397 + (i % 7) * 191) % 940);
-      if (i > 0) arc += gap * step;
-      phi = Math.sqrt(Math.max(arc * growth, 0));
-      var radius = growth * phi;
-      if (radius > maxR) maxR = radius;
-      pts.push({
-        x: radius * Math.cos(phi),
-        y: radius * Math.sin(phi),
-        rot: phi
-      });
-    }
-    return pts.map(function (pt) {
-      return {
-        nx: pt.x / maxR,
-        ny: pt.y / maxR,
-        rot: pt.rot
-      };
-    });
-  }
-
-  var SPIRAL_PTS = buildDifficultySpiral(340);
-
-  var HISTORY_PTS = [
-    { x: 0.00, btc: 0.10 },
-    { x: 0.09, btc: 0.10 },
-    { x: 0.16, btc: 0.30 },
-    { x: 0.26, btc: 0.30 },
-    { x: 0.34, btc: 0.46 },
-    { x: 0.45, btc: 0.46 },
-    { x: 0.52, btc: 0.62 },
-    { x: 0.64, btc: 0.62 },
-    { x: 0.70, btc: 0.84 },
-    { x: 0.82, btc: 0.84 },
-    { x: 0.88, btc: 0.78 },
-    { x: 0.94, btc: 0.90 },
-    { x: 1.00, btc: 0.94 }
-  ];
-
-  var playing = false;
-  var startTime = 0;
-  var rafId = 0;
-  var clearTimer = 0;
-  var settleTimer = 0;
-  var settlingToTop = false;
-  var lastScrollY = 0;
-  var touchStartY = null;
-  var lastSceneIdx = -1;
-  var firedSecondScreen = false;
-  var dpr = 1;
-  var W = 1;
-  var H = 1;
-  var cx = 0;
-  var cy = 0;
-
-  function palette() {
-    var light = root.getAttribute('data-theme') === 'light';
-    return light
-      ? {
-          bg: '#e6e6e6',
-          fillSoft: '#dcdcdc',
-          fillMid: '#cfcfcf',
-          strokeDim: '#c2c2c2',
-          strokeMid: '#969696',
-          bubbleGrey: '#9a9a9a',
-          bubbleWhite: '#161616',
-          sankeyFar: '#d8d8d8',
-          sankeyMid: '#828282',
-          sankeyStrip: '#aaaaaa',
-          solid: '#161616'
-        }
-      : {
-          bg: '#0a0a0a',
-          fillSoft: '#141414',
-          fillMid: '#1d1d1d',
-          strokeDim: '#262626',
-          strokeMid: '#484848',
-          bubbleGrey: '#7a7a7a',
-          bubbleWhite: '#ffffff',
-          sankeyFar: '#111111',
-          sankeyMid: '#828282',
-          sankeyStrip: '#515151',
-          solid: '#ffffff'
-        };
-  }
-
-  function getScrollY() {
-    return window.scrollY || window.pageYOffset || 0;
-  }
+  const clamp = value => Math.max(0, Math.min(1, value));
+  const ease = value => 1 - (1 - clamp(value)) ** 3;
+  const smooth = value => clamp(value) ** 2 * (3 - 2 * clamp(value));
+  const all = (view, selector) => Array.from(view.querySelectorAll(selector));
+  const path = element => new Path2D(element.getAttribute('d'));
+  const dark = { ink: '#fff', mid: '#777', dim: '#414141', faint: '#1e1e1e' };
+  const light = { ink: '#161616', mid: '#909090', dim: '#bababa', faint: '#dadada' };
+  let width, height, cx, cy, phoneWidth, ratio;
+  let playing = false;
+  let startTime, frame, clearTimer, phoneBeat, touchY;
+  let current, previous;
 
   function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    var rect = reelEl.getBoundingClientRect();
-    W = Math.max(1, rect.width);
-    H = Math.max(1, rect.height);
-    var pw = Math.floor(W * dpr);
-    var ph = Math.floor(H * dpr);
-    if (canvas.width !== pw || canvas.height !== ph) {
-      canvas.width = pw;
-      canvas.height = ph;
-    }
-    if (mark) {
-      var m = mark.getBoundingClientRect();
-      cx = m.left + m.width / 2 - rect.left;
-      cy = m.top + m.height / 2 - rect.top;
-    } else {
-      cx = W * 0.5;
-      cy = H * 0.5;
-    }
+    const rect = reel.getBoundingClientRect();
+    const device = phone.getBoundingClientRect();
+    width = rect.width;
+    height = rect.height;
+    cx = device.left + device.width / 2 - rect.left;
+    cy = device.top + device.height / 2 - rect.top;
+    phoneWidth = device.width;
+    ratio = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    fitTitle();
   }
 
-  window.addEventListener('resize', function () {
-    resize();
-    if (playing) fitWord();
-  });
+  function fitTitle() {
+    title.style.fontSize = '';
+    const style = getComputedStyle(title);
+    const max = parseFloat(style.fontSize);
+    const room = phone.getBoundingClientRect().top - parseFloat(style.paddingTop) - 18;
+    title.style.fontSize = `${Math.max(28, Math.min(max, room / 0.86, max * width * 0.94 / Math.max(1, word.scrollWidth)))}px`;
+  }
 
-  let screenRequest = 0;
+  function circle(x, y, radius, color) {
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, 2 * Math.PI);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
 
-  function switchPhoneScreen(screen, scroll) {
-    const request = ++screenRequest;
-    var heroApi = window.satSignerHero;
-    if (!heroApi || !heroApi.whenDemo) return;
-    heroApi.whenDemo(function (demo) {
-      if (!playing || request !== screenRequest) return;
-      try {
-        if (demo && demo.open) demo.open(screen, scroll);
-      } catch (err) {
-        // Keep reel running even if a Studio screen throws
+  function box(x, y, w, h, color, radius = 4) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, radius);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  function fit(bounds, w, h) {
+    ctx.translate(cx - w / 2, cy - h / 2);
+    ctx.scale(w / bounds.width, h / bounds.height);
+    ctx.translate(-bounds.x, -bounds.y);
+  }
+
+  function reveal(t) {
+    ctx.beginPath();
+    ctx.rect(0, 0, width * smooth(t / 1.28), height);
+    ctx.clip();
+  }
+
+  // Each scene reads the visible Studio geometry once, not a second set of fixtures.
+  function contours() {
+    return (p, t) => {
+      const spread = ease(t / 1.4);
+      for (let i = 0; i < 10; i++) {
+        const depth = i / 9;
+        const w = phoneWidth + (width * 1.1 - phoneWidth) * depth ** 1.5 * spread;
+        const h = height * (0.72 + 0.34 * depth * spread);
+        const pulse = Math.exp(-90 * (depth - t * 0.75) ** 2);
+        ctx.save();
+        ctx.globalAlpha *= 0.1 + 0.48 * pulse;
+        ctx.strokeStyle = p.ink;
+        ctx.lineWidth = 1 + pulse;
+        ctx.beginPath();
+        ctx.roundRect(cx - w / 2, cy - h / 2, w, h, w * 0.16);
+        ctx.stroke();
+        ctx.restore();
       }
+    };
+  }
+
+  function dashboard(view) {
+    const grid = view.querySelector('.ss-dash-grid');
+    if (!grid) return;
+    const cards = all(grid, '.ss-dash-card');
+    const origin = cards[0];
+    if (!origin) return;
+    const layout = cards.map(card => ({
+      x: (card.getBoundingClientRect().left - origin.getBoundingClientRect().left) / grid.getBoundingClientRect().width,
+      y: (card.parentElement.offsetTop - origin.parentElement.offsetTop) / grid.offsetHeight,
+      w: card.offsetWidth / grid.offsetWidth,
+      h: card.offsetHeight / grid.offsetHeight
+    }));
+    return (p, t) => {
+      const w = width * 0.94;
+      const h = height * 0.72;
+      layout.forEach((card, i) => {
+        ctx.save();
+        ctx.globalAlpha *= smooth((t - i * 0.045) / 0.5);
+        const x = cx - w / 2 + w * card.x;
+        const y = height * 0.2 + h * card.y;
+        const cw = w * card.w;
+        const ch = h * card.h;
+        box(x, y, cw, ch, p.faint, 10);
+        ctx.strokeStyle = p.dim;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(x, y, cw, ch, 10);
+        ctx.stroke();
+        ctx.restore();
+      });
+    };
+  }
+
+  function coins(view) {
+    const bubbles = all(view, '.coin-map-stage .bubble').map(el => {
+      const r = parseFloat(el.style.width) / 2;
+      return { x: parseFloat(el.style.left) + r, y: parseFloat(el.style.top) + r, r, selected: el.classList.contains('is-selected') };
     });
+    if (!bubbles.length) return;
+    const left = Math.min(...bubbles.map(b => b.x - b.r));
+    const right = Math.max(...bubbles.map(b => b.x + b.r));
+    const top = Math.min(...bubbles.map(b => b.y - b.r));
+    const bottom = Math.max(...bubbles.map(b => b.y + b.r));
+    return (p, t) => {
+      const scale = Math.min(width * 1.1 / (right - left), height * 0.85 / (bottom - top));
+      bubbles.forEach((b, i) => {
+        const x = cx + (b.x - (left + right) / 2) * scale;
+        const y = cy + (b.y - (top + bottom) / 2) * scale;
+        circle(x, y, (b.r + 1) * scale * ease((t - i * 0.055) / 0.45), b.selected ? p.ink : p.mid);
+      });
+    };
   }
 
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let phoneBeat;
-
-  function pulsePhone() {
-    if (!mark || reducedMotion.matches) return;
-    phoneBeat?.cancel();
-    phoneBeat = mark.animate(
-      [{ scale: '0.978' }, { scale: '1.006', offset: 0.62 }, { scale: '1' }],
-      { duration: 460, easing: 'cubic-bezier(.2,.7,.25,1)' }
-    );
+  function parseSvgPoints(d) {
+    const tokens = (d || '').match(/[MLHVZ]|-?\d*\.?\d+/gi) || [];
+    const pts = [];
+    let cmd = 'M', x = 0, y = 0, i = 0;
+    while (i < tokens.length) {
+      if (/^[MLHVZ]$/i.test(tokens[i])) {
+        cmd = tokens[i++].toUpperCase();
+        if (cmd === 'Z') continue;
+      }
+      if (cmd === 'M' || cmd === 'L') {
+        x = parseFloat(tokens[i++]);
+        y = parseFloat(tokens[i++]);
+        pts.push([x, y]);
+      } else if (cmd === 'H') {
+        x = parseFloat(tokens[i++]);
+        pts.push([x, y]);
+      } else if (cmd === 'V') {
+        y = parseFloat(tokens[i++]);
+        pts.push([x, y]);
+      } else {
+        i++;
+      }
+    }
+    return pts;
   }
 
-  var WORD_GAP = 18;
-  var WORD_LINE = 0.86;
+  function history(view) {
+    const chart = view.querySelector('.history-chart');
+    if (!chart) return;
+    const [area, balance, fiat] = all(chart, 'path');
+    if (!balance) return;
+    const bounds = area.getBBox();
+    if (!bounds.width || !bounds.height) return;
+    const balPts = parseSvgPoints(balance.getAttribute('d'));
+    if (balPts.length < 2) return;
+    const fiatPts = fiat ? parseSvgPoints(fiat.getAttribute('d')) : [];
+    const fiatStroke = fiat?.getAttribute('stroke') || '#6f9a74';
+    const xMin = bounds.x;
+    const xSpan = Math.max(1, bounds.width);
+    const yMin = Math.min(...balPts.map(pt => pt[1]), ...fiatPts.map(pt => pt[1]));
+    const yMax = Math.max(bounds.y + bounds.height, ...balPts.map(pt => pt[1]));
+    const ySpan = Math.max(1, yMax - yMin);
+    const steps = [];
+    for (let i = 1; i < balPts.length; i++) {
+      if (Math.abs(balPts[i][1] - balPts[i - 1][1]) > 0.5) steps.push(balPts[i]);
+    }
+    return (p, t) => {
+      const topY = height * 0.18;
+      const botY = height * 0.94;
+      const chartH = botY - topY;
+      const mx = vx => ((vx - xMin) / xSpan) * width;
+      const my = vy => topY + ((vy - yMin) / ySpan) * chartH;
+      const revealX = width * smooth(t / 1.28);
 
-  // Size the title to the room above the phone so the device never covers it.
-  function fitWord() {
-    if (!wordEl || !mark) return;
-    var typeEl = wordEl.closest('.hero-reel-type');
-    if (!typeEl) return;
-    typeEl.style.fontSize = '';
-    var maxSize = parseFloat(getComputedStyle(typeEl).fontSize) || 120;
-    var top = typeEl.getBoundingClientRect().top + (parseFloat(getComputedStyle(typeEl).paddingTop) || 0);
-    var room = mark.getBoundingClientRect().top - WORD_GAP - top;
-    var heightFit = room / WORD_LINE;
-    var widthFit = maxSize * (window.innerWidth * 0.94) / Math.max(1, wordEl.scrollWidth);
-    var size = Math.max(28, Math.min(maxSize, heightFit, widthFit));
-    typeEl.style.fontSize = size.toFixed(1) + 'px';
+      // Clipped reveal of chart curves, area fill, and step markers
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, revealX, height);
+      ctx.clip();
+
+      // Full-bleed area fill down to bottom of viewport
+      const areaGrad = ctx.createLinearGradient(0, topY, 0, height);
+      areaGrad.addColorStop(0, p.dim);
+      areaGrad.addColorStop(1, 'transparent');
+      ctx.beginPath();
+      ctx.moveTo(mx(balPts[0][0]), height);
+      for (const [vx, vy] of balPts) ctx.lineTo(mx(vx), my(vy));
+      ctx.lineTo(mx(balPts[balPts.length - 1][0]), height);
+      ctx.closePath();
+      ctx.save();
+      ctx.globalAlpha *= 0.42;
+      ctx.fillStyle = areaGrad;
+      ctx.fill();
+      ctx.restore();
+
+      // Fiat price curve
+      if (fiatPts.length > 1) {
+        ctx.beginPath();
+        ctx.moveTo(mx(fiatPts[0][0]), my(fiatPts[0][1]));
+        for (let i = 1; i < fiatPts.length; i++) ctx.lineTo(mx(fiatPts[i][0]), my(fiatPts[i][1]));
+        ctx.strokeStyle = fiatStroke;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+
+      // Balance step line
+      ctx.beginPath();
+      ctx.moveTo(mx(balPts[0][0]), my(balPts[0][1]));
+      for (let i = 1; i < balPts.length; i++) ctx.lineTo(mx(balPts[i][0]), my(balPts[i][1]));
+      ctx.strokeStyle = p.ink;
+      ctx.lineWidth = 2.25;
+      ctx.stroke();
+
+      // Step markers
+      for (const [vx, vy] of steps) {
+        circle(mx(vx), my(vy), 3.5, p.ink);
+      }
+      ctx.restore();
+
+      // Active point on leading edge
+      if (revealX > 2 && revealX < width) {
+        let headY = my(balPts[0][1]);
+        for (let i = 1; i < balPts.length; i++) {
+          const x0 = mx(balPts[i - 1][0]);
+          const x1 = mx(balPts[i][0]);
+          if (revealX >= x0 && revealX <= x1) {
+            const u = x1 > x0 ? (revealX - x0) / (x1 - x0) : 0;
+            headY = my(balPts[i - 1][1] + (balPts[i][1] - balPts[i - 1][1]) * u);
+            break;
+          }
+          if (revealX > x1) headY = my(balPts[i][1]);
+        }
+        circle(revealX, headY, 5, p.ink);
+      }
+    };
   }
 
-  function setWord(text) {
-    if (!wordEl) return;
-    wordEl.replaceChildren(...Array.from(text, (letter, index) => {
+  function bytes(view) {
+    const cells = all(view, '.decode-bytes i');
+    if (!cells.length) return;
+    const legendMap = new Map();
+    for (const el of all(view, '.decode-legend span')) {
+      legendMap.set(el.style.color, el.textContent.trim().toUpperCase());
+    }
+    const items = cells.map((cell, i) => ({
+      hex: cell.textContent.trim().toUpperCase(),
+      color: cell.style.color,
+      label: legendMap.get(cell.style.color) || '',
+      startsRun: i === 0 || cells[i - 1].style.color !== cell.style.color
+    }));
+    return (p, t) => {
+      const total = items.length;
+      const cols = Math.max(10, Math.min(20, Math.round(Math.sqrt(total * (width / Math.max(1, height))))));
+      const rows = Math.ceil(total / cols);
+      const cellW = width / cols;
+      const cellH = height / rows;
+      const pad = Math.max(3, Math.min(6, cellW * 0.06));
+      const cursor = clamp(t / 1.15) * total;
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const hexSize = Math.max(11, Math.min(22, cellW * 0.28, cellH * 0.34));
+      const tagSize = Math.max(8, Math.min(10, cellW * 0.12));
+
+      items.forEach((item, i) => {
+        const appear = ease((t - (i / total) * 0.92) / 0.22);
+        if (appear <= 0) return;
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        const x = col * cellW + pad;
+        const y = row * cellH + pad;
+        const w = cellW - pad * 2;
+        const h = cellH - pad * 2;
+        const isHead = Math.abs(i - cursor) < 2.2 && cursor < total - 0.5;
+
+        ctx.save();
+        ctx.globalAlpha *= appear;
+
+        // Subtle structured byte tile
+        box(x, y, w, h, isHead ? p.dim : p.faint, 4);
+
+        // Semantic color top bar for decoded field identification
+        ctx.save();
+        ctx.globalAlpha *= isHead ? 0.95 : 0.65;
+        box(x, y, w, Math.max(2, h * 0.045), item.color || p.mid, 2);
+        ctx.restore();
+
+        // Field tag at start of each decoded segment
+        if (item.startsRun && item.label && w > 48) {
+          ctx.save();
+          ctx.font = `500 ${tagSize}px "Geist Mono", ui-monospace, monospace`;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          ctx.fillStyle = item.color || p.mid;
+          ctx.globalAlpha *= 0.85;
+          ctx.fillText(item.label, x + 6, y + Math.max(6, h * 0.08), w * 2.2);
+          ctx.restore();
+        }
+
+        // Actual hex byte value
+        ctx.font = `500 ${hexSize}px "Geist Mono", ui-monospace, monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = isHead ? p.ink : (item.color || p.mid);
+        ctx.globalAlpha *= isHead ? 1 : 0.78;
+        ctx.fillText(item.hex, x + w / 2, y + h * 0.56);
+        ctx.restore();
+      });
+    };
+  }
+
+  function flow(view) {
+    const ribbons = all(view, '.tx-sankey path[fill^="url"]');
+    if (!ribbons.length) return;
+    const blockEl = view.querySelector('.tx-sankey rect');
+    const block = blockEl ? blockEl.getBBox() : null;
+    const items = ribbons.map(el => ({ path: path(el), box: el.getBBox() }));
+    const blockX = block ? block.x : Math.min(...items.map(r => r.box.x + r.box.width));
+    const blockW = block ? block.width : 50;
+    const blockMidY = block ? block.y + block.height / 2 : (Math.min(...items.map(r => r.box.y)) + Math.max(...items.map(r => r.box.y + r.box.height))) / 2;
+    const inputs = items.filter(r => r.box.x + r.box.width <= blockX + 2);
+    const outputs = items.filter(r => r.box.x >= blockX + blockW - 2);
+    const inMinX = inputs.length ? Math.min(...inputs.map(r => r.box.x)) : blockX - 40;
+    const outMaxX = outputs.length ? Math.max(...outputs.map(r => r.box.x + r.box.width)) : blockX + blockW + 40;
+    const yMin = Math.min(...items.map(r => r.box.y), block ? block.y : Infinity);
+    const yMax = Math.max(...items.map(r => r.box.y + r.box.height), block ? block.y + block.height : -Infinity);
+    const halfY = Math.max(blockMidY - yMin, yMax - blockMidY, 1);
+
+    return (p, t) => {
+      reveal(t);
+      const drawBlockW = Math.min(phoneWidth * 0.45, width * 0.12);
+      const leftEdge = cx - drawBlockW / 2;
+      const rightEdge = cx + drawBlockW / 2;
+      const sy = (height * 0.86) / (halfY * 2);
+
+      // Left input ribbons: full bleed from 0 to center block left edge
+      const inSpan = Math.max(1, blockX - inMinX);
+      const inGrad = ctx.createLinearGradient(0, 0, leftEdge, 0);
+      inGrad.addColorStop(0, p.faint);
+      inGrad.addColorStop(1, p.mid);
+      ctx.save();
+      ctx.translate(0, cy);
+      ctx.scale(leftEdge / inSpan, sy);
+      ctx.translate(-inMinX, -blockMidY);
+      inputs.forEach((ribbon, i) => {
+        ctx.fillStyle = i % 2 ? p.dim : inGrad;
+        ctx.fill(ribbon.path);
+      });
+      ctx.restore();
+
+      // Right output ribbons: full bleed from center block right edge to width
+      const outSpan = Math.max(1, outMaxX - (blockX + blockW));
+      const outGrad = ctx.createLinearGradient(rightEdge, 0, width, 0);
+      outGrad.addColorStop(0, p.ink);
+      outGrad.addColorStop(0.35, p.mid);
+      outGrad.addColorStop(1, p.faint);
+      ctx.save();
+      ctx.translate(rightEdge, cy);
+      ctx.scale((width - rightEdge) / outSpan, sy);
+      ctx.translate(-(blockX + blockW), -blockMidY);
+      outputs.forEach((ribbon, i) => {
+        ctx.fillStyle = i % 2 ? outGrad : p.mid;
+        ctx.fill(ribbon.path);
+      });
+      ctx.restore();
+
+      // Center transaction block dead-center behind the phone
+      if (block) {
+        const bh = block.height * sy;
+        const blockGrad = ctx.createLinearGradient(leftEdge, 0, rightEdge, 0);
+        blockGrad.addColorStop(0, p.mid);
+        blockGrad.addColorStop(1, p.ink);
+        ctx.fillStyle = blockGrad;
+        ctx.fillRect(leftEdge, cy - bh / 2, drawBlockW, bh);
+      }
+    };
+  }
+
+  function signatures(view) {
+    const dots = all(view, '.lx-sigs g:last-child circle').map(el => ({
+      collected: el.getAttribute('fill') !== 'transparent', required: el.getAttribute('stroke') === 'white'
+    }));
+    if (!dots.length) return;
+    return (p, t) => {
+      const count = dots.length;
+      const span = Math.min(width * 0.84, Math.max(phoneWidth * 1.45, width * 0.72));
+      const step = count > 1 ? span / (count - 1) : 0;
+      const radius = Math.min(height * 0.12, count > 1 ? step * 0.34 : width * 0.12);
+      const startX = cx - span / 2;
+      dots.forEach((dot, i) => {
+        const x = count > 1 ? startX + i * step : cx;
+        const r = radius * ease((t - i * 0.13) / 0.48);
+        circle(x, cy, r, dot.collected ? '#a7ffaf' : p.faint);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = dot.required ? p.ink : p.mid;
+        ctx.stroke();
+      });
+    };
+  }
+
+  function qr(view) {
+    const host = view.querySelector('.ss-qr')?.parentElement;
+    if (!host) return;
+    let last, modules, vb;
+    return (p, t) => {
+      // Studio replaces the SVG each time the animated PSBT advances a chunk.
+      const svg = host.querySelector('svg');
+      if (!svg) return;
+      if (svg !== last) {
+        last = svg;
+        vb = svg.viewBox.baseVal;
+        modules = all(svg, 'rect').map(el => [
+          el.x.baseVal.value,
+          el.y.baseVal.value,
+          el.width.baseVal.value || 1,
+          el.height.baseVal.value || 1
+        ]);
+      }
+      const size = Math.min(width * 1.18, height * 0.9);
+      const scale = size / Math.max(1, vb.width);
+      const ox = cx - size / 2 - vb.x * scale;
+      const oy = cy + height * 0.04 - size / 2 - vb.y * scale;
+      ctx.fillStyle = p.mid;
+      for (const [x, y, mw, mh] of modules) {
+        const s = ease((t - (x + y) * 0.01) / 0.32);
+        if (s <= 0) continue;
+        const x0 = ox + x * scale;
+        const y0 = oy + y * scale;
+        const w = mw * scale;
+        const h = mh * scale;
+        if (s >= 0.995) {
+          const rx = Math.floor(x0);
+          const ry = Math.floor(y0);
+          ctx.fillRect(rx, ry, Math.ceil(x0 + w) - rx, Math.ceil(y0 + h) - ry);
+        } else {
+          const dw = w * s;
+          const dh = h * s;
+          ctx.fillRect(x0 + (w - dw) / 2, y0 + (h - dh) / 2, dw, dh);
+        }
+      }
+    };
+  }
+
+  function spiral(view) {
+    const svg = view.querySelector('.lt-spiral svg');
+    if (!svg) return;
+    const points = all(svg, 'rect').map(el => {
+      const m = el.getCTM ? el.getCTM() : null;
+      const list = el.transform.baseVal;
+      const t = list.numberOfItems > 0 ? list.getItem(0).matrix : m;
+      const rotItem = list.numberOfItems > 1 ? list.getItem(1) : null;
+      const angle = rotItem ? (rotItem.angle * Math.PI) / 180 : Math.atan2(t.b, t.a);
+      const rectSize = parseFloat(el.getAttribute('width') || '3');
+      return { x: t.e, y: t.f, angle, size: rectSize };
+    });
+    return (p, t) => {
+      const size = Math.min(width * 1.25, height * 1.05);
+      fit(svg.viewBox.baseVal, size, size);
+      ctx.fillStyle = p.mid;
+      const count = Math.floor(points.length * ease(t / 1.35));
+      for (let i = 0; i < count; i++) {
+        const pt = points[i];
+        const s = pt.size * 1.55;
+        ctx.save();
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(pt.angle);
+        ctx.fillRect(-s / 2, -s / 2, s, s);
+        ctx.restore();
+      }
+    };
+  }
+
+  function vtxos() {
+    const levels = 4;
+    return (p, t) => {
+      const topY = height * 0.2;
+      const botY = height * 0.92;
+      const levelH = (botY - topY) / levels;
+      const grow = ease(t / 0.95);
+
+      for (let lv = 0; lv < levels; lv++) {
+        const nodesInLevel = 1 << lv;
+        const lvProg = clamp(grow * levels - lv);
+        if (lvProg <= 0) continue;
+        const y0 = topY + lv * levelH;
+        const y1 = y0 + levelH * lvProg;
+        for (let i = 0; i < nodesInLevel; i++) {
+          const x0 = ((i + 0.5) / nodesInLevel) * width;
+          const leftX = ((i * 2 + 0.5) / (nodesInLevel * 2)) * width;
+          const rightX = ((i * 2 + 1.5) / (nodesInLevel * 2)) * width;
+          const curLX = x0 + (leftX - x0) * lvProg;
+          const curRX = x0 + (rightX - x0) * lvProg;
+
+          ctx.strokeStyle = lv === levels - 1 ? p.mid : p.dim;
+          ctx.lineWidth = Math.max(1.5, 4 - lv * 0.6);
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(curLX, y1);
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(curRX, y1);
+          ctx.stroke();
+
+          circle(x0, y0, Math.max(4, 10 - lv * 1.5), lv === 0 ? p.ink : p.mid);
+        }
+      }
+
+      if (grow > 0.82) {
+        const leaves = 1 << levels;
+        const leafPop = ease((grow - 0.82) / 0.18);
+        for (let k = 0; k < leaves; k++) {
+          const lx = ((k + 0.5) / leaves) * width;
+          circle(lx, botY, 7 * leafPop, k % 3 === 0 ? p.ink : p.mid);
+        }
+      }
+    };
+  }
+
+  // Each half starts at the direct peer and fans out to illustrative routing nodes.
+  const peers = [[0.28, 0], [0.12, -0.23], [0.53, -0.16], [0.74, 0.04],
+    [0.43, 0.24], [0.12, 0.32], [0.46, -0.32], [0.85, -0.26],
+    [0.95, -0.07], [0.84, 0.3], [0.61, 0.39], [0.98, 0.16]];
+  const links = [[0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [1, 2], [1, 6], [2, 6],
+    [2, 3], [2, 7], [3, 4], [3, 8], [3, 9], [4, 5], [4, 10], [5, 10], [6, 7],
+    [7, 8], [8, 11], [9, 10], [9, 11], [3, 11]];
+
+  function network(p, side, aliases, t, fraction) {
+    const gutter = (width - phoneWidth) / 2;
+    const compact = gutter < 170;
+    const points = peers.map(([x, y]) => [cx + side * (phoneWidth / 2 + gutter * x), cy + side * height * y]);
+    const direct = [0, 1, 4, 5];
+    if (compact) {
+      const rows = [0, -0.22, 0.16, 0.31];
+      direct.forEach((index, i) => {
+        points[index] = [cx + side * (phoneWidth + gutter) / 2, cy + side * height * rows[i]];
+      });
+    }
+    ctx.save();
+    ctx.globalAlpha *= ease(t / 0.55);
+    ctx.beginPath();
+    for (const [a, b] of links) {
+      ctx.moveTo(...points[a]);
+      ctx.lineTo(...points[b]);
+    }
+    ctx.strokeStyle = p.dim;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.beginPath();
+    for (const index of direct) {
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(...points[index]);
+    }
+    ctx.strokeStyle = p.mid;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    const radius = Math.min(28, gutter * 0.17, height * 0.04);
+    points.forEach(([px, py], i) => {
+      const size = i === 0 ? radius : radius * (i % 3 === 0 ? 0.46 : 0.26);
+      circle(px, py, size * ease((t - i * 0.018) / 0.42), i === 0 ? p.ink : p.mid);
+    });
+    ctx.textAlign = 'center';
+    ctx.font = `500 ${compact ? 11 : 16}px Geist, sans-serif`;
+    ctx.fillStyle = p.ink;
+    direct.forEach((index, i) => {
+      const [x, y] = points[index];
+      if (i) circle(x, y, radius * 0.58, p.ink);
+      ctx.fillText(aliases[i], x, y + radius * (i ? 0.58 : 1) + 17, gutter * 0.85);
+    });
+    const edge = [cx + side * phoneWidth / 2, cy];
+    const route = [edge, points[0], points[2], points[7], points[8]];
+    const travel = side < 0 ? clamp(fraction * 2) : clamp((1 - fraction) * 2);
+    const hop = travel * (route.length - 1);
+    if (hop > 0 && hop < route.length - 1) {
+      const index = Math.floor(hop);
+      const [ax, ay] = route[index];
+      const [bx, by] = route[index + 1];
+      const u = hop - index;
+      circle(ax + (bx - ax) * u, ay + (by - ay) * u, 4, p.ink);
+    }
+    ctx.restore();
+  }
+
+  function liquidity(view, demo) {
+    const chart = view.querySelector('[data-channel-chart]');
+    if (!chart) return;
+    const [iris, north, bob, atlas, nova, relay, alice, orbit] = demo.reelChannels();
+    let last;
+    return (p, t) => {
+      const fraction = smooth((t - 0.32) / 1.05);
+      if (last !== fraction && chart.isConnected) demo.paintChannels(chart, fraction);
+      last = fraction;
+      network(p, -1, [alice, relay, orbit, iris], t, fraction);
+      network(p, 1, [bob, north, atlas, nova], t, fraction);
+    };
+  }
+
+  function relays(view) {
+    const rows = all(view, '.lh-relay-row [aria-checked]').map(el => el.getAttribute('aria-checked') === 'true');
+    return (p, t) => {
+      const count = Math.ceil(rows.length / 2);
+      const step = height * 0.68 / count;
+      rows.forEach((selected, i) => {
+        const x = cx + (i % 2 ? 1 : -1) * (width + phoneWidth) / 4;
+        const y = cy + (Math.floor(i / 2) - (count - 1) / 2) * step;
+        const r = Math.min(step * 0.14, 11) * ease((t - i * 0.035) / 0.35);
+        circle(x, y, r, selected ? p.ink : p.dim);
+        if (!selected) return;
+        for (let j = 0; j < 3; j++) {
+          const wave = clamp((t - j * 0.3) / 1.2);
+          ctx.save();
+          ctx.globalAlpha *= 1 - wave;
+          ctx.strokeStyle = p.mid;
+          ctx.beginPath();
+          ctx.arc(x, y, r + wave * step * 2, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      });
+    };
+  }
+
+  function halving(view) {
+    const ring = view.querySelector('.ec-halving-svg circle');
+    const arc = view.querySelector('.ec-halving-svg path');
+    if (!ring) return;
+    const segment = arc && path(arc);
+    return (p, t) => {
+      const scale = Math.min(width, height) * (0.4 + 0.06 * smooth(t / 1.5)) / ring.r.baseVal.value;
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+      ctx.translate(-ring.cx.baseVal.value, -ring.cy.baseVal.value);
+      ctx.lineWidth = 1.5 / scale;
+      ctx.strokeStyle = p.dim;
+      ctx.beginPath();
+      ctx.arc(ring.cx.baseVal.value, ring.cy.baseVal.value, ring.r.baseVal.value, 0, Math.PI * 2);
+      ctx.stroke();
+      if (segment) {
+        ctx.strokeStyle = p.mid;
+        ctx.stroke(segment);
+      }
+    };
+  }
+
+  function enter(scene) {
+    previous = seeking || scrubbing ? null : current;
+    const layer = { scene };
+    current = layer;
+    word.replaceChildren(...Array.from(scene.word, (letter, index) => {
       const glyph = document.createElement('span');
       glyph.textContent = letter === ' ' ? '\u00a0' : letter;
       glyph.style.animationDelay = `${index * 17}ms`;
       return glyph;
     }));
-    fitWord();
-  }
-
-  function drawOrbit(p, radius, angle, opacity) {
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(angle);
-    ctx.globalAlpha *= opacity;
-    ctx.strokeStyle = p.solid;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    const ticks = 120;
-    for (let i = 0; i < ticks; i++) {
-      ctx.moveTo(radius, 0);
-      ctx.lineTo(radius + (i % 5 === 0 ? 14 : 4), 0);
-      ctx.rotate(2 * Math.PI / ticks);
+    fitTitle();
+    if (!reduced.matches && !scrubbing && !seeking) {
+      phoneBeat?.cancel();
+      phoneBeat = phone.animate([{ scale: '0.978' }, { scale: '1' }], { duration: 420, easing: 'ease-out' });
     }
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // 1. Counter-rotating dials
-  function drawArcsScene(p, localT) {
-    var span = Math.max(W, H);
-    ctx.save();
-    for (var i = 0; i < 3; i += 1) {
-      var rp = easeOutExpo(clamp01((localT - i * 0.08) / 0.6));
-      if (rp <= 0) continue;
-      var radius = span * (0.24 + i * 0.19) * rp;
-      var startAng = -Math.PI * 0.65 + i * 1.05 + localT * (i % 2 ? -0.07 : 0.09);
-      var sweep = Math.PI * (1.2 + i * 0.15) * rp;
-      ctx.strokeStyle = i === 0 ? p.strokeMid : p.strokeDim;
-      ctx.lineWidth = i === 0 ? 3 : 2;
-      ctx.beginPath();
-      const tip = startAng + sweep;
-      ctx.arc(cx, cy, radius, startAng, tip);
-      ctx.stroke();
-      drawOrbit(p, radius + 8, -startAng, rp * 0.42);
-      ctx.fillStyle = p.solid;
-      ctx.beginPath();
-      ctx.arc(cx + radius * Math.cos(tip), cy + radius * Math.sin(tip), 5 * rp, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  // 2. Real-app tangent circle-pack treemap UTXO bubbles — stagger pop & hold
-  function drawBubblesScene(p, localT) {
-    var packSize = Math.min(W * 0.96, H * 1.06);
-    var centerY = cy + H * 0.04;
-    ctx.save();
-    for (var i = 0; i < PACKED_BUBBLES.length; i += 1) {
-      var b = PACKED_BUBBLES[i];
-      var appear = clamp01((localT - b.delay) / 0.24);
-      if (appear <= 0) continue;
-      var pop = easeOutBack(appear);
-      var bx = cx + b.nx * packSize;
-      var by = centerY + b.ny * packSize;
-      var br = Math.max(4, (b.nr * packSize - 3) * pop);
-
-      ctx.fillStyle = b.sel ? p.bubbleWhite : p.bubbleGrey;
-      ctx.beginPath();
-      ctx.arc(bx, by, br, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  // 3. Full-bleed solid balance history curve — draw once & hold
-  function drawHistoryScene(p, localT) {
-    var drawP = clamp01(localT / 1.42);
-    var topY = H * 0.24;
-    var botY = H * 0.95;
-    var chartH = botY - topY;
-
-    ctx.save();
-    var totalSegs = HISTORY_PTS.length - 1;
-    var exactIdx = drawP * totalSegs;
-    var lastIdx = Math.floor(exactIdx);
-    var frac = exactIdx - lastIdx;
-
-    function ptXY(pt) {
-      return {
-        x: pt.x * W,
-        y: botY - pt.btc * chartH
+    window.satSignerHero?.whenDemo(demo => {
+      if (!playing || current !== layer) return;
+      if (!demo.openReelScreen) return demo.open(scene.screen, scene.scroll);
+      const view = demo.openReelScreen(scene.screen, scene.scroll);
+      if (!view) return;
+      layer.restore = () => {
+        if (view.dataset.screen === scene.screen && !view.hidden) demo.open(scene.screen);
       };
-    }
-
-    var head = ptXY(HISTORY_PTS[0]);
-    ctx.beginPath();
-    ctx.moveTo(head.x, botY);
-    ctx.lineTo(head.x, head.y);
-    for (var j = 1; j <= lastIdx; j += 1) {
-      var prev = ptXY(HISTORY_PTS[j - 1]);
-      var cur = ptXY(HISTORY_PTS[j]);
-      ctx.lineTo(cur.x, prev.y);
-      ctx.lineTo(cur.x, cur.y);
-      head = cur;
-    }
-    if (lastIdx < totalSegs) {
-      var a = ptXY(HISTORY_PTS[lastIdx]);
-      var b = ptXY(HISTORY_PTS[lastIdx + 1]);
-      var hx = a.x + (b.x - a.x) * frac;
-      var hy = frac > 0.85 ? a.y + (b.y - a.y) * ((frac - 0.85) / 0.15) : a.y;
-      ctx.lineTo(hx, a.y);
-      ctx.lineTo(hx, hy);
-      head = { x: hx, y: hy };
-    }
-
-    ctx.lineTo(head.x, botY);
-    ctx.closePath();
-    ctx.fillStyle = p.fillSoft;
-    ctx.fill();
-
-    ctx.beginPath();
-    var p0 = ptXY(HISTORY_PTS[0]);
-    ctx.moveTo(p0.x, p0.y);
-    for (var k = 1; k <= lastIdx; k += 1) {
-      var pkPrev = ptXY(HISTORY_PTS[k - 1]);
-      var pk = ptXY(HISTORY_PTS[k]);
-      ctx.lineTo(pk.x, pkPrev.y);
-      ctx.lineTo(pk.x, pk.y);
-    }
-    ctx.lineTo(head.x, head.y);
-    ctx.strokeStyle = p.solid;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
-    ctx.strokeStyle = p.strokeDim;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(head.x, 0);
-    ctx.lineTo(head.x, H);
-    ctx.stroke();
-
-    ctx.fillStyle = p.solid;
-    ctx.beginPath();
-    ctx.arc(head.x, head.y, 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // 4. Decoded raw-tx byte segments — stagger reveal row by row & hold calmly
-  function drawDecodedScene(p, localT) {
-    var rows = [
-      { y: 0.30, segs: [0.08, 0.05, 0.36, 0.18, 0.24, 0.09], lit: 0 },
-      { y: 0.44, segs: [0.22, 0.30, 0.14, 0.20, 0.14], lit: 1 },
-      { y: 0.58, segs: [0.12, 0.18, 0.42, 0.16, 0.12], lit: -1 },
-      { y: 0.72, segs: [0.28, 0.12, 0.24, 0.22, 0.14], lit: 3 },
-      { y: 0.86, segs: [0.16, 0.34, 0.18, 0.24, 0.08], lit: -1 }
-    ];
-    var barH = Math.max(26, H * 0.075);
-    var gap = 10;
-
-    ctx.save();
-    rows.forEach(function (row, rIdx) {
-      var x = 0;
-      var y = row.y * H - barH * 0.5;
-      row.segs.forEach(function (wFrac, sIdx) {
-        var delay = rIdx * 0.07 + sIdx * 0.035;
-        var appear = easeOutExpo(clamp01((localT - delay) / 0.34));
-        var segW = Math.max(8, wFrac * W - gap);
-        if (appear > 0) {
-          ctx.fillStyle = sIdx === row.lit ? p.solid : sIdx % 2 === 0 ? p.fillMid : p.fillSoft;
-          ctx.fillRect(x, y, segW * appear, barH);
+      // History is painted on the next frame and repainted when bundled prices load.
+      const prepare = () => {
+        if (playing && current === layer) layer.draw = scene.prepare(view, demo);
+      };
+      if (scene.screen === 'chart') {
+        const host = view.querySelector('.lb-chart-host');
+        if (host) {
+          layer.observer = new MutationObserver(prepare);
+          layer.observer.observe(host, { childList: true });
         }
-        x += segW + gap;
-      });
+      }
+      requestAnimationFrame(prepare);
     });
-    ctx.restore();
   }
 
-  // 5. Real-app Sankey diagram — sweep reveal & hold
-  function drawTxRibbon(x0, y0, h0, x1, y1, h1, fill) {
-    var mx = (x0 + x1) * 0.5;
-    ctx.fillStyle = fill;
-    ctx.beginPath();
-    ctx.moveTo(x0, y0);
-    ctx.bezierCurveTo(mx, y0, mx, y1, x1, y1);
-    ctx.lineTo(x1, y1 + h1);
-    ctx.bezierCurveTo(mx, y1 + h1, mx, y0 + h0, x0, y0 + h0);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  function drawSankeyScene(p, localT) {
-    var revealP = easeOutExpo(clamp01(localT / 0.72));
-    var bandH = Math.min(H * 0.44, 340);
-    var blockW = Math.max(84, Math.min(W * 0.12, 160));
-    var blockX = cx - blockW * 0.5;
-    var blockY = cy - bandH * 0.5 + H * 0.03;
-    var leftX = 0;
-    var rightX = W;
-
-    var inWeights = [0.12, 0.34, 0.14, 0.26, 0.14];
-    var outWeights = [0.28, 0.54, 0.12, 0.06];
-
-    function stackSlots(weights, totalH, startY) {
-      var y = startY;
-      return weights.map(function (w) {
-        var h = w * totalH;
-        var slot = { y: y, h: h };
-        y += h;
-        return slot;
-      });
-    }
-
-    function fanMids(count, spreadH, centerY) {
-      var mids = [];
-      var top = centerY - spreadH * 0.5;
-      for (var i = 0; i < count; i += 1) {
-        var u = count > 1 ? i / (count - 1) : 0.5;
-        mids.push(top + u * spreadH);
-      }
-      return mids;
-    }
-
-    var inSlots = stackSlots(inWeights, bandH, blockY);
-    var outSlots = stackSlots(outWeights, bandH, blockY);
-    var spreadH = H * 0.64;
-    var centerY = cy + H * 0.04;
-    var inMids = fanMids(inSlots.length, spreadH, centerY);
-    var outMids = fanMids(outSlots.length, spreadH, centerY);
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, W * revealP, H);
-    ctx.clip();
-
-    var inGrad = ctx.createLinearGradient(leftX, 0, blockX, 0);
-    inGrad.addColorStop(0, p.sankeyFar);
-    inGrad.addColorStop(1, p.sankeyMid);
-    for (var i = 0; i < inSlots.length; i += 1) {
-      var islot = inSlots[i];
-      drawTxRibbon(leftX, inMids[i] - islot.h * 0.5, islot.h, blockX, islot.y, islot.h, inGrad);
-    }
-
-    var outFadeGrad = ctx.createLinearGradient(blockX + blockW, 0, rightX, 0);
-    outFadeGrad.addColorStop(0, p.solid);
-    outFadeGrad.addColorStop(0.32, p.solid);
-    outFadeGrad.addColorStop(1, p.sankeyFar);
-    for (var j = 0; j < outSlots.length; j += 1) {
-      var oslot = outSlots[j];
-      var fill = j === 1 ? p.solid : outFadeGrad;
-      drawTxRibbon(blockX + blockW, oslot.y, oslot.h, rightX, outMids[j] - oslot.h * 0.5, oslot.h, fill);
-    }
-
-    var blockGrad = ctx.createLinearGradient(blockX, 0, blockX + blockW, 0);
-    blockGrad.addColorStop(0, p.sankeyMid);
-    blockGrad.addColorStop(1, p.solid);
-    ctx.fillStyle = blockGrad;
-    ctx.fillRect(blockX, blockY, blockW, bandH);
-
-    ctx.fillStyle = p.sankeyStrip;
-    ctx.fillRect(blockX + blockW / 6, blockY, blockW / 1.5, bandH * 0.62);
-    ctx.restore();
-  }
-
-  // 6. Multisig 2-of-3 quorum — stagger reveal & hold
-  function drawMultisigScene(p, localT) {
-    var ringP = easeOutExpo(clamp01(localT / 0.45));
-    var r = Math.max(W, H) * 0.36 * (0.9 + 0.1 * ringP);
-    var rot = -Math.PI / 2;
-    ctx.save();
-
-    ctx.strokeStyle = p.strokeDim;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ringP);
-    ctx.stroke();
-
-    var nodes = [];
-    for (var i = 0; i < 3; i += 1) {
-      var ang = rot + (i * Math.PI * 2) / 3;
-      nodes.push({
-        x: cx + Math.cos(ang) * r,
-        y: cy + Math.sin(ang) * r,
-        signed: i < 2 && localT > 0.24 + i * 0.22
-      });
-    }
-
-    if (localT > 0.1) {
-      ctx.strokeStyle = p.strokeMid;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(nodes[0].x, nodes[0].y);
-      ctx.lineTo(nodes[1].x, nodes[1].y);
-      ctx.lineTo(nodes[2].x, nodes[2].y);
-      ctx.closePath();
-      ctx.stroke();
-    }
-
-    nodes.forEach(function (n, idx) {
-      var nodePop = easeOutBack(clamp01((localT - idx * 0.08) / 0.28));
-      if (nodePop <= 0) return;
-
-      if (n.signed) {
-        var bp = easeOutExpo(clamp01((localT - (0.24 + idx * 0.22)) / 0.32));
-        ctx.strokeStyle = p.solid;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(n.x, n.y);
-        ctx.lineTo(n.x + (cx - n.x) * bp, n.y + (cy - n.y) * bp);
-        ctx.stroke();
-      }
-
-      ctx.fillStyle = p.bg;
-      ctx.beginPath();
-      ctx.arc(n.x, n.y, 34 * nodePop, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = n.signed ? p.solid : p.strokeMid;
-      ctx.lineWidth = n.signed ? 3 : 2;
-      ctx.stroke();
-
-      if (n.signed) {
-        ctx.fillStyle = p.solid;
-        ctx.beginPath();
-        ctx.arc(n.x, n.y, 9, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    });
-    ctx.restore();
-  }
-
-  // 7. Air-gapped real 21x21 QR code — minimal, no scan line, stagger each square in & hold steady
-  function drawQrScene(p, localT) {
-    var n = QR_ROWS.length;
-    var size = Math.min(W * 0.86, H * 0.82);
-    var cell = size / n;
-    var ox = cx - size * 0.5;
-    var oy = cy - size * 0.5 + H * 0.06;
-
-    ctx.save();
-    ctx.fillStyle = p.bubbleGrey;
-    for (var i = 0; i < QR_CELLS.length; i += 1) {
-      var m = QR_CELLS[i];
-      var appear = clamp01((localT - m.delay) / 0.18);
-      if (appear <= 0) continue;
-      var s = easeOutExpo(appear);
-      var drawSize = Math.ceil(cell * s) + 0.5;
-      var x = ox + m.c * cell + (cell - drawSize) * 0.5;
-      var y = oy + m.r * cell + (cell - drawSize) * 0.5;
-      ctx.fillRect(x, y, drawSize, drawSize);
-    }
-    ctx.restore();
-  }
-
-  // 8. Refined Explorer Archimedean difficulty spiral — wind out & hold calmly
-  function drawSpiralScene(p, localT) {
-    var count = Math.floor(easeOutExpo(clamp01(localT / 0.95)) * SPIRAL_PTS.length);
-    var scaleR = Math.min(W, H) * 0.47;
-    var centerY = cy + H * 0.04;
-    var sq = Math.max(4.5, Math.min(9, scaleR * 0.017));
-
-    ctx.save();
-    ctx.strokeStyle = p.strokeDim;
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([4, 6]);
-    ctx.beginPath();
-    ctx.arc(cx, centerY, scaleR * 0.94, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    ctx.translate(cx, centerY);
-    for (var i = 0; i < count; i += 1) {
-      var pt = SPIRAL_PTS[i];
-      var x = pt.nx * scaleR;
-      var y = pt.ny * scaleR;
-      var isTip = i >= count - 3;
-      ctx.fillStyle = isTip ? p.solid : i > SPIRAL_PTS.length * 0.65 ? p.bubbleGrey : p.strokeMid;
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(pt.rot);
-      ctx.fillRect(-sq * 0.5, -sq * 0.5, sq, sq);
-      ctx.restore();
-    }
-    ctx.restore();
-  }
-
-  // 9. Ark VTXO branching binary covenant tree — stagger level by level & hold
-  function drawVtxoTreeScene(p, localT) {
-    var levels = 4;
-    var topY = H * 0.25;
-    var botY = H * 0.92;
-    var levelH = (botY - topY) / levels;
-    var grow = easeOutExpo(clamp01(localT / 0.85));
-
-    ctx.save();
-    for (var lv = 0; lv < levels; lv += 1) {
-      var nodesInLevel = Math.pow(2, lv);
-      var lvProg = clamp01(grow * levels - lv);
-      if (lvProg <= 0) continue;
-      var y0 = topY + lv * levelH;
-      var y1 = y0 + levelH * lvProg;
-      for (var i = 0; i < nodesInLevel; i += 1) {
-        var x0 = ((i + 0.5) / nodesInLevel) * W;
-        var leftX = ((i * 2 + 0.5) / (nodesInLevel * 2)) * W;
-        var rightX = ((i * 2 + 1.5) / (nodesInLevel * 2)) * W;
-        var curLX = x0 + (leftX - x0) * lvProg;
-        var curRX = x0 + (rightX - x0) * lvProg;
-
-        ctx.strokeStyle = lv === levels - 1 ? p.strokeMid : p.strokeDim;
-        ctx.lineWidth = Math.max(1.5, 4 - lv * 0.6);
-        ctx.beginPath();
-        ctx.moveTo(x0, y0);
-        ctx.lineTo(curLX, y1);
-        ctx.moveTo(x0, y0);
-        ctx.lineTo(curRX, y1);
-        ctx.stroke();
-
-        ctx.fillStyle = lv === 0 ? p.solid : p.strokeMid;
-        ctx.beginPath();
-        ctx.arc(x0, y0, Math.max(4, 10 - lv * 1.5), 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    if (grow > 0.82) {
-      var leaves = Math.pow(2, levels);
-      for (var k = 0; k < leaves; k += 1) {
-        var lx = ((k + 0.5) / leaves) * W;
-        ctx.fillStyle = k % 3 === 0 ? p.solid : p.bubbleGrey;
-        ctx.beginPath();
-        ctx.arc(lx, botY, 7, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    ctx.restore();
-  }
-
-  // 10. Lightning / eCash payment channels — stagger mesh & trace route once & hold
-  function drawChannelsScene(p, localT) {
-    var nodes = [
-      { x: 0.08, y: 0.36 },
-      { x: 0.24, y: 0.70 },
-      { x: 0.36, y: 0.32 },
-      { x: 0.50, y: 0.54 },
-      { x: 0.64, y: 0.76 },
-      { x: 0.76, y: 0.34 },
-      { x: 0.92, y: 0.62 }
-    ];
-    var edges = [
-      [0, 1], [0, 2], [1, 3], [2, 3], [3, 4], [3, 5], [4, 6], [5, 6], [1, 4], [2, 5]
-    ];
-    var activeRoute = [0, 2, 3, 5, 6];
-    var routeP = clamp01((localT - 0.12) / 1.28);
-
-    ctx.save();
-    ctx.strokeStyle = p.strokeDim;
-    ctx.lineWidth = 2;
-    edges.forEach(function (e, idx) {
-      var ep = easeOutExpo(clamp01((localT - idx * 0.025) / 0.25));
-      if (ep <= 0) return;
-      var a = nodes[e[0]];
-      var b = nodes[e[1]];
-      var ax = a.x * W;
-      var ay = a.y * H;
-      ctx.beginPath();
-      ctx.moveTo(ax, ay);
-      ctx.lineTo(ax + (b.x * W - ax) * ep, ay + (b.y * H - ay) * ep);
-      ctx.stroke();
-    });
-
-    var totalHops = activeRoute.length - 1;
-    var hopPos = routeP * totalHops;
-    ctx.strokeStyle = p.solid;
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    for (var i = 0; i < totalHops; i += 1) {
-      var a = nodes[activeRoute[i]];
-      var b = nodes[activeRoute[i + 1]];
-      var segP = clamp01(hopPos - i);
-      if (segP <= 0) break;
-      var ax = a.x * W;
-      var ay = a.y * H;
-      ctx.moveTo(ax, ay);
-      const x = ax + (b.x * W - ax) * segP;
-      const y = ay + (b.y * H - ay) * segP;
-      ctx.lineTo(x, y);
-      if (segP < 1) {
-        ctx.save();
-        ctx.fillStyle = p.solid;
-        ctx.shadowColor = p.solid;
-        ctx.shadowBlur = 18;
-        ctx.fillRect(x - 6, y - 6, 12, 12);
-        ctx.restore();
-      }
-    }
-    ctx.stroke();
-
-    nodes.forEach(function (n, idx) {
-      var np = easeOutBack(clamp01((localT - idx * 0.03) / 0.22));
-      if (np <= 0) return;
-      var onRoute = activeRoute.indexOf(idx) !== -1;
-      ctx.fillStyle = onRoute ? p.solid : p.strokeMid;
-      ctx.beginPath();
-      ctx.arc(n.x * W, n.y * H, (onRoute ? 10 : 6) * np, 0, Math.PI * 2);
-      ctx.fill();
-    });
-    ctx.restore();
-  }
-
-  // 11. Nostr relay broadcast rings
-  function drawRelaysScene(p, localT) {
-    var relays = [
-      { x: 0.14, y: 0.38 },
-      { x: 0.86, y: 0.38 },
-      { x: 0.18, y: 0.78 },
-      { x: 0.82, y: 0.78 }
-    ];
-    var maxR = Math.max(W, H) * 0.28;
-
-    ctx.save();
-    relays.forEach(function (r, idx) {
-      var rx = r.x * W;
-      var ry = r.y * H;
-      var baseDelay = idx * 0.09;
-      var dotP = easeOutBack(clamp01((localT - baseDelay) / 0.22));
-      if (dotP <= 0) return;
-
-      for (var w = 0; w < 5; w += 1) {
-        var wp = clamp01((localT - baseDelay - w * 0.26) / 1.25);
-        if (wp <= 0 || wp >= 1) continue;
-        var rad = 10 + wp * maxR;
-        ctx.save();
-        ctx.globalAlpha *= 0.6 * (1 - wp) ** 2;
-        ctx.strokeStyle = p.solid;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(rx, ry, rad, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      ctx.fillStyle = p.solid;
-      ctx.beginPath();
-      ctx.arc(rx, ry, 8 * dotP, 0, Math.PI * 2);
-      ctx.fill();
-    });
-    ctx.restore();
-  }
-
-  // 12. Modular dashboard meters
-  function drawBentoScene(p, localT) {
-    var pad = Math.min(W, H) * 0.03;
-    var topY = H * 0.24;
-    var areaW = W - pad * 2;
-    var areaH = H - topY - pad;
-    var gap = 14;
-    var tiles = [
-      { x: 0.00, y: 0.00, w: 0.28, h: 0.46, lit: true },
-      { x: 0.00, y: 0.46, w: 0.28, h: 0.54, lit: false },
-      { x: 0.28, y: 0.00, w: 0.44, h: 1.00, lit: false },
-      { x: 0.72, y: 0.00, w: 0.28, h: 0.60, lit: false },
-      { x: 0.72, y: 0.60, w: 0.28, h: 0.40, lit: true }
-    ];
-
-    ctx.save();
-    tiles.forEach(function (tile, idx) {
-      const appear = easeInOutCubic(clamp01((localT - idx * 0.035) / 0.55));
-      if (appear <= 0) return;
-      var tx = pad + tile.x * areaW + gap * 0.5;
-      var ty = topY + tile.y * areaH + gap * 0.5;
-      var tw = tile.w * areaW - gap;
-      var th = tile.h * areaH - gap;
-      ctx.save();
-      ctx.globalAlpha *= appear;
-      roundedRectPath(tx, ty, tw, th, 20);
-      ctx.fillStyle = tile.lit ? p.fillMid : p.fillSoft;
-      ctx.fill();
-      ctx.strokeStyle = tile.lit ? p.strokeMid : p.strokeDim;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      if (tile.lit) {
-        const step = tw * 0.8 / HISTORY_PTS.length;
-        ctx.fillStyle = p.strokeMid;
-        HISTORY_PTS.forEach((point, column) => {
-          const height = th * (0.14 + 0.46 * point.btc);
-          ctx.fillRect(tx + tw * 0.1 + column * step, ty + th * 0.86, step * 0.65, -height);
-        });
-      }
-      ctx.restore();
-    });
-    ctx.restore();
-  }
-
-  // 13. Finale convergence — stagger rings & wave settle cleanly
-  function drawFinaleScene(p, localT) {
-    var prog = easeOutExpo(clamp01(localT / 0.9));
-    var span = Math.max(W, H);
-    ctx.save();
-
-    const envelope = prog * (1 - easeInOutCubic(clamp01((localT - 0.9) / 0.7)));
-    const strands = 21;
-    for (let line = 0; line < strands; line++) {
-      const offset = (line - 10) / 10;
-      ctx.beginPath();
-      for (let x = 0; x <= W + 6; x += 6) {
-        const phase = (x - cx) / W * 9 - localT * 4;
-        const wave = Math.sin(phase + offset) + offset * Math.cos(phase * 1.6);
-        ctx.lineTo(x, cy + wave * H * 0.14 * envelope);
-      }
-      ctx.strokeStyle = line === 10 ? p.solid : p.strokeMid;
-      ctx.lineWidth = line === 10 ? 2 : 1;
-      ctx.stroke();
-    }
-    drawOrbit(p, span * (0.43 - prog * 0.09), 0, envelope * 0.65);
-
-    for (var i = 0; i < 3; i += 1) {
-      var rp = easeOutExpo(clamp01((localT - i * 0.09) / 0.65));
-      if (rp <= 0) continue;
-      var r = span * (0.52 - i * 0.12) * (1.18 - 0.18 * rp);
-      ctx.strokeStyle = i === 0 ? p.solid : p.strokeDim;
-      ctx.lineWidth = i === 0 ? 2.5 : 2;
-      ctx.beginPath();
-      ctx.arc(cx, cy, Math.max(80, r), 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  const visuals = {
-    arcs: drawArcsScene, bubbles: drawBubblesScene, history: drawHistoryScene,
-    decoded: drawDecodedScene, sankey: drawSankeyScene, multisig: drawMultisigScene,
-    qr: drawQrScene, spiral: drawSpiralScene, vtxoTree: drawVtxoTreeScene,
-    channels: drawChannelsScene, relays: drawRelaysScene, bento: drawBentoScene,
-    finale: drawFinaleScene
-  };
-
-  function drawLayer(scene, p, elapsed, opacity) {
-    const time = elapsed - scene.start;
-    const progress = clamp01(time / (scene.end - scene.start));
-    const push = scene.visual === 'bento' ? 1 : 1 + 0.04 * progress + 0.06 * (1 - opacity) ** 2;
+  function draw(layer, elapsed, opacity) {
+    if (!layer?.draw || !opacity) return;
     ctx.save();
     ctx.globalAlpha = opacity;
-    ctx.translate(cx, cy);
-    ctx.scale(push, push);
-    if (scene.visual === 'spiral') ctx.rotate(time * 0.06);
-    ctx.translate(-cx, -cy);
-    visuals[scene.visual](p, time);
+    layer.draw(root.dataset.theme === 'light' ? light : dark, reduced.matches ? 1.5 : elapsed - layer.scene.start);
     ctx.restore();
   }
 
   function renderFrame(now) {
     if (!playing) return;
-    var elapsed = Math.max(0, (now - startTime) / 1000);
-    if (elapsed >= DURATION) {
-      stopReel();
-      return;
+    const elapsed = scrubbing ? progress.valueAsNumber : Math.max(0, (now - startTime) / 1000);
+    if (!scrubbing && elapsed >= duration) return stop();
+    const scene = scenes.findLast(item => item.start <= elapsed);
+    if (scene !== current?.scene) {
+      current?.observer?.disconnect();
+      enter(scene);
     }
-
-    try {
-      if (settlingToTop) resize();
-      var p = palette();
-
-      var sceneIdx = SCENES.length - 1;
-      for (var i = 0; i < SCENES.length; i += 1) {
-        if (elapsed >= SCENES[i].start && elapsed < SCENES[i].end) {
-          sceneIdx = i;
-          break;
-        }
-      }
-      var scene = SCENES[sceneIdx];
-      var localT = elapsed - scene.start;
-
-      if (sceneIdx !== lastSceneIdx) {
-        lastSceneIdx = sceneIdx;
-        firedSecondScreen = false;
-        setWord(scene.word);
-        switchPhoneScreen(scene.screen, scene.scroll);
-        pulsePhone();
-      }
-
-      if (scene.secondScreen && !firedSecondScreen && elapsed >= scene.secondScreenAt) {
-        firedSecondScreen = true;
-        switchPhoneScreen(scene.secondScreen, scene.secondScroll);
-        pulsePhone();
-      }
-
-      var pct = clamp01(elapsed / DURATION);
-      if (progressBar) progressBar.style.transform = 'scaleX(' + pct.toFixed(4) + ')';
-      if (btnClock) btnClock.textContent = fmtTimecode(DURATION - elapsed);
-
-      ctx.save();
-      ctx.scale(dpr, dpr);
-      ctx.clearRect(0, 0, W, H);
-      if (reducedMotion.matches) {
-        const stillTime = scene.visual === 'finale' ? 0.9 : scene.end - scene.start;
-        visuals[scene.visual](p, stillTime);
-      } else {
-        const blend = easeInOutCubic(clamp01(localT / 0.32));
-        if (sceneIdx > 0 && blend < 1) {
-          drawLayer(SCENES[sceneIdx - 1], p, elapsed, 1 - blend);
-        }
-        drawLayer(scene, p, elapsed, blend);
-      }
-
-      ctx.restore();
-    } finally {
-      if (playing) rafId = requestAnimationFrame(renderFrame);
-    }
+    if (!scrubbing) progress.valueAsNumber = elapsed;
+    progress.style.setProperty('--played', `${100 * elapsed / duration}%`);
+    const description = `${scene.word}, ${Math.floor(elapsed)} of ${duration} seconds`;
+    if (progress.getAttribute('aria-valuetext') !== description) progress.setAttribute('aria-valuetext', description);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    const mix = reduced.matches || seeking || scrubbing ? 1 : smooth((elapsed - scene.start) / 0.28);
+    seeking = false;
+    draw(previous, elapsed, 1 - mix);
+    draw(current, elapsed, mix);
+    if (mix === 1) previous = null;
+    frame = requestAnimationFrame(renderFrame);
   }
 
-  function startReel() {
+  function play() {
     if (playing) return;
-    if (clearTimer) {
-      clearTimeout(clearTimer);
-      clearTimer = 0;
-    }
-    if (settleTimer) {
-      clearTimeout(settleTimer);
-      settleTimer = 0;
-    }
-
+    clearTimeout(clearTimer);
     hero.classList.remove('is-intro');
     window.dispatchEvent(new CustomEvent('satsigner:reel-start'));
-    if (window.satSignerHero && window.satSignerHero.revealApp) {
-      window.satSignerHero.revealApp();
-    }
-
+    window.satSignerHero?.revealApp();
+    if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'instant' });
     playing = true;
-    startTime = performance.now();
-    lastSceneIdx = -1;
-    firedSecondScreen = false;
-
-    var currentY = getScrollY();
-    if (currentY > 0) {
-      settlingToTop = true;
-      lastScrollY = currentY;
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      settleTimer = setTimeout(function () {
-        settleTimer = 0;
-        if (!playing) return;
-        if (getScrollY() > 2) window.scrollTo(0, 0);
-        settlingToTop = false;
-        lastScrollY = 0;
-      }, 700);
-    } else {
-      settlingToTop = false;
-      lastScrollY = 0;
-    }
-
-    resize();
     root.classList.add('is-reel-playing');
     hero.classList.add('is-reel');
-    btn.classList.add('is-playing');
-    btn.setAttribute('aria-pressed', 'true');
-    btn.setAttribute('aria-label', 'Stop dynamic app demo');
-    if (btnLabel) btnLabel.textContent = 'Stop';
-    if (progressBar) progressBar.style.transform = 'scaleX(0)';
-
-    rafId = requestAnimationFrame(renderFrame);
+    button.classList.add('is-playing');
+    button.setAttribute('aria-pressed', 'true');
+    button.setAttribute('aria-label', 'Stop dynamic app demo');
+    label.textContent = 'Stop';
+    progress.valueAsNumber = 0;
+    progress.style.setProperty('--played', '0%');
+    resize();
+    startTime = performance.now();
+    frame = requestAnimationFrame(renderFrame);
   }
 
-  function stopReel() {
+  function stop() {
     if (!playing) return;
     playing = false;
-    screenRequest += 1;
-    settlingToTop = false;
-    touchStartY = null;
-    cancelAnimationFrame(rafId);
-    if (settleTimer) {
-      clearTimeout(settleTimer);
-      settleTimer = 0;
-    }
-
+    scrubbing = seeking = false;
+    if (document.activeElement === progress) button.focus({ preventScroll: true });
+    cancelAnimationFrame(frame);
+    current?.observer?.disconnect();
+    current?.restore?.();
+    current = previous = null;
+    touchY = null;
+    phoneBeat?.cancel();
     root.classList.remove('is-reel-playing');
     hero.classList.remove('is-reel');
-    btn.classList.remove('is-playing');
-    btn.setAttribute('aria-pressed', 'false');
-    btn.setAttribute('aria-label', 'Play 21-second dynamic app demo');
-    if (btnLabel) btnLabel.textContent = 'Play';
-    if (btnClock) btnClock.textContent = '00:21';
-    phoneBeat?.cancel();
-
-    clearTimer = setTimeout(function () {
-      clearTimer = 0;
-      if (!playing) ctx.clearRect(0, 0, canvas.width, canvas.height);
-    }, 620);
+    button.classList.remove('is-playing');
+    button.setAttribute('aria-pressed', 'false');
+    button.setAttribute('aria-label', 'Play 21-second dynamic app demo');
+    label.textContent = 'Play';
+    clearTimer = setTimeout(() => ctx.clearRect(0, 0, width, height), 620);
   }
 
-  btn.addEventListener('click', function () {
-    if (playing) stopReel();
-    else startReel();
+  function seek() {
+    if (!playing) return;
+    seeking = true;
+    previous = null;
+    startTime = performance.now() - progress.valueAsNumber * 1000;
+  }
+
+  progress.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    scrubbing = true;
+    progress.setPointerCapture(event.pointerId);
   });
-
-  // Fade out and disable animation if user starts scrolling down
-  window.addEventListener('wheel', function (event) {
-    if (!playing) return;
-    if (event.deltaY > 4) stopReel();
-  }, { passive: true });
-
-  window.addEventListener('touchstart', function (event) {
-    if (!playing || !event.touches || !event.touches.length) return;
-    touchStartY = event.touches[0].clientY;
-  }, { passive: true });
-
-  window.addEventListener('touchmove', function (event) {
-    if (!playing || touchStartY === null || !event.touches || !event.touches.length) return;
-    if (touchStartY - event.touches[0].clientY > 12) stopReel();
-  }, { passive: true });
-
-  window.addEventListener('scroll', function () {
-    if (!playing) return;
-    var y = getScrollY();
-    if (settlingToTop) {
-      if (y <= 2) {
-        settlingToTop = false;
-        lastScrollY = 0;
-      } else if (y > lastScrollY + 4) {
-        stopReel();
-      } else {
-        lastScrollY = y;
-      }
-      return;
-    }
-    if (y > 8) stopReel();
-  }, { passive: true });
-
-  hero.addEventListener('click', function (event) {
-    if (!playing) return;
-    if (mark && mark.contains(event.target)) return;
-    if (btn.contains(event.target)) return;
-    stopReel();
+  progress.addEventListener('input', seek);
+  progress.addEventListener('lostpointercapture', () => {
+    if (!scrubbing) return;
+    scrubbing = false;
+    seek();
   });
-
-  window.addEventListener('satsigner:demo-start', stopReel);
-  document.addEventListener('keydown', function (event) {
-    if (!playing) return;
-    if (
-      event.key === 'Escape' ||
-      event.key === 'ArrowDown' ||
-      event.key === 'PageDown' ||
-      (event.key === ' ' && !btn.contains(event.target))
-    ) {
-      stopReel();
-    }
+  button.addEventListener('click', () => playing ? stop() : play());
+  window.addEventListener('resize', () => { if (playing) resize(); });
+  window.addEventListener('wheel', event => { if (event.deltaY > 4) stop(); }, { passive: true });
+  window.addEventListener('scroll', () => { if (window.scrollY > 8) stop(); }, { passive: true });
+  window.addEventListener('touchstart', event => { touchY = event.touches[0]?.clientY; }, { passive: true });
+  window.addEventListener('touchmove', event => {
+    if (event.target !== progress && touchY != null && touchY - event.touches[0]?.clientY > 12) stop();
+  }, { passive: true });
+  hero.addEventListener('click', event => {
+    if (event.target !== progress && !phone.contains(event.target) && !button.contains(event.target)) stop();
   });
-
-  window.satSignerReel = {
-    play: startReel,
-    stop: stopReel,
-    isPlaying: function () { return playing; }
-  };
+  window.addEventListener('satsigner:demo-start', stop);
+  document.addEventListener('keydown', event => {
+    if (event.target === progress && event.key !== 'Escape') return;
+    if (['Escape', 'ArrowDown', 'PageDown'].includes(event.key) || (event.key === ' ' && !button.contains(event.target))) stop();
+  });
+  window.satSignerReel = { play, stop, isPlaying: () => playing };
 })();

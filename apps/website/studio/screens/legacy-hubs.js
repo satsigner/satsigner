@@ -435,7 +435,49 @@ registerScreen('ark-account', {
 
 // --- Lightning --------------------------------------------------------------------------------
 
-const lhLnUi = { tab: 0, connected: true, connecting: false, input: '' }
+const lhLnUi = { tab: 0, connected: true, connecting: false, input: '', reel: false }
+
+// Split the demo node's 3.2M local and 1.8M remote sats across eight peers with varied channel sizes.
+const lhReelChannels = [
+  ['iris', 120000, 480000], ['north', 740000, 60000],
+  ['bob', 110000, 560000], ['atlas', 260000, 190000],
+  ['nova', 90000, 30000], ['relay', 540000, 310000],
+  ['alice', 960000, 80000], ['orbit', 380000, 90000]
+].map(([peerLabel, localSats, remoteSats]) => ({ chanId: peerLabel, peerLabel, localSats, remoteSats }))
+
+function lhReelChart(svg, progress) {
+  const size = svg.viewBox.baseVal.width
+  const transfer = Math.round(200000 * progress)
+  const rows = lhReelChannels.map(row => {
+    if (row.chanId !== 'alice' && row.chanId !== 'bob') return row
+    const delta = row.chanId === 'alice' ? -transfer : transfer
+    return { ...row, localSats: row.localSats + delta, remoteSats: row.remoteSats - delta }
+  })
+  const { hub, channels } = buildLightningChannelsBubbleLayout(rows, size, size)
+  const amount = sats => ss.esc(lhMask(lhFmt(sats)))
+  const bubble = (circle, sats, fill) => `<circle cx="${circle.cx}" cy="${circle.cy}" r="${circle.r}" fill="${fill}"/>
+    <text x="${circle.cx}" y="${circle.cy + 3}" font-size="${LIGHTNING_BUBBLE_CHART_AMOUNT_ON_BUBBLE_FONT_PX}">${amount(sats)}</text>`
+  const labelMargin = 20
+  const labelX = x => Math.max(labelMargin, Math.min(size - labelMargin, x))
+  svg.innerHTML = channels.map(({ spoke, local, remote, localSats, remoteSats, label, peerLabel }) =>
+    `<g><line x1="${spoke.x1}" y1="${spoke.y1}" x2="${spoke.x2}" y2="${spoke.y2}" stroke="${LIGHTNING_BUBBLE_CHART_SPOKE_STROKE}"/>
+      ${bubble(local, localSats, LIGHTNING_BUBBLE_CHART_LOCAL_BUBBLE_FILL)}
+      ${bubble(remote, remoteSats, LIGHTNING_BUBBLE_CHART_BUBBLE_FILL)}
+      <text x="${labelX(label.x)}" y="${label.y}" font-size="${LIGHTNING_BUBBLE_CHART_PEER_LABEL_FONT_PX}">${ss.esc(peerLabel)}</text></g>`
+  ).join('') + `<g transform="translate(${hub.cx} ${hub.cy})" fill="black">
+    <circle r="${hub.radius}" fill="${LIGHTNING_BUBBLE_CHART_HUB_FILL}"/>
+    <text y="-19" font-size="10">${t('lightning.node.bubbleHubInbound')}</text>
+    <text y="-3" font-size="14">${amount(hub.totalInboundSats)}</text>
+    <text y="12" font-size="14">${amount(hub.totalOutboundSats)}</text>
+    <text y="26" font-size="10">${t('lightning.node.bubbleHubOutbound')}</text></g>`
+}
+
+function lhReelChannelTab() {
+  const size = Math.min(LIGHTNING_BUBBLE_CHART_LAYOUT_MAX_SIZE_PX, phoneScreen.clientWidth * (1 - 2 * LIGHTNING_BUBBLE_CHART_BLEED_MARGIN_FRAC))
+  return `<div class="lh-toolbar" style="justify-content:flex-end;padding:8px 0">${ss.icon('list', { width: 20, height: 18 })}</div>
+    <svg data-channel-chart viewBox="0 0 ${size} ${size}" fill="white" text-anchor="middle" style="width:100%;overflow:visible;margin:12px auto 24px"></svg>
+    ${ss.button({ label: t('lightning.openChannel.action'), go: 'lightning-open-channel' })}`
+}
 const lhLnTotals = () => {
   const cap = alLn.channels.reduce((s, c) => s + c.capacity, 0)
   const local = alLn.channels.reduce((s, c) => s + c.local, 0)
@@ -560,7 +602,7 @@ registerScreen('lightning-node', {
     const onchainTxs = alLn.txs.map((tx, i) => ({ tx, i })).filter(({ tx }) => tx.type === 'onchain')
     const tabs = [
       { count: alLn.txs.length, label: t('lightning.node.transactionsTab') },
-      { count: `${alLn.channels.filter((c) => c.active).length}/${alLn.channels.length}`, label: t('lightning.node.channelsTab') },
+      { count: lhLnUi.reel ? `${lhReelChannels.length}/${lhReelChannels.length}` : `${alLn.channels.filter((c) => c.active).length}/${alLn.channels.length}`, label: t('lightning.node.channelsTab') },
       { count: onchainTxs.length, label: t('lightning.node.onchainTab') }
     ]
     const side = (label, sats) =>
@@ -572,7 +614,8 @@ registerScreen('lightning-node', {
       fitMax: 150
     })}${ss.text({ color: 'muted', size: 'xs' }, `${lhUsd(lnBal)} USD`)}</div>${side(t('lightning.node.onchainColumn'), onchain)}</div>`
     let scene = ''
-    if (lhLnUi.tab === 0)
+    if (lhLnUi.reel) scene = lhReelChannelTab()
+    else if (lhLnUi.tab === 0)
       scene =
         `<div class="lh-toolbar" style="padding-left:0;padding-right:0"><button type="button" class="lh-icon-btn" data-lh-sync aria-label="Refresh">${ss.icon('refresh', { width: 19, height: 16 })}</button></div>` +
         alLn.txs.map(lhLnTxRow).join('')

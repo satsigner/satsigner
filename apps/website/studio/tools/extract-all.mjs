@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadStyles, loadTs, walk, writeOut } from './lib.mjs'
+import { extractLightning } from './extract-lightning.mjs'
 import { extractTokens } from './extract-tokens.mjs'
 import { extractIcons } from './extract-icons.mjs'
 import { extractStyles } from './extract-styles.mjs'
@@ -33,6 +34,7 @@ const icons = extractIcons(ctx)
 const css = extractStyles(ctx)
 const routes = extractRoutes(ctx)
 extractTimeZoneData(ctx)
+extractLightning(ctx)
 
 const en = JSON.parse(fs.readFileSync(path.join(appDir, 'locales/en.json'), 'utf8'))
 writeOut(path.join(outDir, 'strings.js'),

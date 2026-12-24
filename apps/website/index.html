@@ -100,11 +100,11 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Geist+Mono:wght@200..700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="fonts/inter.css">
     <link rel="stylesheet" href="studio/tokens.css">
     <link rel="stylesheet" href="studio/screen.css">
-    <link rel="stylesheet" type="text/css" href="styles.css?v=123" media="screen" />
+    <link rel="stylesheet" type="text/css" href="styles.css?v=125" media="screen" />
 
     <meta property="og:title" content="SatSigner — Your bitcoin, fully visible and under your control" />
     <meta property="og:type" content="website" />
@@ -156,8 +156,8 @@
       <div class="hero-reel-type">
         <div class="hero-reel-word"><span></span></div>
       </div>
-      <div class="hero-reel-progress"><i></i></div>
     </div>
+    <input class="hero-reel-progress" type="range" min="0" max="21" step="0.1" value="0" aria-label="Seek through app reel">
     <div class="hero-stage">
       <div class="hero-copy">
         <h1 class="hero-title">See every sat.<br>Control every key.</h1>
@@ -554,7 +554,7 @@
     </div>
   </dialog>
   <script src="script.js?v=65"></script>
-  <script src="hero-reel.js?v=10"></script>
+  <script src="hero-reel.js?v=19"></script>
   <script>
     (function () {
       var root = document.documentElement;

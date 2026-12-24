@@ -11,7 +11,7 @@
 }
 .ss-text.is-black { color: var(--black); }
 .ss-text.is-muted { color: var(--gray-300); }
-.ss-text.is-mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-weight: var(--sizes-text-font-weight-regular); }
+.ss-text.is-mono { font-family: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace; font-weight: var(--sizes-text-font-weight-regular); }
 .ss-text.is-uppercase { text-transform: uppercase; }
 .ss-text.is-center { text-align: center; }
 .ss-text.w-ultralight { font-weight: var(--sizes-text-font-weight-ultralight); }
@@ -418,7 +418,7 @@ html.is-still *, html.is-still *::before, html.is-still *::after { animation-dur
   background-position: var(--fx, 0px) var(--fy, 0px);
   background-repeat: no-repeat;
   color: var(--white);
-  font: inherit;
+  font-family: "Geist", "Inter", sans-serif;
   text-align: left;
   overflow: hidden;
 }
@@ -515,7 +515,7 @@ button.ss-dash-card:active { opacity: 0.6; }
 .ss-dash-meta.is-secondary { color: var(--gray-100); }
 .ss-dash-meta.is-primary { color: var(--white); }
 .ss-dash-meta.is-attention { color: var(--white); font-weight: var(--sizes-text-font-weight-medium, 500); }
-.ss-dash-meta.is-mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+.ss-dash-meta.is-mono { font-family: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace; }
 .ss-dash-meta.is-ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ss-dash-title { margin: 0; color: var(--white); font-size: var(--sizes-text-font-size-xl, 18px); font-weight: var(--sizes-text-font-weight-light, 300); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ss-dash-title.is-lg { font-size: var(--sizes-text-font-size-lg, 16px); }
@@ -530,7 +530,7 @@ button.ss-dash-card:active { opacity: 0.6; }
   border-radius: 2px;
   background: rgba(255, 255, 255, 0.03);
   color: var(--gray-100);
-  font: inherit;
+  font-family: "Geist", "Inter", sans-serif;
   font-size: var(--sizes-text-font-size-xs, 10px);
   cursor: pointer;
 }
@@ -574,13 +574,13 @@ button.ss-dash-card:active { opacity: 0.6; }
 .ss-dash-source-badge { display: inline-flex; align-items: center; gap: 5px; padding: 1px 6px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 2px; }
 .ss-dash-source-dot { width: 5px; height: 5px; border-radius: 50%; flex: none; }
 .ss-dash-attention-pill { display: inline-flex; align-items: center; padding: 2px 6px; border: 1px solid rgba(255, 255, 255, 0.32); border-radius: 2px; color: var(--white); font-size: var(--sizes-text-font-size-xxs, 9px); font-weight: var(--sizes-text-font-weight-medium, 500); letter-spacing: 0.6px; text-transform: uppercase; align-self: flex-start; white-space: nowrap; }
-.ss-dash-label-row { display: flex; flex-direction: column; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; width: 100%; }
+.ss-dash-label-row { display: flex; flex-direction: column; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font-family: "Geist", "Inter", sans-serif; text-align: left; cursor: pointer; width: 100%; }
 .ss-dash-label-row + .ss-dash-label-row { padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.05); }
 .ss-dash-label-row-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ss-dash-calendar-row { display: flex; align-items: center; gap: 14px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
 .ss-dash-calendar-row:first-child { padding-top: 0; border-top: 0; }
 .ss-dash-calendar-when { display: flex; flex-direction: column; gap: 2px; min-width: 60px; }
-.ss-dash-calendar-time { margin: 0; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: var(--sizes-text-font-size-md); font-weight: 300; color: var(--white); }
+.ss-dash-calendar-time { margin: 0; font-family: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace; font-size: var(--sizes-text-font-size-md); font-weight: 300; color: var(--white); }
 .ss-dash-calendar-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ss-dash-calendar-title { margin: 0; font-size: var(--sizes-text-font-size-sm); color: var(--white); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ss-dash-segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -605,7 +605,7 @@ button.ss-dash-card:active { opacity: 0.6; }
 .ss-dash-chart { display: flex; flex-direction: column; gap: 6px; }
 .ss-dash-chart svg { display: block; width: 100%; height: 76px; }
 .ss-dash-chart-footer { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.ss-dash-chart-change { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: var(--sizes-text-font-size-xs); }
+.ss-dash-chart-change { font-family: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace; font-size: var(--sizes-text-font-size-xs); }
 .ss-dash-chart-change.is-up { color: var(--muted-green); }
 .ss-dash-chart-change.is-down { color: var(--muted-red); }
 .ss-dash-chart-change.is-faint { color: var(--gray-450); }

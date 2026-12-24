@@ -110,7 +110,33 @@ document.head.insertAdjacentHTML(
 
 // --- shared bits -----------------------------------------------------------------------
 
-const lbAcct = { tab: 0, chart: false, utxoView: 'list', expand: false, change: false, addrView: 'table', sort: { field: 'date', dir: 'desc' }, syncing: false }
+const lbAcct = { tab: 0, chart: false, reelChart: false, utxoView: 'list', expand: false, change: false, addrView: 'table', sort: { field: 'date', dir: 'desc' }, syncing: false }
+const lbReelTxs = [
+  { conf: 28000, balance: 185000 },
+  { conf: 26600, balance: 242000 },
+  { conf: 25100, balance: 214000 },
+  { conf: 23800, balance: 368000 },
+  { conf: 22400, balance: 331000 },
+  { conf: 21200, balance: 495000 },
+  { conf: 19900, balance: 448000 },
+  { conf: 18500, balance: 532000 },
+  { conf: 17100, balance: 479000 },
+  { conf: 15800, balance: 618000 },
+  { conf: 14600, balance: 584000 },
+  { conf: 13200, balance: 742000 },
+  { conf: 11900, balance: 691000 },
+  { conf: 10500, balance: 834000 },
+  { conf: 9200, balance: 765000 },
+  { conf: 7900, balance: 912000 },
+  { conf: 6600, balance: 858000 },
+  { conf: 5400, balance: 986000 },
+  { conf: 4200, balance: 924000 },
+  { conf: 3100, balance: 1068000 },
+  { conf: 2000, balance: 1015000 },
+  { conf: 1050, balance: 1142000 },
+  { conf: 320, balance: 1098000 },
+  { conf: 0, balance: 1218000 }
+]
 const lbSettings = {}
 let lbScript = 'P2WPKH'
 const lbMask = ss.maskIfPrivate
@@ -359,7 +385,10 @@ function lbAccountMarkup() {
 
 function lbPaintChart(body) {
   const host = body.querySelector('.lb-chart-host')
-  if (host) host.innerHTML = historyChart(lbTxs(), host.clientWidth, host.clientHeight)
+  if (host) {
+    const simple = lbAcct.reelChart
+    host.innerHTML = historyChart(simple ? lbReelTxs : lbTxs(), host.clientWidth, host.clientHeight, { simple })
+  }
 }
 
 function lbBindAccount(body) {
