@@ -30,6 +30,7 @@ import { fileURLToPath } from 'node:url'
 import { applyKeyRotation } from '../../../tools/release/apk-signer.mjs'
 import { signingEnv } from '../../../tools/release/keystore.mjs'
 import { assertApkPermissions } from '../../../tools/release/permission-check.mjs'
+import { buildExpoEnv } from '../constants/expoEnv.cjs'
 import {
   ANDROID_ABI_LABELS,
   APP_VARIANT_PRODUCTION,
@@ -291,7 +292,7 @@ function main() {
   console.log('')
 
   const env = {
-    ...process.env,
+    ...buildExpoEnv(process.env),
     APP_VARIANT: variant,
     APP_VARIANT_SUFFIX: raw
   }

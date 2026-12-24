@@ -24,7 +24,7 @@ else
 fi
 
 if ! curl -sf http://127.0.0.1:8081/status >/dev/null; then
-  echo "WARN: Metro not reachable on :8081 — start with: APP_VARIANT=development npx expo start" >&2
+  echo "WARN: Metro not reachable on :8081 — start with: pnpm start" >&2
 else
   echo "Metro OK on :8081"
 fi
