@@ -1113,11 +1113,11 @@ export default function SignTransaction() {
                 <SSTransactionIdFormatted size="lg" value={displayTxid} />
               </SSVStack>
 
-              <SSVStack gap="xxs">
-                <SSText color="muted" size="sm" uppercase>
-                  {t('transaction.build.preview.contents')}
-                </SSText>
-                {transaction ? (
+              {transaction ? (
+                <SSVStack gap="xxs">
+                  <SSText color="muted" size="sm" uppercase>
+                    {t('transaction.build.preview.contents')}
+                  </SSText>
                   <View style={{ overflow: 'hidden', width: '100%' }}>
                     <SSTransactionChart
                       transaction={transaction}
@@ -1134,8 +1134,8 @@ export default function SignTransaction() {
                       }
                     />
                   </View>
-                ) : null}
-              </SSVStack>
+                </SSVStack>
+              ) : null}
               <SSVStack gap="xxs">
                 <SSText color="muted" size="sm" uppercase>
                   {tn('transaction')}
