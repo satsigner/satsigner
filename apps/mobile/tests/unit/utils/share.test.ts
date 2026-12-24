@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
-import { Share } from 'react-native'
+import { Platform, Share } from 'react-native'
 import type { View, ViewInstance } from 'react-native'
-import { captureRef } from 'react-native-view-shot'
+import { captureRef, releaseCapture } from 'react-native-view-shot'
 
 import { shareExistingFile } from '@/utils/filesystem'
 import { shareImage, shareText, shareViewAsImage } from '@/utils/share'
@@ -11,19 +11,22 @@ jest.mock<typeof import('@/utils/filesystem')>('@/utils/filesystem', () => ({
 }))
 
 jest.mock<typeof import('react-native')>('react-native', () => ({
+  Platform: { OS: 'ios' },
   Share: { share: jest.fn() }
 }))
 
 jest.mock<typeof import('react-native-view-shot')>(
   'react-native-view-shot',
   () => ({
-    captureRef: jest.fn()
+    captureRef: jest.fn(),
+    releaseCapture: jest.fn()
   })
 )
 
 const mockShare = jest.mocked(Share.share)
 const mockShareExistingFile = jest.mocked(shareExistingFile)
 const mockCaptureRef = jest.mocked(captureRef)
+const mockReleaseCapture = jest.mocked(releaseCapture)
 
 describe('shareText', () => {
   beforeEach(() => {
@@ -137,6 +140,39 @@ describe('shareViewAsImage', () => {
     expect(mockShareExistingFile).not.toHaveBeenCalled()
   })
 
+  it('deletes the captured image once the share sheet closes on iOS', async () => {
+    const view = {} as View
+    mockCaptureRef.mockResolvedValueOnce('/tmp/ReactNative/qr-capture.png')
+    mockShareExistingFile.mockImplementationOnce(() => {
+      expect(mockReleaseCapture).not.toHaveBeenCalled()
+      return Promise.resolve()
+    })
+
+    await shareViewAsImage({
+      dialogTitle: 'Share QR',
+      viewRef: refWithView(view)
+    })
+
+    expect(mockReleaseCapture).toHaveBeenCalledWith(
+      '/tmp/ReactNative/qr-capture.png'
+    )
+  })
+
+  it('leaves the captured image to the picked app on Android', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android')
+    const view = {} as View
+    mockCaptureRef.mockResolvedValueOnce('file:///cache/qr-capture.png')
+    mockShareExistingFile.mockResolvedValueOnce(undefined)
+
+    await shareViewAsImage({
+      dialogTitle: 'Share QR',
+      viewRef: refWithView(view)
+    })
+
+    expect(mockReleaseCapture).not.toHaveBeenCalled()
+    jest.restoreAllMocks()
+  })
+
   it('silently ignores a share failure after a successful capture', async () => {
     const view = {} as View
     mockCaptureRef.mockResolvedValueOnce('file:///cache/qr-capture.png')
@@ -145,5 +181,8 @@ describe('shareViewAsImage', () => {
     await expect(
       shareViewAsImage({ dialogTitle: 'Share QR', viewRef: refWithView(view) })
     ).resolves.toBeUndefined()
+    expect(mockReleaseCapture).toHaveBeenCalledWith(
+      'file:///cache/qr-capture.png'
+    )
   })
 })

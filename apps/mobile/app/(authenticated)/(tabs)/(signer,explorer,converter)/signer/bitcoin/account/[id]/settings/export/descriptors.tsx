@@ -1,6 +1,5 @@
 import * as Print from 'expo-print'
 import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router'
-import * as Sharing from 'expo-sharing'
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
@@ -39,7 +38,11 @@ import {
   splitMultipathDescriptor
 } from '@/utils/descriptor'
 import { buildDescriptorsPdfHtml } from '@/utils/descriptorPdf'
-import { shareFile } from '@/utils/filesystem'
+import {
+  deletePrintedCopies,
+  shareFile,
+  shareTemporaryFile
+} from '@/utils/filesystem'
 import { singlesigDescriptorFromKeyPart } from '@/utils/getOutputDescriptorForKey'
 import { getKeyExtendedPublicKey } from '@/utils/key'
 import { publicDescriptorFromPrivateKey } from '@/utils/wif'
@@ -385,18 +388,17 @@ export default function ExportDescriptors() {
         ]
 
     try {
+      await deletePrintedCopies()
       const { uri } = await Print.printToFileAsync({
         base64: false,
         html: buildDescriptorsPdfHtml(account.name, sections)
       })
 
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, {
-          UTI: 'com.adobe.pdf',
-          dialogTitle: t('export.file.save'),
-          mimeType: 'application/pdf'
-        })
-      }
+      await shareTemporaryFile({
+        dialogTitle: t('export.file.save'),
+        fileUri: uri,
+        mimeType: 'application/pdf'
+      })
     } catch {
       // user cancelling the print/share sheet is not an error worth surfacing
     }

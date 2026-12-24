@@ -8,7 +8,8 @@ import {
   saveExistingFile,
   saveFile,
   shareExistingFile,
-  shareFile
+  shareFile,
+  shareTemporaryFile
 } from '@/utils/filesystem'
 
 jest.mock<typeof import('@/modules/saf-save')>('@/modules/saf-save', () => ({
@@ -90,6 +91,45 @@ describe('shareExistingFile', () => {
       dialogTitle: DIALOG,
       mimeType: MIME
     })
+  })
+})
+
+describe('shareTemporaryFile', () => {
+  const PDF_URI = 'file:///cache/Print/1.pdf'
+  const PDF = {
+    dialogTitle: 'Save file',
+    fileUri: PDF_URI,
+    mimeType: 'application/pdf'
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockIsAvailable.mockResolvedValue(true)
+    Platform.OS = 'ios'
+  })
+
+  it('deletes the file after sharing', async () => {
+    await shareTemporaryFile(PDF)
+
+    expect(mockDelete).toHaveBeenCalledWith(PDF_URI, { idempotent: true })
+    expect(mockDelete.mock.invocationCallOrder[0]).toBeGreaterThan(
+      mockShare.mock.invocationCallOrder[0]
+    )
+  })
+
+  it('deletes the file when sharing fails', async () => {
+    mockShare.mockRejectedValueOnce(new Error('no share sheet'))
+
+    await expect(shareTemporaryFile(PDF)).rejects.toThrow('no share sheet')
+    expect(mockDelete).toHaveBeenCalledWith(PDF_URI, { idempotent: true })
+  })
+
+  it('leaves the file on Android for the app that was picked', async () => {
+    Platform.OS = 'android'
+
+    await shareTemporaryFile(PDF)
+
+    expect(mockDelete).not.toHaveBeenCalled()
   })
 })
 
