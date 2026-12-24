@@ -6,6 +6,8 @@ import SSTagInput from '@/components/SSTagInput'
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 
+jest.mock<Record<string, unknown>>('expo-router', () => ({}))
+jest.mock<Record<string, unknown>>('expo-router/react-navigation', () => ({}))
 jest.mock<Record<string, unknown>>('react-native-worklets', () => ({}))
 jest.mock<Record<string, unknown>>('react-native-reanimated', () => ({
   createAnimatedComponent: (component: unknown) => component,

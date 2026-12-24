@@ -8,8 +8,8 @@ import { useShallow } from 'zustand/react/shallow'
 import SSBackupPayloadSummary from '@/components/SSBackupPayloadSummary'
 import SSButton from '@/components/SSButton'
 import SSCameraModal from '@/components/SSCameraModal'
+import SSSecretTextInput from '@/components/SSSecretTextInput'
 import SSText from '@/components/SSText'
-import { SECRET_INPUT_PROPS } from '@/constants/secretInput'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
@@ -212,13 +212,11 @@ export default function DeveloperRecover() {
                 <SSText color="muted" size="sm">
                   {t('settings.developer.backupPassphraseLabel')}
                 </SSText>
-                <TextInput
+                <SSSecretTextInput
                   placeholder={t(
                     'settings.developer.recoverPassphrasePlaceholder'
                   )}
                   placeholderTextColor={Colors.gray[400]}
-                  secureTextEntry
-                  {...SECRET_INPUT_PROPS}
                   style={styles.passphraseInput}
                   value={recoverPassphrase}
                   onChangeText={setRecoverPassphrase}

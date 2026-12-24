@@ -1,6 +1,6 @@
 import { Stack, useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Share, StyleSheet, TextInput } from 'react-native'
+import { Share, StyleSheet } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -10,9 +10,9 @@ import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
 import SSModal from '@/components/SSModal'
 import SSPinAuth from '@/components/SSPinAuth'
+import SSSecretTextInput from '@/components/SSSecretTextInput'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
-import { SECRET_INPUT_PROPS } from '@/constants/secretInput'
 import { APP_VERSION, BUILD_NUMBER } from '@/constants/version'
 import { getAccountLockedData } from '@/db/queries/accounts'
 import SSMainLayout from '@/layouts/SSMainLayout'
@@ -568,13 +568,11 @@ export default function Developer() {
               <SSText color="muted" size="sm">
                 {t('settings.developer.backupPassphraseLabel')}
               </SSText>
-              <TextInput
+              <SSSecretTextInput
                 placeholder={t(
                   'settings.developer.backupPassphrasePlaceholder'
                 )}
                 placeholderTextColor={Colors.gray[400]}
-                secureTextEntry
-                {...SECRET_INPUT_PROPS}
                 style={styles.passphraseInput}
                 value={backupPassphrase}
                 onChangeText={setBackupPassphrase}

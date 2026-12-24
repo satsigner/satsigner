@@ -1,11 +1,11 @@
 import { StyleSheet, TextInput, View } from 'react-native'
 import type { TextInputInstance } from 'react-native'
 
-import { SECRET_INPUT_PROPS } from '@/constants/secretInput'
 import SSVStack from '@/layouts/SSVStack'
 import { Colors, Sizes, Typography } from '@/styles'
 import { isAutoDimension } from '@/utils/buttonLayout'
 
+import SSSecretTextInput from './SSSecretTextInput'
 import SSText from './SSText'
 
 export type SSTextInputProps = {
@@ -61,11 +61,17 @@ function SSTextInput({
     props.multiline &&
     isAutoDimension(StyleSheet.flatten(style)?.height ?? sizeStyle.height)
 
+  // A field that names its content type, like the app password, wants AutoFill.
+  const Input =
+    props.secureTextEntry && !props.textContentType
+      ? SSSecretTextInput
+      : TextInput
+
   return (
     <View style={styles.containerBase}>
       <SSVStack gap="xs">
         <View>
-          <TextInput
+          <Input
             ref={ref}
             placeholderTextColor={Colors.gray[400]}
             autoCorrect={false}
@@ -73,7 +79,6 @@ function SSTextInput({
             value={value}
             style={textInputStyle}
             scrollEnabled={!growsWithContent}
-            {...(props.secureTextEntry && SECRET_INPUT_PROPS)}
             {...props}
           />
           <View style={styles.actionRightBase}>{actionRight}</View>

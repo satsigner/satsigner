@@ -99,7 +99,8 @@ export default function ImportWif() {
   const [scriptVersionModalVisible, setScriptVersionModalVisible] =
     useState(false)
 
-  const needsAccountName = !name
+  // Set once: the import fills in the name, which must not take the field away
+  const [needsAccountName] = useState(!name)
   const {
     localAccountName,
     isValidName,
