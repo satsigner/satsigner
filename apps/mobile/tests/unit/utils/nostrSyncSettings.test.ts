@@ -1,4 +1,5 @@
 import {
+  getOtherMembers,
   hasCommonNostrKeys,
   kind0ProfileWithContent
 } from '@/utils/nostrSyncSettings'
@@ -43,6 +44,21 @@ describe('nostrSyncSettings', () => {
       expect(
         hasCommonNostrKeys({ commonNpub: 'npub1', commonNsec: 'nsec1' })
       ).toBe(true)
+    })
+  })
+
+  describe('getOtherMembers', () => {
+    const device = { color: '#111111', npub: 'npub1device' }
+    const other = { color: '#222222', npub: 'npub1other' }
+
+    it('is empty when this device is the only member', () => {
+      expect(getOtherMembers([device], device.npub)).toStrictEqual([])
+    })
+
+    it('keeps the other devices', () => {
+      expect(getOtherMembers([device, other], device.npub)).toStrictEqual([
+        other
+      ])
     })
   })
 })
