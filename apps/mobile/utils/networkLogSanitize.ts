@@ -14,7 +14,7 @@ const RAW_LENGTH_FACTOR = 4
 // The second form covers passwords with an unescaped `/`, `?` or `#`. A port
 // before a path that holds an `@` is not one.
 const URL_CREDENTIALS =
-  /([a-z][a-z0-9+.-]{0,20}:\/\/)(?:[^/?#\s]*|[^/?#\s@:[]{0,64}:(?!\d{1,5}[/?#])[^\s@]{0,64})@/gi
+  /([a-z][a-z0-9+.-]{0,20}:\/\/)(?:[^/?#\s]*|[^/?#\s@:[]{0,256}:(?!\d{1,5}[/?#])[^\s@]{0,256})@/gi
 const SECRET_QUERY_PARAM =
   /([?&](?:[\w.%[-]{0,32}(?:bearer|credential|jwt|macaroon|mnemonic|nsec|passphrase|passwd|password|preimage|priv(?:ate)?_?key|secret|signature|token)(?:\]|%5D)?|(?:[\w.-]{0,32}[_-])?(?:auth|key)|accesskey|apikey|authorization|k1|pass|pin|pwd|seed|sig)=)[^&#\s]*/gi
 
