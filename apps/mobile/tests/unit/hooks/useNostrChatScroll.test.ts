@@ -37,10 +37,10 @@ function scrollEvent(offsetY: number): NativeSyntheticEvent<NativeScrollEvent> {
 const AT_BOTTOM = CONTENT - VIEWPORT
 const SCROLLED_UP = 400
 
-function renderScroll() {
+function renderScroll(onLoadOlder?: () => void) {
   const result: { current?: ReturnType<typeof useNostrChatScroll<string>> } = {}
   function Probe() {
-    result.current = useNostrChatScroll<string>('newest')
+    result.current = useNostrChatScroll<string>('newest', onLoadOlder)
     return null
   }
   act(() => {
@@ -94,9 +94,35 @@ describe('useNostrChatScroll', () => {
       current: { scrollToEnd, scrollToIndex: jest.fn() }
     })
 
-    result.current?.scrollToIndex(3)
+    void result.current?.scrollToIndex(3)
     result.current?.scrollHandlers.onContentSizeChange()
 
     expect(scrollToEnd).not.toHaveBeenCalled()
+  })
+
+  it('loads older messages when the start is reached', () => {
+    const loadOlder = jest.fn()
+    const { result } = renderScroll(loadOlder)
+
+    result.current?.scrollHandlers.onStartReached()
+
+    expect(loadOlder).toHaveBeenCalledTimes(1)
+  })
+
+  it('loads older messages only after a running jump has ended', async () => {
+    const loadOlder = jest.fn()
+    const { result } = renderScroll(loadOlder)
+    const scroll = Promise.withResolvers<undefined>()
+    Object.assign(result.current?.listRef ?? {}, {
+      current: { scrollToIndex: () => scroll.promise }
+    })
+
+    const jump = result.current?.scrollToIndex(3)
+    result.current?.scrollHandlers.onStartReached()
+    expect(loadOlder).not.toHaveBeenCalled()
+
+    scroll.resolve(undefined)
+    await jump
+    expect(loadOlder).toHaveBeenCalledTimes(1)
   })
 })
