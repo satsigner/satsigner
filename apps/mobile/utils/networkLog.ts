@@ -20,6 +20,7 @@ import {
   sanitizeNetworkError,
   sanitizeNetworkUrl
 } from '@/utils/networkLogSanitize'
+import { isRecord } from '@/utils/object'
 
 /** `null`: the request turned out not to leave the device. */
 export type FinishNetworkEntry = (result: NetworkResult | null) => void
@@ -45,6 +46,10 @@ function getNextId(entries: NetworkLogEntry[]): number {
 }
 
 export function networkErrorMessage(error: unknown): string {
+  // Electrum servers answer with a plain `{ code, message }` object.
+  if (isRecord(error) && typeof error.message === 'string') {
+    return error.message
+  }
   return error instanceof Error ? error.message : String(error)
 }
 
