@@ -5,6 +5,9 @@ import {
 
 const TXID = 'a'.repeat(64)
 
+// Far above the usual few ms, far below a quadratic regex on a slow machine.
+const MAX_SANITIZE_MS = 50
+
 describe('sanitizeNetworkUrl', () => {
   it.each([
     `https://mempool.space/api/tx/${TXID}`,
@@ -93,9 +96,18 @@ describe('sanitizeNetworkUrl', () => {
     expect(sanitizeNetworkUrl(url, 'unknownRequest')).not.toContain('s3cret')
   })
 
-  it('keeps host and port before path with @', () => {
-    const url = 'https://host:8080/@user'
-    expect(sanitizeNetworkUrl(url, 'unknownRequest')).toBe(url)
+  it.each(['https://host:8080/@user', 'http://[::1]:3000/img/@me'])(
+    'keeps host of %s',
+    (url) => {
+      expect(sanitizeNetworkUrl(url, 'unknownRequest')).toBe(url)
+    }
+  )
+
+  it('masks hostile URL without stalling', () => {
+    const url = `https://a.b/${`${'a'.repeat(21)}://:`.repeat(330)}`
+    const start = performance.now()
+    sanitizeNetworkUrl(url, 'nostrImageFetch')
+    expect(performance.now() - start).toBeLessThan(MAX_SANITIZE_MS)
   })
 
   it('caps length', () => {
