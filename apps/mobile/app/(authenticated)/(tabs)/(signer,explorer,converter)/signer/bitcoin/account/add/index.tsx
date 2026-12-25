@@ -94,6 +94,7 @@ export default function Add() {
     setKeysRequired(1)
     setDisplayIndex(getNextDisplayIndex(accounts))
     setAccountNetwork(network)
+    setScriptVersion(DEFAULT_SCRIPT_VERSION)
     router.navigate('/signer/bitcoin/account/add/import/wif/0')
   }
 
