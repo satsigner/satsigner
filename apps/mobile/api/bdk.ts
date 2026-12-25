@@ -1446,7 +1446,7 @@ function signTransaction(psbt: PsbtLike, wallet: BdkWallet): boolean {
   return signed
 }
 
-function broadcastTransaction(
+function broadcastWithBackend(
   wallet: BdkWallet,
   psbt: PsbtLike,
   backend: Backend,
@@ -1472,6 +1472,19 @@ function broadcastTransaction(
     return wallet.broadcastWithRpc(rpcClient, psbt)
   }
   return wallet.broadcastWithEsplora(url, psbt)
+}
+
+function broadcastTransaction(
+  wallet: BdkWallet,
+  psbt: PsbtLike,
+  backend: Backend,
+  url: string,
+  rpcCredentials?: RpcCredentials
+): Promise<string> {
+  return recordNetworkOperation(
+    { event: 'bitcoinTransactionBroadcast', source: 'native', url },
+    () => broadcastWithBackend(wallet, psbt, backend, url, rpcCredentials)
+  )
 }
 
 // ─── Bitcoin Core wallet sync (importdescriptors path) ───────────────────────

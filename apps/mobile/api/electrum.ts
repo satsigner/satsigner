@@ -15,15 +15,24 @@ import { NETWORK_RESULT_CLOSED } from '@/constants/networkLog'
 import { MS_PER_SECOND } from '@/constants/time'
 import { ElectrumClientSchema } from '@/types/models/Electrum'
 import type { ElectrumClientInterface } from '@/types/models/Electrum'
-import type { NetworkContext, NetworkTag } from '@/types/models/NetworkLog'
+import type {
+  NetworkContext,
+  NetworkResult,
+  NetworkTag
+} from '@/types/models/NetworkLog'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
 import type { Network } from '@/types/settings/blockchain'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import { bytesEqual } from '@/utils/byteArray'
-import { settleNetworkEntry, startNetworkEntry } from '@/utils/networkLog'
+import {
+  networkErrorMessage,
+  settleNetworkEntry,
+  startNetworkEntry
+} from '@/utils/networkLog'
 import type { FinishNetworkEntry } from '@/utils/networkLog'
 import { getElectrumTag } from '@/utils/networkLogClassify'
+import { isRecord } from '@/utils/object'
 import { isOnionUrl } from '@/utils/serverPrivacy'
 import { destroyOnceSettled } from '@/utils/socketLifecycle'
 import { time } from '@/utils/time'
@@ -88,17 +97,31 @@ type ScriptHashBatchRequest<T> = {
   resultSchema: z.ZodType<T>
 }
 
+/** A batch resolves even when the server rejects some of its items. */
+function getBatchResult(responses: unknown): NetworkResult {
+  const failed = Array.isArray(responses)
+    ? responses.find((response) => isRecord(response) && response.error)
+    : undefined
+  return failed
+    ? { error: networkErrorMessage(failed.error), ok: false }
+    : { ok: true }
+}
+
 class ModifiedClient extends BlueWalletElectrumClient {
   context?: NetworkContext
   private readonly openEntries = new Set<FinishNetworkEntry>()
 
-  private record<T>(tag: NetworkTag, operation: () => Promise<T>) {
+  private record<T>(
+    tag: NetworkTag,
+    operation: () => Promise<T>,
+    getResult?: (value: T) => NetworkResult
+  ) {
     const finish = startNetworkEntry({
       ...tag,
       url: `${this._protocol}://${this.host}:${this.port}`
     })
     this.openEntries.add(finish)
-    return settleNetworkEntry(finish, operation).finally(() =>
+    return settleNetworkEntry(finish, operation, getResult).finally(() =>
       this.openEntries.delete(finish)
     )
   }
@@ -123,8 +146,10 @@ class ModifiedClient extends BlueWalletElectrumClient {
     params: string[],
     secondParam?: unknown
   ) {
-    return this.record(getElectrumTag(method, this.context), () =>
-      super.requestBatch(method, params, secondParam)
+    return this.record(
+      getElectrumTag(method, this.context),
+      () => super.requestBatch(method, params, secondParam),
+      getBatchResult
     )
   }
 

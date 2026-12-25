@@ -176,6 +176,17 @@ describe('electrumClient network log', () => {
     client.close()
   })
 
+  it('fails batch entry when server rejects one item', async () => {
+    const client = await connectClient((ids) =>
+      ids.map((id, index) =>
+        index === 0 ? { id, result: [] } : { error: { message: 'busy' }, id }
+      )
+    )
+    await client.client.blockchainScripthash_getHistoryBatch(['a', 'b'])
+    expect(getEntries()).toMatchObject([{ error: 'busy', status: 'failed' }])
+    client.close()
+  })
+
   it('fails entries still open on close', () => {
     const { client } = makeClient('tcp')
     const socket = new TcpSocket.Socket()
