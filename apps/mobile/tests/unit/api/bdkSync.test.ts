@@ -2,6 +2,10 @@ import { BdkWallet, KeychainKind, Network } from 'react-native-bdk-sdk'
 
 import { syncWallet } from '@/api/bdk'
 import { BDK_PROGRESS_THROTTLE_MS } from '@/constants/bdk'
+import {
+  BDK_ELECTRUM_TIMEOUT_SECS,
+  BDK_ELECTRUM_TOR_TIMEOUT_SECS
+} from '@/constants/sync'
 import type { PartialSyncTarget } from '@/utils/quickCheck'
 
 // Same module-graph stubs as bdkRpc.test.ts: @/utils/bip39 and @/api/electrum
@@ -29,6 +33,7 @@ jest.mock<typeof import('@/api/electrumReachability')>(
 
 const ESPLORA_URL = 'https://mempool.space/signet/api'
 const ELECTRUM_URL = 'ssl://mempool.space:60602'
+const ELECTRUM_ONION_URL = `tcp://${'a'.repeat(56)}.onion:50001`
 const RPC_URL = 'http://127.0.0.1:38332'
 const STOP_GAP = 20
 
@@ -92,6 +97,24 @@ describe('syncWallet progress inspector', () => {
 
     expect(wallet.syncWithElectrum).toHaveBeenCalledWith(
       expect.anything(),
+      STOP_GAP,
+      undefined,
+      undefined
+    )
+  })
+
+  it.each([
+    ['a clearnet server', ELECTRUM_URL, BDK_ELECTRUM_TIMEOUT_SECS],
+    ['an onion server', ELECTRUM_ONION_URL, BDK_ELECTRUM_TOR_TIMEOUT_SECS]
+  ])('limits how long it waits for %s', async (_name, url, timeoutSecs) => {
+    const wallet = makeWallet()
+
+    await runSync(wallet, 'electrum', url, false)
+
+    expect(wallet.syncWithElectrum).toHaveBeenCalledWith(
+      expect.objectContaining({
+        options: expect.objectContaining({ timeoutSecs })
+      }),
       STOP_GAP,
       undefined,
       undefined

@@ -31,6 +31,8 @@ import {
 } from '@/constants/btc'
 import {
   BDK_ELECTRUM_BATCH_SIZE,
+  BDK_ELECTRUM_TIMEOUT_SECS,
+  BDK_ELECTRUM_TOR_TIMEOUT_SECS,
   BDK_ESPLORA_PARALLEL_REQUESTS,
   SYNC_CANCELLED_ERROR
 } from '@/constants/sync'
@@ -71,6 +73,7 @@ import {
 import { devLog } from '@/utils/devConsole'
 import type { PartialSyncTarget } from '@/utils/quickCheck'
 import { estimateBirthHeight } from '@/utils/rpcScanStartHeight'
+import { isOnionUrl } from '@/utils/serverPrivacy'
 import { isCombinedDescriptor } from '@/utils/validation'
 import {
   publicDescriptorFromPrivateKey,
@@ -844,9 +847,9 @@ function supportsPartialScriptSync(
 
 /**
  * The BDK Electrum client connects inside its constructor, which is a
- * synchronous native call: until the TCP connect returns, the JS thread is
- * blocked. The async reachability check runs first so a dead server fails
- * fast; the connect is still logged with its duration.
+ * synchronous native call: until the TCP connect and TLS handshake are done,
+ * the JS thread is blocked. The async reachability check runs first so a dead
+ * server fails fast, and a timeout ends the wait for one that stops answering.
  */
 async function connectElectrum(url: string): Promise<BdkElectrumClient> {
   await assertElectrumReachable(url)
@@ -854,7 +857,10 @@ async function connectElectrum(url: string): Promise<BdkElectrumClient> {
   const startedAt = Date.now()
   devLog('bdk', `electrum connect ${host}`)
   const client = new BdkElectrumClient(url, {
-    batchSize: BDK_ELECTRUM_BATCH_SIZE
+    batchSize: BDK_ELECTRUM_BATCH_SIZE,
+    timeoutSecs: isOnionUrl(url)
+      ? BDK_ELECTRUM_TOR_TIMEOUT_SECS
+      : BDK_ELECTRUM_TIMEOUT_SECS
   })
   devLog('bdk', `electrum connected ${host} in ${Date.now() - startedAt} ms`)
   return client
