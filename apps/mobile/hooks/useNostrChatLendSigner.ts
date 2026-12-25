@@ -8,6 +8,7 @@ import { startNip46Session } from '@/hooks/useNip46SessionManager'
 import { t } from '@/locales'
 import { stopNip46Session } from '@/services/nip46Sessions'
 import { useNip46Store } from '@/store/nip46'
+import { announceSentWithoutPow } from '@/utils/chatPowToast'
 import { buildBunkerOfferTags, createBunkerOffer } from '@/utils/nip46Bunker'
 import { getPubKeyHexFromNpub } from '@/utils/nostr'
 import {
@@ -94,7 +95,10 @@ export function useNostrChatLendSigner({
         )
       )
       .then(
-        () => null,
+        (result) => {
+          announceSentWithoutPow(result)
+          return null
+        },
         (error: unknown) => ({ error })
       )
     invalidateChatQueries(identity.npub)

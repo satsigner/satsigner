@@ -3,6 +3,7 @@ import { toast } from 'sonner-native'
 
 import { NostrAPI } from '@/api/nostr'
 import { t } from '@/locales'
+import { announceSentWithoutPow } from '@/utils/chatPowToast'
 import {
   approveChatSignRequests,
   rejectChatSignRequests,
@@ -34,8 +35,9 @@ async function answerOrNotSent(
 }
 
 function announce(outcome: SignAnswerOutcome, success: string) {
-  if (outcome === 'answered') {
+  if (outcome === 'answered' || outcome === 'answered_without_pow') {
     toast.success(success)
+    announceSentWithoutPow({ hasPow: outcome === 'answered' })
     return
   }
   if (outcome === 'not_sent') {

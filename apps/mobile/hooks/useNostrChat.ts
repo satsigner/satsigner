@@ -2,7 +2,6 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useFocusEffect } from 'expo-router'
 import { useIsFocused } from 'expo-router/react-navigation'
 import { useCallback, useState, useSyncExternalStore } from 'react'
-import { toast } from 'sonner-native'
 
 import { NostrAPI } from '@/api/nostr'
 import {
@@ -15,13 +14,13 @@ import { MS_PER_SECOND } from '@/constants/time'
 import { nostrKeys } from '@/db/keys'
 import { useServiceAccess } from '@/hooks/useServiceAccess'
 import { queryClient } from '@/lib/queryClient'
-import { t } from '@/locales'
 import { identityChatKey, useNostrChatReplyStore } from '@/store/nostrChatReply'
 import type {
   NostrChatConversationItem,
   NostrChatProtocol,
   NostrChatThreadItem
 } from '@/types/models/Nostr'
+import { announceSentWithoutPow } from '@/utils/chatPowToast'
 import {
   acquireChatPipeline,
   getChatPipelineApi,
@@ -151,12 +150,6 @@ async function sendChatMessage(
     return await sendNip17Chat(api, identity, peerNpub, text, options)
   }
   return await sendNip04Chat(api, identity, peerNpub, text)
-}
-
-function announceSentWithoutPow({ hasPow }: ChatSendResult): void {
-  if (!hasPow) {
-    toast.info(t('nostrIdentity.chat.sentWithoutPow'))
-  }
 }
 
 export function useNostrChatThread(
