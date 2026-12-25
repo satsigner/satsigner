@@ -105,4 +105,10 @@ describe('networkLogToCsv', () => {
       expect(row).toContain(`"'${error.replaceAll('"', '""')}"`)
     }
   )
+
+  it('defuses formula behind separator of other locales', () => {
+    const url = 'https://a.b/;=HYPERLINK(1)\t@SUM(1)'
+    const [, row] = networkLogToCsv([{ ...RELAY, url }]).split('\n')
+    expect(row).toContain("https://a.b/;'=HYPERLINK(1)\t'@SUM(1)")
+  })
 })
