@@ -22,7 +22,7 @@ import {
 } from '@/utils/networkLogSanitize'
 
 /** `null`: the request turned out not to leave the device. */
-type FinishNetworkEntry = (result: NetworkResult | null) => void
+export type FinishNetworkEntry = (result: NetworkResult | null) => void
 
 const URL_SCHEME = /^([a-z][a-z0-9+.-]*):/i
 
@@ -111,13 +111,12 @@ export function startNetworkEntry({
   }
 }
 
-/** Logs work that bypasses fetch and WebSocket: raw sockets, native code. */
-export async function recordNetworkOperation<T>(
-  request: NetworkRequest,
+/** Runs `operation` and settles its entry with the outcome. */
+export async function settleNetworkEntry<T>(
+  finish: FinishNetworkEntry,
   operation: () => Promise<T> | T,
   getResult?: (value: T) => NetworkResult
 ): Promise<T> {
-  const finish = startNetworkEntry(request)
   try {
     const value = await operation()
     finish(getResult ? getResult(value) : { ok: true })
@@ -126,6 +125,15 @@ export async function recordNetworkOperation<T>(
     finish({ error: networkErrorMessage(error), ok: false })
     throw error
   }
+}
+
+/** Logs work that bypasses fetch and WebSocket: raw sockets, native code. */
+export function recordNetworkOperation<T>(
+  request: NetworkRequest,
+  operation: () => Promise<T> | T,
+  getResult?: (value: T) => NetworkResult
+): Promise<T> {
+  return settleNetworkEntry(startNetworkEntry(request), operation, getResult)
 }
 
 /**

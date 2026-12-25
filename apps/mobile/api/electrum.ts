@@ -11,16 +11,18 @@ import {
   ELECTRUM_CONNECTION_TIMEOUT,
   ELECTRUM_TX_CACHE_MAX_ENTRIES
 } from '@/constants/electrum'
+import { NETWORK_RESULT_CLOSED } from '@/constants/networkLog'
 import { MS_PER_SECOND } from '@/constants/time'
 import { ElectrumClientSchema } from '@/types/models/Electrum'
 import type { ElectrumClientInterface } from '@/types/models/Electrum'
-import type { NetworkContext } from '@/types/models/NetworkLog'
+import type { NetworkContext, NetworkTag } from '@/types/models/NetworkLog'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
 import type { Network } from '@/types/settings/blockchain'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import { bytesEqual } from '@/utils/byteArray'
-import { recordNetworkOperation } from '@/utils/networkLog'
+import { settleNetworkEntry, startNetworkEntry } from '@/utils/networkLog'
+import type { FinishNetworkEntry } from '@/utils/networkLog'
 import { getElectrumTag } from '@/utils/networkLogClassify'
 import { isOnionUrl } from '@/utils/serverPrivacy'
 import { destroyOnceSettled } from '@/utils/socketLifecycle'
@@ -88,15 +90,31 @@ type ScriptHashBatchRequest<T> = {
 
 class ModifiedClient extends BlueWalletElectrumClient {
   context?: NetworkContext
+  private readonly openEntries = new Set<FinishNetworkEntry>()
 
-  private get url() {
-    return `${this._protocol}://${this.host}:${this.port}`
+  private record<T>(tag: NetworkTag, operation: () => Promise<T>) {
+    const finish = startNetworkEntry({
+      ...tag,
+      url: `${this._protocol}://${this.host}:${this.port}`
+    })
+    this.openEntries.add(finish)
+    return settleNetworkEntry(finish, operation).finally(() =>
+      this.openEntries.delete(finish)
+    )
+  }
+
+  // The library never settles requests that are open when it closes.
+  override close() {
+    super.close()
+    for (const finish of this.openEntries) {
+      finish(NETWORK_RESULT_CLOSED)
+    }
+    this.openEntries.clear()
   }
 
   override request(method: string, params: unknown[]) {
-    return recordNetworkOperation(
-      { ...getElectrumTag(method, this.context), url: this.url },
-      () => super.request(method, params)
+    return this.record(getElectrumTag(method, this.context), () =>
+      super.request(method, params)
     )
   }
 
@@ -105,9 +123,8 @@ class ModifiedClient extends BlueWalletElectrumClient {
     params: string[],
     secondParam?: unknown
   ) {
-    return recordNetworkOperation(
-      { ...getElectrumTag(method, this.context), url: this.url },
-      () => super.requestBatch(method, params, secondParam)
+    return this.record(getElectrumTag(method, this.context), () =>
+      super.requestBatch(method, params, secondParam)
     )
   }
 
@@ -127,11 +144,10 @@ class ModifiedClient extends BlueWalletElectrumClient {
         })
         conn.on('error', handleError)
       })
-    return recordNetworkOperation(
+    return this.record(
       {
         context: this.context,
-        event: 'bitcoinServerConnect',
-        url: this.url
+        event: 'bitcoinServerConnect'
       },
       connect
     )

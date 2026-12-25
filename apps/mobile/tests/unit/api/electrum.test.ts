@@ -6,6 +6,7 @@ import {
   ELECTRUM_CONNECT_TIMEOUT_MS,
   ELECTRUM_CONNECT_TOR_TIMEOUT_MS
 } from '@/constants/electrum'
+import { useNetworkLogStore } from '@/store/networkLog'
 
 jest.mock<typeof import('sonner-native')>('sonner-native', () => ({
   toast: { error: jest.fn(), info: jest.fn(), success: jest.fn() }
@@ -48,6 +49,22 @@ function stubInner(client: ElectrumClient): MockedInnerClient {
   jest.spyOn(inner, 'blockchainTransaction_get').mockImplementation()
   return inner
 }
+
+describe('electrumClient network log', () => {
+  it('fails entries still open on close', () => {
+    const { client } = makeClient('tcp')
+    const socket = new TcpSocket.Socket()
+    jest.spyOn(socket, 'connect').mockReturnValue(socket)
+    void client.connectSocket(socket, 50_002, 'electrum.example.com')
+    expect(useNetworkLogStore.getState().entries).toMatchObject([
+      { event: 'bitcoinServerConnect', status: 'pending' }
+    ])
+    client.close()
+    expect(useNetworkLogStore.getState().entries).toMatchObject([
+      { error: 'connection closed', status: 'failed' }
+    ])
+  })
+})
 
 describe('electrumClient TLS', () => {
   it('enables certificate verification for ssl connections', () => {
