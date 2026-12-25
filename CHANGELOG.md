@@ -9,12 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Network log** in Settings > Developer > Network: every request the app
+- **Network log** in Settings > Developer > Network: the requests the app
   makes, with time, URL, protocol, method, status, triggering event, and
   context. Search, filter, choose visible fields, clear, or export to CSV.
   The newest 2,000 entries stay encrypted on the device, with secrets in URLs
   redacted. Recording is on by default and can be turned off. Requests made by
   native code (wallet sync, Ark, images) appear as one entry per operation.
+  Background Ark traffic is not listed.
 - **Account passwords**: encrypt an entire Bitcoin account — keys, xpubs,
   descriptors, balances, transactions, addresses, and labels — with a
   password on top of the app PIN. Only the account name and a lock badge are
@@ -174,6 +175,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- App lock and secure wipe now also stop syncs of watch-only address accounts,
+  as app lock already did for wallet syncs.
 - Account sync shows addresses checked ("2/45 addresses") alternating with
   the check kind, and tapping it opens sync details with "Check all
   addresses" and "Deep rescan".

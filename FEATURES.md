@@ -20,7 +20,7 @@
 - **Seed Dropping**: Remove mnemonics after key extraction for enhanced security
 - **Duress PIN**: Support for duress scenarios
 - **Encrypted Storage**: All sensitive data encrypted at rest
-- **Network Log**: Encrypted on-device record of every request, with search, filters, and CSV export
+- **Network Log**: Encrypted on-device record of app requests, with search, filters, and CSV export
 - **No Tracking**: No third-party tracking or analytics
 - **Open Source**: Fully auditable codebase
 
