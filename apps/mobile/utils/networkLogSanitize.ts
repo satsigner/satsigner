@@ -6,14 +6,25 @@ import {
 import type { NetworkEvent } from '@/types/models/NetworkLog'
 import { REDACTED, redactSecrets } from '@/utils/redactSecrets'
 
-const URL_CREDENTIALS = /([a-z][a-z0-9+.-]*:\/\/)[^/?#\s]*@/gi
+// Servers choose the text of errors, and nostr posts the URLs of images. Input
+// is cut to this multiple of the output length, and repeats are bounded, so
+// hostile text cannot stall the JS thread in a regex.
+const RAW_LENGTH_FACTOR = 4
+
+const URL_CREDENTIALS = /([a-z][a-z0-9+.-]{0,20}:\/\/)[^/?#\s]*@/gi
 const SECRET_QUERY_PARAM =
-  /([?&](?:access_token|api_?key|auth|authorization|k1|key|macaroon|pass|password|pin|preimage|secret|sig|signature|token)=)[^&#\s]*/gi
+  /([?&](?:[\w.-]{0,32}(?:credential|macaroon|mnemonic|nsec|passphrase|passwd|password|preimage|secret|signature|token)|(?:[\w.-]{0,32}[_-])?(?:auth|key)|accesskey|apikey|authorization|k1|pass|pin|pwd|seed|sig)=)[^&#\s]*/gi
 
 // Whoever knows a mint quote id can claim the ecash once it is paid.
 const CASHU_QUOTE_ID = /(\/v1\/(?:melt|mint)\/quote\/[^/?#\s]+\/)[^/?#\s]+/gi
+
+// A withdraw link opened on a pay page is fetched as a pay link.
+const LNURL_WITHDRAW_PATH = /(\/(?:lnurlw|withdraw)\/)[^?#\s]+/gi
+
+// Never sent to the server, and home of keys: payjoin sessions, shared files.
+const URL_FRAGMENT = /#.*$/s
 const URL_ORIGIN = /^[a-z][a-z0-9+.-]*:\/\/[^/?#\s]*/i
-const URL_IN_TEXT = /[a-z][a-z0-9+.-]*:\/\/[^\s"'<>]+/gi
+const URL_IN_TEXT = /[a-z][a-z0-9+.-]{0,20}:\/\/[^\s"'<>]+/gi
 
 function truncate(text: string, maxLength: number): string {
   return text.length <= maxLength ? text : `${text.slice(0, maxLength)}…`
@@ -25,18 +36,22 @@ function maskUrlSecrets(text: string): string {
       .replace(URL_CREDENTIALS, '$1')
       .replace(SECRET_QUERY_PARAM, `$1${REDACTED}`)
       .replace(CASHU_QUOTE_ID, `$1${REDACTED}`)
+      .replace(LNURL_WITHDRAW_PATH, `$1${REDACTED}`)
   )
 }
 
-function originOnly(url: string): string {
+function maskUrl(url: string, event: NetworkEvent): string {
+  if (!NETWORK_EVENTS_SECRET_URL.has(event)) {
+    return url.replace(URL_FRAGMENT, `#${REDACTED}`)
+  }
   const origin = URL_ORIGIN.exec(url)?.[0]
   return origin ? `${origin}/${REDACTED}` : REDACTED
 }
 
 export function sanitizeNetworkUrl(url: string, event: NetworkEvent): string {
-  const masked = maskUrlSecrets(url)
+  const raw = url.slice(0, NETWORK_LOG_MAX_URL_LENGTH * RAW_LENGTH_FACTOR)
   return truncate(
-    NETWORK_EVENTS_SECRET_URL.has(event) ? originOnly(masked) : masked,
+    maskUrl(maskUrlSecrets(raw), event),
     NETWORK_LOG_MAX_URL_LENGTH
   )
 }
@@ -46,11 +61,9 @@ export function sanitizeNetworkError(
   message: string,
   event: NetworkEvent
 ): string {
-  const masked = maskUrlSecrets(message)
+  const raw = message.slice(0, NETWORK_LOG_MAX_ERROR_LENGTH * RAW_LENGTH_FACTOR)
   return truncate(
-    NETWORK_EVENTS_SECRET_URL.has(event)
-      ? masked.replace(URL_IN_TEXT, originOnly)
-      : masked,
+    maskUrlSecrets(raw).replace(URL_IN_TEXT, (url) => maskUrl(url, event)),
     NETWORK_LOG_MAX_ERROR_LENGTH
   )
 }

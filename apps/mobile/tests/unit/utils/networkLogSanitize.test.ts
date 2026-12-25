@@ -43,6 +43,44 @@ describe('sanitizeNetworkUrl', () => {
     ).toBe('https://a.b/[redacted]')
   })
 
+  it.each([
+    'access_token',
+    'api_key',
+    'api-key',
+    'authToken',
+    'refresh_token',
+    'X-Amz-Signature',
+    'X-Amz-Security-Token',
+    'pwd'
+  ])('masks query value of %s', (name) => {
+    expect(
+      sanitizeNetworkUrl(`https://a.b/c?x=1&${name}=s3cr3t`, 'unknownRequest')
+    ).toBe(`https://a.b/c?x=1&${name}=[redacted]`)
+  })
+
+  it('keeps query values of harmless names', () => {
+    const url = 'https://a.b/c?author=x&limit=1&monkey=2&currency=USD'
+    expect(sanitizeNetworkUrl(url, 'unknownRequest')).toBe(url)
+  })
+
+  it('masks withdraw link fetched as pay link', () => {
+    expect(
+      sanitizeNetworkUrl(
+        'https://a.b/withdraw/api/v1/lnurl/secret',
+        'lightningPayDetailsFetch'
+      )
+    ).toBe('https://a.b/withdraw/[redacted]')
+  })
+
+  it('masks fragment', () => {
+    expect(
+      sanitizeNetworkUrl(
+        'https://payjo.in/MAILBOX#RK1KEY-OH1KEY',
+        'payjoinRequestPost'
+      )
+    ).toBe('https://payjo.in/MAILBOX#[redacted]')
+  })
+
   it('caps length', () => {
     const url = `https://a.b/${'x/'.repeat(5000)}`
     expect(sanitizeNetworkUrl(url, 'unknownRequest').length).toBeLessThan(2100)
@@ -58,4 +96,24 @@ describe('sanitizeNetworkError', () => {
       )
     ).toBe('failed: https://a.b/[redacted]')
   })
+
+  it('masks fragment of quoted URL, keeps rest of text', () => {
+    expect(
+      sanitizeNetworkError(
+        'error #5 at https://payjo.in/BOX#RK1KEY now',
+        'payjoinRequestPost'
+      )
+    ).toBe('error #5 at https://payjo.in/BOX#[redacted] now')
+  })
+
+  it.each(['a', '?', '?token', 'a://', '/withdraw/', 'seed'])(
+    'handles huge hostile text of %s fast',
+    (part) => {
+      const text = part.repeat(500_000)
+      const startedAt = performance.now()
+      sanitizeNetworkError(text, 'nostrEventPublish')
+      sanitizeNetworkUrl(`https://a.b/${text}`, 'nostrImageFetch')
+      expect(performance.now() - startedAt).toBeLessThan(1000)
+    }
+  )
 })
