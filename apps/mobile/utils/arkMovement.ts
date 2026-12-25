@@ -63,6 +63,24 @@ function collectTxidsFromRecord(
   }
 }
 
+const METADATA_INDENT = 2
+
+/** Metadata as indented text to read; null when there is nothing in it. */
+export function formatArkMovementMetadata(raw: string): string | null {
+  if (!raw) {
+    return null
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (isRecord(parsed) && Object.keys(parsed).length === 0) {
+      return null
+    }
+    return JSON.stringify(parsed, null, METADATA_INDENT)
+  } catch {
+    return raw
+  }
+}
+
 function parseMetadataRecord(raw: string): Record<string, unknown> | null {
   if (!raw) {
     return null

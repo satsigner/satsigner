@@ -21,6 +21,7 @@ import { useSettingsStore } from '@/store/settings'
 import { Colors, Sizes, Typography } from '@/styles'
 import type { ArkMovement } from '@/types/models/Ark'
 import {
+  formatArkMovementMetadata,
   getArkMovementAmountSats,
   getArkMovementKind,
   getArkMovementKindLabel,
@@ -66,18 +67,6 @@ function formatTimestamp(value: string | null | undefined) {
   }
   const date = new Date(value)
   return `${formatDate(date)} ${formatTime(date)}`
-}
-
-function parseMetadata(raw: string) {
-  if (!raw) {
-    return null
-  }
-  try {
-    const parsed = JSON.parse(raw)
-    return JSON.stringify(parsed, null, 2)
-  } catch {
-    return raw
-  }
 }
 
 type AddressListProps = {
@@ -344,7 +333,7 @@ export default function ArkMovementDetailPage() {
               </SSText>
               <View style={styles.codeBox}>
                 <SSText size="xs" style={styles.monospace}>
-                  {parseMetadata(movement.metadataJson) ??
+                  {formatArkMovementMetadata(movement.metadataJson) ??
                     t('ark.movement.detail.noMetadata')}
                 </SSText>
               </View>
