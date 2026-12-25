@@ -570,7 +570,9 @@ export default function SignTransaction() {
   }
 
   function handleShareWithNostrGroup() {
-    const { errorKey } = shareInDevicesGroupChat(psbt?.toBase64() ?? signedTx)
+    const { errorKey } = shareInDevicesGroupChat(
+      signedPsbtBase64 ?? psbt?.toBase64() ?? signedTx
+    )
     if (errorKey) {
       toast.error(t(errorKey))
     }

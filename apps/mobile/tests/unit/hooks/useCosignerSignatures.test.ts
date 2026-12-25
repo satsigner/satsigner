@@ -256,6 +256,7 @@ describe('useCosignerSignatures', () => {
     const { signedPsbtBase64 } = useTransactionBuilderStore.getState()
     expect(
       bitcoinjs.Psbt.fromBase64(signedPsbtBase64 ?? '')
+        .finalizeAllInputs()
         .extractTransaction()
         .toHex()
     ).toBe(result.hex)

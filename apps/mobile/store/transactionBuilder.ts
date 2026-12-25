@@ -53,7 +53,7 @@ type SavedDraft = {
   stonewallPreview?: StonewallPreviewState
   /** Broadcast-ready raw tx hex (survives process death). */
   signedTx?: string
-  /** Finalized PSBT base64 for restoring UI/chart after restart. */
+  /** Signed PSBT base64 for sharing, and for restoring UI/chart after restart. */
   signedPsbtBase64?: string
   /** Txid this draft replaces (RBF bump or cancel). */
   replacesTxid?: string
@@ -84,7 +84,7 @@ type TransactionBuilderState = {
   /** Txid this draft replaces (RBF bump or cancel). */
   replacesTxid?: string
   signedTx?: string
-  /** Finalized PSBT base64 paired with signedTx (draft persistence). */
+  /** Signed PSBT base64 paired with signedTx (draft persistence). */
   signedPsbtBase64?: string
   signedPsbts: Map<number, string>
   broadcasted: boolean

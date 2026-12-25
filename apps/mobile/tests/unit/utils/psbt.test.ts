@@ -516,16 +516,18 @@ describe('2-of-2 multisig signatures', () => {
     })
   })
 
-  it('returns the finalized PSBT of the extracted transaction', () => {
+  it('returns the PSBT with every signature of the extracted transaction', () => {
     const original = buildMultisigPsbt()
     const result = combineAndFinalizePsbts(original, signAll(original))
 
     if (!('psbtBase64' in result)) {
       throw new Error('expected a finalized transaction')
     }
-    expect(
-      bitcoinjs.Psbt.fromBase64(result.psbtBase64).extractTransaction().toHex()
-    ).toBe(result.hex)
+    const signedPsbt = bitcoinjs.Psbt.fromBase64(result.psbtBase64)
+    expect(signedPsbt.data.inputs[0].partialSig).toHaveLength(2)
+    expect(signedPsbt.finalizeAllInputs().extractTransaction().toHex()).toBe(
+      result.hex
+    )
   })
 
   it('keeps a fully signed PSBT imported into a cosigner slot unfinalized', () => {

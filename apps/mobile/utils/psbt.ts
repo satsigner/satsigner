@@ -1403,8 +1403,10 @@ type CombineAndFinalizeResult =
   | ErrorKeyResult
 
 // Combines cosigner-signed PSBTs into the original (the PSBT under review),
-// finalizes it and extracts the signed transaction hex. Failures return an
-// i18n key to show the user.
+// finalizes it and extracts the signed transaction hex. The returned PSBT is
+// the combined one before finalizing, which drops who signed: other cosigners
+// and devices read the signatures from it. Failures return an i18n key to show
+// the user.
 export function combineAndFinalizePsbts(
   originalPsbtBase64: string | undefined,
   signedPsbtsBase64: string[]
@@ -1435,6 +1437,7 @@ export function combineAndFinalizePsbts(
     return { errorKey: 'transaction.preview.notEnoughSignatures' }
   }
 
+  const psbtBase64 = combinedPsbt.toBase64()
   try {
     combinedPsbt.finalizeAllInputs()
   } catch {
@@ -1442,10 +1445,7 @@ export function combineAndFinalizePsbts(
   }
 
   try {
-    return {
-      hex: combinedPsbt.extractTransaction().toHex(),
-      psbtBase64: combinedPsbt.toBase64()
-    }
+    return { hex: combinedPsbt.extractTransaction().toHex(), psbtBase64 }
   } catch {
     return { errorKey: 'common.error.extractTransaction' }
   }
