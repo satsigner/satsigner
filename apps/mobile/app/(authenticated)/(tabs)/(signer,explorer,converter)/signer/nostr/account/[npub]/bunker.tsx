@@ -24,10 +24,12 @@ import type { Nip46ParsedUri } from '@/types/models/Nostr'
 import type { DetectedContent } from '@/utils/contentDetector'
 import {
   canNostrIdentitySignRemotely,
+  formatNip46ClientKey,
   getNip46SessionName,
   parseNostrConnectUri
 } from '@/utils/nip46'
 import { announceNip46Answer } from '@/utils/nip46AnswerToast'
+import { isOpenBunkerOffer } from '@/utils/nip46Bunker'
 
 type BunkerParams = {
   connectUri?: string
@@ -267,6 +269,12 @@ export default function NostrBunker() {
                             {session.connectionError}
                           </SSText>
                         )}
+
+                      {!isOpenBunkerOffer(session) && (
+                        <SSText size="xs" color="muted">
+                          {formatNip46ClientKey(session.clientPubkey)}
+                        </SSText>
+                      )}
 
                       <SSText size="xs" color="muted">
                         {session.relays.length}{' '}

@@ -6,9 +6,9 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
 import type { Nip46Request, Nip46Session } from '@/types/models/Nostr'
-import { formatShortPubkey } from '@/utils/format'
 import {
   canAutoApproveRequest,
+  formatNip46ClientKey,
   getEventPreview,
   getMethodLabel,
   getNip46SessionName
@@ -93,9 +93,8 @@ export default function SSNip46ApprovalModal({
                   name: getNip46SessionName(session)
                 })}
               </SSText>
-              {/* Apps choose their own name; the key tells two apps apart. */}
-              <SSText size="xs" color="muted" type="mono">
-                {formatShortPubkey(session.clientPubkey)}
+              <SSText size="xs" color="muted">
+                {formatNip46ClientKey(session.clientPubkey)}
               </SSText>
             </SSVStack>
           )}
