@@ -10,8 +10,10 @@ import {
   ARK_WALLET_RELEASED_WHILE_OPENING
 } from '@/constants/ark'
 import { useDevConsoleStore } from '@/store/devConsole'
+import { useNetworkLogStore } from '@/store/networkLog'
 import type { ArkServer, ArkWalletProvider } from '@/types/models/Ark'
 import { ArkOperationBusyError, ArkSeedInUseError } from '@/utils/arkError'
+import { clearNetworkLog } from '@/utils/networkLog'
 
 // jest.config.js maps @secondts/bark-react-native to the manual mock in
 // __mocks__; these test-only helpers exist there, not in the real package.
@@ -193,6 +195,44 @@ describe('bark provider', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     Wallet.open.mockReset()
+  })
+
+  it('logs wallet open + sync with Ark server URL', async () => {
+    clearNetworkLog()
+    await openWallet('log1', buildFakeWallet())
+    expect(useNetworkLogStore.getState().entries).toMatchObject([
+      { event: 'arkWalletOpen', status: 'success', url: SERVER.arkUrl },
+      { event: 'arkWalletSync', status: 'success', url: SERVER.arkUrl }
+    ])
+  })
+
+  it('logs Esplora call, returns its value unchanged', async () => {
+    await openWalletWithOnchainFeeRate('log2', 1000n)
+    clearNetworkLog()
+    await expect(provider.fetchOnchainFeeRate('log2')).resolves.toBe(4)
+    expect(useNetworkLogStore.getState().entries).toMatchObject([
+      {
+        event: 'arkFeeFetch',
+        source: 'native',
+        status: 'success',
+        url: SERVER.esploraUrl
+      }
+    ])
+  })
+
+  it('logs failed call, rejects with same error', async () => {
+    const error = new Error('server down')
+    await openWallet(
+      'log3',
+      buildFakeWallet({
+        startExitForEntireWallet: jest.fn().mockRejectedValue(error)
+      })
+    )
+    clearNetworkLog()
+    await expect(provider.startExit('log3')).rejects.toBe(error)
+    expect(useNetworkLogStore.getState().entries).toMatchObject([
+      { error: 'server down', event: 'arkExit', status: 'failed' }
+    ])
   })
 
   it('forwards bark warnings and errors to the dev console', () => {
