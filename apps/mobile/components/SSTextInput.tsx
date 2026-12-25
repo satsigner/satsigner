@@ -79,6 +79,7 @@ function SSTextInput({
             value={value}
             style={textInputStyle}
             scrollEnabled={!growsWithContent}
+            lineBreakModeIOS={props.multiline ? undefined : 'tail'}
             {...props}
           />
           <View style={styles.actionRightBase}>{actionRight}</View>
