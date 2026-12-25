@@ -69,21 +69,21 @@ import {
 } from '@/utils/utxoList'
 
 /**
- * Wallet sync and address refresh call updateAccount with { ...account, ... } from
- * React state; that snapshot can omit Nostr keys saved a moment earlier. Prefer
- * non-empty Nostr secrets/ids from the store when the incoming payload has blanks.
+ * Wallet sync and address refresh call updateAccount with a copy of the account
+ * made when they started. Messages, relays and trusted devices can have changed
+ * since then, so the store wins; the copy only fills in ids the store lacks.
  */
 function mergeNostrForFullAccountReplace(
   existing: NostrAccount,
   incoming: NostrAccount
 ): NostrAccount {
   return {
-    ...existing,
     ...incoming,
-    commonNpub: incoming.commonNpub || existing.commonNpub || '',
-    commonNsec: incoming.commonNsec || existing.commonNsec || '',
-    deviceNpub: incoming.deviceNpub || existing.deviceNpub || '',
-    deviceNsec: incoming.deviceNsec || existing.deviceNsec || ''
+    ...existing,
+    commonNpub: existing.commonNpub || incoming.commonNpub || '',
+    commonNsec: existing.commonNsec || incoming.commonNsec || '',
+    deviceNpub: existing.deviceNpub || incoming.deviceNpub || '',
+    deviceNsec: existing.deviceNsec || incoming.deviceNsec || ''
   }
 }
 
