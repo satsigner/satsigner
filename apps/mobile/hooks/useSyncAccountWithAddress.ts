@@ -15,7 +15,12 @@ import { usePriceStore } from '@/store/price'
 import type { Account } from '@/types/models/Account'
 import type { Currency } from '@/types/models/Blockchain'
 import type { Transaction } from '@/types/models/Transaction'
+import { throwIfAborted } from '@/utils/abortSignal'
 import { updateAccountObjectLabels } from '@/utils/account'
+import {
+  getAddressSyncSignal,
+  settleCancelledSyncStatus
+} from '@/utils/accountSyncRuns'
 import { applyAddressSnapshot } from '@/utils/addressSync'
 import { decryptAccountKeySecrets } from '@/utils/decryption'
 import { formatTimestamp } from '@/utils/format'
@@ -130,8 +135,9 @@ function useSyncAccountWithAddress() {
   async function syncAccountWithAddressDescriptor(
     account: Account,
     addressDescriptor: string,
-    reportError: SyncErrorReporter
-  ): Promise<Account> {
+    reportError: SyncErrorReporter,
+    signal: AbortSignal
+  ): Promise<Account | null> {
     setLoading(true)
     setSyncStatus(account.id, 'syncing')
 
@@ -160,8 +166,10 @@ function useSyncAccountWithAddress() {
         { backend, network, url },
         address,
         account.transactions,
-        reportProgress
+        reportProgress,
+        signal
       )
+      throwIfAborted(signal)
 
       updatedAccount = applyAddressSnapshot(
         updatedAccount,
@@ -183,6 +191,7 @@ function useSyncAccountWithAddress() {
         fiatCurrency,
         uniqueTimestamps
       )
+      throwIfAborted(signal)
       applyHistoricalPrices(updatedAccount, priceTimestamps, fiatCurrency)
 
       updatedAccount.syncStatus = 'synced'
@@ -192,6 +201,11 @@ function useSyncAccountWithAddress() {
 
       return updatedAccount
     } catch (error) {
+      if (signal.aborted) {
+        settleCancelledSyncStatus(account.id)
+        setLoading(false)
+        return null
+      }
       if (error instanceof ElectrumUnreachableError) {
         void markServerConnectionFailed(error.url)
       }
@@ -214,10 +228,12 @@ function useSyncAccountWithAddress() {
       .filter((descriptor) => descriptor.startsWith('addr'))
   }
 
+  /** Resolves to null when the sync is cancelled. */
   async function syncAccountWithAddress(
     account: Account,
     reportError: SyncErrorReporter = reportSyncFailure
-  ): Promise<Account> {
+  ): Promise<Account | null> {
+    const signal = getAddressSyncSignal()
     const latest =
       useAccountsStore.getState().accounts.find((a) => a.id === account.id) ??
       account
@@ -242,8 +258,12 @@ function useSyncAccountWithAddress() {
       const updatedData = await syncAccountWithAddressDescriptor(
         updatedAccount,
         addressDescriptor,
-        reportError
+        reportError,
+        signal
       )
+      if (!updatedData) {
+        return null
+      }
       // A failed sync keeps what the account showed before it.
       if (updatedData.syncStatus === 'error') {
         const current =

@@ -16,6 +16,9 @@ const inFlightWork = new Map<string, Promise<unknown>>()
 // The latest queued or running Bitcoin Core sync per node URL.
 const coreNodeWork = new Map<string, Promise<unknown>>()
 
+// Watch-only address syncs run outside the queue and share this signal.
+const addressSyncs = { controller: new AbortController() }
+
 /** Drops a queued sync of the account or makes a running one drop its result. */
 function cancelAccountSync(accountId: string) {
   walletSyncQueue.cancel(accountId)
@@ -24,6 +27,13 @@ function cancelAccountSync(accountId: string) {
 /** Cancels every queued and running sync, e.g. when the app locks. */
 function cancelAllAccountSyncs() {
   walletSyncQueue.cancelAll()
+  addressSyncs.controller.abort()
+  addressSyncs.controller = new AbortController()
+}
+
+/** Aborts with `cancelAllAccountSyncs`; read it when an address sync starts. */
+function getAddressSyncSignal(): AbortSignal {
+  return addressSyncs.controller.signal
 }
 
 /** True while the account is queued or syncing, or cancelled work still runs. */
@@ -148,6 +158,7 @@ async function runExclusiveOnCoreNode<T>(
 export {
   cancelAccountSync,
   cancelAllAccountSyncs,
+  getAddressSyncSignal,
   hasCurrentSyncRun,
   isAccountSyncing,
   isCoreNodeBusy,

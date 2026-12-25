@@ -1302,7 +1302,7 @@ type RunRefreshAccountSyncParams = {
   ) => Promise<Account | null>
   depth: RefreshDepth
   isImportAddress: boolean
-  syncAccountWithAddress: (account: Account) => Promise<Account>
+  syncAccountWithAddress: (account: Account) => Promise<Account | null>
   syncAccountWithWallet: (
     account: Account,
     wallet: AccountWallet,

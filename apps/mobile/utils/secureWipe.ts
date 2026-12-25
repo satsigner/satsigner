@@ -34,6 +34,7 @@ import { useNostrVideoStore } from '@/store/nostrVideo'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import { useWalletsStore } from '@/store/wallets'
 import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
+import { cancelAllAccountSyncs } from '@/utils/accountSyncRuns'
 import { getStoredKeySlotCount } from '@/utils/accountVaultData'
 import { wipeDevConsoleLog } from '@/utils/devConsole'
 import { clearNetworkLog } from '@/utils/networkLog'
@@ -151,6 +152,8 @@ export async function secureWipeAllWalletData(): Promise<void> {
   const { identities } = useNostrIdentityStore.getState()
   let hadWipeFailure = false
 
+  // A sync still running would log addresses after the network log is cleared.
+  cancelAllAccountSyncs()
   stopNostrLifecycle()
   // Ark daemons must stop before their datadirs are deleted below.
   await teardownUnlockedSessionSafe()

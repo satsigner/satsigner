@@ -5,6 +5,7 @@ import { fetchAddressSnapshot } from '@/api/addressSync'
 import useSyncAccountWithAddress from '@/hooks/useSyncAccountWithAddress'
 import { useAccountsStore } from '@/store/accounts'
 import type { Account } from '@/types/models/Account'
+import { cancelAllAccountSyncs } from '@/utils/accountSyncRuns'
 
 const ADDRESS = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'
 const STORED_BALANCE = 5000
@@ -169,6 +170,26 @@ describe('useSyncAccountWithAddress', () => {
     expect(result?.summary.balance).toBe(STORED_BALANCE)
     expect(storedAccount().summary.balance).toBe(STORED_BALANCE)
     expect(reportError).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops result and keeps account when cancelled', async () => {
+    jest.mocked(fetchAddressSnapshot).mockImplementation(() => {
+      cancelAllAccountSyncs()
+      return Promise.resolve({
+        balance: { confirmed: 7000, unconfirmed: 0 },
+        transactions: [],
+        txids: [],
+        utxos: []
+      })
+    })
+    const hook = renderAddressSync()
+
+    await expect(
+      hook.current?.syncAccountWithAddress(makeAccount(), reportError)
+    ).resolves.toBeNull()
+    expect(storedAccount().summary.balance).toBe(STORED_BALANCE)
+    expect(storedAccount().syncStatus).not.toBe('syncing')
+    expect(reportError).not.toHaveBeenCalled()
   })
 
   it('takes the balance from the server on success', async () => {

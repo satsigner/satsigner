@@ -35,6 +35,7 @@ import { useNostrIdentityDraftStore } from '@/store/nostrIdentityDraft'
 import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
 import type { ArkAccount } from '@/types/models/Ark'
 import type { DevConsoleEntry } from '@/types/models/DevConsole'
+import { getAddressSyncSignal, walletSyncQueue } from '@/utils/accountSyncRuns'
 import * as devConsole from '@/utils/devConsole'
 import * as networkLog from '@/utils/networkLog'
 import { getPin } from '@/utils/pin'
@@ -243,6 +244,27 @@ describe('secureWipeAfterMaxPinTries', () => {
 
     expect(useNetworkLogStore.getState().entries).toStrictEqual([])
     expect(readNetworkLogEntries()).toStrictEqual([])
+  })
+
+  it('stops wallet + address syncs before clearing network log', async () => {
+    const addressSignal = getAddressSyncSignal()
+    const walletSync = walletSyncQueue.enqueue(
+      'acc',
+      () => Promise.race<null>([]),
+      { timeoutMs: 60_000 }
+    )
+    const clear = networkLog.clearNetworkLog
+    const abortedAtClear: boolean[] = []
+    jest.spyOn(networkLog, 'clearNetworkLog').mockImplementationOnce(() => {
+      abortedAtClear.push(addressSignal.aborted)
+      return clear()
+    })
+
+    await secureWipeAllWalletData()
+
+    expect(abortedAtClear).toStrictEqual([true])
+    await expect(walletSync).resolves.toBeNull()
+    expect(getAddressSyncSignal().aborted).toBe(false)
   })
 
   it('reports incomplete wipe, network log not cleared', async () => {

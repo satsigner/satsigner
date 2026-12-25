@@ -53,6 +53,25 @@ describe('getAddressTxs', () => {
     )
   })
 
+  it('requests no further page after abort', async () => {
+    const controller = new AbortController()
+    jest.mocked(global.fetch).mockImplementationOnce(() => {
+      controller.abort()
+      return Promise.resolve({
+        headers: { get: () => 'application/json' },
+        json: () => Promise.resolve(page('a', 25)),
+        ok: true
+      })
+    })
+
+    await expect(
+      new Esplora('https://x', undefined, controller.signal).getAddressTxs(
+        ADDRESS
+      )
+    ).rejects.toThrow('sync-cancelled')
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+  })
+
   it('pages through servers that return 50 confirmed txs per page', async () => {
     mockPages(page('a', 50), page('b', 10))
 

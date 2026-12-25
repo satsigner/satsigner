@@ -13,6 +13,7 @@ import {
 } from '@/types/models/Esplora'
 import type { EsploraTx } from '@/types/models/Esplora'
 import type { NetworkContext } from '@/types/models/NetworkLog'
+import { throwIfAborted } from '@/utils/abortSignal'
 import { withNetworkEvent } from '@/utils/networkLog'
 import { getChainApiTag } from '@/utils/networkLogClassify'
 
@@ -34,13 +35,16 @@ function isFullAddressTxsPage(page: EsploraTx[]) {
 export default class Esplora {
   public esploraUrl: string
   private readonly context?: NetworkContext
+  private readonly signal?: AbortSignal
 
-  constructor(url: string, context?: NetworkContext) {
+  constructor(url: string, context?: NetworkContext, signal?: AbortSignal) {
     this.esploraUrl = url
     this.context = context
+    this.signal = signal
   }
 
   async _call(params: string, method: 'GET' | 'POST' = 'GET', body?: string) {
+    throwIfAborted(this.signal)
     try {
       const response = await withNetworkEvent(
         getChainApiTag(params, method, this.context),

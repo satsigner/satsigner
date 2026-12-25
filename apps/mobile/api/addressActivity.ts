@@ -3,10 +3,12 @@ import { assertElectrumReachable } from '@/api/electrumReachability'
 import Esplora from '@/api/esplora'
 import {
   QUICK_CHECK_ELECTRUM_BATCH_SIZE,
-  QUICK_CHECK_ESPLORA_PARALLEL_REQUESTS
+  QUICK_CHECK_ESPLORA_PARALLEL_REQUESTS,
+  SYNC_CANCELLED_ERROR
 } from '@/constants/sync'
 import type { StatusHashMap } from '@/storage/electrumStatusCache'
 import type { Server } from '@/types/settings/blockchain'
+import { throwIfAborted } from '@/utils/abortSignal'
 import { chunk } from '@/utils/array'
 import type { AddressActivity } from '@/utils/quickCheck'
 
@@ -22,14 +24,6 @@ type ReadOptions = {
   /** Called with freshly observed Electrum status hashes for caching. */
   onStatusHashes?: (hashes: StatusHashMap) => void
   signal?: AbortSignal
-}
-
-const CANCELLED_MESSAGE = 'Address activity read cancelled'
-
-function throwIfAborted(signal: AbortSignal | undefined) {
-  if (signal?.aborted) {
-    throw new Error(CANCELLED_MESSAGE)
-  }
 }
 
 /**
@@ -49,7 +43,7 @@ async function raceAbort<T>(
     // Reject first: onAbort can reject `request` synchronously, and the
     // race must report the cancellation, not the closed socket.
     listener.handle = () => {
-      reject(new Error(CANCELLED_MESSAGE))
+      reject(new Error(SYNC_CANCELLED_ERROR))
       onAbort?.()
     }
     if (signal.aborted) {
