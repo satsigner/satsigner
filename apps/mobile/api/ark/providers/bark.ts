@@ -37,6 +37,7 @@ import type {
 } from '@secondts/bark-react-native'
 
 import { registerArkProvider } from '@/api/ark/registry'
+import { recordNetworkOperation } from '@/api/networkLog/recorder'
 import {
   ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
   ARK_BOARD_EXPIRY_HEIGHT,
@@ -101,14 +102,11 @@ import {
   isDevConsoleAvailable
 } from '@/utils/devConsole'
 import { decodeLightningInvoice } from '@/utils/lightningInvoiceDecoder'
-import { recordNetworkOperation } from '@/api/networkLog/recorder'
 import { normalizeMnemonic } from '@/utils/seed'
 import { withTimeout } from '@/utils/time'
 
 const walletCache = new Map<string, WalletLike>()
-
-// Servers each wallet was opened with, named in the network log.
-const walletServers = new Map<string, ArkServer>()
+const serverByWalletAccount = new Map<string, ArkServer>()
 const onchainWalletCache = new Map<string, OnchainWalletLike>()
 const inflightOpens = new Map<string, Promise<void>>()
 const inflightSyncs = new Map<string, Promise<void>>()
@@ -146,7 +144,7 @@ function logged<Args extends unknown[], Result>(
       {
         event,
         source: 'native',
-        url: walletServers.get(accountId)?.[server] ?? ''
+        url: serverByWalletAccount.get(accountId)?.[server] ?? ''
       },
       () => operation(accountId, ...args)
     )
@@ -288,7 +286,7 @@ const openLoggedWallets = logged(
 async function openWalletWithOnchain(args: ArkWalletArgs): Promise<void> {
   const generation = getWalletGeneration(args.accountId)
   claimSeed(args)
-  walletServers.set(args.accountId, args.server)
+  serverByWalletAccount.set(args.accountId, args.server)
   await openLoggedWallets(args.accountId, args).catch((error: unknown) => {
     // A release in between already dropped the claim, and a later open of
     // this account may hold it again.

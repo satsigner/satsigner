@@ -18,9 +18,7 @@ const coreNodeWork = new Map<string, Promise<unknown>>()
 
 // Watch-only address syncs run outside the queue and share this signal.
 const addressSyncs = { controller: new AbortController() }
-
-// The signal of the latest address sync per account.
-const addressSyncRuns = new Map<string, AbortSignal>()
+const latestAddressSyncSignals = new Map<string, AbortSignal>()
 
 /** Drops a queued sync of the account or makes a running one drop its result. */
 function cancelAccountSync(accountId: string) {
@@ -37,14 +35,14 @@ function cancelAllAccountSyncs() {
 /** The returned signal aborts with `cancelAllAccountSyncs`. */
 function startAddressSync(accountId: string): AbortSignal {
   const { signal } = addressSyncs.controller
-  addressSyncRuns.set(accountId, signal)
+  latestAddressSyncSignals.set(accountId, signal)
   return signal
 }
 
 /** A cancelled run that settles late leaves the status to a newer one. */
 function settleCancelledAddressSync(accountId: string, signal: AbortSignal) {
-  if (addressSyncRuns.get(accountId) === signal) {
-    addressSyncRuns.delete(accountId)
+  if (latestAddressSyncSignals.get(accountId) === signal) {
+    latestAddressSyncSignals.delete(accountId)
     settleCancelledSyncStatus(accountId)
   }
 }

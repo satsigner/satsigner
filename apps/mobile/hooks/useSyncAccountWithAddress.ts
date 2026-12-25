@@ -229,7 +229,6 @@ function useSyncAccountWithAddress() {
       .filter((descriptor) => descriptor.startsWith('addr'))
   }
 
-  /** Resolves to null when the sync is cancelled. */
   async function syncAccountWithAddress(
     account: Account,
     reportError: SyncErrorReporter = reportSyncFailure
