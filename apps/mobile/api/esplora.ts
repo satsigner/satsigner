@@ -55,7 +55,8 @@ export default class Esplora {
             headers: {
               'Content-Type': 'text/plain'
             },
-            method
+            method,
+            signal: this.signal
           })
       )
 

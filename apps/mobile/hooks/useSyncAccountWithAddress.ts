@@ -18,8 +18,8 @@ import type { Transaction } from '@/types/models/Transaction'
 import { throwIfAborted } from '@/utils/abortSignal'
 import { updateAccountObjectLabels } from '@/utils/account'
 import {
-  getAddressSyncSignal,
-  settleCancelledSyncStatus
+  settleCancelledAddressSync,
+  startAddressSync
 } from '@/utils/accountSyncRuns'
 import { applyAddressSnapshot } from '@/utils/addressSync'
 import { decryptAccountKeySecrets } from '@/utils/decryption'
@@ -158,6 +158,7 @@ function useSyncAccountWithAddress() {
     }
 
     try {
+      throwIfAborted(signal)
       if (backend === 'electrum') {
         await assertElectrumReachable(url)
       }
@@ -202,7 +203,7 @@ function useSyncAccountWithAddress() {
       return updatedAccount
     } catch (error) {
       if (signal.aborted) {
-        settleCancelledSyncStatus(account.id)
+        settleCancelledAddressSync(account.id, signal)
         setLoading(false)
         return null
       }
@@ -233,7 +234,7 @@ function useSyncAccountWithAddress() {
     account: Account,
     reportError: SyncErrorReporter = reportSyncFailure
   ): Promise<Account | null> {
-    const signal = getAddressSyncSignal()
+    const signal = startAddressSync(account.id)
     const latest =
       useAccountsStore.getState().accounts.find((a) => a.id === account.id) ??
       account
