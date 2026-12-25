@@ -1,4 +1,6 @@
-import { getMeltInputFee } from '@/api/ecash'
+import { Wallet } from '@cashu/cashu-ts'
+
+import { clearWalletCache, getMeltInputFee } from '@/api/ecash'
 import type { EcashProof, MeltQuote } from '@/types/models/Ecash'
 
 const FEE_PPK = 100
@@ -48,6 +50,29 @@ function proofs(count: number, amount: number): EcashProof[] {
     secret: `secret-${index}`
   }))
 }
+
+describe('mint wallet cache', () => {
+  beforeEach(() => {
+    clearWalletCache()
+    jest.mocked(Wallet).mockClear()
+  })
+
+  it('shares one wallet between two spellings of a mint URL', async () => {
+    const otherSpelling = { ...quote(60, 4), mintUrl: 'https://Mint.example/' }
+
+    await getMeltInputFee('acc', quote(60, 4), proofs(1, 128))
+    await getMeltInputFee('acc', otherSpelling, proofs(1, 128))
+
+    expect(Wallet).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the wallets of two accounts apart', async () => {
+    await getMeltInputFee('acc', quote(60, 4), proofs(1, 128))
+    await getMeltInputFee('other', quote(60, 4), proofs(1, 128))
+
+    expect(Wallet).toHaveBeenCalledTimes(2)
+  })
+})
 
 describe('getMeltInputFee', () => {
   it('adds the fee of the swapped inputs to the fee of the melted proofs', async () => {

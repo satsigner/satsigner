@@ -49,7 +49,7 @@ import type {
 import { toEcashMeltStatus } from '@/utils/ecashMelt'
 import { toChangeOutput, unblindChange } from '@/utils/ecashMeltChange'
 import { meltSatsNeeded } from '@/utils/ecashMintRoute'
-import { isSameMintUrl } from '@/utils/ecashMintUrl'
+import { isSameMintUrl, normalizeMintUrl } from '@/utils/ecashMintUrl'
 import { AppError } from '@/utils/errors'
 import { isRecord } from '@/utils/object'
 import { withTimeout } from '@/utils/time'
@@ -62,8 +62,10 @@ type KeysetResponse = {
 
 const walletCache = new Map<string, Wallet>()
 
+// One wallet per mint, however its URL is spelled: a second wallet would count
+// its secrets on its own and reuse numbers the mint already signed.
 function walletCacheKey(accountId: string, mintUrl: string): string {
-  return `${accountId}:${mintUrl}`
+  return `${accountId}:${normalizeMintUrl(mintUrl)}`
 }
 
 /** Keysets entry from a raw `/v1/keysets` body; malformed entries are skipped. */
