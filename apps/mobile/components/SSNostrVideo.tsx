@@ -53,6 +53,10 @@ function SSNostrVideoPoster({ embed, failed }: SSNostrVideoPosterProps) {
   )
 }
 
+function keepTouch() {
+  return true
+}
+
 function SSNostrVideoPlayer({ embed }: SSNostrVideoProps) {
   const markVideoFailed = useNostrVideoStore((state) => state.markVideoFailed)
   const [controlsEnabled, setControlsEnabled] = useState(false)
@@ -75,7 +79,11 @@ function SSNostrVideoPlayer({ embed }: SSNostrVideoProps) {
   }
 
   return (
-    <View style={styles.frame}>
+    <View
+      // Keeps taps on the native controls from pressing the note row around it.
+      onStartShouldSetResponder={controlsEnabled ? keepTouch : undefined}
+      style={styles.frame}
+    >
       <VideoView
         contentFit="contain"
         nativeControls={controlsEnabled}
