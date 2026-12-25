@@ -2,6 +2,7 @@ import {
   NETWORK_LOG_INTERRUPTED_ERROR,
   NETWORK_LOG_MAX_ENTRIES
 } from '@/constants/networkLog'
+import { mmkvStorage } from '@/storage/mmkv'
 import { readNetworkLogEntries } from '@/storage/networkLog'
 import { useNetworkLogStore } from '@/store/networkLog'
 import {
@@ -89,6 +90,16 @@ describe('network log recorder', () => {
       { status: 'success' },
       { error: 'boom', status: 'failed' }
     ])
+  })
+
+  it('returns operation result when settings write fails', async () => {
+    const setItem = jest
+      .spyOn(mmkvStorage, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('disk full')
+      })
+    await expect(recordNetworkOperation(REQUEST, () => 7)).resolves.toBe(7)
+    setItem.mockRestore()
   })
 
   it('restores outer tag after nested tag and after throw', () => {

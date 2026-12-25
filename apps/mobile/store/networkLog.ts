@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
+import type { StateStorage } from 'zustand/middleware'
 
 import {
   NETWORK_LOG_FIELDS,
@@ -25,6 +26,19 @@ type NetworkLogAction = {
   setEntries: (entries: NetworkLogEntry[]) => void
   setVisibleFields: (visibleFields: NetworkLogField[]) => void
   updateEntry: (entry: NetworkLogEntry) => void
+}
+
+// Every logged request runs this write. A full disk must not turn a payment
+// that went through into a failed one.
+const settingsStorage: StateStorage = {
+  ...mmkvStorage,
+  setItem: (name, value) => {
+    try {
+      mmkvStorage.setItem(name, value)
+    } catch {
+      /* the setting still applies until the app closes */
+    }
+  }
 }
 
 export const useNetworkLogStore = create<NetworkLogState & NetworkLogAction>()(
@@ -55,7 +69,7 @@ export const useNetworkLogStore = create<NetworkLogState & NetworkLogAction>()(
         enabled: state.enabled,
         visibleFields: state.visibleFields
       }),
-      storage: createJSONStorage(() => mmkvStorage)
+      storage: createJSONStorage(() => settingsStorage)
     }
   )
 )
