@@ -405,8 +405,12 @@ export default function SignTransaction() {
   // The store's psbt may be a mock without txid() — derive from the PSBT
   // bytes first, same ground-truth rule as the chart model.
   const displayTxid = (() => {
+    const signedTxid = txidFromSignedDraft(signedPsbtBase64, signedTx)
+    if (signedTxid) {
+      return signedTxid
+    }
     if (!psbt) {
-      return txidFromSignedDraft(signedPsbtBase64, signedTx) ?? ''
+      return ''
     }
     const base64 = typeof psbt.toBase64 === 'function' ? psbt.toBase64() : ''
     return (
