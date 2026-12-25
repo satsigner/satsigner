@@ -11,7 +11,10 @@ import {
   markRelayEose,
   markRelayFailed,
   normalizeRelayUrl,
-  resetRelayHealth
+  resetRelayHealth,
+  subscribeRelayPoolChanges,
+  subscribeRelayReconnects,
+  trackNdkRelayHealth
 } from '@/api/nostrRelayHealth'
 import { NOSTR_RELAY_COOLDOWN_MS } from '@/constants/nostr'
 import { NostrNoRelaysError } from '@/utils/errors'
@@ -37,8 +40,12 @@ function createFakeNdk(urls: string[]) {
     connected.add(url)
     pool.emit('relay:connect', { url })
   }
+  function dropRelay(url: string) {
+    connected.delete(url)
+    pool.emit('relay:disconnect', { url })
+  }
   // Test double: only the pool surface connectToFirstRelay touches.
-  return { connectRelay, ndk: fake as unknown as NDK }
+  return { connectRelay, dropRelay, ndk: fake as unknown as NDK }
 }
 
 describe('nostrRelayHealth', () => {
@@ -102,5 +109,41 @@ describe('nostrRelayHealth', () => {
     await expect(pending).rejects.toBeInstanceOf(NostrNoRelaysError)
     expect(isRelayCoolingDown(RELAY_A)).toBe(true)
     expect(isRelayCoolingDown(RELAY_B)).toBe(true)
+  })
+
+  it('reports a relay that comes back, but not its first connection', () => {
+    const { connectRelay, dropRelay, ndk } = createFakeNdk([RELAY_A, RELAY_B])
+    const onReconnect = jest.fn()
+    const unsubscribe = subscribeRelayReconnects(onReconnect)
+    trackNdkRelayHealth(ndk)
+
+    connectRelay(RELAY_A)
+    connectRelay(RELAY_B)
+    expect(onReconnect).not.toHaveBeenCalled()
+
+    dropRelay(RELAY_A)
+    connectRelay(RELAY_A)
+    expect(onReconnect).toHaveBeenCalledTimes(1)
+    expect(onReconnect).toHaveBeenCalledWith(ndk)
+
+    unsubscribe()
+    dropRelay(RELAY_A)
+    connectRelay(RELAY_A)
+    expect(onReconnect).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports every connect and disconnect of a tracked pool', () => {
+    const { connectRelay, dropRelay, ndk } = createFakeNdk([RELAY_A])
+    const onChange = jest.fn()
+    const unsubscribe = subscribeRelayPoolChanges(onChange)
+    trackNdkRelayHealth(ndk)
+
+    connectRelay(RELAY_A)
+    dropRelay(RELAY_A)
+    expect(onChange).toHaveBeenCalledTimes(2)
+
+    unsubscribe()
+    connectRelay(RELAY_A)
+    expect(onChange).toHaveBeenCalledTimes(2)
   })
 })

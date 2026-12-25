@@ -4,6 +4,7 @@ import { getPublicKey } from 'nostr-tools'
 import * as nostrKinds from 'nostr-tools/kinds'
 import { z } from 'zod'
 
+import { findNdkForRelays } from '@/api/ndkRegistry'
 import { NostrAPI } from '@/api/nostr'
 import {
   createChatRumor,
@@ -1629,6 +1630,14 @@ function createChatPipeline(identity: ChatIdentity): ChatPipeline {
     },
     onBackground: () => {
       pauseChatPipeline(pipeline)
+    },
+    onRelayReconnect: (ndk) => {
+      if (
+        isActivePipeline(pipeline) &&
+        findNdkForRelays(pipeline.relays) === ndk
+      ) {
+        void startChatPipeline(pipeline)
+      }
     }
   })
   return pipeline
