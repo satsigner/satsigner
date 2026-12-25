@@ -5,6 +5,7 @@ import { StyleSheet } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
+import { clearNetworkLog } from '@/api/networkLog/recorder'
 import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
 import SSModal from '@/components/SSModal'
@@ -14,31 +15,29 @@ import SSNetworkLogRow from '@/components/SSNetworkLogRow'
 import SSSearchResultsList from '@/components/SSSearchResultsList'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
+import { NETWORK_LOG_NO_FILTERS } from '@/constants/networkLog'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { tn as _tn } from '@/locales'
 import { useNetworkLogStore } from '@/store/networkLog'
+import { useNetworkLogSettingsStore } from '@/store/networkLogSettings'
 import type {
   NetworkLogEntry,
-  NetworkLogField
+  NetworkLogField,
+  NetworkLogFilterKey,
+  NetworkLogFilters
 } from '@/types/models/NetworkLog'
 import { saveFile } from '@/utils/filesystem'
-import { clearNetworkLog } from '@/utils/networkLog'
 import {
   describeNetworkLogFilters,
-  EMPTY_NETWORK_LOG_FILTERS,
   filterNetworkLog,
   getNetworkLogFilename,
   getNetworkLogFilterOptions,
   networkLogToCsv,
   toggleNetworkLogField,
   toggleNetworkLogFilter
-} from '@/utils/networkLogView'
-import type {
-  NetworkLogFilterKey,
-  NetworkLogFilters
-} from '@/utils/networkLogView'
+} from '@/utils/networkLog/view'
 
 const tn = _tn('settings.developer.network')
 
@@ -49,11 +48,11 @@ function getEntryKey(entry: NetworkLogEntry) {
 }
 
 export default function DeveloperNetwork() {
-  const [enabled, liveEntries, setEnabled, setVisibleFields, visibleFields] =
-    useNetworkLogStore(
+  const liveEntries = useNetworkLogStore((state) => state.entries)
+  const [enabled, setEnabled, setVisibleFields, visibleFields] =
+    useNetworkLogSettingsStore(
       useShallow((state) => [
         state.enabled,
-        state.entries,
         state.setEnabled,
         state.setVisibleFields,
         state.visibleFields
@@ -64,7 +63,7 @@ export default function DeveloperNetwork() {
   const entries = useDeferredValue(liveEntries)
 
   const [query, setQuery] = useState('')
-  const [filters, setFilters] = useState(EMPTY_NETWORK_LOG_FILTERS)
+  const [filters, setFilters] = useState(NETWORK_LOG_NO_FILTERS)
   const [sheet, setSheet] = useState<NetworkLogSheet>('none')
   const [exporting, setExporting] = useState(false)
 
@@ -76,7 +75,7 @@ export default function DeveloperNetwork() {
 
   function handleClearFilters() {
     setQuery('')
-    setFilters(EMPTY_NETWORK_LOG_FILTERS)
+    setFilters(NETWORK_LOG_NO_FILTERS)
   }
 
   function handleToggleFilter<Key extends NetworkLogFilterKey>(
@@ -197,7 +196,7 @@ export default function DeveloperNetwork() {
       <SSNetworkLogFilterModal
         filters={filters}
         onClose={closeSheet}
-        onReset={() => setFilters(EMPTY_NETWORK_LOG_FILTERS)}
+        onReset={() => setFilters(NETWORK_LOG_NO_FILTERS)}
         onToggle={handleToggleFilter}
         options={getNetworkLogFilterOptions(entries)}
         visible={sheet === 'filters'}

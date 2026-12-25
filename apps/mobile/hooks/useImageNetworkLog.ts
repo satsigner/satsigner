@@ -3,8 +3,8 @@ import { useRef } from 'react'
 import { NETWORK_RESULT_CANCELLED } from '@/constants/networkLog'
 import { useMountEffect } from '@/hooks/useMountEffect'
 import type { NetworkEvent } from '@/types/models/NetworkLog'
-import { startNetworkEntry } from '@/utils/networkLog'
-import type { FinishNetworkEntry } from '@/utils/networkLog'
+import { startNetworkEntry } from '@/api/networkLog/recorder'
+import type { FinishNetworkEntry } from '@/types/models/NetworkLog'
 
 /**
  * Image and video views load natively, out of sight of the fetch log. These

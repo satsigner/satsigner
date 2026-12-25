@@ -1,7 +1,7 @@
 import {
   sanitizeNetworkError,
   sanitizeNetworkUrl
-} from '@/utils/networkLogSanitize'
+} from '@/utils/networkLog/sanitize'
 
 const TXID = 'a'.repeat(64)
 

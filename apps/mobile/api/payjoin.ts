@@ -1,4 +1,5 @@
 import { boardArkPsbt } from '@/api/ark'
+import { fetchForEvent } from '@/api/networkLog/recorder'
 import {
   createReceiverSession,
   createSenderSession,
@@ -47,7 +48,6 @@ import { capTtlToArkBoardCosignSession } from '@/utils/arkBoardFunding'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import { SigningCancelledError } from '@/utils/errors'
 import { isSuccessfulHttpStatus } from '@/utils/http'
-import { fetchForEvent } from '@/utils/networkLog'
 import {
   compactError,
   mailboxFromEndpoint,

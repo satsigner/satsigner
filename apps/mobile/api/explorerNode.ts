@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import ElectrumClient, { closeElectrumClientQuietly } from '@/api/electrum'
+import { fetchForEvent } from '@/api/networkLog/recorder'
 import BitcoinRpc from '@/api/rpc'
 import { MAINNET_P2P_PORT } from '@/constants/btc'
 import {
@@ -15,7 +16,6 @@ import type {
   Network,
   RpcCredentials
 } from '@/types/settings/blockchain'
-import { fetchForEvent } from '@/utils/networkLog'
 import { formatCoreVersion, formatRpcBanner } from '@/utils/rpcBanner'
 
 export type BackendServerInfo = {

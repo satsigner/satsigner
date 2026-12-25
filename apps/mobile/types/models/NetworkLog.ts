@@ -36,6 +36,9 @@ export type NetworkResult = {
   statusCode?: number
 }
 
+/** `null`: the request turned out not to leave the device. */
+export type FinishNetworkEntry = (result: NetworkResult | null) => void
+
 export type NetworkLogEntry = {
   context: NetworkContext
   durationMs?: number
@@ -50,4 +53,41 @@ export type NetworkLogEntry = {
   statusCode?: number
   time: number
   url: string
+}
+
+export type NetworkLogFilters = {
+  context: NetworkContext[]
+  method: string[]
+  protocol: NetworkProtocol[]
+  status: NetworkStatus[]
+}
+
+export type NetworkLogFilterKey = keyof NetworkLogFilters
+
+export type NetworkLogEntriesStore = {
+  getState: () => {
+    entries: NetworkLogEntry[]
+    setEntries: (entries: NetworkLogEntry[]) => void
+  }
+}
+
+export type NetworkLogSettingsStore = {
+  getState: () => { enabled: boolean }
+}
+
+export type NostrRequestType = 'AUTH' | 'COUNT' | 'EVENT' | 'REQ'
+
+/** A relay message that expects an answer, keyed so the answer finds it. */
+export type NostrRequest = {
+  key: string
+  kind: 'request'
+  type: NostrRequestType
+}
+
+export type NostrCancel = { key: string; kind: 'cancel' }
+
+export type NostrAnswer = {
+  accepted: boolean
+  key: string
+  reason?: string
 }

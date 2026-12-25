@@ -1,10 +1,20 @@
-import type { NetworkContext, NetworkEvent } from '@/types/models/NetworkLog'
+import type {
+  NetworkContext,
+  NetworkEvent,
+  NetworkLogFilterKey,
+  NetworkLogFilters,
+  NostrRequestType
+} from '@/types/models/NetworkLog'
 
-/** Entries kept in memory and on disk. */
 export const NETWORK_LOG_MAX_ENTRIES = 2000
 
 export const NETWORK_LOG_MAX_URL_LENGTH = 2048
 export const NETWORK_LOG_MAX_ERROR_LENGTH = 300
+
+// Servers choose the text of errors, and nostr posts the URLs of images. Input
+// is cut to this multiple of the output length before any regex runs, so
+// hostile text cannot stall the JS thread.
+export const NETWORK_LOG_RAW_LENGTH_FACTOR = 4
 
 export const NETWORK_LOG_INTERRUPTED_ERROR = 'interrupted'
 export const NETWORK_LOG_REJECTED_ERROR = 'rejected'
@@ -60,6 +70,20 @@ export const NETWORK_LOG_FIELDS = [
   'source',
   'error'
 ] as const
+
+export const NETWORK_LOG_FILTER_KEYS = [
+  'context',
+  'protocol',
+  'method',
+  'status'
+] as const satisfies NetworkLogFilterKey[]
+
+export const NETWORK_LOG_NO_FILTERS: NetworkLogFilters = {
+  context: [],
+  method: [],
+  protocol: [],
+  status: []
+}
 
 /** Every event that reaches the network, with the context it belongs to. */
 export const NETWORK_EVENTS = {
@@ -147,3 +171,10 @@ export const NETWORK_EVENTS_SECRET_URL: ReadonlySet<NetworkEvent> = new Set([
   'lightningWithdraw',
   'lightningWithdrawFetch'
 ])
+
+export const NETWORK_EVENTS_NOSTR: Record<NostrRequestType, NetworkEvent> = {
+  AUTH: 'nostrRelayAuth',
+  COUNT: 'nostrEventFetch',
+  EVENT: 'nostrEventPublish',
+  REQ: 'nostrEventFetch'
+}

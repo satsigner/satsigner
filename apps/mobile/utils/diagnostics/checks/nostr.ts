@@ -7,6 +7,7 @@ import {
   disconnectNdkPool,
   ndkRegistry
 } from '@/api/ndkRegistry'
+import { fetchForEvent } from '@/api/networkLog/recorder'
 import { NostrAPI } from '@/api/nostr'
 import {
   connectToFirstRelay,
@@ -44,7 +45,6 @@ import { useAccountsStore } from '@/store/accounts'
 import { useNip46Store } from '@/store/nip46'
 import { useNostrStore } from '@/store/nostr'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
-import { fetchForEvent } from '@/utils/networkLog'
 import { getPubKeyHexFromNpub } from '@/utils/nostr'
 import { getChatPipelineStatus } from '@/utils/nostrChat'
 import { getNostrIdentityRelays } from '@/utils/nostrContacts'

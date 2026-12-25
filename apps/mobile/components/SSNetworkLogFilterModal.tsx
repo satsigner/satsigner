@@ -4,19 +4,17 @@ import SSButton from '@/components/SSButton'
 import SSModal from '@/components/SSModal'
 import SSPressable from '@/components/SSPressable'
 import SSText from '@/components/SSText'
+import { NETWORK_LOG_FILTER_KEYS } from '@/constants/networkLog'
 import SSHStack from '@/layouts/SSHStack'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
-import {
-  getNetworkLogFilterLabel,
-  NETWORK_LOG_FILTER_KEYS
-} from '@/utils/networkLogView'
 import type {
   NetworkLogFilterKey,
   NetworkLogFilters
-} from '@/utils/networkLogView'
+} from '@/types/models/NetworkLog'
+import { getNetworkLogFilterLabel } from '@/utils/networkLog/view'
 
 type ToggleNetworkLogFilter = <Key extends NetworkLogFilterKey>(
   key: Key,

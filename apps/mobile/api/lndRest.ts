@@ -2,6 +2,7 @@ import { Buffer } from 'buffer'
 
 import TcpSocket from 'react-native-tcp-socket'
 
+import { recordNetworkOperation } from '@/api/networkLog/recorder'
 import { LND_REST_TIMEOUT_MS } from '@/constants/lightning'
 import type { LNDConfig } from '@/types/models/Lightning'
 import { RequestTimeoutError } from '@/utils/errors'
@@ -25,8 +26,7 @@ import {
   tryParseHttp1Response
 } from '@/utils/lndHttpMessage'
 import { pairingCertToPem } from '@/utils/lndTlsCert'
-import { recordNetworkOperation } from '@/utils/networkLog'
-import { getLndEvent } from '@/utils/networkLogClassify'
+import { getLndEvent } from '@/utils/networkLog/classify'
 
 type LndRestRequestInit = {
   body?: string

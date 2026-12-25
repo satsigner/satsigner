@@ -2,15 +2,16 @@ import { createElement } from 'react'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
 
+import { startNetworkEntry } from '@/api/networkLog/recorder'
 import DeveloperNetwork from '@/app/(authenticated)/(tabs)/(signer,explorer,converter)/settings/developerNetwork'
 import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
 import SSNetworkLogRow from '@/components/SSNetworkLogRow'
 import SSTextInput from '@/components/SSTextInput'
-import { useNetworkLogStore } from '@/store/networkLog'
+import { useNetworkLogSettingsStore } from '@/store/networkLogSettings'
+import { resetNetworkLog } from '@/tests/utils/networkLog'
 import { required } from '@/tests/utils/required'
 import * as filesystem from '@/utils/filesystem'
-import { clearNetworkLog, startNetworkEntry } from '@/utils/networkLog'
 
 jest.mock<Record<string, unknown>>('expo-router', () => ({
   Stack: { Screen: () => null }
@@ -56,7 +57,7 @@ function press(label: string, index = 0) {
 
 describe('developer network page', () => {
   beforeEach(async () => {
-    clearNetworkLog()
+    resetNetworkLog()
     startNetworkEntry({ event: 'priceFetch', url: 'https://a.b/price' })({
       ok: true
     })
@@ -98,7 +99,9 @@ describe('developer network page', () => {
       (node) => node.type === SSCheckbox && node.props.label === 'URL'
     )
     await act(() => checkbox.props.onPress())
-    expect(useNetworkLogStore.getState().visibleFields).not.toContain('url')
+    expect(useNetworkLogSettingsStore.getState().visibleFields).not.toContain(
+      'url'
+    )
   })
 
   it('clears log after confirmation', async () => {

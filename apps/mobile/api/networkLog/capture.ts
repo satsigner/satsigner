@@ -1,7 +1,12 @@
 import Constants from 'expo-constants'
 
+import {
+  getActiveNetworkTag,
+  startNetworkEntry
+} from '@/api/networkLog/recorder'
 import { HTTP_CLIENT_ERROR_RANGE_START } from '@/constants/http'
 import {
+  NETWORK_EVENTS_NOSTR,
   NETWORK_LOG_REJECTED_ERROR,
   NETWORK_RESULT_ABORTED,
   NETWORK_RESULT_CANCELLED,
@@ -11,29 +16,15 @@ import {
   NETWORK_RESULT_TIMED_OUT
 } from '@/constants/networkLog'
 import type {
-  NetworkEvent,
+  FinishNetworkEntry,
   NetworkRequest,
   NetworkResult
 } from '@/types/models/NetworkLog'
-import {
-  getActiveNetworkTag,
-  loadNetworkLog,
-  networkErrorMessage,
-  startNetworkEntry
-} from '@/utils/networkLog'
-import type { FinishNetworkEntry } from '@/utils/networkLog'
-import { classifyUrl } from '@/utils/networkLogClassify'
-import { parseNostrAnswer, parseNostrRequest } from '@/utils/networkLogNostr'
-import type { NostrRequest } from '@/utils/networkLogNostr'
+import { getErrorMessage } from '@/utils/error'
+import { classifyUrl } from '@/utils/networkLog/classify'
+import { parseNostrAnswer, parseNostrRequest } from '@/utils/networkLog/nostr'
 
 const DEFAULT_METHOD = 'GET'
-
-const NOSTR_REQUEST_EVENTS: Record<NostrRequest['type'], NetworkEvent> = {
-  AUTH: 'nostrRelayAuth',
-  COUNT: 'nostrEventFetch',
-  EVENT: 'nostrEventPublish',
-  REQ: 'nostrEventFetch'
-}
 
 // React Native's own fetch runs on XMLHttpRequest and would be logged twice.
 const capture = { insideFetch: false }
@@ -89,7 +80,7 @@ function captureFetch(): void {
       finish(httpResult(response.status))
       return response
     } catch (error) {
-      finish({ error: networkErrorMessage(error), ok: false })
+      finish({ error: getErrorMessage(error), ok: false })
       throw error
     }
   }
@@ -178,7 +169,7 @@ function createRelayMessageLog(url: string) {
       pending.set(
         message.key,
         startNetworkEntry({
-          event: NOSTR_REQUEST_EVENTS[message.type],
+          event: NETWORK_EVENTS_NOSTR[message.type],
           operation: message.type,
           url
         })
@@ -230,15 +221,12 @@ declare global {
  * Starts logging every request made from JavaScript. Runs after Expo installs
  * its fetch and before any library keeps a reference to the globals.
  */
-function installNetworkLog(): void {
+export function captureNetworkRequests(): void {
   if (globalThis.__satsignerNetworkLog__) {
     return
   }
   globalThis.__satsignerNetworkLog__ = true
-  loadNetworkLog()
   captureFetch()
   captureXmlHttpRequest()
   captureWebSocket()
 }
-
-installNetworkLog()

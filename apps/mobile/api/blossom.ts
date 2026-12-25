@@ -9,6 +9,7 @@ import * as nostrKinds from 'nostr-tools/kinds'
 import QuickCrypto from 'react-native-quick-crypto'
 import { z } from 'zod'
 
+import { fetchForEvent, withNetworkEvent } from '@/api/networkLog/recorder'
 import { HTTP_STATUS } from '@/constants/http'
 import {
   NOSTR_BLOSSOM_AUTH_EXPIRY_SECS,
@@ -17,7 +18,6 @@ import {
 } from '@/constants/nostr'
 import { MS_PER_SECOND } from '@/constants/time'
 import { isSuccessfulHttpStatus } from '@/utils/http'
-import { fetchForEvent, withNetworkEvent } from '@/utils/networkLog'
 import { getSecretFromNsec } from '@/utils/nostr'
 import { isRecord } from '@/utils/object'
 import { optionalLenient, withFallback } from '@/utils/schema'

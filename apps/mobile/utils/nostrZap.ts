@@ -12,6 +12,7 @@ import {
 import type { Event } from 'nostr-tools'
 import * as nostrKinds from 'nostr-tools/kinds'
 
+import { fetchForEvent } from '@/api/networkLog/recorder'
 import { fetchProfilesCoalesced } from '@/api/nostrProfileFetcher'
 import { collectFromRelays } from '@/api/nostrRelayCollect'
 import { MILLISATS_PER_SAT } from '@/constants/btc'
@@ -40,7 +41,6 @@ import type {
 } from '@/types/models/Nostr'
 import { formatNpub } from '@/utils/format'
 import { assertHttpsUrl, fetchLNURLPayDetails } from '@/utils/lnurl'
-import { fetchForEvent } from '@/utils/networkLog'
 import { getSecretFromNsec } from '@/utils/nostr'
 import { getNostrErrorCode } from '@/utils/nostrErrorMessage'
 import { getNostrTagValue } from '@/utils/nostrEvent'

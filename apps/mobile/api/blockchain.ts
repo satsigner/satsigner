@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { withNetworkEvent } from '@/api/networkLog/recorder'
 import { SATS_PER_BITCOIN } from '@/constants/btc'
 import {
   BlockSchema,
@@ -22,8 +23,7 @@ import type {
   TxPriority
 } from '@/types/models/Blockchain'
 import type { NetworkContext } from '@/types/models/NetworkLog'
-import { withNetworkEvent } from '@/utils/networkLog'
-import { getChainApiTag } from '@/utils/networkLogClassify'
+import { getChainApiTag } from '@/utils/networkLog/classify'
 
 const satoshiToFiat = (btcFiatPrice: number, sats: number, decimals = 2) =>
   Number(((btcFiatPrice * sats) / SATS_PER_BITCOIN).toFixed(decimals))

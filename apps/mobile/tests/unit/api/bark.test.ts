@@ -1,7 +1,7 @@
 import * as barkModule from '@secondts/bark-react-native'
 
-import '@/api/ark/providers/bark'
 import { getArkProvider } from '@/api/ark/registry'
+import '@/api/ark/providers/bark'
 import {
   ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
   ARK_BOARD_PAYJOIN_NATIVE_MISSING,
@@ -10,10 +10,9 @@ import {
   ARK_WALLET_RELEASED_WHILE_OPENING
 } from '@/constants/ark'
 import { useDevConsoleStore } from '@/store/devConsole'
-import { useNetworkLogStore } from '@/store/networkLog'
+import { getNetworkLogEntries, resetNetworkLog } from '@/tests/utils/networkLog'
 import type { ArkServer, ArkWalletProvider } from '@/types/models/Ark'
 import { ArkOperationBusyError, ArkSeedInUseError } from '@/utils/arkError'
-import { clearNetworkLog } from '@/utils/networkLog'
 
 // jest.config.js maps @secondts/bark-react-native to the manual mock in
 // __mocks__; these test-only helpers exist there, not in the real package.
@@ -198,9 +197,9 @@ describe('bark provider', () => {
   })
 
   it('logs wallet open + sync with Ark server URL', async () => {
-    clearNetworkLog()
+    resetNetworkLog()
     await openWallet('log1', buildFakeWallet())
-    expect(useNetworkLogStore.getState().entries).toMatchObject([
+    expect(getNetworkLogEntries()).toMatchObject([
       { event: 'arkWalletOpen', status: 'success', url: SERVER.arkUrl },
       { event: 'arkWalletSync', status: 'success', url: SERVER.arkUrl }
     ])
@@ -208,9 +207,9 @@ describe('bark provider', () => {
 
   it('logs Esplora call, returns its value unchanged', async () => {
     await openWalletWithOnchainFeeRate('log2', 1000n)
-    clearNetworkLog()
+    resetNetworkLog()
     await expect(provider.fetchOnchainFeeRate('log2')).resolves.toBe(4)
-    expect(useNetworkLogStore.getState().entries).toMatchObject([
+    expect(getNetworkLogEntries()).toMatchObject([
       {
         event: 'arkFeeFetch',
         source: 'native',
@@ -228,9 +227,9 @@ describe('bark provider', () => {
         startExitForEntireWallet: jest.fn().mockRejectedValue(error)
       })
     )
-    clearNetworkLog()
+    resetNetworkLog()
     await expect(provider.startExit('log3')).rejects.toBe(error)
-    expect(useNetworkLogStore.getState().entries).toMatchObject([
+    expect(getNetworkLogEntries()).toMatchObject([
       { error: 'server down', event: 'arkExit', status: 'failed' }
     ])
   })

@@ -1,3 +1,4 @@
+import { clearNetworkLog } from '@/api/networkLog/recorder'
 import { DURESS_KDF_KEY, DURESS_PIN_KEY, SALT_KEY_DURESS } from '@/config/auth'
 import { LAST_ROUTE_STORAGE_KEY } from '@/constants/navigation'
 import {
@@ -37,7 +38,6 @@ import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
 import { cancelAllAccountSyncs } from '@/utils/accountSyncRuns'
 import { getStoredKeySlotCount } from '@/utils/accountVaultData'
 import { wipeDevConsoleLog } from '@/utils/devConsole'
-import { clearNetworkLog } from '@/utils/networkLog'
 import { closeActiveChatPipeline } from '@/utils/nostrChat'
 import { stopNostrLifecycle } from '@/utils/nostrLifecycle'
 import { deleteAllNostrSecretsForWipe } from '@/utils/nostrSecrets'

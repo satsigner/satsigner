@@ -1,18 +1,15 @@
 import {
   NETWORK_EVENTS_SECRET_URL,
   NETWORK_LOG_MAX_ERROR_LENGTH,
-  NETWORK_LOG_MAX_URL_LENGTH
+  NETWORK_LOG_MAX_URL_LENGTH,
+  NETWORK_LOG_RAW_LENGTH_FACTOR
 } from '@/constants/networkLog'
 import type { NetworkEvent } from '@/types/models/NetworkLog'
 import { REDACTED, redactSecrets } from '@/utils/redactSecrets'
 
-// Servers choose the text of errors, and nostr posts the URLs of images. Input
-// is cut to this multiple of the output length, and repeats are bounded, so
-// hostile text cannot stall the JS thread in a regex.
-const RAW_LENGTH_FACTOR = 4
-
 // The second form covers passwords with an unescaped `/`, `?` or `#`. A port
-// before a path that holds an `@` is not one.
+// before a path that holds an `@` is not one. Repeats are bounded, as errors
+// and image URLs come from strangers.
 const URL_CREDENTIALS =
   /([a-z][a-z0-9+.-]{0,20}:\/\/)(?:[^/?#\s]*|[^/?#\s@:[]{0,256}:(?!\d{1,5}[/?#])[^\s@]{0,256})@/gi
 const SECRET_QUERY_PARAM =
@@ -52,7 +49,10 @@ function maskUrl(url: string, event: NetworkEvent): string {
 }
 
 export function sanitizeNetworkUrl(url: string, event: NetworkEvent): string {
-  const raw = url.slice(0, NETWORK_LOG_MAX_URL_LENGTH * RAW_LENGTH_FACTOR)
+  const raw = url.slice(
+    0,
+    NETWORK_LOG_MAX_URL_LENGTH * NETWORK_LOG_RAW_LENGTH_FACTOR
+  )
   return truncate(
     maskUrl(maskUrlSecrets(raw), event),
     NETWORK_LOG_MAX_URL_LENGTH
@@ -64,7 +64,10 @@ export function sanitizeNetworkError(
   message: string,
   event: NetworkEvent
 ): string {
-  const raw = message.slice(0, NETWORK_LOG_MAX_ERROR_LENGTH * RAW_LENGTH_FACTOR)
+  const raw = message.slice(
+    0,
+    NETWORK_LOG_MAX_ERROR_LENGTH * NETWORK_LOG_RAW_LENGTH_FACTOR
+  )
   return truncate(
     maskUrlSecrets(raw).replace(URL_IN_TEXT, (url) => maskUrl(url, event)),
     NETWORK_LOG_MAX_ERROR_LENGTH

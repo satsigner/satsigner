@@ -4,7 +4,7 @@ import {
   getElectrumTag,
   getLndEvent,
   getRpcTag
-} from '@/utils/networkLogClassify'
+} from '@/utils/networkLog/classify'
 
 describe('classifyUrl', () => {
   it.each([

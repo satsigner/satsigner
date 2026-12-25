@@ -1,10 +1,9 @@
 import TcpSocket from 'react-native-tcp-socket'
 
 import { lndRestFetch } from '@/api/lndRest'
-import { useNetworkLogStore } from '@/store/networkLog'
+import { getNetworkLogEntries, resetNetworkLog } from '@/tests/utils/networkLog'
 import { takeHttp2Frames } from '@/utils/lndHttp2'
 import { pairingCertToPem } from '@/utils/lndTlsCert'
-import { clearNetworkLog } from '@/utils/networkLog'
 
 type Listener = (...args: unknown[]) => void
 
@@ -328,10 +327,9 @@ function mockHttp1Server(status: string) {
 
 describe('lndRestFetch network log', () => {
   const config = { ...HTTP2_CONFIG, macaroon: 'c0ffee' }
-  const getEntries = () => useNetworkLogStore.getState().entries
 
   beforeEach(() => {
-    clearNetworkLog()
+    resetNetworkLog()
   })
 
   it.each([
@@ -343,7 +341,7 @@ describe('lndRestFetch network log', () => {
     const response = await lndRestFetch(config, '/v1/getinfo')
 
     expect(response.status).toBe(statusCode)
-    expect(getEntries()).toMatchObject([
+    expect(getNetworkLogEntries()).toMatchObject([
       {
         context: 'lightning',
         event: 'lightningNodeInfoFetch',
@@ -353,7 +351,7 @@ describe('lndRestFetch network log', () => {
         url: 'https://node.example:8080/v1/getinfo'
       }
     ])
-    expect(JSON.stringify(getEntries())).not.toContain('c0ffee')
+    expect(JSON.stringify(getNetworkLogEntries())).not.toContain('c0ffee')
   })
 
   it('classifies path behind base path of node URL', async () => {
@@ -365,7 +363,7 @@ describe('lndRestFetch network log', () => {
       { method: 'post' }
     )
 
-    expect(getEntries()).toMatchObject([
+    expect(getNetworkLogEntries()).toMatchObject([
       { event: 'lightningPaymentRequest', method: 'POST' }
     ])
   })
@@ -378,6 +376,8 @@ describe('lndRestFetch network log', () => {
 
     await expect(lndRestFetch(config, '/v1/getinfo')).rejects.toBe(error)
 
-    expect(getEntries()).toMatchObject([{ error: 'refused', status: 'failed' }])
+    expect(getNetworkLogEntries()).toMatchObject([
+      { error: 'refused', status: 'failed' }
+    ])
   })
 })

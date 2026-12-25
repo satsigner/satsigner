@@ -5,6 +5,7 @@ import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
 import { resetBrantaLookupPermits } from '@/api/branta'
+import { clearNetworkLog } from '@/api/networkLog/recorder'
 import SSIconWarning from '@/components/icons/SSIconWarning'
 import SSBackupPayloadSummary from '@/components/SSBackupPayloadSummary'
 import SSButton from '@/components/SSButton'
@@ -63,7 +64,6 @@ import {
 import { saveFile } from '@/utils/filesystem'
 import { backupKeySecretFields } from '@/utils/keyBackup'
 import type { BackupKeySecret } from '@/utils/keyBackup'
-import { clearNetworkLog } from '@/utils/networkLog'
 import { resetInstance as resetNostrSync } from '@/utils/nostrSyncService'
 import { getPin } from '@/utils/pin'
 

@@ -7,6 +7,7 @@ import {
   encrypt as nip44Encrypt
 } from 'nostr-tools/nip44'
 
+import { withNetworkEvent } from '@/api/networkLog/recorder'
 import {
   NOSTR_NIP46_HANDLED_EVENTS_LIMIT,
   NOSTR_NIP46_LIVENESS_INTERVAL_MS,
@@ -21,7 +22,6 @@ import {
 } from '@/constants/nostr'
 import { MS_PER_SECOND } from '@/constants/time'
 import type { Nip46IncomingRequest } from '@/types/models/Nostr'
-import { withNetworkEvent } from '@/utils/networkLog'
 import { parseNip46Request } from '@/utils/nip46'
 import { parseNostrEvent } from '@/utils/nostrEvent'
 

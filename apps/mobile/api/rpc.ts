@@ -1,6 +1,7 @@
 import { Platform } from 'react-native'
 import { z } from 'zod'
 
+import { withNetworkEvent } from '@/api/networkLog/recorder'
 import { HTTP_STATUS } from '@/constants/http'
 import {
   RPC_DEFAULT_TIMEOUT_MS,
@@ -10,8 +11,7 @@ import {
 import type { NetworkContext } from '@/types/models/NetworkLog'
 import { isAndroidEmulatorBuild } from '@/utils/androidEmulator'
 import { HttpStatusError, RpcError, RequestTimeoutError } from '@/utils/errors'
-import { withNetworkEvent } from '@/utils/networkLog'
-import { getRpcTag } from '@/utils/networkLogClassify'
+import { getRpcTag } from '@/utils/networkLog/classify'
 
 let androidIsEmulator: boolean | null = null
 

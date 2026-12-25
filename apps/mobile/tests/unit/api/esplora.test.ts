@@ -1,6 +1,6 @@
 import Esplora from '@/api/esplora'
+import { getActiveNetworkTag } from '@/api/networkLog/recorder'
 import type { EsploraTx } from '@/types/models/Esplora'
-import { getActiveNetworkTag } from '@/utils/networkLog'
 
 const ADDRESS = 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq'
 

@@ -6,6 +6,7 @@ import { Platform, ScrollView, StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
+import { withNetworkEvent } from '@/api/networkLog/recorder'
 import SSButton from '@/components/SSButton'
 import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSText from '@/components/SSText'
@@ -41,8 +42,7 @@ import type {
   EnergyBlockchainInfo,
   EnergyBlockTemplate
 } from '@/utils/energyRpc'
-import { withNetworkEvent } from '@/utils/networkLog'
-import { getRpcTag } from '@/utils/networkLogClassify'
+import { getRpcTag } from '@/utils/networkLog/classify'
 
 const tn = _tn('converter.energy')
 

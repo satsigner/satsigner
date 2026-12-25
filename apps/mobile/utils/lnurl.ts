@@ -1,6 +1,7 @@
 import { bech32 } from 'bech32'
 import { z } from 'zod'
 
+import { fetchForEvent } from '@/api/networkLog/recorder'
 import { MILLISATS_PER_SAT } from '@/constants/btc'
 import { HTTP_STATUS } from '@/constants/http'
 import type {
@@ -10,7 +11,6 @@ import type {
 } from '@/types/models/Lightning'
 import { HttpStatusError } from '@/utils/errors'
 import { decodeLightningInvoice } from '@/utils/lightningInvoiceDecoder'
-import { fetchForEvent } from '@/utils/networkLog'
 import { isRecord } from '@/utils/object'
 import { optionalLenient } from '@/utils/schema'
 

@@ -1,9 +1,9 @@
+import { fetchForEvent } from '@/api/networkLog/recorder'
 import {
   LNDCONNECT_DEFAULT_REST_PORT,
   LND_GRPC_LISTEN_PORT
 } from '@/constants/lightning'
 import type { LNDConfig } from '@/types/models/Lightning'
-import { fetchForEvent } from '@/utils/networkLog'
 import { isRecord } from '@/utils/object'
 
 export type ParsedLndConnectionInput =

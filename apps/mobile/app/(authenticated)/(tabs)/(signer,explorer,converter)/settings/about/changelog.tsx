@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Stack } from 'expo-router'
 import { ScrollView, StyleSheet } from 'react-native'
 
+import { fetchForEvent } from '@/api/networkLog/recorder'
 import SSMarkdown from '@/components/SSMarkdown'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
@@ -11,7 +12,6 @@ import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
-import { fetchForEvent } from '@/utils/networkLog'
 import { openUrl } from '@/utils/url'
 
 type GithubReleaseAsset = {

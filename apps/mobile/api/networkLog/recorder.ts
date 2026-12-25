@@ -1,6 +1,7 @@
 import {
   NETWORK_EVENTS,
   NETWORK_LOG_INTERRUPTED_ERROR,
+  NETWORK_LOG_MAX_ENTRIES,
   NETWORK_PROTOCOLS
 } from '@/constants/networkLog'
 import {
@@ -9,29 +10,34 @@ import {
   readNetworkLogEntries,
   removeNetworkLogEntry
 } from '@/storage/networkLog'
-import { useNetworkLogStore } from '@/store/networkLog'
 import type {
+  FinishNetworkEntry,
   NetworkEvent,
+  NetworkLogEntriesStore,
   NetworkLogEntry,
+  NetworkLogSettingsStore,
   NetworkRequest,
   NetworkResult,
   NetworkTag
 } from '@/types/models/NetworkLog'
+import { getErrorMessage } from '@/utils/error'
 import {
   sanitizeNetworkError,
   sanitizeNetworkUrl
-} from '@/utils/networkLogSanitize'
-import { isRecord } from '@/utils/object'
-
-/** `null`: the request turned out not to leave the device. */
-export type FinishNetworkEntry = (result: NetworkResult | null) => void
+} from '@/utils/networkLog/sanitize'
 
 const URL_SCHEME = /^([a-z][a-z0-9+.-]*):/i
 
-const recorder: { nextId: number; tag: NetworkTag | null } = {
-  nextId: 0,
-  tag: null
+type Recorder = {
+  nextId: number
+  stores: {
+    entries: NetworkLogEntriesStore
+    settings: NetworkLogSettingsStore
+  } | null
+  tag: NetworkTag | null
 }
+
+const recorder: Recorder = { nextId: 0, stores: null, tag: null }
 
 function ignoreResult() {
   // Nothing was logged at the start, so there is nothing to finish.
@@ -46,11 +52,42 @@ function getNextId(entries: NetworkLogEntry[]): number {
   return Math.max(-1, ...entries.map(({ id }) => id)) + 1
 }
 
-export function networkErrorMessage(error: unknown): string {
-  // Electrum servers answer with a plain `{ code, message }` object.
-  return isRecord(error) && typeof error.message === 'string'
-    ? error.message
-    : String(error)
+/** Until this runs, requests go through without being logged. */
+export function connectNetworkLogStores(
+  entriesStore: NetworkLogEntriesStore,
+  settingsStore: NetworkLogSettingsStore
+): void {
+  recorder.stores = { entries: entriesStore, settings: settingsStore }
+}
+
+function dropEntry(store: NetworkLogEntriesStore, dropped: NetworkLogEntry) {
+  const { entries, setEntries } = store.getState()
+  const remaining = entries.filter((entry) => entry !== dropped)
+
+  // Every id claims a slot on disk, so cached images give theirs back.
+  recorder.nextId = getNextId(remaining)
+  setEntries(remaining)
+  removeNetworkLogEntry(dropped.id)
+}
+
+function settleEntry(
+  store: NetworkLogEntriesStore,
+  started: NetworkLogEntry,
+  { error, ok, statusCode }: NetworkResult
+) {
+  const { entries, setEntries } = store.getState()
+  const settled: NetworkLogEntry = {
+    ...started,
+    durationMs: Date.now() - started.time,
+    error:
+      error === undefined
+        ? undefined
+        : sanitizeNetworkError(error, started.event),
+    status: ok ? 'success' : 'failed',
+    statusCode
+  }
+  setEntries(entries.map((entry) => (entry === started ? settled : entry)))
+  persistNetworkLogEntry(settled)
 }
 
 /**
@@ -67,7 +104,8 @@ export function startNetworkEntry({
   url
 }: NetworkRequest): FinishNetworkEntry {
   const protocol = getProtocol(url)
-  if (!protocol || !useNetworkLogStore.getState().enabled) {
+  const { stores } = recorder
+  if (!protocol || !stores?.settings.getState().enabled) {
     return ignoreResult
   }
   const started: NetworkLogEntry = {
@@ -83,36 +121,23 @@ export function startNetworkEntry({
     url: sanitizeNetworkUrl(url, event)
   }
   recorder.nextId += 1
-  useNetworkLogStore.getState().addEntry(started)
+  const { entries, setEntries } = stores.entries.getState()
+  setEntries([
+    ...entries.filter(({ id }) => id > started.id - NETWORK_LOG_MAX_ENTRIES),
+    started
+  ])
   persistNetworkLogEntry(started)
 
   return (result) => {
-    const { entries, setEntries, updateEntry } = useNetworkLogStore.getState()
-
     // Settled, evicted and cleared entries are gone; ids can be reused.
-    if (!entries.includes(started)) {
+    if (!stores.entries.getState().entries.includes(started)) {
       return
     }
     if (!result) {
-      const remaining = entries.filter((entry) => entry !== started)
-
-      // Every id claims a slot on disk, so cached images give theirs back.
-      recorder.nextId = getNextId(remaining)
-      setEntries(remaining)
-      removeNetworkLogEntry(started.id)
+      dropEntry(stores.entries, started)
       return
     }
-    const { error, ok, statusCode } = result
-    const finished: NetworkLogEntry = {
-      ...started,
-      durationMs: Date.now() - started.time,
-      error:
-        error === undefined ? undefined : sanitizeNetworkError(error, event),
-      status: ok ? 'success' : 'failed',
-      statusCode
-    }
-    updateEntry(finished)
-    persistNetworkLogEntry(finished)
+    settleEntry(stores.entries, started, result)
   }
 }
 
@@ -127,7 +152,7 @@ export async function settleNetworkEntry<T>(
     finish(getResult ? getResult(value) : { ok: true })
     return value
   } catch (error) {
-    finish({ error: networkErrorMessage(error), ok: false })
+    finish({ error: getErrorMessage(error), ok: false })
     throw error
   }
 }
@@ -180,11 +205,11 @@ export function loadNetworkLog(): void {
         : entry
   )
   recorder.nextId = getNextId(entries)
-  useNetworkLogStore.getState().setEntries(entries)
+  recorder.stores?.entries.getState().setEntries(entries)
 }
 
 /** False when entries may still be on disk. */
 export function clearNetworkLog(): boolean {
-  useNetworkLogStore.getState().setEntries([])
+  recorder.stores?.entries.getState().setEntries([])
   return clearNetworkLogStorage()
 }

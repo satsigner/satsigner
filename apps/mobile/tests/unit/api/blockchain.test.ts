@@ -1,5 +1,5 @@
 import { MempoolOracle } from '@/api/blockchain'
-import { getActiveNetworkTag } from '@/utils/networkLog'
+import { getActiveNetworkTag } from '@/api/networkLog/recorder'
 
 describe('mempoolOracle network log', () => {
   afterAll(() => {

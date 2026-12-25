@@ -1,13 +1,13 @@
+import { NETWORK_LOG_NO_FILTERS } from '@/constants/networkLog'
 import type { NetworkLogEntry } from '@/types/models/NetworkLog'
 import {
   describeNetworkLogFilters,
-  EMPTY_NETWORK_LOG_FILTERS,
   filterNetworkLog,
   getNetworkLogFilterOptions,
   networkLogToCsv,
   toggleNetworkLogField,
   toggleNetworkLogFilter
-} from '@/utils/networkLogView'
+} from '@/utils/networkLog/view'
 
 const ESPLORA: NetworkLogEntry = {
   context: 'explorer',
@@ -35,7 +35,7 @@ const RELAY: NetworkLogEntry = {
   url: 'wss://relay.example'
 }
 const ENTRIES = [ESPLORA, RELAY]
-const NO_FILTERS = EMPTY_NETWORK_LOG_FILTERS
+const NO_FILTERS = NETWORK_LOG_NO_FILTERS
 
 describe('filterNetworkLog', () => {
   it('lists newest first', () => {
@@ -83,13 +83,13 @@ describe('network log options', () => {
   it('describes active query + filters', () => {
     expect(
       describeNetworkLogFilters(' tx ', {
-        ...EMPTY_NETWORK_LOG_FILTERS,
+        ...NETWORK_LOG_NO_FILTERS,
         context: ['nostr'],
         status: ['failed']
       })
     ).toStrictEqual(['"tx"', 'nostr', 'Failed'])
     expect(
-      describeNetworkLogFilters(' ', EMPTY_NETWORK_LOG_FILTERS)
+      describeNetworkLogFilters(' ', NETWORK_LOG_NO_FILTERS)
     ).toStrictEqual([])
   })
 

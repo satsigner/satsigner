@@ -7,8 +7,8 @@ import {
   ELECTRUM_CONNECT_TOR_TIMEOUT_MS
 } from '@/constants/electrum'
 import { useNetworkLogStore } from '@/store/networkLog'
+import { getNetworkLogEntries, resetNetworkLog } from '@/tests/utils/networkLog'
 import { required } from '@/tests/utils/required'
-import { clearNetworkLog } from '@/utils/networkLog'
 
 jest.mock<typeof import('sonner-native')>('sonner-native', () => ({
   toast: { error: jest.fn(), info: jest.fn(), success: jest.fn() }
@@ -90,11 +90,9 @@ async function connectClient(reply: (ids: number[]) => unknown) {
   return client
 }
 
-const getEntries = () => useNetworkLogStore.getState().entries
-
 describe('electrumClient network log', () => {
   beforeEach(() => {
-    clearNetworkLog()
+    resetNetworkLog()
   })
 
   it('logs connect with URL + context', async () => {
@@ -103,7 +101,7 @@ describe('electrumClient network log', () => {
       onConnect()
     )
     await client.client.connectSocket(socket, 50_002, 'electrum.example.com')
-    expect(getEntries()).toMatchObject([
+    expect(getNetworkLogEntries()).toMatchObject([
       {
         context: 'explorer',
         event: 'bitcoinServerConnect',
@@ -124,14 +122,16 @@ describe('electrumClient network log', () => {
     const error = new Error('refused')
     emit(socket, 'error', error)
     await expect(connected).rejects.toBe(error)
-    expect(getEntries()).toMatchObject([{ error: 'refused', status: 'failed' }])
+    expect(getNetworkLogEntries()).toMatchObject([
+      { error: 'refused', status: 'failed' }
+    ])
     client.close()
   })
 
   it('logs request, returns result unchanged', async () => {
     const client = await connectClient(([id]) => ({ id, result: 'banner' }))
     await expect(client.client.server_banner()).resolves.toBe('banner')
-    expect(getEntries()).toMatchObject([
+    expect(getNetworkLogEntries()).toMatchObject([
       {
         context: 'explorer',
         event: 'bitcoinServerInfoFetch',
@@ -150,7 +150,7 @@ describe('electrumClient network log', () => {
     await expect(client.client.server_banner()).rejects.toStrictEqual(
       serverError
     )
-    expect(getEntries()).toMatchObject([
+    expect(getNetworkLogEntries()).toMatchObject([
       { error: 'no such tx', status: 'failed' }
     ])
     client.close()
@@ -165,7 +165,7 @@ describe('electrumClient network log', () => {
       'b'
     ])
     expect(results).toMatchObject([{ param: 'a' }, { param: 'b' }])
-    expect(getEntries()).toMatchObject([
+    expect(getNetworkLogEntries()).toMatchObject([
       {
         context: 'explorer',
         event: 'bitcoinAddressFetch',
@@ -183,7 +183,9 @@ describe('electrumClient network log', () => {
       )
     )
     await client.client.blockchainScripthash_getHistoryBatch(['a', 'b'])
-    expect(getEntries()).toMatchObject([{ error: 'busy', status: 'failed' }])
+    expect(getNetworkLogEntries()).toMatchObject([
+      { error: 'busy', status: 'failed' }
+    ])
     client.close()
   })
 
@@ -192,11 +194,11 @@ describe('electrumClient network log', () => {
     const socket = new TcpSocket.Socket()
     jest.spyOn(socket, 'connect').mockReturnValue(socket)
     void client.connectSocket(socket, 50_002, 'electrum.example.com')
-    expect(useNetworkLogStore.getState().entries).toMatchObject([
+    expect(getNetworkLogEntries()).toMatchObject([
       { event: 'bitcoinServerConnect', status: 'pending' }
     ])
     client.close()
-    expect(useNetworkLogStore.getState().entries).toMatchObject([
+    expect(getNetworkLogEntries()).toMatchObject([
       { error: 'connection closed', status: 'failed' }
     ])
   })

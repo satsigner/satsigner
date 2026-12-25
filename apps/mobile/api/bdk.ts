@@ -21,6 +21,7 @@ import type {
 } from 'react-native-bdk-sdk'
 
 import { assertElectrumReachable } from '@/api/electrumReachability'
+import { recordNetworkOperation } from '@/api/networkLog/recorder'
 import { BDK_PROGRESS_THROTTLE_MS } from '@/constants/bdk'
 import {
   BTC_DECIMALS,
@@ -69,7 +70,6 @@ import {
   PrivateKeyDescriptorError
 } from '@/utils/descriptor'
 import { devLog } from '@/utils/devConsole'
-import { recordNetworkOperation } from '@/utils/networkLog'
 import type { PartialSyncTarget } from '@/utils/quickCheck'
 import { estimateBirthHeight } from '@/utils/rpcScanStartHeight'
 import { isCombinedDescriptor } from '@/utils/validation'

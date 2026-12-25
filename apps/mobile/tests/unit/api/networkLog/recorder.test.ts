@@ -1,18 +1,20 @@
 import {
-  NETWORK_LOG_INTERRUPTED_ERROR,
-  NETWORK_LOG_MAX_ENTRIES
-} from '@/constants/networkLog'
-import { mmkvStorage } from '@/storage/mmkv'
-import { readNetworkLogEntries } from '@/storage/networkLog'
-import { useNetworkLogStore } from '@/store/networkLog'
-import {
   clearNetworkLog,
   getActiveNetworkTag,
   loadNetworkLog,
   recordNetworkOperation,
   startNetworkEntry,
   withNetworkEvent
-} from '@/utils/networkLog'
+} from '@/api/networkLog/recorder'
+import {
+  NETWORK_LOG_INTERRUPTED_ERROR,
+  NETWORK_LOG_MAX_ENTRIES
+} from '@/constants/networkLog'
+import { mmkvStorage } from '@/storage/mmkv'
+import { readNetworkLogEntries } from '@/storage/networkLog'
+import { useNetworkLogStore } from '@/store/networkLog'
+import { useNetworkLogSettingsStore } from '@/store/networkLogSettings'
+import { getNetworkLogEntries, resetNetworkLog } from '@/tests/utils/networkLog'
 
 const REQUEST = {
   event: 'bitcoinTransactionFetch',
@@ -20,17 +22,14 @@ const REQUEST = {
   url: 'https://example.com/tx/1'
 } as const
 
-const getEntries = () => useNetworkLogStore.getState().entries
-
 describe('network log recorder', () => {
   beforeEach(() => {
-    clearNetworkLog()
-    useNetworkLogStore.getState().setEnabled(true)
+    resetNetworkLog()
   })
 
   it('logs pending request, then its result', () => {
     const finish = startNetworkEntry(REQUEST)
-    expect(getEntries()).toMatchObject([
+    expect(getNetworkLogEntries()).toMatchObject([
       {
         context: 'bitcoin',
         method: 'GET',
@@ -41,7 +40,7 @@ describe('network log recorder', () => {
     ])
 
     finish({ error: 'nope', ok: false, statusCode: 500 })
-    expect(getEntries()).toMatchObject([
+    expect(getNetworkLogEntries()).toMatchObject([
       { error: 'nope', status: 'failed', statusCode: 500 }
     ])
     expect(readNetworkLogEntries()).toMatchObject([{ status: 'failed' }])
@@ -49,20 +48,20 @@ describe('network log recorder', () => {
 
   it('prefers context of tag over context of event', () => {
     startNetworkEntry({ ...REQUEST, context: 'explorer' })
-    expect(getEntries()[0].context).toBe('explorer')
+    expect(getNetworkLogEntries()[0].context).toBe('explorer')
   })
 
   it('drops result that arrives after clear', () => {
     const finish = startNetworkEntry(REQUEST)
     clearNetworkLog()
     finish({ ok: true })
-    expect(getEntries()).toStrictEqual([])
+    expect(getNetworkLogEntries()).toStrictEqual([])
     expect(readNetworkLogEntries()).toStrictEqual([])
   })
 
   it('removes entry of request that never left device', () => {
     startNetworkEntry(REQUEST)(null)
-    expect(getEntries()).toStrictEqual([])
+    expect(getNetworkLogEntries()).toStrictEqual([])
     expect(readNetworkLogEntries()).toStrictEqual([])
   })
 
@@ -77,7 +76,7 @@ describe('network log recorder', () => {
       }
     }
     const kept = NETWORK_LOG_MAX_ENTRIES - 2
-    expect(getEntries()).toHaveLength(kept)
+    expect(getNetworkLogEntries()).toHaveLength(kept)
     expect(readNetworkLogEntries()).toHaveLength(kept)
   })
 
@@ -86,7 +85,7 @@ describe('network log recorder', () => {
     finish(null)
     startNetworkEntry(REQUEST)
     finish({ ok: true })
-    expect(getEntries()).toMatchObject([{ status: 'pending' }])
+    expect(getNetworkLogEntries()).toMatchObject([{ status: 'pending' }])
   })
 
   it('writes settings only on change', () => {
@@ -94,22 +93,22 @@ describe('network log recorder', () => {
     const setItem = jest.spyOn(mmkvStorage, 'setItem')
     startNetworkEntry(REQUEST)({ ok: true })
     expect(setItem).not.toHaveBeenCalled()
-    useNetworkLogStore.getState().setEnabled(false)
+    useNetworkLogSettingsStore.getState().setEnabled(false)
     expect(setItem).toHaveBeenCalledTimes(1)
     setItem.mockRestore()
   })
 
   it('logs nothing while disabled', () => {
-    useNetworkLogStore.getState().setEnabled(false)
+    useNetworkLogSettingsStore.getState().setEnabled(false)
     startNetworkEntry(REQUEST)({ ok: true })
-    expect(getEntries()).toStrictEqual([])
+    expect(getNetworkLogEntries()).toStrictEqual([])
   })
 
   it.each(['file:///a.png', 'data:image/png;base64,AA', 'blob:1', 'a/b'])(
     'skips local URL %s',
     (url) => {
       startNetworkEntry({ ...REQUEST, url })
-      expect(getEntries()).toStrictEqual([])
+      expect(getNetworkLogEntries()).toStrictEqual([])
     }
   )
 
@@ -119,22 +118,27 @@ describe('network log recorder', () => {
     await expect(
       recordNetworkOperation(REQUEST, () => Promise.reject(error))
     ).rejects.toBe(error)
-    expect(getEntries()).toMatchObject([
+    expect(getNetworkLogEntries()).toMatchObject([
       { status: 'success' },
       { error: 'boom', status: 'failed' }
     ])
   })
 
-  it('returns operation result when settings write fails', async () => {
-    const setItem = jest
-      .spyOn(mmkvStorage, 'setItem')
-      .mockImplementation(() => {
-        throw new Error('disk full')
-      })
-    useNetworkLogStore.getState().setEnabled(true)
-    mmkvStorage.removeItem('satsigner-network-log')
-    await expect(recordNetworkOperation(REQUEST, () => 7)).resolves.toBe(7)
+  it('leaves persisted settings alone, so full disk cannot fail request', async () => {
+    const setItem = jest.spyOn(mmkvStorage, 'setItem')
+    await recordNetworkOperation(REQUEST, () => 7)
+    expect(setItem).not.toHaveBeenCalled()
     setItem.mockRestore()
+  })
+
+  it('logs nothing before stores are connected', () => {
+    jest.isolateModules(() => {
+      const { startNetworkEntry: startUnconnected } = jest.requireActual<
+        typeof import('@/api/networkLog/recorder')
+      >('@/api/networkLog/recorder')
+      startUnconnected(REQUEST)({ ok: true })
+    })
+    expect(readNetworkLogEntries()).toStrictEqual([])
   })
 
   it('restores outer tag after nested tag and after throw', () => {
@@ -154,8 +158,8 @@ describe('network log recorder', () => {
     for (let count = 0; count < total; count += 1) {
       startNetworkEntry(REQUEST)
     }
-    const newestId = getEntries().at(-1)?.id
-    expect(getEntries()).toHaveLength(NETWORK_LOG_MAX_ENTRIES)
+    const newestId = getNetworkLogEntries().at(-1)?.id
+    expect(getNetworkLogEntries()).toHaveLength(NETWORK_LOG_MAX_ENTRIES)
     const stored = readNetworkLogEntries()
     expect(stored).toHaveLength(NETWORK_LOG_MAX_ENTRIES)
     expect(stored.at(-1)?.id).toBe(newestId)
@@ -163,14 +167,14 @@ describe('network log recorder', () => {
 
   it('reloads entries, marks unfinished ones interrupted, continues ids', () => {
     startNetworkEntry(REQUEST)
-    const [{ id }] = getEntries()
+    const [{ id }] = getNetworkLogEntries()
     useNetworkLogStore.getState().setEntries([])
 
     loadNetworkLog()
-    expect(getEntries()).toMatchObject([
+    expect(getNetworkLogEntries()).toMatchObject([
       { error: NETWORK_LOG_INTERRUPTED_ERROR, id, status: 'failed' }
     ])
     startNetworkEntry(REQUEST)
-    expect(getEntries().at(-1)?.id).toBe(id + 1)
+    expect(getNetworkLogEntries().at(-1)?.id).toBe(id + 1)
   })
 })

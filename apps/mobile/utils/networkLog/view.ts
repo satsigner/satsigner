@@ -1,35 +1,12 @@
+import { NETWORK_LOG_FILTER_KEYS } from '@/constants/networkLog'
 import { t } from '@/locales'
 import type {
-  NetworkContext,
   NetworkLogEntry,
   NetworkLogField,
-  NetworkProtocol,
-  NetworkStatus
+  NetworkLogFilterKey,
+  NetworkLogFilters
 } from '@/types/models/NetworkLog'
 import { toSafeCsvCell } from '@/utils/csv'
-
-export type NetworkLogFilters = {
-  context: NetworkContext[]
-  method: string[]
-  protocol: NetworkProtocol[]
-  status: NetworkStatus[]
-}
-
-export type NetworkLogFilterKey = keyof NetworkLogFilters
-
-export const NETWORK_LOG_FILTER_KEYS = [
-  'context',
-  'protocol',
-  'method',
-  'status'
-] as const satisfies NetworkLogFilterKey[]
-
-export const EMPTY_NETWORK_LOG_FILTERS: NetworkLogFilters = {
-  context: [],
-  method: [],
-  protocol: [],
-  status: []
-}
 
 const CSV_COLUMNS: [string, (entry: NetworkLogEntry) => string | undefined][] =
   [

@@ -1,19 +1,9 @@
+import type {
+  NostrAnswer,
+  NostrCancel,
+  NostrRequest
+} from '@/types/models/NetworkLog'
 import { isRecord } from '@/utils/object'
-
-/** A relay message that expects an answer, keyed so the answer finds it. */
-export type NostrRequest = {
-  key: string
-  kind: 'request'
-  type: 'AUTH' | 'COUNT' | 'EVENT' | 'REQ'
-}
-
-export type NostrCancel = { key: string; kind: 'cancel' }
-
-export type NostrAnswer = {
-  accepted: boolean
-  key: string
-  reason?: string
-}
 
 // Relays stream events at high rates; only answers are worth parsing.
 const ANSWER_PREFIX = /^\s*\[\s*"(?:CLOSED|COUNT|EOSE|OK)"/

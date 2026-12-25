@@ -2,12 +2,12 @@ import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
 
+import { fetchForEvent } from '@/api/networkLog/recorder'
 import SSFullscreenImageViewer from '@/components/SSFullscreenImageViewer'
 import SSRemoteImage from '@/components/SSRemoteImage'
 import { useImageActionsStore } from '@/store/imageActions'
 import { Colors } from '@/styles'
 import { parseImageExif } from '@/utils/imageExif'
-import { fetchForEvent } from '@/utils/networkLog'
 import { isSafeHttpUrl } from '@/utils/url'
 
 import SSPressable from './SSPressable'

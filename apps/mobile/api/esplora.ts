@@ -1,6 +1,7 @@
 import { hex } from '@scure/base'
 import { z } from 'zod'
 
+import { withNetworkEvent } from '@/api/networkLog/recorder'
 import {
   ESPLORA_ERROR_MESSAGES,
   ESPLORA_MIN_CHAIN_TXS_PER_PAGE
@@ -14,8 +15,7 @@ import {
 import type { EsploraTx } from '@/types/models/Esplora'
 import type { NetworkContext } from '@/types/models/NetworkLog'
 import { throwIfAborted } from '@/utils/abortSignal'
-import { withNetworkEvent } from '@/utils/networkLog'
-import { getChainApiTag } from '@/utils/networkLogClassify'
+import { getChainApiTag } from '@/utils/networkLog/classify'
 
 const EsploraAddressStatsSchema = z.object({
   chain_stats: z.object({ tx_count: z.number().int().nonnegative() }),

@@ -1,6 +1,6 @@
 import { Buffer } from 'buffer'
 
-import { fetchForEvent } from '@/utils/networkLog'
+import { fetchForEvent } from '@/api/networkLog/recorder'
 import { isSafeHttpUrl } from '@/utils/url'
 
 export type ImageExifData = {

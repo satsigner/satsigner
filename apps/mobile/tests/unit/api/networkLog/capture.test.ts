@@ -1,5 +1,6 @@
+import { fetchForEvent } from '@/api/networkLog/recorder'
 import { useNetworkLogStore } from '@/store/networkLog'
-import { fetchForEvent } from '@/utils/networkLog'
+import { getNetworkLogEntries } from '@/tests/utils/networkLog'
 
 type Listener = (event: { data?: unknown }) => void
 
@@ -65,7 +66,6 @@ class FakeXhr {
 }
 
 const fakeFetch = jest.fn()
-const getEntries = () => useNetworkLogStore.getState().entries
 
 function openXhr(method: string, url: string) {
   const xhr = new XMLHttpRequest()
@@ -91,7 +91,7 @@ describe('network log capture', () => {
       XMLHttpRequest: FakeXhr,
       fetch: fakeFetch
     })
-    jest.requireActual('@/utils/networkLogInstall')
+    jest.requireActual('@/lib/networkLog')
   })
 
   beforeEach(() => {
@@ -109,7 +109,7 @@ describe('network log capture', () => {
     ).resolves.toBe(response)
 
     expect(fakeFetch).toHaveBeenCalledWith('https://a.b/x', init)
-    expect(getEntries()).toMatchObject([
+    expect(getNetworkLogEntries()).toMatchObject([
       {
         event: 'priceFetch',
         method: 'POST',
@@ -129,15 +129,15 @@ describe('network log capture', () => {
       },
       method: 'POST'
     })
-    expect(getEntries()).toHaveLength(1)
-    expect(JSON.stringify(getEntries())).not.toContain('secret')
+    expect(getNetworkLogEntries()).toHaveLength(1)
+    expect(JSON.stringify(getNetworkLogEntries())).not.toContain('secret')
   })
 
   it('rethrows fetch error unchanged', async () => {
     const error = new Error('offline')
     fakeFetch.mockRejectedValue(error)
     await expect(fetch('https://a.b/')).rejects.toBe(error)
-    expect(getEntries()).toMatchObject([
+    expect(getNetworkLogEntries()).toMatchObject([
       { error: 'offline', event: 'unknownRequest', status: 'failed' }
     ])
   })
@@ -146,7 +146,7 @@ describe('network log capture', () => {
     const xhr = openXhr('PUT', 'https://a.b/upload')
     xhr.send()
     xhr.emit('load')
-    expect(getEntries()).toMatchObject([
+    expect(getNetworkLogEntries()).toMatchObject([
       { method: 'PUT', status: 'success', statusCode: 201 }
     ])
   })
@@ -155,7 +155,7 @@ describe('network log capture', () => {
     const xhr = openXhr('GET', 'https://a.b/')
     xhr.send()
     xhr.emit(type)
-    expect(getEntries()).toMatchObject([{ status: 'failed' }])
+    expect(getNetworkLogEntries()).toMatchObject([{ status: 'failed' }])
   })
 
   it('leaves no entry when XHR send or socket creation throws', () => {
@@ -163,7 +163,7 @@ describe('network log capture', () => {
       'already sent'
     )
     expect(() => openSocket(`wss://${UNSENDABLE}`)).toThrow('bad url')
-    expect(getEntries()).toStrictEqual([])
+    expect(getNetworkLogEntries()).toStrictEqual([])
   })
 
   it('logs fetch built on XHR once', async () => {
@@ -174,7 +174,7 @@ describe('network log capture', () => {
       return Promise.resolve({ status: 200 })
     })
     await fetch('https://a.b/')
-    expect(getEntries()).toHaveLength(1)
+    expect(getNetworkLogEntries()).toHaveLength(1)
   })
 
   it('logs relay connection, subscription and publish', () => {
@@ -187,7 +187,7 @@ describe('network log capture', () => {
     socket.emit('message', '["OK","e1",false,"blocked"]')
 
     expect(socket.sent).toHaveLength(2)
-    expect(getEntries()).toMatchObject([
+    expect(getNetworkLogEntries()).toMatchObject([
       { event: 'nostrRelayConnect', protocol: 'wss', status: 'success' },
       { event: 'nostrEventFetch', operation: 'REQ', status: 'success' },
       { error: 'blocked', event: 'nostrEventPublish', status: 'failed' }
@@ -199,7 +199,7 @@ describe('network log capture', () => {
     socket.emit('open')
     socket.send('["REQ","s1",{}]')
     socket.emit('close')
-    expect(getEntries().map(({ status }) => status)).toStrictEqual([
+    expect(getNetworkLogEntries().map(({ status }) => status)).toStrictEqual([
       'success',
       'failed'
     ])

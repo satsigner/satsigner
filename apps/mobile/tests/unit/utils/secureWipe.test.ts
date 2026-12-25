@@ -1,6 +1,7 @@
 import * as SecureStore from 'expo-secure-store'
 import { __store as secureStore } from 'expo-secure-store'
 
+import * as networkLog from '@/api/networkLog/recorder'
 import { Nip46BunkerService } from '@/api/nostrNip446'
 import {
   DURESS_KDF_KEY,
@@ -28,16 +29,15 @@ import { useArkStore } from '@/store/ark'
 import { useAuthStore } from '@/store/auth'
 import { useDevConsoleStore } from '@/store/devConsole'
 import { useEcashStore } from '@/store/ecash'
-import { useNetworkLogStore } from '@/store/networkLog'
 import { useNip46Store } from '@/store/nip46'
 import { useNostrChatSettingsStore } from '@/store/nostrChatSettings'
 import { useNostrIdentityDraftStore } from '@/store/nostrIdentityDraft'
 import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
+import { getNetworkLogEntries, resetNetworkLog } from '@/tests/utils/networkLog'
 import type { ArkAccount } from '@/types/models/Ark'
 import type { DevConsoleEntry } from '@/types/models/DevConsole'
 import { startAddressSync, walletSyncQueue } from '@/utils/accountSyncRuns'
 import * as devConsole from '@/utils/devConsole'
-import * as networkLog from '@/utils/networkLog'
 import { getPin } from '@/utils/pin'
 import { getSessionPinDigest, setSessionPinDigest } from '@/utils/pinSession'
 import {
@@ -235,6 +235,7 @@ describe('secureWipeAfterMaxPinTries', () => {
 
   it('clears network log, dev console unavailable', async () => {
     jest.spyOn(devConsole, 'isDevConsoleAvailable').mockReturnValue(false)
+    resetNetworkLog()
     networkLog.startNetworkEntry({
       event: 'priceFetch',
       url: 'https://example.com/'
@@ -242,7 +243,7 @@ describe('secureWipeAfterMaxPinTries', () => {
 
     await secureWipeAfterMaxPinTries()
 
-    expect(useNetworkLogStore.getState().entries).toStrictEqual([])
+    expect(getNetworkLogEntries()).toStrictEqual([])
     expect(readNetworkLogEntries()).toStrictEqual([])
   })
 

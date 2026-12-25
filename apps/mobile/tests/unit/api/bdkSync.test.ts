@@ -2,8 +2,7 @@ import { BdkWallet, KeychainKind, Network, Psbt } from 'react-native-bdk-sdk'
 
 import { broadcastTransaction, syncWallet } from '@/api/bdk'
 import { BDK_PROGRESS_THROTTLE_MS } from '@/constants/bdk'
-import { useNetworkLogStore } from '@/store/networkLog'
-import { clearNetworkLog } from '@/utils/networkLog'
+import { getNetworkLogEntries, resetNetworkLog } from '@/tests/utils/networkLog'
 import type { PartialSyncTarget } from '@/utils/quickCheck'
 
 type SyncInspector = { inspect: (consumed: bigint, total: bigint) => void }
@@ -283,13 +282,13 @@ describe('syncWallet partial script sync (BDK SDK PR #24)', () => {
 
 describe('native network log', () => {
   beforeEach(() => {
-    clearNetworkLog()
+    resetNetworkLog()
   })
 
   it('logs wallet sync as one native entry', async () => {
     const { wallet } = makeWallet()
     await runSync(wallet, 'esplora', ESPLORA_URL, false)
-    expect(useNetworkLogStore.getState().entries).toMatchObject([
+    expect(getNetworkLogEntries()).toMatchObject([
       {
         event: 'bitcoinWalletSync',
         source: 'native',
@@ -307,7 +306,7 @@ describe('native network log', () => {
     await expect(
       broadcastTransaction(wallet, new Psbt(''), 'esplora', ESPLORA_URL)
     ).rejects.toBe(error)
-    expect(useNetworkLogStore.getState().entries).toMatchObject([
+    expect(getNetworkLogEntries()).toMatchObject([
       {
         error: 'rejected',
         event: 'bitcoinTransactionBroadcast',

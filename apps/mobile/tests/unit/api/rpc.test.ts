@@ -1,9 +1,9 @@
 import { Platform } from 'react-native'
 
+import { getActiveNetworkTag } from '@/api/networkLog/recorder'
 import BitcoinRpc, { adjustRpcUrl, BitcoinCoreWallet } from '@/api/rpc'
 import { RPC_DEFAULT_TIMEOUT_MS } from '@/constants/rpc'
 import { HttpStatusError } from '@/utils/errors'
-import { getActiveNetworkTag } from '@/utils/networkLog'
 
 jest.mock<typeof import('react-native')>('react-native', () => ({
   Platform: { OS: 'ios' }

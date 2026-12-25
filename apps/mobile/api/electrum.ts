@@ -5,6 +5,10 @@ import TcpSocket from 'react-native-tcp-socket'
 import { z } from 'zod'
 
 import {
+  settleNetworkEntry,
+  startNetworkEntry
+} from '@/api/networkLog/recorder'
+import {
   ELECTRUM_CONNECT_TIMEOUT_MS,
   ELECTRUM_CONNECT_TOR_TIMEOUT_MS,
   ELECTRUM_CONNECTION_CHECK_INTERVAL,
@@ -16,6 +20,7 @@ import { MS_PER_SECOND } from '@/constants/time'
 import { ElectrumClientSchema } from '@/types/models/Electrum'
 import type { ElectrumClientInterface } from '@/types/models/Electrum'
 import type {
+  FinishNetworkEntry,
   NetworkContext,
   NetworkResult,
   NetworkTag
@@ -25,13 +30,8 @@ import type { Utxo } from '@/types/models/Utxo'
 import type { Network } from '@/types/settings/blockchain'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import { bytesEqual } from '@/utils/byteArray'
-import {
-  networkErrorMessage,
-  settleNetworkEntry,
-  startNetworkEntry
-} from '@/utils/networkLog'
-import type { FinishNetworkEntry } from '@/utils/networkLog'
-import { getElectrumTag } from '@/utils/networkLogClassify'
+import { getErrorMessage } from '@/utils/error'
+import { getElectrumTag } from '@/utils/networkLog/classify'
 import { isRecord } from '@/utils/object'
 import { isOnionUrl } from '@/utils/serverPrivacy'
 import { destroyOnceSettled } from '@/utils/socketLifecycle'
@@ -103,7 +103,7 @@ function getBatchResult(responses: unknown): NetworkResult {
     ? responses.find((response) => isRecord(response) && response.error)
     : undefined
   return failed
-    ? { error: networkErrorMessage(failed.error), ok: false }
+    ? { error: getErrorMessage(failed.error), ok: false }
     : { ok: true }
 }
 

@@ -52,6 +52,10 @@ import type {
   WithReplyKeyLike
 } from 'react-native-payjoin'
 
+import {
+  fetchForEvent,
+  recordNetworkOperation
+} from '@/api/networkLog/recorder'
 import { SEQUENCE_FINAL } from '@/constants/btc'
 import {
   PAYJOIN_BOARD_TXID_UNSTABLE_ERROR,
@@ -71,7 +75,6 @@ import type {
   SenderSessionInit
 } from '@/types/payjoin'
 import { isStringArray } from '@/utils/array'
-import { fetchForEvent, recordNetworkOperation } from '@/utils/networkLog'
 import { isRecord } from '@/utils/object'
 import { payjoinWarn } from '@/utils/payjoinLog'
 import { extractPayjoinOriginalPsbt } from '@/utils/payjoinOriginalPsbt'

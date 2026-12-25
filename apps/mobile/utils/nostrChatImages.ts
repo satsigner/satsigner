@@ -3,7 +3,7 @@ import QuickCrypto, {
 } from 'react-native-quick-crypto'
 import { z } from 'zod'
 
-import { fetchForEvent } from '@/utils/networkLog'
+import { fetchForEvent } from '@/api/networkLog/recorder'
 import { getNostrTagValue } from '@/utils/nostrEvent'
 import {
   extractImageUrlsFromNote,

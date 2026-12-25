@@ -2,6 +2,7 @@ import { fetchArkServerInfo } from '@/api/ark'
 import { MempoolOracle } from '@/api/blockchain'
 import { connectToMint } from '@/api/ecash'
 import { lndRestFetch } from '@/api/lndRest'
+import { fetchForEvent } from '@/api/networkLog/recorder'
 import { probeOhttpKeys } from '@/api/payjoinNative'
 import {
   DIAGNOSTIC_HTTP_TIMEOUT_MS,
@@ -18,7 +19,6 @@ import {
   useSettingsStore
 } from '@/store/settings'
 import { parseLndNodeInfo } from '@/utils/lndNodeInfo'
-import { fetchForEvent } from '@/utils/networkLog'
 import { getShuffledOhttpRelays } from '@/utils/payjoinRelays'
 import { withTimeout } from '@/utils/time'
 

@@ -101,7 +101,7 @@ import {
   isDevConsoleAvailable
 } from '@/utils/devConsole'
 import { decodeLightningInvoice } from '@/utils/lightningInvoiceDecoder'
-import { recordNetworkOperation } from '@/utils/networkLog'
+import { recordNetworkOperation } from '@/api/networkLog/recorder'
 import { normalizeMnemonic } from '@/utils/seed'
 import { withTimeout } from '@/utils/time'
 

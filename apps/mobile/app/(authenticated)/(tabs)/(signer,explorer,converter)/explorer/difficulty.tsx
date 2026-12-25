@@ -5,6 +5,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native'
 import type { LayoutChangeEvent } from 'react-native'
 import { useShallow } from 'zustand/react/shallow'
 
+import { fetchForEvent } from '@/api/networkLog/recorder'
 import { SSIconChevronLeft, SSIconChevronRight } from '@/components/icons'
 import SSButton from '@/components/SSButton'
 import SSExplorerCapabilityBanner from '@/components/SSExplorerCapabilityBanner'
@@ -36,7 +37,6 @@ import {
   getExplorerCapability
 } from '@/utils/explorerCapabilities'
 import { formatDate, formatDifficulty, formatTimeFromNow } from '@/utils/format'
-import { fetchForEvent } from '@/utils/networkLog'
 import { time } from '@/utils/time'
 import { weightToVsize } from '@/utils/transaction'
 
