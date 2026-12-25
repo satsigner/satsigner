@@ -838,8 +838,8 @@ function supportsPartialScriptSync(
   backend: Exclude<Backend, 'rpc'>
 ): boolean {
   return backend === 'electrum'
-    ? typeof wallet.raw.syncScriptsWithElectrum === 'function'
-    : typeof wallet.raw.syncScriptsWithEsplora === 'function'
+    ? typeof wallet.syncScriptsWithElectrum === 'function'
+    : typeof wallet.syncScriptsWithEsplora === 'function'
 }
 
 /**
@@ -1062,12 +1062,6 @@ function toBdkSyncScriptsRequest(
 }
 
 /**
- * Electrum and Esplora scans go through the raw FFI wallet so progress
- * inspectors and abort signals are passed directly to UniFFI. Their progress
- * inspectors need the @ubjs/core patch: without it the runtime cannot write a
- * JS object into an optional argument and the scan throws "Cannot lower this
- * object to a pointer" before it starts.
- *
  * When `partialTarget` is supplied, only those scripts, outpoints and txids
  * are queried instead of every revealed address from index 0.
  */
@@ -1079,16 +1073,12 @@ async function scanWithServer(
   isFullScan: boolean,
   { onProgress, partialTarget, signal }: SyncWalletOptions
 ) {
-  const asyncOpts = signal ? { signal } : undefined
-  const gap = BigInt(stopGap)
+  const options = signal ? { signal } : undefined
   const fullScanInspector = onProgress && {
-    inspect: (_keychain: KeychainKind, _index: number, visited: bigint) =>
-      onProgress(Number(visited), 0)
+    inspect: (_keychain: KeychainKind, _index: number, visited: number) =>
+      onProgress(visited, 0)
   }
-  const syncInspector = onProgress && {
-    inspect: (consumed: bigint, total: bigint) =>
-      onProgress(Number(consumed), Number(total))
-  }
+  const syncInspector = onProgress && { inspect: onProgress }
   const usePartial =
     !isFullScan &&
     partialTarget !== undefined &&
@@ -1096,42 +1086,41 @@ async function scanWithServer(
 
   if (backend === 'electrum') {
     const electrum = await connectElectrum(url)
-    const client = electrum.raw
     if (usePartial) {
-      await wallet.raw.syncScriptsWithElectrum(
-        client,
+      await wallet.syncScriptsWithElectrum(
+        electrum,
         toBdkSyncScriptsRequest(partialTarget),
         syncInspector,
-        asyncOpts
+        options
       )
       return
     }
     await (isFullScan
-      ? wallet.raw.fullScanWithElectrum(
-          client,
-          gap,
+      ? wallet.fullScanWithElectrum(
+          electrum,
+          stopGap,
           fullScanInspector,
-          asyncOpts
+          options
         )
-      : wallet.raw.syncWithElectrum(client, gap, syncInspector, asyncOpts))
+      : wallet.syncWithElectrum(electrum, stopGap, syncInspector, options))
     return
   }
 
-  const client = new BdkEsploraClient(url, {
+  const esplora = new BdkEsploraClient(url, {
     parallelRequests: BDK_ESPLORA_PARALLEL_REQUESTS
-  }).raw
+  })
   if (usePartial) {
-    await wallet.raw.syncScriptsWithEsplora(
-      client,
+    await wallet.syncScriptsWithEsplora(
+      esplora,
       toBdkSyncScriptsRequest(partialTarget),
       syncInspector,
-      asyncOpts
+      options
     )
     return
   }
   await (isFullScan
-    ? wallet.raw.fullScanWithEsplora(client, gap, fullScanInspector, asyncOpts)
-    : wallet.raw.syncWithEsplora(client, gap, syncInspector, asyncOpts))
+    ? wallet.fullScanWithEsplora(esplora, stopGap, fullScanInspector, options)
+    : wallet.syncWithEsplora(esplora, stopGap, syncInspector, options))
 }
 
 async function getTransactionInputValues(

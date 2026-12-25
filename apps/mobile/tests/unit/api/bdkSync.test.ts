@@ -4,11 +4,6 @@ import { syncWallet } from '@/api/bdk'
 import { BDK_PROGRESS_THROTTLE_MS } from '@/constants/bdk'
 import type { PartialSyncTarget } from '@/utils/quickCheck'
 
-type SyncInspector = { inspect: (consumed: bigint, total: bigint) => void }
-type FullScanInspector = {
-  inspect: (keychain: KeychainKind, index: number, visited: bigint) => void
-}
-
 // Same module-graph stubs as bdkRpc.test.ts: @/utils/bip39 and @/api/electrum
 // cannot load under Jest, and nothing here exercises them.
 jest.mock<typeof import('@/utils/bip39')>('@/utils/bip39', () => ({
@@ -38,15 +33,7 @@ const RPC_URL = 'http://127.0.0.1:38332'
 const STOP_GAP = 20
 
 function makeWallet() {
-  const wallet = new BdkWallet('', undefined, Network.Signet, '')
-  const raw = {
-    fullScanWithElectrum: jest.fn(() => Promise.resolve()),
-    fullScanWithEsplora: jest.fn(() => Promise.resolve()),
-    syncWithElectrum: jest.fn(() => Promise.resolve()),
-    syncWithEsplora: jest.fn(() => Promise.resolve())
-  }
-  Object.defineProperty(wallet, 'raw', { value: raw })
-  return { raw, wallet }
+  return new BdkWallet('', undefined, Network.Signet, '')
 }
 
 function runSync(
@@ -80,7 +67,7 @@ describe('syncWallet progress inspector', () => {
   ] as const)(
     'scans %s (full scan: %s) with one and keeps the abort signal',
     async (backend, url, isFullScan, method) => {
-      const { raw, wallet } = makeWallet()
+      const wallet = makeWallet()
       const { signal } = new AbortController()
 
       await runSync(wallet, backend, url, isFullScan, {
@@ -88,9 +75,9 @@ describe('syncWallet progress inspector', () => {
         signal
       })
 
-      expect(raw[method]).toHaveBeenCalledWith(
+      expect(wallet[method]).toHaveBeenCalledWith(
         expect.anything(),
-        BigInt(STOP_GAP),
+        STOP_GAP,
         { inspect: expect.any(Function) },
         { signal }
       )
@@ -99,27 +86,27 @@ describe('syncWallet progress inspector', () => {
   )
 
   it('passes no inspector when nobody follows the progress', async () => {
-    const { raw, wallet } = makeWallet()
+    const wallet = makeWallet()
 
     await runSync(wallet, 'electrum', ELECTRUM_URL, false)
 
-    expect(raw.syncWithElectrum).toHaveBeenCalledWith(
+    expect(wallet.syncWithElectrum).toHaveBeenCalledWith(
       expect.anything(),
-      BigInt(STOP_GAP),
+      STOP_GAP,
       undefined,
       undefined
     )
   })
 
   it('reports how many scripts a sync has checked', async () => {
-    const { raw, wallet } = makeWallet()
+    const wallet = makeWallet()
     const onProgress = jest.fn()
-    raw.syncWithEsplora.mockImplementation(
-      (_client: unknown, _gap: bigint, inspector: SyncInspector) => {
-        inspector.inspect(40n, 40n)
+    jest
+      .mocked(wallet.syncWithEsplora)
+      .mockImplementation((_client, _gap, inspector) => {
+        inspector?.inspect(40, 40)
         return Promise.resolve()
-      }
-    )
+      })
 
     await runSync(wallet, 'esplora', ESPLORA_URL, false, { onProgress })
 
@@ -127,14 +114,14 @@ describe('syncWallet progress inspector', () => {
   })
 
   it('reports full scan progress with no fixed total', async () => {
-    const { raw, wallet } = makeWallet()
+    const wallet = makeWallet()
     const onProgress = jest.fn()
-    raw.fullScanWithElectrum.mockImplementation(
-      (_client: unknown, _gap: bigint, inspector: FullScanInspector) => {
-        inspector.inspect(KeychainKind.External, 6, 7n)
+    jest
+      .mocked(wallet.fullScanWithElectrum)
+      .mockImplementation((_client, _gap, inspector) => {
+        inspector?.inspect(KeychainKind.External, 6, 7)
         return Promise.resolve()
-      }
-    )
+      })
 
     await runSync(wallet, 'electrum', ELECTRUM_URL, true, { onProgress })
 
@@ -142,7 +129,7 @@ describe('syncWallet progress inspector', () => {
   })
 
   it('reports RPC sync progress by block height', async () => {
-    const { wallet } = makeWallet()
+    const wallet = makeWallet()
     const onProgress = jest.fn()
     jest
       .mocked(wallet.syncWithRpc)
@@ -175,16 +162,16 @@ describe('syncWallet progress throttle', () => {
   })
 
   it('sends one update per window and drops one left when the scan ends', async () => {
-    const { raw, wallet } = makeWallet()
+    const wallet = makeWallet()
     const onProgress = jest.fn()
-    raw.fullScanWithEsplora.mockImplementation(
-      (_client: unknown, _gap: bigint, inspector: FullScanInspector) => {
-        inspector.inspect(KeychainKind.External, 0, 1n)
-        inspector.inspect(KeychainKind.External, 1, 2n)
-        inspector.inspect(KeychainKind.External, 2, 3n)
+    jest
+      .mocked(wallet.fullScanWithEsplora)
+      .mockImplementation((_client, _gap, inspector) => {
+        inspector?.inspect(KeychainKind.External, 0, 1)
+        inspector?.inspect(KeychainKind.External, 1, 2)
+        inspector?.inspect(KeychainKind.External, 2, 3)
         return Promise.resolve()
-      }
-    )
+      })
 
     await runSync(wallet, 'esplora', ESPLORA_URL, true, { onProgress })
     await jest.advanceTimersByTimeAsync(BDK_PROGRESS_THROTTLE_MS)
@@ -194,16 +181,16 @@ describe('syncWallet progress throttle', () => {
   })
 
   it('always sends the final update of a sync', async () => {
-    const { raw, wallet } = makeWallet()
+    const wallet = makeWallet()
     const onProgress = jest.fn()
-    raw.syncWithElectrum.mockImplementation(
-      (_client: unknown, _gap: bigint, inspector: SyncInspector) => {
-        inspector.inspect(1n, 3n)
-        inspector.inspect(2n, 3n)
-        inspector.inspect(3n, 3n)
+    jest
+      .mocked(wallet.syncWithElectrum)
+      .mockImplementation((_client, _gap, inspector) => {
+        inspector?.inspect(1, 3)
+        inspector?.inspect(2, 3)
+        inspector?.inspect(3, 3)
         return Promise.resolve()
-      }
-    )
+      })
 
     await runSync(wallet, 'electrum', ELECTRUM_URL, false, { onProgress })
 
@@ -228,11 +215,11 @@ describe('syncWallet partial script sync (BDK SDK PR #24)', () => {
     ['electrum', ELECTRUM_URL, 'syncScriptsWithElectrum', 'syncWithElectrum'],
     ['esplora', ESPLORA_URL, 'syncScriptsWithEsplora', 'syncWithEsplora']
   ] as const)(
-    'uses %s partial script sync when available on wallet.raw',
+    'uses %s partial script sync when available',
     async (backend, url, partialMethod, fullMethod) => {
-      const { raw, wallet } = makeWallet()
+      const wallet = makeWallet()
       const partialFn = jest.fn(() => Promise.resolve())
-      Object.assign(raw, { [partialMethod]: partialFn })
+      Object.assign(wallet, { [partialMethod]: partialFn })
       const { signal } = new AbortController()
 
       await runSync(wallet, backend, url, false, {
@@ -254,27 +241,27 @@ describe('syncWallet partial script sync (BDK SDK PR #24)', () => {
         { inspect: expect.any(Function) },
         { signal }
       )
-      expect(raw[fullMethod]).not.toHaveBeenCalled()
+      expect(wallet[fullMethod]).not.toHaveBeenCalled()
       expect(wallet.persist).toHaveBeenCalledTimes(1)
     }
   )
 
   it('falls back to full syncWithElectrum when SDK does not expose syncScriptsWithElectrum yet', async () => {
-    const { raw, wallet } = makeWallet()
+    const wallet = makeWallet()
 
     await runSync(wallet, 'electrum', ELECTRUM_URL, false, { partialTarget })
 
-    expect(raw.syncWithElectrum).toHaveBeenCalledTimes(1)
+    expect(wallet.syncWithElectrum).toHaveBeenCalledTimes(1)
   })
 
   it('ignores partialTarget when isFullScan is true', async () => {
-    const { raw, wallet } = makeWallet()
+    const wallet = makeWallet()
     const syncScriptsWithElectrum = jest.fn(() => Promise.resolve())
-    Object.assign(raw, { syncScriptsWithElectrum })
+    Object.assign(wallet, { syncScriptsWithElectrum })
 
     await runSync(wallet, 'electrum', ELECTRUM_URL, true, { partialTarget })
 
     expect(syncScriptsWithElectrum).not.toHaveBeenCalled()
-    expect(raw.fullScanWithElectrum).toHaveBeenCalledTimes(1)
+    expect(wallet.fullScanWithElectrum).toHaveBeenCalledTimes(1)
   })
 })

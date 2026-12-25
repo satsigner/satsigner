@@ -168,12 +168,12 @@ overrides:
   '@types/react': 19.3.0
   react: 19.3.0
   react-dom: 19.3.0
+  react-native-bdk-sdk>uniffi-bindgen-react-native: 0.31.0-5
 
 patchedDependencies:
   '@miblanchard/react-native-slider@2.6.0': dd7594a26e6926a43b3eb91f194edd83bfc065b06d6a30b6018da562c2349236
-  '@ubjs/core@0.31.0-5': 5f96ebc23fd5a956558701e840a6c4905832533f5a16bdf3214b14756878ac08
   expo-screen-capture@58.0.6: 0ef467c6cb2c76c7341abd04ec449ab705259f8c99453e5ec607e808b79e5006
-  react-native-bdk-sdk@0.9.0: 663fbf0d046e12d5f1627417c971d720db0f69a77ae311afe6f3ade19c9996c6
+  react-native-bdk-sdk@0.10.0: 32c7b66a67e01e4e2145f28f8a48c108612ce5c1f00846d3c9dae8d53407edfa
   react-native-draggable-flatlist@4.0.3: 595401cc18c3c8e5eec9af517812e6402d9e8f127950c71961ea1a7920068278
   react-native-nitro-modules@0.35.7: 158083636d8d223e23ccce081112f8b8eb40121207034d06124ceaa06dff100a
   react-native-tcp-socket@6.4.1: 70944ffefa1a3e875f23e20c67a566c9b49ae89ad85b4af2f00c48d82efba451
@@ -478,8 +478,8 @@ importers:
         specifier: 0.88.0
         version: 0.88.0(@babel/core@7.29.0(supports-color@10.2.2))(@react-native-community/cli@20.1.3(supports-color@10.2.2)(typescript@6.0.3))(@react-native/metro-config@0.88.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2)
       react-native-bdk-sdk:
-        specifier: 0.9.0
-        version: 0.9.0(patch_hash=663fbf0d046e12d5f1627417c971d720db0f69a77ae311afe6f3ade19c9996c6)(react-native@0.88.0(@babel/core@7.29.0(supports-color@10.2.2))(@react-native-community/cli@20.1.3(supports-color@10.2.2)(typescript@6.0.3))(@react-native/metro-config@0.88.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+        specifier: 0.10.0
+        version: 0.10.0(patch_hash=32c7b66a67e01e4e2145f28f8a48c108612ce5c1f00846d3c9dae8d53407edfa)(react-native@0.88.0(@babel/core@7.29.0(supports-color@10.2.2))(@react-native-community/cli@20.1.3(supports-color@10.2.2)(typescript@6.0.3))(@react-native/metro-config@0.88.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       react-native-bouncy-checkbox:
         specifier: ^4.1.4
         version: 4.1.4
@@ -4416,6 +4416,9 @@ packages:
   '@ubjs/core@0.31.0-5':
     resolution: {integrity: sha512-oRBRtyYOhaodiOY3rLMZFgAHGFMmD44XefMpsAx4Ja0/rO+45kVdQB1VZsblQMLYxP965i3IHm56eymgo3I5eQ==}
 
+  '@ubjs/core@0.31.0-8':
+    resolution: {integrity: sha512-jkCckXuDkjX8PUlNRAHg5JzvqzKKZVx9Qxk3s+tVbeuycqdtQYXVdXQse/yJxY4mQjGQzl30+t4jNeDbiDrQ5A==}
+
   '@ungap/structured-clone@1.3.0':
     resolution: {integrity: sha512-WmoN8qaIAo7WTYWbAZuG8PYEhn5fkz7dZrqTBZ7dtt//lL2Gwms1IcnQ5yHqjDfX8Ft5j4YzDM23f87zBfDe9g==}
     deprecated: Potential CWE-502 - Update to 1.3.1 or higher
@@ -5578,7 +5581,7 @@ packages:
     resolution: {integrity: sha512-IbxXrsTlD3hRodkLnbxAPP4OuJYdWCeM3IOdT+CpcMoIwIoDfCmRpEtSPfwBXxVkg9xmBeY7Lz2Eo2TDn/HC3Q==}
 
   electrum-client@https://codeload.github.com/BlueWallet/rn-electrum-client/tar.gz/1bfe3cc4249d5440b816baac942b0cfa921eebf9:
-    resolution: {gitHosted: true, tarball: https://codeload.github.com/BlueWallet/rn-electrum-client/tar.gz/1bfe3cc4249d5440b816baac942b0cfa921eebf9}
+    resolution: {gitHosted: true, integrity: sha512-rJoLusJW6JsUiLh3VC+Z7KgmuswUfuz5Dhj05PA9FRHS1N0KQ1j0P1GXnLxakDBIQq2Ix4eyZ4LGkpBK3+CubA==, tarball: https://codeload.github.com/BlueWallet/rn-electrum-client/tar.gz/1bfe3cc4249d5440b816baac942b0cfa921eebf9}
     version: 3.1.0
     engines: {node: '>=18'}
 
@@ -6395,6 +6398,7 @@ packages:
   glob@13.0.6:
     resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   glob@7.2.3:
     resolution: {integrity: sha512-nFR0zLpU2YCaRxwoCJvL6UvCH2JFyFVIvwTLsIf21AuHlMskA1hhTdk+LlYJtOlYt9v6dvszD2BGRqBL+iQK9Q==}
@@ -6538,6 +6542,7 @@ packages:
   image-size@2.0.2:
     resolution: {integrity: sha512-IRqXKlaXwgSMAMtpNzZa1ZAe8m+Sa1770Dhk8VkSsP9LS+iHD62Zd8FQKs8fbPiagBE7BzoFX23cxFnwshpV6w==}
     engines: {node: '>=16.x'}
+    deprecated: Use latest 2.x please
     hasBin: true
 
   immer@11.1.4:
@@ -8004,8 +8009,8 @@ packages:
       react: 19.3.0
       react-dom: 19.3.0
 
-  react-native-bdk-sdk@0.9.0:
-    resolution: {integrity: sha512-7H9+ccWa3pP4FRY4kKXVm+q51zQdG167uXmrtkHvTl5QWuC2FXE9O3u28zrrqq3M3mtVz1JLrhchE90XAfnqvg==}
+  react-native-bdk-sdk@0.10.0:
+    resolution: {integrity: sha512-YYtBH2qIAAlEk0yn8+OO6NleZbKuzFqrHQqszGAySYDRvtqEJKeiH1tZFRrZ1JhonvY0ZqHbZuifpbTibuK2mQ==}
     peerDependencies:
       react: 19.3.0
       react-native: '*'
@@ -12619,7 +12624,7 @@ snapshots:
 
   '@secondts/bark-react-native@0.30.1(react-native@0.88.0(@babel/core@7.29.0(supports-color@10.2.2))(@react-native-community/cli@20.1.3(supports-color@10.2.2)(typescript@6.0.3))(@react-native/metro-config@0.88.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)':
     dependencies:
-      '@ubjs/core': 0.31.0-5(patch_hash=5f96ebc23fd5a956558701e840a6c4905832533f5a16bdf3214b14756878ac08)
+      '@ubjs/core': 0.31.0-5
       react: 19.3.0
       react-native: 0.88.0(@babel/core@7.29.0(supports-color@10.2.2))(@react-native-community/cli@20.1.3(supports-color@10.2.2)(typescript@6.0.3))(@react-native/metro-config@0.88.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2)
       uniffi-bindgen-react-native: 0.31.0-5
@@ -13452,7 +13457,9 @@ snapshots:
     dependencies:
       '@types/yargs-parser': 21.0.3
 
-  '@ubjs/core@0.31.0-5(patch_hash=5f96ebc23fd5a956558701e840a6c4905832533f5a16bdf3214b14756878ac08)': {}
+  '@ubjs/core@0.31.0-5': {}
+
+  '@ubjs/core@0.31.0-8': {}
 
   '@ungap/structured-clone@1.3.0': {}
 
@@ -17932,9 +17939,9 @@ snapshots:
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
 
-  react-native-bdk-sdk@0.9.0(patch_hash=663fbf0d046e12d5f1627417c971d720db0f69a77ae311afe6f3ade19c9996c6)(react-native@0.88.0(@babel/core@7.29.0(supports-color@10.2.2))(@react-native-community/cli@20.1.3(supports-color@10.2.2)(typescript@6.0.3))(@react-native/metro-config@0.88.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0):
+  react-native-bdk-sdk@0.10.0(patch_hash=32c7b66a67e01e4e2145f28f8a48c108612ce5c1f00846d3c9dae8d53407edfa)(react-native@0.88.0(@babel/core@7.29.0(supports-color@10.2.2))(@react-native-community/cli@20.1.3(supports-color@10.2.2)(typescript@6.0.3))(@react-native/metro-config@0.88.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0):
     dependencies:
-      '@ubjs/core': 0.31.0-5(patch_hash=5f96ebc23fd5a956558701e840a6c4905832533f5a16bdf3214b14756878ac08)
+      '@ubjs/core': 0.31.0-8
       react: 19.3.0
       react-native: 0.88.0(@babel/core@7.29.0(supports-color@10.2.2))(@react-native-community/cli@20.1.3(supports-color@10.2.2)(typescript@6.0.3))(@react-native/metro-config@0.88.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2)
       uniffi-bindgen-react-native: 0.31.0-5
@@ -18041,7 +18048,7 @@ snapshots:
 
   react-native-payjoin@0.7.0(react-native@0.88.0(@babel/core@7.29.0(supports-color@10.2.2))(@react-native-community/cli@20.1.3(supports-color@10.2.2)(typescript@6.0.3))(@react-native/metro-config@0.88.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0):
     dependencies:
-      '@ubjs/core': 0.31.0-5(patch_hash=5f96ebc23fd5a956558701e840a6c4905832533f5a16bdf3214b14756878ac08)
+      '@ubjs/core': 0.31.0-5
       react: 19.3.0
       react-native: 0.88.0(@babel/core@7.29.0(supports-color@10.2.2))(@react-native-community/cli@20.1.3(supports-color@10.2.2)(typescript@6.0.3))(@react-native/metro-config@0.88.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2)
       uniffi-bindgen-react-native: 0.31.0-5
