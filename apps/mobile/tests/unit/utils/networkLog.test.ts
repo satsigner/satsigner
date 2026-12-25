@@ -66,6 +66,29 @@ describe('network log recorder', () => {
     expect(readNetworkLogEntries()).toStrictEqual([])
   })
 
+  it('keeps full log when cached images take and return entries', () => {
+    for (let count = 0; count < NETWORK_LOG_MAX_ENTRIES; count += 1) {
+      startNetworkEntry(REQUEST)
+    }
+    for (let count = 0; count < 20; count += 1) {
+      const finishers = [startNetworkEntry(REQUEST), startNetworkEntry(REQUEST)]
+      for (const finish of finishers) {
+        finish(null)
+      }
+    }
+    const kept = NETWORK_LOG_MAX_ENTRIES - 2
+    expect(getEntries()).toHaveLength(kept)
+    expect(readNetworkLogEntries()).toHaveLength(kept)
+  })
+
+  it('ignores second result once id is reused', () => {
+    const finish = startNetworkEntry(REQUEST)
+    finish(null)
+    startNetworkEntry(REQUEST)
+    finish({ ok: true })
+    expect(getEntries()).toMatchObject([{ status: 'pending' }])
+  })
+
   it('writes settings only on change', () => {
     startNetworkEntry(REQUEST)
     const setItem = jest.spyOn(mmkvStorage, 'setItem')

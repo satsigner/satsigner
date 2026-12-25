@@ -48,7 +48,12 @@ export const useNetworkLogStore = create<NetworkLogState & NetworkLogAction>()(
     (set) => ({
       addEntry: (entry) =>
         set((state) => ({
-          entries: [...state.entries, entry].slice(-NETWORK_LOG_MAX_ENTRIES)
+          entries: [
+            ...state.entries.filter(
+              ({ id }) => id > entry.id - NETWORK_LOG_MAX_ENTRIES
+            ),
+            entry
+          ]
         })),
       enabled: true,
       entries: [],

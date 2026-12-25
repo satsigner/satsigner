@@ -40,6 +40,10 @@ function getProtocol(url: string): NetworkLogEntry['protocol'] | undefined {
   return NETWORK_PROTOCOLS.find((protocol) => protocol === scheme)
 }
 
+function getNextId(entries: NetworkLogEntry[]): number {
+  return Math.max(-1, ...entries.map(({ id }) => id)) + 1
+}
+
 export function networkErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
@@ -79,14 +83,17 @@ export function startNetworkEntry({
 
   return (result) => {
     const { entries, setEntries, updateEntry } = useNetworkLogStore.getState()
-    const isPending = entries.some(
-      (entry) => entry.id === started.id && entry.status === 'pending'
-    )
-    if (!isPending) {
+
+    // Settled, evicted and cleared entries are gone; ids can be reused.
+    if (!entries.includes(started)) {
       return
     }
     if (!result) {
-      setEntries(entries.filter((entry) => entry.id !== started.id))
+      const remaining = entries.filter((entry) => entry !== started)
+
+      // Every id claims a slot on disk, so cached images give theirs back.
+      recorder.nextId = getNextId(remaining)
+      setEntries(remaining)
       removeNetworkLogEntry(started.id)
       return
     }
@@ -151,7 +158,7 @@ export function loadNetworkLog(): void {
         ? { ...entry, error: NETWORK_LOG_INTERRUPTED_ERROR, status: 'failed' }
         : entry
   )
-  recorder.nextId = Math.max(-1, ...entries.map(({ id }) => id)) + 1
+  recorder.nextId = getNextId(entries)
   useNetworkLogStore.getState().setEntries(entries)
 }
 
