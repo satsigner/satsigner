@@ -794,6 +794,10 @@ describe('buildCalendarEventTemplate', () => {
     [{ startDate: '2026-02-30' }, 'invalidStartDate'],
     [{ endDate: '2026-11-19' }, 'endBeforeStart'],
     [{ allDay: false, startTime: '25:00' }, 'invalidStartTime'],
+    [
+      { allDay: false, startTime: '09:00', timezone: 'New York' },
+      'invalidTimezone'
+    ],
     [{ allDay: false, endTime: '08:00', startTime: '09:00' }, 'endBeforeStart'],
     [
       { allDay: false, endDate: '2026-11-21', startTime: '09:00' },

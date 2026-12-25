@@ -2880,6 +2880,7 @@
     "calendar.error.invalidParticipant": "Each participant must be an npub, nprofile or hex public key",
     "calendar.error.invalidStartDate": "Pick a start date",
     "calendar.error.invalidStartTime": "Pick a start time that exists in this time zone",
+    "calendar.error.invalidTimezone": "Enter a valid time zone, such as America/New_York",
     "calendar.error.titleRequired": "Add a title",
     "calendar.event": "Event",
     "calendar.eventCount.one": "1 event",
