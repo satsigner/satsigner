@@ -1,6 +1,6 @@
-import { BdkWallet, KeychainKind, Network } from 'react-native-bdk-sdk'
+import { BdkWallet, KeychainKind, Network, Psbt } from 'react-native-bdk-sdk'
 
-import { syncWallet } from '@/api/bdk'
+import { broadcastTransaction, syncWallet } from '@/api/bdk'
 import { BDK_PROGRESS_THROTTLE_MS } from '@/constants/bdk'
 import {
   BDK_ELECTRUM_TIMEOUT_SECS,
@@ -118,6 +118,21 @@ describe('syncWallet progress inspector', () => {
       STOP_GAP,
       undefined,
       undefined
+    )
+  })
+
+  it('limits how long a broadcast waits for the server', async () => {
+    const wallet = makeWallet()
+
+    await broadcastTransaction(wallet, new Psbt(''), 'electrum', ELECTRUM_URL)
+
+    expect(wallet.broadcastWithElectrum).toHaveBeenCalledWith(
+      expect.objectContaining({
+        options: expect.objectContaining({
+          timeoutSecs: BDK_ELECTRUM_TIMEOUT_SECS
+        })
+      }),
+      expect.anything()
     )
   })
 

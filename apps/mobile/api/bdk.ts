@@ -1429,8 +1429,8 @@ function broadcastTransaction(
   rpcCredentials?: RpcCredentials
 ): Promise<string> {
   if (backend === 'electrum') {
-    return assertElectrumReachable(url).then(() =>
-      wallet.broadcastWithElectrum(url, psbt)
+    return connectElectrum(url).then((electrum) =>
+      wallet.broadcastWithElectrum(electrum, psbt)
     )
   }
   if (backend === 'rpc') {
