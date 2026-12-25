@@ -119,26 +119,14 @@ export default function ImportWif() {
     decoded.ok &&
     (!needsAccountName || (localAccountName !== '' && isValidName === 'valid'))
 
-  function applyWifValue(text: string) {
-    setWif(text)
-    const next = decodeWif(text, network)
-    if (!next.ok) {
-      return
-    }
-    const allowed = scriptVersionForWifImport(scriptVersion, next.compressed)
-    if (allowed !== scriptVersion) {
-      setScriptVersion(allowed)
-    }
-  }
-
   function handleBip38Unlocked(unlocked: Bip38UnlockedWif) {
-    applyWifValue(unlocked.wif)
+    setWif(unlocked.wif)
   }
 
   function handleQrScanned(content: DetectedContent) {
     setCameraVisible(false)
     try {
-      applyWifValue(privateKeyFromScan(content))
+      setWif(privateKeyFromScan(content))
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : t('account.import.wif.invalid')
@@ -248,7 +236,7 @@ export default function ImportWif() {
               <SSFormLayout.Label label={t('account.import.wif.title')} />
               <SSTextInput
                 value={wif}
-                onChangeText={applyWifValue}
+                onChangeText={setWif}
                 autoCapitalize="none"
                 autoCorrect={false}
                 secureTextEntry
