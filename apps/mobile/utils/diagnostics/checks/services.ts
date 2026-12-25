@@ -18,6 +18,7 @@ import {
   useSettingsStore
 } from '@/store/settings'
 import { parseLndNodeInfo } from '@/utils/lndNodeInfo'
+import { withNetworkEvent } from '@/utils/networkLog'
 import { getShuffledOhttpRelays } from '@/utils/payjoinRelays'
 import { withTimeout } from '@/utils/time'
 
@@ -70,7 +71,10 @@ function probesStatus(probes: Probe[]): DiagnosticStatus {
 }
 
 async function fetchReachable(url: string): Promise<void> {
-  const response = await fetch(url, { method: 'GET' })
+  const response = await withNetworkEvent(
+    { event: 'appDiagnosticsProbe' },
+    () => fetch(url, { method: 'GET' })
+  )
   if (response.status >= HTTP_SERVER_ERROR_MIN) {
     throw new Error(`HTTP ${response.status}`)
   }

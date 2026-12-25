@@ -107,7 +107,7 @@ async function fetchAddressSummary(
   fundedTxoCount?: number
   spentTxoCount?: number
 }> {
-  const esplora = new Esplora(url)
+  const esplora = new Esplora(url, 'explorer')
   const raw = await esplora.getAddress(address)
   return parseAddressSummary(raw)
 }
@@ -116,7 +116,7 @@ async function fetchRecentTxids(
   url: string,
   address: string
 ): Promise<string[]> {
-  const esplora = new Esplora(url)
+  const esplora = new Esplora(url, 'explorer')
   // First page only — full history can be tens of thousands of txs.
   const raw = await esplora.getAddressTxsPage(address)
   return extractTxids(raw)
@@ -127,7 +127,7 @@ async function fetchUtxosBestEffort(
   address: string
 ): Promise<ExplorerAddressUtxo[]> {
   try {
-    const esplora = new Esplora(url)
+    const esplora = new Esplora(url, 'explorer')
     const utxos = await esplora.getAddressUtxos(address)
     return utxos.map((utxo) => ({
       height: utxo.status.block_height,
@@ -146,7 +146,7 @@ async function fromElectrum(
   url: string,
   network: Network
 ): Promise<ExplorerAddressData> {
-  const client = ElectrumClient.fromUrl(url, network)
+  const client = ElectrumClient.fromUrl(url, network, 'explorer')
   try {
     await client.init()
     const [balance, utxos, txs] = await Promise.all([
@@ -242,7 +242,7 @@ async function fetchEsploraAddressTxDetails(
   url: string,
   address: string
 ): Promise<Transaction[]> {
-  const esplora = new Esplora(url)
+  const esplora = new Esplora(url, 'explorer')
   const raw = await esplora.getAddressTxsPage(address)
   const txs = z.array(EsploraTxSchema).parse(raw)
   return txs.map((tx) => mapEsploraTxToAddressTransaction(tx, address))
@@ -255,7 +255,7 @@ async function fetchElectrumAddressTxDetails(
   txids: string[],
   heightByTxid?: Record<string, number>
 ): Promise<Transaction[]> {
-  const client = ElectrumClient.fromUrl(url, network)
+  const client = ElectrumClient.fromUrl(url, network, 'explorer')
   try {
     await client.init()
     const limitedTxids = txids.slice(0, ESPLORA_ADDRESS_TXS_PER_REQUEST)

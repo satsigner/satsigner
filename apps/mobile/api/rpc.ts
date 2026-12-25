@@ -7,8 +7,11 @@ import {
   RPC_LIST_TRANSACTIONS_COUNT,
   RPC_RESCAN_TIMEOUT_MS
 } from '@/constants/rpc'
+import type { NetworkContext } from '@/types/models/NetworkLog'
 import { isAndroidEmulatorBuild } from '@/utils/androidEmulator'
 import { HttpStatusError, RpcError, RequestTimeoutError } from '@/utils/errors'
+import { withNetworkEvent } from '@/utils/networkLog'
+import { getRpcTag } from '@/utils/networkLogClassify'
 
 let androidIsEmulator: boolean | null = null
 
@@ -145,25 +148,28 @@ async function rpcFetch<T>(
   params: unknown[],
   username: string,
   password: string,
-  timeoutMs: number
+  timeoutMs: number,
+  context?: NetworkContext
 ): Promise<T> {
   const body: RpcRequest = { id: method, jsonrpc: '1.0', method, params }
   const credentials = btoa(`${username}:${password}`)
 
   let response: Response
   try {
-    response = await fetchWithTimeout(
-      url,
-      {
-        body: JSON.stringify(body),
-        cache: 'no-cache',
-        headers: {
-          Authorization: `Basic ${credentials}`,
-          'Content-Type': 'application/json'
+    response = await withNetworkEvent(getRpcTag(method, context), () =>
+      fetchWithTimeout(
+        url,
+        {
+          body: JSON.stringify(body),
+          cache: 'no-cache',
+          headers: {
+            Authorization: `Basic ${credentials}`,
+            'Content-Type': 'application/json'
+          },
+          method: 'POST'
         },
-        method: 'POST'
-      },
-      timeoutMs
+        timeoutMs
+      )
     )
   } catch (error) {
     throw toUserFacingError(error, url)
@@ -386,11 +392,18 @@ export type SmartFeeResult = {
 }
 
 export default class BitcoinRpc {
+  private readonly context?: NetworkContext
   private password: string
   private url: string
   private username: string
 
-  constructor(url: string, username: string, password: string) {
+  constructor(
+    url: string,
+    username: string,
+    password: string,
+    context?: NetworkContext
+  ) {
+    this.context = context
     this.url = adjustRpcUrl(url)
     this.username = username
     this.password = password
@@ -407,7 +420,8 @@ export default class BitcoinRpc {
       params,
       this.username,
       this.password,
-      timeoutMs
+      timeoutMs,
+      this.context
     )
   }
 

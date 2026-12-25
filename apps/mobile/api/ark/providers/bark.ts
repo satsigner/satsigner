@@ -85,6 +85,7 @@ import type {
   ArkWalletProvider
 } from '@/types/models/Ark'
 import type { DevConsoleLevel } from '@/types/models/DevConsole'
+import type { NetworkEvent } from '@/types/models/NetworkLog'
 import type { Network } from '@/types/settings/blockchain'
 import { ArkOperationBusyError, ArkSeedInUseError } from '@/utils/arkError'
 import { getQueuedRefreshInputVtxoIds } from '@/utils/arkMovement'
@@ -100,10 +101,13 @@ import {
   isDevConsoleAvailable
 } from '@/utils/devConsole'
 import { decodeLightningInvoice } from '@/utils/lightningInvoiceDecoder'
+import { recordNetworkOperation } from '@/utils/networkLog'
 import { normalizeMnemonic } from '@/utils/seed'
 import { withTimeout } from '@/utils/time'
 
 const walletCache = new Map<string, WalletLike>()
+// Servers each wallet was opened with, named in the network log.
+const walletServers = new Map<string, ArkServer>()
 const onchainWalletCache = new Map<string, OnchainWalletLike>()
 const inflightOpens = new Map<string, Promise<void>>()
 const inflightSyncs = new Map<string, Promise<void>>()
@@ -125,6 +129,26 @@ const seedHolders = new Map<string, string>()
 
 function getWalletGeneration(accountId: string): number {
   return walletGenerations.get(accountId) ?? 0
+}
+
+/**
+ * Logs a provider call that makes bark contact a server. bark does not say
+ * which requests it sends, so one entry stands for the whole call.
+ */
+function logged<Args extends unknown[], Result>(
+  event: NetworkEvent,
+  server: 'arkUrl' | 'esploraUrl',
+  operation: (accountId: string, ...args: Args) => Promise<Result>
+) {
+  return (accountId: string, ...args: Args): Promise<Result> =>
+    recordNetworkOperation(
+      {
+        event,
+        source: 'native',
+        url: walletServers.get(accountId)?.[server] ?? ''
+      },
+      () => operation(accountId, ...args)
+    )
 }
 
 function getSeedKey({ mnemonic, server }: ArkWalletArgs): string {
@@ -252,12 +276,19 @@ async function openNativeWallets(args: ArkWalletArgs): Promise<void> {
   onchainWalletCache.set(args.accountId, onchainWallet)
 }
 
+const openLoggedWallets = logged(
+  'arkWalletOpen',
+  'arkUrl',
+  (_accountId, args: ArkWalletArgs) => openNativeWallets(args)
+)
+
 // The seed is claimed before the first await, so of two wallets on one seed
 // opening at once, only one gets to open.
 async function openWalletWithOnchain(args: ArkWalletArgs): Promise<void> {
   const generation = getWalletGeneration(args.accountId)
   claimSeed(args)
-  await openNativeWallets(args).catch((error: unknown) => {
+  walletServers.set(args.accountId, args.server)
+  await openLoggedWallets(args.accountId, args).catch((error: unknown) => {
     // A release in between already dropped the claim, and a later open of
     // this account may hold it again.
     if (getWalletGeneration(args.accountId) === generation) {
@@ -321,13 +352,17 @@ function logSelfSignedCancelFailure(error: unknown) {
   )
 }
 
+const syncNativeWallet = logged('arkWalletSync', 'arkUrl', (accountId) =>
+  getCachedWallet(accountId).sync()
+)
+
 async function openAndCacheWallet(args: ArkWalletArgs): Promise<void> {
   const generation = getWalletGeneration(args.accountId)
   await openWalletWithOnchain(args)
   const wallet = getCachedWallet(args.accountId)
   await cancelWaitingSelfSignedRounds(wallet).catch(logSelfSignedCancelFailure)
   try {
-    await wallet.sync()
+    await syncNativeWallet(args.accountId)
   } catch (error) {
     // Evict so the next open retries the initial sync instead of serving
     // a cached wallet that never completed it. After a release the cache
@@ -345,8 +380,7 @@ async function syncWallet(accountId: string): Promise<void> {
   if (inflight) {
     return inflight
   }
-  const wallet = getCachedWallet(accountId)
-  await trackInflight(inflightSyncs, accountId, wallet.sync())
+  await trackInflight(inflightSyncs, accountId, syncNativeWallet(accountId))
 }
 
 // The wallet is cached before its first sync finishes, so a caller arriving
@@ -1459,13 +1493,25 @@ function sendFromOnchain(
 }
 
 const barkProvider: ArkWalletProvider = {
-  board,
-  boardFundingAddress,
-  boardPsbt,
+  board: logged('arkBoard', 'arkUrl', board),
+  boardFundingAddress: logged('arkBoard', 'arkUrl', boardFundingAddress),
+  boardPsbt: logged('arkBoard', 'arkUrl', boardPsbt),
   buildExitClaim,
-  checkLightningSend,
-  claimLightningReceive,
-  createBolt11Invoice,
+  checkLightningSend: logged(
+    'arkPaymentStatusFetch',
+    'arkUrl',
+    checkLightningSend
+  ),
+  claimLightningReceive: logged(
+    'arkPaymentStatusFetch',
+    'arkUrl',
+    claimLightningReceive
+  ),
+  createBolt11Invoice: logged(
+    'arkInvoiceCreate',
+    'arkUrl',
+    createBolt11Invoice
+  ),
   createWallet,
   deriveAddresses,
   estimateArkoorFee,
@@ -1479,36 +1525,44 @@ const barkProvider: ArkWalletProvider = {
   fetchBalance,
   fetchLightningReceive,
   fetchMovements,
-  fetchOnchainBalance,
-  fetchOnchainFeeRate,
-  fetchOnchainFeeRates,
-  fetchServerInfo,
-  fetchTipHeight,
+  fetchOnchainBalance: logged(
+    'arkOnchainSync',
+    'esploraUrl',
+    fetchOnchainBalance
+  ),
+  fetchOnchainFeeRate: logged('arkFeeFetch', 'esploraUrl', fetchOnchainFeeRate),
+  fetchOnchainFeeRates: logged(
+    'arkFeeFetch',
+    'esploraUrl',
+    fetchOnchainFeeRates
+  ),
+  fetchServerInfo: logged('arkServerInfoFetch', 'arkUrl', fetchServerInfo),
+  fetchTipHeight: logged('arkTipHeightFetch', 'esploraUrl', fetchTipHeight),
   fetchVtxoEncoded,
   fetchVtxoState,
   isWalletOpen,
   listAllVtxos,
   listExits,
-  listOnchainUtxos,
-  listPendingBoards,
+  listOnchainUtxos: logged('arkOnchainSync', 'esploraUrl', listOnchainUtxos),
+  listPendingBoards: logged('arkBoard', 'arkUrl', listPendingBoards),
   listSpendableVtxos,
   newAddress,
   newOnchainAddress,
-  offboardVtxos,
+  offboardVtxos: logged('arkOffboard', 'arkUrl', offboardVtxos),
   openWallet,
-  payBolt11,
-  payLightningAddress,
-  refreshVtxos,
+  payBolt11: logged('arkPaymentSend', 'arkUrl', payBolt11),
+  payLightningAddress: logged('arkPaymentSend', 'arkUrl', payLightningAddress),
+  refreshVtxos: logged('arkVtxoRefresh', 'arkUrl', refreshVtxos),
   releaseAllWallets,
   releaseWallet,
-  sendArkoor,
-  sendFromOnchain,
-  sendOnchain,
+  sendArkoor: logged('arkPaymentSend', 'arkUrl', sendArkoor),
+  sendFromOnchain: logged('arkOnchainSend', 'esploraUrl', sendFromOnchain),
+  sendOnchain: logged('arkOffboard', 'arkUrl', sendOnchain),
   serverId: 'second',
   signExitClaim,
-  startExit,
+  startExit: logged('arkExit', 'esploraUrl', startExit),
   subscribeNotifications,
-  syncExits,
+  syncExits: logged('arkExit', 'esploraUrl', syncExits),
   syncWallet,
   wakeWallets
 }

@@ -11,6 +11,7 @@ import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
+import { withNetworkEvent } from '@/utils/networkLog'
 import { openUrl } from '@/utils/url'
 
 type GithubReleaseAsset = {
@@ -129,9 +130,11 @@ function formatReleaseDescription(rawDescription: string) {
 }
 
 async function fetchGithubReleases(): Promise<GithubRelease[]> {
-  const response = await fetch(
-    'https://api.github.com/repos/satsigner/satsigner/releases?per_page=100',
-    { headers: { Accept: 'application/vnd.github+json' } }
+  const response = await withNetworkEvent({ event: 'appReleasesFetch' }, () =>
+    fetch(
+      'https://api.github.com/repos/satsigner/satsigner/releases?per_page=100',
+      { headers: { Accept: 'application/vnd.github+json' } }
+    )
   )
   if (!response.ok) {
     throw new Error(`GitHub API error: ${response.status}`)

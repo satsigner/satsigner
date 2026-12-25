@@ -1,20 +1,3 @@
-/**
- * Adapter from the app-facing Payjoin facade onto the `react-native-payjoin`
- * typestate API.
- *
- * The app persists an opaque `nativeState` string in MMKV and replays it after
- * process death, while the upstream package exposes live PDK typestate objects
- * whose OHTTP contexts cannot cross a restart. This module bridges the two:
- *
- * - `nativeState` is base64 JSON holding the session id, the PDK event log, and
- *   the few fields the log does not carry (relay, pj URI, receive script).
- * - Live typestates and their pending OHTTP context are held in a module-level
- *   registry keyed by session id, rebuilt from the event log on a miss.
- *
- * The event log entries are the same JSON strings the previous Rust facade
- * persisted, so existing stored sessions replay unchanged.
- */
-/* eslint-disable require-await -- the upstream typestate calls are synchronous, but `@/api/payjoin` consumes this facade as async */
 import { Buffer } from 'buffer'
 
 import { hex } from '@scure/base'
@@ -71,6 +54,24 @@ import type {
   SenderSessionInit
 } from '@/types/payjoin'
 import { isStringArray } from '@/utils/array'
+/**
+ * Adapter from the app-facing Payjoin facade onto the `react-native-payjoin`
+ * typestate API.
+ *
+ * The app persists an opaque `nativeState` string in MMKV and replays it after
+ * process death, while the upstream package exposes live PDK typestate objects
+ * whose OHTTP contexts cannot cross a restart. This module bridges the two:
+ *
+ * - `nativeState` is base64 JSON holding the session id, the PDK event log, and
+ *   the few fields the log does not carry (relay, pj URI, receive script).
+ * - Live typestates and their pending OHTTP context are held in a module-level
+ *   registry keyed by session id, rebuilt from the event log on a miss.
+ *
+ * The event log entries are the same JSON strings the previous Rust facade
+ * persisted, so existing stored sessions replay unchanged.
+ */
+/* eslint-disable require-await -- the upstream typestate calls are synchronous, but `@/api/payjoin` consumes this facade as async */
+import { recordNetworkOperation, withNetworkEvent } from '@/utils/networkLog'
 import { isRecord } from '@/utils/object'
 import { payjoinWarn } from '@/utils/payjoinLog'
 import { extractPayjoinOriginalPsbt } from '@/utils/payjoinOriginalPsbt'
@@ -329,13 +330,21 @@ const NATIVE_FAILURE_PATTERN =
  * value; the upstream keys object is not serializable, so a sentinel is
  * returned to preserve the previous `Promise<string>` contract.
  */
+/** The relay sees the request; the directory only sees the relay. */
+function fetchNativeOhttpKeys(relayUrl: string, directoryUrl: string) {
+  return recordNetworkOperation(
+    { event: 'payjoinKeysFetch', source: 'native', url: relayUrl },
+    () => nativeFetchOhttpKeys(relayUrl, directoryUrl)
+  )
+}
+
 /** Checks the OHTTP relay and directory answer, without remembering the relay. */
 async function probeOhttpKeys(
   relayUrl: string,
   directoryUrl: string
 ): Promise<void> {
   try {
-    await nativeFetchOhttpKeys(relayUrl, directoryUrl)
+    await fetchNativeOhttpKeys(relayUrl, directoryUrl)
   } catch (error) {
     throw toError(error)
   }
@@ -359,12 +368,16 @@ async function httpPost(
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    const response = await fetch(url, {
-      body: toArrayBuffer(body),
-      headers: { 'Content-Type': contentType },
-      method: 'POST',
-      signal: controller.signal
-    })
+    const response = await withNetworkEvent(
+      { event: 'payjoinRequestPost' },
+      () =>
+        fetch(url, {
+          body: toArrayBuffer(body),
+          headers: { 'Content-Type': contentType },
+          method: 'POST',
+          signal: controller.signal
+        })
+    )
     const bytes = new Uint8Array(await response.arrayBuffer())
     return { body: bytes, status: response.status }
   } catch (error) {
@@ -443,7 +456,7 @@ async function createReceiverSession(
     if (!init.receiveScriptHex) {
       throw new Error(PAYJOIN_MISSING_RECEIVE_SCRIPT_ERROR)
     }
-    const ohttpKeys = await nativeFetchOhttpKeys(
+    const ohttpKeys = await fetchNativeOhttpKeys(
       init.ohttpRelayUrl,
       init.directoryUrl
     )

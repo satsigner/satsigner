@@ -21,6 +21,7 @@ import {
 } from '@/constants/nostr'
 import { MS_PER_SECOND } from '@/constants/time'
 import type { Nip46IncomingRequest } from '@/types/models/Nostr'
+import { withNetworkEvent } from '@/utils/networkLog'
 import { parseNip46Request } from '@/utils/nip46'
 import { parseNostrEvent } from '@/utils/nostrEvent'
 
@@ -158,7 +159,10 @@ type Nip46BunkerServiceOptions = {
 
 function openRelaySocket(url: string): Promise<WebSocket> {
   return new Promise<WebSocket>((resolve, reject) => {
-    const ws = new WebSocket(url)
+    const ws = withNetworkEvent(
+      { event: 'nostrSignerConnect' },
+      () => new WebSocket(url)
+    )
 
     let settled = false
     const timer = setTimeout(() => {

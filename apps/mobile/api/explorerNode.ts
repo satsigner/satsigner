@@ -15,6 +15,7 @@ import type {
   Network,
   RpcCredentials
 } from '@/types/settings/blockchain'
+import { withNetworkEvent } from '@/utils/networkLog'
 import { formatCoreVersion, formatRpcBanner } from '@/utils/rpcBanner'
 
 export type BackendServerInfo = {
@@ -56,7 +57,7 @@ async function fetchElectrumServerInfo(
   serverUrl: string,
   network: Network
 ): Promise<BackendServerInfo> {
-  const client = ElectrumClient.fromUrl(serverUrl, network)
+  const client = ElectrumClient.fromUrl(serverUrl, network, 'explorer')
   try {
     await client.init()
 
@@ -87,7 +88,8 @@ async function fetchRpcServerInfo(
   const rpc = new BitcoinRpc(
     serverUrl,
     rpcCredentials?.username ?? '',
-    rpcCredentials?.password ?? ''
+    rpcCredentials?.password ?? '',
+    'explorer'
   )
   const [chainInfo, networkInfo] = await Promise.all([
     rpc.getBlockchainInfo(),
@@ -154,7 +156,10 @@ export async function fetchBitnodesNodeInfo(
   const port = extractPort(serverUrl)
 
   try {
-    const nodeRes = await fetch(`${BITNODES_API}/nodes/${host}-${port}/`)
+    const nodeRes = await withNetworkEvent(
+      { event: 'bitcoinNodeStatsFetch' },
+      () => fetch(`${BITNODES_API}/nodes/${host}-${port}/`)
+    )
     if (!nodeRes.ok) {
       return null
     }
@@ -198,7 +203,10 @@ function resolveBitnodesUrl(url: string) {
 }
 
 async function fetchBitnodesNetworkStatsUnsafe(): Promise<NetworkStats> {
-  const snapshotRes = await fetch(`${BITNODES_API}/snapshots/?limit=1`)
+  const snapshotRes = await withNetworkEvent(
+    { event: 'bitcoinNodeStatsFetch' },
+    () => fetch(`${BITNODES_API}/snapshots/?limit=1`)
+  )
   if (!snapshotRes.ok) {
     return EMPTY_NETWORK_STATS
   }
@@ -209,8 +217,12 @@ async function fetchBitnodesNetworkStatsUnsafe(): Promise<NetworkStats> {
     return EMPTY_NETWORK_STATS
   }
 
-  const nodesRes = await fetch(
-    `${resolveBitnodesUrl(latest.url)}?limit=${BITNODES_SNAPSHOT_NODES_LIMIT}`
+  const nodesRes = await withNetworkEvent(
+    { event: 'bitcoinNodeStatsFetch' },
+    () =>
+      fetch(
+        `${resolveBitnodesUrl(latest.url)}?limit=${BITNODES_SNAPSHOT_NODES_LIMIT}`
+      )
   )
   if (!nodesRes.ok) {
     return EMPTY_NETWORK_STATS

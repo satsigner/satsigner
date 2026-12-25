@@ -21,19 +21,30 @@ import type {
   PriceValue,
   TxPriority
 } from '@/types/models/Blockchain'
+import type { NetworkContext } from '@/types/models/NetworkLog'
+import { withNetworkEvent } from '@/utils/networkLog'
+import { getChainApiTag } from '@/utils/networkLogClassify'
 
 const satoshiToFiat = (btcFiatPrice: number, sats: number, decimals = 2) =>
   Number(((btcFiatPrice * sats) / SATS_PER_BITCOIN).toFixed(decimals))
 
 export class MempoolOracle implements BlockchainOracle {
   baseUrl: string
+  private readonly context?: NetworkContext
 
-  constructor(baseUrl: string) {
+  constructor(baseUrl: string, context?: NetworkContext) {
     this.baseUrl = baseUrl
+    this.context = context
+  }
+
+  private request(endpoint: string): Promise<Response> {
+    return withNetworkEvent(getChainApiTag(endpoint, 'GET', this.context), () =>
+      fetch(this.baseUrl + endpoint)
+    )
   }
 
   get(endpoint: string): Promise<unknown> {
-    return fetch(this.baseUrl + endpoint).then((response: Response) => {
+    return this.request(endpoint).then((response: Response) => {
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`)
       }
@@ -42,7 +53,7 @@ export class MempoolOracle implements BlockchainOracle {
   }
 
   getText(endpoint: string): Promise<string> {
-    return fetch(this.baseUrl + endpoint).then((response: Response) => {
+    return this.request(endpoint).then((response: Response) => {
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`)
       }
@@ -51,7 +62,7 @@ export class MempoolOracle implements BlockchainOracle {
   }
 
   getBinary(endpoint: string): Promise<ArrayBuffer> {
-    return fetch(this.baseUrl + endpoint).then((response: Response) => {
+    return this.request(endpoint).then((response: Response) => {
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`)
       }

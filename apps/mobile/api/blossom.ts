@@ -17,6 +17,7 @@ import {
 } from '@/constants/nostr'
 import { MS_PER_SECOND } from '@/constants/time'
 import { isSuccessfulHttpStatus } from '@/utils/http'
+import { withNetworkEvent } from '@/utils/networkLog'
 import { getSecretFromNsec } from '@/utils/nostr'
 import { isRecord } from '@/utils/object'
 import { optionalLenient, withFallback } from '@/utils/schema'
@@ -83,7 +84,9 @@ export async function listBlossomFiles(
   const headers = secretKey
     ? { Authorization: buildListAuthHeader(secretKey, base) }
     : undefined
-  const response = await fetch(url, { headers })
+  const response = await withNetworkEvent({ event: 'nostrBlossomFetch' }, () =>
+    fetch(url, { headers })
+  )
   return parseBlossomList(response)
 }
 
@@ -240,7 +243,7 @@ function putBinary(
       reject(new Error('Network error during upload'))
     )
     xhr.addEventListener('timeout', () => reject(new Error('Upload timed out')))
-    xhr.send(data)
+    withNetworkEvent({ event: 'nostrBlossomUpload' }, () => xhr.send(data))
   })
 }
 

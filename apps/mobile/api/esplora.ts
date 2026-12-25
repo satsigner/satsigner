@@ -12,6 +12,9 @@ import {
   EsploraUtxoSchema
 } from '@/types/models/Esplora'
 import type { EsploraTx } from '@/types/models/Esplora'
+import type { NetworkContext } from '@/types/models/NetworkLog'
+import { withNetworkEvent } from '@/utils/networkLog'
+import { getChainApiTag } from '@/utils/networkLogClassify'
 
 const EsploraAddressStatsSchema = z.object({
   chain_stats: z.object({ tx_count: z.number().int().nonnegative() }),
@@ -30,21 +33,27 @@ function isFullAddressTxsPage(page: EsploraTx[]) {
 
 export default class Esplora {
   public esploraUrl: string
+  private readonly context?: NetworkContext
 
-  constructor(url: string) {
+  constructor(url: string, context?: NetworkContext) {
     this.esploraUrl = url
+    this.context = context
   }
 
   async _call(params: string, method: 'GET' | 'POST' = 'GET', body?: string) {
     try {
-      const response = await fetch(this.esploraUrl + params, {
-        ...(method !== 'GET' && body !== undefined ? { body } : {}),
-        cache: 'no-cache',
-        headers: {
-          'Content-Type': 'text/plain'
-        },
-        method
-      })
+      const response = await withNetworkEvent(
+        getChainApiTag(params, method, this.context),
+        () =>
+          fetch(this.esploraUrl + params, {
+            ...(method !== 'GET' && body !== undefined ? { body } : {}),
+            cache: 'no-cache',
+            headers: {
+              'Content-Type': 'text/plain'
+            },
+            method
+          })
+      )
 
       if (!response.ok) {
         throw new Error(`HTTP error! Status: ${response.status}`)

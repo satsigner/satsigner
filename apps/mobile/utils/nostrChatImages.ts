@@ -3,6 +3,7 @@ import QuickCrypto, {
 } from 'react-native-quick-crypto'
 import { z } from 'zod'
 
+import { withNetworkEvent } from '@/utils/networkLog'
 import { getNostrTagValue } from '@/utils/nostrEvent'
 import {
   extractImageUrlsFromNote,
@@ -297,7 +298,9 @@ async function fetchCiphertext(url: string): Promise<Uint8Array> {
     CHAT_ENCRYPTED_IMAGE_TIMEOUT_MS
   )
   try {
-    const response = await fetch(url, { signal: controller.signal })
+    const response = await withNetworkEvent({ event: 'nostrImageFetch' }, () =>
+      fetch(url, { signal: controller.signal })
+    )
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`)
     }

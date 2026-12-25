@@ -41,6 +41,8 @@ import type {
   EnergyBlockchainInfo,
   EnergyBlockTemplate
 } from '@/utils/energyRpc'
+import { withNetworkEvent } from '@/utils/networkLog'
+import { getRpcTag } from '@/utils/networkLogClassify'
 
 const tn = _tn('converter.energy')
 
@@ -532,12 +534,16 @@ export default function Energy() {
       const timeoutId = setTimeout(() => controller.abort(), 10_000)
 
       try {
-        const response = await fetch(adjustedUrl, {
-          body,
-          headers,
-          method,
-          signal: controller.signal
-        })
+        const response = await withNetworkEvent(
+          getRpcTag(String(requestBody.method), 'converter'),
+          () =>
+            fetch(adjustedUrl, {
+              body,
+              headers,
+              method,
+              signal: controller.signal
+            })
+        )
         clearTimeout(timeoutId)
         return response
       } catch (error) {

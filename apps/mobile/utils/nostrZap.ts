@@ -40,6 +40,7 @@ import type {
 } from '@/types/models/Nostr'
 import { formatNpub } from '@/utils/format'
 import { assertHttpsUrl, fetchLNURLPayDetails } from '@/utils/lnurl'
+import { withNetworkEvent } from '@/utils/networkLog'
 import { getSecretFromNsec } from '@/utils/nostr'
 import { getNostrErrorCode } from '@/utils/nostrErrorMessage'
 import { getNostrTagValue } from '@/utils/nostrEvent'
@@ -346,7 +347,9 @@ export async function requestZapInvoice(
   }
 
   const response = await Promise.race([
-    fetch(url.toString()),
+    withNetworkEvent({ event: 'nostrZapInvoiceRequest' }, () =>
+      fetch(url.toString())
+    ),
     new Promise<never>((_resolve, reject) => {
       setTimeout(
         () => reject(new Error('Invoice request timed out')),

@@ -21,7 +21,11 @@ export default function useMempoolOracle(network: Network = 'bitcoin') {
     (state) => state.configsMempool[network]
   )
   const mempoolOracle = useMemo(
-    () => new MempoolOracle(normalizeMempoolApiUrl(mempoolUrl, network)),
+    () =>
+      new MempoolOracle(
+        normalizeMempoolApiUrl(mempoolUrl, network),
+        'explorer'
+      ),
     [mempoolUrl, network]
   )
   return mempoolOracle

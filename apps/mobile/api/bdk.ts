@@ -69,6 +69,7 @@ import {
   PrivateKeyDescriptorError
 } from '@/utils/descriptor'
 import { devLog } from '@/utils/devConsole'
+import { recordNetworkOperation } from '@/utils/networkLog'
 import type { PartialSyncTarget } from '@/utils/quickCheck'
 import { estimateBirthHeight } from '@/utils/rpcScanStartHeight'
 import { isCombinedDescriptor } from '@/utils/validation'
@@ -872,9 +873,10 @@ async function connectElectrum(url: string): Promise<BdkElectrumClient> {
   const host = electrumHost(url)
   const startedAt = Date.now()
   devLog('bdk', `electrum connect ${host}`)
-  const client = new BdkElectrumClient(url, {
-    batchSize: BDK_ELECTRUM_BATCH_SIZE
-  })
+  const client = await recordNetworkOperation(
+    { event: 'bitcoinServerConnect', source: 'native', url },
+    () => new BdkElectrumClient(url, { batchSize: BDK_ELECTRUM_BATCH_SIZE })
+  )
   devLog('bdk', `electrum connected ${host} in ${Date.now() - startedAt} ms`)
   return client
 }
@@ -959,20 +961,24 @@ async function syncWallet(
 ) {
   const progress = onProgress ? throttleProgress(onProgress) : undefined
   try {
-    await scanWallet(wallet, {
-      backend,
-      currentTip,
-      isFullScan,
-      isGeneratedWallet,
-      onProgress: progress?.report,
-      partialTarget,
-      rpcCredentials,
-      rpcScanFromHeight,
-      signal,
-      stopGap,
-      url,
-      walletBirthday
-    })
+    await recordNetworkOperation(
+      { event: 'bitcoinWalletSync', source: 'native', url },
+      () =>
+        scanWallet(wallet, {
+          backend,
+          currentTip,
+          isFullScan,
+          isGeneratedWallet,
+          onProgress: progress?.report,
+          partialTarget,
+          rpcCredentials,
+          rpcScanFromHeight,
+          signal,
+          stopGap,
+          url,
+          walletBirthday
+        })
+    )
   } finally {
     progress?.stop()
   }
