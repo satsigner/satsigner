@@ -27,6 +27,30 @@ describe('image network log', () => {
     clearNetworkLog()
   })
 
+  it('keeps successful load on unmount', async () => {
+    const { handlers, tree } = await mountImage()
+    handlers.onLoadStart()
+    handlers.onLoad()
+    await act(() => tree.unmount())
+    expect(getStatuses()).toStrictEqual(['success'])
+  })
+
+  it('logs load error', async () => {
+    const { handlers } = await mountImage()
+    handlers.onLoadStart()
+    handlers.onError('HTTP 404')
+    expect(useNetworkLogStore.getState().entries).toMatchObject([
+      { error: 'HTTP 404', status: 'failed' }
+    ])
+  })
+
+  it('drops entry of cached image', async () => {
+    const { handlers } = await mountImage()
+    handlers.onLoadStart()
+    handlers.onLoadFromCache()
+    expect(getStatuses()).toStrictEqual([])
+  })
+
   it('fails load cut short by unmount', async () => {
     const { handlers, tree } = await mountImage()
     handlers.onLoadStart()
