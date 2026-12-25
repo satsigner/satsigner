@@ -35,7 +35,7 @@ import {
 import { FIAT_DATA_SETTINGS_ROUTE } from '@/constants/routes'
 import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
-import useGetAccountWallet from '@/hooks/useGetAccountWallet'
+import { useAccountWalletLoad } from '@/hooks/useGetAccountWallet'
 import useGetFirstUnusedAddress from '@/hooks/useGetFirstUnusedAddress'
 import { useNFCEmitter } from '@/hooks/useNFCEmitter'
 import useNostrSync from '@/hooks/useNostrSync'
@@ -192,7 +192,11 @@ export default function Receive() {
       state.setAddrLabel
     ])
   )
-  const wallet = useGetAccountWallet(id)
+  const {
+    hasFailed: hasWalletLoadFailed,
+    reload: reloadWallet,
+    wallet
+  } = useAccountWalletLoad(id)
   const passwordPrompt = useAccountPasswordPrompt()
   const { sendLabelsToNostr } = useNostrSync()
   const existingPayjoinSession = getActiveReceiverSession(id)
@@ -482,10 +486,6 @@ export default function Receive() {
 
   // Load / pin receive address after first-unused (or active session) resolves.
   useEffect(() => {
-    if (!wallet && isLoading) {
-      setIsLoading(false)
-      return
-    }
     if (isManualAddress) {
       return
     }
@@ -755,6 +755,36 @@ export default function Receive() {
     return <Redirect href="/" />
   }
 
+  const screenOptions = {
+    headerRight: undefined,
+    headerTitle() {
+      return <SSText uppercase>{account.name}</SSText>
+    }
+  }
+
+  if (isLoading && hasWalletLoadFailed) {
+    return (
+      <SSMainLayout>
+        <Stack.Screen options={screenOptions} />
+        <SSVStack gap="lg" style={styles.walletLoadError}>
+          <SSText center color="muted">
+            {t('receive.error.walletNotLoaded')}
+          </SSText>
+          <SSButton
+            label={t('common.retry')}
+            variant="secondary"
+            onPress={reloadWallet}
+          />
+          <SSButton
+            label={t('common.back')}
+            variant="ghost"
+            onPress={() => router.back()}
+          />
+        </SSVStack>
+      </SSMainLayout>
+    )
+  }
+
   const hasAddressPath = Boolean(account.keys[0]?.derivationPath)
   const canGenerateAnother = !wallet || !hasSingleExternalAddress(wallet)
   const addressUsageKey =
@@ -764,14 +794,7 @@ export default function Receive() {
 
   return (
     <SSMainLayout style={{ paddingTop: 0 }}>
-      <Stack.Screen
-        options={{
-          headerRight: undefined,
-          headerTitle() {
-            return <SSText uppercase>{account.name}</SSText>
-          }
-        }}
-      />
+      <Stack.Screen options={screenOptions} />
       <SSScrollView keyboardDismissMode="on-drag">
         <SSVStack itemsCenter gap="lg">
           <SSVStack gap="md" widthFull>
@@ -1312,5 +1335,9 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
     textAlign: 'left',
     width: '100%'
+  },
+  walletLoadError: {
+    flex: 1,
+    justifyContent: 'center'
   }
 })

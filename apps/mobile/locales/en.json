@@ -3697,6 +3697,7 @@
     "enterIn": "Enter in",
     "error.generateAddress": "Failed to generate new address",
     "error.invalidAmount": "The clipboard does not hold a whole number of sats",
+    "error.walletNotLoaded": "The wallet of this account could not be loaded, so there is no address to show.",
     "excludeLabel": "No Label",
     "exportViaNFC": "Export via NFC",
     "findingFreshAddress": "Finding a fresh address",
