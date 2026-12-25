@@ -48,10 +48,9 @@ function getNextId(entries: NetworkLogEntry[]): number {
 
 export function networkErrorMessage(error: unknown): string {
   // Electrum servers answer with a plain `{ code, message }` object.
-  if (isRecord(error) && typeof error.message === 'string') {
-    return error.message
-  }
-  return error instanceof Error ? error.message : String(error)
+  return isRecord(error) && typeof error.message === 'string'
+    ? error.message
+    : String(error)
 }
 
 /**
