@@ -2082,7 +2082,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2
   },
   zapButton: {
-    minWidth: 90
+    width: 90
   },
   zapLoader: {
     marginVertical: 8
