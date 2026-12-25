@@ -12,7 +12,7 @@ import {
 import { useAuthStore } from '@/store/auth'
 import { useNip46Store } from '@/store/nip46'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
-import type { Nip46Session } from '@/types/models/Nostr'
+import type { Nip46Session, NostrIdentity } from '@/types/models/Nostr'
 import { createBunkerOffer } from '@/utils/nip46Bunker'
 
 // The shared manual mock stubs nip19, which the nsec and npub round trip uses.
@@ -25,7 +25,10 @@ const signerPubkeyHex = getPublicKey(signerSecretKey)
 const signerNpub = nip19.npubEncode(signerPubkeyHex)
 const nsec = nip19.nsecEncode(signerSecretKey)
 
-function buildSession(id: string): Nip46Session {
+function buildSession(
+  id: string,
+  overrides: Partial<Nip46Session> = {}
+): Nip46Session {
   return {
     clientPubkey: getPublicKey(generateSecretKey()),
     createdAt: 0,
@@ -33,7 +36,8 @@ function buildSession(id: string): Nip46Session {
     lastActiveAt: 0,
     permissions: { ...NOSTR_NIP46_DEFAULT_PERMISSIONS },
     relays: ['wss://relay.example'],
-    signerNpub
+    signerNpub,
+    ...overrides
   }
 }
 
@@ -46,9 +50,17 @@ function lockAndUnlock() {
   useNip46Store.getState().markSessionsDisconnected()
 }
 
-function setIdentity(identity: { isWatchOnly: boolean; nsec?: string }) {
+function setIdentity(identity: Partial<NostrIdentity>) {
   useNostrIdentityStore.setState({
-    identities: [{ createdAt: 0, npub: signerNpub, ...identity }]
+    identities: [
+      {
+        createdAt: 0,
+        isWatchOnly: false,
+        npub: signerNpub,
+        relayConnected: true,
+        ...identity
+      }
+    ]
   })
 }
 
@@ -73,7 +85,7 @@ describe('resumeNip46Sessions', () => {
       requiresAuth: true,
       skipPin: false
     })
-    setIdentity({ isWatchOnly: false, nsec })
+    setIdentity({ nsec })
   })
 
   afterEach(() => {
@@ -95,17 +107,38 @@ describe('resumeNip46Sessions', () => {
     expect(sendResponse).toHaveBeenCalledTimes(1)
   })
 
-  it('finishes a pairing whose relays could not be reached before', async () => {
+  it('leaves a pairing that never finished to the user', async () => {
     const { connect, sendResponse } = mockService()
     connect.mockRejectedValueOnce(new Error('Failed to connect to any relay'))
     const session = useNip46Store.getState().addSession(buildSession('a'))
     await startNip46Session(session, nsec).catch(() => null)
     expect(storedSession('a')?.connectionStatus).toBe('relays_unreachable')
 
+    await expect(resumeNip46Sessions()).resolves.toBe(0)
+
+    expect(sendResponse).not.toHaveBeenCalled()
+    expect(storedSession('a')?.connectionStatus).toBe('relays_unreachable')
+  })
+
+  it('tries a paired session again until its relays can be reached', async () => {
+    const { connect } = mockService()
+    connect.mockRejectedValueOnce(new Error('Failed to connect to any relay'))
+    useNip46Store.getState().addSession(buildSession('a', { pairedAt: 1 }))
+
+    await expect(resumeNip46Sessions()).resolves.toBe(0)
     await expect(resumeNip46Sessions()).resolves.toBe(1)
 
-    expect(sendResponse).toHaveBeenCalledTimes(1)
     expect(storedSession('a')?.connectionStatus).toBe('connected')
+  })
+
+  it('does not start sessions of an identity the user disconnected', async () => {
+    const { connect } = mockService()
+    useNip46Store.getState().addSession(buildSession('a', { pairedAt: 1 }))
+    setIdentity({ nsec, relayConnected: false })
+
+    await expect(resumeNip46Sessions()).resolves.toBe(0)
+
+    expect(connect).not.toHaveBeenCalled()
   })
 
   it('leaves running sessions and open offers alone', async () => {
@@ -129,7 +162,7 @@ describe('resumeNip46Sessions', () => {
 
   it('does not start a session that is already being started', async () => {
     const { connect } = mockService()
-    useNip46Store.getState().addSession(buildSession('a'))
+    useNip46Store.getState().addSession(buildSession('a', { pairedAt: 1 }))
 
     await Promise.all([resumeNip46Sessions(), resumeNip46Sessions()])
 
@@ -138,8 +171,8 @@ describe('resumeNip46Sessions', () => {
 
   it('does not start sessions of an identity without its key', async () => {
     const { connect } = mockService()
-    useNip46Store.getState().addSession(buildSession('a'))
-    setIdentity({ isWatchOnly: false })
+    useNip46Store.getState().addSession(buildSession('a', { pairedAt: 1 }))
+    setIdentity({ nsec: undefined })
     await resumeNip46Sessions()
     setIdentity({ isWatchOnly: true })
     await resumeNip46Sessions()

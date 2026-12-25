@@ -8,39 +8,52 @@ import { useNip46Store } from '@/store/nip46'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
 import type { Nip46Session, NostrIdentity } from '@/types/models/Nostr'
 import { canNostrIdentitySignRemotely } from '@/utils/nip46'
-import { isOpenBunkerOffer } from '@/utils/nip46Bunker'
 
 const NIP46_SESSION_RESUME_QUERY_KEY = ['nip46', 'sessionResumeRunner']
 const KEY_SEPARATOR = ','
 
+// A pairing that never finished, or that was stored before `pairedAt` existed,
+// only comes back when the user pairs the app again.
+function isPaired(session: Nip46Session): boolean {
+  return session.pairedAt !== undefined
+}
+
+// "Disconnect all" turns the relays of every identity off, and that has to
+// hold for its remote signing too.
+function canResumeSigning(identity: NostrIdentity): boolean {
+  return (
+    identity.relayConnected === true && canNostrIdentitySignRemotely(identity)
+  )
+}
+
 function selectPairedSessionIds({ sessions }: { sessions: Nip46Session[] }) {
   return sessions
-    .filter((session) => !isOpenBunkerOffer(session))
+    .filter(isPaired)
     .map((session) => session.id)
     .join(KEY_SEPARATOR)
 }
 
 function selectSignerNpubs({ identities }: { identities: NostrIdentity[] }) {
   return identities
-    .filter(canNostrIdentitySignRemotely)
+    .filter(canResumeSigning)
     .map((identity) => identity.npub)
     .join(KEY_SEPARATOR)
 }
 
 function isStopped(session: Nip46Session): boolean {
   return (
-    !isOpenBunkerOffer(session) &&
+    isPaired(session) &&
     session.connectionStatus !== 'connecting' &&
     getNip46Runtime(session.id) === null
   )
 }
 
-/** Starts every stored session that has no bunker; resolves to how many did. */
+/** Starts every paired session that has no bunker; resolves to how many did. */
 async function resumeNip46Sessions(): Promise<number> {
   const nsecs = new Map(
     useNostrIdentityStore
       .getState()
-      .identities.filter(canNostrIdentitySignRemotely)
+      .identities.filter(canResumeSigning)
       .map((identity) => [identity.npub, identity.nsec])
   )
   const starts = useNip46Store
