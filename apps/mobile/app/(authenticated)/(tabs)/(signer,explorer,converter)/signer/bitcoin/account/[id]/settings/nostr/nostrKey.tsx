@@ -175,7 +175,7 @@ function NostrKeys() {
     setLoadingFetchKind0(true)
     try {
       const api = new NostrAPI(relays)
-      const fetchedProfile = await api.fetchKind0(derivedNpub)
+      const fetchedProfile = await api.refetchKind0(derivedNpub)
       const profile = kind0ProfileWithContent(fetchedProfile)
       if (profile) {
         setKind0Profile(profile)

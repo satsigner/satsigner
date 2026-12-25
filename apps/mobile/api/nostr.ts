@@ -14,6 +14,7 @@ import { finalizeEvent, getEventHash, getPublicKey } from 'nostr-tools/pure'
 
 import {
   fetchProfileResult,
+  refetchProfileResult,
   fetchProfilesCoalesced,
   queueProfileFetches
 } from '@/api/nostrProfileFetcher'
@@ -418,6 +419,25 @@ export class NostrAPI {
       return null
     }
     const { data } = await this.fetchKind0ByPubkeyHex(hexPubkey)
+    return data
+  }
+
+  /**
+   * Like `fetchKind0`, but always asks the relays and throws when none of
+   * them answered, so a missing profile is not mistaken for a lost connection.
+   */
+  async refetchKind0(npub: string): Promise<NostrKind0Profile | null> {
+    const hexPubkey = getPubKeyHexFromNpub(npub)
+    if (!hexPubkey) {
+      return null
+    }
+    const { data, error } = await refetchProfileResult(hexPubkey, this.relays)
+    if (error === 'noRelays') {
+      throw new NostrNoRelaysError('No relay reachable for the kind 0 REQ')
+    }
+    if (error) {
+      throw new NostrRelayTimeoutError('No relay answered the kind 0 REQ')
+    }
     return data
   }
 
