@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Image,
+  Platform,
   Pressable,
   ScrollView,
   Share,
@@ -126,6 +127,12 @@ function MemberNameBlock({
       ) : null}
     </>
   )
+}
+
+// Android reports "shared" even when the user backs out, so only iOS can tell
+// that the content went somewhere.
+function isShareConfirmed(action: string) {
+  return Platform.OS === 'ios' && action === Share.sharedAction
 }
 
 export default function NostrSync() {
@@ -348,10 +355,9 @@ export default function NostrSync() {
         message: payload,
         title: t('account.nostrSync.backupEvents')
       })
-      if (result.action === Share.dismissedAction) {
-        return
+      if (isShareConfirmed(result.action)) {
+        toast.success(t('account.nostrSync.backupSuccess'))
       }
-      toast.success(t('account.nostrSync.backupSuccess'))
     } catch {
       toast.error(t('account.nostrSync.backupError'))
     }
