@@ -1,6 +1,8 @@
 import { NostrZapError } from '@/utils/errors'
 import {
+  countQualifyingZaps,
   initiateZap,
+  isZapAmountInRange,
   parseZapReceiptFromTags,
   requestZapInvoice
 } from '@/utils/nostrZap'
@@ -26,6 +28,38 @@ function mockFetchJsonOnce(body: unknown) {
     ok: true
   })
 }
+
+describe('isZapAmountInRange', () => {
+  it.each([
+    [9, false],
+    [10, true],
+    [100, true],
+    [101, false],
+    [Number.NaN, false]
+  ])('checks %p against 10 to 100 sats', (sats, expected) => {
+    expect(isZapAmountInRange(sats, 10, 100)).toBe(expected)
+  })
+
+  it('has no upper limit when the note sets none', () => {
+    expect(isZapAmountInRange(1_000_000, 10)).toBe(true)
+    expect(isZapAmountInRange(1)).toBe(true)
+  })
+})
+
+describe('countQualifyingZaps', () => {
+  it('counts only the zaps inside the range', () => {
+    const receipts = [5, 10, 50, 200].map((amountSats, index) => ({
+      amountSats,
+      direction: 'incoming' as const,
+      id: String(index),
+      senderPubkey: ZAPPER,
+      timestamp: CREATED_AT
+    }))
+
+    expect(countQualifyingZaps(receipts, 10, 100)).toBe(2)
+    expect(countQualifyingZaps(receipts)).toBe(4)
+  })
+})
 
 describe('parseZapReceiptFromTags', () => {
   it('reads the zapper, comment and amount from the zap request', () => {

@@ -111,6 +111,7 @@ import { extractPollInfo, isPollExpired } from '@/utils/nostrPoll'
 import {
   applyZapProfiles,
   countQualifyingZaps,
+  isZapAmountInRange,
   sortZapReceipts
 } from '@/utils/nostrZap'
 
@@ -512,12 +513,30 @@ export default function NostrNotePage() {
     }
   }
 
+  const customSats = Number.parseInt(customAmount, 10)
+  const isCustomAmountAllowed =
+    customSats > 0 && isZapAmountInRange(customSats, zapMin, zapMax)
+
+  function formatRangeLimit(sats?: number) {
+    return privacyMode || sats === undefined
+      ? NOSTR_PRIVACY_MASK
+      : sats.toLocaleString()
+  }
+
+  const rangeHint = t('nostrIdentity.note.rangeHint', {
+    max: formatRangeLimit(zapMax),
+    min: formatRangeLimit(zapMin)
+  })
+
   function handleCustomAmountSubmit() {
-    const sats = Number.parseInt(customAmount, 10)
-    if (!sats || sats <= 0 || !zapTarget) {
+    if (!customAmount || !zapTarget) {
       return
     }
-    void zapFlow.zap(zapTarget, sats)
+    if (!isCustomAmountAllowed) {
+      toast.error(rangeHint)
+      return
+    }
+    void zapFlow.zap(zapTarget, customSats)
   }
 
   function handleOneTapZap() {
@@ -1211,15 +1230,7 @@ export default function NostrNotePage() {
                     {isRangeAmount && !isRequestComplete && (
                       <SSVStack gap="sm">
                         <SSText size="xs" color="muted">
-                          {privacyMode
-                            ? t('nostrIdentity.note.rangeHint', {
-                                max: NOSTR_PRIVACY_MASK,
-                                min: NOSTR_PRIVACY_MASK
-                              })
-                            : t('nostrIdentity.note.rangeHint', {
-                                max: zapMax.toLocaleString(),
-                                min: zapMin.toLocaleString()
-                              })}
+                          {rangeHint}
                         </SSText>
                         <SSHStack gap="sm" style={styles.presetRow}>
                           {[
@@ -1259,19 +1270,15 @@ export default function NostrNotePage() {
                         />
                         <SSButton
                           label={
-                            customAmount &&
-                            Number.parseInt(customAmount, 10) > 0
-                              ? `${t('nostrIdentity.note.zap')} ${privacyMode ? NOSTR_PRIVACY_MASK : Number.parseInt(customAmount, 10).toLocaleString()} sats`
+                            customSats > 0
+                              ? `${t('nostrIdentity.note.zap')} ${privacyMode ? NOSTR_PRIVACY_MASK : customSats.toLocaleString()} sats`
                               : t('nostrIdentity.note.zap')
                           }
                           variant="secondary"
                           disabled={
                             zapFlow.zapping ||
                             !effectiveLud16 ||
-                            !customAmount ||
-                            Number.parseInt(customAmount, 10) < (zapMin ?? 1) ||
-                            Number.parseInt(customAmount, 10) >
-                              (zapMax ?? Infinity)
+                            !isCustomAmountAllowed
                           }
                           onPress={handleCustomAmountSubmit}
                         />

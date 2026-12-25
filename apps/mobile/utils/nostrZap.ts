@@ -760,20 +760,21 @@ export function sortZapReceipts(
   })
 }
 
+export function isZapAmountInRange(
+  amountSats: number,
+  min = 0,
+  max = Infinity
+): boolean {
+  return amountSats >= min && amountSats <= max
+}
+
 export function countQualifyingZaps(
   receipts: ZapReceiptInfo[],
   min?: number,
   max?: number
 ): number {
-  return receipts.filter((r) => {
-    if (min !== undefined && r.amountSats < min) {
-      return false
-    }
-    if (max !== undefined && r.amountSats > max) {
-      return false
-    }
-    return true
-  }).length
+  return receipts.filter((r) => isZapAmountInRange(r.amountSats, min, max))
+    .length
 }
 
 /** Who a zap row shows: the recipient for outgoing zaps, else the sender. */
