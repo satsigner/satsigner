@@ -1085,23 +1085,18 @@ type DerivedAddressesProps = {
 function SSAddressTable({
   addresses,
   renderItem,
-  expand,
   isMultiAddressWatchOnly,
   isLoadingAddresses,
   onLoadMore
 }: {
   addresses: Address[]
   renderItem: ({ item }: { item: Address }) => React.ReactElement
-  expand: boolean
   isMultiAddressWatchOnly: boolean
   isLoadingAddresses: boolean
   onLoadMore: () => void
 }) {
-  const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = useWindowDimensions()
+  const { width: SCREEN_WIDTH } = useWindowDimensions()
   const ADDRESS_TABLE_WIDTH = SCREEN_WIDTH * 1.2
-  const TABLE_BODY_MAX_HEIGHT = expand
-    ? SCREEN_HEIGHT * 0.62
-    : SCREEN_HEIGHT * 0.32
   return (
     <ScrollView style={{ marginTop: 10 }} horizontal>
       <SSVStack gap="none" style={{ width: ADDRESS_TABLE_WIDTH }}>
@@ -1159,7 +1154,6 @@ function SSAddressTable({
         </SSHStack>
         <ScrollView
           nestedScrollEnabled
-          style={{ maxHeight: TABLE_BODY_MAX_HEIGHT }}
           contentContainerStyle={{ paddingBottom: 24 }}
         >
           <SSVStack gap="none">
@@ -1635,7 +1629,6 @@ function DerivedAddresses({
         <SSAddressTable
           addresses={visibleAddresses}
           renderItem={renderItem}
-          expand={expand}
           isMultiAddressWatchOnly={isMultiAddressWatchOnly}
           isLoadingAddresses={isLoadingAddresses}
           onLoadMore={loadMoreAddresses}
