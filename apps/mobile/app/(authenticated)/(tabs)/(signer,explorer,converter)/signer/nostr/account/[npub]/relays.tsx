@@ -108,7 +108,6 @@ export default function NostrIdentityRelays() {
   )
   const globalRelays = useNostrIdentityStore((state) => state.relays)
   const updateIdentity = useNostrIdentityStore((state) => state.updateIdentity)
-  const addGlobalRelay = useNostrIdentityStore((state) => state.addRelay)
 
   const explicitRelays = identity?.relays?.length
     ? identity.relays
@@ -168,7 +167,6 @@ export default function NostrIdentityRelays() {
     if (!selectedRelays.includes(relayUrl)) {
       setRelayOverride([...selectedRelays, relayUrl])
     }
-    addGlobalRelay(relayUrl)
     setCustomRelayUrl(NOSTR_RELAY_PROTOCOL_PREFIX)
   }
 
