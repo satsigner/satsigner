@@ -1,6 +1,7 @@
-import { Image, StyleSheet } from 'react-native'
+import { StyleSheet } from 'react-native'
 
 import SSIconHeart from '@/components/icons/SSIconHeart'
+import SSRemoteImage from '@/components/SSRemoteImage'
 import SSText from '@/components/SSText'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
@@ -35,9 +36,9 @@ function SSNostrReactionGlyph({ reaction }: SSNostrReactionGlyphProps) {
     }
     case 'customEmoji': {
       return (
-        <Image
+        <SSRemoteImage
           accessibilityLabel={reaction.shortcode}
-          source={{ uri: reaction.url }}
+          uri={reaction.url}
           style={styles.customEmoji}
         />
       )

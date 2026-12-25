@@ -1,9 +1,10 @@
 import { skipToken, useQuery } from '@tanstack/react-query'
 import { LinearGradient } from 'expo-linear-gradient'
-import { Image, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import SSIconCheckCircleThin from '@/components/icons/SSIconCheckCircleThin'
 import SSIconCircleXThin from '@/components/icons/SSIconCircleXThin'
+import SSRemoteImage from '@/components/SSRemoteImage'
 import SSText from '@/components/SSText'
 import { NOSTR_PRIVACY_MASK } from '@/constants/nostr'
 import { useServiceAccess } from '@/hooks/useServiceAccess'
@@ -176,8 +177,8 @@ function SSNostrAccountCard({
                 ]}
               />
             ) : isNostrAllowed && identity.picture ? (
-              <Image
-                source={{ uri: identity.picture }}
+              <SSRemoteImage
+                uri={identity.picture}
                 style={[styles.avatar, isActive && styles.avatarActiveRing]}
               />
             ) : (

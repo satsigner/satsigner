@@ -30,7 +30,9 @@ import type { SelectedImageMeta } from '@/store/imageActions'
 import { Colors, Layout } from '@/styles'
 import { setClipboard } from '@/utils/clipboard'
 import { formatBytes } from '@/utils/format'
+import { isSuccessfulHttpStatus } from '@/utils/http'
 import type { ImageExifData } from '@/utils/imageExif'
+import { recordNetworkOperation } from '@/utils/networkLog'
 import { sanitizeFilenamePart } from '@/utils/safePath'
 import { isSafeHttpUrl } from '@/utils/url'
 
@@ -47,7 +49,11 @@ async function saveImage(uri: string): Promise<void> {
   const rawName = uri.split('/').pop()?.split('?')[0] ?? ''
   const filename = sanitizeFilenamePart(rawName, SAVED_IMAGE_FALLBACK_FILENAME)
   const localUri = `${FileSystem.cacheDirectory}${filename}`
-  await FileSystem.downloadAsync(uri, localUri)
+  await recordNetworkOperation(
+    { event: 'nostrImageDownload', method: 'GET', source: 'native', url: uri },
+    () => FileSystem.downloadAsync(uri, localUri),
+    ({ status }) => ({ ok: isSuccessfulHttpStatus(status), statusCode: status })
+  )
   await Sharing.shareAsync(localUri)
 }
 

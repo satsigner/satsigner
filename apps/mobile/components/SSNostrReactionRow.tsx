@@ -1,7 +1,8 @@
-import { Image, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import SSNostrReactionGlyph from '@/components/SSNostrReactionGlyph'
 import SSPressable from '@/components/SSPressable'
+import SSRemoteImage from '@/components/SSRemoteImage'
 import SSText from '@/components/SSText'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
@@ -34,7 +35,7 @@ function SSNostrReactionRow({
     >
       <SSHStack gap="sm" style={styles.row}>
         {row.authorPicture ? (
-          <Image source={{ uri: row.authorPicture }} style={styles.avatar} />
+          <SSRemoteImage uri={row.authorPicture} style={styles.avatar} />
         ) : (
           <View style={[styles.avatar, styles.avatarPlaceholder]}>
             <SSText size="xs" weight="bold">

@@ -5,7 +5,6 @@ import * as nostrKinds from 'nostr-tools/kinds'
 import { useRef, useState } from 'react'
 import {
   ActivityIndicator,
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -40,6 +39,7 @@ import SSNoteInlineImages from '@/components/SSNoteInlineImages'
 import SSNoteInlineVideos from '@/components/SSNoteInlineVideos'
 import SSPairedTabs from '@/components/SSPairedTabs'
 import SSPressable from '@/components/SSPressable'
+import SSRemoteImage from '@/components/SSRemoteImage'
 import SSShareableQR from '@/components/SSShareableQR'
 import SSText from '@/components/SSText'
 import SSZapAmountDisplay from '@/components/SSZapAmountDisplay'
@@ -689,8 +689,8 @@ export default function NostrNotePage() {
                       ]}
                     />
                   ) : fetched.authorPicture ? (
-                    <Image
-                      source={{ uri: fetched.authorPicture }}
+                    <SSRemoteImage
+                      uri={fetched.authorPicture}
                       style={styles.authorAvatar}
                     />
                   ) : (
@@ -1432,8 +1432,8 @@ export default function NostrNotePage() {
                             ]}
                           />
                         ) : receipt.senderPicture ? (
-                          <Image
-                            source={{ uri: receipt.senderPicture }}
+                          <SSRemoteImage
+                            uri={receipt.senderPicture}
                             style={styles.receiptAvatar}
                           />
                         ) : (

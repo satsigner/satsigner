@@ -1,16 +1,18 @@
 import { useEvent, useEventListener } from 'expo'
-import { Image } from 'expo-image'
 import { useVideoPlayer, VideoView } from 'expo-video'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
+import SSCachedImage from '@/components/SSCachedImage'
 import SSPressable from '@/components/SSPressable'
 import SSText from '@/components/SSText'
 import { NOSTR_VIDEO_DEFAULT_ASPECT_RATIO } from '@/constants/nostr'
+import { useMountEffect } from '@/hooks/useMountEffect'
 import { t } from '@/locales'
 import { isVideoCoolingDown, useNostrVideoStore } from '@/store/nostrVideo'
 import { Colors } from '@/styles'
 import type { NostrVideoEmbed } from '@/types/models/Nostr'
+import { startNetworkEntry } from '@/utils/networkLog'
 import {
   registerVideoPlayer,
   unmuteVideoPlayer
@@ -63,8 +65,25 @@ function SSNostrVideoPlayer({ embed }: SSNostrVideoProps) {
     status: player.status
   })
 
-  useEventListener(player, 'statusChange', ({ status: next }) => {
+  const finishNetworkEntry = useRef<ReturnType<
+    typeof startNetworkEntry
+  > | null>(null)
+
+  useMountEffect(() => {
+    finishNetworkEntry.current = startNetworkEntry({
+      event: 'nostrVideoFetch',
+      method: 'GET',
+      source: 'native',
+      url: embed.watchUrl
+    })
+  })
+
+  useEventListener(player, 'statusChange', ({ error, status: next }) => {
+    if (next === 'readyToPlay') {
+      finishNetworkEntry.current?.({ ok: true })
+    }
     if (next === 'error') {
+      finishNetworkEntry.current?.({ error: error?.message, ok: false })
       markVideoFailed(embed.watchUrl)
     }
   })
@@ -85,9 +104,9 @@ function SSNostrVideoPlayer({ embed }: SSNostrVideoProps) {
       {status === 'readyToPlay' ? null : (
         <View style={styles.overlay} pointerEvents="none">
           {embed.thumbnailUrl ? (
-            <Image
+            <SSCachedImage
               contentFit="cover"
-              source={{ uri: embed.thumbnailUrl }}
+              uri={embed.thumbnailUrl}
               style={StyleSheet.absoluteFill}
             />
           ) : null}

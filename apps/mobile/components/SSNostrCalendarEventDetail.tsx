@@ -1,6 +1,7 @@
-import { Image, StyleSheet } from 'react-native'
+import { StyleSheet } from 'react-native'
 
 import SSPressable from '@/components/SSPressable'
+import SSRemoteImage from '@/components/SSRemoteImage'
 import SSTagChip from '@/components/SSTagChip'
 import SSText from '@/components/SSText'
 import SSHStack from '@/layouts/SSHStack'
@@ -101,8 +102,8 @@ function SSNostrCalendarEventDetail({
   return (
     <SSVStack gap="md">
       {event.image ? (
-        <Image
-          source={{ uri: event.image }}
+        <SSRemoteImage
+          uri={event.image}
           style={styles.image}
           resizeMode="cover"
         />
