@@ -57,23 +57,17 @@ export function createEncryptedLog({
     }
   }
 
-  function clear(): void {
-    if (opened.storage) {
-      try {
-        opened.storage.clearAll()
-      } catch {
-        /* best-effort */
-      }
-      opened.storage = null
-      return
-    }
+  /** False when entries may still be on disk. */
+  function clear(): boolean {
     try {
-      const storedKey = SecureStore.getItem(keyStoreKey)
-      if (storedKey) {
-        openStorage(storedKey).clearAll()
-      }
+      const storedKey = opened.storage ? null : SecureStore.getItem(keyStoreKey)
+      const storage = storedKey ? openStorage(storedKey) : opened.storage
+      storage?.clearAll()
+      return true
     } catch {
-      /* best-effort */
+      return false
+    } finally {
+      opened.storage = null
     }
   }
 

@@ -155,7 +155,8 @@ export function loadNetworkLog(): void {
   useNetworkLogStore.getState().setEntries(entries)
 }
 
-export function clearNetworkLog(): void {
+/** False when entries may still be on disk. */
+export function clearNetworkLog(): boolean {
   useNetworkLogStore.getState().setEntries([])
-  clearNetworkLogStorage()
+  return clearNetworkLogStorage()
 }

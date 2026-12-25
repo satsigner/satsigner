@@ -362,7 +362,7 @@ export default function Developer() {
     try {
       clearAllStorage()
       wipeDevConsoleLog()
-      clearNetworkLog()
+      const isNetworkLogCleared = clearNetworkLog()
       await Promise.all([
         deleteItem(PIN_KEY),
         deleteItem(PIN_KDF_COMMIT_KEY),
@@ -400,6 +400,10 @@ export default function Developer() {
       resetBrantaLookupPermits()
       resetBrantaLogoConsent()
       setSheet({ kind: 'none' })
+      if (!isNetworkLogCleared) {
+        toast.error(t('settings.developer.network.clearFailed'))
+        return
+      }
       toast.success(t('settings.developer.storageCleared'))
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)

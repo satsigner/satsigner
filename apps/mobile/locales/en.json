@@ -4365,6 +4365,7 @@
     "developer.nfc.stopSending": "Stop Emitting",
     "developer.network.clear": "Clear log",
     "developer.network.cleared": "Network log cleared",
+    "developer.network.clearFailed": "Network log could not be cleared. Try again.",
     "developer.network.clearWarning": "This erases every entry on this device. It cannot be undone.",
     "developer.network.description": "Every request the app makes, kept encrypted on this device. Wallet sync, Ark, Payjoin keys, images and videos run in native code: one entry covers a whole operation. Ark traffic in the background is not listed.",
     "developer.network.empty": "No requests recorded yet",

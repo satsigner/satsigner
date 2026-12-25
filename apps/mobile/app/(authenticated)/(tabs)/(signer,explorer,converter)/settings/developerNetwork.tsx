@@ -96,8 +96,12 @@ export default function DeveloperNetwork() {
   }
 
   function handleClearLog() {
-    clearNetworkLog()
+    const isCleared = clearNetworkLog()
     closeSheet()
+    if (!isCleared) {
+      toast.error(tn('clearFailed'))
+      return
+    }
     toast.success(tn('cleared'))
   }
 

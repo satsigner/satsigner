@@ -36,7 +36,7 @@ import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
 import type { ArkAccount } from '@/types/models/Ark'
 import type { DevConsoleEntry } from '@/types/models/DevConsole'
 import * as devConsole from '@/utils/devConsole'
-import { startNetworkEntry } from '@/utils/networkLog'
+import * as networkLog from '@/utils/networkLog'
 import { getPin } from '@/utils/pin'
 import { getSessionPinDigest, setSessionPinDigest } from '@/utils/pinSession'
 import {
@@ -234,12 +234,20 @@ describe('secureWipeAfterMaxPinTries', () => {
 
   it('clears network log, dev console unavailable', async () => {
     jest.spyOn(devConsole, 'isDevConsoleAvailable').mockReturnValue(false)
-    startNetworkEntry({ event: 'priceFetch', url: 'https://example.com/' })
+    networkLog.startNetworkEntry({
+      event: 'priceFetch',
+      url: 'https://example.com/'
+    })
 
     await secureWipeAfterMaxPinTries()
 
     expect(useNetworkLogStore.getState().entries).toStrictEqual([])
     expect(readNetworkLogEntries()).toStrictEqual([])
+  })
+
+  it('reports incomplete wipe, network log not cleared', async () => {
+    jest.spyOn(networkLog, 'clearNetworkLog').mockReturnValueOnce(false)
+    await expect(secureWipeAfterMaxPinTries()).resolves.toBe(false)
   })
 
   it('finishes the wipe when the dev console log cannot be cleared', async () => {

@@ -311,7 +311,9 @@ export async function secureWipeAllWalletData(): Promise<void> {
   }
   useLightningStore.getState().clearConfig()
   clearNostrFollowCaches()
-  clearNetworkLog()
+  if (!clearNetworkLog()) {
+    hadWipeFailure = true
+  }
   try {
     wipeDevConsoleLog()
   } catch {
