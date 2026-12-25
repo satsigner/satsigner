@@ -243,7 +243,9 @@ export function isSegwitInput(
   return getInputSize(scriptType, multisig).witness > 0
 }
 
-export function getUtxoScriptType(utxo: Utxo): ScriptVersionType {
+export function getUtxoScriptType(
+  utxo: Pick<Utxo, 'addressTo'>
+): ScriptVersionType {
   return utxo.addressTo
     ? getScriptVersionType(utxo.addressTo) || 'P2PKH'
     : 'P2PKH'
@@ -305,8 +307,8 @@ export type TransactionSize = {
 }
 
 export function estimateTransactionSize(
-  inputs: Utxo[],
-  outputs: Output[],
+  inputs: Pick<Utxo, 'addressTo'>[],
+  outputs: Pick<Output, 'to'>[],
   { hasChange = false, multisig }: TransactionSizeOptions = {}
 ): TransactionSize {
   const inputTypeSizes = inputs.map((utxo) =>
@@ -318,12 +320,8 @@ export function estimateTransactionSize(
 
   const allOutputs = [...outputs]
   if (hasChange) {
-    allOutputs.push({
-      amount: 0, // Amount not need for size estimation
-      label: 'change',
-      localId: 'change-output',
-      to: inputs[0].addressTo || '' // Assume that change address script type will be the same type of the first input
-    })
+    // Assume that change address script type will be the same type of the first input
+    allOutputs.push({ to: inputs[0].addressTo || '' })
   }
 
   const outputSize = allOutputs
