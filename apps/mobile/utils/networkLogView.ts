@@ -1,3 +1,4 @@
+import { t } from '@/locales'
 import type {
   NetworkContext,
   NetworkLogEntry,
@@ -83,6 +84,16 @@ export function filterNetworkLog(
     .toReversed()
 }
 
+/** Status is translated; the other filters hold protocol names and slugs. */
+export function getNetworkLogFilterLabel(
+  key: NetworkLogFilterKey,
+  value: string
+): string {
+  return key === 'status'
+    ? t(`settings.developer.network.status.${value}`)
+    : value
+}
+
 /** Active search and filter values, as shown above the results. */
 export function describeNetworkLogFilters(
   query: string,
@@ -91,7 +102,9 @@ export function describeNetworkLogFilters(
   const trimmedQuery = query.trim()
   return [
     ...(trimmedQuery ? [`"${trimmedQuery}"`] : []),
-    ...NETWORK_LOG_FILTER_KEYS.flatMap((key): string[] => filters[key])
+    ...NETWORK_LOG_FILTER_KEYS.flatMap((key) =>
+      filters[key].map((value) => getNetworkLogFilterLabel(key, value))
+    )
   ]
 }
 

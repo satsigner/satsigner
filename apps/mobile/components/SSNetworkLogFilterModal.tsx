@@ -9,7 +9,10 @@ import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
-import { NETWORK_LOG_FILTER_KEYS } from '@/utils/networkLogView'
+import {
+  getNetworkLogFilterLabel,
+  NETWORK_LOG_FILTER_KEYS
+} from '@/utils/networkLogView'
 import type {
   NetworkLogFilterKey,
   NetworkLogFilters
@@ -66,7 +69,7 @@ function SSNetworkLogFilterGroup<Key extends NetworkLogFilterKey>({
                 size="sm"
                 uppercase
               >
-                {option}
+                {getNetworkLogFilterLabel(filterKey, option)}
               </SSText>
             </SSPressable>
           )

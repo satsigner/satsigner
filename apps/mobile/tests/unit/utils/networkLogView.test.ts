@@ -87,7 +87,7 @@ describe('network log options', () => {
         context: ['nostr'],
         status: ['failed']
       })
-    ).toStrictEqual(['"tx"', 'nostr', 'failed'])
+    ).toStrictEqual(['"tx"', 'nostr', 'Failed'])
     expect(
       describeNetworkLogFilters(' ', EMPTY_NETWORK_LOG_FILTERS)
     ).toStrictEqual([])
