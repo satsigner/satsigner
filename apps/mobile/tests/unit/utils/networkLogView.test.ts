@@ -1,5 +1,6 @@
 import type { NetworkLogEntry } from '@/types/models/NetworkLog'
 import {
+  describeNetworkLogFilters,
   EMPTY_NETWORK_LOG_FILTERS,
   filterNetworkLog,
   getNetworkLogFilterOptions,
@@ -77,6 +78,19 @@ describe('network log options', () => {
       protocol: ['https', 'wss'],
       status: ['failed', 'success']
     })
+  })
+
+  it('describes active query + filters', () => {
+    expect(
+      describeNetworkLogFilters(' tx ', {
+        ...EMPTY_NETWORK_LOG_FILTERS,
+        context: ['nostr'],
+        status: ['failed']
+      })
+    ).toStrictEqual(['"tx"', 'nostr', 'failed'])
+    expect(
+      describeNetworkLogFilters(' ', EMPTY_NETWORK_LOG_FILTERS)
+    ).toStrictEqual([])
   })
 
   it('keeps last visible field', () => {

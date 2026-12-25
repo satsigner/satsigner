@@ -83,6 +83,18 @@ export function filterNetworkLog(
     .toReversed()
 }
 
+/** Active search and filter values, as shown above the results. */
+export function describeNetworkLogFilters(
+  query: string,
+  filters: NetworkLogFilters
+): string[] {
+  const trimmedQuery = query.trim()
+  return [
+    ...(trimmedQuery ? [`"${trimmedQuery}"`] : []),
+    ...NETWORK_LOG_FILTER_KEYS.flatMap((key): string[] => filters[key])
+  ]
+}
+
 function uniqueSorted<T extends string>(values: (T | undefined)[]): T[] {
   return [...new Set(values)]
     .filter((value) => value !== undefined)

@@ -26,11 +26,11 @@ import type {
 import { saveFile } from '@/utils/filesystem'
 import { clearNetworkLog } from '@/utils/networkLog'
 import {
+  describeNetworkLogFilters,
   EMPTY_NETWORK_LOG_FILTERS,
   filterNetworkLog,
   getNetworkLogFilename,
   getNetworkLogFilterOptions,
-  NETWORK_LOG_FILTER_KEYS,
   networkLogToCsv,
   toggleNetworkLogField,
   toggleNetworkLogFilter
@@ -69,11 +69,6 @@ export default function DeveloperNetwork() {
   const [exporting, setExporting] = useState(false)
 
   const results = filterNetworkLog(entries, query, filters)
-  const trimmedQuery = query.trim()
-  const filterSummary = [
-    ...(trimmedQuery ? [`"${trimmedQuery}"`] : []),
-    ...NETWORK_LOG_FILTER_KEYS.flatMap((key): string[] => filters[key])
-  ]
 
   function closeSheet() {
     setSheet('none')
@@ -193,7 +188,7 @@ export default function DeveloperNetwork() {
         data={results}
         emptyLabel={tn(entries.length === 0 ? 'empty' : 'noMatches')}
         filters={controls}
-        filterSummary={filterSummary}
+        filterSummary={describeNetworkLogFilters(query, filters)}
         keyExtractor={getEntryKey}
         onClearAll={handleClearFilters}
         renderItem={renderEntry}
