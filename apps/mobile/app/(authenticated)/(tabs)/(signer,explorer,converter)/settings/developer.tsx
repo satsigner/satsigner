@@ -364,6 +364,7 @@ export default function Developer() {
       cancelAllAccountSyncs()
       clearAllStorage()
       wipeDevConsoleLog()
+      clearNetworkLog()
       await Promise.all([
         deleteItem(PIN_KEY),
         deleteItem(PIN_KDF_COMMIT_KEY),
@@ -373,6 +374,8 @@ export default function Developer() {
       await resetNostrSync()
       await deleteAccounts()
       deleteWallets()
+
+      // Again, for requests that were made while the steps above ran.
       const isNetworkLogCleared = clearNetworkLog()
       useAuthStore.setState({
         duressPinEnabled: false,
