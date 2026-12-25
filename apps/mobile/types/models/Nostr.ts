@@ -204,9 +204,6 @@ export const NostrAccountSchema = z.object({
       })
     )
     .optional(),
-  relayStatuses: z
-    .record(z.string(), z.enum(['connected', 'connecting', 'disconnected']))
-    .optional(),
   relays: z.array(z.string()),
   syncStart: z.date(),
   trustedMemberDevices: z.array(z.string())

@@ -30,6 +30,7 @@ import {
   NOSTR_SYNCING_MESSAGE_ROTATE_MS,
   NOSTR_TRUST_SYNC_RESTART_DELAY_MS
 } from '@/constants/nostr'
+import { useNostrRelayStatuses } from '@/hooks/useNostrRelayStatuses'
 import useNostrSync from '@/hooks/useNostrSync'
 import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
@@ -64,13 +65,10 @@ const SYNCING_MESSAGE_KEYS = [
 
 async function applyNostrAutoSyncToggle(options: {
   autoSync: boolean
-  relays: string[]
-  turnSyncOff: (relays: string[]) => Promise<void>
+  turnSyncOff: () => Promise<void>
   turnSyncOn: () => Promise<void>
 }) {
-  await (options.autoSync
-    ? options.turnSyncOff(options.relays)
-    : options.turnSyncOn())
+  await (options.autoSync ? options.turnSyncOff() : options.turnSyncOn())
 }
 
 type MemberNameBlockProps = {
@@ -185,9 +183,10 @@ export default function NostrSync() {
   const [deviceNpub, setDeviceNpub] = useState('')
   const [deviceColor, setDeviceColor] = useState(NOSTR_FALLBACK_NPUB_COLOR)
   const [selectedRelays, setSelectedRelays] = useState<string[]>([])
-  const [relayConnectionStatuses, setRelayConnectionStatuses] = useState<
-    Record<string, NostrRelayCheckStatus>
-  >({})
+  const relayStatuses = useNostrRelayStatuses(selectedRelays, {
+    isConnecting: isSyncing || syncState?.status === 'connecting',
+    isSyncOn: Boolean(account?.nostr?.autoSync)
+  })
   const [deletionModalVisible, setDeletionModalVisible] = useState(false)
   const [clearCachesModalVisible, setClearCachesModalVisible] = useState(false)
   const [syncingMessageIndex, setSyncingMessageIndex] = useState(0)
@@ -251,14 +250,8 @@ export default function NostrSync() {
     setDeviceColor(generateColorFromNpub(account.nostr.deviceNpub))
   })
 
-  async function testRelaySync(relays: string[]) {
-    setRelayConnectionStatuses(
-      Object.fromEntries(relays.map((relay) => [relay, 'connecting']))
-    )
-    const statuses = await checkRelayStatuses(relays)
-    setRelayConnectionStatuses(statuses)
-
-    const unreachable = countDisconnected(statuses)
+  async function warnAboutUnreachableRelays(relays: string[]) {
+    const unreachable = countDisconnected(await checkRelayStatuses(relays))
     if (unreachable > 0) {
       toast.error(
         t('account.nostrSync.relaysUnreachable', {
@@ -266,13 +259,6 @@ export default function NostrSync() {
           total: relays.length
         })
       )
-    }
-
-    if (accountId) {
-      updateAccountNostr(accountId, {
-        lastUpdated: new Date(),
-        relayStatuses: statuses
-      })
     }
   }
 
@@ -332,7 +318,6 @@ export default function NostrSync() {
       clearNostrState(accountId)
       setSelectedMembers(new Set())
       setSelectedRelays([])
-      setRelayConnectionStatuses({})
       previousRelaysRef.current = []
       toast.success(t('account.nostrSync.clearCachesSuccess'))
     } catch {
@@ -440,10 +425,6 @@ export default function NostrSync() {
     if (previousRelaysRef.current.length === 0 && currentRelays.length > 0) {
       previousRelaysRef.current = [...currentRelays]
     }
-
-    if (acc.nostr.relayStatuses) {
-      setRelayConnectionStatuses(acc.nostr.relayStatuses)
-    }
   }
 
   function handleSyncLoadingChange(loading: boolean) {
@@ -455,21 +436,16 @@ export default function NostrSync() {
     })
   }
 
-  async function turnSyncOff(relays: string[]) {
+  async function turnSyncOff() {
     if (!accountId) {
       return
     }
     setIsSyncing(true)
     setSyncing(accountId, true)
     await nostrSyncService.stopSync(accountId)
-
-    const allRelaysDisconnected: Record<string, NostrRelayCheckStatus> =
-      Object.fromEntries(relays.map((relay) => [relay, 'disconnected']))
-    setRelayConnectionStatuses(allRelaysDisconnected)
     updateAccountNostr(accountId, {
       autoSync: false,
-      lastUpdated: new Date(),
-      relayStatuses: allRelaysDisconnected
+      lastUpdated: new Date()
     })
     setIsSyncing(false)
     setSyncing(accountId, false)
@@ -507,7 +483,7 @@ export default function NostrSync() {
     setIsSyncing(true)
     setSyncing(accountId, true)
     try {
-      await testRelaySync(updatedAccount.nostr.relays)
+      await warnAboutUnreachableRelays(updatedAccount.nostr.relays)
       void deviceAnnouncement(updatedAccount)
       await nostrSyncService.startSync(accountId, handleSyncLoadingChange)
     } catch (error) {
@@ -538,11 +514,9 @@ export default function NostrSync() {
       })
       return
     }
-    const relays = account.nostr.relays ?? []
     try {
       await applyNostrAutoSyncToggle({
         autoSync: account.nostr.autoSync,
-        relays,
         turnSyncOff,
         turnSyncOn
       })
@@ -1094,8 +1068,7 @@ export default function NostrSync() {
                 <SSText center>{t('account.nostrSync.relayStatus')}</SSText>
                 <SSVStack gap="sm" style={styles.relayStatusContainer}>
                   {selectedRelays.map((relay) => {
-                    const status =
-                      relayConnectionStatuses[relay] || 'disconnected'
+                    const status = relayStatuses[relay]
                     const statusInfo = getRelayConnectionInfo(status)
 
                     return (
