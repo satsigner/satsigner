@@ -578,6 +578,7 @@ function SSSignerDashboard({
                 <SSDashboardMeta>
                   {t('dashboard.signer.mintsOnline', {
                     connected: data.ecash.connectedMints,
+                    count: data.ecash.mintCount,
                     total: data.ecash.mintCount
                   })}
                 </SSDashboardMeta>
