@@ -484,6 +484,11 @@ export default function Developer() {
                 variant="outline"
               />
               <SSButton
+                label={t('settings.developer.network.title')}
+                onPress={() => router.navigate('/settings/developerNetwork')}
+                variant="outline"
+              />
+              <SSButton
                 label={t('settings.developer.nfc.title')}
                 onPress={() => router.navigate('/settings/developerNfc')}
                 variant="outline"

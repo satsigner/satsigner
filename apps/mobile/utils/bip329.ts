@@ -1,5 +1,3 @@
-// BIP329 wallet labels export format:
-// https://github.com/bitcoin/bips/blob/master/bip-0329.mediawiki
 import { z } from 'zod'
 
 import { MS_PER_SECOND } from '@/constants/time'
@@ -13,6 +11,9 @@ import type { Account } from '@/types/models/Account'
 import type { Address } from '@/types/models/Address'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
+// BIP329 wallet labels export format:
+// https://github.com/bitcoin/bips/blob/master/bip-0329.mediawiki
+import { toCsvCell } from '@/utils/csv'
 
 import type { PickFileMimeType, PickFileProps } from './filesystem'
 import { isRecord } from './object'
@@ -261,17 +262,6 @@ export function formatAccountLabels(account: Account): Label[] {
   }
 
   return [...labelsByRef.values()]
-}
-
-/** Cell text the importer would otherwise misread: commas, quotes, breaks. */
-const CSV_CELL_NEEDS_QUOTES_PATTERN = /[",\r\n]|^'|'$/
-
-/** Writes one CSV cell, quoting it (`""` escapes a quote) when needed. */
-function toCsvCell(value: string | boolean | undefined): string {
-  const text = value === undefined ? '' : String(value)
-  return CSV_CELL_NEEDS_QUOTES_PATTERN.test(text)
-    ? `"${text.replaceAll('"', '""')}"`
-    : text
 }
 
 function labelsToCSV(labels: Label[]) {
