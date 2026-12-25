@@ -202,13 +202,14 @@ function updateAccountNostr(accountId: string, nostr: Partial<NostrAccount>) {
     updates.push('nostr_device_mnemonic = ?')
     params.push(null)
   }
-  if (nostr.deviceDisplayName !== undefined) {
+  // These four can be cleared: a key that is present but undefined empties it.
+  if ('deviceDisplayName' in nostr) {
     updates.push('nostr_device_display_name = ?')
-    params.push(nostr.deviceDisplayName)
+    params.push(nostr.deviceDisplayName ?? null)
   }
-  if (nostr.devicePicture !== undefined) {
+  if ('devicePicture' in nostr) {
     updates.push('nostr_device_picture = ?')
-    params.push(nostr.devicePicture)
+    params.push(nostr.devicePicture ?? null)
   }
   if (nostr.lastBackupFingerprint !== undefined) {
     updates.push('nostr_last_backup_fingerprint = ?')
@@ -222,11 +223,11 @@ function updateAccountNostr(accountId: string, nostr: Partial<NostrAccount>) {
     updates.push('nostr_sync_start = ?')
     params.push(dateToIso(nostr.syncStart))
   }
-  if (nostr.npubAliases !== undefined) {
+  if ('npubAliases' in nostr) {
     updates.push('nostr_npub_aliases = ?')
     params.push(optionalToJson(nostr.npubAliases) ?? '{}')
   }
-  if (nostr.npubProfiles !== undefined) {
+  if ('npubProfiles' in nostr) {
     updates.push('nostr_npub_profiles = ?')
     params.push(optionalToJson(nostr.npubProfiles) ?? '{}')
   }

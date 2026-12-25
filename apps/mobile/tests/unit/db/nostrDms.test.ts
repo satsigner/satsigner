@@ -118,6 +118,20 @@ describe('nostr DM mutations', () => {
       )
     })
 
+    it('empties names, pictures and aliases that are set to undefined', () => {
+      updateAccountNostr('account-1', {
+        deviceDisplayName: undefined,
+        devicePicture: undefined,
+        npubAliases: undefined,
+        npubProfiles: undefined
+      })
+
+      expect(execute).toHaveBeenCalledWith(
+        'UPDATE accounts SET nostr_device_display_name = ?, nostr_device_picture = ?, nostr_npub_aliases = ?, nostr_npub_profiles = ? WHERE id = ?',
+        [null, null, '{}', '{}', 'account-1']
+      )
+    })
+
     it('leaves relays, devices and messages alone when they are not given', () => {
       updateAccountNostr('account-1', { autoSync: true })
 
