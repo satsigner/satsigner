@@ -23,6 +23,7 @@ import SSShareableQR from '@/components/SSShareableQR'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
 import { NOSTR_FALLBACK_NPUB_COLOR } from '@/constants/nostr'
+import { announceNostrDevice } from '@/hooks/useNostrDeviceAnnouncement'
 import useNostrSync from '@/hooks/useNostrSync'
 import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
@@ -47,6 +48,12 @@ const COMMON_KEYS_LOAD_TIMEOUT_MS = 45_000
 type QrModalContent = {
   type: 'npub' | 'nsec'
   value: string
+}
+
+function findAccount(accountId: string) {
+  return useAccountsStore
+    .getState()
+    .accounts.find((account) => account.id === accountId)
 }
 
 async function readTrimmedClipboardText() {
@@ -211,9 +218,7 @@ function NostrKeys() {
       return
     }
 
-    const acc = useAccountsStore
-      .getState()
-      .accounts.find((a) => a.id === accountId)
+    const acc = findAccount(accountId)
     if (!acc?.nostr) {
       setLoadingCommonKeys(false)
       return
@@ -339,9 +344,7 @@ function NostrKeys() {
       return
     }
 
-    const latest = useAccountsStore
-      .getState()
-      .accounts.find((a) => a.id === accountId)
+    const latest = findAccount(accountId)
     if (!latest?.nostr) {
       return
     }
@@ -379,6 +382,9 @@ function NostrKeys() {
       updates.devicePicture = kind0Profile.picture
     }
     updateAccountNostr(accountId, updates)
+    if (nsecChanged && isNostrAllowed) {
+      void announceNostrDevice(findAccount(accountId))
+    }
     toast.success(t('account.nostrSync.keysSaved'))
     router.back()
   }
