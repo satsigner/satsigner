@@ -1,8 +1,10 @@
 import TcpSocket from 'react-native-tcp-socket'
 
 import { lndRestFetch } from '@/api/lndRest'
+import { useNetworkLogStore } from '@/store/networkLog'
 import { takeHttp2Frames } from '@/utils/lndHttp2'
 import { pairingCertToPem } from '@/utils/lndTlsCert'
+import { clearNetworkLog } from '@/utils/networkLog'
 
 type Listener = (...args: unknown[]) => void
 
@@ -300,5 +302,82 @@ describe('lndRestFetch', () => {
     expect(response.ok).toBe(false)
     expect(response.status).toBe(401)
     await expect(response.text()).resolves.toBe(body)
+  })
+})
+
+function mockHttp1Server(status: string) {
+  jest.mocked(TcpSocket.connectTLS).mockImplementation(() => {
+    const listeners = new Map<string, Listener>()
+    const socket = {
+      destroy: jest.fn(),
+      on(event: string, listener: Listener) {
+        listeners.set(event, listener)
+        return socket
+      },
+      write() {
+        listeners.get('data')?.(
+          Buffer.from(`HTTP/1.1 ${status}\r\nContent-Length: 2\r\n\r\n{}`)
+        )
+        return true
+      }
+    }
+    queueMicrotask(() => listeners.get('secureConnect')?.())
+    return socket
+  })
+}
+
+describe('lndRestFetch network log', () => {
+  const config = { ...HTTP2_CONFIG, macaroon: 'c0ffee' }
+  const getEntries = () => useNetworkLogStore.getState().entries
+
+  beforeEach(() => {
+    clearNetworkLog()
+  })
+
+  it.each([
+    ['200 OK', 'success', 200],
+    ['500 Internal Server Error', 'failed', 500]
+  ])('logs %s as %s without macaroon', async (line, status, statusCode) => {
+    mockHttp1Server(line)
+
+    const response = await lndRestFetch(config, '/v1/getinfo')
+
+    expect(response.status).toBe(statusCode)
+    expect(getEntries()).toMatchObject([
+      {
+        context: 'lightning',
+        event: 'lightningNodeInfoFetch',
+        method: 'GET',
+        status,
+        statusCode,
+        url: 'https://node.example:8080/v1/getinfo'
+      }
+    ])
+    expect(JSON.stringify(getEntries())).not.toContain('c0ffee')
+  })
+
+  it('classifies path behind base path of node URL', async () => {
+    mockHttp1Server('200 OK')
+
+    await lndRestFetch(
+      { ...config, url: 'https://node.example:8080/lnd/' },
+      '/v1/payments',
+      { method: 'post' }
+    )
+
+    expect(getEntries()).toMatchObject([
+      { event: 'lightningPaymentRequest', method: 'POST' }
+    ])
+  })
+
+  it('logs socket failure, rejects with its error', async () => {
+    const error = new Error('refused')
+    jest.mocked(TcpSocket.connectTLS).mockImplementation(() => {
+      throw error
+    })
+
+    await expect(lndRestFetch(config, '/v1/getinfo')).rejects.toBe(error)
+
+    expect(getEntries()).toMatchObject([{ error: 'refused', status: 'failed' }])
   })
 })

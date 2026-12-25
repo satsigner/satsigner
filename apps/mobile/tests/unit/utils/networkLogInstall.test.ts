@@ -121,6 +121,20 @@ describe('network log capture', () => {
     ])
   })
 
+  it('keeps request headers + body out of entry', async () => {
+    fakeFetch.mockResolvedValue({ status: 200 })
+    await fetch('https://a.b/', {
+      body: 'body-secret',
+      headers: {
+        Authorization: 'Basic rpc-secret',
+        'Grpc-Metadata-macaroon': 'macaroon-secret'
+      },
+      method: 'POST'
+    })
+    expect(getEntries()).toHaveLength(1)
+    expect(JSON.stringify(getEntries())).not.toContain('secret')
+  })
+
   it('rethrows fetch error unchanged', async () => {
     const error = new Error('offline')
     fakeFetch.mockRejectedValue(error)

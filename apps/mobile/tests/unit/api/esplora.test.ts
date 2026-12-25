@@ -1,5 +1,6 @@
 import Esplora from '@/api/esplora'
 import type { EsploraTx } from '@/types/models/Esplora'
+import { getActiveNetworkTag } from '@/utils/networkLog'
 
 const ADDRESS = 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq'
 
@@ -102,5 +103,23 @@ describe('broadcastTransaction', () => {
     await expect(
       new Esplora('https://x').broadcastTransaction('00')
     ).rejects.toThrow('Too many requests')
+  })
+})
+
+describe('esplora network log', () => {
+  it('names broadcast fetch with event + context', async () => {
+    const tags: unknown[] = []
+    jest.spyOn(global, 'fetch').mockImplementation(() => {
+      tags.push(getActiveNetworkTag())
+      return Promise.reject(new Error('offline'))
+    })
+
+    await expect(
+      new Esplora('https://x', 'explorer').broadcastTransaction('00')
+    ).rejects.toThrow('offline')
+
+    expect(tags).toStrictEqual([
+      { context: 'explorer', event: 'bitcoinTransactionBroadcast' }
+    ])
   })
 })
