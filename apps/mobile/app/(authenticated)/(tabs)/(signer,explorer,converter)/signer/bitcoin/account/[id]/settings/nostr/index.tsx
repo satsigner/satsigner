@@ -978,7 +978,7 @@ export default function NostrSync() {
                   {otherMembers.map((member, index) => (
                     <SSVStack key={index} gap="md">
                       {member?.npub && (
-                        <SSHStack gap="md">
+                        <SSHStack gap="sm">
                           <SSVStack gap="xxs" style={styles.memberColumn}>
                             <Pressable
                               disabled={isSyncing}
@@ -1355,7 +1355,7 @@ const styles = StyleSheet.create({
   trustButton: {
     height: 44,
     marginRight: 12,
-    width: 120
+    width: 100
   },
   trustModalContent: {
     flex: 1,
