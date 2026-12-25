@@ -27,7 +27,8 @@ export function useNostrSignFlow() {
   const accounts = useAccountsStore((state) => state.accounts)
   const ensureKeyFingerprints = useAccountKeyFingerprintsLoader(accounts)
   const [
-    clearTransaction,
+    discardDraft,
+    setAccountId,
     addInput,
     addOutput,
     setFee,
@@ -36,7 +37,8 @@ export function useNostrSignFlow() {
     setSignedPsbts
   ] = useTransactionBuilderStore(
     useShallow((s) => [
-      s.clearTransaction,
+      s.discardDraft,
+      s.setAccountId,
       s.addInput,
       s.addOutput,
       s.setFee,
@@ -131,8 +133,11 @@ export function useNostrSignFlow() {
     }
 
     // The draft is replaced only once the shared PSBT checked out: a bad one
-    // must leave the user's current draft as it was.
-    clearTransaction()
+    // must leave the user's current draft as it was. The builder has to be on
+    // the account before it is filled, or opening the sign flow loads the
+    // account's own (now empty) draft over it.
+    discardDraft(accountMatch.account.id)
+    setAccountId(accountMatch.account.id)
     for (const input of inputs) {
       addInput({
         ...input,
