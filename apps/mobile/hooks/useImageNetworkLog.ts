@@ -1,10 +1,12 @@
 import { useRef } from 'react'
 
+import { startNetworkEntry } from '@/api/networkLog/recorder'
 import { NETWORK_RESULT_CANCELLED } from '@/constants/networkLog'
 import { useMountEffect } from '@/hooks/useMountEffect'
-import type { NetworkEvent } from '@/types/models/NetworkLog'
-import { startNetworkEntry } from '@/api/networkLog/recorder'
-import type { FinishNetworkEntry } from '@/types/models/NetworkLog'
+import type {
+  FinishNetworkEntry,
+  NetworkEvent
+} from '@/types/models/NetworkLog'
 
 /**
  * Image and video views load natively, out of sight of the fetch log. These
@@ -35,28 +37,17 @@ export function useImageNetworkLog(
     }
   }
 
-  function onLoad() {
-    finishRef.current?.({ ok: true })
-  }
-
-  /** The image came from the device, so nothing was requested. */
-  function onLoadFromCache() {
-    finishRef.current?.(null)
-  }
-
-  /**
-   * For views that report a load before knowing where it came from. The load is
-   * over, so a new image or an unmount meanwhile leaves its entry alone.
-   */
-  async function onLoadFromUnknown(isCached: Promise<boolean>) {
+  async function onLoad(isFromCache: boolean | Promise<boolean> = false) {
+    // Taken first: the load is over, so a new image or an unmount during the
+    // wait must not touch its entry.
     const finish = finishRef.current
     finishRef.current = null
-    finish?.((await isCached) ? null : { ok: true })
+    finish?.((await isFromCache) ? null : { ok: true })
   }
 
   function onError(error?: string) {
     finishRef.current?.({ error, ok: false })
   }
 
-  return { onError, onLoad, onLoadFromCache, onLoadFromUnknown, onLoadStart }
+  return { onError, onLoad, onLoadStart }
 }

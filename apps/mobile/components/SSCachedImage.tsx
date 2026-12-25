@@ -16,7 +16,6 @@ type SSCachedImageProps = Omit<
   uri: string
 }
 
-/** Cached image from a remote host, recorded in the network log. */
 function SSCachedImage({
   event = 'nostrImageFetch',
   uri,
@@ -25,11 +24,7 @@ function SSCachedImage({
   const networkLog = useImageNetworkLog(uri, event)
 
   function handleLoad({ cacheType }: ImageLoadEventData) {
-    if (cacheType === 'none') {
-      networkLog.onLoad()
-      return
-    }
-    networkLog.onLoadFromCache()
+    void networkLog.onLoad(cacheType !== 'none')
   }
 
   function handleError({ error }: ImageErrorEventData) {

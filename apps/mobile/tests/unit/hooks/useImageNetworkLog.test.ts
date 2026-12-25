@@ -45,7 +45,7 @@ describe('image network log', () => {
   it('drops entry of cached image', async () => {
     const { handlers } = await mountImage()
     handlers.onLoadStart()
-    handlers.onLoadFromCache()
+    await handlers.onLoad(true)
     expect(getStatuses()).toStrictEqual([])
   })
 

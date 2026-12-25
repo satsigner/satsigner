@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { Image } from 'react-native'
 import type { ImageErrorEvent, ImageLoadEvent, ImageProps } from 'react-native'
 
+import { isImageCached } from '@/api/imageCache'
 import { useImageNetworkLog } from '@/hooks/useImageNetworkLog'
 import type { NetworkEvent } from '@/types/models/NetworkLog'
 
@@ -13,19 +14,6 @@ type SSRemoteImageProps = Omit<
   uri: string | undefined
 }
 
-async function isImageCached(uri: string | undefined) {
-  if (!uri) {
-    return false
-  }
-  try {
-    const cached = await Image.queryCache([uri])
-    return Object.keys(cached).length > 0
-  } catch {
-    return false
-  }
-}
-
-/** React Native image from a remote host, recorded in the network log. */
 function SSRemoteImage({
   event = 'nostrImageFetch',
   onLoad,
@@ -44,7 +32,7 @@ function SSRemoteImage({
   }
 
   function handleLoad(loadEvent: ImageLoadEvent) {
-    void networkLog.onLoadFromUnknown(cachedRef.current)
+    void networkLog.onLoad(cachedRef.current)
     onLoad?.(loadEvent)
   }
 

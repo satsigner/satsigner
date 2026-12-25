@@ -71,7 +71,7 @@ function SSNostrVideoPlayer({ embed }: SSNostrVideoProps) {
 
   useEventListener(player, 'statusChange', ({ error, status: next }) => {
     if (next === 'readyToPlay') {
-      networkLog.onLoad()
+      void networkLog.onLoad()
     }
     if (next === 'error') {
       networkLog.onError(error?.message)
