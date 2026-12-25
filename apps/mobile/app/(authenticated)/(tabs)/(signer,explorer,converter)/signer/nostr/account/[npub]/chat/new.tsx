@@ -15,7 +15,10 @@ import { useNostrIdentityStore } from '@/store/nostrIdentity'
 import { Colors } from '@/styles'
 import type { NostrChatProtocol, NostrContactItem } from '@/types/models/Nostr'
 import { getPubKeyHexFromNpub } from '@/utils/nostr'
-import { getNostrContactsRelays } from '@/utils/nostrContacts'
+import {
+  getFollowListNotFoundMessage,
+  getNostrContactsRelays
+} from '@/utils/nostrContacts'
 import { nostrChatThreadHref } from '@/utils/nostrNavigation'
 
 type NewChatParams = {
@@ -128,12 +131,10 @@ export default function NostrNewChat() {
           ) : !kind3Found ? (
             <SSVStack itemsCenter gap="sm" style={styles.center}>
               <SSText color="muted" size="sm" center>
-                {connectedRelayCount === 0
-                  ? t('nostrIdentity.contacts.kind3NotFoundNoConn')
-                  : t('nostrIdentity.contacts.kind3NotFound', {
-                      connected: connectedRelayCount,
-                      total: relaysQueried.length
-                    })}
+                {getFollowListNotFoundMessage(
+                  connectedRelayCount,
+                  relaysQueried.length
+                )}
               </SSText>
             </SSVStack>
           ) : contacts.length === 0 ? (

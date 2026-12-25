@@ -23,6 +23,7 @@ import type { NostrContactItem } from '@/types/models/Nostr'
 import { getSecretFromNsec } from '@/utils/nostr'
 import {
   filterNostrContacts,
+  getFollowListNotFoundMessage,
   getNostrContactsRelays
 } from '@/utils/nostrContacts'
 import {
@@ -113,8 +114,17 @@ export default function NostrContacts() {
       toast.error(getNostrErrorMessageForCode(result.error))
       return
     }
-    if (!result.data.kind3Found || result.data.pubkeys.length === 0) {
-      toast.error(t('nostrIdentity.contacts.kind3NotFoundNoConn'))
+    if (!result.data.kind3Found) {
+      toast.error(
+        getFollowListNotFoundMessage(
+          result.data.connectedRelayCount,
+          result.data.relaysQueried.length
+        )
+      )
+      return
+    }
+    if (result.data.pubkeys.length === 0) {
+      toast.error(t('nostrIdentity.contacts.empty'))
       return
     }
 
@@ -203,12 +213,10 @@ export default function NostrContacts() {
           ) : !kind3Found ? (
             <SSVStack itemsCenter gap="sm" style={styles.center}>
               <SSText color="muted" size="sm">
-                {connectedRelayCount === 0
-                  ? t('nostrIdentity.contacts.kind3NotFoundNoConn')
-                  : t('nostrIdentity.contacts.kind3NotFound', {
-                      connected: connectedRelayCount,
-                      total: relaysQueried.length
-                    })}
+                {getFollowListNotFoundMessage(
+                  connectedRelayCount,
+                  relaysQueried.length
+                )}
               </SSText>
               <RelayList
                 relays={

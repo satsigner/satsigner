@@ -1,9 +1,11 @@
+import { t } from '@/locales'
 import { setNostrFollowCache } from '@/storage/mmkv'
 import type { NostrKind0Profile } from '@/types/models/Nostr'
 import {
   contactToIdentity,
   fetchNostrContacts,
   filterNostrContacts,
+  getFollowListNotFoundMessage,
   getNostrContactsPlaceholder,
   mergeProfileBatch
 } from '@/utils/nostrContacts'
@@ -137,5 +139,19 @@ describe('fetchNostrContacts', () => {
     expect(resolvedContacts[0].profile).toBeNull()
     expect(batches.at(-1)?.[0].profile?.displayName).toBe('Carol')
     expect(batches.at(-1)).not.toBe(resolvedContacts)
+  })
+})
+
+describe('getFollowListNotFoundMessage', () => {
+  it('says that no relay was reached', () => {
+    expect(getFollowListNotFoundMessage(0, 3)).toBe(
+      t('nostrIdentity.contacts.kind3NotFoundNoConn')
+    )
+  })
+
+  it('says how many relays had no list', () => {
+    expect(getFollowListNotFoundMessage(2, 3)).toBe(
+      t('nostrIdentity.contacts.kind3NotFound', { connected: 2, total: 3 })
+    )
   })
 })
