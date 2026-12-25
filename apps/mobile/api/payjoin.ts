@@ -47,7 +47,7 @@ import { capTtlToArkBoardCosignSession } from '@/utils/arkBoardFunding'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import { SigningCancelledError } from '@/utils/errors'
 import { isSuccessfulHttpStatus } from '@/utils/http'
-import { withNetworkEvent } from '@/utils/networkLog'
+import { fetchForEvent } from '@/utils/networkLog'
 import {
   compactError,
   mailboxFromEndpoint,
@@ -187,16 +187,12 @@ async function defaultFetch(
   // then. Do NOT treat AbortSignal timeouts as preface failures: BIP77 mailbox
   // polls are long-lived and aborting them is normal; retry on the next tick.
   try {
-    const response = await withNetworkEvent(
-      { event: 'payjoinRequestPost' },
-      () =>
-        fetch(url, {
-          body: toArrayBufferBackedBody(init?.body),
-          headers: init?.headers,
-          method: init?.method ?? 'GET',
-          signal: timed.signal
-        })
-    )
+    const response = await fetchForEvent('payjoinRequestPost', url, {
+      body: toArrayBufferBackedBody(init?.body),
+      headers: init?.headers,
+      method: init?.method ?? 'GET',
+      signal: timed.signal
+    })
     timed.clear()
     const bytes = new Uint8Array(await response.arrayBuffer())
     const body = new TextDecoder().decode(bytes)

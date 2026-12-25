@@ -1,6 +1,6 @@
 import { Buffer } from 'buffer'
 
-import { withNetworkEvent } from '@/utils/networkLog'
+import { fetchForEvent } from '@/utils/networkLog'
 import { isSafeHttpUrl } from '@/utils/url'
 
 export type ImageExifData = {
@@ -298,11 +298,9 @@ async function readImageHead(uri: string): Promise<ArrayBuffer | null> {
   if (!isSafeHttpUrl(uri)) {
     return null
   }
-  const res = await withNetworkEvent({ event: 'nostrImageMetadataFetch' }, () =>
-    fetch(uri, {
-      headers: { Range: `bytes=0-${EXIF_FETCH_RANGE_BYTES - 1}` }
-    })
-  )
+  const res = await fetchForEvent('nostrImageMetadataFetch', uri, {
+    headers: { Range: `bytes=0-${EXIF_FETCH_RANGE_BYTES - 1}` }
+  })
   return res.arrayBuffer()
 }
 

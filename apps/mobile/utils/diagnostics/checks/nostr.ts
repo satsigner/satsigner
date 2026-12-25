@@ -44,7 +44,7 @@ import { useAccountsStore } from '@/store/accounts'
 import { useNip46Store } from '@/store/nip46'
 import { useNostrStore } from '@/store/nostr'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
-import { withNetworkEvent } from '@/utils/networkLog'
+import { fetchForEvent } from '@/utils/networkLog'
 import { getPubKeyHexFromNpub } from '@/utils/nostr'
 import { getChatPipelineStatus } from '@/utils/nostrChat'
 import { getNostrIdentityRelays } from '@/utils/nostrContacts'
@@ -117,9 +117,9 @@ type Nip11Info = { authRequired: boolean; name?: string; software?: string }
 async function fetchNip11(url: string): Promise<Nip11Info | null> {
   const httpUrl = url.replace(/^ws(s?):\/\//, 'http$1://')
   const response = await withTimeout(
-    withNetworkEvent({ event: 'nostrRelayInfoFetch' }, () =>
-      fetch(httpUrl, { headers: { Accept: 'application/nostr+json' } })
-    ),
+    fetchForEvent('nostrRelayInfoFetch', httpUrl, {
+      headers: { Accept: 'application/nostr+json' }
+    }),
     DIAGNOSTIC_HTTP_TIMEOUT_MS
   ).catch(() => null)
   if (!response?.ok) {

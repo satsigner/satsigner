@@ -17,7 +17,7 @@ import {
 } from '@/constants/nostr'
 import { MS_PER_SECOND } from '@/constants/time'
 import { isSuccessfulHttpStatus } from '@/utils/http'
-import { withNetworkEvent } from '@/utils/networkLog'
+import { fetchForEvent, withNetworkEvent } from '@/utils/networkLog'
 import { getSecretFromNsec } from '@/utils/nostr'
 import { isRecord } from '@/utils/object'
 import { optionalLenient, withFallback } from '@/utils/schema'
@@ -84,9 +84,7 @@ export async function listBlossomFiles(
   const headers = secretKey
     ? { Authorization: buildListAuthHeader(secretKey, base) }
     : undefined
-  const response = await withNetworkEvent({ event: 'nostrBlossomFetch' }, () =>
-    fetch(url, { headers })
-  )
+  const response = await fetchForEvent('nostrBlossomFetch', url, { headers })
   return parseBlossomList(response)
 }
 

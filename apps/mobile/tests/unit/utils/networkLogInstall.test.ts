@@ -1,5 +1,5 @@
 import { useNetworkLogStore } from '@/store/networkLog'
-import { withNetworkEvent } from '@/utils/networkLog'
+import { fetchForEvent } from '@/utils/networkLog'
 
 type Listener = (event: { data?: unknown }) => void
 
@@ -105,9 +105,7 @@ describe('network log capture', () => {
     const init = { method: 'post' }
 
     await expect(
-      withNetworkEvent({ event: 'priceFetch' }, () =>
-        fetch('https://a.b/x', init)
-      )
+      fetchForEvent('priceFetch', 'https://a.b/x', init)
     ).resolves.toBe(response)
 
     expect(fakeFetch).toHaveBeenCalledWith('https://a.b/x', init)

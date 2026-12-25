@@ -10,7 +10,7 @@ import type {
 } from '@/types/models/Lightning'
 import { HttpStatusError } from '@/utils/errors'
 import { decodeLightningInvoice } from '@/utils/lightningInvoiceDecoder'
-import { withNetworkEvent } from '@/utils/networkLog'
+import { fetchForEvent } from '@/utils/networkLog'
 import { isRecord } from '@/utils/object'
 import { optionalLenient } from '@/utils/schema'
 
@@ -181,10 +181,7 @@ export async function fetchLNURLPayDetails(
   url: string
 ): Promise<LNURLPayResponse> {
   assertHttpsUrl(url)
-  let response = await withNetworkEvent(
-    { event: 'lightningPayDetailsFetch' },
-    () => fetch(url)
-  )
+  let response = await fetchForEvent('lightningPayDetailsFetch', url)
 
   if (response.status === HTTP_STATUS.NOT_FOUND) {
     const apiUrl = new URL(url)
@@ -200,9 +197,9 @@ export async function fetchLNURLPayDetails(
 
     for (const pattern of apiPatterns) {
       apiUrl.pathname = pattern
-      response = await withNetworkEvent(
-        { event: 'lightningPayDetailsFetch' },
-        () => fetch(apiUrl.toString())
+      response = await fetchForEvent(
+        'lightningPayDetailsFetch',
+        apiUrl.toString()
       )
 
       if (response.ok) {
@@ -252,9 +249,9 @@ export async function requestLNURLPayInvoice(
     url.searchParams.append('comment', comment)
   }
 
-  const response = await withNetworkEvent(
-    { event: 'lightningInvoiceRequest' },
-    () => fetch(url.toString())
+  const response = await fetchForEvent(
+    'lightningInvoiceRequest',
+    url.toString()
   )
 
   if (!response.ok) {
@@ -311,10 +308,7 @@ export async function fetchLNURLWithdrawDetails(
   url: string
 ): Promise<LNURLWithdrawDetails> {
   assertHttpsUrl(url)
-  const response = await withNetworkEvent(
-    { event: 'lightningWithdrawFetch' },
-    () => fetch(url)
-  )
+  const response = await fetchForEvent('lightningWithdrawFetch', url)
   if (!response.ok) {
     throw new Error(`HTTP error! status: ${response.status}`)
   }
@@ -362,9 +356,7 @@ export async function requestLNURLWithdrawInvoice(
     url.searchParams.append('pr', pr)
   }
 
-  const response = await withNetworkEvent({ event: 'lightningWithdraw' }, () =>
-    fetch(url.toString())
-  )
+  const response = await fetchForEvent('lightningWithdraw', url.toString())
   if (!response.ok) {
     const errorText = await response.text()
 

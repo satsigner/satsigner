@@ -71,7 +71,7 @@ import type {
   SenderSessionInit
 } from '@/types/payjoin'
 import { isStringArray } from '@/utils/array'
-import { recordNetworkOperation, withNetworkEvent } from '@/utils/networkLog'
+import { fetchForEvent, recordNetworkOperation } from '@/utils/networkLog'
 import { isRecord } from '@/utils/object'
 import { payjoinWarn } from '@/utils/payjoinLog'
 import { extractPayjoinOriginalPsbt } from '@/utils/payjoinOriginalPsbt'
@@ -368,16 +368,12 @@ async function httpPost(
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    const response = await withNetworkEvent(
-      { event: 'payjoinRequestPost' },
-      () =>
-        fetch(url, {
-          body: toArrayBuffer(body),
-          headers: { 'Content-Type': contentType },
-          method: 'POST',
-          signal: controller.signal
-        })
-    )
+    const response = await fetchForEvent('payjoinRequestPost', url, {
+      body: toArrayBuffer(body),
+      headers: { 'Content-Type': contentType },
+      method: 'POST',
+      signal: controller.signal
+    })
     const bytes = new Uint8Array(await response.arrayBuffer())
     return { body: bytes, status: response.status }
   } catch (error) {

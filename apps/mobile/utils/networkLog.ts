@@ -11,6 +11,7 @@ import {
 } from '@/storage/networkLog'
 import { useNetworkLogStore } from '@/store/networkLog'
 import type {
+  NetworkEvent,
   NetworkLogEntry,
   NetworkRequest,
   NetworkResult,
@@ -154,6 +155,14 @@ export function withNetworkEvent<T>(tag: NetworkTag, request: () => T): T {
   } finally {
     recorder.tag = previous
   }
+}
+
+/** `fetch` whose log entry is named after `event`. */
+export function fetchForEvent(
+  event: NetworkEvent,
+  ...args: Parameters<typeof fetch>
+): Promise<Response> {
+  return withNetworkEvent({ event }, () => fetch(...args))
 }
 
 export function getActiveNetworkTag(): NetworkTag | null {

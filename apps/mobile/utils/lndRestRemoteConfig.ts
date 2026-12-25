@@ -3,7 +3,7 @@ import {
   LND_GRPC_LISTEN_PORT
 } from '@/constants/lightning'
 import type { LNDConfig } from '@/types/models/Lightning'
-import { withNetworkEvent } from '@/utils/networkLog'
+import { fetchForEvent } from '@/utils/networkLog'
 import { isRecord } from '@/utils/object'
 
 export type ParsedLndConnectionInput =
@@ -420,10 +420,7 @@ export function parseLndRemotePairingConnectionString(text: string): LNDConfig {
 }
 
 async function fetchLndConfig(configUrl: string): Promise<LNDConfig> {
-  const response = await withNetworkEvent(
-    { event: 'lightningConfigFetch' },
-    () => fetch(configUrl)
-  )
+  const response = await fetchForEvent('lightningConfigFetch', configUrl)
   const text = await response.text()
   if (!response.ok) {
     const hint = text.replaceAll(/\s+/g, ' ').trim().slice(0, 140)

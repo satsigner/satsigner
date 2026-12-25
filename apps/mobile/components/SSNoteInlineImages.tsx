@@ -7,7 +7,7 @@ import SSRemoteImage from '@/components/SSRemoteImage'
 import { useImageActionsStore } from '@/store/imageActions'
 import { Colors } from '@/styles'
 import { parseImageExif } from '@/utils/imageExif'
-import { withNetworkEvent } from '@/utils/networkLog'
+import { fetchForEvent } from '@/utils/networkLog'
 import { isSafeHttpUrl } from '@/utils/url'
 
 import SSPressable from './SSPressable'
@@ -63,10 +63,9 @@ async function fetchImageMeta(uri: string) {
   }
   const filename = uri.split('/').pop()?.split('?')[0] ?? undefined
   try {
-    const res = await withNetworkEvent(
-      { event: 'nostrImageMetadataFetch' },
-      () => fetch(uri, { method: 'HEAD' })
-    )
+    const res = await fetchForEvent('nostrImageMetadataFetch', uri, {
+      method: 'HEAD'
+    })
     const contentType = res.headers.get('content-type') ?? undefined
     const contentLength = res.headers.get('content-length')
     const fileSize =

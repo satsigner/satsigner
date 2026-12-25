@@ -36,7 +36,7 @@ import {
   getExplorerCapability
 } from '@/utils/explorerCapabilities'
 import { formatDate, formatDifficulty, formatTimeFromNow } from '@/utils/format'
-import { withNetworkEvent } from '@/utils/networkLog'
+import { fetchForEvent } from '@/utils/networkLog'
 import { time } from '@/utils/time'
 import { weightToVsize } from '@/utils/transaction'
 
@@ -52,9 +52,9 @@ async function fetchDifficultyEpoch(epoch: number): Promise<BlockDifficulty[]> {
   )
     .toString()
     .padStart(7, '0')}.json`
-  const response = await withNetworkEvent(
-    { event: 'explorerDifficultyFetch' },
-    () => fetch(DATA_LINK + fileName)
+  const response = await fetchForEvent(
+    'explorerDifficultyFetch',
+    DATA_LINK + fileName
   )
   const [items] = parseDifficultyEpochFile(await response.json())
   return items.map((value) => ({
