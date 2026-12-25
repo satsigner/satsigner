@@ -10,7 +10,11 @@ import { stopNip46Session } from '@/services/nip46Sessions'
 import { useNip46Store } from '@/store/nip46'
 import { buildBunkerOfferTags, createBunkerOffer } from '@/utils/nip46Bunker'
 import { getPubKeyHexFromNpub } from '@/utils/nostr'
-import { getChatPipelineApi, sendNip17Chat } from '@/utils/nostrChat'
+import {
+  getChatPipelineApi,
+  invalidateChatQueries,
+  sendNip17Chat
+} from '@/utils/nostrChat'
 import { getNostrContactsRelays } from '@/utils/nostrContacts'
 import { getNostrErrorMessage } from '@/utils/nostrErrorMessage'
 import { isNonEmptyString } from '@/utils/string'
@@ -93,6 +97,7 @@ export function useNostrChatLendSigner({
         () => null,
         (error: unknown) => ({ error })
       )
+    invalidateChatQueries(identity.npub)
     if (!pipelineApi) {
       api.closeAllSubscriptions()
     }
