@@ -51,6 +51,7 @@ import {
   recordMessageWraps,
   tombstoneMessages
 } from '@/db/nostrMessageState'
+import type { NostrMessageWrap } from '@/db/nostrMessageState'
 import {
   chatProcessedScope,
   isNostrEventProcessed,
@@ -725,24 +726,38 @@ async function publishOrThrow(
   }
 }
 
+type SentMessageWrap = NostrMessageWrap & { messageId: string }
+
+/**
+ * Read these before publishing a deletion: our own copy of it can come back
+ * while it is still being sent, and clears the stored wraps.
+ */
+function listSentMessageWraps(
+  identityNpub: string,
+  messageIds: string[]
+): SentMessageWrap[] {
+  const scope = chatScope(identityNpub)
+  return messageIds.flatMap((messageId) =>
+    getMessageWraps(scope, messageId).map((wrap) => ({ ...wrap, messageId }))
+  )
+}
+
 /** NIP-09 for the gift wraps we published, signed by each wrap's own key. */
 async function requestChatWrapDeletion(
   api: NostrAPI,
-  identity: ChatIdentity,
   delivery: Nip17Delivery,
-  messageId: string
+  wraps: SentMessageWrap[]
 ): Promise<void> {
-  const wraps = getMessageWraps(chatScope(identity.npub), messageId)
   await Promise.allSettled(
-    wraps.map((wrap) =>
+    wraps.map(({ messageId, recipientPubkey, wrapId }) =>
       publishWithOutcome(
         api,
         toNdkEvent(
           createDerivedWrapDeletion(
             delivery.senderSecretKey,
             messageId,
-            wrap.recipientPubkey,
-            [wrap.wrapId]
+            recipientPubkey,
+            [wrapId]
           )
         )
       )
@@ -778,8 +793,9 @@ async function deleteChatMessageForEveryone(
     '',
     buildMessageDeletionTags([messageId])
   )
+  const wraps = listSentMessageWraps(identity.npub, [messageId])
   await publishOrThrow(api, identity, delivery, rumor)
-  await requestChatWrapDeletion(api, identity, delivery, messageId)
+  await requestChatWrapDeletion(api, delivery, wraps)
   forgetChatMessages(identity.npub, [{ author: ownHex, messageId }])
 }
 
@@ -807,12 +823,9 @@ async function deleteChatSessionForEveryone(
     return
   }
   const rumor = createNip17Rumor(delivery, nostrKinds.EventDeletion, '', tags)
+  const wraps = listSentMessageWraps(identity.npub, messageIds)
   await publishOrThrow(api, identity, delivery, rumor)
-  await Promise.all(
-    messageIds.map((messageId) =>
-      requestChatWrapDeletion(api, identity, delivery, messageId)
-    )
-  )
+  await requestChatWrapDeletion(api, delivery, wraps)
   if (messageIds.length > 0) {
     forgetChatMessages(
       identity.npub,
@@ -900,6 +913,7 @@ async function removeChatReactions(
     '',
     buildChatReactionDeletionTags(reactionIds)
   )
+  const wraps = listSentMessageWraps(identity.npub, reactionIds)
   await publishOrThrow(api, identity, delivery, rumor)
   tombstoneMessages(
     scope,
@@ -908,11 +922,7 @@ async function removeChatReactions(
   )
   deleteChatReactions(identity.npub, ownHex, reactionIds)
   invalidateChatQueries(identity.npub)
-  await Promise.all(
-    reactionIds.map((reactionId) =>
-      requestChatWrapDeletion(api, identity, delivery, reactionId)
-    )
-  )
+  await requestChatWrapDeletion(api, delivery, wraps)
   deleteMessageWraps(scope, reactionIds)
 }
 

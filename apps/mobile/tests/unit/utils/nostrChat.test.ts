@@ -1514,6 +1514,27 @@ describe('nostrChat', () => {
       expect(chatStore.has('peer-msg')).toBe(true)
     })
 
+    it('takes the relay copies back even when our own deletion returns first', async () => {
+      sessionStore.set(sessionId, { sessionId })
+      const { api, published } = createCapturingApi()
+      await sendNip17Chat(api, sender, peerNpub, 'mine', { sessionId })
+      published.length = 0
+      const wrapId = 'e'.repeat(64)
+      const readWraps = jest
+        .spyOn(nostrMessageState, 'getMessageWraps')
+        .mockReturnValue([{ recipientPubkey: peerPubkey, wrapId }])
+      jest.spyOn(api, 'publishEvent').mockImplementation(async (event) => {
+        published.push(await event.toNostrEvent())
+        readWraps.mockReturnValue([])
+      })
+
+      await deleteChatSessionForEveryone(api, sender, peerNpub, sessionId)
+
+      const wrapDeletions = published.filter((event) => event.kind === 5)
+      expect(wrapDeletions).toHaveLength(1)
+      expect(wrapDeletions[0]?.tags).toContainEqual(['e', wrapId])
+    })
+
     it('still sends a session-tagged kind 5 when we have no sent messages in the session', async () => {
       sessionStore.set(sessionId, { sessionId })
       const { api, published } = createCapturingApi()
