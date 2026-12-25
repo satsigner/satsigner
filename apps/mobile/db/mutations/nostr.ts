@@ -27,25 +27,9 @@ function upsertNostrData(
     return
   }
 
-  clearNostrData(tx, accountId)
-
-  for (const dm of nostr.dms) {
-    executeDmInsert(tx, accountId, dm, 'INSERT')
-  }
-
-  for (const url of nostr.relays) {
-    tx.execute('INSERT INTO nostr_relays (account_id, url) VALUES (?, ?)', [
-      accountId,
-      url
-    ])
-  }
-
-  for (const npub of nostr.trustedMemberDevices) {
-    tx.execute(
-      'INSERT INTO nostr_trusted_devices (account_id, device_npub) VALUES (?, ?)',
-      [accountId, npub]
-    )
-  }
+  replaceAllDms(tx, accountId, nostr.dms)
+  replaceRelays(tx, accountId, nostr.relays)
+  replaceTrustedDevices(tx, accountId, nostr.trustedMemberDevices)
 }
 
 function markDmsAsRead(accountId: string) {
@@ -148,8 +132,48 @@ function replaceDm(accountId: string, previousId: string, dm: NostrDM) {
   })
 }
 
+function replaceRelays(
+  tx: TransactionContext,
+  accountId: string,
+  relays: string[]
+) {
+  tx.execute('DELETE FROM nostr_relays WHERE account_id = ?', [accountId])
+  for (const url of relays) {
+    tx.execute('INSERT INTO nostr_relays (account_id, url) VALUES (?, ?)', [
+      accountId,
+      url
+    ])
+  }
+}
+
+function replaceTrustedDevices(
+  tx: TransactionContext,
+  accountId: string,
+  npubs: string[]
+) {
+  tx.execute('DELETE FROM nostr_trusted_devices WHERE account_id = ?', [
+    accountId
+  ])
+  for (const npub of npubs) {
+    tx.execute(
+      'INSERT INTO nostr_trusted_devices (account_id, device_npub) VALUES (?, ?)',
+      [accountId, npub]
+    )
+  }
+}
+
+function replaceAllDms(
+  tx: TransactionContext,
+  accountId: string,
+  dms: NostrDM[]
+) {
+  tx.execute('DELETE FROM nostr_dms WHERE account_id = ?', [accountId])
+  for (const dm of dms) {
+    executeDmInsert(tx, accountId, dm, 'INSERT OR IGNORE')
+  }
+}
+
 function updateAccountNostr(accountId: string, nostr: Partial<NostrAccount>) {
-  const db = getDb()
   const updates: string[] = []
   const params: SQLiteValue[] = []
 
@@ -207,45 +231,24 @@ function updateAccountNostr(accountId: string, nostr: Partial<NostrAccount>) {
     params.push(optionalToJson(nostr.npubProfiles) ?? '{}')
   }
 
-  if (updates.length === 0) {
-    return
-  }
-
-  params.push(accountId)
-  db.execute(`UPDATE accounts SET ${updates.join(', ')} WHERE id = ?`, params)
-
-  if (nostr.relays !== undefined) {
-    db.execute('DELETE FROM nostr_relays WHERE account_id = ?', [accountId])
-    for (const url of nostr.relays) {
-      db.execute('INSERT INTO nostr_relays (account_id, url) VALUES (?, ?)', [
-        accountId,
-        url
+  runTransaction((tx) => {
+    if (updates.length > 0) {
+      tx.execute(`UPDATE accounts SET ${updates.join(', ')} WHERE id = ?`, [
+        ...params,
+        accountId
       ])
     }
-  }
-
-  if (nostr.trustedMemberDevices !== undefined) {
-    db.execute('DELETE FROM nostr_trusted_devices WHERE account_id = ?', [
-      accountId
-    ])
-    for (const npub of nostr.trustedMemberDevices) {
-      db.execute(
-        'INSERT INTO nostr_trusted_devices (account_id, device_npub) VALUES (?, ?)',
-        [accountId, npub]
-      )
+    if (nostr.relays !== undefined) {
+      replaceRelays(tx, accountId, nostr.relays)
     }
-  }
-
-  if (nostr.dms !== undefined) {
-    // Full replacement (clear / restore); incremental writes use insertDms.
-    const { dms } = nostr
-    runTransaction((tx) => {
-      tx.execute('DELETE FROM nostr_dms WHERE account_id = ?', [accountId])
-      for (const dm of dms) {
-        executeDmInsert(tx, accountId, dm, 'INSERT OR IGNORE')
-      }
-    })
-  }
+    if (nostr.trustedMemberDevices !== undefined) {
+      replaceTrustedDevices(tx, accountId, nostr.trustedMemberDevices)
+    }
+    if (nostr.dms !== undefined) {
+      // Full replacement (clear / restore); incremental writes use insertDms.
+      replaceAllDms(tx, accountId, nostr.dms)
+    }
+  })
 }
 
 export {
