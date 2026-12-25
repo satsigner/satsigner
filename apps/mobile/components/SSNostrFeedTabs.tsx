@@ -263,7 +263,7 @@ function NotesTabContent({
           error={notes.error}
           onRetry={retry}
           retrying={notes.isRefetching}
-          source={notes.source}
+          source={notes.notes.length > 0 ? notes.source : undefined}
         />
         <NewNotesPrompt count={newCount} onPress={notes.showNewest} />
       </SSVStack>
@@ -408,14 +408,14 @@ function FollowingTabContent({
             error={followsResult.error}
             onRetry={retryFollows}
             retrying={follows.isRefetching}
-            source={followsResult.source}
+            source={followCount > 0 ? followsResult.source : undefined}
           />
         ) : (
           <SSNostrSourceBanner
             error={feed.error}
             onRetry={retryFeed}
             retrying={feed.isRefetching}
-            source={feed.source}
+            source={feed.notes.length > 0 ? feed.source : undefined}
           />
         )}
         <NewNotesPrompt count={newCount} onPress={feed.showNewest} />
@@ -504,7 +504,7 @@ function ZapsTabContent({
           error={zaps.error}
           onRetry={retry}
           retrying={zaps.isRefetching}
-          source={zaps.source}
+          source={zaps.zaps.length > 0 ? zaps.source : undefined}
         />
         {zaps.zaps.length > 0 ? (
           <SSHStack gap="sm" style={styles.zapSortBar}>

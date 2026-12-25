@@ -1385,7 +1385,9 @@ export default function NostrNotePage() {
                 error={zapsQuery.data.error}
                 onRetry={zapsQuery.refetch}
                 retrying={zapsQuery.isRefetching}
-                source={zapsQuery.data.source}
+                source={
+                  zapReceipts.length > 0 ? zapsQuery.data.source : undefined
+                }
               />
             ) : null}
 
@@ -1536,7 +1538,6 @@ export default function NostrNotePage() {
                     error={noteRelayError}
                     onRetry={noteQuery.refetch}
                     retrying={noteQuery.isRefetching}
-                    source="cache"
                   />
                 ) : (
                   <SSText color="muted">

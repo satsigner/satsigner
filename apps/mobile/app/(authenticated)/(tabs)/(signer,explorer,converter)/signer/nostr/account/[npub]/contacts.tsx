@@ -180,7 +180,7 @@ export default function NostrContacts() {
           error={contactsError}
           onRetry={refetch}
           retrying={isRefetching}
-          source={source}
+          source={contacts.length > 0 ? source : undefined}
         />
         <View style={styles.listContainer}>
           {contacts.length === 0 && (isLoading || isRefetching) ? (

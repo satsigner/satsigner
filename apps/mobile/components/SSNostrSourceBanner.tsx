@@ -11,7 +11,8 @@ type SSNostrSourceBannerProps = {
   error?: NostrErrorCode
   onRetry?: () => void
   retrying?: boolean
-  source: NostrDataSource
+  /** Where the data on screen comes from; leave out when there is none. */
+  source?: NostrDataSource
 }
 
 function SSNostrSourceBanner({
@@ -20,12 +21,12 @@ function SSNostrSourceBanner({
   retrying = false,
   source
 }: SSNostrSourceBannerProps) {
-  if (source === 'relay' && !error) {
+  const sourceLabel =
+    source && source !== 'relay' ? t(`nostrErrors.source.${source}`) : null
+
+  if (!sourceLabel && !error) {
     return null
   }
-
-  const sourceLabel =
-    source === 'relay' ? null : t(`nostrErrors.source.${source}`)
 
   return (
     <View style={styles.container}>

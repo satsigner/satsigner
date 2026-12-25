@@ -217,7 +217,7 @@ export default function NostrZapDetail() {
             error={getNostrErrorCode(receiptQuery.error)}
             onRetry={receiptQuery.refetch}
             retrying={receiptQuery.isRefetching}
-            source="cache"
+            source={receipt ? 'cache' : undefined}
           />
         ) : null}
         {loadState === 'ready' && receipt ? (
