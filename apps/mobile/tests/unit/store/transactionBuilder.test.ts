@@ -302,6 +302,21 @@ describe('transactionBuilder draft after an app restart', () => {
     expect(state.psbt).toBeDefined()
   })
 
+  it('restores a psbt shared by a cosigner without building it again', () => {
+    const psbt = new Psbt('')
+    jest.mocked(psbt.toBase64).mockReturnValue('cHNidP8=')
+    const store = useTransactionBuilderStore.getState()
+    store.setAccountId(ACCOUNT_ID)
+    store.addOutput({ amount: 10_000, label: '', to: 'tb1qtest' })
+    store.setPrebuiltPsbt(psbt)
+
+    const state = restartStore().getState()
+
+    expect(state.isPsbtPrebuilt).toBe(true)
+    expect(state.psbt).toBeDefined()
+    expect(state.replacesTxid).toBeUndefined()
+  })
+
   it('forgets the prebuilt psbt once the builder rebuilds it', () => {
     replaceWithPrebuiltPsbt()
     useTransactionBuilderStore.getState().clearPsbt()

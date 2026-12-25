@@ -122,6 +122,7 @@ type TransactionBuilderAction = {
   setSignedPsbts: (signedPsbts: TransactionBuilderState['signedPsbts']) => void
   setBroadcasted: (broadcasted: boolean) => void
   setPayjoinUri: (payjoinUri: string | undefined) => void
+  setPrebuiltPsbt: (psbt: PsbtLike) => void
   replaceDraft: (
     accountId: string,
     draft: FeeReplacementDraft,
@@ -503,6 +504,16 @@ const useTransactionBuilderStore = create<
       setPayjoinUri: (payjoinUri) => {
         set((state) => {
           state.payjoinUri = payjoinUri
+          syncDraft(state)
+        })
+      },
+      // The preview shows this exact PSBT instead of building one, so call it
+      // once the builder holds the inputs, outputs and fee of the PSBT.
+      setPrebuiltPsbt: (psbt) => {
+        set((state) => {
+          state.isPsbtPrebuilt = true
+          state.prebuiltFingerprint = builderFingerprint(state)
+          state.psbt = psbt
           syncDraft(state)
         })
       },

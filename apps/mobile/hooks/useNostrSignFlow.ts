@@ -33,7 +33,7 @@ export function useNostrSignFlow() {
     addOutput,
     setFee,
     setRbf,
-    setPsbt,
+    setPrebuiltPsbt,
     setSignedPsbts
   ] = useTransactionBuilderStore(
     useShallow((s) => [
@@ -43,7 +43,7 @@ export function useNostrSignFlow() {
       s.addOutput,
       s.setFee,
       s.setRbf,
-      s.setPsbt,
+      s.setPrebuiltPsbt,
       s.setSignedPsbts
     ])
   )
@@ -166,7 +166,9 @@ export function useNostrSignFlow() {
     }
     setSignedPsbts(signedPsbtsMap)
 
-    setPsbt(new Psbt(originalPsbt))
+    // Building it again would give another transaction, which the signatures
+    // already collected do not fit.
+    setPrebuiltPsbt(new Psbt(originalPsbt))
 
     router.replace(
       `/signer/bitcoin/account/${accountMatch.account.id}/signAndSend/previewTransaction`

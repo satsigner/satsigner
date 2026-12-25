@@ -110,12 +110,14 @@ describe('useNostrSignFlow', () => {
     // The sign flow's layout does this when it mounts.
     useTransactionBuilderStore.getState().setAccountId(ACCOUNT_ID)
 
-    const { accountId, inputs, outputs, psbt } =
+    const { accountId, inputs, isPsbtPrebuilt, outputs, psbt } =
       useTransactionBuilderStore.getState()
     expect(accountId).toBe(ACCOUNT_ID)
     expect(inputs.size).toBe(1)
     expect(outputs.map((output) => output.amount)).toStrictEqual([OUTPUT_VALUE])
     expect(psbt).toBeDefined()
+    // The preview builds a new transaction unless the PSBT is marked prebuilt.
+    expect(isPsbtPrebuilt).toBe(true)
   })
 
   it("leaves another account's draft alone", async () => {
