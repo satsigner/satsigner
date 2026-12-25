@@ -21,11 +21,10 @@ import {
   networkErrorMessage,
   startNetworkEntry
 } from '@/utils/networkLog'
+import type { FinishNetworkEntry } from '@/utils/networkLog'
 import { classifyUrl } from '@/utils/networkLogClassify'
 import { parseNostrAnswer, parseNostrRequest } from '@/utils/networkLogNostr'
 import type { NostrRequest } from '@/utils/networkLogNostr'
-
-type FinishNetworkEntry = ReturnType<typeof startNetworkEntry>
 
 const DEFAULT_METHOD = 'GET'
 

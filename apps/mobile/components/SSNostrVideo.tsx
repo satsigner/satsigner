@@ -1,19 +1,18 @@
 import { useEvent, useEventListener } from 'expo'
 import { useVideoPlayer, VideoView } from 'expo-video'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import SSCachedImage from '@/components/SSCachedImage'
 import SSPressable from '@/components/SSPressable'
 import SSText from '@/components/SSText'
-import { NETWORK_RESULT_CANCELLED } from '@/constants/networkLog'
 import { NOSTR_VIDEO_DEFAULT_ASPECT_RATIO } from '@/constants/nostr'
+import { useImageNetworkLog } from '@/hooks/useImageNetworkLog'
 import { useMountEffect } from '@/hooks/useMountEffect'
 import { t } from '@/locales'
 import { isVideoCoolingDown, useNostrVideoStore } from '@/store/nostrVideo'
 import { Colors } from '@/styles'
 import type { NostrVideoEmbed } from '@/types/models/Nostr'
-import { startNetworkEntry } from '@/utils/networkLog'
 import {
   registerVideoPlayer,
   unmuteVideoPlayer
@@ -66,26 +65,16 @@ function SSNostrVideoPlayer({ embed }: SSNostrVideoProps) {
     status: player.status
   })
 
-  const finishNetworkEntry = useRef<ReturnType<
-    typeof startNetworkEntry
-  > | null>(null)
+  const networkLog = useImageNetworkLog(embed.watchUrl, 'nostrVideoFetch')
 
-  useMountEffect(() => {
-    finishNetworkEntry.current = startNetworkEntry({
-      event: 'nostrVideoFetch',
-      method: 'GET',
-      source: 'native',
-      url: embed.watchUrl
-    })
-    return () => finishNetworkEntry.current?.(NETWORK_RESULT_CANCELLED)
-  })
+  useMountEffect(networkLog.onLoadStart)
 
   useEventListener(player, 'statusChange', ({ error, status: next }) => {
     if (next === 'readyToPlay') {
-      finishNetworkEntry.current?.({ ok: true })
+      networkLog.onLoad()
     }
     if (next === 'error') {
-      finishNetworkEntry.current?.({ error: error?.message, ok: false })
+      networkLog.onError(error?.message)
       markVideoFailed(embed.watchUrl)
     }
   })

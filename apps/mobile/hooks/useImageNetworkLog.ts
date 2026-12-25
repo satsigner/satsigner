@@ -4,16 +4,17 @@ import { NETWORK_RESULT_CANCELLED } from '@/constants/networkLog'
 import { useMountEffect } from '@/hooks/useMountEffect'
 import type { NetworkEvent } from '@/types/models/NetworkLog'
 import { startNetworkEntry } from '@/utils/networkLog'
+import type { FinishNetworkEntry } from '@/utils/networkLog'
 
 /**
- * Image views load natively, out of sight of the fetch log. These handlers
- * log the load from the events the view reports.
+ * Image and video views load natively, out of sight of the fetch log. These
+ * handlers log the load from the events the view reports.
  */
 export function useImageNetworkLog(
   uri: string | undefined,
   event: NetworkEvent
 ) {
-  const finishRef = useRef<ReturnType<typeof startNetworkEntry> | null>(null)
+  const finishRef = useRef<FinishNetworkEntry | null>(null)
 
   // Views report nothing once unmounted or given another image.
   function cancel() {
@@ -43,7 +44,7 @@ export function useImageNetworkLog(
     finishRef.current?.(null)
   }
 
-  function onError(error: string) {
+  function onError(error?: string) {
     finishRef.current?.({ error, ok: false })
   }
 
