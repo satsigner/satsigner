@@ -1,8 +1,9 @@
 import * as FileSystem from 'expo-file-system/legacy'
 import * as Sharing from 'expo-sharing'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   View,
@@ -240,20 +241,46 @@ export default function SSImageActionsSheet({
   const { height: windowHeight } = useWindowDimensions()
   const insets = useSafeAreaInsets()
   const translateY = useSharedValue(windowHeight)
+  const imageToSaveRef = useRef<string | null>(null)
 
-  function handleDismiss() {
-    setShowMeta(false)
-    onDismiss()
+  async function savePendingImage() {
+    const uri = imageToSaveRef.current
+    imageToSaveRef.current = null
+    if (!uri) {
+      return
+    }
+    try {
+      await saveImage(uri)
+    } catch {
+      // sharing cancelled or unavailable — silently ignored
+    }
   }
 
-  function dismissWithAnimation() {
+  function handleModalGone() {
+    void savePendingImage()
+  }
+
+  function handleDismiss(imageToSave: string | null) {
+    imageToSaveRef.current = imageToSave
+    setShowMeta(false)
+    onDismiss()
+    if (Platform.OS !== 'ios') {
+      handleModalGone()
+    }
+  }
+
+  function closeSheet(imageToSave: string | null) {
     translateY.set(
       withTiming(windowHeight, { duration: 220 }, (finished) => {
         if (finished) {
-          scheduleOnRN(handleDismiss)
+          scheduleOnRN(handleDismiss, imageToSave)
         }
       })
     )
+  }
+
+  function dismissWithAnimation() {
+    closeSheet(null)
   }
 
   const pan = Gesture.Pan()
@@ -270,7 +297,7 @@ export default function SSImageActionsSheet({
         shouldDismiss
           ? withTiming(windowHeight, { duration: 220 }, (finished) => {
               if (finished) {
-                scheduleOnRN(handleDismiss)
+                scheduleOnRN(handleDismiss, null)
               }
             })
           : withTiming(0, { duration: 200 })
@@ -289,16 +316,9 @@ export default function SSImageActionsSheet({
     dismissWithAnimation()
   }
 
-  async function handleSaveImage() {
-    if (!selectedImage) {
-      return
-    }
-    const { uri } = selectedImage
-    dismissWithAnimation()
-    try {
-      await saveImage(uri)
-    } catch {
-      // sharing cancelled or unavailable — silently ignored
+  function handleSaveImage() {
+    if (selectedImage) {
+      closeSheet(selectedImage.uri)
     }
   }
 
@@ -307,6 +327,9 @@ export default function SSImageActionsSheet({
       visible={selectedImage !== null}
       transparent
       animationType="none"
+      // iOS only. The share sheet freezes the app when it opens over a modal
+      // that is still closing.
+      onDismiss={handleModalGone}
       onRequestClose={dismissWithAnimation}
       onShow={() => {
         translateY.set(withTiming(0, { duration: 280 }))
@@ -368,7 +391,7 @@ export default function SSImageActionsSheet({
                 <SSButton
                   label={t('nostrIdentity.note.imageSave')}
                   variant="subtle"
-                  onPress={() => void handleSaveImage()}
+                  onPress={handleSaveImage}
                 />
                 <SSButton
                   label={t('nostrIdentity.note.imageViewMetadata')}
