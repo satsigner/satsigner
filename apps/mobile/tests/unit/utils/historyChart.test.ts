@@ -1,16 +1,21 @@
 import { scaleLinear, scaleTime } from 'd3-scale'
 
 import { getLocalPriceCloses } from '@/api/localPrices'
+import { PRIVACY_MASK } from '@/constants/privacy'
 import { Colors } from '@/styles'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
-import type { TxInfoLabelsParams } from '@/types/ui/historyChart'
+import type {
+  TxInfoLabelsParams,
+  TxXAxisLabelsParams
+} from '@/types/ui/historyChart'
 import {
   buildBalanceHistory,
   buildChartData,
   buildFiatChartPoints,
   buildFiatLinePath,
   buildTxInfoLabels,
+  buildTxXAxisLabels,
   buildWalletAddresses,
   computeValidChartData,
   fiatDomainMax,
@@ -514,6 +519,7 @@ describe('buildTxInfoLabels', () => {
     chartHeight: 200,
     chartWidth: 200,
     fiatCurrency: 'USD',
+    privacyMode: false,
     showAmount: true,
     showFiatAtTxTime: false,
     showFiatOnChart: true,
@@ -550,6 +556,72 @@ describe('buildTxInfoLabels', () => {
   it('omits fiat without price', () => {
     const [label] = buildTxInfoLabels({ ...baseParams, effectiveBtcPrice: 0 })
     expect(label.fiatValue).toBeUndefined()
+  })
+
+  it('hides amounts, fiat values and memos in privacy mode', () => {
+    const labels = buildTxInfoLabels({
+      ...baseParams,
+      effectiveBtcPrice: 40_000,
+      privacyMode: true,
+      showLabel: true,
+      validChartData: baseParams.validChartData.map((point) => ({
+        ...point,
+        memo: 'rent'
+      }))
+    })
+    expect(labels).toHaveLength(2)
+    for (const label of labels) {
+      expect(label).toMatchObject({
+        amount: undefined,
+        fiatValue: undefined,
+        id: 'tx1',
+        memo: PRIVACY_MASK
+      })
+    }
+  })
+})
+
+describe('buildTxXAxisLabels', () => {
+  const startDate = new Date('2024-01-01T00:00:00Z')
+  const endDate = new Date('2024-01-03T00:00:00Z')
+  const baseParams: TxXAxisLabelsParams = {
+    chartHeight: 200,
+    endDate,
+    privacyMode: false,
+    showTransactionInfo: true,
+    startDate,
+    transactions: [
+      makeTx({
+        fee: 141,
+        id: 'tx1',
+        label: 'rent',
+        received: 1000,
+        sent: 3000,
+        timestamp: new Date('2024-01-02T00:00:00Z'),
+        type: 'send'
+      })
+    ],
+    walletAddresses: new Set<string>(),
+    xScale: scaleTime().domain([startDate, endDate]).range([0, 200]),
+    zeroPadding: false
+  }
+
+  it('shows amount, fee and label', () => {
+    const [label] = buildTxXAxisLabels(baseParams)
+    expect(label).toMatchObject({
+      amountString: '-2,000',
+      fee: 141,
+      label: 'rent'
+    })
+  })
+
+  it('hides amount, fee and label in privacy mode', () => {
+    const [label] = buildTxXAxisLabels({ ...baseParams, privacyMode: true })
+    expect(label).toMatchObject({
+      amountString: PRIVACY_MASK,
+      fee: undefined,
+      label: undefined
+    })
   })
 })
 
