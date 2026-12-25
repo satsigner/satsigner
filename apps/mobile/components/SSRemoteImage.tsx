@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { Image } from 'react-native'
 import type { ImageErrorEvent, ImageLoadEvent, ImageProps } from 'react-native'
 
@@ -12,6 +13,18 @@ type SSRemoteImageProps = Omit<
   uri: string | undefined
 }
 
+async function isImageCached(uri: string | undefined) {
+  if (!uri) {
+    return false
+  }
+  try {
+    const cached = await Image.queryCache([uri])
+    return Object.keys(cached).length > 0
+  } catch {
+    return false
+  }
+}
+
 /** React Native image from a remote host, recorded in the network log. */
 function SSRemoteImage({
   event = 'nostrImageFetch',
@@ -21,8 +34,25 @@ function SSRemoteImage({
 }: SSRemoteImageProps) {
   const networkLog = useImageNetworkLog(uri, event)
 
-  function handleLoad(loadEvent: ImageLoadEvent) {
+  // The load event does not tell a cache hit, and a finished download is in the
+  // cache too, so the cache is asked as the load starts.
+  const cachedRef = useRef(Promise.resolve(false))
+
+  function handleLoadStart() {
+    cachedRef.current = isImageCached(uri)
+    networkLog.onLoadStart()
+  }
+
+  async function logLoad() {
+    if (await cachedRef.current) {
+      networkLog.onLoadFromCache()
+      return
+    }
     networkLog.onLoad()
+  }
+
+  function handleLoad(loadEvent: ImageLoadEvent) {
+    void logLoad()
     onLoad?.(loadEvent)
   }
 
@@ -35,7 +65,7 @@ function SSRemoteImage({
       {...props}
       onError={handleError}
       onLoad={handleLoad}
-      onLoadStart={networkLog.onLoadStart}
+      onLoadStart={handleLoadStart}
       source={{ uri }}
     />
   )
