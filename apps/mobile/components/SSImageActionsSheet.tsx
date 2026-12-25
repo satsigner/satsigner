@@ -1,6 +1,6 @@
 import * as FileSystem from 'expo-file-system/legacy'
 import * as Sharing from 'expo-sharing'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import {
   Modal,
   Platform,
@@ -233,6 +233,17 @@ function ExifMetaSection({ exif }: { exif: ImageExifData }) {
   )
 }
 
+async function saveImageIfAny(uri: string | null) {
+  if (!uri) {
+    return
+  }
+  try {
+    await saveImage(uri)
+  } catch {
+    // sharing cancelled or unavailable — silently ignored
+  }
+}
+
 export default function SSImageActionsSheet({
   selectedImage,
   onDismiss
@@ -241,39 +252,34 @@ export default function SSImageActionsSheet({
   const { height: windowHeight } = useWindowDimensions()
   const insets = useSafeAreaInsets()
   const translateY = useSharedValue(windowHeight)
-  const imageToSaveRef = useRef<string | null>(null)
-
-  async function savePendingImage() {
-    const uri = imageToSaveRef.current
-    imageToSaveRef.current = null
-    if (!uri) {
-      return
-    }
-    try {
-      await saveImage(uri)
-    } catch {
-      // sharing cancelled or unavailable — silently ignored
-    }
-  }
+  const isClosing = useSharedValue(false)
+  const [imageToSave, setImageToSave] = useState<string | null>(null)
 
   function handleModalGone() {
-    void savePendingImage()
+    setImageToSave(null)
+    void saveImageIfAny(imageToSave)
   }
 
-  function handleDismiss(imageToSave: string | null) {
-    imageToSaveRef.current = imageToSave
+  function handleDismiss(imageUri: string | null) {
     setShowMeta(false)
     onDismiss()
-    if (Platform.OS !== 'ios') {
-      handleModalGone()
+    if (Platform.OS === 'ios') {
+      setImageToSave(imageUri)
+      return
     }
+    void saveImageIfAny(imageUri)
   }
 
-  function closeSheet(imageToSave: string | null) {
+  // A second tap while the sheet slides out would drop the image to save.
+  function closeSheet(imageUri: string | null) {
+    if (isClosing.get()) {
+      return
+    }
+    isClosing.set(true)
     translateY.set(
       withTiming(windowHeight, { duration: 220 }, (finished) => {
         if (finished) {
-          scheduleOnRN(handleDismiss, imageToSave)
+          scheduleOnRN(handleDismiss, imageUri)
         }
       })
     )
@@ -287,21 +293,22 @@ export default function SSImageActionsSheet({
     .maxPointers(1)
     .minDistance(0)
     .onUpdate((e) => {
-      translateY.set(Math.max(0, e.translationY))
+      if (!isClosing.get()) {
+        translateY.set(Math.max(0, e.translationY))
+      }
     })
     .onEnd((e) => {
+      if (isClosing.get()) {
+        return
+      }
       const shouldDismiss =
         translateY.get() > DISMISS_DRAG_THRESHOLD ||
         e.velocityY > DISMISS_VELOCITY_Y
-      translateY.set(
-        shouldDismiss
-          ? withTiming(windowHeight, { duration: 220 }, (finished) => {
-              if (finished) {
-                scheduleOnRN(handleDismiss, null)
-              }
-            })
-          : withTiming(0, { duration: 200 })
-      )
+      if (shouldDismiss) {
+        scheduleOnRN(closeSheet, null)
+        return
+      }
+      translateY.set(withTiming(0, { duration: 200 }))
     })
 
   const sheetAnimatedStyle = useAnimatedStyle(() => ({
@@ -332,6 +339,7 @@ export default function SSImageActionsSheet({
       onDismiss={handleModalGone}
       onRequestClose={dismissWithAnimation}
       onShow={() => {
+        isClosing.set(false)
         translateY.set(withTiming(0, { duration: 280 }))
       }}
       statusBarTranslucent
