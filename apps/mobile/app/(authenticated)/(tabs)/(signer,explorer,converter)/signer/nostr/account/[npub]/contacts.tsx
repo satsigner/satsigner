@@ -133,10 +133,11 @@ export default function NostrContacts() {
       })
       await event.sign(signer)
 
-      await targetApi.publishEvent(event)
+      const acceptedRelays = await targetApi.publishEvent(event)
 
       toast.success(
         t('nostrIdentity.contacts.publishSuccess', {
+          accepted: acceptedRelays.length,
           count: result.data.pubkeys.length,
           relays: otherRelays.length
         })

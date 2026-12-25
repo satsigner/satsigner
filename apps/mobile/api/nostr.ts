@@ -2300,7 +2300,8 @@ export class NostrAPI {
     })
   }
 
-  async publishEvent(event: NDKEvent): Promise<void> {
+  /** Resolves with the relays that accepted the event; rejects if none did. */
+  async publishEvent(event: NDKEvent): Promise<string[]> {
     if (!this.ndk) {
       await this.connect()
     }
@@ -2376,8 +2377,9 @@ export class NostrAPI {
       }
     }
 
-    if (results.some((r) => r.success)) {
-      return
+    const acceptedUrls = results.filter((r) => r.success).map((r) => r.url)
+    if (acceptedUrls.length > 0) {
+      return acceptedUrls
     }
     throw new NostrPublishError(
       results.flatMap((r) =>
