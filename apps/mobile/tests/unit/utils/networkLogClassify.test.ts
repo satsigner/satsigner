@@ -55,7 +55,11 @@ describe('getElectrumTag', () => {
     ['blockchain.headers.subscribe', 'bitcoinBlockFetch'],
     ['mempool.get_fee_histogram', 'bitcoinMempoolFetch'],
     ['server.version', 'bitcoinServerInfoFetch'],
-    ['server.ping', 'bitcoinServerInfoFetch']
+    ['server.ping', 'bitcoinServerInfoFetch'],
+    ['server.banner', 'bitcoinServerInfoFetch'],
+    ['blockchain.scripthash.get_balance', 'bitcoinAddressFetch'],
+    ['blockchain.scripthash.get_mempool', 'bitcoinAddressFetch'],
+    ['blockchain.scripthash.listunspent', 'bitcoinAddressFetch']
   ])('%s -> %s', (operation, event) => {
     expect(getElectrumTag(operation, 'explorer')).toStrictEqual({
       context: 'explorer',
@@ -73,7 +77,29 @@ describe('getRpcTag', () => {
     ['getblockchaininfo', 'bitcoinServerInfoFetch'],
     ['getblocktemplate', 'bitcoinMiningFetch'],
     ['estimatesmartfee', 'bitcoinFeeFetch'],
-    ['importdescriptors', 'bitcoinCoreWalletRequest']
+    ['importdescriptors', 'bitcoinCoreWalletRequest'],
+    ['getblockhash', 'bitcoinBlockFetch'],
+    ['getblockcount', 'bitcoinBlockFetch'],
+    ['getnetworkinfo', 'bitcoinServerInfoFetch'],
+    ['getindexinfo', 'bitcoinServerInfoFetch'],
+    ['getmempoolinfo', 'bitcoinMempoolFetch'],
+    ['gettxout', 'bitcoinTransactionFetch'],
+    ['submitblock', 'bitcoinMiningFetch'],
+    ['getmininginfo', 'bitcoinMiningFetch'],
+    ['getwalletinfo', 'bitcoinCoreWalletRequest'],
+    ['listtransactions', 'bitcoinCoreWalletRequest'],
+    ['listsinceblock', 'bitcoinCoreWalletRequest'],
+    ['listunspent', 'bitcoinCoreWalletRequest'],
+    ['gettransaction', 'bitcoinCoreWalletRequest'],
+    ['listdescriptors', 'bitcoinCoreWalletRequest'],
+    ['rescanblockchain', 'bitcoinCoreWalletRequest'],
+    ['abortrescan', 'bitcoinCoreWalletRequest'],
+    ['createpsbt', 'bitcoinCoreWalletRequest'],
+    ['walletprocesspsbt', 'bitcoinCoreWalletRequest'],
+    ['getdescriptorinfo', 'bitcoinCoreWalletRequest'],
+    ['listwallets', 'bitcoinCoreWalletRequest'],
+    ['loadwallet', 'bitcoinCoreWalletRequest'],
+    ['createwallet', 'bitcoinCoreWalletRequest']
   ])('%s -> %s', (operation, event) => {
     expect(getRpcTag(operation).event).toBe(event)
   })
