@@ -5,6 +5,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native'
 import type { LayoutChangeEvent } from 'react-native'
 import { useShallow } from 'zustand/react/shallow'
 
+import { fetchForEvent } from '@/api/networkLog/recorder'
 import { SSIconChevronLeft, SSIconChevronRight } from '@/components/icons'
 import SSButton from '@/components/SSButton'
 import SSExplorerCapabilityBanner from '@/components/SSExplorerCapabilityBanner'
@@ -51,7 +52,10 @@ async function fetchDifficultyEpoch(epoch: number): Promise<BlockDifficulty[]> {
   )
     .toString()
     .padStart(7, '0')}.json`
-  const response = await fetch(DATA_LINK + fileName)
+  const response = await fetchForEvent(
+    'explorerDifficultyFetch',
+    DATA_LINK + fileName
+  )
   const [items] = parseDifficultyEpochFile(await response.json())
   return items.map((value) => ({
     chainWork: value[3].chainwork,

@@ -1,13 +1,7 @@
 import * as Clipboard from 'expo-clipboard'
 import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  StyleSheet,
-  View
-} from 'react-native'
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -17,6 +11,7 @@ import SSIconEyeOn from '@/components/icons/SSIconEyeOn'
 import SSButton from '@/components/SSButton'
 import SSTextClipboard from '@/components/SSClipboardCopy'
 import SSModal from '@/components/SSModal'
+import SSRemoteImage from '@/components/SSRemoteImage'
 import SSScreenCaptureGuard from '@/components/SSScreenCaptureGuard'
 import SSSeedQR from '@/components/SSSeedQR'
 import SSShareableQR from '@/components/SSShareableQR'
@@ -534,8 +529,8 @@ function NostrKeys() {
                     (kind0Profile.displayName || kind0Profile.picture) && (
                       <SSVStack gap="xs" style={styles.kind0Profile}>
                         {isNostrAllowed && kind0Profile.picture && (
-                          <Image
-                            source={{ uri: kind0Profile.picture }}
+                          <SSRemoteImage
+                            uri={kind0Profile.picture}
                             style={styles.kind0Picture}
                             resizeMode="cover"
                           />

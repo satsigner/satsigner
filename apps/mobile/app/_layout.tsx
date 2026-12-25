@@ -1,4 +1,5 @@
 import '@/utils/polyfills'
+import '@/lib/networkLog'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { Slot, useGlobalSearchParams, useSegments } from 'expo-router'
 import { DarkTheme, ThemeProvider } from 'expo-router/react-navigation'

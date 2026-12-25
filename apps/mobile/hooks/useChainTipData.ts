@@ -73,7 +73,7 @@ async function blockFromElectrum(
   url: string,
   network: Network
 ): Promise<Partial<ChainTipData>> {
-  const client = ElectrumClient.fromUrl(url, network)
+  const client = ElectrumClient.fromUrl(url, network, 'explorer')
   try {
     await client.init()
     const tip = await client.subscribeToBlockHeaders()
@@ -104,7 +104,8 @@ async function blockFromRpc(
   const rpc = new BitcoinRpc(
     url,
     rpcCredentials?.username ?? '',
-    rpcCredentials?.password ?? ''
+    rpcCredentials?.password ?? '',
+    'explorer'
   )
   const info = await rpc.getBlockchainInfo()
   const rpcBlock = await rpc.getBlock(info.bestblockhash)
@@ -132,7 +133,7 @@ function fetchTipBlock(
     return Promise.resolve({})
   }
   if (backend === 'esplora') {
-    return blockFromEsplora(new Esplora(serverUrl))
+    return blockFromEsplora(new Esplora(serverUrl, 'explorer'))
   }
   if (backend === 'electrum') {
     return blockFromElectrum(serverUrl, network)

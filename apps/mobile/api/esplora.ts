@@ -1,6 +1,7 @@
 import { hex } from '@scure/base'
 import { z } from 'zod'
 
+import { withNetworkEvent } from '@/api/networkLog/recorder'
 import {
   ESPLORA_ERROR_MESSAGES,
   ESPLORA_MIN_CHAIN_TXS_PER_PAGE
@@ -12,6 +13,9 @@ import {
   EsploraUtxoSchema
 } from '@/types/models/Esplora'
 import type { EsploraTx } from '@/types/models/Esplora'
+import type { NetworkContext } from '@/types/models/NetworkLog'
+import { throwIfAborted } from '@/utils/abortSignal'
+import { getChainApiTag } from '@/utils/networkLog/classify'
 
 const EsploraAddressStatsSchema = z.object({
   chain_stats: z.object({ tx_count: z.number().int().nonnegative() }),
@@ -30,21 +34,31 @@ function isFullAddressTxsPage(page: EsploraTx[]) {
 
 export default class Esplora {
   public esploraUrl: string
+  private readonly context?: NetworkContext
+  private readonly signal?: AbortSignal
 
-  constructor(url: string) {
+  constructor(url: string, context?: NetworkContext, signal?: AbortSignal) {
     this.esploraUrl = url
+    this.context = context
+    this.signal = signal
   }
 
   async _call(params: string, method: 'GET' | 'POST' = 'GET', body?: string) {
+    throwIfAborted(this.signal)
     try {
-      const response = await fetch(this.esploraUrl + params, {
-        ...(method !== 'GET' && body !== undefined ? { body } : {}),
-        cache: 'no-cache',
-        headers: {
-          'Content-Type': 'text/plain'
-        },
-        method
-      })
+      const response = await withNetworkEvent(
+        getChainApiTag(params, method, this.context),
+        () =>
+          fetch(this.esploraUrl + params, {
+            ...(method !== 'GET' && body !== undefined ? { body } : {}),
+            cache: 'no-cache',
+            headers: {
+              'Content-Type': 'text/plain'
+            },
+            method,
+            signal: this.signal
+          })
+      )
 
       if (!response.ok) {
         throw new Error(`HTTP error! Status: ${response.status}`)

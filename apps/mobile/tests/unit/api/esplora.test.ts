@@ -1,4 +1,5 @@
 import Esplora from '@/api/esplora'
+import { getActiveNetworkTag } from '@/api/networkLog/recorder'
 import type { EsploraTx } from '@/types/models/Esplora'
 
 const ADDRESS = 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq'
@@ -52,6 +53,25 @@ describe('getAddressTxs', () => {
     )
   })
 
+  it('requests no further page after abort', async () => {
+    const controller = new AbortController()
+    jest.mocked(global.fetch).mockImplementationOnce(() => {
+      controller.abort()
+      return Promise.resolve({
+        headers: { get: () => 'application/json' },
+        json: () => Promise.resolve(page('a', 25)),
+        ok: true
+      })
+    })
+
+    await expect(
+      new Esplora('https://x', undefined, controller.signal).getAddressTxs(
+        ADDRESS
+      )
+    ).rejects.toThrow('sync-cancelled')
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+  })
+
   it('pages through servers that return 50 confirmed txs per page', async () => {
     mockPages(page('a', 50), page('b', 10))
 
@@ -102,5 +122,23 @@ describe('broadcastTransaction', () => {
     await expect(
       new Esplora('https://x').broadcastTransaction('00')
     ).rejects.toThrow('Too many requests')
+  })
+})
+
+describe('esplora network log', () => {
+  it('names broadcast fetch with event + context', async () => {
+    const tags: unknown[] = []
+    jest.spyOn(global, 'fetch').mockImplementation(() => {
+      tags.push(getActiveNetworkTag())
+      return Promise.reject(new Error('offline'))
+    })
+
+    await expect(
+      new Esplora('https://x', 'explorer').broadcastTransaction('00')
+    ).rejects.toThrow('offline')
+
+    expect(tags).toStrictEqual([
+      { context: 'explorer', event: 'bitcoinTransactionBroadcast' }
+    ])
   })
 })

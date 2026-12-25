@@ -1,13 +1,14 @@
 import { nip19 } from 'nostr-tools'
 import * as nostrKinds from 'nostr-tools/kinds'
 import type { ReactNode } from 'react'
-import { Image, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import SSIconCheckCircleThin from '@/components/icons/SSIconCheckCircleThin'
 import SSIconCircleXThin from '@/components/icons/SSIconCircleXThin'
 import SSMarkdown from '@/components/SSMarkdown'
 import SSNoteInlineImages from '@/components/SSNoteInlineImages'
 import SSNoteInlineVideos from '@/components/SSNoteInlineVideos'
+import SSRemoteImage from '@/components/SSRemoteImage'
 import SSText from '@/components/SSText'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
@@ -100,7 +101,7 @@ function SSNostrFeedAuthorRow({
   const row = (
     <SSHStack gap="md" style={styles.feedAuthorRow}>
       {pictureUri ? (
-        <Image source={{ uri: pictureUri }} style={styles.feedAuthorAvatar} />
+        <SSRemoteImage uri={pictureUri} style={styles.feedAuthorAvatar} />
       ) : (
         <View
           style={[styles.feedAuthorAvatar, styles.feedAuthorAvatarPlaceholder]}
@@ -188,7 +189,7 @@ function NoteQuoteCard({
     <View style={styles.quoteCard}>
       <SSHStack gap="sm" style={styles.quoteCardMeta}>
         {pictureUri ? (
-          <Image source={{ uri: pictureUri }} style={styles.quoteCardAvatar} />
+          <SSRemoteImage uri={pictureUri} style={styles.quoteCardAvatar} />
         ) : (
           <View
             style={[styles.quoteCardAvatar, styles.quoteCardAvatarPlaceholder]}

@@ -5,6 +5,7 @@ import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
 import { resetBrantaLookupPermits } from '@/api/branta'
+import { clearNetworkLog } from '@/api/networkLog/recorder'
 import SSIconWarning from '@/components/icons/SSIconWarning'
 import SSBackupPayloadSummary from '@/components/SSBackupPayloadSummary'
 import SSButton from '@/components/SSButton'
@@ -43,6 +44,7 @@ import { Colors, Typography } from '@/styles'
 import { DEFAULT_WORD_LIST } from '@/types/bips/39'
 import type { Key } from '@/types/models/Account'
 import { readRawAccountSecrets } from '@/utils/accountPassword'
+import { cancelAllAccountSyncs } from '@/utils/accountSyncRuns'
 import { collectArkBackup } from '@/utils/arkBackup'
 import { encryptBackup } from '@/utils/backupEncryption'
 import { getBackupFilename } from '@/utils/backupFilename'
@@ -359,8 +361,10 @@ export default function Developer() {
 
   async function handleClearStorage() {
     try {
+      cancelAllAccountSyncs()
       clearAllStorage()
       wipeDevConsoleLog()
+      clearNetworkLog()
       await Promise.all([
         deleteItem(PIN_KEY),
         deleteItem(PIN_KDF_COMMIT_KEY),
@@ -370,6 +374,9 @@ export default function Developer() {
       await resetNostrSync()
       await deleteAccounts()
       deleteWallets()
+
+      // Again, for requests that were made while the steps above ran.
+      const isNetworkLogCleared = clearNetworkLog()
       useAuthStore.setState({
         duressPinEnabled: false,
         firstTime: true,
@@ -398,6 +405,10 @@ export default function Developer() {
       resetBrantaLookupPermits()
       resetBrantaLogoConsent()
       setSheet({ kind: 'none' })
+      if (!isNetworkLogCleared) {
+        toast.error(t('settings.developer.network.clearFailed'))
+        return
+      }
       toast.success(t('settings.developer.storageCleared'))
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
@@ -479,6 +490,11 @@ export default function Developer() {
               <SSButton
                 label={t('settings.developer.diagnosis.title')}
                 onPress={() => router.navigate('/settings/developerDiagnosis')}
+                variant="outline"
+              />
+              <SSButton
+                label={t('settings.developer.network.title')}
+                onPress={() => router.navigate('/settings/developerNetwork')}
                 variant="outline"
               />
               <SSButton

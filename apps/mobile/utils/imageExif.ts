@@ -1,5 +1,6 @@
 import { Buffer } from 'buffer'
 
+import { fetchForEvent } from '@/api/networkLog/recorder'
 import { isSafeHttpUrl } from '@/utils/url'
 
 export type ImageExifData = {
@@ -297,7 +298,7 @@ async function readImageHead(uri: string): Promise<ArrayBuffer | null> {
   if (!isSafeHttpUrl(uri)) {
     return null
   }
-  const res = await fetch(uri, {
+  const res = await fetchForEvent('nostrImageMetadataFetch', uri, {
     headers: { Range: `bytes=0-${EXIF_FETCH_RANGE_BYTES - 1}` }
   })
   return res.arrayBuffer()

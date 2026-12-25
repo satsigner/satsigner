@@ -2,6 +2,7 @@ import { fetchArkServerInfo } from '@/api/ark'
 import { MempoolOracle } from '@/api/blockchain'
 import { connectToMint } from '@/api/ecash'
 import { lndRestFetch } from '@/api/lndRest'
+import { fetchForEvent } from '@/api/networkLog/recorder'
 import { probeOhttpKeys } from '@/api/payjoinNative'
 import {
   DIAGNOSTIC_HTTP_TIMEOUT_MS,
@@ -70,7 +71,9 @@ function probesStatus(probes: Probe[]): DiagnosticStatus {
 }
 
 async function fetchReachable(url: string): Promise<void> {
-  const response = await fetch(url, { method: 'GET' })
+  const response = await fetchForEvent('appDiagnosticsProbe', url, {
+    method: 'GET'
+  })
   if (response.status >= HTTP_SERVER_ERROR_MIN) {
     throw new Error(`HTTP ${response.status}`)
   }

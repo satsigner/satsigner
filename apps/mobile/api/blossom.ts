@@ -9,6 +9,7 @@ import * as nostrKinds from 'nostr-tools/kinds'
 import QuickCrypto from 'react-native-quick-crypto'
 import { z } from 'zod'
 
+import { fetchForEvent, withNetworkEvent } from '@/api/networkLog/recorder'
 import { HTTP_STATUS } from '@/constants/http'
 import {
   NOSTR_BLOSSOM_AUTH_EXPIRY_SECS,
@@ -83,7 +84,7 @@ export async function listBlossomFiles(
   const headers = secretKey
     ? { Authorization: buildListAuthHeader(secretKey, base) }
     : undefined
-  const response = await fetch(url, { headers })
+  const response = await fetchForEvent('nostrBlossomFetch', url, { headers })
   return parseBlossomList(response)
 }
 
@@ -240,7 +241,7 @@ function putBinary(
       reject(new Error('Network error during upload'))
     )
     xhr.addEventListener('timeout', () => reject(new Error('Upload timed out')))
-    xhr.send(data)
+    withNetworkEvent({ event: 'nostrBlossomUpload' }, () => xhr.send(data))
   })
 }
 

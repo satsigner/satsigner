@@ -16,6 +16,10 @@ const inFlightWork = new Map<string, Promise<unknown>>()
 // The latest queued or running Bitcoin Core sync per node URL.
 const coreNodeWork = new Map<string, Promise<unknown>>()
 
+// Watch-only address syncs run outside the queue and share this signal.
+const addressSyncs = { controller: new AbortController() }
+const latestAddressSyncSignals = new Map<string, AbortSignal>()
+
 /** Drops a queued sync of the account or makes a running one drop its result. */
 function cancelAccountSync(accountId: string) {
   walletSyncQueue.cancel(accountId)
@@ -24,6 +28,23 @@ function cancelAccountSync(accountId: string) {
 /** Cancels every queued and running sync, e.g. when the app locks. */
 function cancelAllAccountSyncs() {
   walletSyncQueue.cancelAll()
+  addressSyncs.controller.abort()
+  addressSyncs.controller = new AbortController()
+}
+
+/** The returned signal aborts with `cancelAllAccountSyncs`. */
+function startAddressSync(accountId: string): AbortSignal {
+  const { signal } = addressSyncs.controller
+  latestAddressSyncSignals.set(accountId, signal)
+  return signal
+}
+
+/** A cancelled run that settles late leaves the status to a newer one. */
+function settleCancelledAddressSync(accountId: string, signal: AbortSignal) {
+  if (latestAddressSyncSignals.get(accountId) === signal) {
+    latestAddressSyncSignals.delete(accountId)
+    settleCancelledSyncStatus(accountId)
+  }
 }
 
 /** True while the account is queued or syncing, or cancelled work still runs. */
@@ -152,8 +173,10 @@ export {
   isAccountSyncing,
   isCoreNodeBusy,
   runExclusiveOnCoreNode,
+  settleCancelledAddressSync,
   settleCancelledSyncStatus,
   settleCancelledSyncStatuses,
+  startAddressSync,
   trackAccountSyncWork,
   waitForAccountSyncWork,
   walletSyncQueue,

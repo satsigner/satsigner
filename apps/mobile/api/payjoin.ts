@@ -1,4 +1,5 @@
 import { boardArkPsbt } from '@/api/ark'
+import { fetchForEvent } from '@/api/networkLog/recorder'
 import {
   createReceiverSession,
   createSenderSession,
@@ -186,7 +187,7 @@ async function defaultFetch(
   // then. Do NOT treat AbortSignal timeouts as preface failures: BIP77 mailbox
   // polls are long-lived and aborting them is normal; retry on the next tick.
   try {
-    const response = await fetch(url, {
+    const response = await fetchForEvent('payjoinRequestPost', url, {
       body: toArrayBufferBackedBody(init?.body),
       headers: init?.headers,
       method: init?.method ?? 'GET',

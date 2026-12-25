@@ -1,5 +1,6 @@
 import { Platform } from 'react-native'
 
+import { getActiveNetworkTag } from '@/api/networkLog/recorder'
 import BitcoinRpc, { adjustRpcUrl, BitcoinCoreWallet } from '@/api/rpc'
 import { RPC_DEFAULT_TIMEOUT_MS } from '@/constants/rpc'
 import { HttpStatusError } from '@/utils/errors'
@@ -537,4 +538,23 @@ describe('bitcoinCoreWallet', () => {
       'RPC error -4: Insufficient funds'
     )
   })
+})
+
+describe('bitcoinRpc network log', () => {
+  it.each(['explorer', undefined] as const)(
+    'names fetch with event + context %s',
+    async (context) => {
+      const tags: unknown[] = []
+      jest.spyOn(global, 'fetch').mockImplementation(() => {
+        tags.push(getActiveNetworkTag())
+        return Promise.resolve(rpcResult(1))
+      })
+
+      await new BitcoinRpc(NODE_URL, USER, PASS, context).getBlockCount()
+
+      expect(tags).toStrictEqual([
+        { context, event: 'bitcoinBlockFetch', operation: 'getblockcount' }
+      ])
+    }
+  )
 })

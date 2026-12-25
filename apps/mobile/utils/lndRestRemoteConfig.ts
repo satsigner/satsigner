@@ -1,3 +1,4 @@
+import { fetchForEvent } from '@/api/networkLog/recorder'
 import {
   LNDCONNECT_DEFAULT_REST_PORT,
   LND_GRPC_LISTEN_PORT
@@ -419,7 +420,7 @@ export function parseLndRemotePairingConnectionString(text: string): LNDConfig {
 }
 
 async function fetchLndConfig(configUrl: string): Promise<LNDConfig> {
-  const response = await fetch(configUrl)
+  const response = await fetchForEvent('lightningConfigFetch', configUrl)
   const text = await response.text()
   if (!response.ok) {
     const hint = text.replaceAll(/\s+/g, ' ').trim().slice(0, 140)

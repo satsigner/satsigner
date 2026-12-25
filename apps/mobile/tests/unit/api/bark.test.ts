@@ -1,7 +1,7 @@
 import * as barkModule from '@secondts/bark-react-native'
 
-import '@/api/ark/providers/bark'
 import { getArkProvider } from '@/api/ark/registry'
+import '@/api/ark/providers/bark'
 import {
   ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
   ARK_BOARD_PAYJOIN_NATIVE_MISSING,
@@ -10,6 +10,7 @@ import {
   ARK_WALLET_RELEASED_WHILE_OPENING
 } from '@/constants/ark'
 import { useDevConsoleStore } from '@/store/devConsole'
+import { getNetworkLogEntries, resetNetworkLog } from '@/tests/utils/networkLog'
 import type { ArkServer, ArkWalletProvider } from '@/types/models/Ark'
 import { ArkOperationBusyError, ArkSeedInUseError } from '@/utils/arkError'
 
@@ -193,6 +194,44 @@ describe('bark provider', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     Wallet.open.mockReset()
+  })
+
+  it('logs wallet open + sync with Ark server URL', async () => {
+    resetNetworkLog()
+    await openWallet('log1', buildFakeWallet())
+    expect(getNetworkLogEntries()).toMatchObject([
+      { event: 'arkWalletOpen', status: 'success', url: SERVER.arkUrl },
+      { event: 'arkWalletSync', status: 'success', url: SERVER.arkUrl }
+    ])
+  })
+
+  it('logs Esplora call, returns its value unchanged', async () => {
+    await openWalletWithOnchainFeeRate('log2', 1000n)
+    resetNetworkLog()
+    await expect(provider.fetchOnchainFeeRate('log2')).resolves.toBe(4)
+    expect(getNetworkLogEntries()).toMatchObject([
+      {
+        event: 'arkFeeFetch',
+        source: 'native',
+        status: 'success',
+        url: SERVER.esploraUrl
+      }
+    ])
+  })
+
+  it('logs failed call, rejects with same error', async () => {
+    const error = new Error('server down')
+    await openWallet(
+      'log3',
+      buildFakeWallet({
+        startExitForEntireWallet: jest.fn().mockRejectedValue(error)
+      })
+    )
+    resetNetworkLog()
+    await expect(provider.startExit('log3')).rejects.toBe(error)
+    expect(getNetworkLogEntries()).toMatchObject([
+      { error: 'server down', event: 'arkExit', status: 'failed' }
+    ])
   })
 
   it('forwards bark warnings and errors to the dev console', () => {

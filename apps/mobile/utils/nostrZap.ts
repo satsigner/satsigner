@@ -12,6 +12,7 @@ import {
 import type { Event } from 'nostr-tools'
 import * as nostrKinds from 'nostr-tools/kinds'
 
+import { fetchForEvent } from '@/api/networkLog/recorder'
 import { fetchProfilesCoalesced } from '@/api/nostrProfileFetcher'
 import { collectFromRelays } from '@/api/nostrRelayCollect'
 import { MILLISATS_PER_SAT } from '@/constants/btc'
@@ -346,7 +347,7 @@ export async function requestZapInvoice(
   }
 
   const response = await Promise.race([
-    fetch(url.toString()),
+    fetchForEvent('nostrZapInvoiceRequest', url.toString()),
     new Promise<never>((_resolve, reject) => {
       setTimeout(
         () => reject(new Error('Invoice request timed out')),

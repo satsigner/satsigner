@@ -2,9 +2,11 @@ import { createElement } from 'react'
 import { act, create } from 'react-test-renderer'
 
 import { fetchAddressSnapshot } from '@/api/addressSync'
+import type { AddressSnapshot } from '@/api/addressSync'
 import useSyncAccountWithAddress from '@/hooks/useSyncAccountWithAddress'
 import { useAccountsStore } from '@/store/accounts'
 import type { Account } from '@/types/models/Account'
+import { cancelAllAccountSyncs } from '@/utils/accountSyncRuns'
 
 const ADDRESS = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'
 const STORED_BALANCE = 5000
@@ -142,6 +144,12 @@ function renderAddressSync() {
   return result
 }
 
+function flush() {
+  return new Promise((resolve) => {
+    setImmediate(resolve)
+  })
+}
+
 function storedAccount() {
   return useAccountsStore.getState().accounts[0]
 }
@@ -169,6 +177,49 @@ describe('useSyncAccountWithAddress', () => {
     expect(result?.summary.balance).toBe(STORED_BALANCE)
     expect(storedAccount().summary.balance).toBe(STORED_BALANCE)
     expect(reportError).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops result and keeps account when cancelled', async () => {
+    jest.mocked(fetchAddressSnapshot).mockImplementation(() => {
+      cancelAllAccountSyncs()
+      return Promise.resolve({
+        balance: { confirmed: 7000, unconfirmed: 0 },
+        transactions: [],
+        txids: [],
+        utxos: []
+      })
+    })
+    const hook = renderAddressSync()
+
+    await expect(
+      hook.current?.syncAccountWithAddress(makeAccount(), reportError)
+    ).resolves.toBeNull()
+    expect(storedAccount().summary.balance).toBe(STORED_BALANCE)
+    expect(storedAccount().syncStatus).not.toBe('syncing')
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('leaves status to newer sync when cancelled one settles late', async () => {
+    const pending: ((error: Error) => void)[] = []
+    jest.mocked(fetchAddressSnapshot).mockReturnValue(
+      new Promise((_resolve, reject) => {
+        pending.push(reject)
+      })
+    )
+    const hook = renderAddressSync()
+
+    const cancelled = hook.current?.syncAccountWithAddress(makeAccount())
+    await flush()
+    cancelAllAccountSyncs()
+    jest
+      .mocked(fetchAddressSnapshot)
+      .mockReturnValue(Promise.race<AddressSnapshot>([]))
+    void hook.current?.syncAccountWithAddress(makeAccount())
+    await flush()
+    pending[0](new Error('late'))
+
+    await expect(cancelled).resolves.toBeNull()
+    expect(storedAccount().syncStatus).toBe('syncing')
   })
 
   it('takes the balance from the server on success', async () => {

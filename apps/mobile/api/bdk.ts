@@ -21,6 +21,7 @@ import type {
 } from 'react-native-bdk-sdk'
 
 import { assertElectrumReachable } from '@/api/electrumReachability'
+import { recordNetworkOperation } from '@/api/networkLog/recorder'
 import { BDK_PROGRESS_THROTTLE_MS } from '@/constants/bdk'
 import {
   BTC_DECIMALS,
@@ -872,9 +873,10 @@ async function connectElectrum(url: string): Promise<BdkElectrumClient> {
   const host = electrumHost(url)
   const startedAt = Date.now()
   devLog('bdk', `electrum connect ${host}`)
-  const client = new BdkElectrumClient(url, {
-    batchSize: BDK_ELECTRUM_BATCH_SIZE
-  })
+  const client = await recordNetworkOperation(
+    { event: 'bitcoinServerConnect', source: 'native', url },
+    () => new BdkElectrumClient(url, { batchSize: BDK_ELECTRUM_BATCH_SIZE })
+  )
   devLog('bdk', `electrum connected ${host} in ${Date.now() - startedAt} ms`)
   return client
 }
@@ -959,20 +961,24 @@ async function syncWallet(
 ) {
   const progress = onProgress ? throttleProgress(onProgress) : undefined
   try {
-    await scanWallet(wallet, {
-      backend,
-      currentTip,
-      isFullScan,
-      isGeneratedWallet,
-      onProgress: progress?.report,
-      partialTarget,
-      rpcCredentials,
-      rpcScanFromHeight,
-      signal,
-      stopGap,
-      url,
-      walletBirthday
-    })
+    await recordNetworkOperation(
+      { event: 'bitcoinWalletSync', source: 'native', url },
+      () =>
+        scanWallet(wallet, {
+          backend,
+          currentTip,
+          isFullScan,
+          isGeneratedWallet,
+          onProgress: progress?.report,
+          partialTarget,
+          rpcCredentials,
+          rpcScanFromHeight,
+          signal,
+          stopGap,
+          url,
+          walletBirthday
+        })
+    )
   } finally {
     progress?.stop()
   }
@@ -1440,7 +1446,7 @@ function signTransaction(psbt: PsbtLike, wallet: BdkWallet): boolean {
   return signed
 }
 
-function broadcastTransaction(
+function broadcastWithBackend(
   wallet: BdkWallet,
   psbt: PsbtLike,
   backend: Backend,
@@ -1466,6 +1472,19 @@ function broadcastTransaction(
     return wallet.broadcastWithRpc(rpcClient, psbt)
   }
   return wallet.broadcastWithEsplora(url, psbt)
+}
+
+function broadcastTransaction(
+  wallet: BdkWallet,
+  psbt: PsbtLike,
+  backend: Backend,
+  url: string,
+  rpcCredentials?: RpcCredentials
+): Promise<string> {
+  return recordNetworkOperation(
+    { event: 'bitcoinTransactionBroadcast', source: 'native', url },
+    () => broadcastWithBackend(wallet, psbt, backend, url, rpcCredentials)
+  )
 }
 
 // ─── Bitcoin Core wallet sync (importdescriptors path) ───────────────────────

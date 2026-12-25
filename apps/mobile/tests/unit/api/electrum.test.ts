@@ -6,6 +6,9 @@ import {
   ELECTRUM_CONNECT_TIMEOUT_MS,
   ELECTRUM_CONNECT_TOR_TIMEOUT_MS
 } from '@/constants/electrum'
+import { useNetworkLogStore } from '@/store/networkLog'
+import { getNetworkLogEntries, resetNetworkLog } from '@/tests/utils/networkLog'
+import { required } from '@/tests/utils/required'
 
 jest.mock<typeof import('sonner-native')>('sonner-native', () => ({
   toast: { error: jest.fn(), info: jest.fn(), success: jest.fn() }
@@ -16,6 +19,10 @@ const PUBKEY = Buffer.from(
   '0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798',
   'hex'
 )
+
+type MockedSocket = { connect: jest.Mock; on: jest.Mock; write: jest.Mock }
+const sockets = (TcpSocket.Socket as unknown as { instances: MockedSocket[] })
+  .instances
 
 const network = bitcoinjs.networks.bitcoin
 const ADDRESS = bitcoinjs.payments.p2wpkh({ network, pubkey: PUBKEY })
@@ -49,6 +56,154 @@ function stubInner(client: ElectrumClient): MockedInnerClient {
   return inner
 }
 
+function makeTcpClient() {
+  const client = ElectrumClient.fromUrl(
+    'tcp://electrum.example.com:50002',
+    'bitcoin',
+    'explorer'
+  )
+  return { client, socket: required(sockets.at(-1)) }
+}
+
+function emit(socket: MockedSocket, event: string, value: unknown) {
+  for (const [listened, listener] of socket.on.mock.calls) {
+    if (listened === event) {
+      listener(value)
+    }
+  }
+}
+
+async function connectClient(reply: (ids: number[]) => unknown) {
+  const { client, socket } = makeTcpClient()
+  socket.connect.mockImplementation((_options, onConnect: () => void) =>
+    onConnect()
+  )
+  socket.write.mockImplementation((content: string) => {
+    const message: { id: number } | { id: number }[] = JSON.parse(content)
+    const ids = [message].flat().map(({ id }) => id)
+    queueMicrotask(() =>
+      emit(socket, 'data', `${JSON.stringify(reply(ids))}\n`)
+    )
+  })
+  await client.init()
+  useNetworkLogStore.getState().setEntries([])
+  return client
+}
+
+describe('electrumClient network log', () => {
+  beforeEach(() => {
+    resetNetworkLog()
+  })
+
+  it('logs connect with URL + context', async () => {
+    const { client, socket } = makeTcpClient()
+    socket.connect.mockImplementation((_options, onConnect: () => void) =>
+      onConnect()
+    )
+    await client.client.connectSocket(socket, 50_002, 'electrum.example.com')
+    expect(getNetworkLogEntries()).toMatchObject([
+      {
+        context: 'explorer',
+        event: 'bitcoinServerConnect',
+        status: 'success',
+        url: 'tcp://electrum.example.com:50002'
+      }
+    ])
+    client.close()
+  })
+
+  it('fails entry on connect error, rejects with same error', async () => {
+    const { client, socket } = makeTcpClient()
+    const connected = client.client.connectSocket(
+      socket,
+      50_002,
+      'electrum.example.com'
+    )
+    const error = new Error('refused')
+    emit(socket, 'error', error)
+    await expect(connected).rejects.toBe(error)
+    expect(getNetworkLogEntries()).toMatchObject([
+      { error: 'refused', status: 'failed' }
+    ])
+    client.close()
+  })
+
+  it('logs request, returns result unchanged', async () => {
+    const client = await connectClient(([id]) => ({ id, result: 'banner' }))
+    await expect(client.client.server_banner()).resolves.toBe('banner')
+    expect(getNetworkLogEntries()).toMatchObject([
+      {
+        context: 'explorer',
+        event: 'bitcoinServerInfoFetch',
+        operation: 'server.banner',
+        status: 'success'
+      }
+    ])
+    client.close()
+  })
+
+  it('logs server error message, rejects with server error', async () => {
+    const serverError = { code: 1, message: 'no such tx' }
+    const client = await connectClient(([id]) =>
+      id === 1 ? { id, result: [] } : { error: serverError, id }
+    )
+    await expect(client.client.server_banner()).rejects.toStrictEqual(
+      serverError
+    )
+    expect(getNetworkLogEntries()).toMatchObject([
+      { error: 'no such tx', status: 'failed' }
+    ])
+    client.close()
+  })
+
+  it('logs batch as one entry, returns results unchanged', async () => {
+    const client = await connectClient((ids) =>
+      ids.map((id) => ({ id, result: id }))
+    )
+    const results = await client.client.blockchainScripthash_getHistoryBatch([
+      'a',
+      'b'
+    ])
+    expect(results).toMatchObject([{ param: 'a' }, { param: 'b' }])
+    expect(getNetworkLogEntries()).toMatchObject([
+      {
+        context: 'explorer',
+        event: 'bitcoinAddressFetch',
+        operation: 'blockchain.scripthash.get_history',
+        status: 'success'
+      }
+    ])
+    client.close()
+  })
+
+  it('fails batch entry when server rejects one item', async () => {
+    const client = await connectClient((ids) =>
+      ids.map((id, index) =>
+        index === 0 ? { id, result: [] } : { error: { message: 'busy' }, id }
+      )
+    )
+    await client.client.blockchainScripthash_getHistoryBatch(['a', 'b'])
+    expect(getNetworkLogEntries()).toMatchObject([
+      { error: 'busy', status: 'failed' }
+    ])
+    client.close()
+  })
+
+  it('fails entries still open on close', () => {
+    const { client } = makeClient('tcp')
+    const socket = new TcpSocket.Socket()
+    jest.spyOn(socket, 'connect').mockReturnValue(socket)
+    void client.connectSocket(socket, 50_002, 'electrum.example.com')
+    expect(getNetworkLogEntries()).toMatchObject([
+      { event: 'bitcoinServerConnect', status: 'pending' }
+    ])
+    client.close()
+    expect(getNetworkLogEntries()).toMatchObject([
+      { error: 'connection closed', status: 'failed' }
+    ])
+  })
+})
+
 describe('electrumClient TLS', () => {
   it('enables certificate verification for ssl connections', () => {
     const tlsSocket = TcpSocket.TLSSocket as unknown as {
@@ -63,10 +218,6 @@ describe('electrumClient TLS', () => {
 })
 
 describe('electrumClient connect', () => {
-  type MockedSocket = { connect: jest.Mock }
-  const sockets = (TcpSocket.Socket as unknown as { instances: MockedSocket[] })
-    .instances
-
   it.each([
     ['electrum.example.com', ELECTRUM_CONNECT_TIMEOUT_MS],
     [`${'a'.repeat(56)}.onion`, ELECTRUM_CONNECT_TOR_TIMEOUT_MS]

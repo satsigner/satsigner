@@ -42,7 +42,8 @@ async function fetchNetworkInfo(
       const rpc = new BitcoinRpc(
         serverUrl,
         rpcCredentials?.username ?? '',
-        rpcCredentials?.password ?? ''
+        rpcCredentials?.password ?? '',
+        'explorer'
       )
       height = await rpc.getBlockCount()
       source = 'backend'
@@ -51,7 +52,7 @@ async function fetchNetworkInfo(
     }
   } else if (serverBackend === 'esplora' && serverUrl) {
     try {
-      const esplora = new Esplora(serverUrl)
+      const esplora = new Esplora(serverUrl, 'explorer')
       const rawHeight = await esplora.getLatestBlockHeight()
       height = Number(rawHeight)
       source = 'backend'
@@ -61,7 +62,7 @@ async function fetchNetworkInfo(
   } else if (serverBackend === 'electrum' && serverUrl) {
     let client: ElectrumClient | null = null
     try {
-      client = ElectrumClient.fromUrl(serverUrl, network)
+      client = ElectrumClient.fromUrl(serverUrl, network, 'explorer')
       await client.init()
       const tip = await client.subscribeToBlockHeaders()
       if (tip?.height) {

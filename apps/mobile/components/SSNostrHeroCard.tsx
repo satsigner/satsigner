@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Image, Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
 
 import SSIconCheckCircleThin from '@/components/icons/SSIconCheckCircleThin'
@@ -9,6 +9,7 @@ import SSIconCircleXThin from '@/components/icons/SSIconCircleXThin'
 import SSIconLightning from '@/components/icons/SSIconLightning'
 import SSClipboardCopy from '@/components/SSClipboardCopy'
 import SSFullscreenImageViewer from '@/components/SSFullscreenImageViewer'
+import SSRemoteImage from '@/components/SSRemoteImage'
 import SSText from '@/components/SSText'
 import { NOSTR_PRIVACY_MASK } from '@/constants/nostr'
 import { useServiceAccess } from '@/hooks/useServiceAccess'
@@ -102,8 +103,8 @@ function SSNostrHeroCard({
     <View style={[styles.container, style]}>
       <View style={styles.bannerWrap}>
         {isNostrAllowed && !privacyMode && identity.banner ? (
-          <Image
-            source={{ uri: identity.banner }}
+          <SSRemoteImage
+            uri={identity.banner}
             style={[styles.banner, styles.bannerImage]}
             resizeMode="cover"
           />
@@ -135,7 +136,7 @@ function SSNostrHeroCard({
             accessibilityRole="imagebutton"
             onPress={() => setProfileImageExpanded(true)}
           >
-            <Image source={{ uri: identity.picture }} style={styles.avatar} />
+            <SSRemoteImage uri={identity.picture} style={styles.avatar} />
           </Pressable>
         ) : (
           <View style={[styles.avatar, styles.avatarPlaceholder]}>

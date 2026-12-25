@@ -1,9 +1,10 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Image, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
 
 import SSButton from '@/components/SSButton'
+import SSRemoteImage from '@/components/SSRemoteImage'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
 import { NOSTR_BLOSSOM_DEFAULT_SERVER } from '@/constants/nostr'
@@ -115,8 +116,8 @@ export default function NostrIdentityProfile() {
           <View style={styles.headerContainer}>
             <View style={styles.bannerContainer}>
               {isNostrAllowed && bannerUrl ? (
-                <Image
-                  source={{ uri: bannerUrl }}
+                <SSRemoteImage
+                  uri={bannerUrl}
                   style={styles.bannerImage}
                   resizeMode="cover"
                 />
@@ -126,7 +127,7 @@ export default function NostrIdentityProfile() {
             </View>
             <View style={styles.avatarWrapper}>
               {isNostrAllowed && pictureUrl ? (
-                <Image source={{ uri: pictureUrl }} style={styles.avatar} />
+                <SSRemoteImage uri={pictureUrl} style={styles.avatar} />
               ) : (
                 <View style={[styles.avatar, styles.avatarPlaceholder]}>
                   <SSText size="3xl" weight="bold">

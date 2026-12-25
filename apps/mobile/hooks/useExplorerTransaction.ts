@@ -39,7 +39,11 @@ async function fetchFromElectrum(
   const shortUrl =
     url.length > 40 ? `${url.slice(0, 20)}...${url.slice(-12)}` : url
   onPhase(`Connecting to ${shortUrl}`)
-  const client = await ElectrumClient.initClientFromUrl(url)
+  const client = await ElectrumClient.initClientFromUrl(
+    url,
+    'bitcoin',
+    'explorer'
+  )
   try {
     onPhase(`Loading ${txid.slice(0, 8)}...${txid.slice(-8)}`)
     const hex = await client.getTransactionRaw(txid)
@@ -57,7 +61,7 @@ async function fetchFromEsplora(
   const shortUrl =
     url.length > 40 ? `${url.slice(0, 20)}...${url.slice(-12)}` : url
   onPhase(`Loading ${txid.slice(0, 8)}...${txid.slice(-8)} from ${shortUrl}`)
-  const esplora = new Esplora(url)
+  const esplora = new Esplora(url, 'explorer')
   const [tx, hexResult] = await Promise.all([
     esplora.getTxInfo(txid),
     esplora.getTxHex(txid).catch(() => null)
@@ -109,7 +113,8 @@ async function fetchFromRpc(
   const rpc = new BitcoinRpc(
     url,
     rpcCredentials?.username ?? '',
-    rpcCredentials?.password ?? ''
+    rpcCredentials?.password ?? '',
+    'explorer'
   )
   const hex = await rpc.getRawTransactionHex(txid)
   return explorerTxFromHex(hex, network)
@@ -134,7 +139,7 @@ async function fetchFromMempool(
     const hex = await oracle.getTransactionHex(txid)
     return explorerTxFromHex(hex, network)
   } catch {
-    const esplora = new Esplora(oracle.baseUrl)
+    const esplora = new Esplora(oracle.baseUrl, 'explorer')
     const hex = await esplora.getTxHex(txid)
     return explorerTxFromHex(hex, network)
   }

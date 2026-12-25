@@ -1,12 +1,14 @@
 import { useEvent, useEventListener } from 'expo'
-import { Image } from 'expo-image'
 import { useVideoPlayer, VideoView } from 'expo-video'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
+import SSCachedImage from '@/components/SSCachedImage'
 import SSPressable from '@/components/SSPressable'
 import SSText from '@/components/SSText'
 import { NOSTR_VIDEO_DEFAULT_ASPECT_RATIO } from '@/constants/nostr'
+import { useImageNetworkLog } from '@/hooks/useImageNetworkLog'
+import { useMountEffect } from '@/hooks/useMountEffect'
 import { t } from '@/locales'
 import { isVideoCoolingDown, useNostrVideoStore } from '@/store/nostrVideo'
 import { Colors } from '@/styles'
@@ -63,8 +65,16 @@ function SSNostrVideoPlayer({ embed }: SSNostrVideoProps) {
     status: player.status
   })
 
-  useEventListener(player, 'statusChange', ({ status: next }) => {
+  const networkLog = useImageNetworkLog(embed.watchUrl, 'nostrVideoFetch')
+
+  useMountEffect(networkLog.onLoadStart)
+
+  useEventListener(player, 'statusChange', ({ error, status: next }) => {
+    if (next === 'readyToPlay') {
+      void networkLog.onLoad()
+    }
     if (next === 'error') {
+      networkLog.onError(error?.message)
       markVideoFailed(embed.watchUrl)
     }
   })
@@ -85,9 +95,9 @@ function SSNostrVideoPlayer({ embed }: SSNostrVideoProps) {
       {status === 'readyToPlay' ? null : (
         <View style={styles.overlay} pointerEvents="none">
           {embed.thumbnailUrl ? (
-            <Image
+            <SSCachedImage
               contentFit="cover"
-              source={{ uri: embed.thumbnailUrl }}
+              uri={embed.thumbnailUrl}
               style={StyleSheet.absoluteFill}
             />
           ) : null}

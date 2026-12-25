@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import ElectrumClient, { closeElectrumClientQuietly } from '@/api/electrum'
+import { fetchForEvent } from '@/api/networkLog/recorder'
 import BitcoinRpc from '@/api/rpc'
 import { MAINNET_P2P_PORT } from '@/constants/btc'
 import {
@@ -56,7 +57,7 @@ async function fetchElectrumServerInfo(
   serverUrl: string,
   network: Network
 ): Promise<BackendServerInfo> {
-  const client = ElectrumClient.fromUrl(serverUrl, network)
+  const client = ElectrumClient.fromUrl(serverUrl, network, 'explorer')
   try {
     await client.init()
 
@@ -87,7 +88,8 @@ async function fetchRpcServerInfo(
   const rpc = new BitcoinRpc(
     serverUrl,
     rpcCredentials?.username ?? '',
-    rpcCredentials?.password ?? ''
+    rpcCredentials?.password ?? '',
+    'explorer'
   )
   const [chainInfo, networkInfo] = await Promise.all([
     rpc.getBlockchainInfo(),
@@ -154,7 +156,10 @@ export async function fetchBitnodesNodeInfo(
   const port = extractPort(serverUrl)
 
   try {
-    const nodeRes = await fetch(`${BITNODES_API}/nodes/${host}-${port}/`)
+    const nodeRes = await fetchForEvent(
+      'bitcoinNodeStatsFetch',
+      `${BITNODES_API}/nodes/${host}-${port}/`
+    )
     if (!nodeRes.ok) {
       return null
     }
@@ -198,7 +203,10 @@ function resolveBitnodesUrl(url: string) {
 }
 
 async function fetchBitnodesNetworkStatsUnsafe(): Promise<NetworkStats> {
-  const snapshotRes = await fetch(`${BITNODES_API}/snapshots/?limit=1`)
+  const snapshotRes = await fetchForEvent(
+    'bitcoinNodeStatsFetch',
+    `${BITNODES_API}/snapshots/?limit=1`
+  )
   if (!snapshotRes.ok) {
     return EMPTY_NETWORK_STATS
   }
@@ -209,7 +217,8 @@ async function fetchBitnodesNetworkStatsUnsafe(): Promise<NetworkStats> {
     return EMPTY_NETWORK_STATS
   }
 
-  const nodesRes = await fetch(
+  const nodesRes = await fetchForEvent(
+    'bitcoinNodeStatsFetch',
     `${resolveBitnodesUrl(latest.url)}?limit=${BITNODES_SNAPSHOT_NODES_LIMIT}`
   )
   if (!nodesRes.ok) {

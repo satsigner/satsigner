@@ -1,6 +1,7 @@
 import * as SecureStore from 'expo-secure-store'
 import { __store as secureStore } from 'expo-secure-store'
 
+import * as networkLog from '@/api/networkLog/recorder'
 import { Nip46BunkerService } from '@/api/nostrNip446'
 import {
   DURESS_KDF_KEY,
@@ -23,6 +24,7 @@ import {
   persistDevConsoleEntry,
   rotateDevConsoleSession
 } from '@/storage/devConsoleLog'
+import { readNetworkLogEntries } from '@/storage/networkLog'
 import { useArkStore } from '@/store/ark'
 import { useAuthStore } from '@/store/auth'
 import { useDevConsoleStore } from '@/store/devConsole'
@@ -31,8 +33,10 @@ import { useNip46Store } from '@/store/nip46'
 import { useNostrChatSettingsStore } from '@/store/nostrChatSettings'
 import { useNostrIdentityDraftStore } from '@/store/nostrIdentityDraft'
 import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
+import { getNetworkLogEntries, resetNetworkLog } from '@/tests/utils/networkLog'
 import type { ArkAccount } from '@/types/models/Ark'
 import type { DevConsoleEntry } from '@/types/models/DevConsole'
+import { startAddressSync, walletSyncQueue } from '@/utils/accountSyncRuns'
 import * as devConsole from '@/utils/devConsole'
 import { getPin } from '@/utils/pin'
 import { getSessionPinDigest, setSessionPinDigest } from '@/utils/pinSession'
@@ -227,6 +231,46 @@ describe('secureWipeAfterMaxPinTries', () => {
 
     expect(useDevConsoleStore.getState().entries).toStrictEqual([])
     expect(rotateDevConsoleSession()).toStrictEqual([])
+  })
+
+  it('clears network log, dev console unavailable', async () => {
+    jest.spyOn(devConsole, 'isDevConsoleAvailable').mockReturnValue(false)
+    resetNetworkLog()
+    networkLog.startNetworkEntry({
+      event: 'priceFetch',
+      url: 'https://example.com/'
+    })
+
+    await secureWipeAfterMaxPinTries()
+
+    expect(getNetworkLogEntries()).toStrictEqual([])
+    expect(readNetworkLogEntries()).toStrictEqual([])
+  })
+
+  it('stops wallet + address syncs before clearing network log', async () => {
+    const addressSignal = startAddressSync('watch-only')
+    const walletSync = walletSyncQueue.enqueue(
+      'acc',
+      () => Promise.race<null>([]),
+      { timeoutMs: 60_000 }
+    )
+    const clear = networkLog.clearNetworkLog
+    const abortedAtClear: boolean[] = []
+    jest.spyOn(networkLog, 'clearNetworkLog').mockImplementationOnce(() => {
+      abortedAtClear.push(addressSignal.aborted)
+      return clear()
+    })
+
+    await secureWipeAllWalletData()
+
+    expect(abortedAtClear).toStrictEqual([true])
+    await expect(walletSync).resolves.toBeNull()
+    expect(startAddressSync('watch-only').aborted).toBe(false)
+  })
+
+  it('reports incomplete wipe, network log not cleared', async () => {
+    jest.spyOn(networkLog, 'clearNetworkLog').mockReturnValueOnce(false)
+    await expect(secureWipeAfterMaxPinTries()).resolves.toBe(false)
   })
 
   it('finishes the wipe when the dev console log cannot be cleared', async () => {

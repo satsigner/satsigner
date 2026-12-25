@@ -1,6 +1,6 @@
 import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Image, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -8,6 +8,7 @@ import { NostrAPI } from '@/api/nostr'
 import SSIconEyeOn from '@/components/icons/SSIconEyeOn'
 import SSButton from '@/components/SSButton'
 import SSTextClipboard from '@/components/SSClipboardCopy'
+import SSRemoteImage from '@/components/SSRemoteImage'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
 import {
@@ -261,8 +262,8 @@ export default function DeviceAliasPage() {
               (memberProfile.displayName || memberProfile.picture) && (
                 <SSVStack gap="xs" style={styles.profileRow}>
                   {isNostrAllowed && memberProfile.picture && (
-                    <Image
-                      source={{ uri: memberProfile.picture }}
+                    <SSRemoteImage
+                      uri={memberProfile.picture}
                       style={styles.profilePicture}
                       resizeMode="cover"
                     />

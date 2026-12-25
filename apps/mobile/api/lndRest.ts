@@ -2,6 +2,7 @@ import { Buffer } from 'buffer'
 
 import TcpSocket from 'react-native-tcp-socket'
 
+import { recordNetworkOperation } from '@/api/networkLog/recorder'
 import { LND_REST_TIMEOUT_MS } from '@/constants/lightning'
 import type { LNDConfig } from '@/types/models/Lightning'
 import { RequestTimeoutError } from '@/utils/errors'
@@ -25,6 +26,7 @@ import {
   tryParseHttp1Response
 } from '@/utils/lndHttpMessage'
 import { pairingCertToPem } from '@/utils/lndTlsCert'
+import { getLndEvent } from '@/utils/networkLog/classify'
 
 type LndRestRequestInit = {
   body?: string
@@ -298,13 +300,11 @@ export type LndRestFetchResult = {
   text: () => Promise<string>
 }
 
-/** HTTPS to LND REST using the pairing TLS cert as the trust anchor. */
-export async function lndRestFetch(
+async function sendLndRestRequest(
   config: LNDConfig,
-  pathOrUrl: string,
-  init: LndRestRequestInit = {}
+  parsed: URL,
+  init: LndRestRequestInit
 ): Promise<LndRestFetchResult> {
-  const parsed = resolveLndRequestUrl(config, pathOrUrl)
   const method = (init.method ?? 'GET').toUpperCase()
   const body = init.body ?? ''
   const pathWithQuery = `${parsed.pathname}${parsed.search}`
@@ -330,4 +330,23 @@ export async function lndRestFetch(
     status: result.status,
     text: () => Promise.resolve(text)
   }
+}
+
+/** HTTPS to LND REST using the pairing TLS cert as the trust anchor. */
+export function lndRestFetch(
+  config: LNDConfig,
+  pathOrUrl: string,
+  init: LndRestRequestInit = {}
+): Promise<LndRestFetchResult> {
+  const parsed = resolveLndRequestUrl(config, pathOrUrl)
+  const basePath = config.url.replaceAll(/^https?:\/\/[^/]*|\/+$/gi, '')
+  return recordNetworkOperation(
+    {
+      event: getLndEvent(parsed.pathname.slice(basePath.length)),
+      method: init.method ?? 'GET',
+      url: parsed.href
+    },
+    () => sendLndRestRequest(config, parsed, init),
+    ({ ok, status }) => ({ ok, statusCode: status })
+  )
 }
