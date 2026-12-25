@@ -41,8 +41,11 @@ import { useNostrStore } from '@/store/nostr'
 import { Colors } from '@/styles'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import { formatDateShort } from '@/utils/date'
-import { generateColorFromNpub, getPubKeyHexFromNpub } from '@/utils/nostr'
-import { deleteOwnDeviceMessagesFromRelays } from '@/utils/nostrDeviceChat'
+import { generateColorFromNpub } from '@/utils/nostr'
+import {
+  deleteOwnDeviceMessagesFromRelays,
+  getDeletableOwnMessages
+} from '@/utils/nostrDeviceChat'
 import {
   getNostrErrorMessage,
   getNostrErrorMessageForCode
@@ -335,12 +338,8 @@ export default function NostrSync() {
     setIsLoading(false)
   }
 
-  const eventCount = account?.nostr?.dms?.length ?? 0
-
-  function getDevicePubkeyHex(): string | null {
-    const npub = account?.nostr?.deviceNpub
-    return npub ? getPubKeyHexFromNpub(npub) : null
-  }
+  const deletableMessages = account ? getDeletableOwnMessages(account) : []
+  const eventCount = deletableMessages.length
 
   async function handleBackupEvents() {
     if (!account?.nostr) {
@@ -376,21 +375,7 @@ export default function NostrSync() {
       toast.error(t('account.nostrSync.deletionError'))
       return
     }
-    const deviceHex = getDevicePubkeyHex()
-    if (!deviceHex) {
-      toast.error(t('account.nostrSync.deletionError'))
-      return
-    }
-    const ourMessages = (account.nostr.dms ?? []).filter(
-      (dm) =>
-        !dm.pending &&
-        dm.author &&
-        dm.author.toLowerCase() === deviceHex &&
-        typeof dm.id === 'string' &&
-        /^[a-f0-9]{64}$/i.test(dm.id)
-    )
-    const ourEventIds = ourMessages.map((dm) => dm.id)
-    if (ourEventIds.length === 0) {
+    if (deletableMessages.length === 0) {
       toast.info(t('account.nostrSync.noEventsToDelete'))
       setDeletionModalVisible(false)
       return
@@ -400,10 +385,13 @@ export default function NostrSync() {
       const api = new NostrAPI(account.nostr.relays)
       // Local messages go only once the relays took the deletion; otherwise
       // the next sync would fetch the "deleted" messages straight back.
-      await api.requestDeletion(ourEventIds, account.nostr.deviceNsec)
+      await api.requestDeletion(
+        deletableMessages.map((dm) => dm.id),
+        account.nostr.deviceNsec
+      )
       // Rumors are never published, so the request above can't reach them:
       // the wraps are what relays hold, each signed by its own derived key.
-      await deleteOwnDeviceMessagesFromRelays(account, ourMessages)
+      await deleteOwnDeviceMessagesFromRelays(account, deletableMessages)
       clearStoredDMs(account)
       updateAccountNostr(accountId, { dms: [] })
       clearNostrState(accountId)
