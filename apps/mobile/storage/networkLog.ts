@@ -77,10 +77,15 @@ export function readNetworkLogEntries(): NetworkLogEntry[] {
   if (!storage) {
     return []
   }
-  return storage
-    .getAllKeys()
-    .flatMap((key) => parseEntry(storage.getString(key)))
-    .toSorted((left, right) => left.time - right.time || left.id - right.id)
+  try {
+    return storage
+      .getAllKeys()
+      .flatMap((key) => parseEntry(storage.getString(key)))
+      .toSorted((left, right) => left.time - right.time || left.id - right.id)
+  } catch {
+    // Runs on launch: an unreadable log must not keep the app from opening.
+    return []
+  }
 }
 
 export { clearNetworkLogStorage }

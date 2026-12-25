@@ -16,6 +16,17 @@ describe('encrypted log', () => {
     )
   })
 
+  it('reads keychain once when it fails', () => {
+    const log = createEncryptedLog(OPTIONS)
+    const getItem = jest.spyOn(SecureStore, 'getItem').mockClear()
+    getItem.mockImplementationOnce(() => {
+      throw new Error('keychain locked')
+    })
+    expect(log.getStorage()).toBeNull()
+    expect(log.getStorage()).toBeNull()
+    expect(getItem).toHaveBeenCalledTimes(1)
+  })
+
   it('reports failed clear, then clears on retry', () => {
     const log = createEncryptedLog(OPTIONS)
     jest.spyOn(SecureStore, 'getItem').mockImplementationOnce(() => {

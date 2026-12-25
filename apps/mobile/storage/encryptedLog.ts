@@ -21,7 +21,10 @@ export function createEncryptedLog({
   keyStoreKey,
   storageId
 }: EncryptedLogOptions) {
-  const opened: { storage: MMKV | null } = { storage: null }
+  const opened: { hasFailed: boolean; storage: MMKV | null } = {
+    hasFailed: false,
+    storage: null
+  }
 
   function createEncryptionKey(): string {
     const key = Buffer.from(
@@ -43,6 +46,11 @@ export function createEncryptedLog({
     if (opened.storage) {
       return opened.storage
     }
+
+    // Each write would repeat the slow keychain read.
+    if (opened.hasFailed) {
+      return null
+    }
     try {
       const storedKey = SecureStore.getItem(keyStoreKey)
       const storage = openStorage(storedKey ?? createEncryptionKey())
@@ -53,6 +61,7 @@ export function createEncryptedLog({
       opened.storage = storage
       return storage
     } catch {
+      opened.hasFailed = true
       return null
     }
   }
@@ -67,6 +76,7 @@ export function createEncryptedLog({
     } catch {
       return false
     } finally {
+      opened.hasFailed = false
       opened.storage = null
     }
   }
