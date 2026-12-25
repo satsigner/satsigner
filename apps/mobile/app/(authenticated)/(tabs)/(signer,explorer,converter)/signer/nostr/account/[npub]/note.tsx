@@ -7,12 +7,12 @@ import {
   ActivityIndicator,
   Image,
   Pressable,
-  ScrollView,
   StyleSheet,
   TextInput,
   View
 } from 'react-native'
-import type { LayoutChangeEvent, ScrollViewInstance } from 'react-native'
+import type { LayoutChangeEvent } from 'react-native'
+import type { KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller'
 import { toast } from 'sonner-native'
 
 import { NostrAPI } from '@/api/nostr'
@@ -62,13 +62,14 @@ import { useNostrZapFlow } from '@/hooks/useNostrZapFlow'
 import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
+import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
 import { useNostrProfilesStore } from '@/store/nostrProfiles'
 import { usePriceStore } from '@/store/price'
 import { useSettingsStore } from '@/store/settings'
-import { Colors, Typography } from '@/styles'
+import { Colors, Sizes, Typography } from '@/styles'
 import type {
   NostrDecodedContent,
   NostrFetchedNoteData,
@@ -117,6 +118,9 @@ import {
 
 const NO_ZAP_RECEIPTS: ZapReceiptInfo[] = []
 const NO_PUBKEYS: string[] = []
+
+/** Keeps the Zap button under the amount field above the keyboard too. */
+const CUSTOM_AMOUNT_KEYBOARD_OFFSET = Sizes.button.height + 48
 
 type NoteQrFormat = 'nevent' | 'id'
 
@@ -229,7 +233,7 @@ export default function NostrNotePage() {
     eventId: noteEventId,
     relays: effectiveRelays
   })
-  const scrollViewRef = useRef<ScrollViewInstance>(null)
+  const scrollViewRef = useRef<KeyboardAwareScrollViewRef>(null)
   const reactionsSectionY = useRef(0)
 
   function handleReactionsLayout(event: LayoutChangeEvent) {
@@ -691,7 +695,11 @@ export default function NostrNotePage() {
           </SSText>
         </SSVStack>
       ) : (
-        <ScrollView ref={scrollViewRef} showsVerticalScrollIndicator={false}>
+        <SSScrollView
+          ref={scrollViewRef}
+          bottomOffset={CUSTOM_AMOUNT_KEYBOARD_OFFSET}
+          showsVerticalScrollIndicator={false}
+        >
           <SSVStack gap="md" style={styles.content}>
             {!noteItemForFeed && fetched?.pubkey ? (
               <SSPressable
@@ -1650,7 +1658,7 @@ export default function NostrNotePage() {
               </SSVStack>
             ) : null}
           </SSVStack>
-        </ScrollView>
+        </SSScrollView>
       )}
 
       <SSNostrZapSheets
