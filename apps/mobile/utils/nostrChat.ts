@@ -142,6 +142,7 @@ import { getNostrContactsRelays } from '@/utils/nostrContacts'
 import { getNostrErrorCode } from '@/utils/nostrErrorMessage'
 import { getNostrTagValue } from '@/utils/nostrEvent'
 import { registerNostrLifecycleHandler } from '@/utils/nostrLifecycle'
+import { meetsPowTarget } from '@/utils/nostrPow'
 import { isNonEmptyString } from '@/utils/string'
 
 const NOSTR_CHAT_RUMOR_KIND = nostrKinds.PrivateDirectMessage
@@ -430,6 +431,9 @@ function nowInSeconds(): number {
 
 type PublishOutcome = { error?: unknown; ok: boolean }
 
+/** `hasPow` is false when mining ran out of time and the message went without. */
+type ChatSendResult = { hasPow: boolean }
+
 async function publishWithOutcome(
   api: NostrAPI,
   event: NDKEvent
@@ -517,7 +521,11 @@ async function wrapNip17Rumor(
     { recipientPubkey: peerPubkey, wrapId: wrap.id },
     { recipientPubkey: ownPubkey, wrapId: selfWrap.id }
   ])
-  return { selfWrap: toNdkEvent(selfWrap), wrap: toNdkEvent(wrap) }
+  return {
+    hasPow: meetsPowTarget(wrap, sendPowBits),
+    selfWrap: toNdkEvent(selfWrap),
+    wrap: toNdkEvent(wrap)
+  }
 }
 
 /**
@@ -531,8 +539,12 @@ async function publishNip17Rumor(
   identity: ChatIdentity,
   delivery: Nip17Delivery,
   rumor: NostrRumor
-): Promise<PublishOutcome> {
-  const { selfWrap, wrap } = await wrapNip17Rumor(identity, delivery, rumor)
+): Promise<ChatSendResult & PublishOutcome> {
+  const { hasPow, selfWrap, wrap } = await wrapNip17Rumor(
+    identity,
+    delivery,
+    rumor
+  )
   const baseRelays = api.getRelays()
   const wrapRaw = await wrap.toNostrEvent()
   const basePublish = publishWithOutcome(api, wrap)
@@ -546,10 +558,10 @@ async function publishNip17Rumor(
   const delivered = await anySucceeded([isPublished(basePublish), inboxPublish])
   await selfPublish
   if (delivered) {
-    return { ok: true }
+    return { hasPow, ok: true }
   }
   const { error } = await basePublish
-  return { error, ok: false }
+  return { error, hasPow, ok: false }
 }
 
 type Nip17SendOptions = {
@@ -598,7 +610,7 @@ async function sendNip17Chat(
   peerNpub: string,
   text: string,
   options: Nip17SendOptions = {}
-): Promise<void> {
+): Promise<ChatSendResult> {
   const { replyToId, sessionId = NOSTR_CHAT_DEFAULT_SESSION_ID } = options
   const delivery = resolveNip17Delivery(identity, peerNpub)
   const rumor = createNip17Rumor(
@@ -625,7 +637,7 @@ async function sendNip17Chat(
   flushChatMessages()
 
   const outcome = await publishNip17Rumor(api, identity, delivery, rumor).catch(
-    (error: unknown) => ({ error, ok: false })
+    (error: unknown) => ({ error, hasPow: false, ok: false })
   )
   if (!outcome.ok) {
     updateChatMessageStatus(identity.npub, message.id, 'failed')
@@ -634,6 +646,7 @@ async function sendNip17Chat(
       : new NostrPublishError([])
   }
   updateChatMessageStatus(identity.npub, message.id, 'sent')
+  return { hasPow: outcome.hasPow }
 }
 
 async function sendNip04Chat(
@@ -641,7 +654,7 @@ async function sendNip04Chat(
   identity: ChatIdentity,
   peerNpub: string,
   text: string
-): Promise<void> {
+): Promise<ChatSendResult> {
   const peerPubkey = getPubKeyHexFromNpub(peerNpub)
   if (peerPubkey === null) {
     throw new Error('Invalid peer npub')
@@ -675,6 +688,9 @@ async function sendNip04Chat(
   } catch (error) {
     updateChatMessageStatus(identity.npub, message.id, 'failed')
     throw error
+  }
+  return {
+    hasPow: meetsPowTarget({ id: event.id, tags: event.tags }, sendPowBits)
   }
 }
 
@@ -2057,5 +2073,6 @@ export type {
   ChatIdentity,
   ChatMessageDetail,
   ChatPipelineLease,
+  ChatSendResult,
   Nip17SendOptions
 }

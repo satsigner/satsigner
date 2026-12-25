@@ -276,7 +276,7 @@ import {
   subscribeToIdentityChat
 } from '@/utils/nostrChat'
 import { isSignedNdkEvent } from '@/utils/nostrEvent'
-import { getCommittedPow } from '@/utils/nostrPow'
+import * as nostrPow from '@/utils/nostrPow'
 
 const senderSecretKey = new Uint8Array(32).fill(1)
 const senderPubkey = getPublicKey(senderSecretKey)
@@ -459,12 +459,28 @@ describe('nostrChat', () => {
       published.push(await event.toNostrEvent())
     })
 
-    await sendNip17Chat(api, sender, peerNpub, 'mined')
+    const result = await sendNip17Chat(api, sender, peerNpub, 'mined')
 
     const [peerWrap] = published
     expect(
-      getCommittedPow({ id: peerWrap?.id ?? '', tags: peerWrap?.tags })
+      nostrPow.getCommittedPow({ id: peerWrap?.id ?? '', tags: peerWrap?.tags })
     ).toBeGreaterThanOrEqual(4)
+    expect(result).toStrictEqual({ hasPow: true })
+  })
+
+  it('sends without proof of work and says so when mining runs out of time', async () => {
+    useNostrChatSettingsStore.setState({ sendPowBits: 24 })
+    jest
+      .spyOn(nostrPow, 'mineEventWithinDeadline')
+      .mockImplementation((event) => Promise.resolve(event))
+    const api = new NostrAPI([])
+    const publish = jest.spyOn(api, 'publishEvent').mockResolvedValue()
+
+    const result = await sendNip17Chat(api, sender, peerNpub, 'too hard')
+
+    expect(result).toStrictEqual({ hasPow: false })
+    expect(publish).toHaveBeenCalledTimes(2)
+    expect(storedMessages()[0]).toMatchObject({ status: 'sent' })
   })
 
   it('tags a reply with its parent and stores the parent id', async () => {

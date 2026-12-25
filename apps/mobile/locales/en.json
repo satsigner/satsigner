@@ -3110,6 +3110,7 @@
     "chat.sessions.titlePlaceholder": "Session name (optional)",
     "chat.sessions.untitled": "Untitled session",
     "chat.send": "Send",
+    "chat.sentWithoutPow": "Sent without proof of work: it took too long. Choose fewer bits in the identity settings.",
     "chat.startChat": "Start chat",
     "chat.status.failed": "failed",
     "chat.tabMarmot": "Marmot",

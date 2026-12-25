@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useFocusEffect } from 'expo-router'
 import { useIsFocused } from 'expo-router/react-navigation'
 import { useCallback, useState, useSyncExternalStore } from 'react'
+import { toast } from 'sonner-native'
 
 import { NostrAPI } from '@/api/nostr'
 import {
@@ -12,6 +13,8 @@ import {
 } from '@/constants/nostr'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useServiceAccess } from '@/hooks/useServiceAccess'
+import { queryClient } from '@/lib/queryClient'
+import { t } from '@/locales'
 import { identityChatKey, useNostrChatReplyStore } from '@/store/nostrChatReply'
 import type {
   NostrChatConversationItem,
@@ -34,7 +37,7 @@ import {
   sendNip17Chat,
   subscribeChatPipelineStatus
 } from '@/utils/nostrChat'
-import type { Nip17SendOptions } from '@/utils/nostrChat'
+import type { ChatSendResult, Nip17SendOptions } from '@/utils/nostrChat'
 import { getNostrContactsRelays } from '@/utils/nostrContacts'
 import { isNonEmptyString } from '@/utils/string'
 
@@ -138,12 +141,17 @@ async function sendChatMessage(
   peerNpub: string,
   text: string,
   options: Nip17SendOptions
-): Promise<void> {
+): Promise<ChatSendResult> {
   if (protocol === 'nip17') {
-    await sendNip17Chat(api, identity, peerNpub, text, options)
-    return
+    return await sendNip17Chat(api, identity, peerNpub, text, options)
   }
-  await sendNip04Chat(api, identity, peerNpub, text)
+  return await sendNip04Chat(api, identity, peerNpub, text)
+}
+
+function announceSentWithoutPow({ hasPow }: ChatSendResult): void {
+  if (!hasPow) {
+    toast.info(t('nostrIdentity.chat.sentWithoutPow'))
+  }
 }
 
 export function useNostrChatThread(
@@ -237,7 +245,7 @@ export function useNostrChatThread(
     const api =
       pipelineApi ?? new NostrAPI(getNostrContactsRelays(identity.relays))
     try {
-      await sendChatMessage(
+      const result = await sendChatMessage(
         api,
         { npub: identity.npub, nsec: identity.nsec },
         protocol,
@@ -245,6 +253,7 @@ export function useNostrChatThread(
         text,
         { replyToId: replyParentId, sessionId }
       )
+      announceSentWithoutPow(result)
     } catch (error) {
       setInput(text)
       if (replyParentId) {
