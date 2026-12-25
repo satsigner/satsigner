@@ -12,6 +12,7 @@ import {
   NOSTR_PROFILE_CACHE_TTL_SECS
 } from '@/constants/nostr'
 import { MS_PER_SECOND } from '@/constants/time'
+import { nostrKeys } from '@/db/keys'
 import { useServiceAccess } from '@/hooks/useServiceAccess'
 import { queryClient } from '@/lib/queryClient'
 import { t } from '@/locales'
@@ -90,6 +91,10 @@ export function useNostrChatSubscription(identity: ChatIdentity | undefined) {
     } catch {
       // Relay outages are non-fatal; retry state still clears below.
     }
+    // The outage that stopped the messages usually hit the follow list too.
+    void queryClient.invalidateQueries({
+      queryKey: nostrKeys.identityFollowsAll(npub)
+    })
     setRetrying(false)
   }
 
