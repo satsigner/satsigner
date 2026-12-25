@@ -45,6 +45,34 @@ describe('remote image', () => {
     expect(getEntries()).toStrictEqual([])
   })
 
+  it('settles finished load, not next one, on late cache answer', async () => {
+    const query: { answer?: (cached: Record<string, 'disk'>) => void } = {}
+    jest.spyOn(Image, 'queryCache').mockReturnValue(
+      new Promise((resolve) => {
+        query.answer = resolve
+      })
+    )
+    const tree = await act(() =>
+      create(createElement(SSRemoteImage, { uri: URI }))
+    )
+    const { props } = tree.root.findByType(Image)
+    props.onLoadStart()
+    props.onLoad({ nativeEvent: {} })
+
+    // Next image of a recycled row.
+    props.onLoadStart()
+    await act(() => query.answer?.({}))
+    expect(getEntries().map(({ status }) => status)).toStrictEqual([
+      'success',
+      'pending'
+    ])
+    await act(() => tree.unmount())
+    expect(getEntries().map(({ status }) => status)).toStrictEqual([
+      'success',
+      'failed'
+    ])
+  })
+
   it('logs load when cache query fails', async () => {
     jest.spyOn(Image, 'queryCache').mockRejectedValue(new Error('no module'))
     await loadImage()

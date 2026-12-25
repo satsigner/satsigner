@@ -43,16 +43,8 @@ function SSRemoteImage({
     networkLog.onLoadStart()
   }
 
-  async function logLoad() {
-    if (await cachedRef.current) {
-      networkLog.onLoadFromCache()
-      return
-    }
-    networkLog.onLoad()
-  }
-
   function handleLoad(loadEvent: ImageLoadEvent) {
-    void logLoad()
+    void networkLog.onLoadFromUnknown(cachedRef.current)
     onLoad?.(loadEvent)
   }
 

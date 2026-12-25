@@ -44,9 +44,19 @@ export function useImageNetworkLog(
     finishRef.current?.(null)
   }
 
+  /**
+   * For views that report a load before knowing where it came from. The load is
+   * over, so a new image or an unmount meanwhile leaves its entry alone.
+   */
+  async function onLoadFromUnknown(isCached: Promise<boolean>) {
+    const finish = finishRef.current
+    finishRef.current = null
+    finish?.((await isCached) ? null : { ok: true })
+  }
+
   function onError(error?: string) {
     finishRef.current?.({ error, ok: false })
   }
 
-  return { onError, onLoad, onLoadFromCache, onLoadStart }
+  return { onError, onLoad, onLoadFromCache, onLoadFromUnknown, onLoadStart }
 }
