@@ -5,7 +5,6 @@ import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
 import { buildReplacementPsbt, isUtxoInWallet } from '@/api/bdk'
-import { BDK_FEE_BUMP_TARGET_NOT_FOUND_ERROR_MARKER } from '@/constants/transaction'
 import useGetAccountWallet from '@/hooks/useGetAccountWallet'
 import { useNetworkInfo } from '@/hooks/useNetworkInfo'
 import useSyncAccountWithWallet from '@/hooks/useSyncAccountWithWallet'
@@ -34,6 +33,8 @@ import {
   getExcludedUtxos,
   getFeeReplacementOptions,
   getTransactionFeeRate,
+  isFeeBumpTargetNotFound,
+  mapFeeReplacementBuildError,
   minimumReplacementFeeRate,
   pickCpfpUtxo
 } from '@/utils/feeReplacement'
@@ -46,10 +47,7 @@ import {
 import { formatMessage } from '@/utils/notice'
 import { extractTransactionDataFromPSBT } from '@/utils/psbt'
 import { buildOwnedOutpoints } from '@/utils/sankeyInputOwnership'
-import {
-  getMultisigSpendPolicy,
-  mapBuildTransactionError
-} from '@/utils/transaction'
+import { getMultisigSpendPolicy } from '@/utils/transaction'
 import { getUnusedInternalAddresses } from '@/utils/unusedInternalAddresses'
 import { isWifAccount } from '@/utils/wif'
 
@@ -75,13 +73,6 @@ type FeeReplacementBuildInput = {
   syncWallet: () => Promise<BdkWallet>
   tx: Transaction
   wallet: BdkWallet
-}
-
-function isFeeBumpTargetNotFound(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    error.message.includes(BDK_FEE_BUMP_TARGET_NOT_FOUND_ERROR_MARKER)
-  )
 }
 
 async function buildReplacementPsbtAfterSync(
@@ -236,11 +227,7 @@ function showFeeReplacementError(error: Error) {
     toast.error(t(error.message))
     return
   }
-  if (isFeeBumpTargetNotFound(error)) {
-    toast.error(t('transaction.feeReplacement.error.notInWallet'))
-    return
-  }
-  toast.error(formatMessage(mapBuildTransactionError(error).message))
+  toast.error(formatMessage(mapFeeReplacementBuildError(error)))
 }
 
 type UseTransactionFeeReplacementParams = {

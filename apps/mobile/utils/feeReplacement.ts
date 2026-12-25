@@ -3,6 +3,10 @@ import {
   DUST_LIMIT,
   INCREMENTAL_RELAY_FEE_RATE
 } from '@/constants/btc'
+import {
+  BDK_FEE_BUMP_TARGET_NOT_FOUND_ERROR_MARKER,
+  BDK_INSUFFICIENT_FUNDS_ERROR_MARKER
+} from '@/constants/transaction'
 import type { Account } from '@/types/models/Account'
 import type { Address } from '@/types/models/Address'
 import type {
@@ -16,9 +20,13 @@ import type {
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
 import type { Backend } from '@/types/settings/blockchain'
+import type { Message } from '@/types/ui/notice'
 import { getAccountAddressSets } from '@/utils/address'
 import type { ExtractedTransactionData } from '@/utils/psbt'
-import { estimateTransactionSize } from '@/utils/transaction'
+import {
+  estimateTransactionSize,
+  mapBuildTransactionError
+} from '@/utils/transaction'
 import type { MultisigSpendPolicy } from '@/utils/transaction'
 import { filterUtxosByExcludedOutpoints, getUtxoOutpoint } from '@/utils/utxo'
 
@@ -367,6 +375,23 @@ function buildDraftFromReplacementPsbt(input: {
   }
 }
 
+function isFeeBumpTargetNotFound(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    error.message.includes(BDK_FEE_BUMP_TARGET_NOT_FOUND_ERROR_MARKER)
+  )
+}
+
+function mapFeeReplacementBuildError(error: Error): Message {
+  if (isFeeBumpTargetNotFound(error)) {
+    return { key: 'transaction.feeReplacement.error.notInWallet' }
+  }
+  if (error.message.includes(BDK_INSUFFICIENT_FUNDS_ERROR_MARKER)) {
+    return { key: 'transaction.feeReplacement.error.feeTooHigh' }
+  }
+  return mapBuildTransactionError(error).message
+}
+
 export {
   buildCpfpDraft,
   buildDraftFromReplacementPsbt,
@@ -375,6 +400,8 @@ export {
   getFeeReplacementOptions,
   getReplacementActions,
   getTransactionFeeRate,
+  isFeeBumpTargetNotFound,
+  mapFeeReplacementBuildError,
   isTransactionUnconfirmed,
   minimumChildFee,
   minimumReplacementFeeRate,
