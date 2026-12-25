@@ -43,6 +43,7 @@ import { Colors, Typography } from '@/styles'
 import { DEFAULT_WORD_LIST } from '@/types/bips/39'
 import type { Key } from '@/types/models/Account'
 import { readRawAccountSecrets } from '@/utils/accountPassword'
+import { cancelAllAccountSyncs } from '@/utils/accountSyncRuns'
 import { collectArkBackup } from '@/utils/arkBackup'
 import { encryptBackup } from '@/utils/backupEncryption'
 import { getBackupFilename } from '@/utils/backupFilename'
@@ -360,9 +361,9 @@ export default function Developer() {
 
   async function handleClearStorage() {
     try {
+      cancelAllAccountSyncs()
       clearAllStorage()
       wipeDevConsoleLog()
-      const isNetworkLogCleared = clearNetworkLog()
       await Promise.all([
         deleteItem(PIN_KEY),
         deleteItem(PIN_KDF_COMMIT_KEY),
@@ -372,6 +373,7 @@ export default function Developer() {
       await resetNostrSync()
       await deleteAccounts()
       deleteWallets()
+      const isNetworkLogCleared = clearNetworkLog()
       useAuthStore.setState({
         duressPinEnabled: false,
         firstTime: true,
