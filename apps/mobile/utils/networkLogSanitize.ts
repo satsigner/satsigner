@@ -11,9 +11,12 @@ import { REDACTED, redactSecrets } from '@/utils/redactSecrets'
 // hostile text cannot stall the JS thread in a regex.
 const RAW_LENGTH_FACTOR = 4
 
-const URL_CREDENTIALS = /([a-z][a-z0-9+.-]{0,20}:\/\/)[^/?#\s]*@/gi
+// The second form covers passwords with an unescaped `/`, `?` or `#`. A port
+// before a path that holds an `@` is not one.
+const URL_CREDENTIALS =
+  /([a-z][a-z0-9+.-]{0,20}:\/\/)(?:[^/?#\s]*|[^/?#\s@:]*:(?!\d{1,5}[/?#])[^\s@]*)@/gi
 const SECRET_QUERY_PARAM =
-  /([?&](?:[\w.-]{0,32}(?:credential|macaroon|mnemonic|nsec|passphrase|passwd|password|preimage|secret|signature|token)|(?:[\w.-]{0,32}[_-])?(?:auth|key)|accesskey|apikey|authorization|k1|pass|pin|pwd|seed|sig)=)[^&#\s]*/gi
+  /([?&](?:[\w.%[-]{0,32}(?:bearer|credential|jwt|macaroon|mnemonic|nsec|passphrase|passwd|password|preimage|priv(?:ate)?_?key|secret|signature|token)(?:\]|%5D)?|(?:[\w.-]{0,32}[_-])?(?:auth|key)|accesskey|apikey|authorization|k1|pass|pin|pwd|seed|sig)=)[^&#\s]*/gi
 
 // Whoever knows a mint quote id can claim the ecash once it is paid.
 const CASHU_QUOTE_ID = /(\/v1\/(?:melt|mint)\/quote\/[^/?#\s]+\/)[^/?#\s]+/gi

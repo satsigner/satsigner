@@ -81,6 +81,23 @@ describe('sanitizeNetworkUrl', () => {
     ).toBe('https://payjo.in/MAILBOX#[redacted]')
   })
 
+  it.each([
+    'https://a.b/?jwt=s3cret',
+    'https://a.b/?bearer=s3cret',
+    'https://a.b/?privkey=s3cret',
+    'https://a.b/?user%5Btoken%5D=s3cret',
+    'http://user:pa/s3cret@host/',
+    'http://user:pa?s3cret@host/',
+    'http://user:pa#s3cret@host/'
+  ])('hides secret in %s', (url) => {
+    expect(sanitizeNetworkUrl(url, 'unknownRequest')).not.toContain('s3cret')
+  })
+
+  it('keeps host and port before path with @', () => {
+    const url = 'https://host:8080/@user'
+    expect(sanitizeNetworkUrl(url, 'unknownRequest')).toBe(url)
+  })
+
   it('caps length', () => {
     const url = `https://a.b/${'x/'.repeat(5000)}`
     expect(sanitizeNetworkUrl(url, 'unknownRequest').length).toBeLessThan(2100)
