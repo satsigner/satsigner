@@ -106,6 +106,7 @@ import { normalizeMnemonic } from '@/utils/seed'
 import { withTimeout } from '@/utils/time'
 
 const walletCache = new Map<string, WalletLike>()
+
 // Servers each wallet was opened with, named in the network log.
 const walletServers = new Map<string, ArkServer>()
 const onchainWalletCache = new Map<string, OnchainWalletLike>()
