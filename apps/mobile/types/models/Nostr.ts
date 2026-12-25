@@ -159,6 +159,8 @@ export const Nip46SessionSchema = z.object({
   id: z.string(),
   lastActiveAt: z.number(),
   origin: Nip46SessionOriginSchema.optional(),
+  /** When the client was told the pairing succeeded, or claimed the offer. */
+  pairedAt: z.number().optional(),
   permissions: z.record(Nip46MethodSchema, Nip46PermissionPolicySchema),
   relays: z.array(z.string()),
   secret: z.string().optional(),
