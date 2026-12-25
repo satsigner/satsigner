@@ -704,7 +704,7 @@ function SSTransactionChartCanvas({
   })
 
   return (
-    <View style={{ flex: 1, height: chartCanvasHeight, overflow: 'hidden' }}>
+    <View style={{ height: chartCanvasHeight, overflow: 'hidden' }}>
       <View onLayout={onCanvasLayout} style={styles.chartHost}>
         <Canvas
           style={{ height: chartCanvasHeight, width: GRAPH_WIDTH }}
