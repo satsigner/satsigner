@@ -190,6 +190,10 @@ export async function fetchAllBlossomFiles(
   const results = await Promise.allSettled(
     servers.map((url) => listBlossomFiles(url, pubkeyHex, nsec))
   )
+  const failures = results.filter((result) => result.status === 'rejected')
+  if (failures.length > 0 && failures.length === results.length) {
+    throw failures[0].reason
+  }
   const blobs = results.flatMap((result) =>
     result.status === 'fulfilled' ? result.value : []
   )
