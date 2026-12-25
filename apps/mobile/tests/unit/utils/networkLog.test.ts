@@ -1,0 +1,130 @@
+import {
+  NETWORK_LOG_INTERRUPTED_ERROR,
+  NETWORK_LOG_MAX_ENTRIES
+} from '@/constants/networkLog'
+import { readNetworkLogEntries } from '@/storage/networkLog'
+import { useNetworkLogStore } from '@/store/networkLog'
+import {
+  clearNetworkLog,
+  getActiveNetworkTag,
+  loadNetworkLog,
+  recordNetworkOperation,
+  startNetworkEntry,
+  withNetworkEvent
+} from '@/utils/networkLog'
+
+const REQUEST = {
+  event: 'bitcoinTransactionFetch',
+  method: 'get',
+  url: 'https://example.com/tx/1'
+} as const
+
+const getEntries = () => useNetworkLogStore.getState().entries
+
+describe('network log recorder', () => {
+  beforeEach(() => {
+    clearNetworkLog()
+    useNetworkLogStore.getState().setEnabled(true)
+  })
+
+  it('logs pending request, then its result', () => {
+    const finish = startNetworkEntry(REQUEST)
+    expect(getEntries()).toMatchObject([
+      {
+        context: 'bitcoin',
+        method: 'GET',
+        protocol: 'https',
+        source: 'js',
+        status: 'pending'
+      }
+    ])
+
+    finish({ error: 'nope', ok: false, statusCode: 500 })
+    expect(getEntries()).toMatchObject([
+      { error: 'nope', status: 'failed', statusCode: 500 }
+    ])
+    expect(readNetworkLogEntries()).toMatchObject([{ status: 'failed' }])
+  })
+
+  it('prefers context of tag over context of event', () => {
+    startNetworkEntry({ ...REQUEST, context: 'explorer' })
+    expect(getEntries()[0].context).toBe('explorer')
+  })
+
+  it('drops result that arrives after clear', () => {
+    const finish = startNetworkEntry(REQUEST)
+    clearNetworkLog()
+    finish({ ok: true })
+    expect(getEntries()).toStrictEqual([])
+    expect(readNetworkLogEntries()).toStrictEqual([])
+  })
+
+  it('removes entry of request that never left device', () => {
+    startNetworkEntry(REQUEST)(null)
+    expect(getEntries()).toStrictEqual([])
+    expect(readNetworkLogEntries()).toStrictEqual([])
+  })
+
+  it('logs nothing while disabled', () => {
+    useNetworkLogStore.getState().setEnabled(false)
+    startNetworkEntry(REQUEST)({ ok: true })
+    expect(getEntries()).toStrictEqual([])
+  })
+
+  it.each(['file:///a.png', 'data:image/png;base64,AA', 'blob:1', 'a/b'])(
+    'skips local URL %s',
+    (url) => {
+      startNetworkEntry({ ...REQUEST, url })
+      expect(getEntries()).toStrictEqual([])
+    }
+  )
+
+  it('passes operation result and error through', async () => {
+    await expect(recordNetworkOperation(REQUEST, () => 7)).resolves.toBe(7)
+    const error = new Error('boom')
+    await expect(
+      recordNetworkOperation(REQUEST, () => Promise.reject(error))
+    ).rejects.toBe(error)
+    expect(getEntries()).toMatchObject([
+      { status: 'success' },
+      { error: 'boom', status: 'failed' }
+    ])
+  })
+
+  it('restores outer tag after nested tag and after throw', () => {
+    withNetworkEvent({ event: 'priceFetch' }, () => {
+      expect(() =>
+        withNetworkEvent({ event: 'appReleasesFetch' }, () => {
+          throw new Error('x')
+        })
+      ).toThrow('x')
+      expect(getActiveNetworkTag()?.event).toBe('priceFetch')
+    })
+    expect(getActiveNetworkTag()).toBeNull()
+  })
+
+  it('keeps newest entries, in memory and on disk', () => {
+    const total = NETWORK_LOG_MAX_ENTRIES + 3
+    for (let count = 0; count < total; count += 1) {
+      startNetworkEntry(REQUEST)
+    }
+    const newestId = getEntries().at(-1)?.id
+    expect(getEntries()).toHaveLength(NETWORK_LOG_MAX_ENTRIES)
+    const stored = readNetworkLogEntries()
+    expect(stored).toHaveLength(NETWORK_LOG_MAX_ENTRIES)
+    expect(stored.at(-1)?.id).toBe(newestId)
+  })
+
+  it('reloads entries, marks unfinished ones interrupted, continues ids', () => {
+    startNetworkEntry(REQUEST)
+    const [{ id }] = getEntries()
+    useNetworkLogStore.getState().setEntries([])
+
+    loadNetworkLog()
+    expect(getEntries()).toMatchObject([
+      { error: NETWORK_LOG_INTERRUPTED_ERROR, id, status: 'failed' }
+    ])
+    startNetworkEntry(REQUEST)
+    expect(getEntries().at(-1)?.id).toBe(id + 1)
+  })
+})

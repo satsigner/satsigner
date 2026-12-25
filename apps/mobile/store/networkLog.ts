@@ -1,0 +1,61 @@
+import { create } from 'zustand'
+import { createJSONStorage, persist } from 'zustand/middleware'
+
+import {
+  NETWORK_LOG_FIELDS,
+  NETWORK_LOG_MAX_ENTRIES
+} from '@/constants/networkLog'
+import { mmkvStorage } from '@/storage/mmkv'
+import type {
+  NetworkLogEntry,
+  NetworkLogField
+} from '@/types/models/NetworkLog'
+
+type NetworkLogState = {
+  enabled: boolean
+
+  /** Oldest first. */
+  entries: NetworkLogEntry[]
+  visibleFields: NetworkLogField[]
+}
+
+type NetworkLogAction = {
+  addEntry: (entry: NetworkLogEntry) => void
+  setEnabled: (enabled: boolean) => void
+  setEntries: (entries: NetworkLogEntry[]) => void
+  setVisibleFields: (visibleFields: NetworkLogField[]) => void
+  updateEntry: (entry: NetworkLogEntry) => void
+}
+
+export const useNetworkLogStore = create<NetworkLogState & NetworkLogAction>()(
+  persist(
+    (set) => ({
+      addEntry: (entry) =>
+        set((state) => ({
+          entries: [...state.entries, entry].slice(-NETWORK_LOG_MAX_ENTRIES)
+        })),
+      enabled: true,
+      entries: [],
+      setEnabled: (enabled) => set({ enabled }),
+      setEntries: (entries) => set({ entries }),
+      setVisibleFields: (visibleFields) => set({ visibleFields }),
+      updateEntry: (entry) =>
+        set((state) => ({
+          entries: state.entries.map((current) =>
+            current.id === entry.id ? entry : current
+          )
+        })),
+      visibleFields: [...NETWORK_LOG_FIELDS]
+    }),
+    {
+      name: 'satsigner-network-log',
+
+      // Entries live in their own encrypted file.
+      partialize: (state) => ({
+        enabled: state.enabled,
+        visibleFields: state.visibleFields
+      }),
+      storage: createJSONStorage(() => mmkvStorage)
+    }
+  )
+)

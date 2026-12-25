@@ -1,0 +1,135 @@
+import type { NetworkContext, NetworkEvent } from '@/types/models/NetworkLog'
+
+/** Entries kept in memory and on disk. */
+export const NETWORK_LOG_MAX_ENTRIES = 2000
+
+export const NETWORK_LOG_MAX_URL_LENGTH = 2048
+export const NETWORK_LOG_MAX_ERROR_LENGTH = 300
+
+export const NETWORK_LOG_INTERRUPTED_ERROR = 'interrupted'
+
+export const NETWORK_CONTEXTS = [
+  'app',
+  'ark',
+  'bitcoin',
+  'branta',
+  'converter',
+  'ecash',
+  'explorer',
+  'lightning',
+  'nostr',
+  'payjoin',
+  'unknown'
+] as const
+
+export const NETWORK_PROTOCOLS = [
+  'http',
+  'https',
+  'ssl',
+  'tcp',
+  'tls',
+  'ws',
+  'wss'
+] as const
+
+export const NETWORK_STATUSES = ['failed', 'pending', 'success'] as const
+
+export const NETWORK_LOG_FIELDS = [
+  'time',
+  'url',
+  'protocol',
+  'method',
+  'status',
+  'event',
+  'context',
+  'duration',
+  'source',
+  'error'
+] as const
+
+/** Every event that reaches the network, with the context it belongs to. */
+export const NETWORK_EVENTS = {
+  appDiagnosticsProbe: 'app',
+  appReleasesFetch: 'app',
+  arkBoard: 'ark',
+  arkExit: 'ark',
+  arkFeeFetch: 'ark',
+  arkInvoiceCreate: 'ark',
+  arkOffboard: 'ark',
+  arkOnchainSend: 'ark',
+  arkOnchainSync: 'ark',
+  arkPaymentSend: 'ark',
+  arkPaymentStatusFetch: 'ark',
+  arkServerInfoFetch: 'ark',
+  arkTipHeightFetch: 'ark',
+  arkVtxoRefresh: 'ark',
+  arkWalletOpen: 'ark',
+  arkWalletSync: 'ark',
+  bitcoinAddressFetch: 'bitcoin',
+  bitcoinBlockFetch: 'bitcoin',
+  bitcoinCoreWalletRequest: 'bitcoin',
+  bitcoinFeeFetch: 'bitcoin',
+  bitcoinMempoolFetch: 'bitcoin',
+  bitcoinMiningFetch: 'bitcoin',
+  bitcoinNodeStatsFetch: 'explorer',
+  bitcoinServerConnect: 'bitcoin',
+  bitcoinServerInfoFetch: 'bitcoin',
+  bitcoinTransactionBroadcast: 'bitcoin',
+  bitcoinTransactionFetch: 'bitcoin',
+  bitcoinWalletSync: 'bitcoin',
+  brantaLogoFetch: 'branta',
+  brantaPayeeLookup: 'branta',
+  ecashMeltQuote: 'ecash',
+  ecashMintInfoFetch: 'ecash',
+  ecashMintKeysFetch: 'ecash',
+  ecashMintQuote: 'ecash',
+  ecashMintSubscribe: 'ecash',
+  ecashProofStateFetch: 'ecash',
+  ecashProofsMelt: 'ecash',
+  ecashProofsMint: 'ecash',
+  ecashProofsRestore: 'ecash',
+  ecashProofsSwap: 'ecash',
+  explorerDifficultyFetch: 'explorer',
+  lightningAddressCreate: 'lightning',
+  lightningBalanceFetch: 'lightning',
+  lightningChannelRequest: 'lightning',
+  lightningConfigFetch: 'lightning',
+  lightningGraphFetch: 'lightning',
+  lightningInvoiceDecode: 'lightning',
+  lightningInvoiceFetch: 'lightning',
+  lightningInvoiceRequest: 'lightning',
+  lightningNodeInfoFetch: 'lightning',
+  lightningNodeRequest: 'lightning',
+  lightningPayDetailsFetch: 'lightning',
+  lightningPaymentRequest: 'lightning',
+  lightningTransactionRequest: 'lightning',
+  lightningWithdraw: 'lightning',
+  lightningWithdrawFetch: 'lightning',
+  nostrBlossomFetch: 'nostr',
+  nostrBlossomUpload: 'nostr',
+  nostrEventFetch: 'nostr',
+  nostrEventPublish: 'nostr',
+  nostrImageDownload: 'nostr',
+  nostrImageFetch: 'nostr',
+  nostrImageMetadataFetch: 'nostr',
+  nostrRelayAuth: 'nostr',
+  nostrRelayConnect: 'nostr',
+  nostrRelayInfoFetch: 'nostr',
+  nostrSignerConnect: 'nostr',
+  nostrVideoFetch: 'nostr',
+  nostrZapInvoiceRequest: 'nostr',
+  payjoinKeysFetch: 'payjoin',
+  payjoinRequestPost: 'payjoin',
+  priceFetch: 'converter',
+  unknownRequest: 'unknown'
+} as const satisfies Record<string, NetworkContext>
+
+/**
+ * The URL alone is enough to claim funds or read node credentials, so only
+ * its origin is logged.
+ */
+export const NETWORK_EVENTS_SECRET_URL: ReadonlySet<NetworkEvent> = new Set([
+  'lightningConfigFetch',
+  'lightningWithdraw',
+  'lightningWithdrawFetch'
+])

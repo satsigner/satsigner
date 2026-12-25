@@ -62,6 +62,7 @@ import {
 import { saveFile } from '@/utils/filesystem'
 import { backupKeySecretFields } from '@/utils/keyBackup'
 import type { BackupKeySecret } from '@/utils/keyBackup'
+import { clearNetworkLog } from '@/utils/networkLog'
 import { resetInstance as resetNostrSync } from '@/utils/nostrSyncService'
 import { getPin } from '@/utils/pin'
 
@@ -361,6 +362,7 @@ export default function Developer() {
     try {
       clearAllStorage()
       wipeDevConsoleLog()
+      clearNetworkLog()
       await Promise.all([
         deleteItem(PIN_KEY),
         deleteItem(PIN_KDF_COMMIT_KEY),

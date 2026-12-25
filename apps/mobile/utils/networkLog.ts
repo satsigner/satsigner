@@ -1,0 +1,161 @@
+import {
+  NETWORK_EVENTS,
+  NETWORK_LOG_INTERRUPTED_ERROR,
+  NETWORK_PROTOCOLS
+} from '@/constants/networkLog'
+import {
+  clearNetworkLogStorage,
+  persistNetworkLogEntry,
+  readNetworkLogEntries,
+  removeNetworkLogEntry
+} from '@/storage/networkLog'
+import { useNetworkLogStore } from '@/store/networkLog'
+import type {
+  NetworkLogEntry,
+  NetworkRequest,
+  NetworkResult,
+  NetworkTag
+} from '@/types/models/NetworkLog'
+import {
+  sanitizeNetworkError,
+  sanitizeNetworkUrl
+} from '@/utils/networkLogSanitize'
+
+/** `null`: the request turned out not to leave the device. */
+type FinishNetworkEntry = (result: NetworkResult | null) => void
+
+const URL_SCHEME = /^([a-z][a-z0-9+.-]*):/i
+
+const recorder: { nextId: number; tag: NetworkTag | null } = {
+  nextId: 0,
+  tag: null
+}
+
+function ignoreResult() {
+  // Nothing was logged at the start, so there is nothing to finish.
+}
+
+function getProtocol(url: string): NetworkLogEntry['protocol'] | undefined {
+  const scheme = URL_SCHEME.exec(url)?.[1].toLowerCase()
+  return NETWORK_PROTOCOLS.find((protocol) => protocol === scheme)
+}
+
+export function networkErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+/**
+ * Logs a request as pending and returns the function that settles it. A
+ * result that arrives after the log was cleared is dropped. URLs that never
+ * leave the device (file, data, blob) are not logged.
+ */
+export function startNetworkEntry({
+  context,
+  event,
+  method,
+  operation,
+  source = 'js',
+  url
+}: NetworkRequest): FinishNetworkEntry {
+  const protocol = getProtocol(url)
+  if (!protocol || !useNetworkLogStore.getState().enabled) {
+    return ignoreResult
+  }
+  const started: NetworkLogEntry = {
+    context: context ?? NETWORK_EVENTS[event],
+    event,
+    id: recorder.nextId,
+    method: method?.toUpperCase(),
+    operation,
+    protocol,
+    source,
+    status: 'pending',
+    time: Date.now(),
+    url: sanitizeNetworkUrl(url, event)
+  }
+  recorder.nextId += 1
+  useNetworkLogStore.getState().addEntry(started)
+  persistNetworkLogEntry(started)
+
+  return (result) => {
+    const { entries, setEntries, updateEntry } = useNetworkLogStore.getState()
+    const isPending = entries.some(
+      (entry) => entry.id === started.id && entry.status === 'pending'
+    )
+    if (!isPending) {
+      return
+    }
+    if (!result) {
+      setEntries(entries.filter((entry) => entry.id !== started.id))
+      removeNetworkLogEntry(started.id)
+      return
+    }
+    const { error, ok, statusCode } = result
+    const finished: NetworkLogEntry = {
+      ...started,
+      durationMs: Date.now() - started.time,
+      error:
+        error === undefined ? undefined : sanitizeNetworkError(error, event),
+      status: ok ? 'success' : 'failed',
+      statusCode
+    }
+    updateEntry(finished)
+    persistNetworkLogEntry(finished)
+  }
+}
+
+/** Logs work that bypasses fetch and WebSocket: raw sockets, native code. */
+export async function recordNetworkOperation<T>(
+  request: NetworkRequest,
+  operation: () => Promise<T> | T,
+  getResult?: (value: T) => NetworkResult
+): Promise<T> {
+  const finish = startNetworkEntry(request)
+  try {
+    const value = await operation()
+    finish(getResult ? getResult(value) : { ok: true })
+    return value
+  } catch (error) {
+    finish({ error: networkErrorMessage(error), ok: false })
+    throw error
+  }
+}
+
+/**
+ * Names the event behind the requests `request` starts. Only the synchronous
+ * part of `request` is covered, so wrap the `fetch` call itself, never an
+ * async function that awaits something first.
+ */
+export function withNetworkEvent<T>(tag: NetworkTag, request: () => T): T {
+  const previous = recorder.tag
+  recorder.tag = tag
+  try {
+    return request()
+  } finally {
+    recorder.tag = previous
+  }
+}
+
+export function getActiveNetworkTag(): NetworkTag | null {
+  return recorder.tag
+}
+
+/**
+ * Brings back the entries of earlier runs. Requests still pending when the
+ * app closed never got a result.
+ */
+export function loadNetworkLog(): void {
+  const entries = readNetworkLogEntries().map(
+    (entry): NetworkLogEntry =>
+      entry.status === 'pending'
+        ? { ...entry, error: NETWORK_LOG_INTERRUPTED_ERROR, status: 'failed' }
+        : entry
+  )
+  recorder.nextId = Math.max(-1, ...entries.map(({ id }) => id)) + 1
+  useNetworkLogStore.getState().setEntries(entries)
+}
+
+export function clearNetworkLog(): void {
+  useNetworkLogStore.getState().setEntries([])
+  clearNetworkLogStorage()
+}

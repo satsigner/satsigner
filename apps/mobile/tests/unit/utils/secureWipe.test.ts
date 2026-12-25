@@ -23,10 +23,12 @@ import {
   persistDevConsoleEntry,
   rotateDevConsoleSession
 } from '@/storage/devConsoleLog'
+import { readNetworkLogEntries } from '@/storage/networkLog'
 import { useArkStore } from '@/store/ark'
 import { useAuthStore } from '@/store/auth'
 import { useDevConsoleStore } from '@/store/devConsole'
 import { useEcashStore } from '@/store/ecash'
+import { useNetworkLogStore } from '@/store/networkLog'
 import { useNip46Store } from '@/store/nip46'
 import { useNostrChatSettingsStore } from '@/store/nostrChatSettings'
 import { useNostrIdentityDraftStore } from '@/store/nostrIdentityDraft'
@@ -34,6 +36,7 @@ import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
 import type { ArkAccount } from '@/types/models/Ark'
 import type { DevConsoleEntry } from '@/types/models/DevConsole'
 import * as devConsole from '@/utils/devConsole'
+import { startNetworkEntry } from '@/utils/networkLog'
 import { getPin } from '@/utils/pin'
 import { getSessionPinDigest, setSessionPinDigest } from '@/utils/pinSession'
 import {
@@ -227,6 +230,16 @@ describe('secureWipeAfterMaxPinTries', () => {
 
     expect(useDevConsoleStore.getState().entries).toStrictEqual([])
     expect(rotateDevConsoleSession()).toStrictEqual([])
+  })
+
+  it('clears network log, dev console unavailable', async () => {
+    jest.spyOn(devConsole, 'isDevConsoleAvailable').mockReturnValue(false)
+    startNetworkEntry({ event: 'priceFetch', url: 'https://example.com/' })
+
+    await secureWipeAfterMaxPinTries()
+
+    expect(useNetworkLogStore.getState().entries).toStrictEqual([])
+    expect(readNetworkLogEntries()).toStrictEqual([])
   })
 
   it('finishes the wipe when the dev console log cannot be cleared', async () => {

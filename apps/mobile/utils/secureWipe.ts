@@ -36,6 +36,7 @@ import { useWalletsStore } from '@/store/wallets'
 import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
 import { getStoredKeySlotCount } from '@/utils/accountVaultData'
 import { wipeDevConsoleLog } from '@/utils/devConsole'
+import { clearNetworkLog } from '@/utils/networkLog'
 import { closeActiveChatPipeline } from '@/utils/nostrChat'
 import { stopNostrLifecycle } from '@/utils/nostrLifecycle'
 import { deleteAllNostrSecretsForWipe } from '@/utils/nostrSecrets'
@@ -310,6 +311,7 @@ export async function secureWipeAllWalletData(): Promise<void> {
   }
   useLightningStore.getState().clearConfig()
   clearNostrFollowCaches()
+  clearNetworkLog()
   try {
     wipeDevConsoleLog()
   } catch {
