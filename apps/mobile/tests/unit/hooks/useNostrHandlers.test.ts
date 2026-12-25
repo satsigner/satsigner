@@ -367,6 +367,21 @@ describe('message handlers', () => {
       })
     })
 
+    it('handle stores a long PSBT whole', async () => {
+      const onPendingDM = jest.fn()
+      const longPsbt = `cHNidP8${'A'.repeat(20_000)}`
+      const context = createMockContext({
+        data: { data: longPsbt, data_type: 'PSBT' },
+        eventContent: { created_at: 1_704_067_200 },
+        onPendingDM
+      })
+
+      await psbtHandler.handle(context)
+
+      const [[pendingDM]] = onPendingDM.mock.calls
+      expect(pendingDM.eventContent.description).toBe(longPsbt)
+    })
+
     it('handle ignores PSBTs from untrusted devices', async () => {
       mockAccounts = [
         {
