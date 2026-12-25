@@ -1175,7 +1175,7 @@ export default function NostrSync() {
         closeButtonVariant="ghost"
         fullOpacity
       >
-        <SSVStack gap="lg" style={styles.deletionModalContent}>
+        <SSVStack gap="lg" widthFull style={styles.deletionModalContent}>
           <SSText center>
             {eventCount === 0
               ? t('account.nostrSync.deletionModalZeroEvents')
@@ -1220,7 +1220,7 @@ export default function NostrSync() {
         closeButtonVariant="ghost"
         fullOpacity
       >
-        <SSVStack gap="lg" style={styles.deletionModalContent}>
+        <SSVStack gap="lg" widthFull style={styles.deletionModalContent}>
           <SSVStack gap="xs" style={styles.deletionModalWarningRow}>
             <SSIconWarning
               height={20}
@@ -1246,13 +1246,7 @@ export default function NostrSync() {
         showLabel={false}
         fullOpacity
       >
-        <SSVStack
-          style={{
-            flex: 1,
-            height: '100%',
-            justifyContent: 'center'
-          }}
-        >
+        <SSVStack widthFull style={styles.trustModalContent}>
           <SSText center size="md">
             {t('account.nostrSync.memberConfirmNew')}
           </SSText>
@@ -1382,5 +1376,14 @@ const styles = StyleSheet.create({
   },
   syncStatusBlock: {
     alignItems: 'center'
+  },
+  trustButton: {
+    height: 44,
+    marginRight: 12,
+    width: 120
+  },
+  trustModalContent: {
+    flex: 1,
+    justifyContent: 'center'
   }
 })
