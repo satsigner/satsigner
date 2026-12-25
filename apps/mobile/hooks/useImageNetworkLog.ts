@@ -1,5 +1,7 @@
 import { useRef } from 'react'
 
+import { NETWORK_RESULT_CANCELLED } from '@/constants/networkLog'
+import { useMountEffect } from '@/hooks/useMountEffect'
 import type { NetworkEvent } from '@/types/models/NetworkLog'
 import { startNetworkEntry } from '@/utils/networkLog'
 
@@ -13,7 +15,15 @@ export function useImageNetworkLog(
 ) {
   const finishRef = useRef<ReturnType<typeof startNetworkEntry> | null>(null)
 
+  // Views report nothing once unmounted or given another image.
+  function cancel() {
+    finishRef.current?.(NETWORK_RESULT_CANCELLED)
+  }
+
+  useMountEffect(() => cancel)
+
   function onLoadStart() {
+    cancel()
     if (uri) {
       finishRef.current = startNetworkEntry({
         event,

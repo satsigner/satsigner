@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native'
 import SSCachedImage from '@/components/SSCachedImage'
 import SSPressable from '@/components/SSPressable'
 import SSText from '@/components/SSText'
+import { NETWORK_RESULT_CANCELLED } from '@/constants/networkLog'
 import { NOSTR_VIDEO_DEFAULT_ASPECT_RATIO } from '@/constants/nostr'
 import { useMountEffect } from '@/hooks/useMountEffect'
 import { t } from '@/locales'
@@ -76,6 +77,7 @@ function SSNostrVideoPlayer({ embed }: SSNostrVideoProps) {
       source: 'native',
       url: embed.watchUrl
     })
+    return () => finishNetworkEntry.current?.(NETWORK_RESULT_CANCELLED)
   })
 
   useEventListener(player, 'statusChange', ({ error, status: next }) => {
