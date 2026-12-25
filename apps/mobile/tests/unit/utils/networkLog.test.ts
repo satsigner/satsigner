@@ -66,6 +66,16 @@ describe('network log recorder', () => {
     expect(readNetworkLogEntries()).toStrictEqual([])
   })
 
+  it('writes settings only on change', () => {
+    startNetworkEntry(REQUEST)
+    const setItem = jest.spyOn(mmkvStorage, 'setItem')
+    startNetworkEntry(REQUEST)({ ok: true })
+    expect(setItem).not.toHaveBeenCalled()
+    useNetworkLogStore.getState().setEnabled(false)
+    expect(setItem).toHaveBeenCalledTimes(1)
+    setItem.mockRestore()
+  })
+
   it('logs nothing while disabled', () => {
     useNetworkLogStore.getState().setEnabled(false)
     startNetworkEntry(REQUEST)({ ok: true })
@@ -98,6 +108,8 @@ describe('network log recorder', () => {
       .mockImplementation(() => {
         throw new Error('disk full')
       })
+    useNetworkLogStore.getState().setEnabled(true)
+    mmkvStorage.removeItem('satsigner-network-log')
     await expect(recordNetworkOperation(REQUEST, () => 7)).resolves.toBe(7)
     setItem.mockRestore()
   })
