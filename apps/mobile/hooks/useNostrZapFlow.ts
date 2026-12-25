@@ -46,6 +46,14 @@ type UseNostrZapFlowParams = {
   relays: string[]
 }
 
+function zappedNoteParams({ note }: NostrZapTarget) {
+  return { eventIdHex: note?.id, eventKind: note?.kind, eventTags: note?.tags }
+}
+
+function zapTargetUri({ note, pubkey }: NostrZapTarget) {
+  return note ? nip19.neventEncode({ id: note.id }) : nip19.npubEncode(pubkey)
+}
+
 /**
  * Zapping a note or a profile: builds the zap request, picks a wallet (auto-approve, the
  * only one, or the picker sheet) and hands the invoice to that wallet's pay
@@ -179,9 +187,7 @@ function useNostrZapFlow({
       const { invoice, zapRequestJson } = await initiateZap({
         amountSats,
         comment,
-        eventIdHex: target.note?.id,
-        eventKind: target.note?.kind,
-        eventTags: target.note?.tags,
+        ...zappedNoteParams(target),
         recipientLud16: target.lud16,
         recipientPubkeyHex: target.pubkey,
         relays,
@@ -190,9 +196,7 @@ function useNostrZapFlow({
       pendingInvoiceRef.current = {
         amountSats,
         invoice,
-        nostrUri: target.note
-          ? nip19.neventEncode({ id: target.note.id })
-          : nip19.npubEncode(target.pubkey),
+        nostrUri: zapTargetUri(target),
         zapRequestJson
       }
       startedInvoiceRef.current = invoice
