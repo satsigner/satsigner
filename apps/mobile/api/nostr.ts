@@ -722,13 +722,15 @@ export class NostrAPI {
   ): Promise<NostrFollowList> {
     await this.connect()
     const ndk = this.requireNdk()
-    const connectedRelayCount = ndk.pool.connectedRelays().length
 
     const events = await NostrAPI.fetchManyWithTimeout(
       ndk,
       { authors: [hexPubkey], kinds: [nostrKinds.Contacts], limit: 1 },
       NOSTR_DEFAULT_FETCH_TIMEOUT_MS
     )
+    // Counted after the fetch: connect() returns with the first relay, and the
+    // others join while the request is open.
+    const connectedRelayCount = ndk.pool.connectedRelays().length
     const [latest] = [...events].toSorted(
       (a, b) => (b.created_at ?? 0) - (a.created_at ?? 0)
     )
