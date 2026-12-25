@@ -5,12 +5,15 @@ import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
-import type { Nip46Request } from '@/types/models/Nostr'
+import type { Nip46Request, Nip46Session } from '@/types/models/Nostr'
+import { formatShortPubkey } from '@/utils/format'
 import {
   canAutoApproveRequest,
   getEventPreview,
-  getMethodLabel
+  getMethodLabel,
+  getNip46SessionName
 } from '@/utils/nip46'
+import { isLentFromChat } from '@/utils/nip46Bunker'
 
 import SSButton from './SSButton'
 import SSCheckbox from './SSCheckbox'
@@ -21,17 +24,17 @@ type SSNip46ApprovalModalProps = {
   onApprove: (requestId: string, alwaysAllow: boolean) => void
   onReject: (requestId: string, alwaysReject: boolean) => void
   request: Nip46Request | null
+  /** The connection the request came through. */
+  session: Nip46Session | undefined
   visible: boolean
-  /** A signer lent to an agent asks every time: no "always allow". */
-  askEveryTime?: boolean
 }
 
 export default function SSNip46ApprovalModal({
   onApprove,
   onReject,
   request,
-  visible,
-  askEveryTime = false
+  session,
+  visible
 }: SSNip46ApprovalModalProps) {
   // Default to OFF: a pre-checked "always allow" turns one inattentive tap
   // into a permanent blanket permission for the client.
@@ -50,9 +53,11 @@ export default function SSNip46ApprovalModal({
       ? request.params[0]
       : null
   // Requests that must always be approved explicitly do not offer the
-  // "always allow" checkbox at all.
+  // "always allow" checkbox at all, and neither does a signer lent to an
+  // agent, which asks every time.
   const alwaysAllowAvailable =
-    !askEveryTime && canAutoApproveRequest(request.method, request.params)
+    !isLentFromChat(session) &&
+    canAutoApproveRequest(request.method, request.params)
 
   function handleApprove() {
     setAlwaysAllow(false)
@@ -80,6 +85,20 @@ export default function SSNip46ApprovalModal({
           <SSText size="lg" weight="bold">
             {methodLabel}
           </SSText>
+
+          {session && (
+            <SSVStack gap="none">
+              <SSText size="sm" numberOfLines={1}>
+                {t('nip46.approval.requestedBy', {
+                  name: getNip46SessionName(session)
+                })}
+              </SSText>
+              {/* Apps choose their own name; the key tells two apps apart. */}
+              <SSText size="xs" color="muted" type="mono">
+                {formatShortPubkey(session.clientPubkey)}
+              </SSText>
+            </SSVStack>
+          )}
 
           {eventPreview && (
             <SSVStack gap="xs" style={styles.previewBox}>

@@ -2789,6 +2789,7 @@
     "approval.eventTags": "Tags",
     "approval.getPublicKey": "Share Public Key",
     "approval.reject": "Reject",
+    "approval.requestedBy": "From %{name}",
     "approval.signEvent": "Sign Event",
     "approval.title": "Signing Request",
     "confirmConnection": "Confirm connection",

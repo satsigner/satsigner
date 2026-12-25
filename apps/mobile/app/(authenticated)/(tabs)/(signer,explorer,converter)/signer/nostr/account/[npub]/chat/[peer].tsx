@@ -391,9 +391,9 @@ export default function NostrChatThread() {
       <SSNip46ApprovalModal
         visible={liveSigner.currentRequest !== null}
         request={liveSigner.currentRequest}
+        session={liveSigner.requestSession}
         onApprove={liveSigner.handleApprove}
         onReject={liveSigner.handleReject}
-        askEveryTime
       />
       {sessionState ? (
         <SSChatSessionStateSheet
