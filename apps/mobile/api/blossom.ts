@@ -16,6 +16,7 @@ import {
   NOSTR_FILES_FETCH_TIMEOUT_MS
 } from '@/constants/nostr'
 import { MS_PER_SECOND } from '@/constants/time'
+import { NostrNoRelaysError } from '@/utils/errors'
 import { isSuccessfulHttpStatus } from '@/utils/http'
 import { getSecretFromNsec } from '@/utils/nostr'
 import { isRecord } from '@/utils/object'
@@ -102,7 +103,7 @@ function subscribeOnce(
   filter: Parameters<NDK['subscribe']>[0],
   onEvent: (event: NDKEvent) => void,
   timeoutMs: number
-): Promise<void> {
+): Promise<{ hasReachedRelay: boolean }> {
   ndk.connect()
   return new Promise((resolve) => {
     let settled = false
@@ -114,9 +115,10 @@ function subscribeOnce(
         return
       }
       settled = true
+      const hasReachedRelay = ndk.pool.connectedRelays().length > 0
       sub.stop()
       disconnectNdkPool(ndk)
-      resolve()
+      resolve({ hasReachedRelay })
     }
 
     sub.on('event', (event: NDKEvent) => {
@@ -141,7 +143,7 @@ export async function fetchKind10063Servers(
     explicitRelayUrls: relays
   })
   const servers: string[] = []
-  await subscribeOnce(
+  const { hasReachedRelay } = await subscribeOnce(
     ndk,
     { authors: [pubkeyHex], kinds: [nostrKinds.BlossomServerList], limit: 1 },
     (event) => {
@@ -153,6 +155,9 @@ export async function fetchKind10063Servers(
     },
     NOSTR_FILES_FETCH_TIMEOUT_MS
   )
+  if (servers.length === 0 && !hasReachedRelay) {
+    throw new NostrNoRelaysError('No relay reachable for the kind 10063 REQ')
+  }
   return [...new Set(servers)]
 }
 

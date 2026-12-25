@@ -202,7 +202,8 @@ export function blossomFilesQueryKey(pubkeyHex: string, servers: string[]) {
 
 /**
  * Configured servers, else the kind 10063 list, else the server uploads use
- * by default, so files uploaded from this app are always listed.
+ * by default, so files uploaded from this app are always listed, even when
+ * no relay can be reached.
  */
 export async function resolveBlossomServers(
   pubkeyHex: string,
@@ -213,7 +214,9 @@ export async function resolveBlossomServers(
     return configuredServers
   }
 
-  const discovered = await fetchKind10063Servers(pubkeyHex, relays)
+  const discovered = await fetchKind10063Servers(pubkeyHex, relays).catch(
+    () => []
+  )
   return discovered.length > 0 ? discovered : [NOSTR_BLOSSOM_DEFAULT_SERVER]
 }
 
