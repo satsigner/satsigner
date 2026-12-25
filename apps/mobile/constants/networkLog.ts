@@ -7,9 +7,20 @@ export const NETWORK_LOG_MAX_URL_LENGTH = 2048
 export const NETWORK_LOG_MAX_ERROR_LENGTH = 300
 
 export const NETWORK_LOG_INTERRUPTED_ERROR = 'interrupted'
+export const NETWORK_LOG_REJECTED_ERROR = 'rejected'
 
+export const NETWORK_RESULT_ABORTED = { error: 'aborted', ok: false }
 export const NETWORK_RESULT_CANCELLED = { error: 'cancelled', ok: false }
 export const NETWORK_RESULT_CLOSED = { error: 'connection closed', ok: false }
+export const NETWORK_RESULT_CONNECT_FAILED = {
+  error: 'connection failed',
+  ok: false
+}
+export const NETWORK_RESULT_REQUEST_FAILED = {
+  error: 'network error',
+  ok: false
+}
+export const NETWORK_RESULT_TIMED_OUT = { error: 'timeout', ok: false }
 
 export const NETWORK_CONTEXTS = [
   'app',

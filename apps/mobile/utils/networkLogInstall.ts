@@ -2,8 +2,13 @@ import Constants from 'expo-constants'
 
 import { HTTP_CLIENT_ERROR_RANGE_START } from '@/constants/http'
 import {
+  NETWORK_LOG_REJECTED_ERROR,
+  NETWORK_RESULT_ABORTED,
   NETWORK_RESULT_CANCELLED,
-  NETWORK_RESULT_CLOSED
+  NETWORK_RESULT_CLOSED,
+  NETWORK_RESULT_CONNECT_FAILED,
+  NETWORK_RESULT_REQUEST_FAILED,
+  NETWORK_RESULT_TIMED_OUT
 } from '@/constants/networkLog'
 import type {
   NetworkEvent,
@@ -118,14 +123,10 @@ function captureXmlHttpRequest(): void {
     if (request && !capture.insideFetch) {
       const finish = startTaggedEntry(request.url, request.method)
       this.addEventListener('error', () =>
-        finish({ error: 'network error', ok: false })
+        finish(NETWORK_RESULT_REQUEST_FAILED)
       )
-      this.addEventListener('timeout', () =>
-        finish({ error: 'timeout', ok: false })
-      )
-      this.addEventListener('abort', () =>
-        finish({ error: 'aborted', ok: false })
-      )
+      this.addEventListener('timeout', () => finish(NETWORK_RESULT_TIMED_OUT))
+      this.addEventListener('abort', () => finish(NETWORK_RESULT_ABORTED))
       this.addEventListener('load', () => finish(httpResult(this.status)))
     }
   }
@@ -159,7 +160,9 @@ function createRelayMessageLog(url: string) {
       const answer = parseNostrAnswer(data)
       if (answer) {
         settle(answer.key, {
-          error: answer.accepted ? undefined : (answer.reason ?? 'rejected'),
+          error: answer.accepted
+            ? undefined
+            : (answer.reason ?? NETWORK_LOG_REJECTED_ERROR),
           ok: answer.accepted
         })
       }
@@ -202,7 +205,7 @@ function captureWebSocket(): void {
       this.addEventListener('open', () => finish({ ok: true }))
       this.addEventListener('message', ({ data }) => messageLog.received(data))
       this.addEventListener('error', () =>
-        finish({ error: 'connection failed', ok: false })
+        finish(NETWORK_RESULT_CONNECT_FAILED)
       )
       this.addEventListener('close', () => {
         finish(NETWORK_RESULT_CLOSED)
