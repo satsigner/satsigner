@@ -3,6 +3,8 @@ import { withNetworkEvent } from '@/utils/networkLog'
 
 type Listener = (event: { data?: unknown }) => void
 
+const UNSENDABLE = 'unsendable'
+
 class FakeWebSocket {
   static OPEN = 1
   sent: unknown[] = []
@@ -10,6 +12,9 @@ class FakeWebSocket {
   private listeners: [string, Listener][] = []
 
   constructor(url: string) {
+    if (url.includes(UNSENDABLE)) {
+      throw new Error('bad url')
+    }
     this.url = url
   }
 
@@ -31,6 +36,7 @@ class FakeWebSocket {
 }
 
 class FakeXhr {
+  sent: unknown[] = []
   status = 201
   private listeners: [string, () => void][] = []
 
@@ -46,17 +52,29 @@ class FakeXhr {
     }
   }
 
-  open() {
+  open(_method: string, _url: string) {
     this.listeners = []
   }
 
-  send() {
-    this.emit('load')
+  send(body?: unknown) {
+    if (body === UNSENDABLE) {
+      throw new Error('already sent')
+    }
+    this.sent.push(body)
   }
 }
 
 const fakeFetch = jest.fn()
 const getEntries = () => useNetworkLogStore.getState().entries
+
+function openXhr(method: string, url: string) {
+  const xhr = new XMLHttpRequest()
+  if (!(xhr instanceof FakeXhr)) {
+    throw new TypeError('expected fake XHR')
+  }
+  xhr.open(method, url)
+  return xhr
+}
 
 function openSocket(url: string) {
   const socket = new WebSocket(url)
@@ -113,12 +131,27 @@ describe('network log capture', () => {
   })
 
   it('logs XHR', () => {
-    const xhr = new XMLHttpRequest()
-    xhr.open('PUT', 'https://a.b/upload')
+    const xhr = openXhr('PUT', 'https://a.b/upload')
     xhr.send()
+    xhr.emit('load')
     expect(getEntries()).toMatchObject([
       { method: 'PUT', status: 'success', statusCode: 201 }
     ])
+  })
+
+  it.each(['abort', 'error', 'timeout'])('fails XHR on %s', (type) => {
+    const xhr = openXhr('GET', 'https://a.b/')
+    xhr.send()
+    xhr.emit(type)
+    expect(getEntries()).toMatchObject([{ status: 'failed' }])
+  })
+
+  it('leaves no entry when XHR send or socket creation throws', () => {
+    expect(() => openXhr('GET', 'https://a.b/').send(UNSENDABLE)).toThrow(
+      'already sent'
+    )
+    expect(() => openSocket(`wss://${UNSENDABLE}`)).toThrow('bad url')
+    expect(getEntries()).toStrictEqual([])
   })
 
   it('logs fetch built on XHR once', async () => {

@@ -1,6 +1,10 @@
 import Constants from 'expo-constants'
 
 import { HTTP_CLIENT_ERROR_RANGE_START } from '@/constants/http'
+import {
+  NETWORK_RESULT_CANCELLED,
+  NETWORK_RESULT_CLOSED
+} from '@/constants/networkLog'
 import type {
   NetworkEvent,
   NetworkRequest,
@@ -108,6 +112,8 @@ function captureXmlHttpRequest(): void {
     this: XMLHttpRequest,
     ...args: Parameters<XMLHttpRequest['send']>
   ) {
+    // A send that throws leaves no entry behind; events only follow later.
+    send.apply(this, args)
     const request = opened.get(this)
     if (request && !capture.insideFetch) {
       const finish = startTaggedEntry(request.url, request.method)
@@ -122,7 +128,6 @@ function captureXmlHttpRequest(): void {
       )
       this.addEventListener('load', () => finish(httpResult(this.status)))
     }
-    return send.apply(this, args)
   }
 
   Object.assign(prototype, { open: loggedOpen, send: loggedSend })
@@ -144,7 +149,7 @@ function createRelayMessageLog(url: string) {
   return {
     closed() {
       for (const key of pending.keys()) {
-        settle(key, { error: 'connection closed', ok: false })
+        settle(key, NETWORK_RESULT_CLOSED)
       }
     },
     received(data: unknown) {
@@ -164,7 +169,7 @@ function createRelayMessageLog(url: string) {
       if (!message) {
         return
       }
-      settle(message.key, { error: 'cancelled', ok: false })
+      settle(message.key, NETWORK_RESULT_CANCELLED)
       if (message.kind === 'cancel') {
         return
       }
@@ -187,9 +192,11 @@ function captureWebSocket(): void {
     private readonly messageLog: ReturnType<typeof createRelayMessageLog>
 
     constructor(...args: ConstructorParameters<typeof WebSocket>) {
+      super(...args)
+
+      // A constructor that throws leaves no entry behind.
       const url = String(args[0])
       const finish = startTaggedEntry(url)
-      super(...args)
       const messageLog = createRelayMessageLog(url)
       this.messageLog = messageLog
       this.addEventListener('open', () => finish({ ok: true }))
@@ -198,7 +205,7 @@ function captureWebSocket(): void {
         finish({ error: 'connection failed', ok: false })
       )
       this.addEventListener('close', () => {
-        finish({ error: 'connection closed', ok: false })
+        finish(NETWORK_RESULT_CLOSED)
         messageLog.closed()
       })
     }

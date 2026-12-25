@@ -8,6 +8,9 @@ export const NETWORK_LOG_MAX_ERROR_LENGTH = 300
 
 export const NETWORK_LOG_INTERRUPTED_ERROR = 'interrupted'
 
+export const NETWORK_RESULT_CANCELLED = { error: 'cancelled', ok: false }
+export const NETWORK_RESULT_CLOSED = { error: 'connection closed', ok: false }
+
 export const NETWORK_CONTEXTS = [
   'app',
   'ark',
