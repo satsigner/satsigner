@@ -356,10 +356,13 @@ export default function NostrSync() {
       2
     )
     try {
-      await Share.share({
+      const result = await Share.share({
         message: payload,
         title: t('account.nostrSync.backupEvents')
       })
+      if (result.action === Share.dismissedAction) {
+        return
+      }
       toast.success(t('account.nostrSync.backupSuccess'))
     } catch {
       toast.error(t('account.nostrSync.backupError'))
