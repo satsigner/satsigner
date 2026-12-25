@@ -26,11 +26,10 @@ import {
 } from '@/utils/paymentMethods'
 
 type NostrZapTarget = {
-  id: string
-  kind: number
   lud16?: string
+  /** The zapped note. Without it the zap goes to the profile. */
+  note?: { id: string; kind: number; tags: string[][] }
   pubkey: string
-  tags: string[][]
 }
 
 type PendingInvoice = {
@@ -48,7 +47,7 @@ type UseNostrZapFlowParams = {
 }
 
 /**
- * Zapping a note: builds the zap request, picks a wallet (auto-approve, the
+ * Zapping a note or a profile: builds the zap request, picks a wallet (auto-approve, the
  * only one, or the picker sheet) and hands the invoice to that wallet's pay
  * screen. The pay screen reports back through the zap flow store, and only
  * the screen that started the zap reacts to it.
@@ -180,9 +179,9 @@ function useNostrZapFlow({
       const { invoice, zapRequestJson } = await initiateZap({
         amountSats,
         comment,
-        eventIdHex: target.id,
-        eventKind: target.kind,
-        eventTags: target.tags,
+        eventIdHex: target.note?.id,
+        eventKind: target.note?.kind,
+        eventTags: target.note?.tags,
         recipientLud16: target.lud16,
         recipientPubkeyHex: target.pubkey,
         relays,
@@ -191,7 +190,9 @@ function useNostrZapFlow({
       pendingInvoiceRef.current = {
         amountSats,
         invoice,
-        nostrUri: nip19.neventEncode({ id: target.id }),
+        nostrUri: target.note
+          ? nip19.neventEncode({ id: target.note.id })
+          : nip19.npubEncode(target.pubkey),
         zapRequestJson
       }
       startedInvoiceRef.current = invoice

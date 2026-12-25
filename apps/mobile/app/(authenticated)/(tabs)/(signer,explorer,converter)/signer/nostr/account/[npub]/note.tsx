@@ -495,11 +495,13 @@ export default function NostrNotePage() {
   const zapTarget =
     fetched && decoded?.data
       ? {
-          id: decoded.data,
-          kind: fetched.kind,
           lud16: effectiveLud16,
-          pubkey: fetched.pubkey,
-          tags: fetched.tags
+          note: {
+            id: decoded.data,
+            kind: fetched.kind,
+            tags: fetched.tags
+          },
+          pubkey: fetched.pubkey
         }
       : null
 
