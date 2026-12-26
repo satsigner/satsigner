@@ -19,3 +19,11 @@ export function hasCommonNostrKeys<T extends object>(
 ): keys is T & CommonNostrKeys {
   return keys !== undefined && 'commonNsec' in keys && 'commonNpub' in keys
 }
+
+/** This device's own announcement comes back from the relays as a member. */
+export function getOtherMembers<T extends { npub: string }>(
+  members: T[],
+  deviceNpub: string
+): T[] {
+  return members.filter((member) => member.npub && member.npub !== deviceNpub)
+}

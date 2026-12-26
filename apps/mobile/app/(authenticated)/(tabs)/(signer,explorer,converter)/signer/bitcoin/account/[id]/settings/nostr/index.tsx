@@ -51,6 +51,7 @@ import { generateDeviceNostrKeysFromSeed } from '@/utils/nostrIdentity'
 import { checkRelayStatuses, countDisconnected } from '@/utils/nostrRelayStatus'
 import type { NostrRelayCheckStatus } from '@/utils/nostrRelayStatus'
 import { nostrSyncService } from '@/utils/nostrSyncService'
+import { getOtherMembers } from '@/utils/nostrSyncSettings'
 
 const SYNCING_MESSAGE_KEYS = [
   'account.nostrSync.syncingConnecting',
@@ -220,6 +221,7 @@ export default function NostrSync() {
 
   // Prefer store for device keys so we show updated values immediately after saving on manage-keys page (no stale local state)
   const displayDeviceNpub = account?.nostr?.deviceNpub ?? deviceNpub
+  const otherMembers = getOtherMembers(members, displayDeviceNpub)
   const displayDeviceNsec = account?.nostr?.deviceNsec ?? deviceNsec
   const deviceKind0Picture =
     account?.nostr?.devicePicture ??
@@ -999,105 +1001,98 @@ export default function NostrSync() {
             {/* Members section */}
             <SSVStack gap="sm">
               <SSText center>{t('account.nostrSync.members')}</SSText>
-              {members && members.length > 0 ? (
+              {otherMembers.length > 0 ? (
                 <SSVStack gap="md" style={styles.membersContainer}>
-                  {members
-                    .filter((member) => member.npub !== displayDeviceNpub)
-                    .map((member, index) => (
-                      <SSVStack key={index} gap="md">
-                        {member?.npub && (
-                          <SSHStack gap="md">
-                            <SSVStack gap="xxs" style={{ flex: 0.7 }}>
-                              <Pressable
-                                disabled={isSyncing}
-                                onPress={() => {
-                                  router.push({
-                                    params: {
-                                      id: accountId,
-                                      npub: member.npub
-                                    },
-                                    pathname:
-                                      '/signer/bitcoin/account/[id]/settings/nostr/device/[npub]'
-                                  })
-                                }}
-                                style={{ opacity: isSyncing ? 0.5 : 1 }}
-                              >
-                                <SSHStack gap="sm" style={styles.memberRow}>
-                                  {isNostrAllowed &&
-                                  account?.nostr?.npubProfiles?.[member.npub]
-                                    ?.picture ? (
-                                    <Image
-                                      source={{
-                                        uri: account.nostr.npubProfiles[
-                                          member.npub
-                                        ].picture
-                                      }}
-                                      style={styles.memberAvatar}
-                                      resizeMode="cover"
-                                    />
-                                  ) : (
-                                    <View
-                                      style={[
-                                        styles.memberAvatarCircle,
-                                        {
-                                          backgroundColor:
-                                            member.color ||
-                                            NOSTR_FALLBACK_NPUB_COLOR
-                                        }
-                                      ]}
-                                    />
-                                  )}
-                                  <SSVStack
-                                    gap="xxs"
-                                    style={styles.memberBlock}
-                                  >
-                                    <MemberNameBlock
-                                      npub={member.npub}
-                                      displayName={
-                                        account?.nostr?.npubProfiles?.[
-                                          member.npub
-                                        ]?.displayName
-                                      }
-                                      alias={
-                                        account?.nostr?.npubAliases?.[
-                                          member.npub
-                                        ]
-                                      }
-                                      hasPicture={
-                                        !!account?.nostr?.npubProfiles?.[
-                                          member.npub
-                                        ]?.picture
-                                      }
-                                      memberColor={member.color}
-                                    />
-                                  </SSVStack>
-                                </SSHStack>
-                              </Pressable>
-                            </SSVStack>
-                            <SSButton
-                              style={{
-                                flex: 0.25,
-                                height: 44
-                              }}
-                              variant={
-                                selectedMembers.has(member.npub)
-                                  ? 'danger'
-                                  : 'outline'
-                              }
-                              label={
-                                selectedMembers.has(member.npub)
-                                  ? t('account.nostrSync.distrust')
-                                  : t('account.nostrSync.trust')
-                              }
-                              onPress={() => {
-                                handleToggleMember(member.npub)
-                              }}
+                  {otherMembers.map((member, index) => (
+                    <SSVStack key={index} gap="md">
+                      {member?.npub && (
+                        <SSHStack gap="md">
+                          <SSVStack gap="xxs" style={{ flex: 0.7 }}>
+                            <Pressable
                               disabled={isSyncing}
-                            />
-                          </SSHStack>
-                        )}
-                      </SSVStack>
-                    ))}
+                              onPress={() => {
+                                router.push({
+                                  params: {
+                                    id: accountId,
+                                    npub: member.npub
+                                  },
+                                  pathname:
+                                    '/signer/bitcoin/account/[id]/settings/nostr/device/[npub]'
+                                })
+                              }}
+                              style={{ opacity: isSyncing ? 0.5 : 1 }}
+                            >
+                              <SSHStack gap="sm" style={styles.memberRow}>
+                                {isNostrAllowed &&
+                                account?.nostr?.npubProfiles?.[member.npub]
+                                  ?.picture ? (
+                                  <Image
+                                    source={{
+                                      uri: account.nostr.npubProfiles[
+                                        member.npub
+                                      ].picture
+                                    }}
+                                    style={styles.memberAvatar}
+                                    resizeMode="cover"
+                                  />
+                                ) : (
+                                  <View
+                                    style={[
+                                      styles.memberAvatarCircle,
+                                      {
+                                        backgroundColor:
+                                          member.color ||
+                                          NOSTR_FALLBACK_NPUB_COLOR
+                                      }
+                                    ]}
+                                  />
+                                )}
+                                <SSVStack gap="xxs" style={styles.memberBlock}>
+                                  <MemberNameBlock
+                                    npub={member.npub}
+                                    displayName={
+                                      account?.nostr?.npubProfiles?.[
+                                        member.npub
+                                      ]?.displayName
+                                    }
+                                    alias={
+                                      account?.nostr?.npubAliases?.[member.npub]
+                                    }
+                                    hasPicture={
+                                      !!account?.nostr?.npubProfiles?.[
+                                        member.npub
+                                      ]?.picture
+                                    }
+                                    memberColor={member.color}
+                                  />
+                                </SSVStack>
+                              </SSHStack>
+                            </Pressable>
+                          </SSVStack>
+                          <SSButton
+                            style={{
+                              flex: 0.25,
+                              height: 44
+                            }}
+                            variant={
+                              selectedMembers.has(member.npub)
+                                ? 'danger'
+                                : 'outline'
+                            }
+                            label={
+                              selectedMembers.has(member.npub)
+                                ? t('account.nostrSync.distrust')
+                                : t('account.nostrSync.trust')
+                            }
+                            onPress={() => {
+                              handleToggleMember(member.npub)
+                            }}
+                            disabled={isSyncing}
+                          />
+                        </SSHStack>
+                      )}
+                    </SSVStack>
+                  ))}
                 </SSVStack>
               ) : (
                 <SSText center color="muted">
