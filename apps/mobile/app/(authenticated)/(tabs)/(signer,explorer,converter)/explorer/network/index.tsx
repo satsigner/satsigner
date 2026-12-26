@@ -7,7 +7,6 @@ import SSExplorerRow from '@/components/SSExplorerRow'
 import SSExplorerSectionHeader from '@/components/SSExplorerSectionHeader'
 import SSLoader from '@/components/SSLoader'
 import SSManualFetchButton from '@/components/SSManualFetchButton'
-import SSNetworkDots from '@/components/SSNetworkDots'
 import SSText from '@/components/SSText'
 import { useChainData } from '@/hooks/useChainData'
 import { useBitnodesNetworkStats } from '@/hooks/useNodeData'
@@ -23,7 +22,6 @@ const tn = _tn('explorer.network')
 export default function ExplorerNetwork() {
   const selectedNetwork = useBlockchainStore((state) => state.selectedNetwork)
   const [showExternal, setShowExternal] = useState(false)
-  const [showVisualization, setShowVisualization] = useState(false)
 
   const {
     data: chainData,
@@ -141,58 +139,6 @@ export default function ExplorerNetwork() {
                       </SSVStack>
                     </SSVStack>
                   )}
-
-                {/* Country distribution */}
-                {networkStats?.countryDistribution &&
-                  networkStats.countryDistribution.length > 0 && (
-                    <SSVStack gap="sm">
-                      <SSExplorerSectionHeader
-                        title={tn('countryDistribution')}
-                        source="mempool"
-                        sourceLabel="bitnodes.io"
-                      />
-                      <SSVStack gap="xs">
-                        {networkStats.countryDistribution.map((entry) => (
-                          <SSHStack
-                            key={entry.country}
-                            justifyBetween
-                            style={styles.row}
-                          >
-                            <SSText size="sm" style={styles.labelText}>
-                              {entry.country}
-                            </SSText>
-                            <SSText size="sm" style={styles.valueText}>
-                              {entry.count.toLocaleString()}
-                            </SSText>
-                          </SSHStack>
-                        ))}
-                      </SSVStack>
-                    </SSVStack>
-                  )}
-
-                {/* Visualization opt-in */}
-                {!showVisualization &&
-                networkStats?.countryDistribution?.length ? (
-                  <SSVStack style={{ alignItems: 'center' }}>
-                    <SSButton
-                      label={tn('showVisualization')}
-                      variant="outline"
-                      onPress={() => setShowVisualization(true)}
-                    />
-                  </SSVStack>
-                ) : null}
-
-                {showVisualization &&
-                networkStats?.countryDistribution?.length ? (
-                  <SSVStack gap="sm">
-                    <SSText uppercase size="md" style={styles.sectionTitle}>
-                      {tn('nodeDistribution')}
-                    </SSText>
-                    <SSNetworkDots
-                      distribution={networkStats.countryDistribution}
-                    />
-                  </SSVStack>
-                ) : null}
               </>
             )}
           </SSVStack>

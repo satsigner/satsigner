@@ -15,4 +15,3 @@ export const BITNODES_ORIGIN = 'https://bitnodes.io'
 export const BITNODES_API = `${BITNODES_ORIGIN}/api/v1`
 export const BITNODES_SNAPSHOT_NODES_LIMIT = 500
 export const BITNODES_TOP_VERSIONS_LIMIT = 10
-export const BITNODES_TOP_COUNTRIES_LIMIT = 15
