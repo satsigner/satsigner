@@ -2177,6 +2177,7 @@
     "chaintip.priceChartEmpty": "No price history",
     "chaintip.viewBlock": "View block details",
     "difficulty.loadSpiral": "LOAD EPOCH SPIRAL",
+    "difficulty.spiralMainnetOnly": "Mainnet only",
     "difficulty.spiralPrompt": "Historical epoch spirals are hosted on pvxg.net.",
     "difficulty.spiralSource": "via pvxg.net",
     "difficulty.tipDifficulty": "Tip Difficulty",

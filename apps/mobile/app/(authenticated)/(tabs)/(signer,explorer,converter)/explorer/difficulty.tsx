@@ -30,6 +30,7 @@ import type {
   BlockDifficulty,
   DifficultyAdjustment
 } from '@/types/models/Blockchain'
+import type { Network } from '@/types/settings/blockchain'
 import { parseDifficultyEpochFile } from '@/utils/difficultyEpochFile'
 import {
   formatExplorerBackendSource,
@@ -44,6 +45,7 @@ const ADJUSTMENT_FIX_KEY = 'explorer.capability.difficultyAdjustment.fix'
 
 const DATA_LINK = 'https://pvxg.net/bitcoin_data/difficulty_epochs/'
 const MAX_EPOCH = 426
+const SPIRAL_NETWORK: Network = 'bitcoin'
 
 async function fetchDifficultyEpoch(epoch: number): Promise<BlockDifficulty[]> {
   const fileName = `rcp_bitcoin_block_data_${(
@@ -289,6 +291,9 @@ function ExplorerDifficulty() {
             <SSText size="xxs" center color="muted">
               {tn('spiralSource')}
             </SSText>
+            <SSText size="xxs" center color="muted">
+              {tn('spiralMainnetOnly')}
+            </SSText>
           </SSVStack>
         ) : (
           <View
@@ -327,6 +332,9 @@ function ExplorerDifficulty() {
                 </SSHStack>
                 <SSText size="xxs" center style={styles.sourceLabel}>
                   pvxg.net
+                </SSText>
+                <SSText size="xxs" center style={styles.sourceLabel}>
+                  {tn('spiralMainnetOnly')}
                 </SSText>
               </>
             ) : null}
@@ -415,7 +423,10 @@ function BlockDetails({ block, onClose }: BlockDetailsProps) {
 
   function openBlock() {
     onClose()
-    router.push(`/explorer/block/${blockHeight}`)
+    router.push({
+      params: { block: blockHeight, network: SPIRAL_NETWORK },
+      pathname: '/explorer/block/[block]'
+    })
   }
 
   return (
