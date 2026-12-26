@@ -1,17 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
 
 import { fetchExplorerBlockVizFromMempool } from '@/api/explorerBlockViz'
+import { useExplorerNetwork } from '@/hooks/useExplorerNetwork'
 import useMempoolOracle from '@/hooks/useMempoolOracle'
-import { useBlockchainStore } from '@/store/blockchain'
 import { time } from '@/utils/time'
 
 export function useExplorerBlockViz(height: number | null) {
-  const [selectedNetwork] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork])
-  )
-  const oracle = useMempoolOracle(selectedNetwork)
+  const network = useExplorerNetwork()
+  const oracle = useMempoolOracle(network)
   const [enabledForHeight, setEnabledForHeight] = useState<number | null>(null)
 
   const enabled =
@@ -25,7 +22,7 @@ export function useExplorerBlockViz(height: number | null) {
       }
       return fetchExplorerBlockVizFromMempool(height, oracle)
     },
-    queryKey: ['explorer-block-viz', height, selectedNetwork],
+    queryKey: ['explorer-block-viz', height, network],
     staleTime: time.minutes(10)
   })
 

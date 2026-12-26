@@ -1,13 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
 
 import type { MempoolOracle } from '@/api/blockchain'
 import ElectrumClient from '@/api/electrum'
 import Esplora from '@/api/esplora'
 import BitcoinRpc from '@/api/rpc'
+import { useExplorerServer } from '@/hooks/useExplorerNetwork'
 import useMempoolOracle from '@/hooks/useMempoolOracle'
-import { useBlockchainStore } from '@/store/blockchain'
 import type {
   ExplorerTransaction,
   ExplorerTxInput,
@@ -170,11 +169,8 @@ export function useExplorerTransaction(txid: string | null) {
   const [mempoolError, setMempoolError] = useState(false)
   const [loadedTxid, setLoadedTxid] = useState<string | null>(null)
 
-  const [selectedNetwork, configs] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork, state.configs])
-  )
-  const { server } = configs[selectedNetwork]
-  const oracle = useMempoolOracle(selectedNetwork)
+  const { network, server } = useExplorerServer()
+  const oracle = useMempoolOracle(network)
 
   const normalizedTxid = txid?.trim().toLowerCase() ?? null
 
@@ -198,7 +194,7 @@ export function useExplorerTransaction(txid: string | null) {
         normalizedTxid,
         server.url,
         server.backend,
-        selectedNetwork,
+        network,
         setLoadingPhase,
         server.rpcCredentials
       )
@@ -209,7 +205,7 @@ export function useExplorerTransaction(txid: string | null) {
       server.url,
       server.backend,
       server.rpcCredentials?.username,
-      selectedNetwork
+      network
     ],
     retry: retryExplorerQuery,
     staleTime: time.infinity
@@ -228,12 +224,7 @@ export function useExplorerTransaction(txid: string | null) {
 
     try {
       const result = await withExplorerTimeout(
-        fetchFromMempool(
-          normalizedTxid,
-          oracle,
-          selectedNetwork,
-          setLoadingPhase
-        ),
+        fetchFromMempool(normalizedTxid, oracle, network, setLoadingPhase),
         oracle.baseUrl
       )
       setMempoolTx(result)

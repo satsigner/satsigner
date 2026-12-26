@@ -2775,7 +2775,12 @@ function UnlockedAccountView() {
             fiatCurrency={fiatCurrency}
             nextBlockFee={nextBlockFee}
             blockHeightSource={blockHeightSource}
-            onPress={() => router.navigate('/explorer/chaintip')}
+            onPress={() =>
+              router.navigate({
+                params: { network: account.network },
+                pathname: '/explorer/chaintip'
+              })
+            }
           />
         </SSVStack>
         {!expand && (

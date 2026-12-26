@@ -1,7 +1,6 @@
 import { Stack } from 'expo-router'
 import { useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
-import { useShallow } from 'zustand/react/shallow'
 
 import SSButton from '@/components/SSButton'
 import SSExplorerRow from '@/components/SSExplorerRow'
@@ -11,12 +10,12 @@ import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSText from '@/components/SSText'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useChainData } from '@/hooks/useChainData'
+import { useExplorerServer } from '@/hooks/useExplorerNetwork'
 import { useBackendServerInfo, useBitnodesNodeInfo } from '@/hooks/useNodeData'
 import { useNow } from '@/hooks/useNow'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn as _tn } from '@/locales'
-import { useBlockchainStore } from '@/store/blockchain'
 import { Colors, Typography } from '@/styles'
 import { formatDate, formatTime, formatTimeFromNow } from '@/utils/format'
 
@@ -24,10 +23,7 @@ const tn = _tn('explorer.node')
 const tnTime = _tn('time')
 
 export default function ExplorerNode() {
-  const [selectedNetwork, configs] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork, state.configs])
-  )
-  const { server } = configs[selectedNetwork]
+  const { network, server } = useExplorerServer()
   const [showExternal, setShowExternal] = useState(false)
 
   const {
@@ -85,6 +81,7 @@ export default function ExplorerNode() {
         <SSVStack gap="xl" style={{ paddingBottom: 32, paddingTop: 20 }}>
           <SSManualFetchButton
             loading={isFetchingChain || isFetchingInfo}
+            network={network}
             onPress={fetchData}
           />
           {/* Server configuration — from local config, no network needed */}
@@ -105,7 +102,7 @@ export default function ExplorerNode() {
               />
               <SSExplorerRow
                 label={tn('network')}
-                value={selectedNetwork}
+                value={network}
                 loading={false}
               />
               <SSVStack gap="none">
@@ -230,7 +227,7 @@ export default function ExplorerNode() {
                   <SSLoader size={64} />
                 </View>
               )}
-              {selectedNetwork !== 'bitcoin' && (
+              {network !== 'bitcoin' && (
                 <SSText size="sm" style={styles.labelText}>
                   {tn('bitnodesMainnetOnly')}
                 </SSText>

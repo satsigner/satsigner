@@ -9,18 +9,18 @@ import SSLoader from '@/components/SSLoader'
 import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSText from '@/components/SSText'
 import { useChainData } from '@/hooks/useChainData'
+import { useExplorerNetwork } from '@/hooks/useExplorerNetwork'
 import { useBitnodesNetworkStats } from '@/hooks/useNodeData'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn as _tn } from '@/locales'
-import { useBlockchainStore } from '@/store/blockchain'
 import { Colors } from '@/styles'
 
 const tn = _tn('explorer.network')
 
 export default function ExplorerNetwork() {
-  const selectedNetwork = useBlockchainStore((state) => state.selectedNetwork)
+  const network = useExplorerNetwork()
   const [showExternal, setShowExternal] = useState(false)
 
   const {
@@ -51,7 +51,11 @@ export default function ExplorerNetwork() {
       ) : (
         <ScrollView showsVerticalScrollIndicator={false}>
           <SSVStack gap="xl" style={{ paddingBottom: 32, paddingTop: 20 }}>
-            <SSManualFetchButton loading={isFetching} onPress={fetchData} />
+            <SSManualFetchButton
+              loading={isFetching}
+              network={network}
+              onPress={fetchData}
+            />
             {/* Local node view — from backend */}
             <SSVStack gap="sm">
               <SSText uppercase size="md" style={styles.sectionTitle}>
@@ -65,7 +69,7 @@ export default function ExplorerNetwork() {
               <SSVStack gap="xs">
                 <SSExplorerRow
                   label={tn('network')}
-                  value={selectedNetwork}
+                  value={network}
                   loading={false}
                 />
                 <SSExplorerRow

@@ -1,12 +1,9 @@
-import { useQuery } from '@tanstack/react-query'
 import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useRef, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import type { TextInputInstance } from 'react-native'
 import { toast } from 'sonner-native'
-import { useShallow } from 'zustand/react/shallow'
 
-import { fetchExplorerTipHeight } from '@/api/explorerBlock'
 import { SSIconChevronLeft, SSIconChevronRight } from '@/components/icons'
 import SSButton from '@/components/SSButton'
 import SSIconButton from '@/components/SSIconButton'
@@ -16,19 +13,14 @@ import SSPressable from '@/components/SSPressable'
 import SSText from '@/components/SSText'
 import { EXPLORER_EXAMPLE_BLOCKS } from '@/constants/explorerExamples'
 import type { ExplorerExampleBlock } from '@/constants/explorerExamples'
-import { useAutoConnection } from '@/hooks/useAutoConnection'
+import { useExplorerNetwork } from '@/hooks/useExplorerNetwork'
+import { useExplorerTipHeight } from '@/hooks/useExplorerTipHeight'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn as _tn } from '@/locales'
-import { useBlockchainStore } from '@/store/blockchain'
 import { Colors, Sizes } from '@/styles'
 import { parseBlockHeightInput } from '@/utils/explorerBlockHeight'
-import {
-  retryExplorerQuery,
-  withExplorerTimeout
-} from '@/utils/explorerTimeout'
-import { time } from '@/utils/time'
 
 const tn = _tn('explorer.block')
 
@@ -82,33 +74,10 @@ export default function ExplorerBlockSearch() {
   const { height: heightParam } = useLocalSearchParams<{ height?: string }>()
   const legacyHeight = parseHeightParam(heightParam)
 
-  const [selectedNetwork, configs] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork, state.configs])
-  )
-  const { server } = configs[selectedNetwork]
-  const showExamples = selectedNetwork === 'bitcoin'
+  const network = useExplorerNetwork()
+  const showExamples = network === 'bitcoin'
 
-  const isAuto = useAutoConnection()
-  const tipQuery = useQuery({
-    enabled: isAuto,
-    queryFn: () =>
-      withExplorerTimeout(
-        fetchExplorerTipHeight(
-          server.url,
-          server.backend,
-          server.rpcCredentials
-        ),
-        server.url
-      ),
-    queryKey: [
-      'explorer-tip-height',
-      server.backend,
-      server.url,
-      selectedNetwork
-    ],
-    retry: retryExplorerQuery,
-    staleTime: time.minutes(1)
-  })
+  const tipQuery = useExplorerTipHeight()
 
   const maxBlockHeight = tipQuery.data ?? DEFAULT_MAX_BLOCK_HEIGHT
   const [inputHeight, setInputHeight] = useState('0')
@@ -120,7 +89,14 @@ export default function ExplorerBlockSearch() {
   const atMaxHeight = heightNumber >= maxBlockHeight
 
   if (legacyHeight !== null) {
-    return <Redirect href={`/explorer/block/${legacyHeight}`} />
+    return (
+      <Redirect
+        href={{
+          params: { block: legacyHeight, network },
+          pathname: '/explorer/block/[block]'
+        }}
+      />
+    )
   }
 
   function navigate(height: number) {
@@ -132,7 +108,10 @@ export default function ExplorerBlockSearch() {
       toast.error(tn('invalid'))
       return
     }
-    router.push(`/explorer/block/${height}`)
+    router.push({
+      params: { block: height, network },
+      pathname: '/explorer/block/[block]'
+    })
   }
 
   function handleLoad() {
@@ -242,6 +221,7 @@ export default function ExplorerBlockSearch() {
           />
           <SSManualFetchButton
             loading={tipQuery.isFetching}
+            network={network}
             onPress={fetchTip}
           />
           {tipQuery.isError ? (

@@ -38,7 +38,8 @@ import { t } from '@/locales'
 import { Colors } from '@/styles'
 import type {
   ExplorerDashboardData,
-  ExplorerNetwork
+  ExplorerNetwork,
+  ExplorerRoute
 } from '@/types/ui/dashboard'
 import {
   AMOUNT_SLOT,
@@ -83,7 +84,7 @@ function getNetworkNote(data: ExplorerDashboardData) {
 
 type QuickLookupKey = 'block' | 'transaction' | 'address' | 'chain'
 
-const QUICK_LOOKUP_ITEMS: { key: QuickLookupKey; route: Href }[] = [
+const QUICK_LOOKUP_ITEMS: { key: QuickLookupKey; route: ExplorerRoute }[] = [
   { key: 'block', route: '/explorer/block' },
   { key: 'transaction', route: '/explorer/transaction' },
   { key: 'address', route: '/explorer/address' },
@@ -126,9 +127,9 @@ function SSExplorerDashboard({
   const bands = planDashboardLayout(widgets)
   const maxFee = Math.max(data.fees.fast ?? 0, data.fees.economy ?? 0, 1)
 
-  function openRoute(route?: Href) {
+  function openRoute(route?: ExplorerRoute) {
     if (route && onNavigate) {
-      onNavigate(route)
+      onNavigate({ params: { network: data.network }, pathname: route })
     }
   }
 

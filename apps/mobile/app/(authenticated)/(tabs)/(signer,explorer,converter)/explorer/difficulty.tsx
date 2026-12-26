@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { Keyboard, StyleSheet, useWindowDimensions, View } from 'react-native'
 import type { LayoutChangeEvent } from 'react-native'
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller'
-import { useShallow } from 'zustand/react/shallow'
 
 import { SSIconChevronLeft, SSIconChevronRight } from '@/components/icons'
 import SSButton from '@/components/SSButton'
@@ -19,12 +18,12 @@ import SSText from '@/components/SSText'
 import { DIFFICULTY_ADJUSTMENT_INTERVAL } from '@/constants/consensus'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useChainData } from '@/hooks/useChainData'
+import { useExplorerServer } from '@/hooks/useExplorerNetwork'
 import useMempoolOracle from '@/hooks/useMempoolOracle'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn as _tn } from '@/locales'
-import { useBlockchainStore } from '@/store/blockchain'
 import { Colors, Sizes, Typography } from '@/styles'
 import { mainContainerPaddingHorizontalRatio } from '@/styles/layout'
 import type {
@@ -68,11 +67,8 @@ async function fetchDifficultyEpoch(epoch: number): Promise<BlockDifficulty[]> {
 }
 
 function ExplorerDifficulty() {
-  const [selectedNetwork, configs] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork, state.configs])
-  )
-  const { server } = configs[selectedNetwork]
-  const mempoolOracle = useMempoolOracle(selectedNetwork)
+  const { network, server } = useExplorerServer()
+  const mempoolOracle = useMempoolOracle(network)
   const {
     data: chainData,
     isError: isChainError,
@@ -101,7 +97,7 @@ function ExplorerDifficulty() {
     useQuery<DifficultyAdjustment>({
       enabled: loadAdjustment,
       queryFn: () => mempoolOracle.getDifficultyAdjustment(),
-      queryKey: ['difficulty-adjustment', selectedNetwork],
+      queryKey: ['difficulty-adjustment', network],
       staleTime: time.minutes(5)
     })
 
@@ -235,7 +231,11 @@ function ExplorerDifficulty() {
               {t('explorer.tipLoadError')}
             </SSText>
           ) : null}
-          <SSManualFetchButton loading={isFetchingChain} onPress={fetchData} />
+          <SSManualFetchButton
+            loading={isFetchingChain}
+            network={network}
+            onPress={fetchData}
+          />
         </SSExplorerSection>
 
         {!loadAdjustment ? (

@@ -1,6 +1,5 @@
 import { Stack, useRouter } from 'expo-router'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
-import { useShallow } from 'zustand/react/shallow'
 
 import SSExplorerRow from '@/components/SSExplorerRow'
 import SSExplorerSectionHeader from '@/components/SSExplorerSectionHeader'
@@ -11,11 +10,11 @@ import SSText from '@/components/SSText'
 import { SATS_PER_BITCOIN, ZERO_BTC_LABEL } from '@/constants/btc'
 import { HALVING_INTERVAL, INITIAL_SUBSIDY_SATS } from '@/constants/consensus'
 import { useChainData } from '@/hooks/useChainData'
+import { useExplorerServer } from '@/hooks/useExplorerNetwork'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn as _tn } from '@/locales'
-import { useBlockchainStore } from '@/store/blockchain'
 import { Colors } from '@/styles'
 import {
   blockSubsidySats,
@@ -36,10 +35,7 @@ const MAX_CIRCLE_RADIUS = 50
 
 export default function ExplorerHalving() {
   const router = useRouter()
-  const [selectedNetwork, configs] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork, state.configs])
-  )
-  const { server } = configs[selectedNetwork]
+  const { network, server } = useExplorerServer()
 
   const {
     data: chainData,
@@ -85,7 +81,11 @@ export default function ExplorerHalving() {
       ) : (
         <ScrollView showsVerticalScrollIndicator={false}>
           <SSVStack gap="xl" style={{ paddingBottom: 32, paddingTop: 20 }}>
-            <SSManualFetchButton loading={isFetching} onPress={fetchData} />
+            <SSManualFetchButton
+              loading={isFetching}
+              network={network}
+              onPress={fetchData}
+            />
             {/* Epoch progress visualization — shown at top by default */}
             {height !== null && (
               <SSVStack
@@ -204,11 +204,7 @@ export default function ExplorerHalving() {
                   const halvingHeight = h.epoch * HALVING_INTERVAL
                   const isPast = height !== null && halvingHeight < height
                   const isCurrent = epoch !== null && h.epoch === epoch
-                  const date = halvingDateLabel(
-                    h.epoch,
-                    height,
-                    selectedNetwork
-                  )
+                  const date = halvingDateLabel(h.epoch, height, network)
                   const textStyle = isCurrent
                     ? styles.halvingCurrent
                     : isPast
@@ -225,7 +221,10 @@ export default function ExplorerHalving() {
                       key={h.epoch}
                       disabled={!isPast}
                       onPress={() =>
-                        router.push(`/explorer/block/${halvingHeight}`)
+                        router.push({
+                          params: { block: halvingHeight, network },
+                          pathname: '/explorer/block/[block]'
+                        })
                       }
                     >
                       <SSHStack gap="none" style={styles.halvingRow}>

@@ -1,22 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
 
 import {
   fetchBlockTxidsFromBackend,
   fetchBlockTxidsFromMempool
 } from '@/api/explorerBlockTransactions'
+import { useExplorerServer } from '@/hooks/useExplorerNetwork'
 import useMempoolOracle from '@/hooks/useMempoolOracle'
-import { useBlockchainStore } from '@/store/blockchain'
 import { getExplorerCapability } from '@/utils/explorerCapabilities'
 import { time } from '@/utils/time'
 
 export function useExplorerBlockTransactions(blockHash: string | undefined) {
-  const [selectedNetwork, configs] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork, state.configs])
-  )
-  const { server } = configs[selectedNetwork]
-  const oracle = useMempoolOracle(selectedNetwork)
+  const { network, server } = useExplorerServer()
+  const oracle = useMempoolOracle(network)
   const [useMempool, setUseMempool] = useState(false)
   const [mempoolForBlock, setMempoolForBlock] = useState<string | null>(null)
 
@@ -47,7 +43,7 @@ export function useExplorerBlockTransactions(blockHash: string | undefined) {
       server.backend,
       server.url,
       mempoolEnabled,
-      selectedNetwork
+      network
     ],
     staleTime: time.minutes(5)
   })
@@ -65,6 +61,7 @@ export function useExplorerBlockTransactions(blockHash: string | undefined) {
     backendSupported,
     capability,
     loadFromMempool,
+    network,
     server,
     useMempool: mempoolEnabled
   }

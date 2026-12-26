@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query'
-import { useShallow } from 'zustand/react/shallow'
 
 import ElectrumClient, { closeElectrumClientQuietly } from '@/api/electrum'
 import Esplora from '@/api/esplora'
@@ -9,8 +8,11 @@ import { getLocalPriceSeries, isUsablePrice } from '@/api/localPrices'
 import BitcoinRpc from '@/api/rpc'
 import { MS_PER_SECOND, SECONDS_PER_DAY } from '@/constants/time'
 import { useAutoConnection } from '@/hooks/useAutoConnection'
+import {
+  useExplorerNetwork,
+  useExplorerServer
+} from '@/hooks/useExplorerNetwork'
 import useMempoolOracle from '@/hooks/useMempoolOracle'
-import { useBlockchainStore } from '@/store/blockchain'
 import type { Block, MemPoolFees } from '@/types/models/Blockchain'
 import { CurrencySchema } from '@/types/models/Blockchain'
 import type {
@@ -176,11 +178,8 @@ async function fetchChainTipData(
 }
 
 export function useChainTipData() {
-  const [selectedNetwork, configs] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork, state.configs])
-  )
-  const { server } = configs[selectedNetwork]
-  const isAuto = useAutoConnection()
+  const { network, server } = useExplorerServer()
+  const isAuto = useAutoConnection(network)
 
   return useQuery({
     enabled: isAuto,
@@ -189,7 +188,7 @@ export function useChainTipData() {
         fetchChainTipData(
           server.url,
           server.backend,
-          selectedNetwork,
+          network,
           server.rpcCredentials
         ),
         server.url
@@ -198,7 +197,7 @@ export function useChainTipData() {
       'chain-tip',
       server.url,
       server.backend,
-      selectedNetwork,
+      network,
       server.rpcCredentials?.username
     ],
     retry: retryExplorerQuery,
@@ -210,8 +209,8 @@ export function useChainTipMempoolStats(
   timeRange: '2h' | '24h' | '1w',
   enabled: boolean
 ) {
-  const selectedNetwork = useBlockchainStore((state) => state.selectedNetwork)
-  const oracle = useMempoolOracle(selectedNetwork)
+  const network = useExplorerNetwork()
+  const oracle = useMempoolOracle(network)
 
   return useQuery({
     enabled,
@@ -220,7 +219,7 @@ export function useChainTipMempoolStats(
         oracle.getMempoolStatistics(timeRange),
         oracle.baseUrl
       ),
-    queryKey: ['chaintip-statistics', timeRange, selectedNetwork],
+    queryKey: ['chaintip-statistics', timeRange, network],
     retry: retryExplorerQuery,
     staleTime: time.minutes(5)
   })
@@ -242,8 +241,8 @@ export function useChainTipPriceHistory(
   fiatCurrency: string,
   enabled: boolean
 ) {
-  const selectedNetwork = useBlockchainStore((state) => state.selectedNetwork)
-  const oracle = useMempoolOracle(selectedNetwork)
+  const network = useExplorerNetwork()
+  const oracle = useMempoolOracle(network)
 
   return useQuery({
     enabled,
@@ -270,7 +269,7 @@ export function useChainTipPriceHistory(
       'chaintip-price-history',
       PRICE_CHART_DAYS,
       fiatCurrency,
-      selectedNetwork
+      network
     ],
     staleTime: time.minutes(10)
   })

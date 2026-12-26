@@ -22,12 +22,12 @@ import SSText from '@/components/SSText'
 import { getExplorerExampleBlock } from '@/constants/explorerExamples'
 import { useExplorerBlock } from '@/hooks/useExplorerBlock'
 import { useExplorerBlockViz } from '@/hooks/useExplorerBlockViz'
+import { useExplorerNetwork } from '@/hooks/useExplorerNetwork'
 import useMempoolOracle from '@/hooks/useMempoolOracle'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn as _tn } from '@/locales'
-import { useBlockchainStore } from '@/store/blockchain'
 import { Colors, Sizes } from '@/styles'
 import {
   formatExplorerBackendSource,
@@ -64,8 +64,8 @@ export default function ExplorerBlockDetail() {
   const height = resolveHeightParam(blockParam)
   const example = getExplorerExampleBlock(height)
 
-  const selectedNetwork = useBlockchainStore((state) => state.selectedNetwork)
-  const mempoolOracle = useMempoolOracle(selectedNetwork)
+  const network = useExplorerNetwork()
+  const mempoolOracle = useMempoolOracle(network)
   const [loadingHex, setLoadingHex] = useState(false)
 
   const {
@@ -98,7 +98,10 @@ export default function ExplorerBlockDetail() {
     height !== null && maxBlockHeight !== null && height >= maxBlockHeight
 
   function goToHeight(nextHeight: number) {
-    router.replace(`/explorer/block/${nextHeight}`)
+    router.replace({
+      params: { block: nextHeight, network },
+      pathname: '/explorer/block/[block]'
+    })
   }
 
   function prevBlock() {
@@ -119,7 +122,10 @@ export default function ExplorerBlockDetail() {
     if (!block?.id) {
       return
     }
-    router.push(`/explorer/block/${block.id}/hex`)
+    router.push({
+      params: { block: block.id, network },
+      pathname: '/explorer/block/[block]/hex'
+    })
   }
 
   async function saveBlockHex(
@@ -231,7 +237,10 @@ export default function ExplorerBlockDetail() {
               sourceLabel={displaySourceLabel}
               canViewTransactions={Boolean(block.id)}
               onOpenTransactions={() =>
-                router.push(`/explorer/block/${block.id}/transactions`)
+                router.push({
+                  params: { block: block.id, network },
+                  pathname: '/explorer/block/[block]/transactions'
+                })
               }
             />
             {showLoadFullMeta ? (

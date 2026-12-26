@@ -18,6 +18,7 @@ import { useTransactionOutspends } from '@/hooks/useTransactionOutspends'
 import { t } from '@/locales'
 import { usePriceStore } from '@/store/price'
 import type { Transaction } from '@/types/models/Transaction'
+import type { Network } from '@/types/settings/blockchain'
 import type { Node } from '@/types/ui/sankey'
 import { isChangeOutputAddress, normalizeAddressSet } from '@/utils/address'
 import { chartMinerFee } from '@/utils/chartMinerFee'
@@ -85,6 +86,8 @@ type SSTransactionChartProps = {
    * connection mode only.
    */
   loadsOutspends?: boolean
+  /** Network to ask about spent outputs. Defaults to the selected one. */
+  network?: Network
   selectedOutputIndex?: number // Index of the output to highlight (vout)
   dimUnselected?: boolean // Dim non-selected outputs
   scale?: number // Scale factor for the chart (0-1)
@@ -187,6 +190,7 @@ function SSTransactionChart(props: SSTransactionChartProps) {
 
 function SSTransactionChartCanvas({
   loadsOutspends,
+  network,
   transaction,
   txLabelsById,
   outpointLabelsByRef,
@@ -298,12 +302,13 @@ function SSTransactionChartCanvas({
     }
   }
 
-  const isAuto = useAutoConnection()
+  const isAuto = useAutoConnection(network)
   const { data: networkOutspends } = useTransactionOutspends({
     enabled:
       (loadsOutspends ?? isAuto) &&
       labelsReady &&
       pendingOutspendOutputs.length > 0,
+    network,
     outputs: pendingOutspendOutputs,
     txid: transaction.id
   })

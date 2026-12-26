@@ -1,4 +1,5 @@
 import { FlashList } from '@shopify/flash-list'
+import type { ListRenderItemInfo } from '@shopify/flash-list'
 import { router, Stack, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
@@ -15,19 +16,24 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
 import type { ExplorerBlockSearchParams } from '@/types/navigation/searchParams'
+import type { Network } from '@/types/settings/blockchain'
 import { formatExplorerBackendSource } from '@/utils/explorerCapabilities'
 
 const INITIAL_VISIBLE = 20
 const PAGE_SIZE = 20
 
 type TxRowProps = {
+  network: Network
   txid: string
   index: number
 }
 
-function TxRow({ txid, index }: TxRowProps) {
+function TxRow({ network, txid, index }: TxRowProps) {
   function openTransaction() {
-    router.push(`/explorer/transaction/${txid}`)
+    router.push({
+      params: { network, txid },
+      pathname: '/explorer/transaction/[txid]'
+    })
   }
 
   return (
@@ -47,8 +53,8 @@ function TxRow({ txid, index }: TxRowProps) {
   )
 }
 
-function renderTxRow({ item, index }: { item: string; index: number }) {
-  return <TxRow txid={item} index={index} />
+function renderTxRow({ extraData, item, index }: ListRenderItemInfo<string>) {
+  return <TxRow network={extraData} txid={item} index={index} />
 }
 
 function txKeyExtractor(txid: string) {
@@ -83,6 +89,7 @@ function BlockTransactions() {
     error,
     capability,
     loadFromMempool,
+    network,
     server,
     useMempool
   } = useExplorerBlockTransactions(blockHash)
@@ -154,6 +161,7 @@ function BlockTransactions() {
         />
         <FlashList
           data={visibleTxids}
+          extraData={network}
           keyExtractor={txKeyExtractor}
           onEndReached={canLoadMore ? showMore : undefined}
           onEndReachedThreshold={0.4}

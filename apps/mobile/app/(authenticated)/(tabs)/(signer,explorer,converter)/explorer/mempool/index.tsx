@@ -1,7 +1,6 @@
 import { Stack } from 'expo-router'
 import { useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
-import { useShallow } from 'zustand/react/shallow'
 
 import SSExplorerCapabilityBanner from '@/components/SSExplorerCapabilityBanner'
 import SSExplorerRow from '@/components/SSExplorerRow'
@@ -10,6 +9,7 @@ import SSLoader from '@/components/SSLoader'
 import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSMempoolBlocks from '@/components/SSMempoolBlocks'
 import SSText from '@/components/SSText'
+import { useExplorerServer } from '@/hooks/useExplorerNetwork'
 import {
   useMempoolBasicData,
   useMempoolExtendedData
@@ -17,7 +17,6 @@ import {
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { tn as _tn } from '@/locales'
-import { useBlockchainStore } from '@/store/blockchain'
 import { Colors } from '@/styles'
 import type { MemPoolFees } from '@/types/models/Blockchain'
 import { formatBytes } from '@/utils/format'
@@ -25,10 +24,7 @@ import { formatBytes } from '@/utils/format'
 const tn = _tn('explorer.mempool')
 
 export default function ExplorerMempool() {
-  const [selectedNetwork, configs] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork, state.configs])
-  )
-  const { server } = configs[selectedNetwork]
+  const { network, server } = useExplorerServer()
   const [showExternal, setShowExternal] = useState(false)
 
   const {
@@ -80,7 +76,11 @@ export default function ExplorerMempool() {
       ) : (
         <ScrollView showsVerticalScrollIndicator={false}>
           <SSVStack gap="xl" style={{ paddingBottom: 32, paddingTop: 20 }}>
-            <SSManualFetchButton loading={isFetching} onPress={fetchData} />
+            <SSManualFetchButton
+              loading={isFetching}
+              network={network}
+              onPress={fetchData}
+            />
             <SSVStack gap="sm">
               <SSExplorerSectionHeader
                 title={tn('mempoolStats')}
