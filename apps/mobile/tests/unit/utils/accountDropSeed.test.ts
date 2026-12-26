@@ -1,8 +1,13 @@
 import { ZodError } from 'zod'
 
 import { getKeySecret, storeKeySecret } from '@/storage/encrypted'
+import {
+  getUnlockedVault,
+  useAccountVaultSessionStore
+} from '@/store/accountVaultSession'
 import type { Key } from '@/types/models/Account'
 import { dropSeedFromKey } from '@/utils/account'
+import { sealSecret } from '@/utils/accountPasswordEnvelope'
 import { aesDecrypt, aesEncrypt } from '@/utils/crypto'
 import { getPin } from '@/utils/pin'
 
@@ -16,8 +21,14 @@ jest.mock<Partial<typeof import('@/storage/encrypted')>>(
 
 jest.mock<Partial<typeof import('@/utils/crypto')>>('@/utils/crypto', () => ({
   aesDecrypt: jest.fn(),
-  aesEncrypt: jest.fn()
+  aesEncrypt: jest.fn(),
+  randomIv: jest.fn(() => 'new-iv')
 }))
+
+jest.mock<Partial<typeof import('@/utils/accountPasswordEnvelope')>>(
+  '@/utils/accountPasswordEnvelope',
+  () => ({ sealSecret: jest.fn() })
+)
 
 jest.mock<Partial<typeof import('@/utils/pin')>>('@/utils/pin', () => ({
   getPin: jest.fn()
@@ -29,6 +40,9 @@ const key: Key = {
   iv: 'iv',
   secret: 'encrypted-secret'
 }
+
+const PASSWORD_KEY = { kdf: 'pbkdf2:1', key: 'password-key', salt: 'salt' }
+const SEALED = { cipher: 'c', iv: 'i', kdf: 'k', salt: 's', tag: 't', v: 1 }
 
 describe('dropSeedFromKey', () => {
   beforeEach(() => {
@@ -85,6 +99,44 @@ describe('dropSeedFromKey', () => {
       'password-protected'
     )
     expect(storeKeySecret).not.toHaveBeenCalled()
+  })
+
+  it('reseals the public key of an unlocked password-protected account', async () => {
+    const otherSecret = { extendedPublicKey: 'xpub456', mnemonic: 'zoo wrong' }
+    const publicSecret = {
+      extendedPublicKey: 'xpub123',
+      externalDescriptor: undefined,
+      fingerprint: 'abcdef12',
+      internalDescriptor: undefined
+    }
+    useAccountVaultSessionStore.getState().setUnlockedVault('acc-1', {
+      passwordKey: PASSWORD_KEY,
+      secrets: [
+        {
+          extendedPublicKey: 'xpub123',
+          fingerprint: 'abcdef12',
+          mnemonic: 'abandon abandon about',
+          passphrase: 'secret'
+        },
+        otherSecret
+      ]
+    })
+    jest.mocked(sealSecret).mockReturnValue({ locked: SEALED })
+
+    await expect(dropSeedFromKey('acc-1', key, 0)).resolves.toStrictEqual(key)
+
+    expect(sealSecret).toHaveBeenCalledWith(publicSecret, PASSWORD_KEY)
+    expect(storeKeySecret).toHaveBeenCalledWith(
+      'acc-1',
+      0,
+      `encrypted:${JSON.stringify({ locked: SEALED })}`,
+      'new-iv'
+    )
+    expect(getUnlockedVault('acc-1')?.secrets).toStrictEqual([
+      publicSecret,
+      otherSecret
+    ])
+    useAccountVaultSessionStore.getState().clearAllUnlockedVaults()
   })
 
   it('rejects a decrypted payload that is not a secret and keeps storage untouched', async () => {

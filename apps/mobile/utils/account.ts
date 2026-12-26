@@ -2,10 +2,21 @@ import { INITIAL_DISPLAY_INDEX } from '@/constants/account'
 import { SEND_SYNC_WARNING_AFTER_MS } from '@/constants/sync'
 import { SELF_SEND_TAG } from '@/constants/transaction'
 import { getKeySecret, storeKeySecret } from '@/storage/encrypted'
+import {
+  getUnlockedVault,
+  useAccountVaultSessionStore
+} from '@/store/accountVaultSession'
+import type { UnlockedAccountVault } from '@/store/accountVaultSession'
 import { SecretSchema } from '@/types/models/Account'
-import type { Account, Key, Secret } from '@/types/models/Account'
+import type {
+  Account,
+  Key,
+  Secret,
+  UnlockedSecret
+} from '@/types/models/Account'
+import { sealSecret } from '@/utils/accountPasswordEnvelope'
 import { getAccountAddressSets } from '@/utils/address'
-import { aesDecrypt, aesEncrypt } from '@/utils/crypto'
+import { aesDecrypt, aesEncrypt, randomIv } from '@/utils/crypto'
 import { decryptKeySecret } from '@/utils/decryption'
 import { secretHoldsSeed } from '@/utils/key'
 import { addLabelTag } from '@/utils/parse'
@@ -193,11 +204,58 @@ export function updateAccountObjectLabels(account: Account) {
   return updatedAccount
 }
 
+function withoutSeed({
+  extendedPublicKey,
+  externalDescriptor,
+  fingerprint,
+  internalDescriptor
+}: Secret): UnlockedSecret {
+  return {
+    extendedPublicKey,
+    externalDescriptor,
+    fingerprint,
+    internalDescriptor
+  }
+}
+
+async function dropSeedFromUnlockedKey(
+  accountId: string,
+  keyIndex: number,
+  { passwordKey, secrets }: UnlockedAccountVault
+) {
+  const secret = withoutSeed(secrets[keyIndex])
+  const iv = randomIv()
+  const encryptedSecret = await aesEncrypt(
+    JSON.stringify(sealSecret(secret, passwordKey)),
+    await getPin(),
+    iv
+  )
+  await storeKeySecret(accountId, keyIndex, encryptedSecret, iv)
+
+  // The app may have locked meanwhile, which must not reopen the vault.
+  const vault = getUnlockedVault(accountId)
+  if (vault) {
+    useAccountVaultSessionStore.getState().setUnlockedVault(accountId, {
+      ...vault,
+      secrets: vault.secrets.map((current, slot) =>
+        slot === keyIndex ? secret : current
+      )
+    })
+  }
+}
+
+/** Deletes the seed for good and keeps the public key, so the account still syncs. */
 export async function dropSeedFromKey(
   accountId: string,
   key: Key,
   keyIndex: number
 ) {
+  const unlockedVault = getUnlockedVault(accountId)
+  if (unlockedVault) {
+    await dropSeedFromUnlockedKey(accountId, keyIndex, unlockedVault)
+    return { ...key }
+  }
+
   const pin = await getPin()
   const stored = await getKeySecret(accountId, keyIndex)
   if (!stored) {
@@ -211,13 +269,7 @@ export async function dropSeedFromKey(
   if (decryptedSecret.locked) {
     throw new Error('Cannot drop the seed of a password-protected key')
   }
-  const secretWithoutSeed: Secret = {
-    extendedPublicKey: decryptedSecret.extendedPublicKey,
-    externalDescriptor: decryptedSecret.externalDescriptor,
-    fingerprint: decryptedSecret.fingerprint,
-    internalDescriptor: decryptedSecret.internalDescriptor
-  }
-  const stringifiedSecret = JSON.stringify(secretWithoutSeed)
+  const stringifiedSecret = JSON.stringify(withoutSeed(decryptedSecret))
   const encryptedSecret = await aesEncrypt(stringifiedSecret, pin, stored.iv)
   await storeKeySecret(accountId, keyIndex, encryptedSecret, stored.iv)
   return { ...key }
@@ -232,15 +284,7 @@ export function dropSeedFromKeyInMemory(key: Key): Key {
   if (typeof secret !== 'object') {
     throw new TypeError('Expected unencrypted secret object')
   }
-  return {
-    ...key,
-    secret: {
-      extendedPublicKey: secret.extendedPublicKey,
-      externalDescriptor: secret.externalDescriptor,
-      fingerprint: secret.fingerprint,
-      internalDescriptor: secret.internalDescriptor
-    }
-  }
+  return { ...key, secret: withoutSeed(secret) }
 }
 
 /**

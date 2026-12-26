@@ -39,13 +39,13 @@ import {
   clearAccountStatusHashCache,
   clearAllStatusHashCaches
 } from '@/storage/electrumStatusCache'
-import { deleteAllKeySecrets, deleteKeySecret } from '@/storage/encrypted'
+import { deleteAllKeySecrets } from '@/storage/encrypted'
 import { useNostrStore } from '@/store/nostr'
 import type { Label } from '@/types/bips/329'
 import type { Account, SyncProgress, SyncStatus } from '@/types/models/Account'
 import type { NostrAccount, NostrDM } from '@/types/models/Nostr'
 import type { Transaction } from '@/types/models/Transaction'
-import { createResetKey, dropSeedFromKey } from '@/utils/account'
+import { dropSeedFromKey } from '@/utils/account'
 import {
   applyAddrLabelToAccount,
   applyImportLabelsToAccount,
@@ -145,7 +145,6 @@ type AccountsAction = {
     accountId: Account['id'],
     keyIndex: number
   ) => Promise<{ success: boolean; message: string }>
-  resetKey: (accountId: Account['id'], keyIndex: number) => void
   excludeUtxoOutpoints: (accountId: Account['id'], outpoints: string[]) => void
   includeUtxoOutpoints: (accountId: Account['id'], outpoints: string[]) => void
   hydrateUnlockedAccountInStore: (account: Account) => void
@@ -516,33 +515,6 @@ const useAccountsStore = create<AccountsState & AccountsAction>()(
           (stored) => stored.id !== previousId && stored.id !== dm.id
         )
         account.nostr.dms = sortDmsByCreatedAt([...withoutPrevious, dm])
-      })
-    },
-    resetKey: (accountId, keyIndex) => {
-      const resetKeyData = createResetKey(keyIndex)
-
-      const account = get().accounts.find((a) => a.id === accountId)
-      if (!account) {
-        return
-      }
-
-      deleteKeySecret(accountId, keyIndex)
-      const updatedKeys = [...account.keys]
-      updatedKeys[keyIndex] = resetKeyData
-      if (account.passwordProtected) {
-        updateFullAccountDb({ ...account, keys: updatedKeys })
-      } else {
-        updateAccountKeysDb(accountId, updatedKeys)
-      }
-
-      set((state) => {
-        const accountIndex = state.accounts.findIndex(
-          (acc) => acc.id === accountId
-        )
-        if (accountIndex === -1) {
-          return
-        }
-        state.accounts[accountIndex].keys[keyIndex] = resetKeyData
       })
     },
     scrubLockedAccountInStore: (accountId) => {

@@ -110,14 +110,9 @@ function SSMultisigKeyControl({
       state.scriptVersion
     ])
   )
-  const [updateKeyName, resetKeyExisting, dropSeedFromKeyExisting] =
-    useAccountsStore(
-      useShallow((state) => [
-        state.updateKeyName,
-        state.resetKey,
-        state.dropSeedFromKey
-      ])
-    )
+  const [updateKeyName, dropSeedFromKeyExisting] = useAccountsStore(
+    useShallow((state) => [state.updateKeyName, state.dropSeedFromKey])
+  )
   const network = useBlockchainStore((state) => state.selectedNetwork)
 
   // Use account's script version in settings mode, global script version in creation mode
@@ -260,26 +255,30 @@ function SSMultisigKeyControl({
     setSeedDropped(true)
   }
 
+  async function resetExistingKey(existingAccountId: string) {
+    const result = await dropSeedFromKeyExisting(existingAccountId, index)
+    if (!result.success) {
+      toast.error(t('account.seed.resetKeyError'))
+      return
+    }
+    setSeedDropped(true)
+    toast.success(t('account.seed.resetKeySuccess'))
+  }
+
   function handleResetKey() {
     if (!keyDetails) {
       return
     }
-
-    const existingAccountId = isSettingsMode ? accountId : undefined
-
-    try {
-      if (existingAccountId) {
-        resetKeyExisting(existingAccountId, index)
-      } else {
-        resetKey(index)
-      }
-      setLocalKeyName('')
-      setExtractedPublicKey('')
-      setSeedDropped(false)
-      toast.success(t('account.seed.resetKeySuccess'))
-    } catch {
-      toast.error(t('account.seed.resetKeyError'))
+    if (isSettingsMode && accountId) {
+      void resetExistingKey(accountId)
+      return
     }
+
+    resetKey(index)
+    setLocalKeyName('')
+    setExtractedPublicKey('')
+    setSeedDropped(false)
+    toast.success(t('account.seed.resetKeySuccess'))
   }
 
   function handleKeyNameChange(newName: string) {
@@ -340,11 +339,13 @@ function SSMultisigKeyControl({
             variant="outline"
           />
         ) : null}
-        <SSButton
-          label={t('account.seed.resetKey')}
-          onPress={() => handleCompletedKeyAction('resetKey')}
-          variant="danger"
-        />
+        {hasSeed || !isSettingsMode ? (
+          <SSButton
+            label={t('account.seed.resetKey')}
+            onPress={() => handleCompletedKeyAction('resetKey')}
+            variant="danger"
+          />
+        ) : null}
       </>
     )
   }
