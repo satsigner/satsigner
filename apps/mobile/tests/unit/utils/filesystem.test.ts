@@ -1,6 +1,6 @@
 import * as FileSystem from 'expo-file-system/legacy'
 import * as Sharing from 'expo-sharing'
-import { Platform } from 'react-native'
+import { Platform, Share } from 'react-native'
 
 import { saveDocument } from '@/modules/saf-save'
 import {
@@ -43,7 +43,12 @@ jest.mock<typeof import('expo-document-picker')>(
 )
 
 jest.mock<typeof import('react-native')>('react-native', () => ({
-  Platform: { OS: 'ios' }
+  Platform: { OS: 'ios' },
+  Share: {
+    dismissedAction: 'dismissedAction',
+    share: jest.fn(),
+    sharedAction: 'sharedAction'
+  }
 }))
 
 const mockIsAvailable = jest.mocked(Sharing.isAvailableAsync)
@@ -279,22 +284,21 @@ describe('saveExistingFile', () => {
 })
 
 describe('saveFile', () => {
+  const BACKUP = {
+    fileContent: '{"v":1}',
+    filename: 'satsigner-backup.json',
+    mimeType: 'application/json'
+  }
+
   beforeEach(() => {
     jest.clearAllMocks()
-    Platform.OS = 'android'
   })
 
-  it('writes UTF-8 content through the native save-as picker', async () => {
+  it('writes UTF-8 content through the native save-as picker on Android', async () => {
+    Platform.OS = 'android'
     mockSaveDocument.mockResolvedValueOnce(true)
 
-    const didSave = await saveFile({
-      dialogTitle: 'Backup data',
-      fileContent: '{"v":1}',
-      filename: 'satsigner-backup.json',
-      mimeType: 'application/json'
-    })
-
-    expect(didSave).toBe(true)
+    await expect(saveFile(BACKUP)).resolves.toBe(true)
     expect(mockSaveDocument).toHaveBeenCalledWith(
       'satsigner-backup.json',
       'application/json',
@@ -302,6 +306,35 @@ describe('saveFile', () => {
       'utf8'
     )
     expect(mockWriteAsString).not.toHaveBeenCalled()
-    expect(mockShare).not.toHaveBeenCalled()
+    expect(Share.share).not.toHaveBeenCalled()
+  })
+
+  describe('on iOS', () => {
+    const BACKUP_URI = 'file:///cache/exports/satsigner-backup.json'
+
+    beforeEach(() => {
+      Platform.OS = 'ios'
+    })
+
+    it('reports a save once the share sheet handed the file over', async () => {
+      jest
+        .mocked(Share.share)
+        .mockResolvedValueOnce({ action: Share.sharedAction })
+
+      await expect(saveFile(BACKUP)).resolves.toBe(true)
+      expect(mockWriteAsString).toHaveBeenCalledWith(BACKUP_URI, '{"v":1}')
+      expect(Share.share).toHaveBeenCalledWith({ url: BACKUP_URI })
+    })
+
+    it('reports no save when the share sheet was closed', async () => {
+      jest
+        .mocked(Share.share)
+        .mockResolvedValueOnce({ action: Share.dismissedAction })
+
+      await expect(saveFile(BACKUP)).resolves.toBe(false)
+      expect(mockDelete.mock.invocationCallOrder.at(-1)).toBeGreaterThan(
+        jest.mocked(Share.share).mock.invocationCallOrder[0]
+      )
+    })
   })
 })

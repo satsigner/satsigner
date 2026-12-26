@@ -323,7 +323,6 @@ export default function Developer() {
         'file'
       )
       const didSave = await saveFile({
-        dialogTitle: t('settings.developer.backupData'),
         fileContent: encryptedPayload,
         filename,
         mimeType: 'application/json'

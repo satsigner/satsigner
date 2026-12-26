@@ -122,49 +122,46 @@ export default function ExplorerBlockDetail() {
     router.push(`/explorer/block/${block.id}/hex`)
   }
 
-  async function saveBlockHex(hex: string, height: number) {
-    await saveFile({
-      dialogTitle: tn('downloadRawHex'),
-      fileContent: hex,
-      filename: `block-${height}.hex`,
-      mimeType: 'text/plain'
-    })
+  async function saveBlockHex(
+    height: number,
+    fetchHex: () => ReturnType<typeof fetchExplorerBlockRawHex>
+  ) {
+    setLoadingHex(true)
+    try {
+      const { hex } = await fetchHex().finally(() => setLoadingHex(false))
+      await saveFile({
+        fileContent: hex,
+        filename: `block-${height}.hex`,
+        mimeType: 'text/plain'
+      })
+    } catch {
+      toast.error(tn('downloadRawHexError'))
+    }
   }
 
-  async function handleDownloadHex() {
+  function handleDownloadHex() {
     if (!block?.id || !rawBlockCapability.available) {
       return
     }
-    setLoadingHex(true)
-    try {
-      const { hex } = await fetchExplorerBlockRawHex(
-        block.id,
+    const { height, id } = block
+    saveBlockHex(height, () =>
+      fetchExplorerBlockRawHex(
+        id,
         server.url,
         server.backend,
         server.rpcCredentials
       )
-      await saveBlockHex(hex, block.height)
-    } catch {
-      toast.error(tn('downloadRawHexError'))
-    }
-    setLoadingHex(false)
+    )
   }
 
-  async function handleDownloadHexFromMempool() {
+  function handleDownloadHexFromMempool() {
     if (!block?.id) {
       return
     }
-    setLoadingHex(true)
-    try {
-      const { hex } = await fetchExplorerBlockRawHexFromMempool(
-        block.id,
-        mempoolOracle
-      )
-      await saveBlockHex(hex, block.height)
-    } catch {
-      toast.error(tn('downloadRawHexError'))
-    }
-    setLoadingHex(false)
+    const { height, id } = block
+    saveBlockHex(height, () =>
+      fetchExplorerBlockRawHexFromMempool(id, mempoolOracle)
+    )
   }
 
   return (

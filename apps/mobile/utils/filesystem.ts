@@ -1,7 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker'
 import * as FileSystem from 'expo-file-system/legacy'
 import * as Sharing from 'expo-sharing'
-import { Platform } from 'react-native'
+import { Platform, Share } from 'react-native'
 
 import { saveDocument } from '@/modules/saf-save'
 import { sanitizeFilenamePart } from '@/utils/safePath'
@@ -53,23 +53,39 @@ async function deleteSharedCopy(uri: string) {
   }
 }
 
+async function withExportCopy<T>(
+  filename: string,
+  fileContent: string,
+  share: (fileUri: string) => Promise<T>
+) {
+  const fileUri = `${EXPORT_DIR}${sanitizeExportFilename(filename)}`
+
+  await deleteExportCopies()
+  await FileSystem.makeDirectoryAsync(EXPORT_DIR, { intermediates: true })
+  try {
+    await FileSystem.writeAsStringAsync(fileUri, fileContent)
+    return await share(fileUri)
+  } finally {
+    await deleteSharedCopy(EXPORT_DIR)
+  }
+}
+
 export async function shareFile({
   filename,
   fileContent,
   dialogTitle,
   mimeType
 }: ShareFileProps) {
-  const safeFilename = sanitizeExportFilename(filename)
-  const fileUri = `${EXPORT_DIR}${safeFilename}`
+  await withExportCopy(filename, fileContent, (fileUri) =>
+    Sharing.shareAsync(fileUri, { dialogTitle, mimeType })
+  )
+}
 
-  await deleteExportCopies()
-  await FileSystem.makeDirectoryAsync(EXPORT_DIR, { intermediates: true })
-  try {
-    await FileSystem.writeAsStringAsync(fileUri, fileContent)
-    await Sharing.shareAsync(fileUri, { dialogTitle, mimeType })
-  } finally {
-    await deleteSharedCopy(EXPORT_DIR)
-  }
+// expo-sharing settles the same way after a save and after the sheet was
+// closed. On iOS, React Native's own share sheet tells the two apart.
+async function saveWithShareSheet(fileUri: string) {
+  const { action } = await Share.share({ url: fileUri })
+  return action === Share.sharedAction
 }
 
 /** Up to version 0.3.15, exported files stayed in the document directory. */
@@ -144,24 +160,26 @@ export async function saveExistingFile({
   return true
 }
 
-export async function saveFile({
+type SaveFileProps = Pick<
+  ShareFileProps,
+  'fileContent' | 'filename' | 'mimeType'
+>
+
+/** Resolves to whether the file was saved or handed to another app. */
+export function saveFile({
   filename,
   fileContent,
-  dialogTitle,
   mimeType
-}: ShareFileProps): Promise<boolean> {
-  const safeFilename = sanitizeExportFilename(filename)
+}: SaveFileProps): Promise<boolean> {
   if (Platform.OS === 'android') {
-    return saveDocument(safeFilename, mimeType, fileContent, 'utf8')
+    return saveDocument(
+      sanitizeExportFilename(filename),
+      mimeType,
+      fileContent,
+      'utf8'
+    )
   }
-
-  await shareFile({
-    dialogTitle,
-    fileContent,
-    filename: safeFilename,
-    mimeType
-  })
-  return true
+  return withExportCopy(filename, fileContent, saveWithShareSheet)
 }
 
 export type PickFileMimeType =
