@@ -32,6 +32,7 @@ export const addressTableStyles = StyleSheet.create({
     width: '10%'
   },
   container: {
+    flex: 1,
     paddingBottom: 10,
     paddingHorizontal: Layout.mainContainer.paddingHorizontal,
     paddingTop: 10

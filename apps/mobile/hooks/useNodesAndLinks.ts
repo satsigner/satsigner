@@ -14,7 +14,8 @@ import {
   classifyChartOutputs
 } from '@/utils/stonewall'
 import { estimateTransactionSize, weightToVsize } from '@/utils/transaction'
-import type { MultisigSpendPolicy } from '@/utils/transaction'
+import type { MultisigSpendPolicy, TransactionSize } from '@/utils/transaction'
+import { getPaidFeeRate } from '@/utils/transactionFunding'
 import { getUtxoOutpoint } from '@/utils/utxo'
 
 import type { ExtendedTransaction } from './useInputTransactions'
@@ -92,6 +93,8 @@ type UseNodesAndLinksProps = Pick<
   feeRate: number
   /** When set, use this confirmed fee instead of feeRate × estimated vsize. */
   minerFeeSats?: number
+  /** Size of a transaction that already exists; estimated when not set. */
+  knownSize?: TransactionSize
   /** Sizes the inputs of a multisig account by its policy. */
   multisig?: MultisigSpendPolicy
   elevatedFeeRateHighlight?: boolean
@@ -212,6 +215,7 @@ export const useNodesAndLinks = ({
   outputs,
   feeRate,
   minerFeeSats,
+  knownSize,
   multisig,
   elevatedFeeRateHighlight = false,
   ownAddresses = NO_OWN_ADDRESSES,
@@ -230,16 +234,18 @@ export const useNodesAndLinks = ({
     if (inputs.size > 0 && transactions.size > 0) {
       const blockDepth = maxExistingDepth + 2
 
-      const { size, vsize } = estimateTransactionSize(
-        [...inputs.values()],
-        outputs,
-        { multisig }
-      )
+      const { size, vsize } =
+        knownSize ??
+        estimateTransactionSize([...inputs.values()], outputs, { multisig })
       const minerFee =
         minerFeeSats !== undefined
           ? Math.max(0, Math.round(minerFeeSats))
           : Math.round(feeRate * vsize)
-      const displayFeeRate = vsize > 0 ? minerFee / vsize : feeRate
+      const displayFeeRate = getPaidFeeRate({
+        chosenFeeRate: feeRate,
+        minerFeeSats: minerFee,
+        vsize
+      })
 
       const totalInputValue = [...inputs.values()].reduce(
         (sum, input) => sum + input.value,
@@ -391,6 +397,7 @@ export const useNodesAndLinks = ({
     outputs,
     feeRate,
     minerFeeSats,
+    knownSize,
     multisig,
     elevatedFeeRateHighlight,
     btcPrice,

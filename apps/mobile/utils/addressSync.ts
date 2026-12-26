@@ -2,6 +2,7 @@ import * as bitcoinjs from 'bitcoinjs-lib'
 
 import type { AddressSnapshot } from '@/api/addressSync'
 import type { Account } from '@/types/models/Account'
+import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
 import type { Network } from '@/types/settings/blockchain'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
@@ -80,4 +81,64 @@ export function applyAddressSnapshot(
       ...addressUtxos
     ]
   }
+}
+
+function sumWatchedOutputs(transaction: Transaction, addresses: Set<string>) {
+  let total = 0
+  for (const output of transaction.vout) {
+    total += addresses.has(output.address) ? output.value : 0
+  }
+  return total
+}
+
+function sumWatchedInputs(
+  transaction: Transaction,
+  watchedOutputs: Map<string, number>
+) {
+  let total = 0
+  for (const { previousOutput } of transaction.vin) {
+    total += watchedOutputs.get(getUtxoOutpoint(previousOutput)) ?? 0
+  }
+  return total
+}
+
+/**
+ * Totals every transaction over all addresses of the account, as a snapshot
+ * only counts its own address. The outputs an address spends are found in the
+ * stored history; an amount already known is never lowered, in case the server
+ * did not return the transaction that created one of them.
+ */
+export function combineAddressAmounts(account: Account): Transaction[] {
+  const addresses = new Set(account.addresses.map(({ address }) => address))
+  const watchedOutputs = new Map(
+    account.transactions.flatMap(({ id, vout }) =>
+      vout.flatMap((output, index) =>
+        addresses.has(output.address)
+          ? [
+              [
+                getUtxoOutpoint({ txid: id, vout: index }),
+                output.value
+              ] as const
+            ]
+          : []
+      )
+    )
+  )
+
+  return account.transactions.map((transaction) => {
+    const received = Math.max(
+      transaction.received,
+      sumWatchedOutputs(transaction, addresses)
+    )
+    const sent = Math.max(
+      transaction.sent,
+      sumWatchedInputs(transaction, watchedOutputs)
+    )
+    return {
+      ...transaction,
+      received,
+      sent,
+      type: received > sent ? 'receive' : 'send'
+    }
+  })
 }

@@ -7,6 +7,7 @@ const MAX_PORT = 65_535
 const HTTP_PROTOCOLS = new Set(['http:', 'https:'])
 const HTTPS_PROTOCOLS = new Set(['https:'])
 const WSS_PROTOCOLS = new Set(['wss:'])
+const API_PATH_SUFFIX_REGEX = /(?:\/api)?\/*$/
 
 function hasUrlProtocol(url: string, protocols: ReadonlySet<string>): boolean {
   try {
@@ -26,6 +27,11 @@ export function isHttpsUrl(url: string): boolean {
 
 export function isWssUrl(url: string): boolean {
   return hasUrlProtocol(url, WSS_PROTOCOLS)
+}
+
+/** Block explorer page of a transaction, from the explorer's API address. */
+export function getExplorerTxUrl(mempoolApiUrl: string, txid: string): string {
+  return `${mempoolApiUrl.replace(API_PATH_SUFFIX_REGEX, '')}/tx/${txid}`
 }
 
 export async function openUrl(url: string) {

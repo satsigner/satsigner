@@ -30,8 +30,6 @@ import { parseLabel } from '@/utils/parse'
 import SSPressable from './SSPressable'
 
 const TABLE_WIDTH_RATIO = 1.2
-const TABLE_BODY_HEIGHT_RATIO = 0.32
-const TABLE_BODY_HEIGHT_RATIO_EXPANDED = 0.62
 const LABEL_TRUNCATE_CHARS = 14
 
 type SSArkAddressesViewProps = Pick<DisplayPreferences, 'privacyMode'> & {
@@ -65,14 +63,11 @@ function SSArkAddressesView({
   emptyComponent,
   privacyMode
 }: SSArkAddressesViewProps) {
-  const { width: screenWidth, height: screenHeight } = useWindowDimensions()
+  const { width: screenWidth } = useWindowDimensions()
   const [view, setView] = useState<'table' | 'list'>('table')
   const [sortDirection, setSortDirection] = useState<Direction>('desc')
 
   const tableWidth = screenWidth * TABLE_WIDTH_RATIO
-  const tableBodyMaxHeight =
-    screenHeight *
-    (expand ? TABLE_BODY_HEIGHT_RATIO_EXPANDED : TABLE_BODY_HEIGHT_RATIO)
 
   const sortedAddresses = addresses.toSorted((a, b) =>
     sortDirection === 'asc' ? a.index - b.index : b.index - a.index
@@ -192,7 +187,6 @@ function SSArkAddressesView({
           </SSHStack>
           <ScrollView
             nestedScrollEnabled
-            style={{ maxHeight: tableBodyMaxHeight }}
             contentContainerStyle={styles.tableBodyContent}
           >
             <SSVStack gap="none">

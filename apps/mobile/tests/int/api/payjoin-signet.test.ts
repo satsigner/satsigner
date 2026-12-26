@@ -387,7 +387,7 @@ describe('payjoin Sample (segwit) Signet wallet secret', () => {
       expect(
         usePayjoinSessionsStore
           .getState()
-          .getActiveSenderSession('sender-sample')?.id
+          .getActiveSenderSession('sender-sample', handle.pjUri)?.id
       ).toBe(started.session.id)
     }
   })

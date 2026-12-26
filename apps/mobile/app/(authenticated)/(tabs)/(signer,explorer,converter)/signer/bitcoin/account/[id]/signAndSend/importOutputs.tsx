@@ -1,7 +1,8 @@
 import * as Clipboard from 'expo-clipboard'
-import { useRouter } from 'expo-router'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
 import { ScrollView, View } from 'react-native'
+import { toast } from 'sonner-native'
 
 import SSButton from '@/components/SSButton'
 import SSText from '@/components/SSText'
@@ -9,33 +10,42 @@ import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn as _tn } from '@/locales'
+import { useAccountsStore } from '@/store/accounts'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import { Colors } from '@/styles'
+import { formatMessage } from '@/utils/notice'
+import { getImportedOutputsError } from '@/utils/outputImport'
 import { parseTXOutputs } from '@/utils/parse'
 
 const tn = _tn('transaction.build.options.importOutputs')
 
 function ImportOuputs() {
   const router = useRouter()
-  const [importedOutputs, setImportedOutputs] = useState(() =>
-    tn('emptyContent')
+  const { id } = useLocalSearchParams<{ id: string }>()
+  const network = useAccountsStore(
+    (state) => state.accounts.find((account) => account.id === id)?.network
   )
-  const [validInput, setValidInput] = useState(false)
+  const [importedText, setImportedText] = useState('')
 
   const addOutput = useTransactionBuilderStore((state) => state.addOutput)
 
-  async function readFromClibpoard() {
+  const importedOutputs = parseTXOutputs(importedText)
+  const importError =
+    network && getImportedOutputsError(importedOutputs, network)
+  const canImport =
+    network !== undefined && importedOutputs.length > 0 && !importError
+
+  async function readFromClipboard() {
     const text = await Clipboard.getStringAsync()
-    if (text) {
-      setImportedOutputs(text)
+    if (!text.trim()) {
+      toast.error(t('common.error.noClipboardData'))
+      return
     }
-    setValidInput(true)
+    setImportedText(text)
   }
 
   function importOutputs() {
-    const parsedOutputs = parseTXOutputs(importedOutputs)
-
-    for (const output of parsedOutputs) {
+    for (const output of importedOutputs) {
       addOutput(output)
     }
     router.back()
@@ -62,17 +72,22 @@ function ImportOuputs() {
               }}
             >
               <SSText color="white" size="md" type="mono">
-                {importedOutputs}
+                {importedText || tn('emptyContent')}
               </SSText>
             </View>
           </ScrollView>
+          {importError ? (
+            <SSText center style={{ color: Colors.warning }}>
+              {formatMessage(importError)}
+            </SSText>
+          ) : null}
         </SSVStack>
         <SSVStack>
           <SSHStack>
             <SSButton
               label="PASTE"
               style={{ flexGrow: 1, width: '45%' }}
-              onPress={readFromClibpoard}
+              onPress={readFromClipboard}
             />
             <SSButton
               label="SCAN QRCODE"
@@ -85,7 +100,7 @@ function ImportOuputs() {
             label={tn('button')}
             variant="secondary"
             onPress={importOutputs}
-            disabled={!validInput}
+            disabled={!canImport}
           />
           <SSButton
             uppercase

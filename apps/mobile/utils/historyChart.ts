@@ -4,6 +4,7 @@ import { timeFormat } from 'd3-time-format'
 
 import { getLocalPriceCloses } from '@/api/localPrices'
 import { SATS_PER_BITCOIN } from '@/constants/btc'
+import { PRIVACY_MASK } from '@/constants/privacy'
 import { Colors } from '@/styles'
 import type { Currency } from '@/types/models/Blockchain'
 import type { Transaction } from '@/types/models/Transaction'
@@ -348,6 +349,7 @@ export function buildTxXAxisLabels({
   chartHeight,
   zeroPadding,
   blockchainHeight,
+  privacyMode,
   showTransactionInfo
 }: TxXAxisLabelsParams): TxXAxisLabel[] {
   if (!showTransactionInfo) {
@@ -379,17 +381,18 @@ export function buildTxXAxisLabels({
           ? '0 confs'
           : `${numberCommaFormatter(confirmationsCount)} confs`
         : undefined
+    const amountString = `${amount >= 0 ? '+' : ''}${formatNumber(
+      amount,
+      0,
+      zeroPadding
+    )}`
     return {
-      amountString: `${amount >= 0 ? '+' : ''}${formatNumber(
-        amount,
-        0,
-        zeroPadding
-      )}`,
+      amountString: privacyMode ? PRIVACY_MASK : amountString,
       confirmations,
-      fee: t.fee,
+      fee: privacyMode ? undefined : t.fee,
       hasChange,
       index: t.index,
-      label: t.label,
+      label: privacyMode ? undefined : t.label,
       numberOfInput,
       numberOfOutput,
       textColor: '',
@@ -430,6 +433,16 @@ export function buildTxXAxisLabels({
   }))
 }
 
+function maskTxInfoLabel(label: TxInfoLabel): TxInfoLabel {
+  return {
+    ...label,
+    amount: undefined,
+    fiatValue: undefined,
+    historicalFiatValue: undefined,
+    memo: PRIVACY_MASK
+  }
+}
+
 export function buildTxInfoLabels({
   validChartData,
   transactionsMap,
@@ -437,6 +450,7 @@ export function buildTxInfoLabels({
   yScale,
   chartWidth,
   chartHeight,
+  privacyMode,
   showAmount,
   showLabel,
   showFiatOnChart,
@@ -550,7 +564,7 @@ export function buildTxInfoLabels({
       }
     }
   }
-  return initialLabels
+  return privacyMode ? initialLabels.map(maskTxInfoLabel) : initialLabels
 }
 
 export const HISTORY_CHART_Y_HEADROOM = 1.2
@@ -562,6 +576,13 @@ const FIAT_AXIS_SI_PREFIX_MIN = 1000
 
 const formatFiatAxisPlain = format('~r')
 const formatFiatAxisWithSiPrefix = format('.3~s')
+
+export const formatSatsAxisTick = format('.3s')
+
+/** Axis label while privacy mode hides what the wallet holds. */
+export function maskAxisTick() {
+  return PRIVACY_MASK
+}
 
 export function formatFiatAxisTick(value: number) {
   if (Math.abs(value) < FIAT_AXIS_SI_PREFIX_MIN) {

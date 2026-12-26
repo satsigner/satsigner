@@ -83,6 +83,7 @@ export type TxXAxisLabelsParams = {
   chartHeight: number
   zeroPadding: boolean
   blockchainHeight?: number
+  privacyMode: boolean
   showTransactionInfo: boolean
 }
 
@@ -93,6 +94,7 @@ export type TxInfoLabelsParams = {
   yScale: YScale
   chartWidth: number
   chartHeight: number
+  privacyMode: boolean
   showAmount: boolean
   showLabel: boolean
   showFiatOnChart: boolean
@@ -154,6 +156,7 @@ export type HistoryChartDisplay = Pick<
   | 'fiatCurrency'
   | 'fiatEnabled'
   | 'historicalFiatEnabled'
+  | 'privacyMode'
   | 'useZeroPadding'
 > &
   HistoryChartSettings & {

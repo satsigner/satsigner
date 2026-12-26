@@ -28,7 +28,11 @@ import type { Utxo } from '@/types/models/Utxo'
 import type { UtxoSearchParams } from '@/types/navigation/searchParams'
 import { getAccountAddressSets } from '@/utils/address'
 import { satsToFiat } from '@/utils/fiat'
-import { formatDate, formatNumber } from '@/utils/format'
+import {
+  formatDate,
+  formatMaskedFiat,
+  formatMaskedNumber
+} from '@/utils/format'
 import {
   buildKnownTxIds,
   buildOutpointLabelsByRef,
@@ -93,9 +97,9 @@ function UtxoDetails({
   const blockHeight = tx?.blockHeight ? tx.blockHeight.toString() : ''
   const blockTime = tx?.timestamp ? formatDate(tx.timestamp) : ''
   const vout = utxo ? utxo.vout.toString() : ''
-  const value = utxo?.value ? formatNumber(utxo.value) : ''
+  const value = utxo?.value ? formatMaskedNumber(utxo.value, privacyMode) : ''
   const fiatValue = utxo?.value
-    ? `${formatNumber(satsToFiat(utxo.value, btcPrice, fiatEnabled), 2)} ${fiatCurrency}`
+    ? `${formatMaskedFiat(satsToFiat(utxo.value, btcPrice, fiatEnabled), privacyMode)} ${fiatCurrency}`
     : ''
 
   const [showTransactionFlowChart, showUtxoFlowChart] = useChartSettingStore(
@@ -218,6 +222,7 @@ function UtxoDetails({
                   selectedOutputIndex={utxo?.vout}
                   dimUnselected
                   scale={0.9}
+                  privacyMode={privacyMode}
                   onOpenLinkedTx={(linkedTxId) =>
                     router.push(
                       `/signer/bitcoin/account/${accountId}/transaction/${linkedTxId}`

@@ -9,6 +9,7 @@ import { t } from '@/locales'
 import { Colors, Typography } from '@/styles'
 import type { MempoolStatistics } from '@/types/models/Blockchain'
 import { bytes } from '@/utils/bytes'
+import { spaceLabelTops } from '@/utils/chartLabels'
 
 const sansSerif = require('@/assets/fonts/Geist-Medium.ttf')
 
@@ -249,22 +250,17 @@ function SSFeeRateChart({
                       return { key, top: y - LABEL_FONT_SIZE }
                     })
                     .filter((x): x is { key: YKey; top: number } => x !== null)
-                  const spaced = [...withTops]
-                  for (let i = spaced.length - 2; i >= 0; i -= 1) {
-                    const below = spaced[i + 1].top + LABEL_LINE_HEIGHT
-                    if (spaced[i].top < below) {
-                      spaced[i].top = Math.min(
-                        below,
-                        bounds.bottom - LABEL_FONT_SIZE
-                      )
+                  const tops = spaceLabelTops(
+                    withTops.map(({ top }) => top),
+                    {
+                      lineHeight: LABEL_LINE_HEIGHT,
+                      maxTop:
+                        Math.min(bounds.bottom, CHART_HEIGHT) - LABEL_FONT_SIZE
                     }
-                  }
-                  labelTopsRef.current = spaced.map(({ key, top }) => ({
+                  )
+                  labelTopsRef.current = withTops.map(({ key }, index) => ({
                     key,
-                    top: Math.max(
-                      0,
-                      Math.min(top, CHART_HEIGHT - LABEL_FONT_SIZE)
-                    )
+                    top: tops[index]
                   }))
                 } else {
                   labelTopsRef.current = []

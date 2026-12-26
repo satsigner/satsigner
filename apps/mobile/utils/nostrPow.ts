@@ -180,6 +180,16 @@ export function getCommittedPow(event: { id: string; tags: unknown }): number {
   )
 }
 
+/** Whether an event carries at least the work asked for in the settings. */
+export function meetsPowTarget(
+  event: { id: string; tags: unknown },
+  difficulty: number
+): boolean {
+  return (
+    getCommittedPow(event) >= Math.min(difficulty, NOSTR_POW_MAX_DIFFICULTY)
+  )
+}
+
 type PowEventTemplate = {
   content: string
   created_at: number

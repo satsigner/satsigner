@@ -61,7 +61,11 @@ describe('parseArkDestination', () => {
   it('classifies an ark address as arkoor', async () => {
     mockDecoded('ark-address', 'ark1qxyz')
     await expect(parseArkDestination('ark1qxyz')).resolves.toStrictEqual({
-      draft: { address: 'ark1qxyz', kind: 'arkoor' },
+      draft: {
+        address: 'ark1qxyz',
+        kind: 'arkoor',
+        requestedAmountSats: undefined
+      },
       ok: true
     })
   })
@@ -118,9 +122,32 @@ describe('parseArkDestination', () => {
   it('classifies a bitcoin address as onchain', async () => {
     mockDecoded('bitcoin-address', 'tb1qaddress')
     await expect(parseArkDestination('tb1qaddress')).resolves.toStrictEqual({
-      draft: { address: 'tb1qaddress', kind: 'onchain' },
+      draft: {
+        address: 'tb1qaddress',
+        kind: 'onchain',
+        requestedAmountSats: undefined
+      },
       ok: true
     })
+  })
+
+  it('keeps the amount a payment link asks for', async () => {
+    mockDecoded('bitcoin-address', 'tb1qaddress', { amount: 12_000 })
+    await expect(
+      parseArkDestination('bitcoin:tb1qaddress?amount=0.00012')
+    ).resolves.toStrictEqual({
+      draft: {
+        address: 'tb1qaddress',
+        kind: 'onchain',
+        requestedAmountSats: 12_000
+      },
+      ok: true
+    })
+
+    mockDecoded('ark-address', 'ark1qxyz', { amount: 12_000 })
+    await expect(
+      parseArkDestination('bitcoin:?ark=ark1qxyz&amount=0.00012')
+    ).resolves.toMatchObject({ draft: { requestedAmountSats: 12_000 } })
   })
 
   it('reports unknown destination types as unsupported', async () => {

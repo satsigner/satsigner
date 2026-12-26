@@ -3,7 +3,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { offboardArkVtxos } from '@/api/ark'
 import { getArkAccountOrThrow } from '@/store/ark'
 import type { ArkOffboardInput } from '@/types/models/Ark'
-import { syncArkAccountAndInvalidate } from '@/utils/arkSync'
+import {
+  syncArkAccountAfterSendError,
+  syncArkAccountAndInvalidate
+} from '@/utils/arkSync'
 
 function executeArkOffboard(
   accountId: string,
@@ -26,6 +29,11 @@ export function useArkOffboard(accountId: string | null | undefined) {
         throw new Error('Ark account is required')
       }
       return executeArkOffboard(accountId, input)
+    },
+    onError: (error) => {
+      if (accountId) {
+        syncArkAccountAfterSendError(queryClient, accountId, error)
+      }
     },
     onSuccess: () => {
       if (!accountId) {

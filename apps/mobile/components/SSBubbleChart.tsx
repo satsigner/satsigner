@@ -178,6 +178,7 @@ function SSBubbleChart({
             bottom: 0,
             flex: 1,
             left: 0,
+            overflow: 'hidden',
             position: 'absolute',
             right: 0,
             top: 0

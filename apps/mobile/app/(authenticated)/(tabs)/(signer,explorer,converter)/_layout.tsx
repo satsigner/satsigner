@@ -36,6 +36,9 @@ export default function StackLayout(params: { segment?: string }) {
           contentStyle: {
             backgroundColor: Colors.gray[950]
           },
+          // iOS 26 lets a swipe anywhere on the screen go back, which takes
+          // over sliders and charts. Only the screen edge may do that.
+          fullScreenGestureEnabled: false,
           headerBackVisible: false,
           headerBackground: () => (
             <View

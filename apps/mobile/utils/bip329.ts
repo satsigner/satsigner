@@ -302,6 +302,15 @@ const CSV_CELL_PATTERN = /,(?:"((?:[^"]|"")*)"(?=,|$)|([^,]*))/g
 /** Line breaks in exported files, which may use Windows (CRLF) endings. */
 const LINE_BREAK_PATTERN = /\r?\n/
 
+/** Column of Sparrow's UTXO export that holds the outpoint. */
+const SPARROW_OUTPUT_COLUMN = 'output'
+
+/** Whether a CSV column says which transaction, output or address is labelled. */
+function isReferenceColumn(column: string) {
+  const name = column.trim().toLowerCase()
+  return name === SPARROW_OUTPUT_COLUMN || bip329Alias.get(name) === 'ref'
+}
+
 /** Splits a CSV row into cells, keeping commas inside double-quoted cells. */
 function splitCsvRow(row: string): string[] {
   return Array.from(`,${row}`.matchAll(CSV_CELL_PATTERN), ([, quoted, plain]) =>
@@ -322,6 +331,9 @@ export function CSVtoLabels(CsvText: string): Label[] {
   const rows = lines.slice(1)
   const records: Record<string, unknown>[] = []
   const columns = header.split(',')
+  if (!columns.some(isReferenceColumn)) {
+    throw new Error('Invalid CSV header')
+  }
   for (const row of rows) {
     // INFO: SPARROW WALLET uses non-standard CSV files, with empty lines and
     // comment lines. The if statement below ignores those lines in order to
@@ -351,7 +363,7 @@ export function CSVtoLabels(CsvText: string): Label[] {
       }
 
       // INFO: the following is meant to parse CSV from Sparrow.
-      if (column === 'output') {
+      if (column === SPARROW_OUTPUT_COLUMN) {
         record.type = 'output'
         record.ref = value
         continue

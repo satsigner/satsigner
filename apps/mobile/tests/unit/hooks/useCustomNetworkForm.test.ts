@@ -1,4 +1,5 @@
 import {
+  buildEsploraUrl,
   defaultElectrumPorts,
   parseCustomBackendPaste
 } from '@/hooks/useCustomNetworkForm'
@@ -73,6 +74,16 @@ describe('parseCustomBackendPaste', () => {
     )
   })
 
+  it('keeps the path of an esplora URL', () => {
+    expect(
+      parseCustomBackendPaste('https://mempool.space/signet/api/')
+    ).toStrictEqual({
+      backend: 'esplora',
+      host: 'mempool.space/signet/api',
+      port: ''
+    })
+  })
+
   it('parses http RPC URL with IP host', () => {
     expect(parseCustomBackendPaste('http://192.168.1.50:8332')).toStrictEqual({
       backend: 'rpc',
@@ -87,5 +98,19 @@ describe('parseCustomBackendPaste', () => {
     expect(parseCustomBackendPaste('')).toBeNull()
     expect(parseCustomBackendPaste('not a host')).toBeNull()
     expect(parseCustomBackendPaste('999.999.999.999')).toBeNull()
+  })
+})
+
+describe('buildEsploraUrl', () => {
+  it('puts the port between the host name and the path', () => {
+    expect(buildEsploraUrl('esplora.local/signet/api', '3000')).toBe(
+      'https://esplora.local:3000/signet/api'
+    )
+  })
+
+  it('leaves out an empty port', () => {
+    expect(buildEsploraUrl('mempool.space/signet/api', '')).toBe(
+      'https://mempool.space/signet/api'
+    )
   })
 })

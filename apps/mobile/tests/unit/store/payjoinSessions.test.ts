@@ -16,6 +16,22 @@ const NON_PRESET_TTL_MS = 42
 
 const initialSettings = useSettingsStore.getState()
 
+function buildWaitingSenderSession(mailbox: string) {
+  return buildNewSession({
+    accountId: 'sender-1',
+    address: 'tb1qtest',
+    nativeState: 'opaque-state',
+    originalPsbtBase64: 'cHNidP8=',
+    pjEndpoint: `https://payjo.in/${mailbox}`,
+    pjos: 0,
+    protocol: 'v2',
+    role: 'sender',
+    status: 'waiting',
+    ttlMs: TTL_MS,
+    uri: `bitcoin:tb1qtest?pjos=0&pj=https://payjo.in/${mailbox}`
+  })
+}
+
 describe('payjoinSessions store', () => {
   beforeEach(() => {
     usePayjoinSessionsStore.getState().clearAll()
@@ -40,26 +56,34 @@ describe('payjoinSessions store', () => {
   })
 
   it('retrieves active sender sessions with native state', () => {
-    const session = buildNewSession({
-      accountId: 'sender-1',
-      address: 'tb1qtest',
-      nativeState: 'opaque-state',
-      originalPsbtBase64: 'cHNidP8=',
-      pjEndpoint: 'https://payjo.in/x',
-      pjos: 0,
-      protocol: 'v2',
-      role: 'sender',
-      status: 'waiting',
-      ttlMs: TTL_MS,
-      uri: 'bitcoin:tb1qtest?pjos=0&pj=https://payjo.in/x'
-    })
+    const session = buildWaitingSenderSession('x')
     usePayjoinSessionsStore.getState().upsertSession(session)
+    const store = usePayjoinSessionsStore.getState()
+    expect(store.getActiveSenderSession('sender-1', session.uri)?.id).toBe(
+      session.id
+    )
+    expect(store.getActiveSenderSession('other', session.uri)).toBeUndefined()
+  })
+
+  it('keeps two sends of one account to different invoices apart', () => {
+    const first = buildWaitingSenderSession('first')
+    const second = buildWaitingSenderSession('second')
+    usePayjoinSessionsStore.getState().upsertSession(first)
+
     expect(
-      usePayjoinSessionsStore.getState().getActiveSenderSession('sender-1')?.id
-    ).toBe(session.id)
-    expect(
-      usePayjoinSessionsStore.getState().getActiveSenderSession('other')
+      usePayjoinSessionsStore
+        .getState()
+        .getActiveSenderSession('sender-1', second.uri)
     ).toBeUndefined()
+
+    usePayjoinSessionsStore.getState().upsertSession(second)
+    const store = usePayjoinSessionsStore.getState()
+    expect(store.getActiveSenderSession('sender-1', first.uri)?.id).toBe(
+      first.id
+    )
+    expect(store.getActiveSenderSession('sender-1', second.uri)?.id).toBe(
+      second.id
+    )
   })
 
   it('tracks seen inputs for replay protection', () => {

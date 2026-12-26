@@ -1,5 +1,10 @@
 import { getDb } from '@/db/connection'
-import { insertDms, replaceDm, updateDmStatus } from '@/db/mutations/nostr'
+import {
+  insertDms,
+  replaceDm,
+  updateAccountNostr,
+  updateDmStatus
+} from '@/db/mutations/nostr'
 import type { NostrDM } from '@/types/models/Nostr'
 
 import { mockQueryResult } from './queryResult'
@@ -88,6 +93,53 @@ describe('nostr DM mutations', () => {
       )
       expect(sql[2]).toMatch(/^INSERT OR IGNORE INTO nostr_dms/)
       expect(sql[3]).toBe('COMMIT')
+    })
+  })
+
+  describe('updateAccountNostr', () => {
+    it('writes relays when nothing else changes', () => {
+      updateAccountNostr('account-1', { relays: ['wss://a', 'wss://b'] })
+
+      const sql = executedSql()
+      expect(sql.some((s) => s.startsWith('UPDATE accounts'))).toBe(false)
+      expect(sql).toContain('DELETE FROM nostr_relays WHERE account_id = ?')
+      expect(execute).toHaveBeenCalledWith(
+        'INSERT INTO nostr_relays (account_id, url) VALUES (?, ?)',
+        ['account-1', 'wss://b']
+      )
+    })
+
+    it('deletes all messages when nothing else changes', () => {
+      updateAccountNostr('account-1', { dms: [] })
+
+      expect(execute).toHaveBeenCalledWith(
+        'DELETE FROM nostr_dms WHERE account_id = ?',
+        ['account-1']
+      )
+    })
+
+    it('empties names, pictures and aliases that are set to undefined', () => {
+      updateAccountNostr('account-1', {
+        deviceDisplayName: undefined,
+        devicePicture: undefined,
+        npubAliases: undefined,
+        npubProfiles: undefined
+      })
+
+      expect(execute).toHaveBeenCalledWith(
+        'UPDATE accounts SET nostr_device_display_name = ?, nostr_device_picture = ?, nostr_npub_aliases = ?, nostr_npub_profiles = ? WHERE id = ?',
+        [null, null, '{}', '{}', 'account-1']
+      )
+    })
+
+    it('leaves relays, devices and messages alone when they are not given', () => {
+      updateAccountNostr('account-1', { autoSync: true })
+
+      const sql = executedSql()
+      expect(sql).toContain(
+        'UPDATE accounts SET nostr_auto_sync = ? WHERE id = ?'
+      )
+      expect(sql.some((s) => s.startsWith('DELETE'))).toBe(false)
     })
   })
 })

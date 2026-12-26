@@ -36,6 +36,7 @@ import type {
 import { getArkSweepDestinations } from '@/utils/arkOnchainSweep'
 import { isBip38 } from '@/utils/bip38'
 import type { DetectedContent } from '@/utils/contentDetector'
+import { cleanDecimalInput } from '@/utils/decimalInput'
 import { formatMaskedNumber, formatMaskedSats } from '@/utils/format'
 import {
   decodeWif,
@@ -223,6 +224,10 @@ export default function SweepPrivateKey() {
     }
   }
 
+  function handleFeeRateChange(text: string) {
+    setFeeRateInput(cleanDecimalInput(text))
+  }
+
   function handleCancel() {
     clearSweepDraft()
     router.back()
@@ -329,7 +334,7 @@ export default function SweepPrivateKey() {
                   <SSFormLayout.Label label={t('account.sweep.feeRate')} />
                   <SSTextInput
                     value={feeRateInput}
-                    onChangeText={setFeeRateInput}
+                    onChangeText={handleFeeRateChange}
                     keyboardType="numeric"
                     status={validFeeRate ? undefined : 'invalid'}
                     error={

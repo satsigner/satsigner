@@ -1,9 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
-import { useShallow } from 'zustand/react/shallow'
 
 import { fetchChainData } from '@/api/explorerChain'
 import { useAutoConnection } from '@/hooks/useAutoConnection'
-import { useBlockchainStore } from '@/store/blockchain'
+import { useExplorerServer } from '@/hooks/useExplorerNetwork'
 import {
   retryExplorerQuery,
   withExplorerTimeout
@@ -11,21 +10,18 @@ import {
 import { time } from '@/utils/time'
 
 export function useChainData() {
-  const [selectedNetwork, configs] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork, state.configs])
-  )
-  const { server } = configs[selectedNetwork]
-  const isAuto = useAutoConnection()
+  const { network, server } = useExplorerServer()
+  const isAuto = useAutoConnection(network)
 
   return useQuery({
     enabled: isAuto,
     queryFn: () =>
-      withExplorerTimeout(fetchChainData(server, selectedNetwork), server.url),
+      withExplorerTimeout(fetchChainData(server, network), server.url),
     queryKey: [
       'chain-data',
       server.url,
       server.backend,
-      selectedNetwork,
+      network,
       server.rpcCredentials?.username
     ],
     retry: retryExplorerQuery,

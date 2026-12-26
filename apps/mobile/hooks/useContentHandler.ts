@@ -49,6 +49,7 @@ export function useContentHandler({
       onError?.(t('paste.error.incompatibleContent'))
       return
     }
+    closePasteModal()
     router.navigate(href)
   }
 

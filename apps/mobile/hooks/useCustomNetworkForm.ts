@@ -42,6 +42,8 @@ const STORED_ELECTRUM_SERVER_URL_REGEX = /^(ssl|tls|tcp):\/\/([^:/]+):(\d+)$/
 
 const TRIM_SURROUNDING_QUOTES_REGEX = /^['"]+|['"]+$/g
 
+const TRAILING_SLASHES_REGEX = /\/+$/
+
 type CustomNetworkFormData = {
   backend: Backend
   host: string
@@ -84,6 +86,19 @@ type ParsedCustomBackendPaste =
   | {
       host: string
     }
+
+/** The form keeps the API path in the host field: `mempool.space/signet/api`. */
+function esploraHostFromUrl(url: URL) {
+  return `${url.hostname}${url.pathname.replace(TRAILING_SLASHES_REGEX, '')}`
+}
+
+function buildEsploraUrl(host: string, port: string) {
+  if (!port) {
+    return `https://${host}`
+  }
+  const [hostname, ...path] = host.split('/')
+  return `https://${[`${hostname}:${port}`, ...path].join('/')}`
+}
 
 function parseElectrumUrl(normalized: string): ParsedElectrumUrl | null {
   const protocolUrlMatch = normalized.match(ELECTRUM_FULL_URL_WITH_MODE_REGEX)
@@ -166,7 +181,7 @@ function parseCustomBackendPaste(
     if (u.protocol === 'https:') {
       return {
         backend: 'esplora',
-        host: u.hostname,
+        host: esploraHostFromUrl(u),
         port: u.port && u.port !== '443' ? u.port : ''
       }
     }
@@ -208,7 +223,12 @@ function defaultElectrumPorts(network: Network): ElectrumDefaultPorts {
   return { ssl: 50_002, tcp: 50_001 }
 }
 
-export { defaultElectrumPorts, defaultRpcPort, parseCustomBackendPaste }
+export {
+  buildEsploraUrl,
+  defaultElectrumPorts,
+  defaultRpcPort,
+  parseCustomBackendPaste
+}
 export type { ParsedCustomBackendPaste }
 
 export function useCustomNetworkForm(network: Network = 'bitcoin') {
@@ -246,9 +266,7 @@ export function useCustomNetworkForm(network: Network = 'bitcoin') {
 
   function constructUrl() {
     if (formData.backend === 'esplora') {
-      return formData.port.trim()
-        ? `https://${formData.host}:${formData.port}`
-        : `https://${formData.host}`
+      return buildEsploraUrl(formData.host, formData.port.trim())
     }
     if (formData.backend === 'rpc') {
       const port = formData.port.trim() || String(defaultRpcPort(network))
@@ -351,7 +369,7 @@ export function useCustomNetworkForm(network: Network = 'bitcoin') {
         setFormData((prev) => ({
           ...prev,
           backend: 'esplora',
-          host: u.hostname,
+          host: esploraHostFromUrl(u),
           name: server.name,
           port: u.port && u.port !== '443' ? u.port : '',
           proxy: server.proxy ?? prev.proxy,

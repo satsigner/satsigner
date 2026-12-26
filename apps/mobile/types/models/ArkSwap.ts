@@ -110,4 +110,6 @@ export type ArkSwapQuote = {
   sendSats: number
   feeSats: number
   receiveSats: number
+  // Boarded sats the swap does not need. They end up in the Ark balance.
+  leftoverSats?: number
 }

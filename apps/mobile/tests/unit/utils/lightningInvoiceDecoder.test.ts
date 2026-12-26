@@ -15,4 +15,8 @@ describe('decodeLightningInvoice', () => {
     expect(decoded.payment_hash).toBe(SPEC_PAYMENT_HASH)
     expect(decoded.payment_secret).toBe(SPEC_PAYMENT_SECRET)
   })
+
+  it('expires after one hour when the invoice does not say when', () => {
+    expect(decodeLightningInvoice(SPEC_INVOICE).expiry).toBe('3600')
+  })
 })

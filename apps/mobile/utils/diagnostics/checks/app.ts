@@ -37,13 +37,12 @@ const connectivityCheck: DiagnosticCheck = {
     const state = await fetchNetInfo()
     const lines = [
       `type ${state.type}`,
-      `connected ${String(state.isConnected)}`,
-      `internet reachable ${String(state.isInternetReachable)}`
+      `connected ${String(state.isConnected)}`
     ]
     if (state.isConnected === false) {
       return { lines, status: 'fail' }
     }
-    if (state.isInternetReachable !== true) {
+    if (state.isConnected !== true) {
       return { lines, status: 'warn' }
     }
     return { lines, status: 'ok' }

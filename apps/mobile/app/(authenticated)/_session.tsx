@@ -19,6 +19,7 @@ import { useArkSwapRunner } from '@/hooks/useArkSwaps'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import { useEcashPendingMintRunner } from '@/hooks/useEcashPendingMintRunner'
 import { useFetchBitcoinPrice } from '@/hooks/useFetchBitcoinPrice'
+import { useNip46SessionResumeRunner } from '@/hooks/useNip46SessionResumeRunner'
 import useSyncAccountWithAddress from '@/hooks/useSyncAccountWithAddress'
 import useSyncAccountWithWallet from '@/hooks/useSyncAccountWithWallet'
 import { useAccountsStore } from '@/store/accounts'
@@ -110,6 +111,7 @@ function AuthenticatedSession() {
   useArkExitWatcher()
   useArkSwapRunner()
   useEcashPendingMintRunner()
+  useNip46SessionResumeRunner()
   useFetchBitcoinPrice()
 
   useEffect(() => {

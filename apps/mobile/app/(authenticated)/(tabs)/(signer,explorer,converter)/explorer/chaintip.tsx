@@ -27,12 +27,12 @@ import {
   useChainTipPriceHistory
 } from '@/hooks/useChainTipData'
 import type { DataSource } from '@/hooks/useChainTipData'
+import { useExplorerServer } from '@/hooks/useExplorerNetwork'
 import { useMempoolExtendedData } from '@/hooks/useMempoolData'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn as _tn } from '@/locales'
-import { useBlockchainStore } from '@/store/blockchain'
 import { usePriceStore } from '@/store/price'
 import { Colors, Typography } from '@/styles'
 import type { MemPoolFees } from '@/types/models/Blockchain'
@@ -82,10 +82,7 @@ function renderPriceChartLine({
 }
 
 export default function ChainTip() {
-  const [selectedNetwork, configs] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork, state.configs])
-  )
-  const { server } = configs[selectedNetwork]
+  const { network, server } = useExplorerServer()
   const [btcPrice, fiatCurrency] = usePriceStore(
     useShallow((state) => [state.btcPrice, state.fiatCurrency])
   )
@@ -134,7 +131,10 @@ export default function ChainTip() {
     if (typeof chainData?.height !== 'number') {
       return
     }
-    router.push(`/explorer/block/${chainData.height}`)
+    router.push({
+      params: { block: chainData.height, network },
+      pathname: '/explorer/block/[block]'
+    })
   }
 
   function enableExternal() {
@@ -162,7 +162,11 @@ export default function ChainTip() {
           contentContainerStyle={styles.scrollContent}
         >
           <SSVStack gap="xl" widthFull style={styles.scrollStack}>
-            <SSManualFetchButton loading={isFetching} onPress={fetchData} />
+            <SSManualFetchButton
+              loading={isFetching}
+              network={network}
+              onPress={fetchData}
+            />
             {/* Latest Block */}
             <SSVStack gap="sm">
               <SSExplorerSectionHeader

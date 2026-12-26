@@ -90,6 +90,8 @@ export const NOSTR_PROCESSOR_CHUNK_SIZE = 20
 export const NOSTR_PENDING_DM_ID_PREFIX = 'pending-'
 export const NOSTR_PENDING_MATCH_CREATED_AT_TOLERANCE_SEC = 10
 export const NOSTR_TRUST_SYNC_RESTART_DELAY_MS = 1500
+/** Relays of one pool come back together; wait so they share one restart. */
+export const NOSTR_RELAY_RECONNECT_RESTART_DELAY_MS = 2000
 export const NOSTR_SYNCING_MESSAGE_ROTATE_MS = 2500
 export const NOSTR_GROUP_CHAT_PAGE_SIZE = 50
 export const NOSTR_GROUP_CHAT_SCROLL_THRESHOLD = 40

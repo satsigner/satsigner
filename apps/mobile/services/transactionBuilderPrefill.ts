@@ -2,7 +2,7 @@ import { useBlockchainStore } from '@/store/blockchain'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import type { Account } from '@/types/models/Account'
 import type { Utxo } from '@/types/models/Utxo'
-import { autoSelectUtxos } from '@/utils/contentProcessor'
+import { autoSelectUtxos, startNewDraft } from '@/utils/contentProcessor'
 import { getUsableFeeRate } from '@/utils/feeWarnings'
 import { canSpendUtxo } from '@/utils/utxoList'
 
@@ -15,18 +15,11 @@ type PrefillSendFromAccountParams = {
   feeRateSatPerVb: number | null
 }
 
-/**
- * Opens an empty draft on the account. Switching to it first saves the draft
- * of the account being left; clearing then drops the account's own old draft.
- */
 export function startFreshTransaction(account: Account): void {
   // Send screens broadcast through the selected network's server, and an Ark
   // account, unlike the account list, does not switch the selected network.
   useBlockchainStore.getState().setSelectedNetwork(account.network)
-  const store = useTransactionBuilderStore.getState()
-  store.setAccountId(account.id)
-  store.clearTransaction()
-  store.setAccountId(account.id)
+  startNewDraft(useTransactionBuilderStore.getState(), account.id)
 }
 
 const DEFAULT_UTXO_SPEND_FEE_RATE = 1
@@ -61,7 +54,7 @@ export function prefillSendFromAccount({
   startFreshTransaction(account)
   const store = useTransactionBuilderStore.getState()
   store.addOutput({ amount: amountSats, label, to: address })
-  autoSelectUtxos(account, amountSats, feeRateSatPerVb, {
+  autoSelectUtxos(account, { address, amountSats }, feeRateSatPerVb, {
     addInput: store.addInput,
     setFeeRate: store.setFeeRate
   })

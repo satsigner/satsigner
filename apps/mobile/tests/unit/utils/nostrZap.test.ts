@@ -1,4 +1,13 @@
-import { parseZapReceiptFromTags, requestZapInvoice } from '@/utils/nostrZap'
+import { NostrZapError } from '@/utils/errors'
+import {
+  countQualifyingZaps,
+  initiateZap,
+  isZapAmountInRange,
+  parseZapReceiptFromTags,
+  requestZapInvoice
+} from '@/utils/nostrZap'
+
+import { INVOICE_1000_SATS, INVOICE_AMOUNTLESS } from './bolt11Samples'
 
 const RECEIPT_ID = 'r'.repeat(64)
 const ZAPPER = 'a'.repeat(64)
@@ -19,6 +28,38 @@ function mockFetchJsonOnce(body: unknown) {
     ok: true
   })
 }
+
+describe('isZapAmountInRange', () => {
+  it.each([
+    [9, false],
+    [10, true],
+    [100, true],
+    [101, false],
+    [Number.NaN, false]
+  ])('checks %p against 10 to 100 sats', (sats, expected) => {
+    expect(isZapAmountInRange(sats, 10, 100)).toBe(expected)
+  })
+
+  it('has no upper limit when the note sets none', () => {
+    expect(isZapAmountInRange(1_000_000, 10)).toBe(true)
+    expect(isZapAmountInRange(1)).toBe(true)
+  })
+})
+
+describe('countQualifyingZaps', () => {
+  it('counts only the zaps inside the range', () => {
+    const receipts = [5, 10, 50, 200].map((amountSats, index) => ({
+      amountSats,
+      direction: 'incoming' as const,
+      id: String(index),
+      senderPubkey: ZAPPER,
+      timestamp: CREATED_AT
+    }))
+
+    expect(countQualifyingZaps(receipts, 10, 100)).toBe(2)
+    expect(countQualifyingZaps(receipts)).toBe(4)
+  })
+})
 
 describe('parseZapReceiptFromTags', () => {
   it('reads the zapper, comment and amount from the zap request', () => {
@@ -122,10 +163,22 @@ describe('requestZapInvoice', () => {
   })
 
   it('returns the invoice from the LNURL callback', async () => {
-    mockFetchJsonOnce({ pr: 'lnbc210n1invoice' })
+    mockFetchJsonOnce({ pr: INVOICE_1000_SATS })
 
-    await expect(requestZapInvoice(CALLBACK_URL, 21, '{}')).resolves.toBe(
-      'lnbc210n1invoice'
+    await expect(requestZapInvoice(CALLBACK_URL, 1000, '{}')).resolves.toBe(
+      INVOICE_1000_SATS
+    )
+  })
+
+  it('refuses an invoice for another amount than the zap', async () => {
+    mockFetchJsonOnce({ pr: INVOICE_1000_SATS })
+    await expect(requestZapInvoice(CALLBACK_URL, 21, '{}')).rejects.toThrow(
+      'different amount'
+    )
+
+    mockFetchJsonOnce({ pr: INVOICE_AMOUNTLESS })
+    await expect(requestZapInvoice(CALLBACK_URL, 21, '{}')).rejects.toThrow(
+      'without an amount'
     )
   })
 
@@ -151,6 +204,48 @@ describe('requestZapInvoice', () => {
     mockFetchJsonOnce(null)
     await expect(requestZapInvoice(CALLBACK_URL, 21, '{}')).rejects.toThrow(
       'No invoice returned from LNURL callback'
+    )
+  })
+})
+
+describe('initiateZap', () => {
+  const zap = {
+    amountSats: 21,
+    recipientLud16: 'alice@ln.example',
+    recipientPubkeyHex: RECIPIENT,
+    relays: [],
+    senderNsec: 'nsec'
+  }
+  const payDetails = {
+    allowsNostr: true,
+    callback: CALLBACK_URL,
+    maxSendable: 100_000,
+    metadata: '[]',
+    minSendable: 1000,
+    nostrPubkey: ZAPPER,
+    tag: 'payRequest'
+  }
+
+  beforeEach(() => {
+    jest.spyOn(global, 'fetch').mockImplementation()
+  })
+
+  afterAll(() => {
+    jest.restoreAllMocks()
+  })
+
+  it.each([
+    [
+      { allowsNostr: false },
+      "The recipient's Lightning server does not support zaps"
+    ],
+    [{ minSendable: 50_000 }, 'The recipient does not take zaps under 50 sats'],
+    [{ maxSendable: 10_000 }, 'The recipient does not take zaps over 10 sats']
+  ])('explains why a zap cannot start: %j', async (details, message) => {
+    mockFetchJsonOnce({ ...payDetails, ...details })
+
+    await expect(initiateZap(zap)).rejects.toStrictEqual(
+      new NostrZapError(message)
     )
   })
 })

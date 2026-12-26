@@ -6,6 +6,7 @@ import {
   ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
   ARK_BOARD_PAYJOIN_NATIVE_MISSING,
   ARK_DAEMON_STOP_TIMEOUT_MS,
+  ARK_EXIT_LOCK_ID,
   ARK_LEGACY_BOARD_FUNDING_MISMATCH,
   ARK_WALLET_RELEASED_WHILE_OPENING
 } from '@/constants/ark'
@@ -127,6 +128,8 @@ function buildFakeWallet(overrides: Partial<FakeWallet> = {}): FakeWallet {
     estimateArkoorPaymentFee: jest.fn(),
     getExitVtxos: jest.fn().mockResolvedValue([]),
     history: jest.fn().mockResolvedValue([]),
+    listAllExits: jest.fn().mockResolvedValue([]),
+    lockVtxos: jest.fn().mockResolvedValue(undefined),
     newAddress: jest.fn(),
     offboardVtxos: jest.fn(),
     payLightningInvoice: jest.fn(),
@@ -136,6 +139,8 @@ function buildFakeWallet(overrides: Partial<FakeWallet> = {}): FakeWallet {
     sendOnchain: jest.fn(),
     spendableVtxos: jest.fn().mockResolvedValue([]),
     sync: jest.fn().mockResolvedValue(undefined),
+    unlockVtxos: jest.fn().mockResolvedValue(undefined),
+    vtxos: jest.fn().mockResolvedValue([]),
     ...overrides
   }
 }
@@ -149,6 +154,19 @@ function buildFakeVtxo(id: string, amountSats: bigint, expiryHeight: number) {
     state: { tag: 'Spendable' }
   }
 }
+
+function lockedBy(id: string) {
+  return { inner: { holder: { inner: { id }, tag: 'Action' } }, tag: 'Locked' }
+}
+
+function buildFakeExit(vtxoId: string, tag: string) {
+  return { state: { tag }, vtxoId }
+}
+
+const EXIT_LOCK = expect.objectContaining({
+  inner: { id: ARK_EXIT_LOCK_ID },
+  tag: 'Action'
+})
 
 const provider: ArkWalletProvider = getArkProvider('second')
 
@@ -513,6 +531,136 @@ describe('bark provider', () => {
     expect(wallet.startExitForEntireWallet).toHaveBeenCalledTimes(1)
   })
 
+  it('startExit locks the exiting vtxos that nothing else holds', async () => {
+    const wallet = buildFakeWallet({
+      listAllExits: jest
+        .fn()
+        .mockResolvedValueOnce([])
+        .mockResolvedValue([
+          buildFakeExit('exiting', 'Start'),
+          buildFakeExit('paying', 'Start')
+        ]),
+      startExitForVtxos: jest.fn().mockResolvedValue(undefined),
+      vtxos: jest.fn().mockResolvedValue([
+        buildFakeVtxo('exiting', 100n, 10),
+        buildFakeVtxo('free', 200n, 10),
+        {
+          ...buildFakeVtxo('paying', 300n, 10),
+          state: lockedBy('lightning-send')
+        }
+      ])
+    })
+    await openWallet('exitlock1', wallet)
+
+    await provider.startExit('exitlock1', ['exiting', 'paying'])
+
+    expect(wallet.lockVtxos.mock.calls).toStrictEqual([
+      [['exiting'], EXIT_LOCK]
+    ])
+    expect(wallet.unlockVtxos).not.toHaveBeenCalled()
+  })
+
+  it('startExit locks the vtxos already exiting when a later one fails', async () => {
+    const wallet = buildFakeWallet({
+      listAllExits: jest
+        .fn()
+        .mockResolvedValueOnce([])
+        .mockResolvedValue([buildFakeExit('started', 'Start')]),
+      startExitForVtxos: jest.fn().mockRejectedValue(new Error('dust limit')),
+      vtxos: jest
+        .fn()
+        .mockResolvedValue([
+          buildFakeVtxo('started', 1000n, 10),
+          buildFakeVtxo('dust', 1n, 10)
+        ])
+    })
+    await openWallet('exitlock2', wallet)
+
+    await expect(
+      provider.startExit('exitlock2', ['started', 'dust'])
+    ).rejects.toThrow('dust limit')
+
+    expect(wallet.lockVtxos.mock.calls).toStrictEqual([
+      [['started'], EXIT_LOCK]
+    ])
+  })
+
+  it('startExit succeeds when the vtxos cannot be locked', async () => {
+    const wallet = buildFakeWallet({
+      listAllExits: jest
+        .fn()
+        .mockResolvedValue([buildFakeExit('exiting', 'Start')]),
+      lockVtxos: jest.fn().mockRejectedValue(new Error('held')),
+      startExitForEntireWallet: jest.fn().mockResolvedValue(undefined),
+      vtxos: jest.fn().mockResolvedValue([buildFakeVtxo('exiting', 100n, 10)])
+    })
+    await openWallet('exitlock3', wallet)
+
+    await expect(provider.startExit('exitlock3')).resolves.toBeUndefined()
+  })
+
+  it('locks the vtxos of a running exit before the first sync', async () => {
+    const wallet = buildFakeWallet({
+      listAllExits: jest
+        .fn()
+        .mockResolvedValue([buildFakeExit('exiting', 'Processing')]),
+      vtxos: jest.fn().mockResolvedValue([buildFakeVtxo('exiting', 100n, 10)])
+    })
+    await openWallet('exitlock4', wallet)
+
+    expect(wallet.lockVtxos).toHaveBeenCalledWith(['exiting'], EXIT_LOCK)
+    expect(wallet.lockVtxos.mock.invocationCallOrder[0]).toBeLessThan(
+      wallet.sync.mock.invocationCallOrder[0]
+    )
+  })
+
+  it('releases its own locks when an exit ended without taking the vtxo', async () => {
+    const wallet = buildFakeWallet({
+      listAllExits: jest
+        .fn()
+        .mockResolvedValue([
+          buildFakeExit('swept', 'VtxoSwept'),
+          buildFakeExit('canceled', 'Canceled'),
+          buildFakeExit('running', 'Processing'),
+          buildFakeExit('foreign', 'Canceled')
+        ]),
+      vtxos: jest.fn().mockResolvedValue([
+        {
+          ...buildFakeVtxo('swept', 100n, 10),
+          state: lockedBy(ARK_EXIT_LOCK_ID)
+        },
+        {
+          ...buildFakeVtxo('canceled', 100n, 10),
+          state: lockedBy(ARK_EXIT_LOCK_ID)
+        },
+        {
+          ...buildFakeVtxo('running', 100n, 10),
+          state: lockedBy(ARK_EXIT_LOCK_ID)
+        },
+        {
+          ...buildFakeVtxo('foreign', 100n, 10),
+          state: lockedBy('lightning-send')
+        }
+      ])
+    })
+    await openWallet('exitlock5', wallet)
+
+    expect(wallet.unlockVtxos.mock.calls).toStrictEqual([
+      [['swept'], EXIT_LOCK],
+      [['canceled'], EXIT_LOCK]
+    ])
+    expect(wallet.lockVtxos).not.toHaveBeenCalled()
+  })
+
+  it('opens the wallet when the exit locks cannot be read', async () => {
+    const wallet = buildFakeWallet({
+      listAllExits: jest.fn().mockRejectedValue(new Error('db'))
+    })
+
+    await expect(openWallet('exitlock6', wallet)).resolves.toBeUndefined()
+    expect(wallet.sync).toHaveBeenCalledTimes(1)
+  })
+
   it('fetchMovements maps native movements including bigint amounts', async () => {
     const wallet = buildFakeWallet({
       history: jest.fn().mockResolvedValue([
@@ -785,6 +933,39 @@ describe('bark provider', () => {
     await openWallet('busy2', wallet)
     await expect(provider.fetchBalance('busy2')).resolves.toMatchObject({
       pendingExitSats: 2000,
+      spendableSats: 25_000
+    })
+  })
+
+  it('fetchBalance counts the vtxos it locked for an exit as pending exit', async () => {
+    const wallet = buildFakeWallet({
+      balance: jest.fn().mockResolvedValue({
+        claimableLightningReceiveSats: 0n,
+        needsRefreshSats: 0n,
+        pendingArkoorSendSats: 0n,
+        pendingBoardSats: 0n,
+        pendingExitSats: 500n,
+        pendingInRoundSats: 0n,
+        pendingLightningSendSats: 700n,
+        pendingOffboardSats: 0n,
+        spendableSats: 25_000n
+      }),
+      vtxos: jest.fn().mockResolvedValue([
+        buildFakeVtxo('free', 25_000n, 10),
+        {
+          ...buildFakeVtxo('exiting', 2000n, 20),
+          state: lockedBy(ARK_EXIT_LOCK_ID)
+        },
+        {
+          ...buildFakeVtxo('paying', 700n, 20),
+          state: lockedBy('lightning-send')
+        }
+      ])
+    })
+    await openWallet('exitlock7', wallet)
+    await expect(provider.fetchBalance('exitlock7')).resolves.toMatchObject({
+      pendingExitSats: 2500,
+      pendingLightningSendSats: 700,
       spendableSats: 25_000
     })
   })

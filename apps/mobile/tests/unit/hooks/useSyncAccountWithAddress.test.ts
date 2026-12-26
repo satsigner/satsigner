@@ -5,8 +5,11 @@ import { fetchAddressSnapshot } from '@/api/addressSync'
 import useSyncAccountWithAddress from '@/hooks/useSyncAccountWithAddress'
 import { useAccountsStore } from '@/store/accounts'
 import type { Account } from '@/types/models/Account'
+import { decryptAccountKeySecrets } from '@/utils/decryption'
+import { createWatchedAddress } from '@/utils/watchedAddresses'
 
 const ADDRESS = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'
+const OTHER_ADDRESS = 'tb1qzfrh7avv5d9v2yzx75d7wlqy39mz0quxgfqddy'
 const STORED_BALANCE = 5000
 
 jest.mock<typeof import('@/api/addressSync')>('@/api/addressSync', () => ({
@@ -192,5 +195,60 @@ describe('useSyncAccountWithAddress', () => {
     expect(
       storedAccount().addresses.map((entry) => entry.address)
     ).toStrictEqual([ADDRESS])
+  })
+
+  it('starts over when other addresses are saved during the sync', async () => {
+    const snapshot = {
+      balance: { confirmed: 7000, unconfirmed: 0 },
+      transactions: [],
+      txids: [],
+      utxos: []
+    }
+    jest
+      .mocked(decryptAccountKeySecrets)
+      .mockResolvedValueOnce([{ externalDescriptor: `addr(${ADDRESS})` }])
+      .mockResolvedValueOnce([{ externalDescriptor: `addr(${OTHER_ADDRESS})` }])
+    jest
+      .mocked(fetchAddressSnapshot)
+      .mockImplementationOnce(() => {
+        useAccountsStore.getState().updateAccount({
+          ...makeAccount(),
+          addresses: [createWatchedAddress(OTHER_ADDRESS)]
+        })
+        return Promise.resolve(snapshot)
+      })
+      .mockResolvedValue(snapshot)
+    const hook = renderAddressSync()
+
+    await hook.current?.syncAccountWithAddress(makeAccount(), reportError)
+
+    expect(
+      storedAccount().addresses.map((entry) => entry.address)
+    ).toStrictEqual([OTHER_ADDRESS])
+    expect(storedAccount().syncStatus).toBe('synced')
+  })
+
+  it('leaves an account that was locked during the sync locked', async () => {
+    const locked = { ...makeAccount(), keys: [] }
+    jest.mocked(fetchAddressSnapshot).mockImplementationOnce(() => {
+      useAccountsStore.getState().updateAccount(locked)
+      return Promise.resolve({
+        balance: { confirmed: 7000, unconfirmed: 0 },
+        transactions: [],
+        txids: [],
+        utxos: []
+      })
+    })
+    const account = {
+      ...makeAccount(),
+      addresses: [createWatchedAddress(ADDRESS)]
+    }
+    useAccountsStore.setState({ accounts: [account] })
+    const hook = renderAddressSync()
+
+    await hook.current?.syncAccountWithAddress(account, reportError)
+
+    expect(storedAccount().keys).toStrictEqual([])
+    expect(storedAccount().addresses).toStrictEqual([])
   })
 })

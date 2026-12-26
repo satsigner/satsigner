@@ -1,3 +1,5 @@
+import * as bitcoinjs from 'bitcoinjs-lib'
+
 import { t } from '@/locales'
 import {
   isArkBoardPayjoinSend,
@@ -12,6 +14,32 @@ const TXID = 'aa'.repeat(32)
 describe('txidFromSignedDraft', () => {
   it('returns undefined for invalid hex', () => {
     expect(txidFromSignedDraft(undefined, 'not-hex')).toBeUndefined()
+  })
+
+  it('takes the id of the signed transaction before the one of the PSBT', () => {
+    const psbt = new bitcoinjs.Psbt()
+    psbt.addInput({ hash: Buffer.alloc(32, 0x11), index: 0 })
+    const signed = new bitcoinjs.Transaction()
+    // What a finalized P2SH input looks like: its script is part of the txid.
+    signed.addInput(
+      Buffer.alloc(32, 0x11),
+      0,
+      undefined,
+      Buffer.from('51', 'hex')
+    )
+
+    expect(txidFromSignedDraft(psbt.toBase64(), signed.toHex())).toBe(
+      signed.getId()
+    )
+  })
+
+  it('takes the id of the PSBT when there is no transaction', () => {
+    const psbt = new bitcoinjs.Psbt()
+    psbt.addInput({ hash: Buffer.alloc(32, 0x11), index: 0 })
+
+    expect(txidFromSignedDraft(psbt.toBase64(), undefined)).toMatch(
+      /^[0-9a-f]{64}$/
+    )
   })
 })
 

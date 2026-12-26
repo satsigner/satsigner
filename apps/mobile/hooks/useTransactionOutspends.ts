@@ -4,22 +4,25 @@ import { useShallow } from 'zustand/react/shallow'
 import { fetchTransactionOutspends } from '@/api/transactionOutspends'
 import type { TransactionOutspend } from '@/api/transactionOutspends'
 import { useBlockchainStore } from '@/store/blockchain'
+import type { Network } from '@/types/settings/blockchain'
 
 type UseTransactionOutspendsParams = {
   enabled?: boolean
+  network?: Network
   outputs: { address: string; vout: number }[]
   txid: string
 }
 
 function useTransactionOutspends({
   enabled = true,
+  network,
   outputs,
   txid
 }: UseTransactionOutspendsParams) {
-  const [selectedNetwork, configs] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork, state.configs])
+  const [txNetwork, configs] = useBlockchainStore(
+    useShallow((state) => [network ?? state.selectedNetwork, state.configs])
   )
-  const { server } = configs[selectedNetwork]
+  const { server } = configs[txNetwork]
   const pendingKey = outputs
     .map((output) => `${output.vout}:${output.address}`)
     .toSorted()
@@ -30,7 +33,7 @@ function useTransactionOutspends({
     queryFn: () => fetchTransactionOutspends(server, txid, outputs),
     queryKey: [
       'transaction-outspends',
-      selectedNetwork,
+      txNetwork,
       server.backend,
       server.url,
       txid,

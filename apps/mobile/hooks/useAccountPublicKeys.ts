@@ -9,7 +9,8 @@ import { getKeyExtendedPublicKey } from '@/utils/key'
 
 /**
  * Extended public keys of each account key. Keys are decrypted inside the
- * query only; the cache holds public data.
+ * query only; the cache holds public data. Empty when no key has one, as with
+ * an imported private key.
  */
 async function fetchAccountPublicKeys(account: Account, network: Network) {
   const decrypted = await getAccountWithDecryptedKeys(account)
@@ -17,6 +18,9 @@ async function fetchAccountPublicKeys(account: Account, network: Network) {
   const publicKeys = await Promise.all(
     decrypted.keys.map((key) => getKeyExtendedPublicKey(key, bdkNetwork))
   )
+  if (!publicKeys.some(Boolean)) {
+    return []
+  }
   return publicKeys.map((publicKey) => publicKey || MISSING_PUBKEY_PLACEHOLDER)
 }
 

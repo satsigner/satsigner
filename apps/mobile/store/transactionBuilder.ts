@@ -53,7 +53,7 @@ type SavedDraft = {
   stonewallPreview?: StonewallPreviewState
   /** Broadcast-ready raw tx hex (survives process death). */
   signedTx?: string
-  /** Finalized PSBT base64 for restoring UI/chart after restart. */
+  /** Signed PSBT base64 for sharing, and for restoring UI/chart after restart. */
   signedPsbtBase64?: string
   /** Txid this draft replaces (RBF bump or cancel). */
   replacesTxid?: string
@@ -84,7 +84,7 @@ type TransactionBuilderState = {
   /** Txid this draft replaces (RBF bump or cancel). */
   replacesTxid?: string
   signedTx?: string
-  /** Finalized PSBT base64 paired with signedTx (draft persistence). */
+  /** Signed PSBT base64 paired with signedTx (draft persistence). */
   signedPsbtBase64?: string
   signedPsbts: Map<number, string>
   broadcasted: boolean
@@ -122,6 +122,7 @@ type TransactionBuilderAction = {
   setSignedPsbts: (signedPsbts: TransactionBuilderState['signedPsbts']) => void
   setBroadcasted: (broadcasted: boolean) => void
   setPayjoinUri: (payjoinUri: string | undefined) => void
+  setPrebuiltPsbt: (psbt: PsbtLike) => void
   replaceDraft: (
     accountId: string,
     draft: FeeReplacementDraft,
@@ -503,6 +504,16 @@ const useTransactionBuilderStore = create<
       setPayjoinUri: (payjoinUri) => {
         set((state) => {
           state.payjoinUri = payjoinUri
+          syncDraft(state)
+        })
+      },
+      // The preview shows this exact PSBT instead of building one, so call it
+      // once the builder holds the inputs, outputs and fee of the PSBT.
+      setPrebuiltPsbt: (psbt) => {
+        set((state) => {
+          state.isPsbtPrebuilt = true
+          state.prebuiltFingerprint = builderFingerprint(state)
+          state.psbt = psbt
           syncDraft(state)
         })
       },

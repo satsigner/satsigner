@@ -1,0 +1,32 @@
+diff --git a/BdkSdk.podspec b/BdkSdk.podspec
+index 936851d..9515beb 100644
+--- a/BdkSdk.podspec
++++ b/BdkSdk.podspec
+@@ -17,7 +17,7 @@ Pod::Spec.new do |s|
+ 
+   s.source_files = "ios/*.{h,m,mm,swift}", "ios/generated/**/*.{h}", "cpp/**/*.{hpp,cpp,c,h}", "cpp/generated/**/*.{hpp,cpp,c,h}"
+   s.vendored_frameworks = "build/RnBdk.xcframework"
+-  s.dependency    "uniffi-bindgen-react-native", "0.31.0-8"
++  s.dependency    "uniffi-bindgen-react-native", "0.31.0-5"
+ 
+   # Use install_modules_dependencies helper to install the dependencies if React Native version >=0.71.0.
+   # See https://github.com/facebook/react-native/blob/febf6b7f33fdb4904669f99d795eba4c0f95d7bf/scripts/cocoapods/new_architecture.rb#L79.
+diff --git a/android/proguard-rules.pro b/android/proguard-rules.pro
+new file mode 100644
+index 0000000..073e9e9
+--- /dev/null
++++ b/android/proguard-rules.pro
+@@ -0,0 +1,13 @@
++# Consumer ProGuard rules for react-native-bdk-sdk.
++#
++# build.gradle lists this file in `consumerProguardFiles`, but the published
++# package does not ship it. AGP 9 fails release builds when it is missing.
++
++# The TurboModule is instantiated reflectively by React Native's module
++# registry, and its `nativeInstallRustCrate` / `nativeCleanupRustCrate`
++# methods are resolved from JNI by name.
++-keep class com.reactnativebdksdk.** { *; }
++
++-keepclasseswithmembernames class * {
++    native <methods>;
++}

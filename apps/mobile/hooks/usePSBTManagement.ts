@@ -7,8 +7,7 @@ import { t } from '@/locales'
 import type { Account, Key } from '@/types/models/Account'
 import { isSecretLocked } from '@/utils/accountPasswordEnvelope'
 import type { SecretsRequest } from '@/utils/accountSigning'
-import { getMultisigScriptTypeFromScriptVersion } from '@/utils/bitcoin'
-import { signPSBTWithSeed } from '@/utils/psbt'
+import { finalizeOpenInputs, signPsbtAsCosigner } from '@/utils/psbt'
 
 type SigningAccount = Pick<Account, 'id' | 'keys' | 'passwordProtected'>
 
@@ -80,7 +79,7 @@ export function usePSBTManagement({
           )
         }
         try {
-          combinedPsbt.finalizeAllInputs()
+          finalizeOpenInputs(combinedPsbt)
           const tx = combinedPsbt.extractTransaction()
           const finalTxHex = tx.toHex().toUpperCase()
           return finalTxHex
@@ -153,6 +152,39 @@ export function usePSBTManagement({
     }
   }, [])
 
+  const signAsCosigner = useCallback(
+    (
+      index: number,
+      cosignerKey: Key,
+      mnemonic: string,
+      passphrase?: string
+    ) => {
+      const originalPsbtBase64 = txBuilderPsbt?.toBase64()
+      if (!originalPsbtBase64) {
+        toast.error(t('common.error.noOriginalPSBT'))
+        return false
+      }
+
+      const result = signPsbtAsCosigner(
+        originalPsbtBase64,
+        cosignerKey,
+        mnemonic,
+        passphrase
+      )
+      if ('errorKey' in result) {
+        toast.error(t(result.errorKey))
+        return false
+      }
+
+      updateSignedPsbt(index, result.signedPsbtBase64)
+      toast.success(
+        t('transaction.preview.signedAsCosigner', { cosigner: index + 1 })
+      )
+      return true
+    },
+    [txBuilderPsbt, updateSignedPsbt]
+  )
+
   const handleSignWithLocalKey = useCallback(
     async (index: number) => {
       const cosignerKey = decryptedKeys[index]
@@ -175,72 +207,33 @@ export function usePSBTManagement({
         return
       }
 
-      const originalPsbtBase64 = txBuilderPsbt?.toBase64()
-      if (!originalPsbtBase64) {
-        toast.error('No original PSBT found')
-        return
-      }
-
-      const scriptVersion = cosignerKey.scriptVersion || 'P2WSH'
-      const scriptType = getMultisigScriptTypeFromScriptVersion(scriptVersion)
-
-      const signingResult = signPSBTWithSeed(
-        originalPsbtBase64,
+      signAsCosigner(
+        index,
+        { ...cosignerKey, secret },
         secret.mnemonic,
-        scriptType
+        secret.passphrase
       )
-
-      if (signingResult.success && signingResult.signedPSBT) {
-        updateSignedPsbt(index, signingResult.signedPSBT)
-
-        toast.success(`PSBT signed successfully for cosigner ${index + 1}`)
-      } else {
-        toast.error(`Failed to sign PSBT: ${signingResult.error}`)
-      }
     },
-    [account, decryptedKeys, requestSecrets, txBuilderPsbt, updateSignedPsbt]
+    [account, decryptedKeys, requestSecrets, signAsCosigner]
   )
 
-  const handleSignWithSeedQR = useCallback(
-    (index: number, mnemonic: string) => {
+  const handleSignWithMnemonic = useCallback(
+    (index: number, mnemonic: string, passphrase?: string) => {
       const cosignerKey = account?.keys?.[index]
       if (!cosignerKey) {
         toast.error('No key found for this cosigner')
-        return
+        return false
       }
 
-      const originalPsbtBase64 = txBuilderPsbt?.toBase64()
-      if (!originalPsbtBase64) {
-        toast.error('No original PSBT found')
-        return
-      }
-
-      const scriptVersion = cosignerKey.scriptVersion || 'P2WSH'
-      const scriptType = getMultisigScriptTypeFromScriptVersion(scriptVersion)
-
-      const signingResult = signPSBTWithSeed(
-        originalPsbtBase64,
-        mnemonic,
-        scriptType
-      )
-
-      if (signingResult.success && signingResult.signedPSBT) {
-        updateSignedPsbt(index, signingResult.signedPSBT)
-
-        toast.success(
-          `PSBT signed successfully with scanned seed for cosigner ${index + 1}`
-        )
-      } else {
-        toast.error(`Failed to sign PSBT: ${signingResult.error}`)
-      }
+      return signAsCosigner(index, cosignerKey, mnemonic, passphrase)
     },
-    [account, txBuilderPsbt, updateSignedPsbt]
+    [account, signAsCosigner]
   )
 
   return {
     convertPsbtToFinalTransaction,
     handleSignWithLocalKey,
-    handleSignWithSeedQR,
+    handleSignWithMnemonic,
     setSignedPsbt,
     setSignedPsbts,
     signedPsbt,

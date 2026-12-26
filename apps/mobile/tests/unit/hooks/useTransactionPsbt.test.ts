@@ -5,7 +5,8 @@ import type { ReactTestRenderer } from 'react-test-renderer'
 
 import {
   buildPsbtWithRpcOrBdkWallet,
-  hasInputsMissingFromWallet
+  hasInputsMissingFromWallet,
+  ownsAnyScript
 } from '@/api/bdk'
 import { PRE_BUILD_SYNC_TIMEOUT_MS } from '@/constants/sync'
 import { useTransactionPsbt } from '@/hooks/useTransactionPsbt'
@@ -18,7 +19,8 @@ import { createMockPsbt } from '@/utils/psbt'
 
 jest.mock<Partial<typeof import('@/api/bdk')>>('@/api/bdk', () => ({
   buildPsbtWithRpcOrBdkWallet: jest.fn(),
-  hasInputsMissingFromWallet: jest.fn(() => false)
+  hasInputsMissingFromWallet: jest.fn(() => false),
+  ownsAnyScript: jest.fn(() => true)
 }))
 
 jest.mock<Partial<typeof import('@/utils/accountSyncRuns')>>(
@@ -58,6 +60,18 @@ const ADDRESS = bitcoinjs.payments.p2wpkh({
 function routePsbtBase64() {
   const psbt = new bitcoinjs.Psbt()
   psbt.addInput({ hash: Buffer.alloc(32, 0x11), index: 0 })
+  psbt.addOutput({ address: ADDRESS ?? '', value: 90_000n })
+  return psbt.toBase64()
+}
+
+function psbtWithInputValueBase64() {
+  const { output } = bitcoinjs.payments.p2wpkh({ address: ADDRESS })
+  const psbt = new bitcoinjs.Psbt()
+  psbt.addInput({
+    hash: Buffer.alloc(32, 0x11),
+    index: 0,
+    witnessUtxo: { script: output ?? Buffer.alloc(0), value: 100_000n }
+  })
   psbt.addOutput({ address: ADDRESS ?? '', value: 90_000n })
   return psbt.toBase64()
 }
@@ -160,6 +174,29 @@ describe('useTransactionPsbt', () => {
         renderer.unmount()
       }
     })
+  })
+
+  it('warns when an imported PSBT spends no coin of the account', async () => {
+    jest.mocked(ownsAnyScript).mockReturnValueOnce(false)
+
+    const { onNotice } = await renderTransactionPsbt({
+      account: makeAccount(),
+      importedPsbtBase64: psbtWithInputValueBase64()
+    })
+
+    expect(onNotice).toHaveBeenCalledWith({
+      key: 'transaction.preview.psbtOfOtherAccount',
+      type: 'warning'
+    })
+  })
+
+  it('stays quiet when an imported PSBT spends a coin of the account', async () => {
+    const { onNotice } = await renderTransactionPsbt({
+      account: makeAccount(),
+      importedPsbtBase64: psbtWithInputValueBase64()
+    })
+
+    expect(onNotice).not.toHaveBeenCalled()
   })
 
   it('builds the preview PSBT from the builder state', async () => {
@@ -367,15 +404,18 @@ describe('useTransactionPsbt', () => {
     useTransactionBuilderStore
       .getState()
       .addOutput({ amount: 1000, label: '', to: testnetAddress })
-    mockBuildPsbt.mockResolvedValue(
-      createMockPsbt(routePsbtBase64(), 'built-txid', 1000)
-    )
 
-    const { onNotice, rerender } = await renderTransactionPsbt({
+    const { hook, onNotice, rerender } = await renderTransactionPsbt({
       account: makeAccount(),
       importedPsbtBase64: undefined
     })
     await rerender({ account: makeAccount(), importedPsbtBase64: undefined })
+
+    expect(mockBuildPsbt).not.toHaveBeenCalled()
+    expect(hook.current?.psbtBuildError).toStrictEqual({
+      key: 'transaction.preview.invalidAddressFormat',
+      params: { address: testnetAddress }
+    })
 
     const invalidAddressNotices = onNotice.mock.calls.filter(
       ([notice]) => notice.key === 'transaction.preview.invalidAddressFormat'

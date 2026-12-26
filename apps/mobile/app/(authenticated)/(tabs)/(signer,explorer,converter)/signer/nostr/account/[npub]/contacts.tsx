@@ -23,6 +23,7 @@ import type { NostrContactItem } from '@/types/models/Nostr'
 import { getSecretFromNsec } from '@/utils/nostr'
 import {
   filterNostrContacts,
+  getFollowListNotFoundMessage,
   getNostrContactsRelays
 } from '@/utils/nostrContacts'
 import {
@@ -113,8 +114,17 @@ export default function NostrContacts() {
       toast.error(getNostrErrorMessageForCode(result.error))
       return
     }
-    if (!result.data.kind3Found || result.data.pubkeys.length === 0) {
-      toast.error(t('nostrIdentity.contacts.kind3NotFoundNoConn'))
+    if (!result.data.kind3Found) {
+      toast.error(
+        getFollowListNotFoundMessage(
+          result.data.connectedRelayCount,
+          result.data.relaysQueried.length
+        )
+      )
+      return
+    }
+    if (result.data.pubkeys.length === 0) {
+      toast.error(t('nostrIdentity.contacts.empty'))
       return
     }
 
@@ -133,10 +143,11 @@ export default function NostrContacts() {
       })
       await event.sign(signer)
 
-      await targetApi.publishEvent(event)
+      const acceptedRelays = await targetApi.publishEvent(event)
 
       toast.success(
         t('nostrIdentity.contacts.publishSuccess', {
+          accepted: acceptedRelays.length,
           count: result.data.pubkeys.length,
           relays: otherRelays.length
         })
@@ -169,7 +180,7 @@ export default function NostrContacts() {
           error={contactsError}
           onRetry={refetch}
           retrying={isRefetching}
-          source={source}
+          source={contacts.length > 0 ? source : undefined}
         />
         <View style={styles.listContainer}>
           {contacts.length === 0 && (isLoading || isRefetching) ? (
@@ -202,12 +213,10 @@ export default function NostrContacts() {
           ) : !kind3Found ? (
             <SSVStack itemsCenter gap="sm" style={styles.center}>
               <SSText color="muted" size="sm">
-                {connectedRelayCount === 0
-                  ? t('nostrIdentity.contacts.kind3NotFoundNoConn')
-                  : t('nostrIdentity.contacts.kind3NotFound', {
-                      connected: connectedRelayCount,
-                      total: relaysQueried.length
-                    })}
+                {getFollowListNotFoundMessage(
+                  connectedRelayCount,
+                  relaysQueried.length
+                )}
               </SSText>
               <RelayList
                 relays={

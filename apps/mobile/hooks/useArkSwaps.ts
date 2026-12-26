@@ -29,7 +29,10 @@ import {
   isArkSwapJobRunnable,
   isArkSwapJobTerminal
 } from '@/utils/arkSwap'
-import { syncArkAccountAndInvalidate } from '@/utils/arkSync'
+import {
+  syncArkAccountAfterSendError,
+  syncArkAccountAndInvalidate
+} from '@/utils/arkSync'
 
 type ArkSwapInvoiceSubmission = {
   jobId: string
@@ -93,6 +96,9 @@ export function useArkSwapStart() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: startArkSwap,
+    onError: (error, { arkAccountId }) => {
+      syncArkAccountAfterSendError(queryClient, arkAccountId, error)
+    },
     onSuccess: (result, { arkAccountId }) => {
       if (
         result.route === 'onchainToArk' ||

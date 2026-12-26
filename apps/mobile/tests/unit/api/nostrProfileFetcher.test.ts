@@ -27,6 +27,7 @@ import {
   fetchProfilesCoalesced,
   forceProfileFetch,
   queueProfileFetch,
+  refetchProfileResult,
   resetProfileFetcher
 } from '@/api/nostrProfileFetcher'
 import {
@@ -220,6 +221,45 @@ describe('nostrProfileFetcher', () => {
       await flushNow()
 
       expect(getOrCreateNdk).toHaveBeenCalledTimes(2)
+    })
+
+    it('refetchProfileResult asks the relays despite a recent answer and a fresh cache', async () => {
+      const userNdk = makeFakeNdk({
+        [PK_A]: [{ content: { name: 'new-alice' }, created_at: 100 }]
+      })
+      jest.mocked(getOrCreateNdk).mockReturnValue(userNdk)
+      await fetchProfileResult(PK_A, USER_RELAYS)
+      jest.mocked(getCachedProfile).mockReturnValue({
+        cached_at: Date.now() / MS_PER_SECOND,
+        created_at: 50,
+        displayName: 'old-alice',
+        pubkey: PK_A
+      })
+
+      const result = await refetchProfileResult(PK_A, USER_RELAYS)
+
+      expect(userNdk.subscribe).toHaveBeenCalledTimes(2)
+      expect(result.data?.displayName).toBe('new-alice')
+    })
+  })
+
+  describe('profile refetch', () => {
+    const npub = `npub1${PK_A}`
+
+    it('throws when no relay could be reached', async () => {
+      failRelays()
+
+      await expect(
+        new NostrAPI(USER_RELAYS).refetchKind0(npub)
+      ).rejects.toBeInstanceOf(NostrNoRelaysError)
+    })
+
+    it('returns null when the relays answered without a profile', async () => {
+      jest.mocked(getOrCreateNdk).mockReturnValue(makeFakeNdk({}))
+
+      await expect(
+        new NostrAPI(USER_RELAYS).refetchKind0(npub)
+      ).resolves.toBeNull()
     })
   })
 

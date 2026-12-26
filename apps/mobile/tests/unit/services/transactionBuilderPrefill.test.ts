@@ -11,6 +11,9 @@ import { getUtxoOutpoint } from '@/utils/outpoint'
 jest.mock<typeof import('@/utils/contentProcessor')>(
   '@/utils/contentProcessor',
   () => ({
+    ...jest.requireActual<typeof import('@/utils/contentProcessor')>(
+      '@/utils/contentProcessor'
+    ),
     autoSelectUtxos: jest.fn()
   })
 )

@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
 
 import {
   fetchExplorerAddressTxDetailsFromBackend,
   fetchExplorerAddressTxDetailsFromMempool
 } from '@/api/explorerAddress'
+import { useExplorerServer } from '@/hooks/useExplorerNetwork'
+import { useExplorerTipHeight } from '@/hooks/useExplorerTipHeight'
 import useMempoolOracle from '@/hooks/useMempoolOracle'
 import { useBlockchainStore } from '@/store/blockchain'
 import { time } from '@/utils/time'
@@ -25,17 +26,19 @@ export function useExplorerAddressTxDetails({
   heightByTxid,
   preferMempool = false
 }: UseExplorerAddressTxDetailsArgs) {
-  const [selectedNetwork, configs] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork, state.configs])
-  )
-  const { server } = configs[selectedNetwork]
-  const oracle = useMempoolOracle(selectedNetwork)
+  const { network, server } = useExplorerServer()
+  const oracle = useMempoolOracle(network)
   const [requested, setRequested] = useState(false)
   const [useMempool, setUseMempool] = useState(false)
 
   const trimmed = address?.trim() ?? ''
   const ready = trimmed.length > 20
   const mempoolEnabled = useMempool || preferMempool
+
+  const tipQuery = useExplorerTipHeight(ready && requested)
+  const walletTipHeight = useBlockchainStore((state) =>
+    state.selectedNetwork === network ? state.lastKnownBlockHeight : 0
+  )
 
   const query = useQuery({
     enabled: ready && requested,
@@ -47,7 +50,7 @@ export function useExplorerAddressTxDetails({
         trimmed,
         server.url,
         server.backend,
-        selectedNetwork,
+        network,
         txids,
         heightByTxid
       )
@@ -58,7 +61,7 @@ export function useExplorerAddressTxDetails({
       server.backend,
       server.url,
       mempoolEnabled,
-      selectedNetwork,
+      network,
       txids.slice(0, 50).join(',')
     ],
     retry: false,
@@ -85,6 +88,7 @@ export function useExplorerAddressTxDetails({
     loadDetails,
     loadDetailsFromMempool,
     requested,
+    tipHeight: tipQuery.data ?? walletTipHeight,
     useMempool: mempoolEnabled
   }
 }

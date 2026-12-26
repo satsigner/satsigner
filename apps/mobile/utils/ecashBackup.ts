@@ -8,6 +8,14 @@ import type {
 import { AppError } from '@/utils/errors'
 import { isRecord } from '@/utils/object'
 
+const TRANSACTION_STATUSES = [
+  'completed',
+  'expired',
+  'failed',
+  'pending',
+  'settled'
+] as const satisfies EcashTransaction['status'][]
+
 export type EcashBackupValidationReason = 'invalid' | 'proofs_missing'
 
 export class EcashBackupValidationError extends AppError {
@@ -127,11 +135,14 @@ export function buildEcashBackupPayload({
   if (includeTransactionHistory) {
     data.transactions = transactions.map((transaction) => ({
       amount: transaction.amount,
+      expiry: transaction.expiry,
       id: transaction.id,
       invoice: transaction.invoice,
+      label: transaction.label,
       memo: transaction.memo,
       mintUrl: transaction.mintUrl,
       quoteId: transaction.quoteId,
+      status: transaction.status,
       timestamp: transaction.timestamp,
       token: transaction.token,
       tokenStatus: transaction.tokenStatus,
@@ -280,11 +291,14 @@ function parseRestoredTransaction(value: unknown): EcashTransaction | null {
       : undefined
   return {
     amount: value.amount,
+    expiry: typeof value.expiry === 'number' ? value.expiry : undefined,
     id: value.id,
     invoice: typeof value.invoice === 'string' ? value.invoice : undefined,
+    label: typeof value.label === 'string' ? value.label : undefined,
     memo: typeof value.memo === 'string' ? value.memo : undefined,
     mintUrl: value.mintUrl,
     quoteId: typeof value.quoteId === 'string' ? value.quoteId : undefined,
+    status: TRANSACTION_STATUSES.find((status) => status === value.status),
     timestamp: value.timestamp,
     token: typeof value.token === 'string' ? value.token : undefined,
     tokenStatus,

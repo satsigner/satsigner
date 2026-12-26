@@ -1,6 +1,7 @@
 import * as SecureStore from 'expo-secure-store'
 import { __store as secureStore } from 'expo-secure-store'
 
+import * as bdk from '@/api/bdk'
 import { Nip46BunkerService } from '@/api/nostrNip446'
 import {
   DURESS_KDF_KEY,
@@ -13,6 +14,7 @@ import {
   SALT_KEY_DURESS
 } from '@/config/auth'
 import { LAST_ROUTE_STORAGE_KEY } from '@/constants/navigation'
+import * as arkLabels from '@/db/mutations/arkLabels'
 import * as nostrCache from '@/db/nostrCache'
 import * as nostrMessageState from '@/db/nostrMessageState'
 import * as nostrProcessedEvents from '@/db/nostrProcessedEvents'
@@ -34,6 +36,7 @@ import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
 import type { ArkAccount } from '@/types/models/Ark'
 import type { DevConsoleEntry } from '@/types/models/DevConsole'
 import * as devConsole from '@/utils/devConsole'
+import * as filesystem from '@/utils/filesystem'
 import { getPin } from '@/utils/pin'
 import { getSessionPinDigest, setSessionPinDigest } from '@/utils/pinSession'
 import {
@@ -320,6 +323,36 @@ describe('secureWipeAfterMaxPinTries', () => {
 
     expect(secureStore[mnemonicKey]).toBeUndefined()
     expect(secureStore[sk(PIN_KEY)]).toBeUndefined()
+  })
+
+  it('deletes the copies of exported files', async () => {
+    const deleteCopies = jest
+      .spyOn(filesystem, 'deleteCopiedFiles')
+      .mockResolvedValue()
+
+    await secureWipeAllWalletData()
+
+    expect(deleteCopies).toHaveBeenCalledTimes(1)
+  })
+
+  it('deletes the wallet databases and the Ark labels', async () => {
+    const deleteWalletDbs = jest
+      .spyOn(bdk, 'deleteAllWalletDbs')
+      .mockResolvedValue()
+    const deleteLabels = jest.spyOn(arkLabels, 'deleteAllArkLabels')
+
+    await secureWipeAllWalletData()
+
+    expect(deleteWalletDbs).toHaveBeenCalledTimes(1)
+    expect(deleteLabels).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays locked when a wallet database cannot be deleted', async () => {
+    jest
+      .spyOn(bdk, 'deleteAllWalletDbs')
+      .mockRejectedValue(new Error('delete failed'))
+
+    await expect(secureWipeAfterMaxPinTries()).resolves.toBe(false)
   })
 
   it('resets the app to a fresh install', async () => {

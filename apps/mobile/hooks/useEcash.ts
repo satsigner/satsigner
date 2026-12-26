@@ -8,7 +8,6 @@ import {
   createMintQuote,
   EcashSpentProofsError,
   getMintBalance,
-  meltProofs,
   receiveEcash,
   sendEcash,
   validateEcashToken
@@ -20,7 +19,7 @@ import {
   EcashPaymentError,
   payLightningInvoiceFromMints
 } from '@/services/ecash/lightningPayment'
-import { proofsAfterFailedMelt } from '@/services/ecash/meltFailure'
+import { payMeltQuote } from '@/services/ecash/payMeltQuote'
 import { restoreProofsFromMints } from '@/services/ecash/restore'
 import {
   getEcashSeed,
@@ -28,7 +27,6 @@ import {
 } from '@/services/ecash/walletOptions'
 import { useEcashStore } from '@/store/ecash'
 import type {
-  EcashMeltResult,
   EcashMint,
   EcashProof,
   EcashReceiveResult,
@@ -45,9 +43,11 @@ import {
   EcashBackupValidationError,
   parseEcashBackupJson
 } from '@/utils/ecashBackup'
-import { proofsAfterMeltResult } from '@/utils/ecashMelt'
+import type { ParsedEcashBackup } from '@/utils/ecashBackup'
+import { getMintConnectionErrorReason } from '@/utils/ecashMintError'
+import { isSameMintUrl, normalizeMintUrl } from '@/utils/ecashMintUrl'
 import { toPaymentErrorMessage } from '@/utils/ecashPaymentError'
-import { proofsAfterSend, removeSpentSecrets } from '@/utils/ecashProofs'
+import { removeSpentSecrets, replaceConsumedProofs } from '@/utils/ecashProofs'
 import { toError } from '@/utils/error'
 
 const TOKEN_NOT_CHECKED: EcashTokenValidation = {
@@ -136,21 +136,32 @@ export function useEcash() {
     toast.info(t('ecash.info.noProofsFound'))
   }
 
-  async function connectToMintHandler(mintUrl: string): Promise<EcashMint> {
+  async function connectToMintHandler(
+    enteredMintUrl: string
+  ): Promise<EcashMint> {
     if (!activeAccountId) {
       throw new Error('No active account')
     }
 
-    const existingMint = mints.find((m) => m.url === mintUrl)
+    const existingMint = mints.find((mint) =>
+      isSameMintUrl(mint.url, enteredMintUrl)
+    )
     if (existingMint) {
       toast.info(t('ecash.info.mintAlreadyConnected'))
       return existingMint
     }
 
+    // Proofs outlive the removal of their mint and are found by its exact URL.
+    const mintUrl =
+      proofs.find((proof) => isSameMintUrl(proof.mintUrl, enteredMintUrl))
+        ?.mintUrl ?? normalizeMintUrl(enteredMintUrl)
+
     // Callers rely on the rethrow to keep what the user typed.
     const mint = await connectToMint(mintUrl).catch((error: unknown) => {
       toast.error(
-        t('ecash.error.mintConnectionFailed', { error: toError(error).message })
+        t('ecash.error.mintConnectionFailed', {
+          error: getMintConnectionErrorReason(error)
+        })
       )
       throw error
     })
@@ -254,95 +265,34 @@ export function useEcash() {
     }
   }
 
-  async function meltAndStoreProofs(
+  function dropSpentProofs(
     accountId: string,
     mintUrl: string,
-    quote: MeltQuote,
-    proofsToMelt: EcashProof[],
-    options: WalletOptions,
-    meltOptions?: { silent?: boolean }
-  ): Promise<EcashMeltResult> {
-    const result = await meltProofs(
-      accountId,
-      mintUrl,
-      quote,
-      proofsToMelt,
-      options
+    { spentProofSecrets }: EcashSpentProofsError
+  ) {
+    const remaining = removeSpentSecrets(
+      useEcashStore.getState().proofs[accountId] ?? [],
+      spentProofSecrets
     )
-    const transactionId = `melt_${Date.now()}_${await randomKey(9)}`
-    const currentProofs = useEcashStore.getState().proofs[accountId] ?? []
-    const remaining = proofsAfterMeltResult(currentProofs, proofsToMelt, result)
     setProofsAction(accountId, remaining)
-    removeMeltQuoteAction(accountId, quote.quote)
-
     updateMintBalance(accountId, mintUrl, getMintBalance(mintUrl, remaining))
-
-    if (result.status === 'unpaid') {
-      throw new EcashPaymentError({ reason: 'meltUnpaid' })
-    }
-
-    if (result.status === 'paid') {
-      markReceivedTokensAsSpent()
-    }
-
-    addTransactionAction(accountId, {
-      amount: quote.amount,
-      expiry: quote.expiry,
-      id: transactionId,
-      invoice: quote.quote,
-      mintUrl,
-      quoteId: quote.quote,
-      reservedProofs: result.status === 'pending' ? result.send : undefined,
-      status: result.status === 'paid' ? 'settled' : 'pending',
-      timestamp: new Date().toISOString(),
-      type: 'melt'
-    })
-
-    if (result.status === 'pending') {
-      throw new EcashPaymentError({ reason: 'meltPending' })
-    }
-
-    if (!meltOptions?.silent) {
-      toast.success(t('ecash.success.tokensMelted'))
-    }
-    return result
   }
 
-  async function meltProofsHandler(
-    mintUrl: string,
+  async function payMeltQuoteHandler(
+    accountId: string,
     quote: MeltQuote,
     proofsToMelt: EcashProof[],
-    meltOptions?: { silent?: boolean }
-  ): Promise<EcashMeltResult> {
-    if (!activeAccountId) {
-      throw new Error('No active account')
-    }
-    const options = await getWalletOptions()
+    options: WalletOptions
+  ) {
     try {
-      return await meltAndStoreProofs(
-        activeAccountId,
-        mintUrl,
-        quote,
-        proofsToMelt,
-        options,
-        meltOptions
-      )
+      await payMeltQuote({ accountId, options, proofs: proofsToMelt, quote })
     } catch (error) {
-      const remaining = proofsAfterFailedMelt(
-        error,
-        useEcashStore.getState().proofs[activeAccountId] ?? [],
-        proofsToMelt
-      )
-      if (remaining) {
-        setProofsAction(activeAccountId, remaining)
-        updateMintBalance(
-          activeAccountId,
-          mintUrl,
-          getMintBalance(mintUrl, remaining)
-        )
+      if (error instanceof EcashSpentProofsError) {
+        dropSpentProofs(accountId, quote.mintUrl, error)
       }
       throw error
     }
+    markReceivedTokensAsSpent()
   }
 
   async function sendAndStoreProofs(
@@ -362,7 +312,7 @@ export function useEcash() {
       options
     )
     const currentProofs = useEcashStore.getState().proofs[accountId] ?? []
-    const remaining = proofsAfterSend(
+    const remaining = replaceConsumedProofs(
       currentProofs,
       mintProofsList,
       result.keep
@@ -414,16 +364,7 @@ export function useEcash() {
         error instanceof Error ? error.message : t('ecash.error.networkError')
 
       if (error instanceof EcashSpentProofsError) {
-        const remaining = removeSpentSecrets(
-          useEcashStore.getState().proofs[activeAccountId] ?? [],
-          error.spentProofSecrets
-        )
-        setProofsAction(activeAccountId, remaining)
-        updateMintBalance(
-          activeAccountId,
-          mintUrl,
-          getMintBalance(mintUrl, remaining)
-        )
+        dropSpentProofs(activeAccountId, mintUrl, error)
       }
 
       toast.error(errorMessage)
@@ -440,6 +381,7 @@ export function useEcash() {
       throw new Error('No active account')
     }
     const accountId = activeAccountId
+    const options = await getWalletOptions()
     try {
       await payLightningInvoiceFromMints({
         accountId,
@@ -448,10 +390,10 @@ export function useEcash() {
         createAndRecordMeltQuote: createMeltQuoteHandler,
         getProofs: () => useEcashStore.getState().proofs[accountId] ?? [],
         invoice,
-        meltProofsAndUpdateStore: (mintUrl, quote, mintProofsList) =>
-          meltProofsHandler(mintUrl, quote, mintProofsList, { silent: true }),
+        meltProofsAndUpdateStore: (_mintUrl, quote, mintProofsList) =>
+          payMeltQuoteHandler(accountId, quote, mintProofsList, options),
         mints,
-        options: await getWalletOptions(),
+        options,
         removeMeltQuote: (quoteId) => removeMeltQuoteAction(accountId, quoteId),
         selectedMintUrl
       })
@@ -607,22 +549,57 @@ export function useEcash() {
     }
   }
 
-  function restoreFromBackupHandler(backupJson: string) {
-    if (!activeAccountId) {
-      return
-    }
+  function applyBackup(accountId: string, backupJson: string) {
     try {
-      restoreFromBackup(activeAccountId, parseEcashBackupJson(backupJson))
+      const backup = parseEcashBackupJson(backupJson)
+      restoreFromBackup(accountId, backup)
       toast.success(t('ecash.success.backupRestored'))
+      return backup
     } catch (error) {
       if (
         error instanceof EcashBackupValidationError &&
         error.reason === 'proofs_missing'
       ) {
         toast.error(t('ecash.error.backupProofsRequired'))
-        return
+        return null
       }
       toast.error(t('ecash.error.backupInvalidSchema'))
+      return null
+    }
+  }
+
+  async function scanMintsOfBackup(
+    accountId: string,
+    { mints: backupMints, proofs: backupProofs }: ParsedEcashBackup
+  ) {
+    const seed = await getEcashSeed(accountId)
+    if (!seed) {
+      return true
+    }
+    const { mintsFailed, mintsIncomplete } = await restoreProofsFromMints(
+      accountId,
+      collectMintUrlsForRestore(backupMints, backupProofs),
+      seed,
+      getEcashAccountStore(accountId)
+    )
+    return mintsFailed === 0 && mintsIncomplete === 0
+  }
+
+  // The backup does not say how far the seed was used. Only a scan moves the
+  // keyset counters past the secrets the mints have signed already.
+  async function restoreFromBackupHandler(backupJson: string) {
+    if (!activeAccountId) {
+      return
+    }
+    const backup = applyBackup(activeAccountId, backupJson)
+    if (!backup) {
+      return
+    }
+    const isScanned = await scanMintsOfBackup(activeAccountId, backup).catch(
+      () => false
+    )
+    if (!isScanned) {
+      toast.warning(t('ecash.recovery.backupNotScanned'))
     }
   }
 

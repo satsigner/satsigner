@@ -45,8 +45,14 @@ import {
 } from '@/utils/accountKindLabel'
 import {
   getArkBoardAccountSources,
+  hasExternalSigners,
   resolveArkBoardSource
 } from '@/utils/arkBoardSource'
+import {
+  getArkSwapQuoteErrorMessage,
+  getArkSwapStartErrorMessage,
+  isArkSwapOutcomeUnknownError
+} from '@/utils/arkError'
 import { getArkSweepDestinations } from '@/utils/arkOnchainSweep'
 import {
   buildArkSwapRequest,
@@ -237,6 +243,10 @@ export default function ArkSwapPage() {
     setReceivedInvoice(undefined)
   }
 
+  function handleRetryQuote() {
+    quoteQuery.refetch()
+  }
+
   async function handlePasteInvoice() {
     const pasted = await getAllClipboardContent()
     if (pasted) {
@@ -264,7 +274,10 @@ export default function ArkSwapPage() {
     const invoiceGiven = invoice.trim() !== ''
     startMutation.mutate(request, {
       onError: (error) => {
-        toast.error(`${t('ark.swap.error.generic')}: ${error.message}`)
+        toast.error(getArkSwapStartErrorMessage(error, request.route))
+        if (isArkSwapOutcomeUnknownError(error, request.route)) {
+          handleNewSwap()
+        }
       },
       onSuccess: (result) => {
         if (result.route === 'lightningToArk') {
@@ -350,6 +363,11 @@ export default function ArkSwapPage() {
                   onSelect={setPickedSourceId}
                 />
               ))}
+              {source && hasExternalSigners(source) && (
+                <SSText size="xs" style={{ color: Colors.warning }}>
+                  {t('ark.board.fromWallet.externalSignerWarning')}
+                </SSText>
+              )}
             </SSVStack>
           )}
 
@@ -514,6 +532,16 @@ export default function ArkSwapPage() {
                   {formatSats(quote.receiveSats, privacyMode)}
                 </SSText>
               </SSHStack>
+              {quote.leftoverSats ? (
+                <SSHStack justifyBetween style={styles.row}>
+                  <SSText color="muted" size="xs" uppercase>
+                    {t('ark.swap.quote.leftover')}
+                  </SSText>
+                  <SSText size="sm">
+                    {formatSats(quote.leftoverSats, privacyMode)}
+                  </SSText>
+                </SSHStack>
+              ) : null}
               {fromKind === 'onchain' && (
                 <SSText color="muted" size="xs">
                   {t('ark.swap.quote.minerFeeLater')}
@@ -522,8 +550,12 @@ export default function ArkSwapPage() {
             </SSVStack>
           )}
           {!receivedInvoice && request && quoteQuery.error && (
-            <SSText size="xs" style={{ color: Colors.warning }}>
-              {quoteQuery.error.message || t('ark.swap.quote.error')}
+            <SSText
+              size="xs"
+              style={{ color: Colors.warning }}
+              onPress={handleRetryQuote}
+            >
+              {getArkSwapQuoteErrorMessage(quoteQuery.error)}
             </SSText>
           )}
 

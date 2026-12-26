@@ -1,6 +1,6 @@
 import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { Platform, StyleSheet, View } from 'react-native'
+import { Platform, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
@@ -37,10 +37,10 @@ import { useDecryptedKeys } from '@/hooks/useDecryptedKeys'
 import SSFormLayout from '@/layouts/SSFormLayout'
 import SSHStack from '@/layouts/SSHStack'
 import SSScrollView from '@/layouts/SSScrollView'
-import SSSeedLayout from '@/layouts/SSSeedLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
+import { useBlockchainStore } from '@/store/blockchain'
 import { useWalletsStore } from '@/store/wallets'
 import { Colors } from '@/styles'
 import type { Account } from '@/types/models/Account'
@@ -231,8 +231,16 @@ export default function AccountSettings() {
       syncStatus: 'unsynced'
     })
     removeAccountWallet(currentAccountId)
-    toast.success(t('account.rescan.success'))
-    router.replace(`/signer/bitcoin/account/${currentAccountId}/`)
+    const { configs, selectedNetwork } = useBlockchainStore.getState()
+    const syncsItself =
+      configs[selectedNetwork].config.connectionMode === 'auto'
+    toast.success(
+      syncsItself
+        ? t('account.rescan.success')
+        : t('account.rescan.successManual')
+    )
+    // Goes back to the open account screen: a second copy would sync twice.
+    router.dismissTo(`/signer/bitcoin/account/${currentAccountId}`)
   }
 
   // After the PIN, a protected account also asks for its password.
@@ -659,32 +667,32 @@ export default function AccountSettings() {
       >
         {shownMnemonic && (
           <View style={styles.mnemonicModalOuterContainer}>
-            <SSVStack gap="lg" style={styles.mnemonicModalContainer}>
-              <SSText center uppercase>
-                {account.name}
-              </SSText>
-              <SSText center uppercase>
-                {account.keys[0].mnemonicWordCount}{' '}
-                {t('account.mnemonic.title')} (
-                {account.keys[0].mnemonicWordList?.replaceAll('_', ' ')})
-              </SSText>
-              <SSHStack style={{ justifyContent: 'center' }}>
-                <SSText uppercase color="muted">
-                  {t('account.seed.keepInSecret')}
+            <ScrollView style={styles.mnemonicScroll}>
+              <SSVStack gap="lg" style={styles.mnemonicModalContainer}>
+                <SSText center uppercase>
+                  {account.name}
                 </SSText>
-              </SSHStack>
-              {isElectrumDerivationPath(
-                account.keys[0]?.derivationPath || ''
-              ) && (
-                <View style={styles.electrumWarning}>
-                  <SSText style={styles.electrumWarningText}>
-                    {t('bitcoin.electrumSeedNote')}
+                <SSText center uppercase>
+                  {account.keys[0].mnemonicWordCount}{' '}
+                  {t('account.mnemonic.title')} (
+                  {account.keys[0].mnemonicWordList?.replaceAll('_', ' ')})
+                </SSText>
+                <SSHStack style={{ justifyContent: 'center' }}>
+                  <SSText uppercase color="muted">
+                    {t('account.seed.keepInSecret')}
                   </SSText>
-                </View>
-              )}
-              <View style={styles.mnemonicWordsContainer}>
-                {mnemonicWordCount && (
-                  <SSSeedLayout count={mnemonicWordCount}>
+                </SSHStack>
+                {isElectrumDerivationPath(
+                  account.keys[0]?.derivationPath || ''
+                ) && (
+                  <View style={styles.electrumWarning}>
+                    <SSText style={styles.electrumWarningText}>
+                      {t('bitcoin.electrumSeedNote')}
+                    </SSText>
+                  </View>
+                )}
+                <View style={styles.mnemonicWordsContainer}>
+                  {mnemonicWordCount && (
                     <View style={styles.mnemonicGrid}>
                       {Array.from({ length: 3 }).map((_, colIndex) => {
                         // Calculate rows needed based on total words
@@ -742,10 +750,10 @@ export default function AccountSettings() {
                         )
                       })}
                     </View>
-                  </SSSeedLayout>
-                )}
-              </View>
-            </SSVStack>
+                  )}
+                </View>
+              </SSVStack>
+            </ScrollView>
             <View style={styles.copyButtonContainer}>
               <SSVStack gap="sm">
                 <SSClipboardCopy text={shownMnemonic.replaceAll(',', ' ')}>
@@ -861,6 +869,9 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'space-between',
     width: '100%'
+  },
+  mnemonicScroll: {
+    flex: 1
   },
   mnemonicWordContainer: {
     height: 48,

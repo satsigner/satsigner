@@ -798,7 +798,12 @@ export default function AccountList() {
               fiatCurrency={fiatCurrency}
               nextBlockFee={nextBlockFee}
               blockHeightSource={blockHeightSource}
-              onPress={() => router.navigate('/explorer/chaintip')}
+              onPress={() =>
+                router.navigate({
+                  params: { network },
+                  pathname: '/explorer/chaintip'
+                })
+              }
             />
             <SSManualFetchButton
               loading={isManualFetching || isFetchingNetworkInfo}

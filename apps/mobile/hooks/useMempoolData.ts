@@ -1,13 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
-import { useShallow } from 'zustand/react/shallow'
 
 import {
   fetchMempoolBasicData,
   fetchMempoolExtendedData
 } from '@/api/explorerMempool'
 import { useAutoConnection } from '@/hooks/useAutoConnection'
+import {
+  useExplorerNetwork,
+  useExplorerServer
+} from '@/hooks/useExplorerNetwork'
 import useMempoolOracle from '@/hooks/useMempoolOracle'
-import { useBlockchainStore } from '@/store/blockchain'
 import {
   retryExplorerQuery,
   withExplorerTimeout
@@ -15,11 +17,8 @@ import {
 import { time } from '@/utils/time'
 
 export function useMempoolBasicData() {
-  const [selectedNetwork, configs] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork, state.configs])
-  )
-  const { server } = configs[selectedNetwork]
-  const isAuto = useAutoConnection()
+  const { network, server } = useExplorerServer()
+  const isAuto = useAutoConnection(network)
 
   return useQuery({
     enabled: isAuto,
@@ -28,7 +27,7 @@ export function useMempoolBasicData() {
         fetchMempoolBasicData(
           server.url,
           server.backend,
-          selectedNetwork,
+          network,
           server.rpcCredentials
         ),
         server.url
@@ -37,7 +36,7 @@ export function useMempoolBasicData() {
       'mempool-basic',
       server.url,
       server.backend,
-      selectedNetwork,
+      network,
       server.rpcCredentials?.username
     ],
     retry: retryExplorerQuery,
@@ -46,14 +45,14 @@ export function useMempoolBasicData() {
 }
 
 export function useMempoolExtendedData(enabled: boolean) {
-  const selectedNetwork = useBlockchainStore((state) => state.selectedNetwork)
-  const oracle = useMempoolOracle(selectedNetwork)
+  const network = useExplorerNetwork()
+  const oracle = useMempoolOracle(network)
 
   return useQuery({
     enabled,
     queryFn: () =>
       withExplorerTimeout(fetchMempoolExtendedData(oracle), oracle.baseUrl),
-    queryKey: ['mempool-extended', selectedNetwork],
+    queryKey: ['mempool-extended', network],
     retry: retryExplorerQuery,
     staleTime: time.minutes(2)
   })

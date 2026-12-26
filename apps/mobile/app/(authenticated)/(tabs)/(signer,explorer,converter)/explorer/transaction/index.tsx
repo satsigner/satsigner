@@ -5,7 +5,6 @@ import { Stack, useRouter } from 'expo-router'
 import { useRef, useState } from 'react'
 import { ScrollView, StyleSheet } from 'react-native'
 import { toast } from 'sonner-native'
-import { useShallow } from 'zustand/react/shallow'
 
 import { broadcastRawTransaction } from '@/api/broadcast'
 import { SSIconChevronRight } from '@/components/icons'
@@ -17,12 +16,12 @@ import SSQrScanner from '@/components/SSQrScanner'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
 import { EXPLORER_EXAMPLE_TRANSACTIONS } from '@/constants/explorerExamples'
+import { useExplorerServer } from '@/hooks/useExplorerNetwork'
 import { useNFCReader } from '@/hooks/useNFCReader'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn as _tn } from '@/locales'
-import { useBlockchainStore } from '@/store/blockchain'
 import { Colors } from '@/styles'
 import { detectTransactionSearchInput } from '@/utils/bitcoinContent'
 import { formatTxId } from '@/utils/format'
@@ -64,11 +63,8 @@ export default function ExplorerTransaction() {
   const [permission, requestPermission] = useCameraPermissions()
   const { isAvailable: nfcAvailable } = useNFCReader()
 
-  const [selectedNetwork, configs] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork, state.configs])
-  )
-  const { server } = configs[selectedNetwork]
-  const showExamples = selectedNetwork === 'bitcoin'
+  const { network, server } = useExplorerServer()
+  const showExamples = network === 'bitcoin'
 
   const inputType = detectTransactionSearchInput(inputTxid)
 
@@ -77,12 +73,15 @@ export default function ExplorerTransaction() {
     onError: () => toast.error(tn('broadcastError')),
     onSuccess: (txid) => {
       toast.success(tn('broadcastSuccess'))
-      router.push(`/explorer/transaction/${txid}`)
+      navigate(txid)
     }
   })
 
   function navigate(txid: string) {
-    router.push(`/explorer/transaction/${txid}`)
+    router.push({
+      params: { network, txid },
+      pathname: '/explorer/transaction/[txid]'
+    })
   }
 
   function handleInputContent(text: string) {

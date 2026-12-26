@@ -42,7 +42,7 @@ import {
   privateKeyHexToWif
 } from '@/utils/bitcoin'
 import { getSweepableUtxos } from '@/utils/exposureSweep'
-import { formatNumber } from '@/utils/format'
+import { formatMaskedNumber } from '@/utils/format'
 import { getAddressKeyPair } from '@/utils/key'
 import { getUtxoOutpoint } from '@/utils/utxo'
 
@@ -243,11 +243,17 @@ function AddressDetails() {
                 items={[
                   [
                     t('address.details.balance.confirmed'),
-                    formatNumber(address.summary.balance)
+                    formatMaskedNumber(
+                      address.summary.balance,
+                      display.privacyMode
+                    )
                   ],
                   [
                     t('bitcoin.confirmations.unconfirmed'),
-                    formatNumber(address.summary.satsInMempool)
+                    formatMaskedNumber(
+                      address.summary.satsInMempool,
+                      display.privacyMode
+                    )
                   ],
                   [
                     t('address.details.history.tx'),

@@ -100,7 +100,6 @@ describe('explorerNode api', () => {
       mockFetchOnce({}, false)
       const result = await fetchBitnodesNetworkStats()
       expect(result).toStrictEqual({
-        countryDistribution: [],
         totalNodes: 0,
         versionDistribution: []
       })
@@ -115,17 +114,16 @@ describe('explorerNode api', () => {
       const result = await fetchBitnodesNetworkStats()
       expect(result.totalNodes).toBe(5)
       expect(result.versionDistribution).toStrictEqual([])
-      expect(result.countryDistribution).toStrictEqual([])
     })
 
-    it('aggregates version and country distributions', async () => {
+    it('aggregates the version distribution', async () => {
       mockFetchOnce({
         results: [{ total_nodes: 2, url: 'https://bitnodes.io/api/v1/snap/1/' }]
       })
       mockFetchOnce({
         nodes: {
-          'a:8333': [70_016, '/Satoshi:25.0.0/', '', '', '', '', '', 'US'],
-          'b:8333': [70_016, '/Satoshi:25.0.0/', '', '', '', '', '', 'DE']
+          'a:8333': [70_016, '/Satoshi:25.0.0/', 1, 3081, 968_710],
+          'b:8333': [70_016, '/Satoshi:25.0.0/', 1, 3081, 968_710]
         },
         total_nodes: 2
       })
@@ -136,7 +134,6 @@ describe('explorerNode api', () => {
         count: 2,
         version: 'Satoshi'
       })
-      expect(result.countryDistribution).toHaveLength(2)
     })
 
     it('resolves a relative snapshot url against the bitnodes origin', async () => {
@@ -144,9 +141,7 @@ describe('explorerNode api', () => {
         results: [{ total_nodes: 1, url: '/api/v1/snapshots/1797118869/' }]
       })
       mockFetchOnce({
-        nodes: {
-          'a:8333': [70_016, '/Satoshi:25.0.0/', '', '', '', '', '', 'US']
-        },
+        nodes: { 'a:8333': [70_016, '/Satoshi:25.0.0/', 1, 3081, 968_710] },
         total_nodes: 1
       })
 
@@ -155,21 +150,6 @@ describe('explorerNode api', () => {
         'https://bitnodes.io/api/v1/snapshots/1797118869/?limit=500'
       )
       expect(result.totalNodes).toBe(1)
-    })
-
-    it('counts node rows without a country as unknown', async () => {
-      mockFetchOnce({
-        results: [{ total_nodes: 1, url: 'https://bitnodes.io/api/v1/snap/1/' }]
-      })
-      mockFetchOnce({
-        nodes: { 'a:8333': [70_016, '/Satoshi:31.1.0/', 1, 3081, 968_710] },
-        total_nodes: 1
-      })
-
-      const result = await fetchBitnodesNetworkStats()
-      expect(result.countryDistribution).toStrictEqual([
-        { count: 1, country: 'Unknown' }
-      ])
     })
   })
 })

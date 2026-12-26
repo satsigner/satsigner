@@ -12,6 +12,7 @@ import type { DimensionValue, ScrollViewInstance } from 'react-native'
 import { useMountEffect } from '@/hooks/useMountEffect'
 import { t } from '@/locales'
 import { geistRegular } from '@/styles/typography'
+import { clamp } from '@/utils/worklet'
 
 import SSPressable from './SSPressable'
 
@@ -304,7 +305,8 @@ function DateBlock({
 
   const [firstDigit] = digits
   const snapScrollToValue = useEffectEvent(() => {
-    snapScrollToIndex(value - firstDigit)
+    // The scroll stops at the last digit, so a value past it lands there too.
+    snapScrollToIndex(clamp(value - firstDigit, 0, digits.length - 1))
   })
 
   useEffect(() => {

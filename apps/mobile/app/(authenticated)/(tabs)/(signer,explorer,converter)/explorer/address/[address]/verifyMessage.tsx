@@ -2,9 +2,9 @@ import { Redirect, Stack, useLocalSearchParams } from 'expo-router'
 
 import SSText from '@/components/SSText'
 import SSVerifyMessage from '@/components/SSVerifyMessage'
+import { useExplorerNetwork } from '@/hooks/useExplorerNetwork'
 import SSScrollView from '@/layouts/SSScrollView'
 import { t } from '@/locales'
-import { useBlockchainStore } from '@/store/blockchain'
 import { resolveExplorerAddressParam } from '@/utils/parse'
 
 function ExplorerAddressVerifyMessage() {
@@ -12,10 +12,12 @@ function ExplorerAddressVerifyMessage() {
     address: string
   }>()
   const resolvedAddress = resolveExplorerAddressParam(addressParam)
-  const selectedNetwork = useBlockchainStore((state) => state.selectedNetwork)
+  const network = useExplorerNetwork()
 
   if (!resolvedAddress) {
-    return <Redirect href="/explorer/address" />
+    return (
+      <Redirect href={{ params: { network }, pathname: '/explorer/address' }} />
+    )
   }
 
   return (
@@ -27,7 +29,7 @@ function ExplorerAddressVerifyMessage() {
           )
         }}
       />
-      <SSVerifyMessage address={resolvedAddress} network={selectedNetwork} />
+      <SSVerifyMessage address={resolvedAddress} network={network} />
     </SSScrollView>
   )
 }

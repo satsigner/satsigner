@@ -31,26 +31,27 @@ function lastUsedIndex(account: QuickCheckAccount, keychain: Keychain) {
   return Math.max(-1, ...usedIndexes)
 }
 
-function unusedAddressesAfterLastUsed(
+function unusedAddressesUpToStopGap(
   account: QuickCheckAccount,
   keychain: Keychain,
   stopGap: number
 ) {
   const lastUsed = lastUsedIndex(account, keychain)
   return account.addresses.filter(
-    ({ index, keychain: addressKeychain }) =>
+    ({ index, keychain: addressKeychain, transactions }) =>
       addressKeychain === keychain &&
       index !== undefined &&
-      index > lastUsed &&
-      index <= lastUsed + stopGap
+      index <= lastUsed + stopGap &&
+      transactions.length === 0
   )
 }
 
 /**
  * The addresses whose history can change if no address is reused: those
  * holding a UTXO (a spend), those with an unconfirmed transaction (it
- * confirms, or is replaced or evicted), and the unused ones after the last
- * used address of each keychain, up to the stop gap (a new payment).
+ * confirms, or is replaced or evicted), and the unused ones of each keychain
+ * up to the stop gap after its last used address (a new payment). Unused ones
+ * before the last used address count too: Receive hands them out.
  */
 function getQuickCheckAddresses(
   account: QuickCheckAccount,
@@ -76,7 +77,7 @@ function getQuickCheckAddresses(
   }
 
   for (const keychain of KEYCHAINS) {
-    for (const address of unusedAddressesAfterLastUsed(
+    for (const address of unusedAddressesUpToStopGap(
       account,
       keychain,
       stopGap
@@ -102,8 +103,8 @@ type PartialSyncOutpoint = {
  * Targeted sync request for BDK's partial script sync
  * (`syncScriptsWithElectrum` / `syncScriptsWithEsplora`, PR #24).
  * Covers the exact hot set assuming no address reuse:
- *  - scripts: hot addresses (UTXO-bearing, unconfirmed, unused frontier up to
- *    stopGap) mapped to their (keychain, index) position
+ *  - scripts: hot addresses (UTXO-bearing, unconfirmed, unused up to stopGap
+ *    after the last used one) mapped to their (keychain, index) position
  *  - outpoints: current UTXOs so BDK detects spends directly
  *  - txids: unconfirmed transactions so BDK sees confirmations/evictions
  */

@@ -1,23 +1,19 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
 
 import {
   fetchExplorerBlockRawHex,
   fetchExplorerBlockRawHexFromMempool
 } from '@/api/explorerBlock'
+import { useExplorerServer } from '@/hooks/useExplorerNetwork'
 import useMempoolOracle from '@/hooks/useMempoolOracle'
-import { useBlockchainStore } from '@/store/blockchain'
 import { getExplorerCapability } from '@/utils/explorerCapabilities'
 import { time } from '@/utils/time'
 
 export function useExplorerBlockRawHex(blockHash: string | null) {
-  const [selectedNetwork, configs] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork, state.configs])
-  )
-  const { server } = configs[selectedNetwork]
+  const { network, server } = useExplorerServer()
   const { url: backendUrl, backend, rpcCredentials } = server
-  const oracle = useMempoolOracle(selectedNetwork)
+  const oracle = useMempoolOracle(network)
   const [useMempool, setUseMempool] = useState(false)
   const [mempoolForHash, setMempoolForHash] = useState<string | null>(null)
 
@@ -48,7 +44,7 @@ export function useExplorerBlockRawHex(blockHash: string | null) {
       backend,
       backendUrl,
       mempoolEnabled,
-      selectedNetwork
+      network
     ],
     staleTime: time.minutes(10)
   })

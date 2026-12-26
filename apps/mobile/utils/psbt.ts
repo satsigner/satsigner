@@ -18,8 +18,16 @@ import type { MockPsbt, PsbtInputWithSignatures } from '@/types/models/Psbt'
 import type { MultisigScriptType } from '@/types/models/Script'
 import type { Network as AppNetwork } from '@/types/settings/blockchain'
 import type { Notice } from '@/types/ui/notice'
-import { mnemonicToSeed, validateMnemonic } from '@/utils/bip39'
-import { bitcoinjsNetwork } from '@/utils/bitcoin'
+import {
+  getFingerprintFromMnemonic,
+  mnemonicToSeed,
+  validateMnemonic
+} from '@/utils/bip39'
+import {
+  bitcoinjsNetwork,
+  getMultisigScriptTypeFromScriptVersion
+} from '@/utils/bitcoin'
+import { isPSBT } from '@/utils/bitcoinContent'
 import { bytesEqual } from '@/utils/byteArray'
 import { stripBitcoinPrefix } from '@/utils/parse'
 
@@ -59,7 +67,7 @@ type PsbtValidation = {
 type SigningResult = {
   success: boolean
   originalPSBT?: string
-  signedPSBT?: string
+  signedPSBT: string
   inputIndex?: number
   inputIndices?: number[]
   publicKey?: string
@@ -162,10 +170,11 @@ export function findMatchingAccount(
   return null
 }
 
-export function signPSBTWithSeed(
+function signPSBTWithSeed(
   psbtBase64: string,
   seedWords: string,
-  scriptType: MultisigScriptType = 'P2WSH'
+  passphrase: string | undefined,
+  scriptType: MultisigScriptType
 ): SigningResult {
   const psbt = bitcoinjs.Psbt.fromBase64(psbtBase64)
 
@@ -174,7 +183,7 @@ export function signPSBTWithSeed(
     throw new Error('Invalid mnemonic')
   }
 
-  const seed = mnemonicToSeed(mnemonic)
+  const seed = mnemonicToSeed(mnemonic, passphrase)
   const root = bip32.fromSeed(seed)
 
   const seedFingerprint = Buffer.from(
@@ -306,6 +315,42 @@ export function signPSBTWithSeed(
     signedPSBT,
     success: true,
     validation
+  }
+}
+
+function isSeedInPsbt(
+  psbtBase64: string,
+  mnemonic: string,
+  passphrase: string | undefined
+) {
+  const fingerprint = getFingerprintFromMnemonic(mnemonic, passphrase)
+  const psbt = bitcoinjs.Psbt.fromBase64(psbtBase64)
+  return findDerivedPublicKey(psbt, fingerprint) !== ''
+}
+
+export function signPsbtAsCosigner(
+  psbtBase64: string,
+  cosignerKey: Key,
+  mnemonic: string,
+  passphrase?: string
+): { signedPsbtBase64: string } | { errorKey: string } {
+  try {
+    if (!isSeedInPsbt(psbtBase64, mnemonic, passphrase)) {
+      return { errorKey: 'transaction.preview.seedNotInWallet' }
+    }
+    const { signedPSBT } = signPSBTWithSeed(
+      psbtBase64,
+      mnemonic,
+      passphrase,
+      getMultisigScriptTypeFromScriptVersion(
+        cosignerKey.scriptVersion || 'P2WSH'
+      )
+    )
+    return lacksCosignerSignature(signedPSBT, cosignerKey)
+      ? { errorKey: 'transaction.preview.seedOfOtherKey' }
+      : { signedPsbtBase64: signedPSBT }
+  } catch {
+    return { errorKey: 'transaction.preview.signingFailed' }
   }
 }
 
@@ -585,6 +630,44 @@ export function signedTransactionMatchesPsbt(
   } catch {
     return false
   }
+}
+
+type PsbtInput = bitcoinjs.Psbt['data']['inputs'][number]
+
+function isFinalizedInput(input: PsbtInput): boolean {
+  return !!input.finalScriptSig || !!input.finalScriptWitness
+}
+
+function isSignedInput(input: PsbtInput): boolean {
+  return (
+    isFinalizedInput(input) ||
+    (input.partialSig?.length ?? 0) > 0 ||
+    (input.tapScriptSig?.length ?? 0) > 0 ||
+    !!input.tapKeySig
+  )
+}
+
+/**
+ * Finalizes the inputs that another signer left open; bitcoinjs-lib refuses
+ * to finalize an input that already is.
+ */
+export function finalizeOpenInputs(psbt: bitcoinjs.Psbt) {
+  for (const [index, input] of psbt.data.inputs.entries()) {
+    if (!isFinalizedInput(input)) {
+      psbt.finalizeInput(index)
+    }
+  }
+}
+
+export function hasAnySignature(signedData: string): boolean {
+  if (isPSBT(signedData)) {
+    const psbt = bitcoinjs.Psbt.fromBase64(normalizePsbtToBase64(signedData))
+    return psbt.data.inputs.some(isSignedInput)
+  }
+  const { ins } = bitcoinjs.Transaction.fromHex(signedData)
+  return ins.some(
+    (input) => input.script.length > 0 || input.witness.length > 0
+  )
 }
 
 // Parses a PSBT that already carries partial signatures, returning it with
@@ -1037,6 +1120,17 @@ function validateCosignerSignature(
   return hasSignature
 }
 
+// False too when the PSBT doesn't name the cosigner's public key: whether the
+// signature is there can't be told then.
+export function lacksCosignerSignature(psbtBase64: string, cosignerKey: Key) {
+  const psbt = bitcoinjs.Psbt.fromBase64(psbtBase64)
+  const cosignerPublicKey = extractCosignerPublicKey(psbt, cosignerKey)
+  return (
+    cosignerPublicKey !== '' &&
+    !checkSignatureForPublicKey(psbt, cosignerPublicKey)
+  )
+}
+
 function extractCosignerPublicKey(
   psbt: bitcoinjs.Psbt,
   cosignerKey: Key
@@ -1282,6 +1376,10 @@ export function getCollectedSignedPsbts(signedPsbts: Map<number, string>) {
   )
 }
 
+export function countValidSignatures(validationResults: Map<number, boolean>) {
+  return [...validationResults.values()].filter(Boolean).length
+}
+
 // True when a multisig account has at least `keysRequired` valid signatures.
 export function hasAllRequiredSignatures(
   account: Account | undefined,
@@ -1291,8 +1389,7 @@ export function hasAllRequiredSignatures(
     return false
   }
   const requiredSignatures = account.keysRequired || account.keys.length
-  const validSignatures = [...validationResults.values()].filter(Boolean).length
-  return validSignatures >= requiredSignatures
+  return countValidSignatures(validationResults) >= requiredSignatures
 }
 
 // A failed PSBT operation: the i18n key (and params) of what to tell the user.
@@ -1306,8 +1403,10 @@ type CombineAndFinalizeResult =
   | ErrorKeyResult
 
 // Combines cosigner-signed PSBTs into the original (the PSBT under review),
-// finalizes it and extracts the signed transaction hex. Failures return an
-// i18n key to show the user.
+// finalizes it and extracts the signed transaction hex. The returned PSBT is
+// the combined one before finalizing, which drops who signed: other cosigners
+// and devices read the signatures from it. Failures return an i18n key to show
+// the user.
 export function combineAndFinalizePsbts(
   originalPsbtBase64: string | undefined,
   signedPsbtsBase64: string[]
@@ -1338,6 +1437,7 @@ export function combineAndFinalizePsbts(
     return { errorKey: 'transaction.preview.notEnoughSignatures' }
   }
 
+  const psbtBase64 = combinedPsbt.toBase64()
   try {
     combinedPsbt.finalizeAllInputs()
   } catch {
@@ -1345,10 +1445,7 @@ export function combineAndFinalizePsbts(
   }
 
   try {
-    return {
-      hex: combinedPsbt.extractTransaction().toHex(),
-      psbtBase64: combinedPsbt.toBase64()
-    }
+    return { hex: combinedPsbt.extractTransaction().toHex(), psbtBase64 }
   } catch {
     return { errorKey: 'common.error.extractTransaction' }
   }
@@ -1401,12 +1498,14 @@ export function bindImportedSignature(
   convertPsbtToFinalTransaction: (psbtHex: string) => string
 ): BindImportedSignatureResult {
   if (isWatchOnly) {
-    return toBindResult(() =>
-      bindScannedDataToPsbt(
-        data,
-        originalPsbtBase64,
-        convertPsbtToFinalTransaction
-      )
+    return toBindResult(
+      () =>
+        bindScannedDataToPsbt(
+          data,
+          originalPsbtBase64,
+          convertPsbtToFinalTransaction
+        ),
+      requireAnySignature
     )
   }
   if (!originalPsbtBase64) {
@@ -1434,7 +1533,10 @@ function requireCosignerPsbt(boundData: string): BindImportedSignatureResult {
   return { boundData }
 }
 
-function acceptBoundData(boundData: string): BindImportedSignatureResult {
+function requireAnySignature(boundData: string): BindImportedSignatureResult {
+  if (!hasAnySignature(boundData)) {
+    return { errorKey: 'transaction.preview.unsignedPsbt' }
+  }
   return { boundData }
 }
 
@@ -1442,7 +1544,7 @@ function acceptBoundData(boundData: string): BindImportedSignatureResult {
 // processing error; bound data goes through `classify`.
 function toBindResult(
   bind: () => string | null,
-  classify: (boundData: string) => BindImportedSignatureResult = acceptBoundData
+  classify: (boundData: string) => BindImportedSignatureResult
 ): BindImportedSignatureResult {
   try {
     const boundData = bind()

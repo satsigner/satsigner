@@ -6,6 +6,7 @@ import type {
   DashboardWidgetTone,
   ExplorerDashboardData,
   ExplorerNetwork,
+  ExplorerRoute,
   LayoutableWidget,
   SignerDashboardData,
   SignerLayerKey
@@ -59,7 +60,7 @@ export type ExplorerWidgetKind =
 export type ExplorerWidgetDescriptor = LayoutableWidget & {
   kind: ExplorerWidgetKind
   tone: DashboardWidgetTone
-  route?: Href
+  route?: ExplorerRoute
 }
 
 export type ConverterWidgetKind =

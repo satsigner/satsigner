@@ -9,7 +9,6 @@ import {
   LEGACY_OUTPUT_BYTES,
   LEGACY_TX_BASE_BYTES,
   MAX_PARTIAL_SIGNATURE_BYTES,
-  MIN_TYPED_ADDRESS_LENGTH_TO_VALIDATE,
   P2WSH_SCRIPT_BYTES,
   PSBT_MAGIC_HEX,
   TXID_HEX_PATTERN,
@@ -73,6 +72,23 @@ export function reconcileTransactions(
     const old = previousById.get(tx.id)
     return old && areTransactionsEquivalent(old, tx) ? old : tx
   })
+}
+
+/**
+ * A wallet only knows the time of a block, so a transaction in the mempool
+ * keeps the time the app first saw it.
+ */
+export function withFirstSeenTimes(
+  previous: Transaction[],
+  next: Transaction[],
+  now: Date
+): Transaction[] {
+  const seenAt = new Map(previous.map((tx) => [tx.id, tx.timestamp]))
+  return next.map((tx) =>
+    tx.timestamp || tx.blockHeight
+      ? tx
+      : { ...tx, timestamp: seenAt.get(tx.id) ?? now }
+  )
 }
 
 const BASE_SIZE = 10
@@ -227,7 +243,9 @@ export function isSegwitInput(
   return getInputSize(scriptType, multisig).witness > 0
 }
 
-export function getUtxoScriptType(utxo: Utxo): ScriptVersionType {
+export function getUtxoScriptType(
+  utxo: Pick<Utxo, 'addressTo'>
+): ScriptVersionType {
   return utxo.addressTo
     ? getScriptVersionType(utxo.addressTo) || 'P2PKH'
     : 'P2PKH'
@@ -283,11 +301,16 @@ type TransactionSizeOptions = {
   multisig?: MultisigSpendPolicy
 }
 
+export type TransactionSize = {
+  size: number
+  vsize: number
+}
+
 export function estimateTransactionSize(
-  inputs: Utxo[],
-  outputs: Output[],
+  inputs: Pick<Utxo, 'addressTo'>[],
+  outputs: Pick<Output, 'to'>[],
   { hasChange = false, multisig }: TransactionSizeOptions = {}
-) {
+): TransactionSize {
   const inputTypeSizes = inputs.map((utxo) =>
     getInputSize(getUtxoScriptType(utxo), multisig)
   )
@@ -297,12 +320,8 @@ export function estimateTransactionSize(
 
   const allOutputs = [...outputs]
   if (hasChange) {
-    allOutputs.push({
-      amount: 0, // Amount not need for size estimation
-      label: 'change',
-      localId: 'change-output',
-      to: inputs[0].addressTo || '' // Assume that change address script type will be the same type of the first input
-    })
+    // Assume that change address script type will be the same type of the first input
+    allOutputs.push({ to: inputs[0].addressTo || '' })
   }
 
   const outputSize = allOutputs
@@ -551,7 +570,6 @@ export function findFirstInvalidOutputAddress(
   const invalidOutput = outputs.find(
     (output) =>
       !output.to.startsWith(UNDECODABLE_OUTPUT_ADDRESS_PREFIX) &&
-      output.to.trim().length >= MIN_TYPED_ADDRESS_LENGTH_TO_VALIDATE &&
       !validateAddress(output.to, bitcoinjsNet)
   )
   return invalidOutput?.to

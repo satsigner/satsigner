@@ -4,6 +4,7 @@ import type { ScriptVersionType } from '@/types/models/Script'
 import type { Network } from '@/types/settings/blockchain'
 import {
   getArkBoardSources,
+  hasExternalSigners,
   resolveArkBoardSource
 } from '@/utils/arkBoardSource'
 
@@ -131,5 +132,32 @@ describe('resolveArkBoardSource', () => {
     expect(
       resolveArkBoardSource([], undefined, MIN_AMOUNT_SATS)
     ).toBeUndefined()
+  })
+})
+
+describe('hasExternalSigners', () => {
+  it('is true for accounts another device can sign for', () => {
+    const accounts = [
+      fundingAccount({ balance: 3, id: 'multi', policyType: 'multisig' }),
+      fundingAccount({ balance: 2, id: 'watch', policyType: 'watchonly' }),
+      fundingAccount({ balance: 1, id: 'single' })
+    ]
+    const sources = getArkBoardSources({
+      accounts,
+      boardingWalletSats: 0,
+      network: 'signet'
+    })
+    expect(
+      sources.filter(hasExternalSigners).map(({ id }) => id)
+    ).toStrictEqual(['multi', 'watch'])
+  })
+
+  it('is false for the boarding wallet', () => {
+    const [boardingWallet] = getArkBoardSources({
+      accounts: [],
+      boardingWalletSats: 1000,
+      network: 'signet'
+    })
+    expect(hasExternalSigners(boardingWallet)).toBe(false)
   })
 })

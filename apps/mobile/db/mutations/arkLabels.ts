@@ -28,4 +28,8 @@ function deleteArkLabelsByAccount(accountId: string) {
   db.execute('DELETE FROM ark_labels WHERE account_id = ?', [accountId])
 }
 
-export { deleteArkLabelsByAccount, setArkLabel }
+function deleteAllArkLabels() {
+  getDb().execute('DELETE FROM ark_labels')
+}
+
+export { deleteAllArkLabels, deleteArkLabelsByAccount, setArkLabel }

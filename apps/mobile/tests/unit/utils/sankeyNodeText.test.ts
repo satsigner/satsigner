@@ -1,3 +1,4 @@
+import { PRIVACY_MASK } from '@/constants/privacy'
 import { NODE_LABEL_MAX_LENGTH } from '@/constants/sankey'
 import { t } from '@/locales'
 import { mainGreen, mainRed } from '@/styles/colors'
@@ -7,6 +8,7 @@ import {
   getSankeyOutputRole,
   getSpentOutputTag,
   getUnspentOutputTag,
+  maskSankeyNodeData,
   trimNodeLabel
 } from '@/utils/sankeyNodeText'
 import { CHART_REMAINING_BALANCE_LOCAL_ID } from '@/utils/stonewall'
@@ -185,5 +187,35 @@ describe('getInputOwnershipTag', () => {
 
   it('has no tag when ownership is unknown', () => {
     expect(getInputOwnershipTag(undefined)).toBeUndefined()
+  })
+})
+
+describe('maskSankeyNodeData', () => {
+  it('hides the address, label and fiat value', () => {
+    const masked = maskSankeyNodeData({
+      address: 'tb1qexample',
+      feePercentage: 12,
+      fiatCurrency: 'EUR',
+      fiatValue: '1.20',
+      isUnspent: true,
+      label: 'rent',
+      value: 2000
+    })
+    expect(masked).toStrictEqual({
+      address: PRIVACY_MASK,
+      feePercentage: undefined,
+      fiatCurrency: 'EUR',
+      fiatValue: PRIVACY_MASK,
+      isUnspent: true,
+      label: PRIVACY_MASK,
+      value: 2000
+    })
+  })
+
+  it('does not add texts a node does not have', () => {
+    const masked = maskSankeyNodeData({ txSize: 200 })
+    expect(masked.address).toBeUndefined()
+    expect(masked.label).toBeUndefined()
+    expect(masked.fiatValue).toBeUndefined()
   })
 })

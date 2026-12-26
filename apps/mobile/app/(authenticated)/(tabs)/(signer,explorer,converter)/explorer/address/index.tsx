@@ -15,11 +15,11 @@ import {
   EXPLORER_ADDRESS_HEAD_CHARS,
   EXPLORER_ADDRESS_TAIL_CHARS
 } from '@/constants/format'
+import { useExplorerNetwork } from '@/hooks/useExplorerNetwork'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { tn as _tn } from '@/locales'
-import { useBlockchainStore } from '@/store/blockchain'
 import { Colors } from '@/styles'
 import { matchAddressNetwork } from '@/utils/bitcoin'
 import type { DetectedContent } from '@/utils/contentDetector'
@@ -38,12 +38,12 @@ export default function ExplorerAddress() {
   const router = useRouter()
   const [input, setInput] = useState('')
   const [scanOpen, setScanOpen] = useState(false)
-  const selectedNetwork = useBlockchainStore((state) => state.selectedNetwork)
-  const showExamples = selectedNetwork === 'bitcoin'
+  const network = useExplorerNetwork()
+  const showExamples = network === 'bitcoin'
 
   function navigate(address: string) {
     const trimmed = resolveExplorerAddressInput(address)
-    const networkMatch = matchAddressNetwork(trimmed, selectedNetwork)
+    const networkMatch = matchAddressNetwork(trimmed, network)
     if (networkMatch !== 'match') {
       toast.error(
         networkMatch === 'otherNetwork' ? tn('otherNetwork') : tn('invalid')
@@ -51,7 +51,7 @@ export default function ExplorerAddress() {
       return
     }
     router.push({
-      params: { address: trimmed },
+      params: { address: trimmed, network },
       pathname: '/explorer/address/[address]'
     })
   }

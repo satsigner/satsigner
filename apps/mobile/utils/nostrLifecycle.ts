@@ -1,9 +1,13 @@
+import type NDK from '@nostr-dev-kit/ndk'
 import { addEventListener as addNetInfoListener } from '@react-native-community/netinfo'
 import type { NetInfoState } from '@react-native-community/netinfo'
 import { AppState } from 'react-native'
 import type { AppStateStatus, NativeEventSubscription } from 'react-native'
 
+import { findNdkForRelays } from '@/api/ndkRegistry'
 import { reconnectNdkForRelays } from '@/api/nostr'
+import { subscribeRelayReconnects } from '@/api/nostrRelayHealth'
+import { NOSTR_RELAY_RECONNECT_RESTART_DELAY_MS } from '@/constants/nostr'
 import { queryClient } from '@/lib/queryClient'
 import { useAccountsStore } from '@/store/accounts'
 import { useNostrStore } from '@/store/nostr'
@@ -13,6 +17,8 @@ import { isReadyForSync, nostrSyncService } from '@/utils/nostrSyncService'
 type NostrLifecycleHandler = {
   onActive?: () => void | Promise<void>
   onBackground?: () => void | Promise<void>
+  /** A dropped relay of this pool is back, without the REQs it was running. */
+  onRelayReconnect?: (ndk: NDK) => void | Promise<void>
 }
 
 type NostrResumeRecord = {
@@ -25,11 +31,13 @@ type LifecycleListeners = {
   lastAppState?: AppStateStatus
   lastResume?: NostrResumeRecord
   netInfo?: () => void
+  relayReconnects?: () => void
   wasOnline?: boolean
 }
 
 const handlers = new Set<NostrLifecycleHandler>()
 const listeners: LifecycleListeners = {}
+const reconnectTimers = new Map<NDK, ReturnType<typeof setTimeout>>()
 
 function isAppStateStatus(
   value: string | null | undefined
@@ -169,7 +177,53 @@ function handleConnectivityChange(state: NetInfoState): void {
   }
 }
 
-/** Registers the AppState and NetInfo listeners once per session. */
+/** Live syncs on this pool that started before its relay came back. */
+function getAccountIdsToResubscribe(ndk: NDK, reconnectedAt: number) {
+  const { accounts } = useAccountsStore.getState()
+  const { syncStatus } = useNostrStore.getState()
+  return nostrSyncService.getActiveAccountIds().filter((accountId) => {
+    const relays = accounts.find((a) => a.id === accountId)?.nostr?.relays ?? []
+    const startedAt = syncStatus[accountId]?.lastSyncAt ?? 0
+    return findNdkForRelays(relays) === ndk && startedAt < reconnectedAt
+  })
+}
+
+async function resubscribeAfterReconnect(
+  ndk: NDK,
+  reconnectedAt: number
+): Promise<void> {
+  await Promise.all([
+    ...getAccountIdsToResubscribe(ndk, reconnectedAt).map((accountId) =>
+      invokeSafely(() => nostrSyncService.restartSync(accountId))
+    ),
+    ...[...handlers].map((handler) =>
+      invokeSafely(() => handler.onRelayReconnect?.(ndk))
+    )
+  ])
+}
+
+function handleRelayReconnect(ndk: NDK): void {
+  // Coming back to the foreground re-subscribes everything anyway.
+  if (AppState.currentState !== 'active') {
+    return
+  }
+  clearTimeout(reconnectTimers.get(ndk))
+  const reconnectedAt = Date.now()
+  const timer = setTimeout(() => {
+    reconnectTimers.delete(ndk)
+    void resubscribeAfterReconnect(ndk, reconnectedAt)
+  }, NOSTR_RELAY_RECONNECT_RESTART_DELAY_MS)
+  reconnectTimers.set(ndk, timer)
+}
+
+function clearReconnectTimers(): void {
+  for (const timer of reconnectTimers.values()) {
+    clearTimeout(timer)
+  }
+  reconnectTimers.clear()
+}
+
+/** Registers the AppState, NetInfo and relay listeners once per session. */
 function startNostrLifecycle(): void {
   if (listeners.appState) {
     return
@@ -180,13 +234,17 @@ function startNostrLifecycle(): void {
   }
   listeners.appState = AppState.addEventListener('change', handleAppStateChange)
   listeners.netInfo = addNetInfoListener(handleConnectivityChange)
+  listeners.relayReconnects = subscribeRelayReconnects(handleRelayReconnect)
 }
 
 function stopNostrLifecycle(): void {
   listeners.appState?.remove()
   listeners.netInfo?.()
+  listeners.relayReconnects?.()
+  clearReconnectTimers()
   listeners.appState = undefined
   listeners.netInfo = undefined
+  listeners.relayReconnects = undefined
   listeners.lastAppState = undefined
   listeners.wasOnline = undefined
 }

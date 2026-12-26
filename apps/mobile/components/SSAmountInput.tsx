@@ -49,6 +49,15 @@ function SSAmountInput({
 
   const [localFiatValue, setLocalFiatValue] = useState(() => satsToFiat(value))
 
+  const [syncedValue, setSyncedValue] = useState(value)
+  if (value !== syncedValue) {
+    setSyncedValue(value)
+    if (value !== localValue) {
+      setLocalValue(value)
+      setLocalFiatValue(satsToFiat(value))
+    }
+  }
+
   function handleSatsChange(text: string) {
     const sats = Number(text)
     setLocalValue(sats)
@@ -157,7 +166,7 @@ function SSAmountInput({
         minimumValue={min}
         maximumValue={sliderMax}
         disabled={max <= min}
-        value={localValue}
+        value={Math.min(localValue, sliderMax)}
         onValueChange={(value) => {
           const [sats] = value
           setLocalValue(sats)

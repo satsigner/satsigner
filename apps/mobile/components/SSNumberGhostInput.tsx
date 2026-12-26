@@ -4,6 +4,7 @@ import type { PressableStateCallbackType, TextInput } from 'react-native'
 
 import SSHStack from '@/layouts/SSHStack'
 import { Colors, Sizes, Typography } from '@/styles'
+import { clampNumberText } from '@/utils/decimalInput'
 import { formatNumber } from '@/utils/format'
 
 import SSNumberInput from './SSNumberInput'
@@ -21,9 +22,17 @@ function SSNumberGhostInput({
   max,
   suffix,
   allowDecimal = false,
+  onChangeText,
   ...props
 }: SSNumberGhostInputProps) {
-  const [isEditing, setIsEditing] = useState(false)
+  const [valueBeforeEdit, setValueBeforeEdit] = useState<string>()
+  const isEditing = valueBeforeEdit !== undefined
+
+  function handleChangeText(text: string) {
+    onChangeText?.(
+      clampNumberText(text, { fallback: valueBeforeEdit ?? '', max, min })
+    )
+  }
 
   return (
     <View>
@@ -34,7 +43,9 @@ function SSNumberGhostInput({
           max={max}
           autoFocus
           allowDecimal={allowDecimal}
-          onBlur={() => setIsEditing(false)}
+          alwaysTriggerOnChange
+          onBlur={() => setValueBeforeEdit(undefined)}
+          onChangeText={handleChangeText}
           style={{
             fontFamily: Typography.geistLight,
             fontSize: Sizes.text.fontSize['5xl'],
@@ -44,7 +55,7 @@ function SSNumberGhostInput({
         />
       ) : (
         <Pressable
-          onPress={() => setIsEditing(true)}
+          onPress={() => setValueBeforeEdit(props.value ?? '')}
           style={getInputButtonStyle}
         >
           <SSHStack

@@ -152,14 +152,16 @@ describe('relay health against real sockets', () => {
     expect(relay?.connectionCount()).toBe(1)
   })
 
-  it('accepts a publish when at least one relay takes it', async () => {
+  it('names only the relays that took a partly refused publish', async () => {
     const [good, bad] = await startRelays(2)
     bad?.setFault({ reason: 'blocked', type: 'rejectPublish' })
     const api = new NostrAPI([good?.url ?? '', bad?.url ?? ''])
     await api.connect(CONNECT_TIMEOUT_MS)
     const note = await signedNote(generateSecretKey(), 'partial')
 
-    await expect(api.publishEvent(note)).resolves.toBeUndefined()
+    await expect(api.publishEvent(note)).resolves.toStrictEqual([
+      `${good?.url}/`
+    ])
     expect(good?.events().map((event) => event.content)).toContain('partial')
   })
 })

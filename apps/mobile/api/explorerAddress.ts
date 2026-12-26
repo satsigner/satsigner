@@ -8,6 +8,7 @@ import type {
   ExplorerAddressData,
   ExplorerAddressUtxo
 } from '@/types/explorer/address'
+import type { ExplorerDataSource } from '@/types/explorer/capabilities'
 import { EsploraTxSchema } from '@/types/models/Esplora'
 import type { Transaction } from '@/types/models/Transaction'
 import type {
@@ -22,10 +23,16 @@ const AddressStatsSchema = z.object({
   funded_txo_count: z.number().optional(),
   funded_txo_sum: z.number(),
   spent_txo_count: z.number().optional(),
-  spent_txo_sum: z.number()
+  spent_txo_sum: z.number(),
+  tx_count: z.number().optional()
 })
 
 type AddressStats = z.infer<typeof AddressStatsSchema>
+
+type AddressSummary = Pick<
+  ExplorerAddressData,
+  'confirmed' | 'fundedTxoCount' | 'spentTxoCount' | 'txCount' | 'unconfirmed'
+>
 
 function balanceFromStats(stats: AddressStats | undefined): number {
   if (!stats) {
@@ -55,12 +62,7 @@ function sumOptionalCounts(a?: number, b?: number): number | undefined {
   return (a ?? 0) + (b ?? 0)
 }
 
-function parseAddressSummary(raw: unknown): {
-  confirmed: number
-  unconfirmed: number
-  fundedTxoCount?: number
-  spentTxoCount?: number
-} {
+function parseAddressSummary(raw: unknown): AddressSummary {
   if (!isRecord(raw)) {
     return { confirmed: 0, unconfirmed: 0 }
   }
@@ -78,6 +80,7 @@ function parseAddressSummary(raw: unknown): {
       chainStats?.spent_txo_count,
       mempoolStats?.spent_txo_count
     ),
+    txCount: sumOptionalCounts(chainStats?.tx_count, mempoolStats?.tx_count),
     unconfirmed: mempoolDeltaFromStats(mempoolStats)
   }
 }
@@ -101,12 +104,7 @@ function extractTxids(raw: unknown): string[] {
 async function fetchAddressSummary(
   url: string,
   address: string
-): Promise<{
-  confirmed: number
-  unconfirmed: number
-  fundedTxoCount?: number
-  spentTxoCount?: number
-}> {
+): Promise<AddressSummary> {
   const esplora = new Esplora(url)
   const raw = await esplora.getAddress(address)
   return parseAddressSummary(raw)
@@ -179,7 +177,8 @@ async function fromElectrum(
 
 async function fromEsplora(
   address: string,
-  url: string
+  url: string,
+  source: ExplorerDataSource
 ): Promise<ExplorerAddressData> {
   const [summary, txids, utxos] = await Promise.all([
     fetchAddressSummary(url, address),
@@ -187,16 +186,7 @@ async function fromEsplora(
     fetchUtxosBestEffort(url, address)
   ])
 
-  return {
-    address,
-    confirmed: summary.confirmed,
-    fundedTxoCount: summary.fundedTxoCount,
-    source: 'backend',
-    spentTxoCount: summary.spentTxoCount,
-    txids,
-    unconfirmed: summary.unconfirmed,
-    utxos
-  }
+  return { ...summary, address, source, txids, utxos }
 }
 
 export function fetchExplorerAddressFromBackend(
@@ -210,32 +200,16 @@ export function fetchExplorerAddressFromBackend(
     return fromElectrum(address, url, network)
   }
   if (backend === 'esplora') {
-    return fromEsplora(address, url)
+    return fromEsplora(address, url, 'backend')
   }
   return Promise.reject(new Error('rpc_unsupported'))
 }
 
-export async function fetchExplorerAddressFromMempool(
+export function fetchExplorerAddressFromMempool(
   address: string,
   oracle: Pick<MempoolOracle, 'baseUrl'>
 ): Promise<ExplorerAddressData> {
-  const url = oracle.baseUrl
-  const [summary, txids, utxos] = await Promise.all([
-    fetchAddressSummary(url, address),
-    fetchRecentTxids(url, address).catch((): string[] => []),
-    fetchUtxosBestEffort(url, address)
-  ])
-
-  return {
-    address,
-    confirmed: summary.confirmed,
-    fundedTxoCount: summary.fundedTxoCount,
-    source: 'mempool',
-    spentTxoCount: summary.spentTxoCount,
-    txids,
-    unconfirmed: summary.unconfirmed,
-    utxos
-  }
+  return fromEsplora(address, oracle.baseUrl, 'mempool')
 }
 
 async function fetchEsploraAddressTxDetails(

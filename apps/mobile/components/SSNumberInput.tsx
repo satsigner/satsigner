@@ -4,6 +4,7 @@ import type { TextInputInstance } from 'react-native'
 
 import { t } from '@/locales'
 import { Colors, Sizes, Typography } from '@/styles'
+import { normalizeDecimalSeparator } from '@/utils/decimalInput'
 
 import SSText from './SSText'
 
@@ -132,7 +133,8 @@ function SSNumberInput({
     }
   }
 
-  function handleTextChange(text: string) {
+  function handleTextChange(rawText: string) {
+    const text = allowDecimal ? normalizeDecimalSeparator(rawText) : rawText
     if (!NUMBER_REGEX.test(text)) {
       return
     }

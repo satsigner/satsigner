@@ -21,13 +21,16 @@ import {
   getBitcoinContentHref,
   isDustPaymentAmount,
   parseScannedPaymentUri,
-  psbtContentToBase64
+  psbtContentToBase64,
+  startNewDraft,
+  startSignedTransactionDraft
 } from '@/utils/contentProcessor'
 import type {
   BitcoinContentActions,
   BitcoinContentTarget,
   BitcoinUriExceedsBalancePromptInfo
 } from '@/utils/contentProcessor'
+import { hasAnySignature } from '@/utils/psbt'
 import type { KeyFingerprintsByAccount } from '@/utils/psbt'
 
 type UseBitcoinContentHandlerProps = {
@@ -45,17 +48,8 @@ type ScannedPrivateKeyChoice = 'cancel' | 'import' | 'sweep'
 // but only once the user goes ahead with it.
 const DRAFT_REPLACING_TYPES = new Set<DetectedContent['type']>([
   'bitcoin_address',
-  'bitcoin_transaction',
   'psbt'
 ])
-
-function startNewDraft(
-  actions: BitcoinContentActions,
-  target: BitcoinContentTarget
-) {
-  actions.clearTransaction?.()
-  actions.setAccountId?.(target.accountId)
-}
 
 function committedOutcome(payjoinUri: string | undefined) {
   return payjoinUri ? 'committed_payjoin' : 'committed'
@@ -73,14 +67,14 @@ async function commitScannedBitcoinUri(
   }
 
   if (isDustPaymentAmount(request.amountSats)) {
-    startNewDraft(actions, target)
+    startNewDraft(actions, target.accountId)
     commitDustBitcoinUri(actions, target, request, payjoinUri)
     return committedOutcome(payjoinUri)
   }
 
   const balance = target.account?.summary?.balance
   if (balance === undefined || request.amountSats <= balance) {
-    startNewDraft(actions, target)
+    startNewDraft(actions, target.accountId)
     commitBitcoinUriToIoPreview(actions, target, request, payjoinUri)
     return committedOutcome(payjoinUri)
   }
@@ -97,7 +91,7 @@ async function commitScannedBitcoinUri(
   if (choice === 'cancel') {
     return 'skipped'
   }
-  startNewDraft(actions, target)
+  startNewDraft(actions, target.accountId)
   commitBitcoinUriToIoPreview(
     actions,
     target,
@@ -118,7 +112,14 @@ async function processBitcoinContent(
   }
 
   if (DRAFT_REPLACING_TYPES.has(content.type)) {
-    startNewDraft(actions, target)
+    startNewDraft(actions, target.accountId)
+  }
+
+  if (content.type === 'bitcoin_transaction') {
+    if (!hasAnySignature(content.cleaned)) {
+      return 'unsigned'
+    }
+    startSignedTransactionDraft(actions, target.accountId, content.cleaned)
   }
 
   const href = getBitcoinContentHref(content, target.accountId)
@@ -165,6 +166,7 @@ export function useBitcoinContentHandler({
     setFeeRate,
     setRbf,
     setSignedPsbts,
+    setSignedTx,
     setPsbt,
     setAccountId,
     setPayjoinUri
@@ -176,6 +178,7 @@ export function useBitcoinContentHandler({
       state.setFeeRate,
       state.setRbf,
       state.setSignedPsbts,
+      state.setSignedTx,
       state.setPsbt,
       state.setAccountId,
       state.setPayjoinUri
@@ -271,7 +274,8 @@ export function useBitcoinContentHandler({
             setPayjoinUri,
             setPsbt,
             setRbf,
-            setSignedPsbts
+            setSignedPsbts,
+            setSignedTx
           },
           { account, accountId, nextBlockFee },
           ensureKeyFingerprints
@@ -281,6 +285,9 @@ export function useBitcoinContentHandler({
         }
         if (outcome === 'unreadable') {
           onError(t('transaction.error.noValidAddressFound'))
+        }
+        if (outcome === 'unsigned') {
+          onError(t('transaction.preview.unsignedPsbt'))
         }
       } catch {
         onError(t('camera.error.processFailed'))
@@ -305,7 +312,8 @@ export function useBitcoinContentHandler({
       setPayjoinUri,
       setPsbt,
       setRbf,
-      setSignedPsbts
+      setSignedPsbts,
+      setSignedTx
     ]
   )
 

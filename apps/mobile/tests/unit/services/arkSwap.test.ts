@@ -1,7 +1,11 @@
 import {
+  checkArkLightningSend,
   estimateArkLightningReceiveFee,
   estimateArkSendOnchainFee,
   fetchArkLightningReceive,
+  fetchArkVtxoState,
+  listArkPendingBoards,
+  payArkBolt11,
   sendArkOnchain
 } from '@/api/ark'
 import { reserveFreshReceiveAddress } from '@/services/accountReceiveAddress'
@@ -10,13 +14,21 @@ import { useAccountsStore } from '@/store/accounts'
 import { useArkStore } from '@/store/ark'
 import { useArkSwapsStore } from '@/store/arkSwaps'
 import type { Account } from '@/types/models/Account'
-import type { ArkLightningToOnchainJob } from '@/types/models/ArkSwap'
+import type {
+  ArkLightningToOnchainJob,
+  ArkOnchainToLightningJob
+} from '@/types/models/ArkSwap'
 
 jest.mock<typeof import('@/api/ark')>('@/api/ark', () => ({
+  checkArkLightningSend: jest.fn(),
   estimateArkLightningReceiveFee: jest.fn(),
   estimateArkSendOnchainFee: jest.fn(),
   fetchArkLightningReceive: jest.fn(),
-  sendArkOnchain: jest.fn()
+  fetchArkVtxoState: jest.fn(),
+  listArkPendingBoards: jest.fn(),
+  payArkBolt11: jest.fn(),
+  sendArkOnchain: jest.fn(),
+  syncArkWallet: jest.fn()
 }))
 jest.mock<typeof import('@/services/accountReceiveAddress')>(
   '@/services/accountReceiveAddress',
@@ -42,6 +54,7 @@ const ARK_ACCOUNT_ID = 'ark-1'
 const DESTINATION_ID = 'wallet-1'
 const JOB_ID = 'swap-1'
 const PAYOUT_ADDRESS = 'tb1qzyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3t3jqk5'
+const BOARD_ADDRESS = 'tb1qboard'
 const RECEIVED_SATS = 20_000
 const PAYOUT_TXID = 'a'.repeat(64)
 
@@ -66,6 +79,23 @@ function awaitingPaymentJob(): ArkLightningToOnchainJob {
     kind: 'lightningToOnchain',
     paymentHash: 'hash-1',
     status: 'awaitingPayment',
+    updatedAt: 0
+  }
+}
+
+function boardedJob(): ArkOnchainToLightningJob {
+  return {
+    amountSats: RECEIVED_SATS,
+    arkAccountId: ARK_ACCOUNT_ID,
+    boardAddress: BOARD_ADDRESS,
+    createdAt: 0,
+    id: JOB_ID,
+    invoice: 'lntbs1invoice',
+    invoiceExpiresAt: Number.MAX_SAFE_INTEGER,
+    kind: 'onchainToLightning',
+    paymentHash: 'hash-1',
+    sourceAccountId: DESTINATION_ID,
+    status: 'boarding',
     updatedAt: 0
   }
 }
@@ -176,5 +206,59 @@ describe('advanceArkSwapJobs', () => {
 
     expect(sendArkOnchain).toHaveBeenCalledTimes(1)
     expect(useArkSwapsStore.getState().jobs).toStrictEqual([])
+  })
+
+  describe('when the board of a swap is spendable', () => {
+    beforeEach(() => {
+      useArkStore.getState().addBoardIntent({
+        address: BOARD_ADDRESS,
+        arkAccountId: ARK_ACCOUNT_ID,
+        cosigned: {
+          amountSats: RECEIVED_SATS,
+          txid: 'b'.repeat(64),
+          vtxoId: 'vtxo-1'
+        },
+        expiryHeight: 1000,
+        serverId: 'second',
+        userPubkey: 'c'.repeat(66)
+      })
+      useArkSwapsStore.getState().clearAllData()
+      useArkSwapsStore.getState().saveJob(boardedJob())
+      jest.mocked(listArkPendingBoards).mockResolvedValue([])
+      jest.mocked(fetchArkVtxoState).mockResolvedValue('Spendable')
+      jest.mocked(payArkBolt11).mockResolvedValue({
+        amountSats: RECEIVED_SATS,
+        htlcVtxoCount: 1,
+        invoice: 'lntbs1invoice',
+        preimage: 'preimage'
+      })
+    })
+
+    it('pays the invoice it holds', async () => {
+      jest.mocked(checkArkLightningSend).mockResolvedValue({
+        status: 'unknown'
+      })
+
+      await advanceArkSwapJobs()
+
+      expect(payArkBolt11).toHaveBeenCalledTimes(1)
+      expect(useArkSwapsStore.getState().jobs).toMatchObject([
+        { id: JOB_ID, status: 'completed' }
+      ])
+    })
+
+    it('asks for another invoice when the one it holds was paid before', async () => {
+      jest.mocked(checkArkLightningSend).mockResolvedValue({
+        preimage: 'preimage',
+        status: 'paid'
+      })
+
+      await advanceArkSwapJobs()
+
+      expect(payArkBolt11).not.toHaveBeenCalled()
+      expect(useArkSwapsStore.getState().jobs).toMatchObject([
+        { id: JOB_ID, invoice: undefined, status: 'awaitingInvoice' }
+      ])
+    })
   })
 })

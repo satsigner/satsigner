@@ -4,6 +4,7 @@ import {
   cancelAllAccountSyncs,
   settleCancelledSyncStatuses
 } from '@/utils/accountSyncRuns'
+import { backupKeySecretFields } from '@/utils/keyBackup'
 import { performRecoverOverwrite } from '@/utils/recoverBackup'
 
 jest.mock<typeof import('@/utils/crypto')>('@/utils/crypto', () => ({
@@ -807,6 +808,115 @@ describe('performRecoverOverwrite restore', () => {
       privateKey: WIF_PRIVATE_KEY_HEX,
       privateKeyCompressed: true
     })
+  })
+
+  it('restores a watch-only key from its public data', async () => {
+    const { aesEncrypt } = jest.requireMock('@/utils/crypto') as {
+      aesEncrypt: jest.Mock
+    }
+    const result = await performRecoverOverwrite(
+      JSON.stringify({
+        accounts: [
+          {
+            id: 'acc-watch',
+            keys: [
+              {
+                creationType: 'importExtendedPub',
+                extendedPublicKey: 'xpub',
+                fingerprint: '73c5da0a',
+                index: 0,
+                name: 'k1',
+                scriptVersion: 'P2WPKH'
+              }
+            ],
+            name: 'Watch',
+            network: 'bitcoin',
+            policyType: 'watchonly'
+          }
+        ],
+        version: 1
+      })
+    )
+
+    expect(result).toStrictEqual({ success: true })
+    const [[stored]] = aesEncrypt.mock.calls
+    expect(JSON.parse(stored)).toStrictEqual({
+      extendedPublicKey: 'xpub',
+      fingerprint: '73c5da0a'
+    })
+  })
+
+  it('lists the addresses of a watch-only account before its first sync', async () => {
+    const addresses = [
+      'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx',
+      'tb1qzfrh7avv5d9v2yzx75d7wlqy39mz0quxgfqddy'
+    ]
+    const result = await performRecoverOverwrite(
+      JSON.stringify({
+        accounts: [
+          {
+            id: 'acc-addresses',
+            keys: addresses.map((address, index) => ({
+              creationType: 'importAddress',
+              externalDescriptor: `addr(${address})`,
+              index,
+              scriptVersion: 'P2WPKH'
+            })),
+            name: 'Watched',
+            network: 'signet',
+            policyType: 'watchonly'
+          }
+        ],
+        version: 1
+      })
+    )
+
+    expect(result).toStrictEqual({ success: true })
+    const [[restored]] = addAccount.mock.calls
+    expect(
+      restored.addresses.map((entry: { address: string }) => entry.address)
+    ).toStrictEqual(addresses)
+    expect(restored.summary.numberOfAddresses).toBe(2)
+  })
+
+  it('restores a multisig with its threshold and extended public keys', async () => {
+    const { aesEncrypt } = jest.requireMock('@/utils/crypto') as {
+      aesEncrypt: jest.Mock
+    }
+    const secrets = [0, 1, 2].map((index) => ({
+      extendedPublicKey: `xpub${index}`,
+      fingerprint: `0000000${index}`,
+      mnemonic: `seed ${index}`
+    }))
+    const result = await performRecoverOverwrite(
+      JSON.stringify({
+        accounts: [
+          {
+            id: 'acc-multisig',
+            keys: secrets.map((secret, index) => ({
+              creationType: 'importMnemonic',
+              index,
+              name: `k${index}`,
+              scriptVersion: 'P2WSH',
+              ...backupKeySecretFields(secret)
+            })),
+            keysRequired: 2,
+            name: 'Two of three',
+            network: 'bitcoin',
+            policyType: 'multisig'
+          }
+        ],
+        version: 1
+      })
+    )
+
+    expect(result).toStrictEqual({ success: true })
+    expect(addAccount).toHaveBeenCalledWith(
+      expect.objectContaining({ keyCount: 3, keysRequired: 2 })
+    )
+    expect(
+      aesEncrypt.mock.calls.map(([stored]) => JSON.parse(stored))
+    ).toStrictEqual(secrets)
   })
 
   it('refuses a WIF key whose private key is out of range', async () => {

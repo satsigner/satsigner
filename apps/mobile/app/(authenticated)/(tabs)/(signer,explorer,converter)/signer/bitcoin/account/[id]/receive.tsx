@@ -35,7 +35,7 @@ import {
 import { FIAT_DATA_SETTINGS_ROUTE } from '@/constants/routes'
 import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
-import useGetAccountWallet from '@/hooks/useGetAccountWallet'
+import { useAccountWalletLoad } from '@/hooks/useGetAccountWallet'
 import useGetFirstUnusedAddress from '@/hooks/useGetFirstUnusedAddress'
 import { useNFCEmitter } from '@/hooks/useNFCEmitter'
 import useNostrSync from '@/hooks/useNostrSync'
@@ -51,7 +51,9 @@ import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
+import { fetchRawTransactions } from '@/services/rawTransactions'
 import { useAccountsStore } from '@/store/accounts'
+import { useBlockchainStore } from '@/store/blockchain'
 import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
 import { useSettingsStore } from '@/store/settings'
 import { Colors, Typography } from '@/styles'
@@ -62,6 +64,7 @@ import type { PayjoinSession } from '@/types/payjoin'
 import { signAccountPsbt } from '@/utils/accountSigning'
 import { isAddressUsed } from '@/utils/address'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
+import { cleanDecimalInput } from '@/utils/decimalInput'
 import { SigningCancelledError } from '@/utils/errors'
 import {
   findExternalAddressIndex,
@@ -189,7 +192,11 @@ export default function Receive() {
       state.setAddrLabel
     ])
   )
-  const wallet = useGetAccountWallet(id)
+  const {
+    hasFailed: hasWalletLoadFailed,
+    reload: reloadWallet,
+    wallet
+  } = useAccountWalletLoad(id)
   const passwordPrompt = useAccountPasswordPrompt()
   const { sendLabelsToNostr } = useNostrSync()
   const existingPayjoinSession = getActiveReceiverSession(id)
@@ -304,20 +311,22 @@ export default function Receive() {
     if (!wallet || !account) {
       return psbtBase64
     }
-    const prepared = preparePayjoinPsbtForWalletSign({
+    const { server } = useBlockchainStore.getState().configs[account.network]
+    const prepared = await preparePayjoinPsbtForWalletSign({
+      fetchPrevTxHexes: (txids) => fetchRawTransactions(txids, server),
       getPrevTxHex: (txid) => wallet.getTx(txid),
       psbtBase64,
       utxos: account.utxos ?? []
     })
     const proposal = new Psbt(prepared)
-    const signed = await signAccountPsbt({
+    const outcome = await signAccountPsbt({
       account,
       psbt: proposal,
       reason: t('accountPassword.reason.payjoinReceive'),
       requestSecrets: passwordPrompt.requestAccountSecrets,
       wallet
     })
-    if (!signed) {
+    if (outcome === 'cancelled') {
       throw new SigningCancelledError('payjoin receive signing cancelled')
     }
     return proposal.toBase64()
@@ -396,8 +405,10 @@ export default function Receive() {
   }
 
   const nowMs = useNow()
+  const addressPayjoinSession =
+    payjoinSession?.address === localAddress ? payjoinSession : undefined
   const payjoinExpiringLabel = formatPayjoinExpiringLabel(
-    payjoinSession?.expiresAt,
+    addressPayjoinSession?.expiresAt,
     nowMs
   )
   const payjoinCompleted =
@@ -475,10 +486,6 @@ export default function Receive() {
 
   // Load / pin receive address after first-unused (or active session) resolves.
   useEffect(() => {
-    if (!wallet && isLoading) {
-      setIsLoading(false)
-      return
-    }
     if (isManualAddress) {
       return
     }
@@ -713,10 +720,7 @@ export default function Receive() {
   }
 
   function handleFiatAmountChange(text: string) {
-    // Allow digits and a single decimal point
-    const cleaned = text
-      .replaceAll(/[^0-9.]/g, '')
-      .replace(/^(\d*\.?\d*).*$/, '$1')
+    const cleaned = cleanDecimalInput(text)
     setLocalFiatAmount(cleaned)
     const sats = getSatsFromFiat(cleaned)
     setLocalCustomAmount(sats !== null ? sats.toString() : '')
@@ -751,6 +755,36 @@ export default function Receive() {
     return <Redirect href="/" />
   }
 
+  const screenOptions = {
+    headerRight: undefined,
+    headerTitle() {
+      return <SSText uppercase>{account.name}</SSText>
+    }
+  }
+
+  if (isLoading && hasWalletLoadFailed) {
+    return (
+      <SSMainLayout>
+        <Stack.Screen options={screenOptions} />
+        <SSVStack gap="lg" style={styles.walletLoadError}>
+          <SSText center color="muted">
+            {t('receive.error.walletNotLoaded')}
+          </SSText>
+          <SSButton
+            label={t('common.retry')}
+            variant="secondary"
+            onPress={reloadWallet}
+          />
+          <SSButton
+            label={t('common.back')}
+            variant="ghost"
+            onPress={() => router.back()}
+          />
+        </SSVStack>
+      </SSMainLayout>
+    )
+  }
+
   const hasAddressPath = Boolean(account.keys[0]?.derivationPath)
   const canGenerateAnother = !wallet || !hasSingleExternalAddress(wallet)
   const addressUsageKey =
@@ -760,14 +794,7 @@ export default function Receive() {
 
   return (
     <SSMainLayout style={{ paddingTop: 0 }}>
-      <Stack.Screen
-        options={{
-          headerRight: undefined,
-          headerTitle() {
-            return <SSText uppercase>{account.name}</SSText>
-          }
-        }}
-      />
+      <Stack.Screen options={screenOptions} />
       <SSScrollView keyboardDismissMode="on-drag">
         <SSVStack itemsCenter gap="lg">
           <SSVStack gap="md" widthFull>
@@ -1029,14 +1056,14 @@ export default function Receive() {
                               {payjoinExpiringLabel}
                             </SSText>
                           ) : null}
-                          {payjoinSession?.pjEndpoint ? (
+                          {addressPayjoinSession?.pjEndpoint ? (
                             <SSText
                               testID="receive-payjoin-poll-url"
                               color="muted"
                               size="xs"
                               center
                             >
-                              {payjoinSession.pjEndpoint.split('#')[0]}
+                              {addressPayjoinSession.pjEndpoint.split('#')[0]}
                             </SSText>
                           ) : null}
                         </SSVStack>
@@ -1308,5 +1335,9 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
     textAlign: 'left',
     width: '100%'
+  },
+  walletLoadError: {
+    flex: 1,
+    justifyContent: 'center'
   }
 })

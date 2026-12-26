@@ -1,6 +1,9 @@
+import NDK from '@nostr-dev-kit/ndk'
 import { generateSecretKey, nip19 } from 'nostr-tools'
 
-import { listBlossomFiles } from '@/api/blossom'
+import { fetchKind10063Servers, listBlossomFiles } from '@/api/blossom'
+import { NOSTR_FILES_FETCH_TIMEOUT_MS } from '@/constants/nostr'
+import { NostrNoRelaysError } from '@/utils/errors'
 
 jest.mock<typeof import('nostr-tools')>('nostr-tools', () =>
   jest.requireActual('nostr-tools')
@@ -119,5 +122,36 @@ describe('listBlossomFiles', () => {
     await listBlossomFiles('http://blossom.example', PUBKEY_HEX, nsec)
     const [, overHttp] = jest.mocked(global.fetch).mock.lastCall ?? []
     expect(new Headers(overHttp?.headers).has('Authorization')).toBe(false)
+  })
+})
+
+describe('fetchKind10063Servers', () => {
+  const RELAYS = ['wss://relay.example']
+
+  beforeEach(() => {
+    jest.useFakeTimers()
+  })
+
+  afterEach(() => {
+    jest.useRealTimers()
+    jest.restoreAllMocks()
+  })
+
+  it('fails when no relay could be reached', async () => {
+    jest.spyOn(NDK.prototype, 'connect').mockResolvedValue()
+
+    const failure = fetchKind10063Servers(PUBKEY_HEX, RELAYS).catch(
+      (error: unknown) => error
+    )
+    await jest.advanceTimersByTimeAsync(NOSTR_FILES_FETCH_TIMEOUT_MS)
+
+    await expect(failure).resolves.toBeInstanceOf(NostrNoRelaysError)
+  })
+
+  it('finds no servers when a relay was reached but has no list', async () => {
+    const servers = fetchKind10063Servers(PUBKEY_HEX, RELAYS)
+    await jest.advanceTimersByTimeAsync(NOSTR_FILES_FETCH_TIMEOUT_MS)
+
+    await expect(servers).resolves.toStrictEqual([])
   })
 })

@@ -7,6 +7,7 @@ import { useShallow } from 'zustand/react/shallow'
 
 import SSAmountInput from '@/components/SSAmountInput'
 import SSArkBoardTimeNotice from '@/components/SSArkBoardTimeNotice'
+import SSArkOnchainWalletNotice from '@/components/SSArkOnchainWalletNotice'
 import SSButton from '@/components/SSButton'
 import SSLoader from '@/components/SSLoader'
 import SSPairedTabs from '@/components/SSPairedTabs'
@@ -30,6 +31,7 @@ import {
   useArkBoardPayjoin
 } from '@/hooks/useArkBoardPayjoin'
 import { useArkFeeEstimate } from '@/hooks/useArkFeeEstimate'
+import { useArkOnchainWalletConflict } from '@/hooks/useArkOnchainWalletConflict'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
@@ -52,11 +54,12 @@ import {
 } from '@/utils/arkBoardDeposit'
 import {
   getArkBoardSources,
+  hasExternalSigners,
   resolveArkBoardSource
 } from '@/utils/arkBoardSource'
 import type { ArkBoardSource } from '@/utils/arkBoardSource'
 import { setClipboard } from '@/utils/clipboard'
-import { formatNumber, formatTxId } from '@/utils/format'
+import { formatMaskedNumber, formatNumber, formatTxId } from '@/utils/format'
 
 const DEPOSIT_QR_SIZE = 200
 const PAYJOIN_LOADER_SIZE = 18
@@ -99,6 +102,7 @@ export default function ArkBoardPage() {
   const boardMutation = useArkBoardMutation(id)
   const onchainSpendInFlight = useArkOnchainSpendInFlight(id)
   const boardFromAccount = useArkBoardFromAccount(id)
+  const { conflict } = useArkOnchainWalletConflict(id)
   const { linkedAccount, resumeLinkedBroadcast } = useArkBoardDeposit(account)
   const [tab, setTab] = useState<BoardTab>(() =>
     hasLiveBoardPayjoin(id) ? 'payjoin' : 'wallet'
@@ -176,8 +180,7 @@ export default function ArkBoardPage() {
     fromBoardingWallet && validation.valid ? amountSats >= availableSats : false
   const showMainnetWarning = fromAccount && account?.network === 'bitcoin'
   const showExternalSignerWarning =
-    selectedSource?.kind === 'account' &&
-    selectedSource.policyType !== 'singlesig'
+    selectedSource !== undefined && hasExternalSigners(selectedSource)
 
   const feeQuery = useArkFeeEstimate({
     accountId: id,
@@ -300,6 +303,7 @@ export default function ArkBoardPage() {
             }
             onChange={setTab}
           />
+          <SSArkOnchainWalletNotice conflict={conflict} />
 
           {activeTab === 'wallet' ? (
             <SSVStack gap="lg">
@@ -439,7 +443,7 @@ export default function ArkBoardPage() {
               {pendingSats > 0 && (
                 <SSText color="muted" size="xs">
                   {t('ark.board.balancePendingHint', {
-                    amount: formatNumber(pendingSats),
+                    amount: formatMaskedNumber(pendingSats, privacyMode),
                     unit: t('bitcoin.sats')
                   })}
                 </SSText>
@@ -603,7 +607,8 @@ export default function ArkBoardPage() {
                   style={styles.pendingRow}
                 >
                   <SSText size="sm">
-                    {formatNumber(pendingBoard.amountSats)} {t('bitcoin.sats')}
+                    {formatMaskedNumber(pendingBoard.amountSats, privacyMode)}{' '}
+                    {t('bitcoin.sats')}
                   </SSText>
                   <SSText color="muted" size="xs" style={styles.monospace}>
                     {formatTxId(pendingBoard.txid, 'wide')}

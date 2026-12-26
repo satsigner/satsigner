@@ -1,3 +1,4 @@
+import { PRIVACY_MASK } from '@/constants/privacy'
 import { NODE_LABEL_MAX_LENGTH } from '@/constants/sankey'
 import type { TxNode } from '@/hooks/useNodesAndLinks'
 import { t } from '@/locales'
@@ -22,6 +23,17 @@ function trimNodeLabel(label: string | undefined) {
     return label
   }
   return `${label.slice(0, NODE_LABEL_MAX_LENGTH)}…`
+}
+
+/** Hides every text of a chart node that tells who was paid or how much. */
+function maskSankeyNodeData(ioData: TxNode['ioData']): TxNode['ioData'] {
+  return {
+    ...ioData,
+    address: ioData.address ? PRIVACY_MASK : undefined,
+    feePercentage: undefined,
+    fiatValue: ioData.fiatValue ? PRIVACY_MASK : undefined,
+    label: ioData.label ? PRIVACY_MASK : undefined
+  }
 }
 
 function getSankeyOutputRole(
@@ -119,5 +131,6 @@ export {
   getSankeyOutputRole,
   getSpentOutputTag,
   getUnspentOutputTag,
+  maskSankeyNodeData,
   trimNodeLabel
 }

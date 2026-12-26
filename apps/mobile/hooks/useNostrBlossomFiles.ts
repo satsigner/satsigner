@@ -51,7 +51,7 @@ export function useNostrBlossomFiles(npub: string | undefined) {
   return {
     files: filesQuery.data ?? [],
     identity,
-    isError: filesQuery.isError,
+    isError: filesQuery.isLoadingError,
     isLoading,
     pubkeyHex,
     servers

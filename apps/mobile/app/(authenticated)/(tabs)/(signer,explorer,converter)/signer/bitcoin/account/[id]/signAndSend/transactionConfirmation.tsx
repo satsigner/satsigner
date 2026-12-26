@@ -19,6 +19,7 @@ import { useBlockchainStore } from '@/store/blockchain'
 import type { TransactionConfirmationSearchParams } from '@/types/navigation/searchParams'
 import { formatArkBoardConfirmationsTime } from '@/utils/arkBoard'
 import { formatAddress } from '@/utils/format'
+import { getExplorerTxUrl } from '@/utils/url'
 
 const TITLE_DELAY_MS = 350
 const DETAILS_DELAY_MS = 550
@@ -45,16 +46,18 @@ export default function TransactionConfirmation() {
   const mempoolServerUrl = account ? mempoolConfig[account.network] : ''
   const mempoolTxUrl =
     mempoolServerUrl && isValidTxid
-      ? `${mempoolServerUrl.replace(/\/api\/?$/, '')}/tx/${txid}`
+      ? getExplorerTxUrl(mempoolServerUrl, txid)
       : ''
 
   function handleViewOnMempool() {
     setExternalWarningModalVisible(true)
   }
 
-  function handleOpenExternalWebsite() {
+  // iOS shows the browser on top of the modal and takes it down together with
+  // it, so the modal has to stay until the browser is closed.
+  async function handleOpenExternalWebsite() {
     if (mempoolTxUrl) {
-      WebBrowser.openBrowserAsync(mempoolTxUrl)
+      await WebBrowser.openBrowserAsync(mempoolTxUrl).catch(() => null)
     }
     setExternalWarningModalVisible(false)
   }

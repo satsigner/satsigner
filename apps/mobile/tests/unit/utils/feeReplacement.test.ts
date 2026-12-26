@@ -11,6 +11,7 @@ import {
   getBumpRecipients,
   getFeeReplacementOptions,
   getTransactionFeeRate,
+  mapFeeReplacementBuildError,
   minimumChildFee,
   minimumReplacementFeeRate,
   parseFeeReplacementKind,
@@ -468,7 +469,7 @@ describe('buildDraftFromReplacementPsbt', () => {
         ]
       },
       feeRate: 4,
-      labelByAddress: new Map([[PAYMENT, 'Rent']])
+      labeledRecipients: [{ address: PAYMENT, label: 'Rent', value: 50_000 }]
     })
     expect(draft).toStrictEqual({
       fee: 500,
@@ -488,6 +489,32 @@ describe('buildDraftFromReplacementPsbt', () => {
         { amount: 40_000, kind: 'change', label: 'Change', to: FRESH }
       ]
     })
+  })
+})
+
+describe('labels of a replacement that pays one address twice', () => {
+  it('keeps the label of each payment', () => {
+    const draft = buildDraftFromReplacementPsbt({
+      addresses: [],
+      changeLabel: 'Change',
+      extracted: {
+        fee: 500,
+        inputs: [],
+        outputs: [
+          { address: PAYMENT, script: '0014bb', value: 20_000 },
+          { address: PAYMENT, script: '0014bb', value: 60_000 }
+        ]
+      },
+      feeRate: 4,
+      labeledRecipients: [
+        { address: PAYMENT, label: 'fund one', value: 60_000 },
+        { address: PAYMENT, label: 'fund two', value: 20_000 }
+      ]
+    })
+    expect(draft.outputs).toStrictEqual([
+      { amount: 20_000, label: 'fund two', to: PAYMENT },
+      { amount: 60_000, label: 'fund one', to: PAYMENT }
+    ])
   })
 })
 
@@ -526,5 +553,25 @@ describe('removeReplacedTransaction', () => {
       transactions: source.transactions,
       utxos: source.utxos
     })
+  })
+})
+
+describe('mapFeeReplacementBuildError', () => {
+  it('says the fee is too high when the coins cannot pay it', () => {
+    expect(
+      mapFeeReplacementBuildError(new Error('BdkError.InsufficientFunds'))
+    ).toStrictEqual({ key: 'transaction.feeReplacement.error.feeTooHigh' })
+  })
+
+  it('asks to sync when the wallet does not know the transaction', () => {
+    expect(
+      mapFeeReplacementBuildError(new Error('BdkError.FeeBumpTargetNotFound'))
+    ).toStrictEqual({ key: 'transaction.feeReplacement.error.notInWallet' })
+  })
+
+  it('keeps the library message for other errors', () => {
+    expect(
+      mapFeeReplacementBuildError(new Error('BdkError.Generic'))
+    ).toStrictEqual({ text: 'BdkError.Generic' })
   })
 })

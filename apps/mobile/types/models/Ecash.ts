@@ -69,6 +69,7 @@ export type MeltQuote = {
   quote: string
   amount: number
   fee_reserve: number
+  invoice: string
   paid: boolean
   expiry: number
   mintUrl: string
@@ -95,14 +96,18 @@ export type EcashReceiveResult = {
   memo?: string
 }
 
+/** Blank output that the mint signs to return what a payment did not use. */
+export type EcashChangeOutput = {
+  B_: string
+  amount: number
+  blindingFactor: string
+  id: string
+  secret: string
+}
+
 export type EcashMeltResult =
-  | {
-      status: 'paid'
-      keep: EcashProof[]
-      change: EcashProof[]
-      preimage?: string
-    }
-  | { status: 'pending' | 'unpaid'; keep: EcashProof[]; send: EcashProof[] }
+  | { status: 'paid'; change: EcashProof[] }
+  | { status: 'pending' | 'unpaid' }
 
 export type EcashTokenValidation = {
   isValid: boolean
@@ -130,6 +135,7 @@ export type EcashTransaction = {
   quoteId?: string // For mint/melt transactions
   expiry?: number // Expiration timestamp for mint/melt transactions
   reservedProofs?: EcashProof[] // In flight while a melt is pending
+  changeOutputs?: EcashChangeOutput[] // Change of a pending melt, not signed yet
 }
 
 export type EcashAccountStore = {

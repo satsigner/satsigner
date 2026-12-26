@@ -1,5 +1,4 @@
 import { Canvas, Group, Path, rect } from '@shopify/react-native-skia'
-import { format } from 'd3-format'
 import { scaleLinear, scaleTime } from 'd3-scale'
 import { area, curveStepAfter, line } from 'd3-shape'
 import { memo, useMemo, useRef, useState } from 'react'
@@ -48,9 +47,11 @@ import {
   fiatSeriesColor,
   fiatYDomain,
   formatFiatAxisTick,
+  formatSatsAxisTick,
   historyChartMargin,
   FIAT_AXIS_LABEL_GAP,
   isHistoryChartFiatLineShown,
+  maskAxisTick,
   maxFiatValue,
   SATS_AXIS_LABEL_X,
   satsYDomain
@@ -87,6 +88,7 @@ function SSHistoryChart({
   fiatCurrency,
   fiatEnabled,
   historicalFiatEnabled,
+  privacyMode,
   useZeroPadding,
   lockZoomToXAxis,
   showAmount,
@@ -310,14 +312,13 @@ function SSHistoryChart({
   const linePath = lineGenerator(geometryChartData)
   const areaPath = areaGenerator(geometryChartData)
 
-  const yAxisFormatter = useMemo(() => format('.3s'), [])
-
   const txXAxisLabels = useMemo(
     () =>
       buildTxXAxisLabels({
         blockchainHeight,
         chartHeight,
         endDate,
+        privacyMode,
         showTransactionInfo,
         startDate,
         transactions,
@@ -334,7 +335,8 @@ function SSHistoryChart({
       showTransactionInfo,
       chartHeight,
       zeroPadding,
-      blockchainHeight
+      blockchainHeight,
+      privacyMode
     ]
   )
 
@@ -345,6 +347,7 @@ function SSHistoryChart({
         chartWidth,
         effectiveBtcPrice,
         fiatCurrency,
+        privacyMode,
         showAmount,
         showFiatAtTxTime,
         showFiatOnChart,
@@ -356,6 +359,7 @@ function SSHistoryChart({
         yScale
       }),
     [
+      privacyMode,
       showAmount,
       showLabel,
       validChartData,
@@ -403,12 +407,10 @@ function SSHistoryChart({
     customFontManager,
     effectiveBtcPrice,
     fiatCurrency,
-    showAmount,
     showFiatAtTxTime,
     showFiatOnChart,
     showFiatPercentageChange,
     showHistoricalFiat: historicalFiatEnabled,
-    showLabel,
     transactionsMap,
     txInfoLabels,
     zeroPadding
@@ -444,7 +446,7 @@ function SSHistoryChart({
                 yScale={yScale}
                 chartHeight={chartHeight}
                 chartWidth={chartWidth}
-                yAxisFormatter={yAxisFormatter}
+                yAxisFormatter={privacyMode ? maskAxisTick : formatSatsAxisTick}
                 color={Colors.white}
                 labelX={SATS_AXIS_LABEL_X}
                 showGridLines
@@ -456,7 +458,9 @@ function SSHistoryChart({
                   yScale={fiatYScale}
                   chartHeight={chartHeight}
                   chartWidth={chartWidth}
-                  yAxisFormatter={formatFiatAxisTick}
+                  yAxisFormatter={
+                    privacyMode ? maskAxisTick : formatFiatAxisTick
+                  }
                   color={fiatColor}
                   labelX={chartWidth + FIAT_AXIS_LABEL_GAP}
                   showGridLines={false}
@@ -495,8 +499,6 @@ function SSHistoryChart({
                   fontStyle={FONT_STYLE}
                   txInfoLabels={txInfoLabels}
                   labelParagraphs={labelParagraphs}
-                  showLabel={showLabel}
-                  showAmount={showAmount}
                   zeroPadding={zeroPadding}
                   labelRectRef={labelRectRef}
                 />
@@ -525,6 +527,7 @@ function SSHistoryChart({
                   cursorY={cursorY}
                   xScale={xScale}
                   chartHeight={chartHeight}
+                  privacyMode={privacyMode}
                   zeroPadding={zeroPadding}
                 />
               </Group>

@@ -10,7 +10,6 @@ import { SSIconExclude, SSIconFilter, SSIconList } from '@/components/icons'
 import SSBubbleChart from '@/components/SSBubbleChart'
 import SSButton from '@/components/SSButton'
 import SSIconButton from '@/components/SSIconButton'
-import SSModal from '@/components/SSModal'
 import SSPartialSpendReuseBanner from '@/components/SSPartialSpendReuseBanner'
 import SSText from '@/components/SSText'
 import SSUtxoListControlsModal from '@/components/SSUtxoListControlsModal'
@@ -59,8 +58,6 @@ function SelectUtxoBubbles() {
   const GRAPH_HEIGHT = height - topHeaderHeight + 20
   const GRAPH_WIDTH = width
 
-  const [customAmountModalVisible, setCustomAmountModalVisible] =
-    useState(false)
   const [filter, setFilter] = useState<UtxoListFilter>(DEFAULT_UTXO_LIST_FILTER)
   const [controlsModalVisible, setControlsModalVisible] = useState(false)
   const [groupMode, setGroupMode] = useUtxoListControlsStore(
@@ -223,13 +220,7 @@ function SelectUtxoBubbles() {
           }
         />
         <SSVStack style={{ width: '92%' }}>
-          <SSHStack justifyBetween>
-            <SSButton
-              label={t('transaction.build.select.customAmount')}
-              variant="ghost"
-              style={{ height: 'auto', width: 'auto' }}
-              onPress={() => setCustomAmountModalVisible(true)}
-            />
+          <SSHStack style={styles.selectAllRow}>
             <SSButton
               label={
                 selectedAllUtxos
@@ -264,16 +255,6 @@ function SelectUtxoBubbles() {
           />
         </SSVStack>
       </LinearGradient>
-      <SSModal
-        visible={customAmountModalVisible}
-        onClose={() => setCustomAmountModalVisible(false)}
-      >
-        <SSVStack>
-          <SSText size="lg" uppercase center style={{ maxWidth: 240 }}>
-            {t('transaction.build.type.customAmount')}
-          </SSText>
-        </SSVStack>
-      </SSModal>
       <SSUtxoListControlsModal
         visible={controlsModalVisible}
         filter={filter}
@@ -337,6 +318,9 @@ const styles = StyleSheet.create({
   excludeBadgeText: {
     color: Colors.white,
     lineHeight: 12
+  },
+  selectAllRow: {
+    justifyContent: 'flex-end'
   }
 })
 

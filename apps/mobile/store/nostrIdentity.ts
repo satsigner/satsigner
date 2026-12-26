@@ -30,7 +30,6 @@ type NostrIdentityActions = {
   getActiveIdentity: () => NostrIdentity | undefined
   setAllRelayConnected: (connected: boolean) => void
   setRelays: (relays: string[]) => void
-  addRelay: (url: string) => void
   removeRelay: (url: string) => void
   clearAll: () => Promise<void>
   dismissKind0FetchWarning: () => void
@@ -71,14 +70,6 @@ const useNostrIdentityStore = create<
         }
         set((state) => ({ identities: [...state.identities, next] }))
         void persistIdentitySecretsSafe(identity)
-      },
-      addRelay: (url) => {
-        set((state) => {
-          if (state.relays.includes(url)) {
-            return state
-          }
-          return { relays: [...state.relays, url] }
-        })
       },
 
       // Resolves once the identity secrets are gone, so a restore that writes

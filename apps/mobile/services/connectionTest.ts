@@ -38,9 +38,6 @@ async function probeElectrum(
 }
 
 async function getEsploraTipTimestamp(client: Esplora, blockHeight: number) {
-  if (!Number.isFinite(blockHeight) || blockHeight <= 0) {
-    return undefined
-  }
   const tipHash = await client.getBlockAtHeight(blockHeight)
   const block = await client.getBlockInfo(tipHash)
   return block.timestamp
@@ -51,14 +48,14 @@ async function probeEsplora({
 }: ProbeParams): Promise<ConnectionTestSuccess> {
   const client = new Esplora(url)
 
-  const blockHeight = Number(await client.getLatestBlockHeight())
+  const blockHeight = await client.getLatestBlockHeight()
   const tipTimestampSec = await getEsploraTipTimestamp(
     client,
     blockHeight
   ).catch(() => undefined)
 
   return {
-    blockHeight: Number.isFinite(blockHeight) ? blockHeight : undefined,
+    blockHeight,
     success: true,
     tipTimestampSec
   }

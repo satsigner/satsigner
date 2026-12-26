@@ -20,6 +20,8 @@ type NostrRelayHealth = {
 
 const healthByUrl = new Map<string, NostrRelayHealth>()
 const trackedNdks = new WeakSet<NDK>()
+const poolChangeListeners = new Set<() => void>()
+const relayReconnectListeners = new Set<(ndk: NDK) => void>()
 
 function normalizeRelayUrl(url: string): string {
   return url.trim().toLowerCase().replace(/\/+$/, '')
@@ -98,9 +100,62 @@ function trackNdkRelayHealth(ndk: NDK): void {
     return
   }
   trackedNdks.add(ndk)
-  ndk.pool.on('relay:connecting', (relay) => markRelayConnecting(relay.url))
-  ndk.pool.on('relay:connect', (relay) => markRelayConnected(relay.url))
-  ndk.pool.on('relay:disconnect', (relay) => markRelayFailed(relay.url))
+  const connectedBefore = new Set(getConnectedRelayUrls(ndk))
+  ndk.pool.on('relay:connecting', (relay) => {
+    markRelayConnecting(relay.url)
+    notifyPoolChange()
+  })
+  ndk.pool.on('relay:connect', (relay) => {
+    const url = normalizeRelayUrl(relay.url)
+    markRelayConnected(url)
+    notifyPoolChange()
+    if (connectedBefore.has(url)) {
+      notifyRelayReconnect(ndk)
+    }
+    connectedBefore.add(url)
+  })
+  ndk.pool.on('relay:disconnect', (relay) => {
+    markRelayFailed(relay.url)
+    notifyPoolChange()
+  })
+}
+
+function notifyPoolChange(): void {
+  for (const listener of poolChangeListeners) {
+    listener()
+  }
+}
+
+function notifyRelayReconnect(ndk: NDK): void {
+  for (const listener of relayReconnectListeners) {
+    listener(ndk)
+  }
+}
+
+/** Runs the listener whenever a relay of any tracked pool changes state. */
+function subscribeRelayPoolChanges(listener: () => void): () => void {
+  poolChangeListeners.add(listener)
+  return () => {
+    poolChangeListeners.delete(listener)
+  }
+}
+
+/**
+ * Runs the listener when a dropped relay is back. NDK re-opens the socket but
+ * does not re-send the REQs that were running on it, so owners of live
+ * subscriptions on this pool have to subscribe again.
+ */
+function subscribeRelayReconnects(listener: (ndk: NDK) => void): () => void {
+  relayReconnectListeners.add(listener)
+  return () => {
+    relayReconnectListeners.delete(listener)
+  }
+}
+
+function getConnectedRelayUrls(ndk: NDK | undefined): string[] {
+  return (ndk?.pool?.connectedRelays() ?? []).map((relay) =>
+    normalizeRelayUrl(relay.url)
+  )
 }
 
 async function startConnecting(ndk: NDK, timeoutMs: number): Promise<void> {
@@ -111,14 +166,8 @@ async function startConnecting(ndk: NDK, timeoutMs: number): Promise<void> {
   }
 }
 
-function connectedRelayCount(ndk: NDK): number {
-  return ndk.pool?.connectedRelays().length ?? 0
-}
-
 function markUnconnectedRelaysFailed(ndk: NDK): void {
-  const connected = new Set(
-    ndk.pool.connectedRelays().map((relay) => normalizeRelayUrl(relay.url))
-  )
+  const connected = new Set(getConnectedRelayUrls(ndk))
   for (const url of ndk.pool.relays.keys()) {
     if (!connected.has(normalizeRelayUrl(url))) {
       markRelayFailed(url)
@@ -138,7 +187,7 @@ function connectToFirstRelay(
   trackNdkRelayHealth(ndk)
   void startConnecting(ndk, timeoutMs)
 
-  if (connectedRelayCount(ndk) > 0) {
+  if (getConnectedRelayUrls(ndk).length > 0) {
     return Promise.resolve()
   }
 
@@ -168,6 +217,7 @@ function connectToFirstRelay(
 
 export {
   connectToFirstRelay,
+  getConnectedRelayUrls,
   getRelayHealthSnapshot,
   isRelayCoolingDown,
   markRelayClosed,
@@ -176,6 +226,8 @@ export {
   markRelayFailed,
   normalizeRelayUrl,
   resetRelayHealth,
+  subscribeRelayPoolChanges,
+  subscribeRelayReconnects,
   trackNdkRelayHealth
 }
 export type { NostrRelayHealth, NostrRelayHealthStatus }

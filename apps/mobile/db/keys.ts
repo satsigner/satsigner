@@ -45,6 +45,8 @@ const nostrKeys = {
     ['nostr', 'identity', 'feed', npub, relaysKey, kindFilterId] as const,
   identityFollows: (npub: string, relaysKey: string) =>
     ['nostr', 'identity', 'follows', npub, relaysKey] as const,
+  identityFollowsAll: (npub: string) =>
+    ['nostr', 'identity', 'follows', npub] as const,
   identityNewNotes: (
     tab: string,
     npub: string,

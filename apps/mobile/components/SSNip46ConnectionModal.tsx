@@ -5,9 +5,7 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
 import type { Nip46ParsedUri } from '@/types/models/Nostr'
-import { formatNpub } from '@/utils/format'
-import { getMethodLabel } from '@/utils/nip46'
-import { safeNpubEncode } from '@/utils/nostr'
+import { formatNip46ClientKey, getMethodLabel } from '@/utils/nip46'
 
 import SSButton from './SSButton'
 import SSModal from './SSModal'
@@ -30,7 +28,6 @@ export default function SSNip46ConnectionModal({
     return null
   }
 
-  const npub = formatNpub(safeNpubEncode(parsedUri.clientPubkey), 'xl')
   const requestedMethods = parsedUri.perms
     ? parseRequestedMethods(parsedUri.perms)
     : []
@@ -48,7 +45,7 @@ export default function SSNip46ConnectionModal({
               {parsedUri.name ?? t('nip46.unknownApp')}
             </SSText>
             <SSText size="xs" color="muted">
-              {npub}
+              {formatNip46ClientKey(parsedUri.clientPubkey)}
             </SSText>
           </SSVStack>
 

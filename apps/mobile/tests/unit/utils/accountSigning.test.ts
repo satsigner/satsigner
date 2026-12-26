@@ -2,12 +2,16 @@ import { BdkWallet, Network, Psbt } from 'react-native-bdk-sdk'
 
 import { signTransaction, signTransactionWithSecret } from '@/api/bdk'
 import type { Account } from '@/types/models/Account'
-import { resolveKeySecret, signAccountPsbt } from '@/utils/accountSigning'
+import {
+  resolveKeySecret,
+  signAccountPsbt,
+  signAccountTransaction
+} from '@/utils/accountSigning'
 import { decryptAccountKeySecret } from '@/utils/decryption'
 
 jest.mock<typeof import('@/api/bdk')>('@/api/bdk', () => ({
-  signTransaction: jest.fn(),
-  signTransactionWithSecret: jest.fn()
+  signTransaction: jest.fn(() => true),
+  signTransactionWithSecret: jest.fn(() => Promise.resolve(true))
 }))
 jest.mock<typeof import('@/utils/decryption')>('@/utils/decryption', () => ({
   decryptAccountKeySecret: jest.fn()
@@ -86,7 +90,7 @@ describe('signAccountPsbt', () => {
         requestSecrets,
         wallet
       })
-    ).resolves.toBe(true)
+    ).resolves.toBe('finalized')
 
     expect(requestSecrets).not.toHaveBeenCalled()
     expect(signTransaction).toHaveBeenCalledWith(psbt, wallet)
@@ -132,10 +136,54 @@ describe('signAccountPsbt', () => {
         requestSecrets,
         wallet
       })
-    ).resolves.toBe(false)
+    ).resolves.toBe('cancelled')
 
     expect(signTransactionWithSecret).not.toHaveBeenCalled()
     expect(signTransaction).not.toHaveBeenCalled()
+  })
+})
+
+describe('signAccountTransaction', () => {
+  const params = {
+    account: makeAccount(false),
+    psbtBase64: 'cHNidP8BAA==',
+    reason: 'sign',
+    requestSecrets: jest.fn(),
+    wallet: new BdkWallet('', undefined, Network.Signet, '')
+  }
+
+  it('returns the transaction once every input is signed', async () => {
+    await expect(signAccountTransaction(params)).resolves.toMatchObject({
+      status: 'signed'
+    })
+  })
+
+  it('fails when the account cannot sign every input', async () => {
+    jest.mocked(signTransaction).mockReturnValueOnce(false)
+
+    await expect(signAccountTransaction(params)).resolves.toStrictEqual({
+      status: 'failed'
+    })
+  })
+
+  it('fails when the wallet refuses the PSBT', async () => {
+    jest.mocked(signTransaction).mockImplementationOnce(() => {
+      throw new Error('missing previous transaction')
+    })
+
+    await expect(signAccountTransaction(params)).resolves.toStrictEqual({
+      status: 'failed'
+    })
+  })
+
+  it('reports a cancelled password prompt', async () => {
+    await expect(
+      signAccountTransaction({
+        ...params,
+        account: makeAccount(true),
+        requestSecrets: jest.fn().mockResolvedValue(null)
+      })
+    ).resolves.toStrictEqual({ status: 'cancelled' })
   })
 })
 

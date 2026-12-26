@@ -101,6 +101,11 @@ class NostrPartialSendError extends AppError {
   }
 }
 
+/** A zap that could not start, with a reason written for the user. */
+class NostrZapError extends AppError {
+  override name = 'NostrZapError'
+}
+
 /**
  * The user closed the account password prompt. Payjoin treats it as a
  * fallback to the original transaction instead of a relay failure to retry.
@@ -118,6 +123,7 @@ export {
   NostrPartialSendError,
   NostrPublishError,
   NostrRelayTimeoutError,
+  NostrZapError,
   RpcError,
   RequestTimeoutError,
   SigningCancelledError
