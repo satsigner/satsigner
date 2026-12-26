@@ -25,5 +25,5 @@ export function getOtherMembers<T extends { npub: string }>(
   members: T[],
   deviceNpub: string
 ): T[] {
-  return members.filter((member) => member.npub !== deviceNpub)
+  return members.filter((member) => member.npub && member.npub !== deviceNpub)
 }

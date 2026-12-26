@@ -55,6 +55,12 @@ describe('nostrSyncSettings', () => {
       expect(getOtherMembers([device], device.npub)).toStrictEqual([])
     })
 
+    it('leaves out a member with a blank key', () => {
+      const blank = { color: '#333333', npub: '' }
+
+      expect(getOtherMembers([device, blank], device.npub)).toStrictEqual([])
+    })
+
     it('keeps the other devices', () => {
       expect(getOtherMembers([device, other], device.npub)).toStrictEqual([
         other
