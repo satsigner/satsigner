@@ -119,6 +119,13 @@ function createLockedAccountStub(base: LockedAccountStubBase): Account {
   }
 }
 
+/** Whether only the name-only stub of a password-protected account is loaded. */
+function isLockedAccountStub(
+  account: Pick<Account, 'keys' | 'passwordProtected'>
+): boolean {
+  return Boolean(account.passwordProtected) && account.keys.length === 0
+}
+
 /**
  * How many key secret slots an account may hold in secure storage. A locked
  * stub hides its key count, so every slot it could use is covered.
@@ -126,7 +133,7 @@ function createLockedAccountStub(base: LockedAccountStubBase): Account {
 function getStoredKeySlotCount(
   account: Pick<Account, 'keys' | 'passwordProtected'>
 ): number {
-  return account.passwordProtected && account.keys.length === 0
+  return isLockedAccountStub(account)
     ? MAX_ACCOUNT_KEY_SLOTS
     : account.keys.length
 }
@@ -231,6 +238,7 @@ export {
   createLockedAccountStub,
   extractLockedAccountData,
   getStoredKeySlotCount,
+  isLockedAccountStub,
   hydrateUnlockedAccount,
   type LockedAccountData,
   LockedAccountDataSchema,

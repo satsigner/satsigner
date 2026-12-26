@@ -34,6 +34,7 @@ import SSArkBalanceBreakdown from '@/components/SSArkBalanceBreakdown'
 import SSArkBoardingBanner from '@/components/SSArkBoardingBanner'
 import SSArkExitConfirmModal from '@/components/SSArkExitConfirmModal'
 import SSArkMovementCard from '@/components/SSArkMovementCard'
+import SSArkOnchainWalletNotice from '@/components/SSArkOnchainWalletNotice'
 import SSArkRefreshCard from '@/components/SSArkRefreshCard'
 import SSArkVtxoCard from '@/components/SSArkVtxoCard'
 import SSButton from '@/components/SSButton'
@@ -205,6 +206,7 @@ export default function ArkAccountDetailPage() {
     accountId: id,
     enabled: !autoBoardDisabled
   })
+  const hasOnchainCoins = autoBoard.confirmedSats + autoBoard.pendingSats > 0
   const totalSize = total > 1_000_000_000 ? '4xl' : '6xl'
   const isLoading =
     (walletQuery.isLoading || balanceQuery.isLoading) && !balance
@@ -856,6 +858,9 @@ export default function ArkAccountDetailPage() {
                 rows={breakdown.rows}
                 privacyMode={privacyMode}
               />
+            )}
+            {hasOnchainCoins && (
+              <SSArkOnchainWalletNotice conflict={autoBoard.conflict} />
             )}
             {autoBoard.status === 'failed' && (
               <SSText

@@ -305,7 +305,9 @@ export function createResetKey(index: Key['index']): Key {
 }
 
 /** A single imported address has no wallet, so it cannot derive or spend. */
-export function isImportedAddressAccount(account: Account): boolean {
+export function isImportedAddressAccount(
+  account: Pick<Account, 'keys'>
+): boolean {
   return account.keys[0]?.creationType === 'importAddress'
 }
 

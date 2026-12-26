@@ -7,6 +7,7 @@ import { useShallow } from 'zustand/react/shallow'
 
 import SSAmountInput from '@/components/SSAmountInput'
 import SSArkBoardTimeNotice from '@/components/SSArkBoardTimeNotice'
+import SSArkOnchainWalletNotice from '@/components/SSArkOnchainWalletNotice'
 import SSButton from '@/components/SSButton'
 import SSLoader from '@/components/SSLoader'
 import SSPairedTabs from '@/components/SSPairedTabs'
@@ -30,6 +31,7 @@ import {
   useArkBoardPayjoin
 } from '@/hooks/useArkBoardPayjoin'
 import { useArkFeeEstimate } from '@/hooks/useArkFeeEstimate'
+import { useArkOnchainWalletConflict } from '@/hooks/useArkOnchainWalletConflict'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
@@ -100,6 +102,7 @@ export default function ArkBoardPage() {
   const boardMutation = useArkBoardMutation(id)
   const onchainSpendInFlight = useArkOnchainSpendInFlight(id)
   const boardFromAccount = useArkBoardFromAccount(id)
+  const { conflict } = useArkOnchainWalletConflict(id)
   const { linkedAccount, resumeLinkedBroadcast } = useArkBoardDeposit(account)
   const [tab, setTab] = useState<BoardTab>(() =>
     hasLiveBoardPayjoin(id) ? 'payjoin' : 'wallet'
@@ -300,6 +303,7 @@ export default function ArkBoardPage() {
             }
             onChange={setTab}
           />
+          <SSArkOnchainWalletNotice conflict={conflict} />
 
           {activeTab === 'wallet' ? (
             <SSVStack gap="lg">

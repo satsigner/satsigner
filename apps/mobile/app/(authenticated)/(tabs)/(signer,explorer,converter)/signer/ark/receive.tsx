@@ -6,6 +6,7 @@ import { toast } from 'sonner-native'
 
 import SSAmountInput from '@/components/SSAmountInput'
 import SSArkBoardTimeNotice from '@/components/SSArkBoardTimeNotice'
+import SSArkOnchainWalletNotice from '@/components/SSArkOnchainWalletNotice'
 import SSArkWalletLoadError from '@/components/SSArkWalletLoadError'
 import SSButton from '@/components/SSButton'
 import SSPairedTabs from '@/components/SSPairedTabs'
@@ -65,14 +66,15 @@ export default function ArkReceivePage() {
   const onchainAddressQuery = useArkOnchainAddress(id)
   const pendingBoardsQuery = useArkPendingBoards(id)
   const serverInfoQuery = useArkServerInfo(id)
-  const autoBoardEnabled = useArkStore(
+  const autoBoardSetting = useArkStore(
     (state) => !state.autoBoardDisabledIds.includes(id)
   )
   const autoBoard = useArkAutoBoard({
     accountId: id,
-    enabled: autoBoardEnabled && activeTab === 'onchain',
+    enabled: autoBoardSetting && activeTab === 'onchain',
     onBoarded: handleBoarded
   })
+  const autoBoardEnabled = autoBoardSetting && !autoBoard.conflict
 
   const pendingBoards = pendingBoardsQuery.data ?? []
   const confirmationsTimeLabel = formatArkBoardConfirmationsTime(
@@ -283,6 +285,7 @@ export default function ArkReceivePage() {
                     confirmationsTimeLabel={confirmationsTimeLabel}
                   />
                 )}
+                <SSArkOnchainWalletNotice conflict={autoBoard.conflict} />
               </SSVStack>
               {onchainAddressQuery.isLoading && (
                 <SSText color="muted" center>

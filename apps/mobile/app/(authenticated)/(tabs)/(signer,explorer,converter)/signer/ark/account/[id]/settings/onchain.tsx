@@ -4,6 +4,7 @@ import { StyleSheet } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
+import SSArkOnchainWalletNotice from '@/components/SSArkOnchainWalletNotice'
 import SSArkWalletLoadError from '@/components/SSArkWalletLoadError'
 import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
@@ -19,6 +20,7 @@ import {
   useArkOnchainSweep,
   useArkOnchainSweepPreview
 } from '@/hooks/useArkOnchainSweep'
+import { useArkOnchainWalletConflict } from '@/hooks/useArkOnchainWalletConflict'
 import { useArkWallet } from '@/hooks/useArkWallet'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import SSHStack from '@/layouts/SSHStack'
@@ -78,6 +80,8 @@ export default function ArkOnchainWalletPage() {
   const previewQuery = useArkOnchainSweepPreview(id)
   const sweepMutation = useArkOnchainSweep(id)
   const spendInFlight = useArkOnchainSpendInFlight(id)
+  const { conflict } = useArkOnchainWalletConflict(id)
+  const isSharedWallet = conflict?.reason === 'sharedSeed'
   const [pickedDestinationId, setPickedDestinationId] = useState<string>()
 
   const onchainBalance = onchainBalanceQuery.data ?? cachedOnchainBalance
@@ -178,9 +182,11 @@ export default function ArkOnchainWalletPage() {
           <SSCheckbox
             label={t('ark.onchain.autoBoard.label')}
             description={t('ark.onchain.autoBoard.description')}
-            selected={!autoBoardDisabled}
+            selected={!autoBoardDisabled && !isSharedWallet}
+            disabled={isSharedWallet}
             onPress={handleToggleAutoBoard}
           />
+          <SSArkOnchainWalletNotice conflict={conflict} />
 
           <SSVStack gap="sm">
             <SSVStack gap="xxs">
