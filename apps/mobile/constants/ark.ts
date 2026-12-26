@@ -33,6 +33,9 @@ export const ARK_DAEMON_STOP_TIMEOUT_MS = 5000
 // A claim paying more than this multiple of the chosen fee rate over its
 // signed size is refused before broadcast.
 export const ARK_EXIT_CLAIM_MAX_FEE_RATE_MULTIPLIER = 1.25
+// Names this app as the holder of the locks it puts on exiting VTXOs. The
+// wallet stores it with each lock, so changing it orphans existing ones.
+export const ARK_EXIT_LOCK_ID = 'satsigner-emergency-exit'
 // Live exits are re-read this often while one is visible; the wallet daemon
 // does the actual work of moving them forward.
 export const ARK_EXIT_POLL_INTERVAL_MS = 30_000
