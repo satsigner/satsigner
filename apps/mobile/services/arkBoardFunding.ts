@@ -19,7 +19,9 @@ import { getArkAccountOrThrow, useArkStore } from '@/store/ark'
 import { useArkSwapsStore } from '@/store/arkSwaps'
 import type { Account } from '@/types/models/Account'
 import type { ArkBoardIntent, ArkPendingBoard } from '@/types/models/Ark'
+import type { Output } from '@/types/models/Output'
 import type { Network } from '@/types/settings/blockchain'
+import { txidFromSignedDraft } from '@/utils/arkBoardDeposit'
 import {
   buildArkBoardCosignPsbt,
   canAccountFundArkBoard,
@@ -27,12 +29,19 @@ import {
   isArkBoardIntentFresh
 } from '@/utils/arkBoardFunding'
 import { getArkSwapRequiredBoardSats } from '@/utils/arkSwap'
+import { findPayjoinMovedPayment } from '@/utils/payjoinWallet'
 
 type CosignArkBoardFundingParams = {
   intent: ArkBoardIntent
   psbtBase64: string
   signedTxHex: string
   network: Network
+}
+
+type BlockMovedPaymentFeeBumpParams = {
+  network: Network
+  outputs: Pick<Output, 'to'>[]
+  signedTxHex: string
 }
 
 type PrepareArkBoardFromAccountParams = {
@@ -199,4 +208,20 @@ export async function cosignArkBoardFunding({
   store.addBoardFundingTxid(cosign.txid)
   store.markBoardIntentCosigned(intent.address, registered)
   return cosign.txid
+}
+
+/**
+ * A payjoin receiver may have moved the payment to an Ark board, which has an
+ * exit only under this txid: a fee bump would strand the receiver's coins.
+ */
+export function blockMovedPaymentFeeBump({
+  network,
+  outputs,
+  signedTxHex
+}: BlockMovedPaymentFeeBumpParams): void {
+  const txid = txidFromSignedDraft(undefined, signedTxHex)
+  if (!txid || !findPayjoinMovedPayment(outputs, signedTxHex, network)) {
+    return
+  }
+  useArkStore.getState().addBoardFundingTxid(txid)
 }

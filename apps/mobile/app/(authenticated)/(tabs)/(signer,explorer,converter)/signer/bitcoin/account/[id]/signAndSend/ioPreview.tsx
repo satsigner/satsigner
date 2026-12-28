@@ -2104,7 +2104,8 @@ export default function IOPreview() {
                 {payjoinInvoice.pj}
               </SSText>
             </SSVStack>
-            {payjoinInvoice.pjos !== undefined ? (
+            {payjoinInvoice.endpointKind === 'bip78' &&
+            payjoinInvoice.pjos !== undefined ? (
               <SSVStack gap="xs">
                 <SSText color="muted" uppercase size="xs">
                   {t('transaction.build.payjoin.data.pjos')}
