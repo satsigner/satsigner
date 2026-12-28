@@ -13,6 +13,7 @@ import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
 import { useSettingsStore } from '@/store/settings'
 import type { ArkAccount } from '@/types/models/Ark'
 import type { PayjoinSession } from '@/types/payjoin'
+import { isLegacyPayjoinBoard } from '@/utils/payjoinBoard'
 import {
   isPayjoinFallback,
   isPayjoinSuccess
@@ -31,6 +32,18 @@ const BOARD_STATUS_LABEL_KEYS = new Map([
   ['receive.payjoin.status.receivedOriginal', PREPARING_LABEL_KEY],
   ['receive.payjoin.status.waiting', WAITING_LABEL_KEY]
 ])
+
+// Where the coins of a payment that skips the board end up.
+const BOARDING_WALLET_GUIDANCE_KEYS = {
+  description: 'ark.board.payjoinDescription',
+  fallback: 'ark.board.payjoinFallbackHint',
+  undelivered: 'ark.board.payjoinUndeliveredHint'
+}
+const BOARD_ADDRESS_GUIDANCE_KEYS = {
+  description: 'ark.board.payjoinLegacyDescription',
+  fallback: 'ark.board.payjoinLegacyFallbackHint',
+  undelivered: 'ark.board.payjoinLegacyUndeliveredHint'
+}
 
 // A board has a txid once registered, so its error is about the delivery.
 function isBoardUndelivered(session: PayjoinSession): boolean {
@@ -107,6 +120,8 @@ export function useArkBoardPayjoin(
   const completed = !!session && isPayjoinSuccess(session.status)
   const fellBack = !!session && isPayjoinFallback(session.status)
   const undelivered = !!session && isBoardUndelivered(session)
+  const paysBoardAddress =
+    !!session?.board && isLegacyPayjoinBoard(session.board)
   const error =
     addressQuery.error?.message ??
     (session?.status === 'error' && !undelivered ? session.error : undefined) ??
@@ -148,7 +163,11 @@ export function useArkBoardPayjoin(
     error,
     expiresAt: session?.expiresAt,
     fellBack,
+    guidanceKeys: paysBoardAddress
+      ? BOARD_ADDRESS_GUIDANCE_KEYS
+      : BOARDING_WALLET_GUIDANCE_KEYS,
     payjoinUri,
+    paysBoardAddress,
     restart,
     starting: receiver.starting || addressQuery.isFetching,
     statusLabelKey,

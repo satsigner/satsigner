@@ -316,6 +316,36 @@ describe('payjoin ark boarding', () => {
       finalized.proposalPsbtBase64,
       expect.objectContaining(BOARD_FUNDING)
     )
+    // The board of the saved QR stays known, so its guidance stays right.
+    expect(finalized.board).toMatchObject(savedBoard)
+  })
+
+  it('answers a refused 0.3.x QR with the original, which pays the board address', async () => {
+    const { address, ...savedBoard } = BOARD_FUNDING
+    const board = { serverId: 'second', ...savedBoard } as const
+    const session = await createReceivePayjoinSession({
+      accountId: 'ark1',
+      address,
+      board,
+      deps: getPayjoinDeps(),
+      network: 'signet'
+    })
+    const original = buildOriginalPsbt(PAYMENT_SATS, boardScript)
+    await createSenderSession({
+      disableOutputSubstitution: true,
+      originalPsbtBase64: original,
+      pjUri: session.uri
+    })
+    boardArkPsbtMock.mockRejectedValue(new Error('server rejected board'))
+    const posts: string[] = []
+
+    const finalized = await finalize(
+      await pollOnce(session),
+      recordingFetch(posts)
+    )
+
+    expect(finalized).toMatchObject({ board, status: 'fallback' })
+    expect(posts).toStrictEqual([original])
   })
 
   it('answers with the original when the server refuses the board, and never retries', async () => {

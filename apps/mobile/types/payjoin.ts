@@ -234,6 +234,7 @@ type PayjoinDeps = {
 
 export type {
   HttpResponse,
+  LegacyPayjoinBoardDestination,
   PayjoinBip78Error,
   PayjoinBip78ErrorCode,
   PayjoinBoardDestination,

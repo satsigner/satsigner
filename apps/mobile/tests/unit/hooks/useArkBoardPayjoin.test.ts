@@ -69,6 +69,12 @@ function createSession(accountId: string, withBoard: boolean) {
   })
 }
 
+const LEGACY_BOARD = {
+  expiryHeight: 900_000,
+  keypairIndex: 3,
+  serverId: 'second'
+} as const
+
 function mockReceiver(receiver: Partial<Receiver>) {
   usePayjoinReceiverMock.mockReturnValue({
     canContribute: false,
@@ -192,6 +198,55 @@ describe('useArkBoardPayjoin', () => {
     })
     expect(toast.info).toHaveBeenCalledWith(t('ark.board.payjoinUndelivered'))
   })
+
+  it('sends coins that skip the board to the boarding wallet', async () => {
+    mockReceiver({
+      session: {
+        board: { serverId: 'second' },
+        id: 'pj1',
+        status: 'fallback'
+      } as PayjoinSession
+    })
+
+    const { ref } = await renderBoardPayjoin(true)
+
+    expect(ref.current).toMatchObject({
+      guidanceKeys: {
+        description: 'ark.board.payjoinDescription',
+        fallback: 'ark.board.payjoinFallbackHint',
+        undelivered: 'ark.board.payjoinUndeliveredHint'
+      },
+      paysBoardAddress: false
+    })
+  })
+
+  it.each([
+    ['live', { status: 'waiting' }],
+    ['fallen back', { status: 'fallback' }],
+    ['undelivered', { status: 'error', txid: 'txid-board' }]
+  ])(
+    'never names the boarding wallet as destination of a %s 0.3.x QR',
+    async (_, outcome) => {
+      mockReceiver({
+        session: {
+          board: LEGACY_BOARD,
+          id: 'pj1',
+          ...outcome
+        } as PayjoinSession
+      })
+
+      const { ref } = await renderBoardPayjoin(true)
+
+      expect(ref.current).toMatchObject({
+        guidanceKeys: {
+          description: 'ark.board.payjoinLegacyDescription',
+          fallback: 'ark.board.payjoinLegacyFallbackHint',
+          undelivered: 'ark.board.payjoinLegacyUndeliveredHint'
+        },
+        paysBoardAddress: true
+      })
+    }
+  )
 
   it('takes the QR away once a sender answered it', async () => {
     const payjoinUri = 'bitcoin:tb1q?pj=https://payjo.in/mailbox'

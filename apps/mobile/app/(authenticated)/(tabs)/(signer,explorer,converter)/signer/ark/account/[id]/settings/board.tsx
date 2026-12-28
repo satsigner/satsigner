@@ -556,18 +556,19 @@ export default function ArkBoardPage() {
           {activeTab === 'payjoin' ? (
             <SSVStack gap="sm">
               <SSText color="muted" size="xs">
-                {t('ark.board.payjoinDescription', {
+                {t(boardPayjoin.guidanceKeys.description, {
                   nextStep: boardingWalletNextStep
                 })}
               </SSText>
-              {minBoardAmountSats !== undefined && (
+              {minBoardAmountSats !== undefined &&
+              !boardPayjoin.paysBoardAddress ? (
                 <SSText color="muted" size="xs">
                   {t('ark.board.payjoinMinimumHint', {
                     amount: formatNumber(minAmountSats),
                     unit: t('bitcoin.sats')
                   })}
                 </SSText>
-              )}
+              ) : null}
               <SSArkBoardTimeNotice
                 confirmationsTimeLabel={confirmationsTimeLabel}
               />
@@ -603,12 +604,15 @@ export default function ArkBoardPage() {
                 </BoardPayjoinNotice>
               ) : boardPayjoin.fellBack ? (
                 <BoardPayjoinNotice
+                  color={
+                    boardPayjoin.paysBoardAddress ? Colors.warning : undefined
+                  }
                   onNewQr={handleRestartPayjoin}
                   starting={boardPayjoin.starting}
                   title={t('ark.board.payjoinFallback')}
                 >
                   <SSText color="muted" size="xs" center>
-                    {t('ark.board.payjoinFallbackHint', {
+                    {t(boardPayjoin.guidanceKeys.fallback, {
                       nextStep: boardingWalletNextStep
                     })}
                   </SSText>
@@ -621,7 +625,7 @@ export default function ArkBoardPage() {
                   title={t('ark.board.payjoinUndelivered')}
                 >
                   <SSText color="muted" size="xs" center>
-                    {t('ark.board.payjoinUndeliveredHint', {
+                    {t(boardPayjoin.guidanceKeys.undelivered, {
                       nextStep: boardingWalletNextStep
                     })}
                   </SSText>

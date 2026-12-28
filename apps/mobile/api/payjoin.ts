@@ -47,6 +47,7 @@ import type { Network as AppNetwork } from '@/types/settings/blockchain'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import { SigningCancelledError } from '@/utils/errors'
 import { isSuccessfulHttpStatus } from '@/utils/http'
+import { isLegacyPayjoinBoard } from '@/utils/payjoinBoard'
 import { isMissingPaymentError } from '@/utils/payjoinErrors'
 import {
   compactError,
@@ -1763,7 +1764,7 @@ function savedBoardFunding(
   board: PayjoinBoardDestination,
   address: string
 ): ArkBoardFunding | undefined {
-  if (!('expiryHeight' in board)) {
+  if (!isLegacyPayjoinBoard(board)) {
     return board.funding
   }
   return { ...board, address }
@@ -1819,7 +1820,8 @@ async function registerBoardProposal(
 /**
  * Ends a payjoin that cannot board. Answering with the sender's own transaction
  * lets the sender finish now; without an answer it times out and broadcasts the
- * same transaction. Either way the payment lands in the boarding wallet.
+ * same transaction. Either way the payment lands in the boarding wallet, or at
+ * the board address when 0.3.x made the QR.
  */
 async function fallBackToBoardingWallet(
   params: BoardReceiverParams,
