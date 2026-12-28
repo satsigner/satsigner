@@ -22,6 +22,8 @@ jest.mock<typeof import('@/api/payjoin')>('@/api/payjoin', () => {
   }
 })
 
+const { createReceivePayjoinSession: createActualSession } =
+  jest.requireActual<typeof import('@/api/payjoin')>('@/api/payjoin')
 const createReceivePayjoinSessionMock = jest.mocked(createReceivePayjoinSession)
 const pollReceiverSessionMock = jest.mocked(pollReceiverSession)
 
@@ -109,12 +111,13 @@ describe('usePayjoinReceiver board mailbox', () => {
   })
 
   it('reports why an expired board mailbox could not be replaced', async () => {
+    createReceivePayjoinSessionMock
+      .mockImplementationOnce(createActualSession)
+      .mockRejectedValueOnce(new Error('all relays failed'))
     const receiver = await renderReceiver(boardParams)
-    createReceivePayjoinSessionMock.mockRejectedValueOnce(
-      new Error('all relays failed')
-    )
     await settleUntil(() => receiver.current?.startError !== undefined)
 
+    expect(createReceivePayjoinSessionMock).toHaveBeenCalledTimes(2)
     expect(receiver.current?.startError).toBe('all relays failed')
     expect(receiver.current?.session).toBeNull()
   })
