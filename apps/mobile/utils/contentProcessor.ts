@@ -44,7 +44,7 @@ import {
 } from '@/utils/psbt'
 import type { KeyFingerprintsByAccount } from '@/utils/psbt'
 import { getMultisigSpendPolicy } from '@/utils/transaction'
-import { selectEfficientUtxos } from '@/utils/utxo'
+import { createSelectionFeeFn, selectEfficientUtxos } from '@/utils/utxo'
 import { applyUtxoDenylist } from '@/utils/utxoList'
 
 export type BitcoinUriExceedsBalancePromptInfo = {
@@ -63,6 +63,7 @@ export type BitcoinContentActions = {
   setFeeRate?: (rate: number) => void
   setRbf?: (enabled: boolean) => void
   setSignedPsbts?: (psbts: Map<number, string>) => void
+  setSignedTx?: (signedTx: string) => void
   setPsbt?: (psbt: PsbtLike) => void
   setPayjoinUri?: (uri: string | undefined) => void
   promptBitcoinUriExceedsBalance?: (
@@ -118,7 +119,7 @@ function highestValueUtxo(utxos: Utxo[]): Utxo {
 
 export function autoSelectUtxos(
   account: Account,
-  targetAmount: number,
+  { address, amountSats }: Pick<PaymentRequest, 'address' | 'amountSats'>,
   nextBlockFee: number | null,
   actions: Pick<BitcoinContentActions, 'addInput' | 'setFeeRate'>
 ) {
@@ -136,14 +137,17 @@ export function autoSelectUtxos(
   const feeRate = getUsableFeeRate(nextBlockFee) ?? 1
   setFeeRate?.(feeRate)
 
-  if (targetAmount === 0 || targetAmount === UNSET_OUTPUT_AMOUNT_SATS) {
+  if (amountSats === 0 || amountSats === UNSET_OUTPUT_AMOUNT_SATS) {
     addInput?.(highestValueUtxo(selectableUtxos))
     return
   }
 
-  const result = selectEfficientUtxos(selectableUtxos, targetAmount, feeRate, {
+  const multisig = getMultisigSpendPolicy(account)
+  const outputs = [{ amount: amountSats, label: '', localId: '', to: address }]
+  const result = selectEfficientUtxos(selectableUtxos, amountSats, feeRate, {
     dustThreshold: DUST_LIMIT,
-    multisig: getMultisigSpendPolicy(account)
+    feeFn: createSelectionFeeFn(selectableUtxos, outputs, feeRate, multisig),
+    multisig
   })
   const inputs = result.error
     ? [highestValueUtxo(selectableUtxos)]
@@ -167,12 +171,12 @@ function navigateToIoPreview(
 function selectUtxosForAmount(
   actions: BitcoinContentActions,
   target: BitcoinContentTarget,
-  amountSats: number
+  payment: Pick<PaymentRequest, 'address' | 'amountSats'>
 ) {
   if (!target.account) {
     return
   }
-  autoSelectUtxos(target.account, amountSats, target.nextBlockFee, actions)
+  autoSelectUtxos(target.account, payment, target.nextBlockFee, actions)
 }
 
 export function commitAddressOnly(
@@ -185,7 +189,10 @@ export function commitAddressOnly(
     label: '',
     to: address
   })
-  selectUtxosForAmount(actions, target, UNSET_OUTPUT_AMOUNT_SATS)
+  selectUtxosForAmount(actions, target, {
+    address,
+    amountSats: UNSET_OUTPUT_AMOUNT_SATS
+  })
   navigateToIoPreview(actions, target.accountId)
 }
 
@@ -203,7 +210,7 @@ export function commitDustBitcoinUri(
   if (payjoinUri) {
     actions.setPayjoinUri?.(payjoinUri)
   }
-  selectUtxosForAmount(actions, target, amountSats)
+  selectUtxosForAmount(actions, target, { address, amountSats })
   navigateToIoPreview(actions, target.accountId, { dustWarning: '1' })
 }
 
@@ -223,7 +230,7 @@ export function commitBitcoinUriToIoPreview(
   // after fee hydration. Payjoin always uses efficiency, never STONEWALL.
   const deferFeeAwareSelect = isUriPaymentAmount(amountSats)
   if (!deferFeeAwareSelect) {
-    selectUtxosForAmount(actions, target, amountSats)
+    selectUtxosForAmount(actions, target, { address, amountSats })
   }
   navigateToIoPreview(actions, target.accountId, {
     autoSelectFromUri: deferFeeAwareSelect
@@ -287,8 +294,8 @@ export function getBitcoinContentHref(
     }
     case 'bitcoin_transaction': {
       return {
-        params: { id: accountId, signedPsbt: content.cleaned },
-        pathname: '/signer/bitcoin/account/[id]/signAndSend/previewTransaction'
+        params: { id: accountId },
+        pathname: '/signer/bitcoin/account/[id]/signAndSend/signTransaction'
       }
     }
     case 'bitcoin_descriptor': {
@@ -307,6 +314,32 @@ export function getBitcoinContentHref(
       return null
     }
   }
+}
+
+/**
+ * Opens an empty draft on the account. Switching to it first saves the draft
+ * of the account being left; clearing then drops the account's own old draft.
+ */
+export function startNewDraft(
+  actions: Pick<BitcoinContentActions, 'clearTransaction' | 'setAccountId'>,
+  accountId: string
+) {
+  actions.setAccountId?.(accountId)
+  actions.clearTransaction?.()
+  actions.setAccountId?.(accountId)
+}
+
+/** Replaces the account's draft with a transaction that only needs sending. */
+export function startSignedTransactionDraft(
+  actions: Pick<
+    BitcoinContentActions,
+    'clearTransaction' | 'setAccountId' | 'setSignedTx'
+  >,
+  accountId: string,
+  signedTx: string
+) {
+  startNewDraft(actions, accountId)
+  actions.setSignedTx?.(signedTx)
 }
 
 export function indexSignedPsbts(

@@ -63,11 +63,11 @@ function HistoricalFiatUnavailable({
         </SSText>
       </SSIconButton>
       <SSModal onClose={closeModal} visible={visible}>
-        <SSVStack gap="md" itemsCenter>
-          <SSText size="lg" weight="medium">
+        <SSVStack gap="md" widthFull>
+          <SSText center size="lg" weight="medium">
             {t('settings.features.fiatData.historicalUnavailable.title')}
           </SSText>
-          <SSText color="muted" size="sm">
+          <SSText center color="muted" size="sm">
             {t('settings.features.fiatData.historicalUnavailable.body')}
           </SSText>
           <SSButton

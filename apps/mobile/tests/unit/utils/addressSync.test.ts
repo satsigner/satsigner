@@ -2,7 +2,10 @@ import type { AddressSnapshot } from '@/api/addressSync'
 import type { Account } from '@/types/models/Account'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
-import { applyAddressSnapshot } from '@/utils/addressSync'
+import {
+  applyAddressSnapshot,
+  combineAddressAmounts
+} from '@/utils/addressSync'
 
 const ADDRESS = 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq'
 const OTHER_ADDRESS = 'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh'
@@ -122,5 +125,71 @@ describe('applyAddressSnapshot', () => {
         utxos: ['a:0', 'b:0']
       }
     ])
+  })
+})
+
+describe('combineAddressAmounts', () => {
+  const paysBoth: Transaction = {
+    ...tx('pays-both'),
+    received: 4121,
+    vout: [
+      { address: ADDRESS, script: [], value: 183_575 },
+      { address: OTHER_ADDRESS, script: [], value: 4121 },
+      { address: 'elsewhere', script: [], value: 50_000 }
+    ]
+  }
+  const spendsWithChange: Transaction = {
+    ...tx('spends'),
+    received: 2004,
+    vin: [
+      {
+        previousOutput: { txid: 'pays-both', vout: 1 },
+        scriptSig: [],
+        sequence: 0,
+        witness: []
+      },
+      {
+        previousOutput: { txid: 'pays-both', vout: 2 },
+        scriptSig: [],
+        sequence: 0,
+        witness: []
+      }
+    ],
+    vout: [{ address: ADDRESS, script: [], value: 2004 }]
+  }
+  const watched = {
+    ...account([paysBoth, spendsWithChange], []),
+    addresses: [ADDRESS, OTHER_ADDRESS].map((address) => ({
+      address,
+      label: '',
+      summary: { balance: 0, satsInMempool: 0, transactions: 0, utxos: 0 },
+      transactions: [],
+      utxos: []
+    }))
+  }
+
+  it('sums what every watched address received and spent', () => {
+    const [received, spent] = combineAddressAmounts(watched)
+    expect(received).toMatchObject({
+      received: 187_696,
+      sent: 0,
+      type: 'receive'
+    })
+    expect(spent).toMatchObject({ received: 2004, sent: 4121, type: 'send' })
+  })
+
+  it('returns the same amounts when it runs again', () => {
+    const transactions = combineAddressAmounts(watched)
+    expect(combineAddressAmounts({ ...watched, transactions })).toStrictEqual(
+      transactions
+    )
+  })
+
+  it('keeps an amount whose funding transaction is not stored', () => {
+    const [spent] = combineAddressAmounts({
+      ...watched,
+      transactions: [{ ...spendsWithChange, sent: 9381 }]
+    })
+    expect(spent.sent).toBe(9381)
   })
 })

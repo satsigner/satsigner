@@ -3,6 +3,10 @@ import {
   DUST_LIMIT,
   INCREMENTAL_RELAY_FEE_RATE
 } from '@/constants/btc'
+import {
+  BDK_FEE_BUMP_TARGET_NOT_FOUND_ERROR_MARKER,
+  BDK_INSUFFICIENT_FUNDS_ERROR_MARKER
+} from '@/constants/transaction'
 import type { Account } from '@/types/models/Account'
 import type { Address } from '@/types/models/Address'
 import type {
@@ -16,9 +20,13 @@ import type {
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
 import type { Backend } from '@/types/settings/blockchain'
+import type { Message } from '@/types/ui/notice'
 import { getAccountAddressSets } from '@/utils/address'
 import type { ExtractedTransactionData } from '@/utils/psbt'
-import { estimateTransactionSize } from '@/utils/transaction'
+import {
+  estimateTransactionSize,
+  mapBuildTransactionError
+} from '@/utils/transaction'
 import type { MultisigSpendPolicy } from '@/utils/transaction'
 import { filterUtxosByExcludedOutpoints, getUtxoOutpoint } from '@/utils/utxo'
 
@@ -26,6 +34,13 @@ type ReplaceableTransaction = Pick<
   Transaction,
   'blockHeight' | 'fee' | 'id' | 'vin' | 'vout' | 'vsize'
 >
+
+export type LabeledRecipient = {
+  address: string
+  label: string
+  /** Not known for a sweep, whose amount depends on the new fee. */
+  value?: number
+}
 
 const NO_ACTIONS: FeeReplacementActions = {
   bump: false,
@@ -252,11 +267,9 @@ function buildCpfpDraft(input: {
     label: input.destinationLabel,
     to: input.destination
   }
-  const childVsize = estimateTransactionSize(
-    [input.utxo],
-    [{ ...output, localId: '0' }],
-    { multisig: input.multisig }
-  ).vsize
+  const childVsize = estimateTransactionSize([input.utxo], [output], {
+    multisig: input.multisig
+  }).vsize
   const fee = minimumChildFee({
     childVsize,
     parentFee: input.parentFee,
@@ -299,6 +312,23 @@ function removeReplacedTransaction(
   }
 }
 
+// Two recipients can share an address, so the amount tells them apart. BDK
+// does not keep the order of the outputs.
+function takeRecipient(
+  recipients: LabeledRecipient[],
+  output: { address: string; value: number }
+): LabeledRecipient | undefined {
+  const sameAddress = recipients.filter(
+    (recipient) => recipient.address === output.address
+  )
+  const recipient =
+    sameAddress.find(({ value }) => value === output.value) ?? sameAddress[0]
+  if (recipient) {
+    recipients.splice(recipients.indexOf(recipient), 1)
+  }
+  return recipient
+}
+
 // Outputs that are neither a kept recipient nor the sweep destination are the
 // change output BDK added, at an address the account may not know yet.
 function buildDraftFromReplacementPsbt(input: {
@@ -306,11 +336,12 @@ function buildDraftFromReplacementPsbt(input: {
   changeLabel: string
   extracted: Pick<ExtractedTransactionData, 'fee' | 'inputs' | 'outputs'>
   feeRate: number
-  labelByAddress: Map<string, string>
+  labeledRecipients: LabeledRecipient[]
 }): FeeReplacementDraft {
   const keychainByAddress = new Map(
     input.addresses.map((entry) => [entry.address, entry.keychain] as const)
   )
+  const unmatchedRecipients = [...input.labeledRecipients]
   return {
     fee: input.extracted.fee,
     feeRate: input.feeRate,
@@ -326,8 +357,8 @@ function buildDraftFromReplacementPsbt(input: {
       vout: entry.vout
     })),
     outputs: input.extracted.outputs.map((entry) => {
-      const label = input.labelByAddress.get(entry.address)
-      if (label === undefined) {
+      const recipient = takeRecipient(unmatchedRecipients, entry)
+      if (!recipient) {
         return {
           amount: entry.value,
           kind: 'change',
@@ -335,9 +366,30 @@ function buildDraftFromReplacementPsbt(input: {
           to: entry.address
         }
       }
-      return { amount: entry.value, label, to: entry.address }
+      return {
+        amount: entry.value,
+        label: recipient.label,
+        to: entry.address
+      }
     })
   }
+}
+
+function isFeeBumpTargetNotFound(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    error.message.includes(BDK_FEE_BUMP_TARGET_NOT_FOUND_ERROR_MARKER)
+  )
+}
+
+function mapFeeReplacementBuildError(error: Error): Message {
+  if (isFeeBumpTargetNotFound(error)) {
+    return { key: 'transaction.feeReplacement.error.notInWallet' }
+  }
+  if (error.message.includes(BDK_INSUFFICIENT_FUNDS_ERROR_MARKER)) {
+    return { key: 'transaction.feeReplacement.error.feeTooHigh' }
+  }
+  return mapBuildTransactionError(error).message
 }
 
 export {
@@ -348,6 +400,8 @@ export {
   getFeeReplacementOptions,
   getReplacementActions,
   getTransactionFeeRate,
+  isFeeBumpTargetNotFound,
+  mapFeeReplacementBuildError,
   isTransactionUnconfirmed,
   minimumChildFee,
   minimumReplacementFeeRate,

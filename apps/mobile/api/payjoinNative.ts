@@ -80,6 +80,7 @@ import {
   unwrapPollingProposalPsbt,
   unwrapPollingStasis
 } from '@/utils/payjoinTransition'
+import { isSenderOnlyPayjoinTxidStable } from '@/utils/payjoinTxid'
 
 type ReceiverLive =
   | { kind: 'initialized'; receiver: InitializedLike }
@@ -719,9 +720,10 @@ function advanceReceiverToWantsOutputs(
  */
 function substituteBoardOutput(
   wantsOutputs: WantsOutputsLike,
-  boardScriptHex: string
+  boardScriptHex: string,
+  senderTx: ArrayBuffer | undefined
 ): WantsOutputsLike {
-  if (!wantsOutputs.proposalTxidIsStable()) {
+  if (!isSenderOnlyPayjoinTxidStable(senderTx)) {
     throw new Error(PAYJOIN_BOARD_TXID_UNSTABLE_ERROR)
   }
   return wantsOutputs.substituteReceiverScript(
@@ -765,6 +767,12 @@ function contributeReceiver(
   }
 }
 
+function readSenderTx(events: string[]): ArrayBuffer | undefined {
+  return replayReceiverEventLog(replayPersister(events))
+    .sessionHistory()
+    .fallbackTx()
+}
+
 /**
  * Receiver finalize for board payjoins: the receiver adds no input and has
  * nothing to sign, so the checks, the proposal and its directory POST happen in
@@ -795,7 +803,11 @@ async function receiverFinalizeWithoutInputs(
       checks
     )
     const paidOutputs = boardScriptHex
-      ? substituteBoardOutput(wantsOutputs, boardScriptHex)
+      ? substituteBoardOutput(
+          wantsOutputs,
+          boardScriptHex,
+          readSenderTx([...entry.events, ...persister.load()])
+        )
       : wantsOutputs
     const provisional = paidOutputs
       .commitOutputs()

@@ -736,15 +736,14 @@ export default function NostrComposePage() {
             {t('nostrIdentity.compose.qrSigned')}
           </SSText>
           {signedQrPayload ? (
-            <View style={styles.signedQrWrap}>
-              <SSShareableQR
-                value={signedQrPayload}
-                size={220}
-                color={Colors.white}
-                backgroundColor={Colors.gray[950]}
-                ecl="H"
-              />
-            </View>
+            <SSShareableQR
+              value={signedQrPayload}
+              size={220}
+              color={Colors.white}
+              backgroundColor={Colors.gray[950]}
+              containerStyle={styles.signedQrWrap}
+              ecl="H"
+            />
           ) : null}
         </SSVStack>
       </SSModal>

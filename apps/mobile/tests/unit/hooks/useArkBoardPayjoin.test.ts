@@ -216,6 +216,19 @@ describe('useArkBoardPayjoin', () => {
     })
   })
 
+  it('keeps waiting on a QR saved with an earlier boarding address', async () => {
+    const payjoinUri = 'bitcoin:tb1q?pj=https://payjo.in/mailbox'
+    mockReceiver({
+      payjoinUri,
+      statusLabelKey: 'receive.payjoin.status.otherAddress'
+    })
+    const { ref } = await renderBoardPayjoin(true)
+    expect(ref.current).toMatchObject({
+      payjoinUri,
+      statusLabelKey: 'ark.board.payjoinWaitingPayment'
+    })
+  })
+
   it('shows why the QR could not start, and asks a new address for the next one', async () => {
     mockReceiver({ startError: 'all relays failed' })
     const { ref } = await renderBoardPayjoin(true)

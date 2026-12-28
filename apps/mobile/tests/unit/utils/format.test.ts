@@ -31,7 +31,11 @@ jest.mock<typeof import('@/locales')>('@/locales', () => ({
       'bitcoin.btc': 'BTC',
       'bitcoin.sats': 'sats',
       'numbers.billiard': 'billiard',
+      'numbers.billion': 'billion',
+      'numbers.milliard': 'milliard',
+      'numbers.million': 'million',
       'numbers.quadrillion': 'quadrillion',
+      'numbers.thousand': 'thousand',
       'numbers.trilliard': 'trilliard',
       'numbers.trillion': 'trillion'
     }
@@ -219,17 +223,26 @@ describe('format utils', () => {
       expect(formatLargeNumber(999)).toBe('')
     })
 
-    it('should use Intl compact long for short-scale values', () => {
+    it('should name short-scale values', () => {
       expect(formatLargeNumber(1000)).toBe('1 thousand')
       expect(formatLargeNumber(1_000_000)).toBe('1 million')
       expect(formatLargeNumber(30_000_000_000)).toBe('30 billion')
       expect(formatLargeNumber(1_500_000_000)).toBe('~2 billion')
+      expect(formatLargeNumber(1_234_567)).toBe('~1 million')
+      expect(formatLargeNumber(2_100_000_000_000_000)).toBe('~2 quadrillion')
+      expect(formatLargeNumber(-5000)).toBe('-5 thousand')
     })
 
-    it('should use i18n for quadrillion and above on short scale', () => {
+    it('should move to the next word when rounding reaches it', () => {
+      expect(formatLargeNumber(999_999)).toBe('~1 million')
+      expect(formatLargeNumber(999_999, true)).toBe('~1 million')
+    })
+
+    it('should stay on quadrillion above the short scale', () => {
       expect(formatLargeNumber(1e15)).toBe('1 quadrillion')
-      expect(formatLargeNumber(2e15)).toBe('2 quadrillions')
-      expect(formatLargeNumber(1.5e15)).toBe('~2 quadrillions')
+      expect(formatLargeNumber(2e15)).toBe('2 quadrillion')
+      expect(formatLargeNumber(1.5e15)).toBe('~2 quadrillion')
+      expect(formatLargeNumber(3e18)).toBe('3,000 quadrillion')
     })
 
     it('should use European long-scale naming when european is true', () => {

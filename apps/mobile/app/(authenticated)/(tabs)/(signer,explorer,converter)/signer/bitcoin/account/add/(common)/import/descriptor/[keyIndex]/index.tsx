@@ -257,9 +257,7 @@ export default function ImportDescriptor() {
       }
 
       setStoreExternalDescriptor(externalDescriptor)
-      if (internalDescriptor.trim()) {
-        setStoreInternalDescriptor(internalDescriptor)
-      }
+      setStoreInternalDescriptor(internalDescriptor.trim())
 
       setExtendedPublicKey(extendedPublicKey)
       setFingerprint(fingerprint)
@@ -366,9 +364,7 @@ export default function ImportDescriptor() {
         const descriptorToValidate = originalDescriptor || externalDescriptor
         updateExternalDescriptor(descriptorToValidate)
       }
-      if (internalDescriptor) {
-        updateInternalDescriptor(internalDescriptor)
-      }
+      updateInternalDescriptor(internalDescriptor)
     }
   }
 
@@ -388,9 +384,7 @@ export default function ImportDescriptor() {
       if (externalDescriptor) {
         updateExternalDescriptor(externalDescriptor)
       }
-      if (internalDescriptor) {
-        updateInternalDescriptor(internalDescriptor)
-      }
+      updateInternalDescriptor(internalDescriptor)
     }
 
     toast.success(t('watchonly.success.nfcRead'))

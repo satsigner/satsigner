@@ -8,7 +8,10 @@ import {
 } from '@/api/ark'
 import { getArkAccountOrThrow } from '@/store/ark'
 import type { ArkSendInput, ArkSendOutcome } from '@/types/models/Ark'
-import { syncArkAccountAndInvalidate } from '@/utils/arkSync'
+import {
+  syncArkAccountAfterSendError,
+  syncArkAccountAndInvalidate
+} from '@/utils/arkSync'
 import { handleLNURLPay } from '@/utils/lnurl'
 
 export async function executeArkSend(
@@ -90,6 +93,11 @@ export function useArkSend(accountId: string | null | undefined) {
         throw new Error('Ark account is required')
       }
       return executeArkSend(accountId, input)
+    },
+    onError: (error) => {
+      if (accountId) {
+        syncArkAccountAfterSendError(queryClient, accountId, error)
+      }
     },
     onSuccess: () => {
       if (!accountId) {

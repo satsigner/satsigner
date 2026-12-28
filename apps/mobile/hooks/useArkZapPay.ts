@@ -4,7 +4,11 @@ import { payArkBolt11 } from '@/api/ark'
 import { getArkAccountOrThrow } from '@/store/ark'
 import { useZapFlowStore } from '@/store/zapFlow'
 import type { ArkLightningSendResult } from '@/types/models/Ark'
-import { syncArkAccountAndInvalidate } from '@/utils/arkSync'
+import { isArkOutcomeUnknownError } from '@/utils/arkError'
+import {
+  syncArkAccountAfterSendError,
+  syncArkAccountAndInvalidate
+} from '@/utils/arkSync'
 
 type UseArkZapPayInput = {
   invoice: string
@@ -20,6 +24,14 @@ export function useArkZapPay(accountId: string | null | undefined) {
       }
       const { serverId } = getArkAccountOrThrow(accountId)
       return payArkBolt11(serverId, accountId, invoice, amountSats)
+    },
+    onError: (error, { invoice }) => {
+      if (isArkOutcomeUnknownError(error)) {
+        useZapFlowStore.getState().reportZapOutcome(invoice, 'pending')
+      }
+      if (accountId) {
+        syncArkAccountAfterSendError(queryClient, accountId, error)
+      }
     },
     onSuccess: (_result, { invoice }) => {
       useZapFlowStore.getState().reportZapOutcome(invoice, 'success')

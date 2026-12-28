@@ -143,7 +143,11 @@ function NoteListRow({
     : undefined
   const zapTarget =
     engagementTarget && zapLud16
-      ? { ...engagementTarget, lud16: zapLud16 }
+      ? {
+          lud16: zapLud16,
+          note: engagementTarget,
+          pubkey: engagementTarget.pubkey
+        }
       : null
 
   function handleZapPress() {

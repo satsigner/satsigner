@@ -138,6 +138,7 @@ export type NostrCalendarDraftError =
   | 'invalidParticipant'
   | 'invalidStartDate'
   | 'invalidStartTime'
+  | 'invalidTimezone'
   | 'titleRequired'
 
 export type NostrCalendarTemplateResult =

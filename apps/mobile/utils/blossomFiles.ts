@@ -190,6 +190,10 @@ export async function fetchAllBlossomFiles(
   const results = await Promise.allSettled(
     servers.map((url) => listBlossomFiles(url, pubkeyHex, nsec))
   )
+  const failures = results.filter((result) => result.status === 'rejected')
+  if (failures.length > 0 && failures.length === results.length) {
+    throw failures[0].reason
+  }
   const blobs = results.flatMap((result) =>
     result.status === 'fulfilled' ? result.value : []
   )
@@ -202,7 +206,8 @@ export function blossomFilesQueryKey(pubkeyHex: string, servers: string[]) {
 
 /**
  * Configured servers, else the kind 10063 list, else the server uploads use
- * by default, so files uploaded from this app are always listed.
+ * by default, so files uploaded from this app are always listed, even when
+ * no relay can be reached.
  */
 export async function resolveBlossomServers(
   pubkeyHex: string,
@@ -213,7 +218,9 @@ export async function resolveBlossomServers(
     return configuredServers
   }
 
-  const discovered = await fetchKind10063Servers(pubkeyHex, relays)
+  const discovered = await fetchKind10063Servers(pubkeyHex, relays).catch(
+    () => []
+  )
   return discovered.length > 0 ? discovered : [NOSTR_BLOSSOM_DEFAULT_SERVER]
 }
 

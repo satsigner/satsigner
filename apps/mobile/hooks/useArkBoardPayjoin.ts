@@ -21,9 +21,11 @@ import {
 const PREPARING_LABEL_KEY = 'ark.board.payjoinPreparing'
 const WAITING_LABEL_KEY = 'ark.board.payjoinWaitingPayment'
 
-// A board receiver adds no coin, so it words these steps its own way.
+// A board receiver adds no coin, so it words these steps its own way. Its QR
+// shows the address of the session, so another current address changes nothing.
 const BOARD_STATUS_LABEL_KEYS = new Map([
   ['receive.payjoin.status.contributing', PREPARING_LABEL_KEY],
+  ['receive.payjoin.status.otherAddress', WAITING_LABEL_KEY],
   ['receive.payjoin.status.polling', WAITING_LABEL_KEY],
   ['receive.payjoin.status.ready', WAITING_LABEL_KEY],
   ['receive.payjoin.status.receivedOriginal', PREPARING_LABEL_KEY],

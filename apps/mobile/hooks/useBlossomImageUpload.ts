@@ -1,15 +1,65 @@
 import { useState } from 'react'
+import { Alert } from 'react-native'
 import { toast } from 'sonner-native'
 
-import { pickImageForUpload, uploadToBlossom } from '@/api/blossom'
+import {
+  pickImageForUpload,
+  readImageFile,
+  uploadToBlossom
+} from '@/api/blossom'
 import { t } from '@/locales'
+import { stripImageMetadata } from '@/utils/imageMetadata'
 
-async function uploadToBlossomWithToast(
-  params: Parameters<typeof uploadToBlossom>[0]
+type PickedImage = NonNullable<Awaited<ReturnType<typeof pickImageForUpload>>>
+type UploadTarget = { nsec: string; serverUrl: string }
+
+function confirmUploadWithHiddenData(): Promise<boolean> {
+  return new Promise((resolve) => {
+    Alert.alert(
+      t('nostrIdentity.profile.hiddenDataTitle'),
+      t('nostrIdentity.profile.hiddenDataMessage'),
+      [
+        {
+          onPress: () => resolve(false),
+          style: 'cancel',
+          text: t('common.cancel')
+        },
+        {
+          onPress: () => resolve(true),
+          text: t('nostrIdentity.profile.hiddenDataUpload')
+        }
+      ],
+      { cancelable: false }
+    )
+  })
+}
+
+/** The server is public, so hidden data such as the location is removed first. */
+async function uploadPickedImage(
+  { mimeType, uri }: PickedImage,
+  target: UploadTarget
+): Promise<string | null> {
+  const original = await readImageFile(uri)
+  const cleaned = stripImageMetadata(original)
+  if (!cleaned && !(await confirmUploadWithHiddenData())) {
+    return null
+  }
+  return uploadToBlossom({
+    ...target,
+    fileBytes: cleaned ?? original,
+    mimeType
+  })
+}
+
+async function uploadPickedImageWithToast(
+  picked: PickedImage,
+  target: UploadTarget
 ) {
   try {
-    const url = await uploadToBlossom(params)
-    toast.success(t('nostrIdentity.profile.uploadSuccess'))
+    const url = await uploadPickedImage(picked, target)
+    if (url) {
+      toast.success(t('nostrIdentity.profile.uploadSuccess'))
+    }
     return url
   } catch (error) {
     const message =
@@ -31,12 +81,7 @@ function useBlossomImageUpload(nsec: string) {
     }
 
     setIsUploading(true)
-    const url = await uploadToBlossomWithToast({
-      fileUri: picked.uri,
-      mimeType: picked.mimeType,
-      nsec,
-      serverUrl
-    })
+    const url = await uploadPickedImageWithToast(picked, { nsec, serverUrl })
     setIsUploading(false)
     return url
   }
