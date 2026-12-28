@@ -5,9 +5,9 @@ import type {
 
 /** Whether the QR pays the board address itself, not the boarding wallet. */
 function isLegacyPayjoinBoard(
-  board: PayjoinBoardDestination
+  board: PayjoinBoardDestination | undefined
 ): board is LegacyPayjoinBoardDestination {
-  return 'expiryHeight' in board
+  return !!board && 'expiryHeight' in board
 }
 
 export { isLegacyPayjoinBoard }

@@ -1818,36 +1818,50 @@ async function registerBoardProposal(
 }
 
 /**
- * Ends a payjoin that cannot board. Answering with the sender's own transaction
- * lets the sender finish now; without an answer it times out and broadcasts the
- * same transaction. Either way the payment lands in the boarding wallet, or at
- * the board address when 0.3.x made the QR.
+ * Answers with the sender's own transaction, which lets the sender finish now.
+ * Without an answer it times out and broadcasts the same transaction.
+ */
+async function answerWithOriginal(
+  params: BoardReceiverParams,
+  nativeState: string
+): Promise<void> {
+  const { deps, session } = params
+  await receiverFinalizeWithoutInputs(nativeState, {
+    checks: boardWalletChecks(deps.sessions)
+  })
+    .then(({ request }) => postBoardProposal(params, request))
+    .catch((error: unknown) => {
+      payjoinWarn('board payjoin fallback answer failed', {
+        error: compactError(error),
+        sessionId: session.id
+      })
+    })
+}
+
+/**
+ * Ends a payjoin that cannot board, whose payment lands in the boarding wallet.
+ * A QR made by 0.3.x pays its board address instead, where coins can be lost
+ * without a cosigned board. That sender gets no answer, since one would prompt
+ * it to broadcast.
  */
 async function fallBackToBoardingWallet(
   params: BoardReceiverParams,
   nativeState: string,
   error: unknown
 ): Promise<BoardProposalOutcome> {
-  const { deps, session } = params
+  const { session } = params
   const reason = compactError(error)
   // The sender's transaction pays someone else, so nothing falls back.
   if (isMissingPaymentError(reason)) {
     throw error
   }
-  payjoinWarn('board payjoin falls back to the boarding wallet', {
+  payjoinWarn('board payjoin falls back to the original payment', {
     error: reason,
     sessionId: session.id
   })
-  await receiverFinalizeWithoutInputs(nativeState, {
-    checks: boardWalletChecks(deps.sessions)
-  })
-    .then(({ request }) => postBoardProposal(params, request))
-    .catch((answerError: unknown) => {
-      payjoinWarn('board payjoin fallback answer failed', {
-        error: compactError(answerError),
-        sessionId: session.id
-      })
-    })
+  if (!isLegacyPayjoinBoard(session.board)) {
+    await answerWithOriginal(params, nativeState)
+  }
   return {
     kind: 'ended',
     session: {

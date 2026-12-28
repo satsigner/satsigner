@@ -320,7 +320,7 @@ describe('payjoin ark boarding', () => {
     expect(finalized.board).toMatchObject(savedBoard)
   })
 
-  it('answers a refused 0.3.x QR with the original, which pays the board address', async () => {
+  it('never prompts the sender to pay a refused 0.3.x QR', async () => {
     const { address, ...savedBoard } = BOARD_FUNDING
     const board = { serverId: 'second', ...savedBoard } as const
     const session = await createReceivePayjoinSession({
@@ -330,10 +330,9 @@ describe('payjoin ark boarding', () => {
       deps: getPayjoinDeps(),
       network: 'signet'
     })
-    const original = buildOriginalPsbt(PAYMENT_SATS, boardScript)
     await createSenderSession({
       disableOutputSubstitution: true,
-      originalPsbtBase64: original,
+      originalPsbtBase64: buildOriginalPsbt(PAYMENT_SATS, boardScript),
       pjUri: session.uri
     })
     boardArkPsbtMock.mockRejectedValue(new Error('server rejected board'))
@@ -344,8 +343,12 @@ describe('payjoin ark boarding', () => {
       recordingFetch(posts)
     )
 
-    expect(finalized).toMatchObject({ board, status: 'fallback' })
-    expect(posts).toStrictEqual([original])
+    expect(finalized).toMatchObject({
+      board,
+      nativeState: undefined,
+      status: 'fallback'
+    })
+    expect(posts).toHaveLength(0)
   })
 
   it('answers with the original when the server refuses the board, and never retries', async () => {

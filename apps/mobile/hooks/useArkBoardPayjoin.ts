@@ -120,8 +120,7 @@ export function useArkBoardPayjoin(
   const completed = !!session && isPayjoinSuccess(session.status)
   const fellBack = !!session && isPayjoinFallback(session.status)
   const undelivered = !!session && isBoardUndelivered(session)
-  const paysBoardAddress =
-    !!session?.board && isLegacyPayjoinBoard(session.board)
+  const paysBoardAddress = isLegacyPayjoinBoard(session?.board)
   const error =
     addressQuery.error?.message ??
     (session?.status === 'error' && !undelivered ? session.error : undefined) ??
