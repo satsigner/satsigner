@@ -92,7 +92,7 @@ function validateDescriptorInternal(
   // Allow public keys that start with numbers (02, 03) and extended keys
   const content = '[a-zA-Z0-9]+'
   // Updated to handle combined descriptor syntax: <0;1> or <0,1>
-  const addressDerivationPath = '(/[0-9*]|<0[,;]1>)*'
+  const addressDerivationPath = '(/[0-9*]|/<0[,;]1>)*'
   const key = `(${fullFingerprint})?${content}${addressDerivationPath}`
   const singleKey = `^${kind}\\(${key}\\)$`
   const multiKey = `^${multiKind}\\([1-9][0-9]*,(${key},)+${key}\\)$`
@@ -159,33 +159,13 @@ function validateDescriptorInternal(
     }
   }
 
-  if (isCombinedDescriptor(currentItem)) {
-    // For combined descriptors, use the exact pattern that works
-    const combinedPattern = new RegExp(
-      `^${kind}\\(\\[([a-fA-F0-9]{8})?([0-9]+[h']?/)*[0-9]+[h']?\\][a-zA-Z0-9]+/<0[,;]1>/\\*\\)$`
-    )
-
-    // If the above pattern doesn't work, try the exact pattern that we know works
-    if (!combinedPattern.test(currentItem)) {
-      const exactWorkingPattern = new RegExp(
-        `^${kind}\\(\\[[a-fA-F0-9]{8}/[0-9]+[h']?/[0-9]+[h']?/[0-9]+[h']?\\][a-zA-Z0-9]+/<0[,;]1>/\\*\\)$`
-      )
-      if (exactWorkingPattern.test(currentItem)) {
-        return true
-      }
-    }
-    if (combinedPattern.test(currentItem)) {
-      return true
-    }
-  }
-
   const result =
     singleKeyRegex.test(currentItem) || multiKeyRegex.test(currentItem)
 
   // If the regex validation fails, try a more lenient approach for extended public keys
   if (!result) {
     const basicDescriptorPattern = new RegExp(
-      `^${kind}\\(\\[([a-fA-F0-9]{8})?([0-9]+[h']?/)*[0-9]+[h']?\\][a-zA-Z0-9]+(/[0-9*]|<0[,;]1>)*\\)$`
+      `^${kind}\\(\\[([a-fA-F0-9]{8})?([0-9]+[h']?/)*[0-9]+[h']?\\]${content}${addressDerivationPath}\\)$`
     )
     if (basicDescriptorPattern.test(currentItem)) {
       return true

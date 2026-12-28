@@ -45,6 +45,27 @@ describe('withReceiverSessionBip21Params', () => {
     expect(again).toBe(withAmount)
   })
 
+  it('leaves the session alone when the form shows another address', () => {
+    const created = baseSession({ amountSats: 5000, label: 'invoice' })
+    const synced = withReceiverSessionBip21Params(created, {
+      address: 'tb1qzfrh7avv5d9v2yzx75d7wlqy39mz0quxgfqddy',
+      amountSats: 21_000,
+      label: 'other'
+    })
+
+    expect(synced).toBe(created)
+  })
+
+  it('updates the session when the form shows its address', () => {
+    const created = baseSession({ label: 'invoice' })
+    const synced = withReceiverSessionBip21Params(created, {
+      address: created.address,
+      label: 'rent'
+    })
+
+    expect(synced.label).toBe('rent')
+  })
+
   it('clears amount from session when the form amount is removed', () => {
     const withAmount = withReceiverSessionBip21Params(baseSession(), {
       amountSats: 5000

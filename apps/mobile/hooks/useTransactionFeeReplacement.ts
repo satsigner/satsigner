@@ -5,7 +5,6 @@ import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
 import { buildReplacementPsbt, isUtxoInWallet } from '@/api/bdk'
-import { BDK_FEE_BUMP_TARGET_NOT_FOUND_ERROR_MARKER } from '@/constants/transaction'
 import useGetAccountWallet from '@/hooks/useGetAccountWallet'
 import { useNetworkInfo } from '@/hooks/useNetworkInfo'
 import useSyncAccountWithWallet from '@/hooks/useSyncAccountWithWallet'
@@ -34,9 +33,12 @@ import {
   getExcludedUtxos,
   getFeeReplacementOptions,
   getTransactionFeeRate,
+  isFeeBumpTargetNotFound,
+  mapFeeReplacementBuildError,
   minimumReplacementFeeRate,
   pickCpfpUtxo
 } from '@/utils/feeReplacement'
+import type { LabeledRecipient } from '@/utils/feeReplacement'
 import {
   getFeeRateInputMax,
   getFeeRateSliderMax,
@@ -45,10 +47,7 @@ import {
 import { formatMessage } from '@/utils/notice'
 import { extractTransactionDataFromPSBT } from '@/utils/psbt'
 import { buildOwnedOutpoints } from '@/utils/sankeyInputOwnership'
-import {
-  getMultisigSpendPolicy,
-  mapBuildTransactionError
-} from '@/utils/transaction'
+import { getMultisigSpendPolicy } from '@/utils/transaction'
 import { getUnusedInternalAddresses } from '@/utils/unusedInternalAddresses'
 import { isWifAccount } from '@/utils/wif'
 
@@ -74,13 +73,6 @@ type FeeReplacementBuildInput = {
   syncWallet: () => Promise<BdkWallet>
   tx: Transaction
   wallet: BdkWallet
-}
-
-function isFeeBumpTargetNotFound(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    error.message.includes(BDK_FEE_BUMP_TARGET_NOT_FOUND_ERROR_MARKER)
-  )
 }
 
 async function buildReplacementPsbtAfterSync(
@@ -118,22 +110,17 @@ async function walletHoldingUtxo(
   return syncedWallet
 }
 
-function getOutputLabels(
+function getLabeledRecipients(
   tx: Transaction,
-  changeAddresses: Set<string>,
-  destination?: { address: string; label: string }
-): Map<string, string> {
-  const labels = new Map(
-    tx.vout
-      .filter((output) => !changeAddresses.has(output.address))
-      .map(
-        (output) => [output.address, output.label || tx.label || ''] as const
-      )
-  )
-  if (destination) {
-    labels.set(destination.address, destination.label)
-  }
-  return labels
+  changeAddresses: Set<string>
+): LabeledRecipient[] {
+  return tx.vout
+    .filter((output) => !changeAddresses.has(output.address))
+    .map(({ address, label, value }) => ({
+      address,
+      label: label || tx.label || '',
+      value
+    }))
 }
 
 function getSelfDestination(account: Account, wallet: BdkWallet): string {
@@ -206,19 +193,21 @@ async function buildRbfReplacement(
   if (!extracted) {
     throw new FeeReplacementError('transaction.feeReplacement.error.failed')
   }
-  const destination = sweepTo
-    ? {
-        address: sweepTo,
-        label: t('transaction.feeReplacement.cancel.action')
-      }
-    : undefined
+  const labeledRecipients = sweepTo
+    ? [
+        {
+          address: sweepTo,
+          label: t('transaction.feeReplacement.cancel.action')
+        }
+      ]
+    : getLabeledRecipients(tx, changeAddresses)
   return {
     draft: buildDraftFromReplacementPsbt({
       addresses: account.addresses,
       changeLabel: t('sign.changeAddressLabelDefault'),
       extracted,
       feeRate,
-      labelByAddress: getOutputLabels(tx, changeAddresses, destination)
+      labeledRecipients
     }),
     replacement: { psbt, replacesTxid: tx.id }
   }
@@ -238,11 +227,7 @@ function showFeeReplacementError(error: Error) {
     toast.error(t(error.message))
     return
   }
-  if (isFeeBumpTargetNotFound(error)) {
-    toast.error(t('transaction.feeReplacement.error.notInWallet'))
-    return
-  }
-  toast.error(formatMessage(mapBuildTransactionError(error).message))
+  toast.error(formatMessage(mapFeeReplacementBuildError(error)))
 }
 
 type UseTransactionFeeReplacementParams = {

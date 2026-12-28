@@ -34,7 +34,7 @@ import {
 import { layoutSankeyGraph } from '@/utils/sankeyLayout'
 import { getSankeyLinkEndId } from '@/utils/sankeyLinkEnd'
 import { getSankeyNodeHitBox } from '@/utils/sankeyNodeHitBox'
-import type { MultisigSpendPolicy } from '@/utils/transaction'
+import type { MultisigSpendPolicy, TransactionSize } from '@/utils/transaction'
 
 import SSPressable from './SSPressable'
 import SSSankeyLinks from './SSSankeyLinks'
@@ -52,6 +52,8 @@ type SSMultipleSankeyDiagramProps = Pick<
   feeRate: number
   /** Confirmed fee override (explorer history); skips feeRate × estimated vsize. */
   minerFeeSats?: number
+  /** Size of a transaction that already exists; estimated when not set. */
+  knownSize?: TransactionSize
   /** Sizes the inputs of a multisig account by its policy. */
   multisig?: MultisigSpendPolicy
   elevatedFeeRateHighlight?: boolean
@@ -71,6 +73,7 @@ function SSMultipleSankeyDiagram({
   outputs,
   feeRate,
   minerFeeSats,
+  knownSize,
   multisig,
   elevatedFeeRateHighlight = false,
   ownAddresses,
@@ -93,6 +96,7 @@ function SSMultipleSankeyDiagram({
     fiatCurrency,
     fiatEnabled,
     inputs,
+    knownSize,
     minerFeeSats,
     multisig,
     outpointLabelsByRef,

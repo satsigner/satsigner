@@ -393,7 +393,7 @@ export default function DeveloperDiagnosis() {
         onClose={handleCloseConfirm}
         label={t('common.cancel')}
       >
-        <SSVStack gap="lg">
+        <SSVStack gap="lg" widthFull>
           <SSText size="lg" weight="medium" center>
             {t('settings.developer.diagnosis.confirm.title')}
           </SSText>

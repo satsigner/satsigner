@@ -1,4 +1,23 @@
-import { isHttpsUrl, isSafeHttpUrl, isValidPort, isWssUrl } from '@/utils/url'
+import {
+  getExplorerTxUrl,
+  isHttpsUrl,
+  isSafeHttpUrl,
+  isValidPort,
+  isWssUrl
+} from '@/utils/url'
+
+describe('getExplorerTxUrl', () => {
+  it.each([
+    'https://mempool.space/signet/api',
+    'https://mempool.space/signet/api/',
+    'https://mempool.space/signet/',
+    'https://mempool.space/signet'
+  ])('opens the web page for %s', (server) => {
+    expect(getExplorerTxUrl(server, 'ab12')).toBe(
+      'https://mempool.space/signet/tx/ab12'
+    )
+  })
+})
 
 describe('isValidPort', () => {
   it.each(['1', '80', '50002', '65535'])('accepts %s', (port) => {

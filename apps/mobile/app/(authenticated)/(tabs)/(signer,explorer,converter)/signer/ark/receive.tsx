@@ -6,6 +6,8 @@ import { toast } from 'sonner-native'
 
 import SSAmountInput from '@/components/SSAmountInput'
 import SSArkBoardTimeNotice from '@/components/SSArkBoardTimeNotice'
+import SSArkOnchainWalletNotice from '@/components/SSArkOnchainWalletNotice'
+import SSArkWalletLoadError from '@/components/SSArkWalletLoadError'
 import SSButton from '@/components/SSButton'
 import SSPairedTabs from '@/components/SSPairedTabs'
 import SSShareableQR from '@/components/SSShareableQR'
@@ -23,15 +25,17 @@ import {
   useArkAddress,
   useArkBolt11InvoiceMutation
 } from '@/hooks/useArkReceive'
+import { useArkWallet } from '@/hooks/useArkWallet'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
+import { useArkStore } from '@/store/ark'
 import { Colors, Sizes, Typography } from '@/styles'
 import { formatArkBoardConfirmationsTime } from '@/utils/arkBoard'
-import { formatNumber, formatTxId } from '@/utils/format'
+import { formatMaskedNumber, formatNumber, formatTxId } from '@/utils/format'
 
 type ReceiveTab = 'ark' | 'lightning' | 'onchain'
 
@@ -56,16 +60,21 @@ export default function ArkReceivePage() {
   const [amount, setAmount] = useState('')
   const [description, setDescription] = useState('')
 
+  const walletQuery = useArkWallet(id)
   const addressQuery = useArkAddress(id)
   const invoiceMutation = useArkBolt11InvoiceMutation(id)
   const onchainAddressQuery = useArkOnchainAddress(id)
   const pendingBoardsQuery = useArkPendingBoards(id)
   const serverInfoQuery = useArkServerInfo(id)
+  const autoBoardSetting = useArkStore(
+    (state) => !state.autoBoardDisabledIds.includes(id)
+  )
   const autoBoard = useArkAutoBoard({
     accountId: id,
-    enabled: activeTab === 'onchain',
+    enabled: autoBoardSetting && activeTab === 'onchain',
     onBoarded: handleBoarded
   })
+  const autoBoardEnabled = autoBoardSetting && !autoBoard.conflict
 
   const pendingBoards = pendingBoardsQuery.data ?? []
   const confirmationsTimeLabel = formatArkBoardConfirmationsTime(
@@ -116,6 +125,10 @@ export default function ArkReceivePage() {
     )
   }
 
+  function handleRetryWallet() {
+    walletQuery.refetch()
+  }
+
   function handleResetInvoice() {
     invoiceMutation.reset()
     setDescription('')
@@ -142,6 +155,10 @@ export default function ArkReceivePage() {
               label: t('ark.receive.onchainTab')
             }}
             onChange={setActiveTab}
+          />
+          <SSArkWalletLoadError
+            error={walletQuery.error}
+            onRetry={handleRetryWallet}
           />
           {activeTab === 'ark' && (
             <SSVStack gap="md">
@@ -257,11 +274,18 @@ export default function ArkReceivePage() {
             <SSVStack gap="md">
               <SSVStack gap="xs">
                 <SSText color="muted" size="xs">
-                  {t('ark.receive.onchain.description')}
+                  {t(
+                    autoBoardEnabled
+                      ? 'ark.receive.onchain.description'
+                      : 'ark.receive.onchain.descriptionAutoBoardOff'
+                  )}
                 </SSText>
-                <SSArkBoardTimeNotice
-                  confirmationsTimeLabel={confirmationsTimeLabel}
-                />
+                {autoBoardEnabled && (
+                  <SSArkBoardTimeNotice
+                    confirmationsTimeLabel={confirmationsTimeLabel}
+                  />
+                )}
+                <SSArkOnchainWalletNotice conflict={autoBoard.conflict} />
               </SSVStack>
               {onchainAddressQuery.isLoading && (
                 <SSText color="muted" center>
@@ -295,7 +319,7 @@ export default function ArkReceivePage() {
                   />
                 </SSShareableQR>
               )}
-              {autoBoard.minAmountSats !== undefined && (
+              {autoBoardEnabled && autoBoard.minAmountSats !== undefined && (
                 <SSText color="muted" size="xs" center>
                   {t('ark.receive.onchain.minAmount', {
                     amount: formatNumber(autoBoard.minAmountSats),
@@ -311,20 +335,26 @@ export default function ArkReceivePage() {
               {autoBoard.status === 'waitingConfirmation' && (
                 <SSText color="muted" size="sm" center>
                   {t('ark.receive.onchain.waitingConfirmation', {
-                    amount: formatNumber(autoBoard.pendingSats),
+                    amount: formatMaskedNumber(
+                      autoBoard.pendingSats,
+                      privacyMode
+                    ),
                     unit: t('bitcoin.sats')
                   })}
                 </SSText>
               )}
-              {autoBoard.status === 'belowMinimum' && (
+              {autoBoardEnabled && autoBoard.status === 'belowMinimum' && (
                 <SSText size="sm" style={{ color: Colors.warning }} center>
                   {t('ark.receive.onchain.belowMinimum', {
-                    amount: formatNumber(autoBoard.confirmedSats),
+                    amount: formatMaskedNumber(
+                      autoBoard.confirmedSats,
+                      privacyMode
+                    ),
                     unit: t('bitcoin.sats')
                   })}
                 </SSText>
               )}
-              {(autoBoard.status === 'readyToBoard' ||
+              {((autoBoardEnabled && autoBoard.status === 'readyToBoard') ||
                 autoBoard.status === 'boarding') && (
                 <SSText color="muted" size="sm" center>
                   {t('ark.receive.onchain.boarding')}
@@ -361,7 +391,10 @@ export default function ArkReceivePage() {
                       style={styles.pendingRow}
                     >
                       <SSText size="sm">
-                        {formatNumber(pendingBoard.amountSats)}{' '}
+                        {formatMaskedNumber(
+                          pendingBoard.amountSats,
+                          privacyMode
+                        )}{' '}
                         {t('bitcoin.sats')}
                       </SSText>
                       <SSText color="muted" size="xs" style={styles.monospace}>

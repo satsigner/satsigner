@@ -79,6 +79,7 @@ import {
   unwrapPollingProposalPsbt,
   unwrapPollingStasis
 } from '@/utils/payjoinTransition'
+import { isSenderOnlyPayjoinTxidStable } from '@/utils/payjoinTxid'
 
 type ReceiverLive =
   | { kind: 'initialized'; receiver: InitializedLike }
@@ -746,6 +747,12 @@ function contributeReceiver(
   }
 }
 
+function readSenderTx(events: string[]): ArrayBuffer | undefined {
+  return replayReceiverEventLog(replayPersister(events))
+    .sessionHistory()
+    .fallbackTx()
+}
+
 /**
  * Zero-input receiver finalize for board payjoins: runs the receiver checks,
  * commits the outputs with no input contribution, finalizes the proposal
@@ -774,7 +781,8 @@ async function receiverFinalizeWithoutInputs(
       persister,
       checks
     )
-    if (!wantsInputs.proposalTxidIsStable()) {
+    const senderTx = readSenderTx([...entry.events, ...persister.load()])
+    if (!isSenderOnlyPayjoinTxidStable(senderTx)) {
       throw new Error(PAYJOIN_BOARD_TXID_UNSTABLE_ERROR)
     }
     const wantsFeeRange = wantsInputs.commitInputs().save(persister)

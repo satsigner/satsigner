@@ -43,6 +43,7 @@ const SEARCH_LIMIT = 6
 const PARTS_LOCALE = 'en-US'
 const NOON = 12
 const MINUTE_DIGITS = 2
+const GMT = 'GMT'
 
 type ZonedParts = {
   year: number
@@ -106,12 +107,29 @@ export function getStandardOffsetMinutes(timeZone: string, date: Date) {
   )
 }
 
+function formatGmtOffset(offsetMinutes: number): string {
+  if (offsetMinutes === 0) {
+    return GMT
+  }
+  const sign = offsetMinutes < 0 ? '-' : '+'
+  const total = Math.abs(offsetMinutes)
+  const hours = Math.floor(total / MINUTES_PER_HOUR)
+  const minutes = total % MINUTES_PER_HOUR
+  const minutesText =
+    minutes === 0 ? '' : `:${String(minutes).padStart(MINUTE_DIGITS, '0')}`
+  return `${GMT}${sign}${hours}${minutesText}`
+}
+
 export function getZoneAbbreviation(timeZone: string, date: Date): string {
   const parts = new Intl.DateTimeFormat(i18n.locale, {
     timeZone,
     timeZoneName: 'short'
   }).formatToParts(date)
-  return parts.find((part) => part.type === 'timeZoneName')?.value ?? ''
+  const name = parts.find((part) => part.type === 'timeZoneName')?.value ?? ''
+  // Hermes on iOS cuts "GMT+9" down to "GMT", so the offset is written here.
+  return name.startsWith(GMT)
+    ? formatGmtOffset(getOffsetMinutes(timeZone, date))
+    : name
 }
 
 export function getMeridiem(hour: number) {

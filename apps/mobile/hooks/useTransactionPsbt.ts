@@ -3,7 +3,8 @@ import { useShallow } from 'zustand/react/shallow'
 
 import {
   buildPsbtWithRpcOrBdkWallet,
-  hasInputsMissingFromWallet
+  hasInputsMissingFromWallet,
+  ownsAnyScript
 } from '@/api/bdk'
 import { PRE_BUILD_SYNC_TIMEOUT_MS } from '@/constants/sync'
 import useGetAccountWallet from '@/hooks/useGetAccountWallet'
@@ -38,6 +39,13 @@ type UseTransactionPsbtParams = {
   accountId: Account['id']
   importedPsbtBase64: string | undefined
   onNotice: (notice: Notice) => void
+}
+
+function getInvalidAddressMessage(address: string): Message {
+  return {
+    key: 'transaction.preview.invalidAddressFormat',
+    params: { address }
+  }
 }
 
 export function useTransactionPsbt({
@@ -174,6 +182,22 @@ export function useTransactionPsbt({
     }
   }
 
+  // An input without its previous output has no script to compare.
+  function warnAboutForeignInputs(extractedData: ExtractedTransactionData) {
+    const scripts = extractedData.inputs.map((input) => input.script)
+    if (
+      !wallet ||
+      scripts.some((script) => !script) ||
+      ownsAnyScript(wallet, scripts)
+    ) {
+      return
+    }
+    onNotice({
+      key: 'transaction.preview.psbtOfOtherAccount',
+      type: 'warning'
+    })
+  }
+
   function importPsbtWithAccount(
     psbtBase64: string,
     accountData: NonNullable<typeof account>
@@ -187,6 +211,7 @@ export function useTransactionPsbt({
       return
     }
 
+    warnAboutForeignInputs(extractedData)
     addExtractedPsbtDataToBuilder(extractedData)
     const txid = generateTransactionId(psbtBase64)
     setTransactionId(txid)
@@ -262,9 +287,9 @@ export function useTransactionPsbt({
     }
   }
 
-  function failBuild(key: string) {
+  function failBuild(message: Message) {
     setPsbtBuildStatus('error')
-    setPsbtBuildError({ key })
+    setPsbtBuildError(message)
   }
 
   function markExistingPsbtAsBuilt() {
@@ -289,22 +314,31 @@ export function useTransactionPsbt({
       setPsbtBuildError(null)
 
       if (!wallet) {
-        failBuild('transaction.error.previewMissingWallet')
+        failBuild({ key: 'transaction.error.previewMissingWallet' })
         onNotice({ key: 'error.notFound.wallet', type: 'error' })
         return
       }
       if (inputs.size === 0) {
-        failBuild('transaction.error.previewMissingInputs')
+        failBuild({ key: 'transaction.error.previewMissingInputs' })
         return
       }
       if (outputs.length === 0) {
-        failBuild('transaction.error.previewMissingOutputs')
+        failBuild({ key: 'transaction.error.previewMissingOutputs' })
         return
       }
       // The inputs are spent by the transaction being replaced, so only
       // BDK's replace-by-fee can build it again.
       if (replacesTxid) {
-        failBuild('transaction.feeReplacement.error.rebuild')
+        failBuild({ key: 'transaction.feeReplacement.error.rebuild' })
+        return
+      }
+
+      const invalidAddress =
+        account && findFirstInvalidOutputAddress(outputs, account.network)
+      if (invalidAddress) {
+        const message = getInvalidAddressMessage(invalidAddress)
+        failBuild(message)
+        onNotice({ ...message, type: 'error' })
         return
       }
 
@@ -373,11 +407,7 @@ export function useTransactionPsbt({
   ])
 
   const reportInvalidOutputAddress = useEffectEvent((address: string) => {
-    onNotice({
-      key: 'transaction.preview.invalidAddressFormat',
-      params: { address },
-      type: 'error'
-    })
+    onNotice({ ...getInvalidAddressMessage(address), type: 'error' })
   })
 
   const accountNetwork = account?.network

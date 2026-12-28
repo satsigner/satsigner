@@ -6,6 +6,7 @@ export const BDK_DUST_ERROR_MARKER = 'dust'
 export const BDK_UTXO_NOT_FOUND_ERROR_MARKER = 'UTXO not found'
 export const BDK_FEE_BUMP_TARGET_NOT_FOUND_ERROR_MARKER =
   'FeeBumpTargetNotFound'
+export const BDK_INSUFFICIENT_FUNDS_ERROR_MARKER = 'InsufficientFunds'
 export const UNDECODABLE_OUTPUT_ADDRESS_PREFIX = 'Unknown Address'
 export const SELF_SEND_TAG = 'selfsend'
 export const CONSOLIDATION_TAG = 'consolidation'

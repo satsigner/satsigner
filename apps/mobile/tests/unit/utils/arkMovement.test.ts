@@ -5,6 +5,7 @@ import type {
 } from '@/types/models/Ark'
 import {
   formatArkInvoiceLabel,
+  formatArkMovementMetadata,
   getArkMovementAmountSats,
   getArkMovementCounterparty,
   getArkMovementKind,
@@ -270,11 +271,32 @@ describe('arkMovement utils', () => {
       expect(getArkMovementTxids(movement)).toStrictEqual([OTHER_TXID])
     })
 
-    it('falls back to vtxo outpoint ids', () => {
+    it('reads the transactions of exited vtxos', () => {
       const movement = buildMovement({
-        outputVtxoIds: [`${SAMPLE_TXID}:0`]
+        exitedVtxoIds: [`${SAMPLE_TXID}:0`]
       })
       expect(getArkMovementTxids(movement)).toStrictEqual([SAMPLE_TXID])
+    })
+
+    it('does not list off-chain vtxo transactions', () => {
+      const movement = buildMovement({
+        inputVtxoIds: [`${SAMPLE_TXID}:0`],
+        outputVtxoIds: [`${OTHER_TXID}:1`]
+      })
+      expect(getArkMovementTxids(movement)).toStrictEqual([])
+    })
+
+    it('does not list the hash and preimage of a Lightning payment', () => {
+      const movement = buildMovement({
+        metadataJson: JSON.stringify({
+          htlc_vtxos: [`${SAMPLE_TXID}:0`],
+          payment_hash: SAMPLE_TXID,
+          payment_preimage: OTHER_TXID
+        }),
+        subsystemKind: 'send',
+        subsystemName: 'bark.lightning_send'
+      })
+      expect(getArkMovementTxids(movement)).toStrictEqual([])
     })
 
     it('returns an empty list when no on-chain txid is present', () => {
@@ -561,5 +583,22 @@ describe('shouldAnnounceArkReceive', () => {
     expect(
       shouldAnnounceArkReceive(buildEvent({ ...BOARD, status: 'successful' }))
     ).toBe(true)
+  })
+})
+
+describe('formatArkMovementMetadata', () => {
+  it('returns nothing for missing or empty metadata', () => {
+    expect(formatArkMovementMetadata('')).toBeNull()
+    expect(formatArkMovementMetadata('{}')).toBeNull()
+  })
+
+  it('indents the metadata', () => {
+    expect(formatArkMovementMetadata('{"offboard_txid":"ab"}')).toBe(
+      '{\n  "offboard_txid": "ab"\n}'
+    )
+  })
+
+  it('keeps text that is not JSON', () => {
+    expect(formatArkMovementMetadata('not json')).toBe('not json')
   })
 })

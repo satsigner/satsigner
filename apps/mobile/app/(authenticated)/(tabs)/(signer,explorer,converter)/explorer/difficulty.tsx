@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { router, Stack } from 'expo-router'
 import { useState } from 'react'
-import { StyleSheet, useWindowDimensions, View } from 'react-native'
+import { Keyboard, StyleSheet, useWindowDimensions, View } from 'react-native'
 import type { LayoutChangeEvent } from 'react-native'
-import { useShallow } from 'zustand/react/shallow'
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller'
 
 import { SSIconChevronLeft, SSIconChevronRight } from '@/components/icons'
 import SSButton from '@/components/SSButton'
@@ -18,18 +18,19 @@ import SSText from '@/components/SSText'
 import { DIFFICULTY_ADJUSTMENT_INTERVAL } from '@/constants/consensus'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useChainData } from '@/hooks/useChainData'
+import { useExplorerServer } from '@/hooks/useExplorerNetwork'
 import useMempoolOracle from '@/hooks/useMempoolOracle'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn as _tn } from '@/locales'
-import { useBlockchainStore } from '@/store/blockchain'
 import { Colors, Sizes, Typography } from '@/styles'
 import { mainContainerPaddingHorizontalRatio } from '@/styles/layout'
 import type {
   BlockDifficulty,
   DifficultyAdjustment
 } from '@/types/models/Blockchain'
+import type { Network } from '@/types/settings/blockchain'
 import { parseDifficultyEpochFile } from '@/utils/difficultyEpochFile'
 import {
   formatExplorerBackendSource,
@@ -44,6 +45,7 @@ const ADJUSTMENT_FIX_KEY = 'explorer.capability.difficultyAdjustment.fix'
 
 const DATA_LINK = 'https://pvxg.net/bitcoin_data/difficulty_epochs/'
 const MAX_EPOCH = 426
+const SPIRAL_NETWORK: Network = 'bitcoin'
 
 async function fetchDifficultyEpoch(epoch: number): Promise<BlockDifficulty[]> {
   const fileName = `rcp_bitcoin_block_data_${(
@@ -67,11 +69,8 @@ async function fetchDifficultyEpoch(epoch: number): Promise<BlockDifficulty[]> {
 }
 
 function ExplorerDifficulty() {
-  const [selectedNetwork, configs] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork, state.configs])
-  )
-  const { server } = configs[selectedNetwork]
-  const mempoolOracle = useMempoolOracle(selectedNetwork)
+  const { network, server } = useExplorerServer()
+  const mempoolOracle = useMempoolOracle(network)
   const {
     data: chainData,
     isError: isChainError,
@@ -100,7 +99,7 @@ function ExplorerDifficulty() {
     useQuery<DifficultyAdjustment>({
       enabled: loadAdjustment,
       queryFn: () => mempoolOracle.getDifficultyAdjustment(),
-      queryKey: ['difficulty-adjustment', selectedNetwork],
+      queryKey: ['difficulty-adjustment', network],
       staleTime: time.minutes(5)
     })
 
@@ -173,6 +172,7 @@ function ExplorerDifficulty() {
   }
 
   function fetchEpoch() {
+    Keyboard.dismiss()
     setFetchedEpoch(inputEpoch)
   }
 
@@ -189,7 +189,7 @@ function ExplorerDifficulty() {
     setModalVisible(false)
   }
 
-  // The Android keyboard (adjustResize) shrinks the container while the epoch
+  // The keyboard shrinks the container while the epoch
   // input is focused. Keeping the largest height clips the spiral instead of
   // resizing it or unmounting it at zero height.
   function handleCanvasContainerLayout(event: LayoutChangeEvent) {
@@ -202,186 +202,206 @@ function ExplorerDifficulty() {
   }
 
   return (
-    <SSMainLayout style={styles.mainContainer}>
-      <Stack.Screen
-        options={{
-          headerTitle: () => <SSText uppercase>{tn('title')}</SSText>
-        }}
-      />
-      <SSExplorerSection
-        title={tn('tipDifficulty')}
-        source="backend"
-        sourceLabel={backendSourceLabel}
-      >
-        <SSText weight="bold">
-          {chainData?.difficulty
-            ? formatDifficulty(chainData.difficulty)
-            : '--'}
-        </SSText>
-        <SSText color="muted" size="xs">
-          {tn('tipHeight', {
-            height: chainData?.height?.toLocaleString() ?? '--'
-          })}
-        </SSText>
-        {isChainError ? (
-          <SSText size="sm" color="muted">
-            {t('explorer.tipLoadError')}
-          </SSText>
-        ) : null}
-        <SSManualFetchButton loading={isFetchingChain} onPress={fetchData} />
-      </SSExplorerSection>
-
-      {!loadAdjustment ? (
-        <SSExplorerCapabilityBanner
-          why={t(adjustmentCapability.whyKey ?? ADJUSTMENT_WHY_KEY)}
-          fix={t(adjustmentCapability.fixKey ?? ADJUSTMENT_FIX_KEY)}
-          onLoad={enableAdjustment}
-          loading={isLoadingAdjustment}
+    <KeyboardAvoidingView
+      automaticOffset
+      behavior="padding"
+      style={styles.keyboardAvoider}
+    >
+      <SSMainLayout style={styles.mainContainer}>
+        <Stack.Screen
+          options={{
+            headerTitle: () => <SSText uppercase>{tn('title')}</SSText>
+          }}
         />
-      ) : (
-        <SSVStack gap="xs">
-          <SSHStack gap="none" justifyBetween style={styles.headerContainer}>
-            <SSVStack gap="none">
-              <SSText weight="bold">{averageBlockTime}</SSText>
-              <SSText color="muted" size="xs" style={styles.headerCaption}>
-                {tn('avgBlock')}
-              </SSText>
-            </SSVStack>
-            <SSVStack gap="none">
-              <SSText weight="bold" style={styles.headerRight}>
-                {remainingTime}
-              </SSText>
-              <SSText
-                color="muted"
-                size="xs"
-                style={[styles.headerCaption, styles.headerRight]}
-              >
-                {tn('nextAdjustment')}
-              </SSText>
-            </SSVStack>
-          </SSHStack>
-          <SSText size="xxs" style={[styles.sourceLabel, styles.headerSource]}>
-            mempool.space
-          </SSText>
-        </SSVStack>
-      )}
-
-      {!isSpiralLoaded ? (
-        <SSVStack gap="sm" style={styles.spiralPrompt}>
-          <SSText size="sm" color="muted" center>
-            {tn('spiralPrompt')}
-          </SSText>
-          <SSButton
-            variant="outline"
-            label={tn('loadSpiral')}
-            onPress={fetchEpoch}
-          />
-          <SSText size="xxs" center color="muted">
-            {tn('spiralSource')}
-          </SSText>
-        </SSVStack>
-      ) : (
-        <View
-          style={[styles.canvasContainer, { marginHorizontal: -canvasBleed }]}
-          onLayout={handleCanvasContainerLayout}
+        <SSExplorerSection
+          title={tn('tipDifficulty')}
+          source="backend"
+          sourceLabel={backendSourceLabel}
         >
-          {canvasHeight > 0 ? (
-            <SSSpiralBlocks
-              data={data}
-              loading={isLoading}
-              maxBlocksPerSpiral={DIFFICULTY_ADJUSTMENT_INTERVAL}
-              canvasWidth={CANVAS_WIDTH}
-              canvasHeight={canvasHeight}
-              onBlockPress={selectBlock}
-            />
+          <SSText weight="bold">
+            {chainData?.difficulty
+              ? formatDifficulty(chainData.difficulty)
+              : '--'}
+          </SSText>
+          <SSText color="muted" size="xs">
+            {tn('tipHeight', {
+              height: chainData?.height?.toLocaleString() ?? '--'
+            })}
+          </SSText>
+          {isChainError ? (
+            <SSText size="sm" color="muted">
+              {t('explorer.tipLoadError')}
+            </SSText>
           ) : null}
-        </View>
-      )}
-
-      <SSVStack gap="none">
-        <SSVStack gap="none" style={styles.footerContainer}>
-          <SSHStack gap="xs" style={styles.dateContainer}>
-            <SSText color="muted">{tn('epoch')}</SSText>
-            <SSText weight="bold">{fetchedEpoch ?? inputEpoch}</SSText>
-          </SSHStack>
-          {isSpiralLoaded ? (
-            <>
-              <SSText center weight="bold">
-                {dateStart} - {dateEnd}
-              </SSText>
-              <SSHStack gap="xs" style={styles.dateContainer}>
-                <SSText color="muted">{tn('blockFrom')}</SSText>
-                <SSText weight="bold">{heightStart}</SSText>
-                <SSText color="muted">{tn('blockTo')}</SSText>
-                <SSText weight="bold">{heightEnd}</SSText>
-              </SSHStack>
-              <SSText size="xxs" center style={styles.sourceLabel}>
-                pvxg.net
-              </SSText>
-            </>
-          ) : null}
-        </SSVStack>
-        <SSVStack gap="sm">
-          <SSHStack gap="sm" style={styles.navRow}>
-            <SSIconButton
-              disabled={atMinEpoch}
-              style={[
-                styles.navButton,
-                atMinEpoch ? styles.navButtonDisabled : null
-              ]}
-              onPress={previousEpoch}
-            >
-              <SSIconChevronLeft
-                height={18}
-                width={18}
-                stroke={atMinEpoch ? Colors.gray[600] : Colors.white}
-              />
-            </SSIconButton>
-            <View style={styles.navInput}>
-              <SSNumberInput
-                variant="outline"
-                align="center"
-                min={0}
-                max={MAX_EPOCH}
-                value={inputEpoch}
-                onChangeText={setInputEpoch}
-              />
-            </View>
-            <SSIconButton
-              disabled={atMaxEpoch}
-              style={[
-                styles.navButton,
-                atMaxEpoch ? styles.navButtonDisabled : null
-              ]}
-              onPress={nextEpoch}
-            >
-              <SSIconChevronRight
-                height={18}
-                width={18}
-                stroke={atMaxEpoch ? Colors.gray[600] : Colors.white}
-              />
-            </SSIconButton>
-          </SSHStack>
-          <SSButton
-            label={tn('fetch')}
-            variant="outline"
-            onPress={fetchEpoch}
-            loading={isLoading}
-            disabled={!isSpiralLoaded || inputEpoch === fetchedEpoch}
+          <SSManualFetchButton
+            loading={isFetchingChain}
+            network={network}
+            onPress={fetchData}
           />
+        </SSExplorerSection>
+
+        {!loadAdjustment ? (
+          <SSExplorerCapabilityBanner
+            why={t(adjustmentCapability.whyKey ?? ADJUSTMENT_WHY_KEY)}
+            fix={t(adjustmentCapability.fixKey ?? ADJUSTMENT_FIX_KEY)}
+            onLoad={enableAdjustment}
+            loading={isLoadingAdjustment}
+          />
+        ) : (
+          <SSVStack gap="xs">
+            <SSHStack gap="none" justifyBetween style={styles.headerContainer}>
+              <SSVStack gap="none">
+                <SSText weight="bold">{averageBlockTime}</SSText>
+                <SSText color="muted" size="xs" style={styles.headerCaption}>
+                  {tn('avgBlock')}
+                </SSText>
+              </SSVStack>
+              <SSVStack gap="none">
+                <SSText weight="bold" style={styles.headerRight}>
+                  {remainingTime}
+                </SSText>
+                <SSText
+                  color="muted"
+                  size="xs"
+                  style={[styles.headerCaption, styles.headerRight]}
+                >
+                  {tn('nextAdjustment')}
+                </SSText>
+              </SSVStack>
+            </SSHStack>
+            <SSText
+              size="xxs"
+              style={[styles.sourceLabel, styles.headerSource]}
+            >
+              mempool.space
+            </SSText>
+          </SSVStack>
+        )}
+
+        {!isSpiralLoaded ? (
+          <SSVStack gap="sm" style={styles.spiralPrompt}>
+            <SSText size="sm" color="muted" center>
+              {tn('spiralPrompt')}
+            </SSText>
+            <SSButton
+              variant="outline"
+              label={tn('loadSpiral')}
+              onPress={fetchEpoch}
+            />
+            <SSText size="xxs" center color="muted">
+              {tn('spiralSource')}
+            </SSText>
+            <SSText size="xxs" center color="muted">
+              {tn('spiralMainnetOnly')}
+            </SSText>
+          </SSVStack>
+        ) : (
+          <View
+            style={[styles.canvasContainer, { marginHorizontal: -canvasBleed }]}
+            onLayout={handleCanvasContainerLayout}
+          >
+            {canvasHeight > 0 ? (
+              <SSSpiralBlocks
+                data={data}
+                loading={isLoading}
+                maxBlocksPerSpiral={DIFFICULTY_ADJUSTMENT_INTERVAL}
+                canvasWidth={CANVAS_WIDTH}
+                canvasHeight={canvasHeight}
+                onBlockPress={selectBlock}
+              />
+            ) : null}
+          </View>
+        )}
+
+        <SSVStack gap="none">
+          <SSVStack gap="none" style={styles.footerContainer}>
+            <SSHStack gap="xs" style={styles.dateContainer}>
+              <SSText color="muted">{tn('epoch')}</SSText>
+              <SSText weight="bold">{fetchedEpoch ?? inputEpoch}</SSText>
+            </SSHStack>
+            {isSpiralLoaded ? (
+              <>
+                <SSText center weight="bold">
+                  {dateStart} - {dateEnd}
+                </SSText>
+                <SSHStack gap="xs" style={styles.dateContainer}>
+                  <SSText color="muted">{tn('blockFrom')}</SSText>
+                  <SSText weight="bold">{heightStart}</SSText>
+                  <SSText color="muted">{tn('blockTo')}</SSText>
+                  <SSText weight="bold">{heightEnd}</SSText>
+                </SSHStack>
+                <SSText size="xxs" center style={styles.sourceLabel}>
+                  pvxg.net
+                </SSText>
+                <SSText size="xxs" center style={styles.sourceLabel}>
+                  {tn('spiralMainnetOnly')}
+                </SSText>
+              </>
+            ) : null}
+          </SSVStack>
+          <SSVStack gap="sm">
+            <SSHStack gap="sm" style={styles.navRow}>
+              <SSIconButton
+                disabled={atMinEpoch}
+                style={[
+                  styles.navButton,
+                  atMinEpoch ? styles.navButtonDisabled : null
+                ]}
+                onPress={previousEpoch}
+              >
+                <SSIconChevronLeft
+                  height={18}
+                  width={18}
+                  stroke={atMinEpoch ? Colors.gray[600] : Colors.white}
+                />
+              </SSIconButton>
+              <View style={styles.navInput}>
+                <SSNumberInput
+                  variant="outline"
+                  align="center"
+                  min={0}
+                  max={MAX_EPOCH}
+                  value={inputEpoch}
+                  onChangeText={setInputEpoch}
+                  returnKeyType="done"
+                />
+              </View>
+              <SSIconButton
+                disabled={atMaxEpoch}
+                style={[
+                  styles.navButton,
+                  atMaxEpoch ? styles.navButtonDisabled : null
+                ]}
+                onPress={nextEpoch}
+              >
+                <SSIconChevronRight
+                  height={18}
+                  width={18}
+                  stroke={atMaxEpoch ? Colors.gray[600] : Colors.white}
+                />
+              </SSIconButton>
+            </SSHStack>
+            <SSButton
+              label={tn('fetch')}
+              variant="outline"
+              onPress={fetchEpoch}
+              loading={isLoading}
+              disabled={!isSpiralLoaded || inputEpoch === fetchedEpoch}
+            />
+          </SSVStack>
         </SSVStack>
-      </SSVStack>
-      <SSModal
-        visible={modalVisible}
-        fullOpacity
-        label={t('common.close')}
-        onClose={closeModal}
-      >
-        <SSVStack style={styles.modalContainer}>
-          <BlockDetails block={selectedBlock} onClose={closeModal} />
-        </SSVStack>
-      </SSModal>
-    </SSMainLayout>
+        <SSModal
+          visible={modalVisible}
+          fullOpacity
+          label={t('common.close')}
+          onClose={closeModal}
+        >
+          <SSVStack style={styles.modalContainer}>
+            <BlockDetails block={selectedBlock} onClose={closeModal} />
+          </SSVStack>
+        </SSModal>
+      </SSMainLayout>
+    </KeyboardAvoidingView>
   )
 }
 
@@ -403,7 +423,10 @@ function BlockDetails({ block, onClose }: BlockDetailsProps) {
 
   function openBlock() {
     onClose()
-    router.push(`/explorer/block/${blockHeight}`)
+    router.push({
+      params: { block: blockHeight, network: SPIRAL_NETWORK },
+      pathname: '/explorer/block/[block]'
+    })
   }
 
   return (
@@ -505,6 +528,9 @@ const styles = StyleSheet.create({
   headerSource: {
     marginTop: 4,
     textAlign: 'right'
+  },
+  keyboardAvoider: {
+    flex: 1
   },
   mainContainer: {
     paddingBottom: 20,

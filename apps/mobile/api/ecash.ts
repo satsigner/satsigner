@@ -3,7 +3,10 @@ import {
   getDecodedToken,
   getEncodedTokenV3,
   getEncodedTokenV4,
+  HttpResponseError,
   Mint,
+  MintOperationError,
+  splitAmount,
   Wallet
 } from '@cashu/cashu-ts'
 import type {
@@ -11,6 +14,7 @@ import type {
   MeltQuoteBolt11Response,
   MintQuoteState,
   Proof,
+  SerializedBlindedSignature,
   Token
 } from '@cashu/cashu-ts'
 
@@ -18,12 +22,19 @@ import { MILLISATS_PER_SAT } from '@/constants/btc'
 import {
   BOLT11_METHOD,
   ECASH_MAX_EMPTY_BATCHES,
+  ECASH_QUOTE_PENDING_ERROR_CODE,
   ECASH_RESTORE_BATCH_SIZE,
   ECASH_RESTORE_TIMEOUT_MS,
   NUT15_MPP,
   SAT_UNIT
 } from '@/constants/ecash'
+import {
+  HTTP_CLIENT_ERROR_RANGE_START,
+  HTTP_SERVER_ERROR_RANGE_START
+} from '@/constants/http'
 import type {
+  EcashChangeOutput,
+  EcashKeysetCounter,
   EcashMeltResult,
   EcashMint,
   EcashMintResult,
@@ -36,7 +47,9 @@ import type {
   WalletOptions
 } from '@/types/models/Ecash'
 import { toEcashMeltStatus } from '@/utils/ecashMelt'
-import { toError } from '@/utils/error'
+import { toChangeOutput, unblindChange } from '@/utils/ecashMeltChange'
+import { meltSatsNeeded } from '@/utils/ecashMintRoute'
+import { isSameMintUrl, normalizeMintUrl } from '@/utils/ecashMintUrl'
 import { AppError } from '@/utils/errors'
 import { isRecord } from '@/utils/object'
 import { withTimeout } from '@/utils/time'
@@ -49,8 +62,10 @@ type KeysetResponse = {
 
 const walletCache = new Map<string, Wallet>()
 
+// One wallet per mint, however its URL is spelled: a second wallet would count
+// its secrets on its own and reuse numbers the mint already signed.
 function walletCacheKey(accountId: string, mintUrl: string): string {
-  return `${accountId}:${mintUrl}`
+  return `${accountId}:${normalizeMintUrl(mintUrl)}`
 }
 
 /** Keysets entry from a raw `/v1/keysets` body; malformed entries are skipped. */
@@ -213,16 +228,45 @@ export async function checkMintQuote(
   return quoteStatus.state
 }
 
-export async function checkMeltQuoteState(
+/** Change of a melt the mint paid after its own request had ended. */
+async function unblindLateChange(
+  wallet: Wallet,
+  signatures: SerializedBlindedSignature[],
+  changeOutputs: EcashChangeOutput[]
+): Promise<Proof[]> {
+  const [firstOutput] = changeOutputs
+  if (!firstOutput || signatures.length === 0) {
+    return []
+  }
+  const keyset = await wallet.keyChain.ensureKeysetKeys(firstOutput.id)
+  try {
+    return unblindChange(signatures, changeOutputs, keyset)
+  } catch {
+    // A wrongly signed change never gets right, and the payment is done.
+    return []
+  }
+}
+
+export async function checkMeltQuote(
   accountId: string,
   mintUrl: string,
   quoteId: string,
+  changeOutputs: EcashChangeOutput[],
   options?: WalletOptions
-): Promise<EcashMeltResult['status']> {
+): Promise<EcashMeltResult> {
   const wallet = getWallet(accountId, mintUrl, options)
   await wallet.loadMint()
-  const quoteStatus = await wallet.checkMeltQuoteBolt11(quoteId)
-  return toEcashMeltStatus(quoteStatus.state)
+  const quote = await wallet.checkMeltQuoteBolt11(quoteId)
+  const status = toEcashMeltStatus(quote.state)
+  if (status !== 'paid') {
+    return { status }
+  }
+  const change = await unblindLateChange(
+    wallet,
+    quote.change ?? [],
+    changeOutputs
+  )
+  return { change: change.map((proof) => ({ ...proof, mintUrl })), status }
 }
 
 export async function mintProofs(
@@ -249,7 +293,7 @@ export async function createMeltQuote(
 ): Promise<MeltQuote> {
   const wallet = getWallet(accountId, mintUrl, options)
   const quote = await wallet.createMeltQuote(invoice)
-  return mapMeltQuote(quote, mintUrl)
+  return mapMeltQuote(quote, mintUrl, invoice)
 }
 
 export async function createMppMeltQuote(
@@ -265,17 +309,19 @@ export async function createMppMeltQuote(
     invoice,
     amountSats * MILLISATS_PER_SAT
   )
-  return mapMeltQuote(quote, mintUrl)
+  return mapMeltQuote(quote, mintUrl, invoice)
 }
 
 function mapMeltQuote(
   quote: MeltQuoteBolt11Response,
-  mintUrl: string
+  mintUrl: string,
+  invoice: string
 ): MeltQuote {
   return {
     amount: quote.amount,
     expiry: quote.expiry,
     fee_reserve: quote.fee_reserve,
+    invoice,
     mintUrl,
     paid: false,
     quote: quote.quote
@@ -298,6 +344,36 @@ export async function mintSupportsBolt11Mpp(
   )
 }
 
+/** Fee to spend the proofs that are worth `amount` after paying that same fee. */
+function getSendProofsFee(wallet: Wallet, amount: number, fee = 0): number {
+  const { id, keys } = wallet.getKeyset()
+  const proofCount =
+    splitAmount(amount, keys).length + splitAmount(fee, keys).length
+  return wallet.getFeesForKeyset(proofCount, id) > fee
+    ? getSendProofsFee(wallet, amount, fee + 1)
+    : fee
+}
+
+/**
+ * Input fees a melt pays on top of the quote: one to swap the proofs for the
+ * needed amount and one to melt the swapped proofs.
+ */
+export async function getMeltInputFee(
+  accountId: string,
+  quote: MeltQuote,
+  proofs: EcashProof[],
+  options?: WalletOptions
+): Promise<number> {
+  const wallet = getWallet(accountId, quote.mintUrl, options)
+  await wallet.loadMint()
+
+  const satsNeeded = meltSatsNeeded(quote)
+  const meltFee = getSendProofsFee(wallet, satsNeeded)
+  const { send } = wallet.selectProofsToSend(proofs, satsNeeded + meltFee, true)
+  const swapFee = wallet.getFeesForProofs(send.length > 0 ? send : proofs)
+  return meltFee + swapFee
+}
+
 export class EcashSpentProofsError extends AppError {
   readonly spentProofSecrets: string[]
 
@@ -311,33 +387,35 @@ export class EcashSpentProofsError extends AppError {
 }
 
 /**
- * The melt failed after the mint swapped the input proofs, so the inputs are
- * spent and `keep` and `send` hold the value. `send` can still be pending at
- * the mint when the payment is in flight.
+ * Whether the mint refused to pay. After any other error, such as an answer
+ * that cannot be read, the Lightning payment can still settle.
  */
-export class EcashMeltFailedError extends AppError {
-  readonly keep: EcashProof[]
-  readonly send: EcashProof[]
-
-  constructor(keep: EcashProof[], send: EcashProof[], cause: unknown) {
-    super(toError(cause).message, { cause })
-    this.name = 'EcashMeltFailedError'
-    this.keep = keep
-    this.send = send
+function isMeltRejected(error: unknown): boolean {
+  if (error instanceof MintOperationError) {
+    return error.code !== ECASH_QUOTE_PENDING_ERROR_CODE
   }
+  return (
+    error instanceof HttpResponseError &&
+    error.status >= HTTP_CLIENT_ERROR_RANGE_START &&
+    error.status < HTTP_SERVER_ERROR_RANGE_START
+  )
 }
 
-export async function meltProofs(
+/**
+ * Swaps `proofs` at the mint for exact ones that pay the quote (`send`) and
+ * the rest (`keep`). The inputs are spent afterwards.
+ */
+export async function swapProofsForMelt(
   accountId: string,
-  mintUrl: string,
   quote: MeltQuote,
   proofs: EcashProof[],
   options?: WalletOptions
-): Promise<EcashMeltResult> {
+): Promise<{ keep: EcashProof[]; send: EcashProof[] }> {
+  const { mintUrl } = quote
   const wallet = getWallet(accountId, mintUrl, options)
   await wallet.loadMint()
 
-  const { validProofs, spentProofs } = await validateProofs(
+  const { pendingProofs, spentProofs, validProofs } = await validateProofs(
     accountId,
     mintUrl,
     proofs,
@@ -350,6 +428,27 @@ export async function meltProofs(
     throw new Error('No valid proofs available to melt')
   }
 
+  const { keep, send } = await wallet.send(meltSatsNeeded(quote), validProofs, {
+    includeFees: true
+  })
+  return {
+    keep: [...keep.map((p) => ({ ...p, mintUrl })), ...pendingProofs],
+    send: send.map((p) => ({ ...p, mintUrl }))
+  }
+}
+
+/** Pays the quote with the exact proofs from `swapProofsForMelt`. */
+export async function meltProofs(
+  accountId: string,
+  quote: MeltQuote,
+  proofs: EcashProof[],
+  onChangeOutputs: (changeOutputs: EcashChangeOutput[]) => void,
+  options?: WalletOptions
+): Promise<EcashMeltResult> {
+  const { mintUrl } = quote
+  const wallet = getWallet(accountId, mintUrl, options)
+  await wallet.loadMint()
+
   const cashuQuote: MeltQuoteBolt11Response = {
     amount: quote.amount,
     expiry: quote.expiry,
@@ -360,29 +459,23 @@ export async function meltProofs(
     state: 'UNPAID',
     unit: 'sat'
   }
-
-  const needed = quote.amount + quote.fee_reserve
-  const { keep, send } = await wallet.send(needed, validProofs, {
-    includeFees: true
+  const preview = await wallet.prepareMelt(BOLT11_METHOD, cashuQuote, proofs)
+  onChangeOutputs(preview.outputData.map(toChangeOutput))
+  const result = await wallet.completeMelt(preview).catch((error: unknown) => {
+    if (isMeltRejected(error)) {
+      throw error
+    }
+    return null
   })
-  const keepProofs = keep.map((p) => ({ ...p, mintUrl }))
-  const sendProofs = send.map((p) => ({ ...p, mintUrl }))
-  const result = await wallet
-    .meltProofs(cashuQuote, send)
-    .catch((error: unknown) => {
-      throw new EcashMeltFailedError(keepProofs, sendProofs, error)
-    })
+  if (!result) {
+    return { status: 'pending' }
+  }
 
   const status = toEcashMeltStatus(result.quote.state)
   if (status !== 'paid') {
-    return { keep: keepProofs, send: sendProofs, status }
+    return { status }
   }
-  return {
-    change: result.change.map((p) => ({ ...p, mintUrl })),
-    keep: keepProofs,
-    preimage: result.quote.payment_preimage ?? undefined,
-    status
-  }
+  return { change: result.change.map((p) => ({ ...p, mintUrl })), status }
 }
 
 async function validateProofs(
@@ -429,7 +522,7 @@ export async function sendEcash(
     throw new Error('No proofs available to send')
   }
 
-  const { validProofs, spentProofs } = await validateProofs(
+  const { pendingProofs, spentProofs, validProofs } = await validateProofs(
     accountId,
     mintUrl,
     proofs,
@@ -467,7 +560,7 @@ export async function sendEcash(
   const tokenV3 = getEncodedTokenV3(tokenPayload)
 
   return {
-    keep: keep.map((p) => ({ ...p, mintUrl })),
+    keep: [...keep.map((p) => ({ ...p, mintUrl })), ...pendingProofs],
     send: send.map((p) => ({ ...p, mintUrl })),
     token,
     tokenV3
@@ -506,11 +599,11 @@ export async function receiveEcash(
 ): Promise<EcashReceiveResult> {
   const wallet = getWallet(accountId, mintUrl, options)
   const decodedToken = await decodeTokenAtMint(wallet, token)
-  if (decodedToken.mint !== mintUrl) {
+  if (!isSameMintUrl(decodedToken.mint, mintUrl)) {
     throw new Error('Token mint URL does not match current mint')
   }
 
-  const proofs = await wallet.receive(decodedToken)
+  const proofs = await wallet.receive({ ...decodedToken, mint: mintUrl })
   const totalAmount = proofs.reduce((sum, proof) => sum + proof.amount, 0)
 
   return {
@@ -612,7 +705,8 @@ export async function validateEcashToken(
 
 type SeedRestoreResult = {
   proofs: EcashProof[]
-  lastCounter?: number
+  /** Counter of the last secret the mint has signed, for each keyset. */
+  lastCounters: EcashKeysetCounter[]
   /** False when a keyset could not be scanned, so proofs may be missing. */
   complete: boolean
 }
@@ -657,7 +751,7 @@ async function scanProofsFromSeed(
 
   const allProofs: Proof[] = []
   const unscannedKeysetIds: string[] = []
-  let lastCounter: number | undefined
+  const lastCounters = new Map<string, number>()
 
   for (const keyset of sortedKeysets) {
     try {
@@ -671,12 +765,8 @@ async function scanProofsFromSeed(
       }
 
       allProofs.push(...result.proofs)
-      if (
-        result.lastCounterWithSignature !== undefined &&
-        (lastCounter === undefined ||
-          result.lastCounterWithSignature > lastCounter)
-      ) {
-        lastCounter = result.lastCounterWithSignature
+      if (result.lastCounterWithSignature !== undefined) {
+        lastCounters.set(keyset.id, result.lastCounterWithSignature)
       }
 
       let nextCounter = ECASH_RESTORE_BATCH_SIZE
@@ -691,12 +781,8 @@ async function scanProofsFromSeed(
         if (contResult.proofs.length > 0) {
           allProofs.push(...contResult.proofs)
           emptyBatches = 0
-          if (
-            contResult.lastCounterWithSignature !== undefined &&
-            (lastCounter === undefined ||
-              contResult.lastCounterWithSignature > lastCounter)
-          ) {
-            lastCounter = contResult.lastCounterWithSignature
+          if (contResult.lastCounterWithSignature !== undefined) {
+            lastCounters.set(keyset.id, contResult.lastCounterWithSignature)
           }
         } else {
           emptyBatches += 1
@@ -710,7 +796,7 @@ async function scanProofsFromSeed(
 
   const complete = unscannedKeysetIds.length === 0
   if (allProofs.length === 0) {
-    return { complete, proofs: [] }
+    return { complete, lastCounters: [], proofs: [] }
   }
 
   const proofStates = await wallet.checkProofsStates(allProofs)
@@ -721,7 +807,10 @@ async function scanProofsFromSeed(
 
   return {
     complete,
-    lastCounter,
+    lastCounters: Array.from(lastCounters, ([keysetId, counter]) => ({
+      counter,
+      keysetId
+    })),
     proofs: unspentProofs
   }
 }

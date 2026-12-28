@@ -21,6 +21,7 @@ import SSTransactionDecoded from '@/components/SSTransactionDecoded'
 import SSTransactionTypeIcon from '@/components/SSTransactionTypeIcon'
 import SSTransactionVinList from '@/components/SSTransactionVinList'
 import SSTransactionVoutList from '@/components/SSTransactionVoutList'
+import { PRIVACY_MASK } from '@/constants/privacy'
 import { useAutoConnection } from '@/hooks/useAutoConnection'
 import { useFiatData } from '@/hooks/useFiatData'
 import SSHStack from '@/layouts/SSHStack'
@@ -355,6 +356,7 @@ export default function TxDetails() {
               spendingTxIdsByOutpoint={spendingTxIdsByOutpoint}
               outpointLabelsByRef={outpointLabelsByRef}
               scale={0.9}
+              privacyMode={privacyMode}
               onLoadingChange={setChartLoading}
               onOpenLinkedTx={(linkedTxId) =>
                 router.push(
@@ -382,9 +384,19 @@ export default function TxDetails() {
                 [t('transaction.size'), size, { unit: t('bitcoin.bytes') }],
                 [t('transaction.weight'), weight],
                 [t('transaction.vsize'), vsize],
-                [t('transaction.fee'), fee, { unit: t('bitcoin.sats') }],
-                [t('transaction.feeBytes'), feePerByte],
-                [t('transaction.feeVBytes'), feePerVByte],
+                [
+                  t('transaction.fee'),
+                  privacyMode ? PRIVACY_MASK : fee,
+                  { unit: t('bitcoin.sats') }
+                ],
+                [
+                  t('transaction.feeBytes'),
+                  privacyMode ? PRIVACY_MASK : feePerByte
+                ],
+                [
+                  t('transaction.feeVBytes'),
+                  privacyMode ? PRIVACY_MASK : feePerVByte
+                ],
                 [t('transaction.version'), version],
                 [t('transaction.input.count'), inputsCount],
                 [t('transaction.output.count'), outputsCount]
@@ -395,10 +407,10 @@ export default function TxDetails() {
               <SSText uppercase color="muted">
                 {t('transaction.decoded.title')}
               </SSText>
-              {raw !== '' ? (
+              {raw !== '' && !privacyMode ? (
                 <SSTransactionDecoded txHex={raw} />
               ) : (
-                <SSText>{placeholder}</SSText>
+                <SSText>{privacyMode ? PRIVACY_MASK : placeholder}</SSText>
               )}
             </SSVStack>
             <SSTransactionVinList vin={displayTx.vin} />
@@ -406,6 +418,7 @@ export default function TxDetails() {
               vout={displayTx.vout}
               txid={displayTx.id}
               account={account}
+              privacyMode={privacyMode}
               onOpenUtxo={(index) =>
                 router.navigate(
                   `/signer/bitcoin/account/${accountId}/transaction/${displayTx.id}/utxo/${index}`
@@ -486,7 +499,7 @@ export function SSTxDetailsHeader({
   const contributedLabel =
     contributedSats && contributedSats > 0
       ? t('transaction.details.contributed', {
-          amount: privacyMode ? '••••' : formatNumber(contributedSats)
+          amount: privacyMode ? PRIVACY_MASK : formatNumber(contributedSats)
         })
       : undefined
 
@@ -504,7 +517,7 @@ export function SSTxDetailsHeader({
                 style={{ lineHeight: Sizes.text.fontSize['4xl'] }}
               >
                 {privacyMode ? (
-                  '••••'
+                  PRIVACY_MASK
                 ) : (
                   <SSStyledSatText
                     amount={Math.abs(amount)}
@@ -537,7 +550,7 @@ export function SSTxDetailsHeader({
           <SSHStack gap="xs">
             {price ? (
               <SSText color="muted" size="sm">
-                {privacyMode ? '••••' : price}
+                {privacyMode ? PRIVACY_MASK : price}
               </SSText>
             ) : null}
             <SSText size="sm" style={{ color: Colors.gray[500] }}>
@@ -545,7 +558,7 @@ export function SSTxDetailsHeader({
             </SSText>
             {oldPrice ? (
               <SSText color="muted" size="sm">
-                ({privacyMode ? '••••' : oldPrice})
+                ({privacyMode ? PRIVACY_MASK : oldPrice})
               </SSText>
             ) : null}
             {!privacyMode && percentChange !== '' ? (

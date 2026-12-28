@@ -11,6 +11,17 @@ export type TabViewMode = 'dashboard' | 'list'
 
 export type ExplorerNetwork = Extract<Network, 'bitcoin' | 'signet'>
 
+export type ExplorerRoute =
+  | '/explorer/address'
+  | '/explorer/block'
+  | '/explorer/chain'
+  | '/explorer/chaintip'
+  | '/explorer/difficulty'
+  | '/explorer/halving'
+  | '/explorer/mempool'
+  | '/explorer/node'
+  | '/explorer/transaction'
+
 export type DashboardWidgetSize = 'full' | 'half'
 
 export type DashboardWidgetTone = 'default' | 'elevated' | 'accent' | 'warning'

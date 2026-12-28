@@ -114,6 +114,11 @@ export default function ExportPubkeys() {
             {t('account.export.pubkeysFailed')}
           </SSText>
         )}
+        {!isLoading && !isError && rawPubkeys.length === 0 && (
+          <SSText center color="muted">
+            {t('account.export.pubkeysNone')}
+          </SSText>
+        )}
         <View style={{ alignItems: 'center', marginVertical: 20 }}>
           {isLoading ? (
             <ActivityIndicator size="large" color={Colors.gray[400]} />

@@ -655,16 +655,20 @@ export default function DeveloperQr() {
                   {t('settings.developer.qr.logsTitle')}
                 </SSText>
                 <SSHStack gap="xs">
-                  <SSButton
-                    label={t('common.copy')}
-                    variant="outline"
-                    onPress={() => void handleCopyLogs()}
-                  />
-                  <SSButton
-                    label={t('common.clear')}
-                    variant="outline"
-                    onPress={() => setLogLines([])}
-                  />
+                  <View style={styles.logAction}>
+                    <SSButton
+                      label={t('common.copy')}
+                      variant="outline"
+                      onPress={() => void handleCopyLogs()}
+                    />
+                  </View>
+                  <View style={styles.logAction}>
+                    <SSButton
+                      label={t('common.clear')}
+                      variant="outline"
+                      onPress={() => setLogLines([])}
+                    />
+                  </View>
                 </SSHStack>
               </SSHStack>
               <View style={styles.logBox}>
@@ -719,6 +723,9 @@ const styles = StyleSheet.create({
   },
   fullWidth: {
     width: '100%'
+  },
+  logAction: {
+    width: 88
   },
   logBox: {
     backgroundColor: Colors.gray[950],
