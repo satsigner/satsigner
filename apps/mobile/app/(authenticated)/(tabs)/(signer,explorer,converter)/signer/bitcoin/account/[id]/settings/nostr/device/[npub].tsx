@@ -114,10 +114,10 @@ export default function DeviceAliasPage() {
     }
 
     setLoadingFetchKind0(true)
-    let profile: Awaited<ReturnType<NostrAPI['fetchKind0']>> | undefined
+    let profile: Awaited<ReturnType<NostrAPI['refetchKind0']>> | undefined
     try {
       const api = new NostrAPI(relays)
-      profile = await api.fetchKind0(npub)
+      profile = await api.refetchKind0(npub)
     } catch (error) {
       toast.error(
         error instanceof NostrNoRelaysError

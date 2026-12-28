@@ -78,7 +78,6 @@ export const BITCOIN_URI_SCHEME = 'bitcoin:'
 export const BITCOIN_URI_AMOUNT_PATTERN = /^(\d+(\.\d*)?|\.\d+)$/
 // Output amount placeholder the user fills in on ioPreview.
 export const UNSET_OUTPUT_AMOUNT_SATS = 1
-export const MIN_TYPED_ADDRESS_LENGTH_TO_VALIDATE = 10
 export const BARE_BITCOIN_ADDRESS_PATTERN = /^[a-zA-Z0-9]{26,62}$/
 export const HEX_PATTERN = /^[0-9a-fA-F]+$/
 

@@ -26,10 +26,15 @@ import type {
   ArkOnchainToLightningJob,
   ArkSwapEndpointKind,
   ArkSwapJob,
+  ArkSwapQuote,
   ArkSwapRequest,
   ArkSwapRoute
 } from '@/types/models/ArkSwap'
 import type { Network } from '@/types/settings/blockchain'
+import {
+  getArkMovementOffboardTxid,
+  parseArkCounterparty
+} from '@/utils/arkMovement'
 import { getBolt11Network } from '@/utils/bolt11Network'
 import {
   bolt11AmountSats,
@@ -94,6 +99,11 @@ type DecodedSwapInvoiceFields = {
 type ArkSwapPayout =
   | { ok: true; amountSats: number; feeSats: number }
   | { ok: false; reason: 'belowDust' }
+
+type ArkSwapPayoutTarget = Pick<
+  ArkLightningToOnchainJob,
+  'createdAt' | 'destinationAddress'
+>
 
 type ArkSwapAmountRangeInput = {
   fromKind: ArkSwapEndpointKind
@@ -532,6 +542,30 @@ function computeMaxInvoiceSats({
   return Math.max(0, boardSats - boardFeeSats - lightningFeeSats)
 }
 
+/**
+ * What paying an invoice through a board costs. The board can be bigger than
+ * the swap needs, because the server sets a minimum.
+ */
+function computeInvoiceSwapQuote({
+  boardSats,
+  invoiceSats,
+  boardFeeSats,
+  lightningFeeSats
+}: {
+  boardSats: number
+  invoiceSats: number
+  boardFeeSats: number
+  lightningFeeSats: number
+}): ArkSwapQuote {
+  const feeSats = boardFeeSats + lightningFeeSats
+  return {
+    feeSats,
+    leftoverSats: Math.max(0, boardSats - invoiceSats - feeSats),
+    receiveSats: invoiceSats,
+    sendSats: boardSats
+  }
+}
+
 type RequiredBoardSearch = {
   invoiceSats: number
   lightningFeeSats: number
@@ -638,20 +672,33 @@ function getLightningSendOutcome(
   return undefined
 }
 
+// A movement older than the swap paid the same address for another reason.
+function isArkSwapPayoutMovement(
+  movement: Pick<ArkMovement, 'createdAt' | 'sentToAddresses'>,
+  job: ArkSwapPayoutTarget
+): boolean {
+  if (Date.parse(movement.createdAt) < job.createdAt) {
+    return false
+  }
+  return movement.sentToAddresses.some(
+    (sentTo) => parseArkCounterparty(sentTo) === job.destinationAddress
+  )
+}
+
 /**
  * What the Ark movements paying a payout's destination say about the send.
  * Only a successful movement completes it: a pending one can still fail and
  * return the sats to Ark.
  */
 function getArkSwapPayoutOutcome(
-  movements: Pick<ArkMovement, 'sentToAddresses' | 'status'>[],
-  destinationAddress: string | undefined
+  movements: Pick<ArkMovement, 'createdAt' | 'sentToAddresses' | 'status'>[],
+  job: ArkSwapPayoutTarget
 ): 'completed' | 'pending' | 'failed' | 'notFound' {
-  if (destinationAddress === undefined) {
+  if (job.destinationAddress === undefined) {
     return 'notFound'
   }
   const statuses = movements
-    .filter((movement) => movement.sentToAddresses.includes(destinationAddress))
+    .filter((movement) => isArkSwapPayoutMovement(movement, job))
     .map((movement) => movement.status)
   if (statuses.includes('successful')) {
     return 'completed'
@@ -660,6 +707,23 @@ function getArkSwapPayoutOutcome(
     return 'pending'
   }
   return statuses.length > 0 ? 'failed' : 'notFound'
+}
+
+function getArkSwapPayoutTxid(
+  movements: Pick<
+    ArkMovement,
+    'createdAt' | 'metadataJson' | 'sentToAddresses' | 'status'
+  >[],
+  job: ArkSwapPayoutTarget
+): string | undefined {
+  if (job.destinationAddress === undefined) {
+    return undefined
+  }
+  const payout = movements.find(
+    (movement) =>
+      movement.status === 'successful' && isArkSwapPayoutMovement(movement, job)
+  )
+  return payout && getArkMovementOffboardTxid(payout)
 }
 
 export {
@@ -675,6 +739,7 @@ export {
   canSubmitArkSwapInvoice,
   clampArkSwapAmount,
   computeArkSwapPayout,
+  computeInvoiceSwapQuote,
   computeMaxInvoiceSats,
   computeRequiredBoardSats,
   evaluateArkSwapInvoice,
@@ -688,6 +753,7 @@ export {
   getArkSwapMinSats,
   getArkSwapPayoutAddresses,
   getArkSwapPayoutOutcome,
+  getArkSwapPayoutTxid,
   getArkSwapRequiredBoardSats,
   getBoardedSwapStatus,
   getLightningSendOutcome,

@@ -7,7 +7,6 @@ import {
   BITNODES_API,
   BITNODES_ORIGIN,
   BITNODES_SNAPSHOT_NODES_LIMIT,
-  BITNODES_TOP_COUNTRIES_LIMIT,
   BITNODES_TOP_VERSIONS_LIMIT
 } from '@/constants/explorer'
 import type {
@@ -46,7 +45,7 @@ const BitnodesSnapshotListSchema = z.object({
   results: z.array(z.object({ total_nodes: z.number(), url: z.string() }))
 })
 
-/** Snapshot node rows are positional arrays (user agent at 1, country at 7). */
+/** Snapshot node rows are positional arrays (user agent at 1). */
 const BitnodesSnapshotSchema = z.object({
   nodes: z.record(z.string(), z.array(z.unknown())).nullish(),
   total_nodes: z.number().optional()
@@ -175,11 +174,9 @@ export async function fetchBitnodesNodeInfo(
 export type NetworkStats = {
   totalNodes: number
   versionDistribution: { version: string; count: number }[]
-  countryDistribution: { country: string; count: number }[]
 }
 
 const EMPTY_NETWORK_STATS: NetworkStats = {
-  countryDistribution: [],
   totalNodes: 0,
   versionDistribution: []
 }
@@ -222,17 +219,14 @@ async function fetchBitnodesNetworkStatsUnsafe(): Promise<NetworkStats> {
   }
 
   const versionMap: Record<string, number> = {}
-  const countryMap: Record<string, number> = {}
 
   for (const node of Object.values(nodesData.nodes)) {
     const userAgent = typeof node[1] === 'string' ? node[1] : ''
-    const country = typeof node[7] === 'string' ? node[7] : 'Unknown'
 
     const versionMatch = /\/([^:]+):[\d.]+/.exec(userAgent)
     const version = versionMatch ? `${versionMatch[1]}` : userAgent.slice(0, 20)
 
     versionMap[version] = (versionMap[version] ?? 0) + 1
-    countryMap[country] = (countryMap[country] ?? 0) + 1
   }
 
   const versionDistribution = Object.entries(versionMap)
@@ -240,13 +234,7 @@ async function fetchBitnodesNetworkStatsUnsafe(): Promise<NetworkStats> {
     .toSorted((a, b) => b.count - a.count)
     .slice(0, BITNODES_TOP_VERSIONS_LIMIT)
 
-  const countryDistribution = Object.entries(countryMap)
-    .map(([country, count]) => ({ count, country }))
-    .toSorted((a, b) => b.count - a.count)
-    .slice(0, BITNODES_TOP_COUNTRIES_LIMIT)
-
   return {
-    countryDistribution,
     totalNodes: nodesData.total_nodes ?? latest.total_nodes,
     versionDistribution
   }

@@ -7,6 +7,7 @@ import {
   toNdkEvent
 } from '@/api/nostrGiftWrap'
 import type { NostrRumor } from '@/api/nostrGiftWrap'
+import { NOSTR_EVENT_ID_RE } from '@/constants/nostr'
 import { MS_PER_SECOND } from '@/constants/time'
 import {
   deleteMessageWraps,
@@ -167,6 +168,16 @@ function isOwnDeviceMessage(account: Account, message: NostrDM): boolean {
   return deviceHex !== null && samePubkey(message.author, deviceHex)
 }
 
+/** This device's messages that relays can be asked to delete. */
+function getDeletableOwnMessages(account: Account): NostrDM[] {
+  return (account.nostr?.dms ?? []).filter(
+    (message) =>
+      !message.pending &&
+      NOSTR_EVENT_ID_RE.test(message.id) &&
+      isOwnDeviceMessage(account, message)
+  )
+}
+
 /** Asks relays to drop the wraps this device published, one key per wrap. */
 async function requestDeviceWrapDeletion(
   account: Account,
@@ -280,6 +291,7 @@ export {
   deleteOwnDeviceMessagesFromRelays,
   deleteDeviceMessageForEveryone,
   deleteDeviceMessageForMe,
+  getDeletableOwnMessages,
   isOwnDeviceMessage,
   retryDeviceChatMessage,
   sendDeviceChatMessage

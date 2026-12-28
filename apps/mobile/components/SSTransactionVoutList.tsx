@@ -2,6 +2,7 @@ import SSAddressDisplay from '@/components/SSAddressDisplay'
 import SSScriptDecoded from '@/components/SSScriptDecoded'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
+import { PRIVACY_MASK } from '@/constants/privacy'
 import { SAFE_LIMIT_OF_INPUTS_OUTPUTS } from '@/constants/sankey'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
@@ -19,6 +20,7 @@ type SSTransactionVoutListProps = {
   txid?: Transaction['id']
   vout?: Transaction['vout']
   account?: Pick<Account, 'addresses' | 'labels' | 'utxos'>
+  privacyMode: boolean
   /** Called with the output index when a known UTXO output is pressed. */
   onOpenUtxo?: (index: number) => void
   /** Called with the address when a known account address is pressed. */
@@ -65,6 +67,7 @@ function SSTransactionVoutList({
   txid,
   vout,
   account,
+  privacyMode,
   onOpenUtxo,
   onOpenAddress
 }: SSTransactionVoutListProps) {
@@ -107,7 +110,9 @@ function SSTransactionVoutList({
               <SSVStack gap="none">
                 <SSText color="muted">{t('transaction.value')}</SSText>
                 <SSText size="lg">
-                  {formatNumber(output.value, 0, false, ' ')}
+                  {privacyMode
+                    ? PRIVACY_MASK
+                    : formatNumber(output.value, 0, false, ' ')}
                 </SSText>
               </SSVStack>
               {output.address ? (
@@ -122,19 +127,25 @@ function SSTransactionVoutList({
                 >
                   <SSVStack gap="none">
                     <SSText color="muted">{t('bitcoin.address')}</SSText>
-                    <SSAddressDisplay
-                      address={output.address}
-                      copyToClipboard={false}
-                      variant="bare"
-                      size="sm"
-                    />
+                    {privacyMode ? (
+                      <SSText size="lg">{PRIVACY_MASK}</SSText>
+                    ) : (
+                      <SSAddressDisplay
+                        address={output.address}
+                        copyToClipboard={false}
+                        variant="bare"
+                        size="sm"
+                      />
+                    )}
                   </SSVStack>
                 </SSPressable>
               ) : null}
               {labelsDict[index] ? (
                 <SSVStack gap="none">
                   <SSText color="muted">{t('common.label')}</SSText>
-                  <SSText size="lg">{labelsDict[index]}</SSText>
+                  <SSText size="lg">
+                    {privacyMode ? PRIVACY_MASK : labelsDict[index]}
+                  </SSText>
                 </SSVStack>
               ) : null}
               <SSVStack>

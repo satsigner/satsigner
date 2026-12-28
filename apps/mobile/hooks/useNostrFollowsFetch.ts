@@ -26,7 +26,9 @@ function useNostrFollowsFetch({
       npub,
       getNostrContactsRelaysKey(relays)
     ),
-    staleTime: NOSTR_FOLLOWS_STALE_TIME_MS
+    // A failed fetch resolves with the cached list; ask again next time.
+    staleTime: ({ state }) =>
+      state.data?.error ? 0 : NOSTR_FOLLOWS_STALE_TIME_MS
   })
 }
 

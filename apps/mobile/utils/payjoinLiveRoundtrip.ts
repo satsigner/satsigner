@@ -135,7 +135,8 @@ async function pollForOriginal(params: {
       session: current
     })
     current = polled.session
-    if (polled.originalPsbtBase64 || current.originalPsbtBase64) {
+    // The original can be held only in the native state, without its text.
+    if (current.originalPsbtBase64 || current.status === 'proposal_received') {
       return current
     }
     await delay(POLL_INTERVAL_MS, params.signal)

@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query'
 import { router, Stack } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
-import { useShallow } from 'zustand/react/shallow'
 
 import SSExplorerCapabilityBanner from '@/components/SSExplorerCapabilityBanner'
 import SSExplorerRow from '@/components/SSExplorerRow'
@@ -13,11 +12,11 @@ import SSText from '@/components/SSText'
 import { DIFFICULTY_ADJUSTMENT_INTERVAL } from '@/constants/consensus'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useChainData } from '@/hooks/useChainData'
+import { useExplorerServer } from '@/hooks/useExplorerNetwork'
 import useMempoolOracle from '@/hooks/useMempoolOracle'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn as _tn } from '@/locales'
-import { useBlockchainStore } from '@/store/blockchain'
 import { Colors, Typography } from '@/styles'
 import type { DifficultyAdjustment } from '@/types/models/Blockchain'
 import {
@@ -32,11 +31,8 @@ import { time } from '@/utils/time'
 const tn = _tn('explorer.chain')
 
 export default function ExplorerChain() {
-  const [selectedNetwork, configs] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork, state.configs])
-  )
-  const { server } = configs[selectedNetwork]
-  const oracle = useMempoolOracle(selectedNetwork)
+  const { network, server } = useExplorerServer()
+  const oracle = useMempoolOracle(network)
   const [showExternal, setShowExternal] = useState(false)
 
   const {
@@ -51,7 +47,7 @@ export default function ExplorerChain() {
     useQuery<DifficultyAdjustment>({
       enabled: showExternal,
       queryFn: () => oracle.getDifficultyAdjustment(),
-      queryKey: ['chain-difficulty-adjustment', selectedNetwork],
+      queryKey: ['chain-difficulty-adjustment', network],
       staleTime: time.minutes(5)
     })
 
@@ -66,7 +62,10 @@ export default function ExplorerChain() {
     if (typeof height !== 'number') {
       return
     }
-    router.push(`/explorer/block/${height}`)
+    router.push({
+      params: { block: height, network },
+      pathname: '/explorer/block/[block]'
+    })
   }
 
   const blocksInEpoch =
@@ -103,7 +102,11 @@ export default function ExplorerChain() {
       ) : (
         <ScrollView showsVerticalScrollIndicator={false}>
           <SSVStack gap="xl" style={{ paddingBottom: 32, paddingTop: 20 }}>
-            <SSManualFetchButton loading={isFetching} onPress={fetchData} />
+            <SSManualFetchButton
+              loading={isFetching}
+              network={network}
+              onPress={fetchData}
+            />
             {/* Latest Block — from backend */}
             <SSVStack gap="sm">
               <SSExplorerSectionHeader

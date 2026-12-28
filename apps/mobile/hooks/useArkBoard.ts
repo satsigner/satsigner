@@ -26,9 +26,11 @@ import type {
 import { getArkAutoBoardStatus, getArkMinBoardAmount } from '@/utils/arkBoard'
 import type { ArkAutoBoardStatus } from '@/utils/arkBoard'
 import { ArkOperationBusyError } from '@/utils/arkError'
+import type { ArkOnchainWalletConflict } from '@/utils/arkOnchainWallet'
 import { syncArkAccountAndInvalidate } from '@/utils/arkSync'
 
 import { useArkBalance } from './useArkBalance'
+import { useArkOnchainWalletConflict } from './useArkOnchainWalletConflict'
 import { useArkWallet } from './useArkWallet'
 
 const ONCHAIN_BALANCE_REFETCH_INTERVAL_MS = 15_000
@@ -204,6 +206,8 @@ export type ArkAutoBoard = {
   pendingSats: number
   minAmountSats: number | undefined
   error: Error | null
+  /** Set when the coins may not be Ark's alone, which keeps auto-board off. */
+  conflict: ArkOnchainWalletConflict | undefined
   retry: () => void
 }
 
@@ -231,6 +235,8 @@ export function useArkAutoBoard({
   // one is in progress, nor before the balance says whether one is. The
   // balance polls with the on-chain one so a finished exit stops blocking.
   const exitClear = arkBalanceQuery.data?.pendingExitSats === 0
+  const { conflict, isChecked } = useArkOnchainWalletConflict(accountId)
+  const ownsItsCoins = isChecked && !conflict
   const hasFiredRef = useRef(false)
 
   const confirmedSats = balanceQuery.data?.confirmedSats ?? 0
@@ -261,6 +267,7 @@ export function useArkAutoBoard({
     }
     const shouldBoard =
       enabled &&
+      ownsItsCoins &&
       exitClear &&
       status === 'readyToBoard' &&
       boardMutation.isIdle &&
@@ -276,6 +283,7 @@ export function useArkAutoBoard({
     )
   }, [
     enabled,
+    ownsItsCoins,
     status,
     confirmedSats,
     minAmountSats,
@@ -292,6 +300,7 @@ export function useArkAutoBoard({
 
   return {
     confirmedSats,
+    conflict,
     error: boardMutation.error,
     minAmountSats,
     pendingSats,

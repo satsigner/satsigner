@@ -211,6 +211,7 @@ function usePayjoinReceiver({
 
   function persistSession(base: PayjoinSession) {
     const synced = withReceiverSessionBip21Params(base, {
+      address: paramsRef.current.address,
       amountSats: paramsRef.current.amountSats,
       label: paramsRef.current.label
     })
@@ -282,6 +283,7 @@ function usePayjoinReceiver({
   async function resumeOrCreateSession(id: string) {
     const resolved = await resolveReceiverSessionOnStart({
       accountId: id,
+      address: paramsRef.current.address,
       amountSats: paramsRef.current.amountSats,
       hydrated: sessionRef.current,
       label: paramsRef.current.label
@@ -714,6 +716,7 @@ function usePayjoinReceiver({
       return
     }
     const synced = withReceiverSessionBip21Params(current, {
+      address,
       amountSats,
       label
     })
@@ -723,7 +726,7 @@ function usePayjoinReceiver({
     usePayjoinSessionsStore.getState().upsertSession(synced)
     sessionRef.current = synced
     setSession(synced)
-  }, [amountSats, label, session?.id])
+  }, [address, amountSats, label, session?.id])
 
   const pollKey = receiverPollEffectKey(
     resolveReceiverPollMode({
@@ -802,13 +805,15 @@ function usePayjoinReceiver({
                   session?.status === 'negotiating' ||
                   session?.status === 'finalizing'
                 ? 'receive.payjoin.status.contributing'
-                : starting || !livePayjoinUri
-                  ? 'receive.payjoin.status.initializing'
-                  : session?.error
-                    ? 'receive.payjoin.status.polling'
-                    : session?.status === 'waiting'
-                      ? 'receive.payjoin.status.waiting'
-                      : 'receive.payjoin.status.ready'
+                : session && session.address !== address
+                  ? 'receive.payjoin.status.otherAddress'
+                  : starting || !livePayjoinUri
+                    ? 'receive.payjoin.status.initializing'
+                    : session?.error
+                      ? 'receive.payjoin.status.polling'
+                      : session?.status === 'waiting'
+                        ? 'receive.payjoin.status.waiting'
+                        : 'receive.payjoin.status.ready'
 
   return {
     canContribute,

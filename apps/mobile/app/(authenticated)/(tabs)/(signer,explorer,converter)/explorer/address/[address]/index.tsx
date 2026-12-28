@@ -8,7 +8,6 @@ import {
   View
 } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
-import { useShallow } from 'zustand/react/shallow'
 
 import { SSIconBubbles, SSIconList } from '@/components/icons'
 import SSAddressDisplay from '@/components/SSAddressDisplay'
@@ -28,16 +27,17 @@ import { getExplorerExampleAddress } from '@/constants/explorerExamples'
 import { FIAT_DATA_SETTINGS_ROUTE } from '@/constants/routes'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import { useExplorerAddress } from '@/hooks/useExplorerAddress'
+import { useExplorerServer } from '@/hooks/useExplorerNetwork'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn as _tn } from '@/locales'
-import { useBlockchainStore } from '@/store/blockchain'
 import { useSettingsStore } from '@/store/settings'
 import { Colors, Layout } from '@/styles'
 import type { ExplorerAddressUtxo } from '@/types/explorer/address'
 import type { Utxo } from '@/types/models/Utxo'
 import type { DisplayPreferences } from '@/types/ui/displayPreferences'
 import { analyzeExplorerAddressExposure } from '@/utils/addressExposure'
+import { getExplorerAddressCounts } from '@/utils/explorerAddressCounts'
 import { formatExplorerBackendSource } from '@/utils/explorerCapabilities'
 import { formatMaskedSats } from '@/utils/format'
 import { resolveExplorerAddressParam } from '@/utils/parse'
@@ -45,6 +45,7 @@ import { resolveExplorerAddressParam } from '@/utils/parse'
 const tn = _tn('explorer.address')
 
 const EMPTY_UTXO_SELECTION: Utxo[] = []
+const EMPTY_COUNTS = { txCount: 0, utxoCount: 0 }
 const UTXO_BUBBLE_CHART_HEIGHT = 280
 const TOGGLE_ICON_SIZE = 16
 const LOADER_SIZE = 80
@@ -57,15 +58,8 @@ type UtxoRowProps = Pick<
   DisplayPreferences,
   'currencyUnit' | 'privacyMode' | 'useZeroPadding'
 > & {
+  onOpenTransaction: (txid: string) => void
   utxo: ExplorerAddressUtxo
-}
-
-function navigateToExplorerTx(txid: string) {
-  router.push(`/explorer/transaction/${txid}`)
-}
-
-function handleUtxoBubblePress(utxo: Utxo) {
-  navigateToExplorerTx(utxo.txid)
 }
 
 function toChartUtxos(utxos: ExplorerAddressUtxo[]): Utxo[] {
@@ -79,12 +73,13 @@ function toChartUtxos(utxos: ExplorerAddressUtxo[]): Utxo[] {
 
 function UtxoRow({
   currencyUnit,
+  onOpenTransaction,
   privacyMode,
   useZeroPadding,
   utxo
 }: UtxoRowProps) {
   function openTx() {
-    navigateToExplorerTx(utxo.txid)
+    onOpenTransaction(utxo.txid)
   }
 
   return (
@@ -114,13 +109,10 @@ export default function ExplorerAddressDetail() {
   const { width: windowWidth } = useWindowDimensions()
   const [utxoView, setUtxoView] = useState<UtxoView>('bubbles')
 
-  const [selectedNetwork, configs] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork, state.configs])
-  )
+  const { network, server } = useExplorerServer()
   const flagTaprootExposure = useSettingsStore(
     (state) => state.flagTaprootExposure
   )
-  const { server } = configs[selectedNetwork]
   const sourceLabel = `${server.name} (${server.backend})`
 
   const {
@@ -145,6 +137,9 @@ export default function ExplorerAddressDetail() {
       : sourceLabel
 
   const totalBalance = data ? Math.max(0, data.confirmed + data.unconfirmed) : 0
+  const { txCount, utxoCount } = data
+    ? getExplorerAddressCounts(data)
+    : EMPTY_COUNTS
   const exposureAnalysis = data
     ? analyzeExplorerAddressExposure(
         {
@@ -152,14 +147,25 @@ export default function ExplorerAddressDetail() {
           balance: totalBalance,
           fundedCount: data.fundedTxoCount,
           spentCount: data.spentTxoCount,
-          txCount: data.txids.length,
-          utxoCount: data.utxos.length
+          txCount,
+          utxoCount
         },
         { taprootExposed: flagTaprootExposure }
       )
     : null
   const chartUtxos = data ? toChartUtxos(data.utxos) : []
   const bubbleCanvasWidth = Math.max(0, windowWidth - SCREEN_HORIZONTAL_PADDING)
+
+  function openTransaction(txid: string) {
+    router.push({
+      params: { network, txid },
+      pathname: '/explorer/transaction/[txid]'
+    })
+  }
+
+  function handleUtxoBubblePress(utxo: Utxo) {
+    openTransaction(utxo.txid)
+  }
 
   function toggleUtxoView() {
     setUtxoView((prev) => (prev === 'list' ? 'bubbles' : 'list'))
@@ -169,7 +175,10 @@ export default function ExplorerAddressDetail() {
     if (!resolvedAddress) {
       return
     }
-    router.push(`/explorer/address/${resolvedAddress}/verifyMessage`)
+    router.push({
+      params: { address: resolvedAddress, network },
+      pathname: '/explorer/address/[address]/verifyMessage'
+    })
   }
 
   return (
@@ -259,15 +268,15 @@ export default function ExplorerAddressDetail() {
               </SSVStack>
               <SSHStack gap="xs">
                 <SSText>
-                  {data.utxos.length}{' '}
-                  {data.utxos.length === 1
+                  {utxoCount.toLocaleString()}{' '}
+                  {utxoCount === 1
                     ? t('bitcoin.utxo').toLowerCase()
                     : t('bitcoin.utxos').toLowerCase()}
                 </SSText>
                 <SSText color="muted">·</SSText>
                 <SSText>
-                  {data.txids.length}{' '}
-                  {data.txids.length === 1
+                  {txCount.toLocaleString()}{' '}
+                  {txCount === 1
                     ? t('bitcoin.transaction').toLowerCase()
                     : t('bitcoin.transactions').toLowerCase()}
                 </SSText>
@@ -298,8 +307,8 @@ export default function ExplorerAddressDetail() {
                     display.useZeroPadding
                   )
                 ],
-                [tn('utxoCount'), data.utxos.length.toString()],
-                [tn('txCount'), data.txids.length.toString()]
+                [tn('utxoCount'), utxoCount.toLocaleString()],
+                [tn('txCount'), txCount.toLocaleString()]
               ]}
             />
 
@@ -351,7 +360,7 @@ export default function ExplorerAddressDetail() {
 
               {data.utxos.length === 0 ? (
                 <SSText color="muted" size="sm">
-                  {tn('noUtxos')}
+                  {utxoCount === 0 ? tn('noUtxos') : tn('utxosNotListed')}
                 </SSText>
               ) : utxoView === 'bubbles' ? (
                 <GestureHandlerRootView style={styles.bubbleChart}>
@@ -372,6 +381,7 @@ export default function ExplorerAddressDetail() {
                     <UtxoRow
                       key={`${utxo.txid}:${utxo.vout}`}
                       currencyUnit={display.currencyUnit}
+                      onOpenTransaction={openTransaction}
                       privacyMode={display.privacyMode}
                       useZeroPadding={display.useZeroPadding}
                       utxo={utxo}
@@ -387,9 +397,7 @@ export default function ExplorerAddressDetail() {
               txids={data.txids}
               heightByTxid={data.heightByTxid}
               preferMempool={useMempool}
-              onOpenTransaction={(txid) =>
-                router.push(`/explorer/transaction/${txid}`)
-              }
+              onOpenTransaction={openTransaction}
               onOpenFiatSettings={() =>
                 router.navigate(FIAT_DATA_SETTINGS_ROUTE)
               }

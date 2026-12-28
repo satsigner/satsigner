@@ -61,7 +61,7 @@ import { isSameServerEndpoint } from '@/utils/server'
 import { reportSyncFailure } from '@/utils/syncFailureToasts'
 import type { SyncErrorReporter } from '@/utils/syncFailureToasts'
 import { withTimeout } from '@/utils/time'
-import { reconcileTransactions } from '@/utils/transaction'
+import { reconcileTransactions, withFirstSeenTimes } from '@/utils/transaction'
 
 type WalletSyncParams = Pick<
   ReturnType<typeof useAccountsStore.getState>,
@@ -456,7 +456,11 @@ async function syncWalletAccount({
     ...latest,
     addresses: walletSummary.addresses,
     summary: walletSummary.summary,
-    transactions: walletSummary.transactions,
+    transactions: withFirstSeenTimes(
+      latest.transactions,
+      walletSummary.transactions,
+      new Date()
+    ),
     utxos: walletSummary.utxos
   }
 
