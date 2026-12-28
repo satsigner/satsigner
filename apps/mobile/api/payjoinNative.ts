@@ -720,11 +720,15 @@ function advanceReceiverToWantsOutputs(
  */
 function substituteBoardOutput(
   wantsOutputs: WantsOutputsLike,
+  receiveScriptHex: string,
   boardScriptHex: string,
   senderTx: ArrayBuffer | undefined
 ): WantsOutputsLike {
   if (!isSenderOnlyPayjoinTxidStable(senderTx)) {
     throw new Error(PAYJOIN_BOARD_TXID_UNSTABLE_ERROR)
+  }
+  if (boardScriptHex === receiveScriptHex) {
+    return wantsOutputs
   }
   return wantsOutputs.substituteReceiverScript(
     toArrayBuffer(hex.decode(boardScriptHex))
@@ -805,6 +809,7 @@ async function receiverFinalizeWithoutInputs(
     const paidOutputs = boardScriptHex
       ? substituteBoardOutput(
           wantsOutputs,
+          entry.receiveScriptHex,
           boardScriptHex,
           readSenderTx([...entry.events, ...persister.load()])
         )

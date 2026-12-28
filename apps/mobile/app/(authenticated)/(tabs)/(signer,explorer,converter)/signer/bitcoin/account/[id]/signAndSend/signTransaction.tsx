@@ -364,10 +364,16 @@ export default function SignTransaction() {
   )
   const broadcasting = broadcastState.status === 'broadcasting'
   const [rawTx, setRawTx] = useState('')
+  const [payjoinOriginalPsbt, setPayjoinOriginalPsbt] = useState<
+    string | undefined
+  >()
 
   const trimmedRawTx = rawTx.trim()
   const movedPayment = payjoinUri
-    ? findPayjoinMovedPayment(outputs, trimmedRawTx, accountNetwork)
+    ? findPayjoinMovedPayment(outputs, trimmedRawTx, accountNetwork, {
+        originalPsbtBase64: payjoinOriginalPsbt,
+        ownedAddresses: ownAddresses
+      })
     : undefined
   const arkBoardIntent = useArkBoardFundingIntent(outputs)
   const isArkBoardFunding = arkBoardIntent !== undefined
@@ -654,6 +660,9 @@ export default function SignTransaction() {
   function applyPayjoinProposal(psbtBase64: string) {
     const payjoinPsbt = new Psbt(psbtBase64)
     const hex = payjoinPsbt.extractTxHex()
+    if (!payjoinOriginalPsbt && typeof psbt?.toBase64 === 'function') {
+      setPayjoinOriginalPsbt(psbt.toBase64())
+    }
     // Before the signed transaction can be copied, shared or broadcast.
     blockMovedPaymentFeeBump({
       network: accountNetwork,

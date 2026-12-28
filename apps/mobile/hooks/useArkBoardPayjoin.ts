@@ -45,9 +45,14 @@ const BOARD_ADDRESS_GUIDANCE_KEYS = {
   undelivered: 'ark.board.payjoinLegacyUndeliveredHint'
 }
 
-// A board has a txid once registered, so its error is about the delivery.
+// A registered board keeps nativeState while retrying a failed directory post.
+function isBoardRetryingPost(session: PayjoinSession): boolean {
+  return session.status === 'error' && !!session.txid && !!session.nativeState
+}
+
+// A board has a txid once registered and drops nativeState once retries stop.
 function isBoardUndelivered(session: PayjoinSession): boolean {
-  return session.status === 'error' && !!session.txid
+  return session.status === 'error' && !!session.txid && !session.nativeState
 }
 
 function resolveOutcomeLabelKey(
@@ -119,19 +124,24 @@ export function useArkBoardPayjoin(
   const accountId = account?.id
   const completed = !!session && isPayjoinSuccess(session.status)
   const fellBack = !!session && isPayjoinFallback(session.status)
+  const retryingPost = !!session && isBoardRetryingPost(session)
   const undelivered = !!session && isBoardUndelivered(session)
   const paysBoardAddress = isLegacyPayjoinBoard(session?.board)
   const error =
     addressQuery.error?.message ??
-    (session?.status === 'error' && !undelivered ? session.error : undefined) ??
+    (session?.status === 'error' && !undelivered && !retryingPost
+      ? session.error
+      : undefined) ??
     receiver.startError
   const receiverStatusLabelKey =
     receiver.statusLabelKey ??
     (addressQuery.isLoading ? 'receive.payjoin.status.initializing' : null)
-  const statusLabelKey = receiverStatusLabelKey
-    ? (BOARD_STATUS_LABEL_KEYS.get(receiverStatusLabelKey) ??
-      receiverStatusLabelKey)
-    : null
+  const statusLabelKey = retryingPost
+    ? PREPARING_LABEL_KEY
+    : receiverStatusLabelKey
+      ? (BOARD_STATUS_LABEL_KEYS.get(receiverStatusLabelKey) ??
+        receiverStatusLabelKey)
+      : null
   // A sender already answered this QR, so nobody else should scan it.
   const payjoinUri =
     statusLabelKey === PREPARING_LABEL_KEY ? undefined : receiver.payjoinUri

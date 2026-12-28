@@ -199,6 +199,48 @@ describe('useArkBoardPayjoin', () => {
     expect(toast.info).toHaveBeenCalledWith(t('ark.board.payjoinUndelivered'))
   })
 
+  it('keeps preparing while a registered board retries a failed post, then notifies on completion', async () => {
+    const payjoinUri = 'bitcoin:tb1q?pj=https://payjo.in/mailbox'
+    mockReceiver({
+      payjoinUri,
+      session: {
+        error: 'directory unreachable',
+        id: 'pj1',
+        nativeState: 'handle',
+        status: 'error',
+        txid: 'txid-board'
+      } as PayjoinSession
+    })
+
+    const { ref, select } = await renderBoardPayjoin(true)
+
+    expect(ref.current).toMatchObject({
+      completed: false,
+      error: undefined,
+      payjoinUri: undefined,
+      statusLabelKey: 'ark.board.payjoinPreparing',
+      undelivered: false
+    })
+    expect(toast.info).not.toHaveBeenCalled()
+
+    mockReceiver({
+      session: {
+        id: 'pj1',
+        status: 'completed',
+        txid: 'txid-board'
+      } as PayjoinSession
+    })
+    await select(true)
+
+    expect(ref.current).toMatchObject({
+      completed: true,
+      undelivered: false
+    })
+    expect(toast.info).toHaveBeenCalledWith(
+      t('ark.board.payjoinWaitingBroadcast')
+    )
+  })
+
   it('sends coins that skip the board to the boarding wallet', async () => {
     mockReceiver({
       session: {

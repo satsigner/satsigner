@@ -117,19 +117,36 @@ type PayjoinMovedPayment = {
   paidAddress?: string
 }
 
+type FindPayjoinMovedPaymentOptions = {
+  originalPsbtBase64?: string
+  ownedAddresses?: Iterable<string>
+}
+
+function psbtOutputScriptsHex(psbtBase64: string): string[] {
+  try {
+    return bitcoinjs.Psbt.fromBase64(psbtBase64).txOutputs.map(({ script }) =>
+      hex.encode(script)
+    )
+  } catch {
+    return []
+  }
+}
+
 /** The payment a receiver moved to an address the user did not enter. */
 function findPayjoinMovedPayment(
   outputs: Pick<Output, 'to'>[],
   signedTxHex: string,
-  network: Network
+  network: Network,
+  options?: FindPayjoinMovedPaymentOptions
 ): PayjoinMovedPayment | undefined {
   const paidOutputs = parseTransaction(signedTxHex)?.outs ?? []
   if (paidOutputs.length === 0) {
     return undefined
   }
+  const btcNetwork = bitcoinjsNetwork(network)
   const entered = outputs.map(({ to }) => ({
     address: to,
-    scriptHex: addressScriptHex(to, bitcoinjsNetwork(network))
+    scriptHex: addressScriptHex(to, btcNetwork)
   }))
   const paidScripts = new Set(
     paidOutputs.map(({ script }) => hex.encode(script))
@@ -140,9 +157,25 @@ function findPayjoinMovedPayment(
   if (!unpaid) {
     return undefined
   }
-  const enteredScripts = new Set(entered.map(({ scriptHex }) => scriptHex))
+  const knownScripts = new Set<string>()
+  for (const { scriptHex } of entered) {
+    if (scriptHex) {
+      knownScripts.add(scriptHex)
+    }
+  }
+  for (const address of options?.ownedAddresses ?? []) {
+    const scriptHex = addressScriptHex(address, btcNetwork)
+    if (scriptHex) {
+      knownScripts.add(scriptHex)
+    }
+  }
+  if (options?.originalPsbtBase64) {
+    for (const scriptHex of psbtOutputScriptsHex(options.originalPsbtBase64)) {
+      knownScripts.add(scriptHex)
+    }
+  }
   const moved = paidOutputs.find(
-    ({ script }) => !enteredScripts.has(hex.encode(script))
+    ({ script }) => !knownScripts.has(hex.encode(script))
   )
   return {
     enteredAddress: unpaid.address,

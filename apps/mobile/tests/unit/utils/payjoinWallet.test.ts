@@ -135,6 +135,46 @@ describe('findPayjoinMovedPayment', () => {
     })
   })
 
+  it('skips a sender change output placed before the moved payment', () => {
+    const changeAddress = addressFor(0x55)
+    const boardAddress = addressFor(0x44)
+    const signedTx = txPaying([changeAddress, boardAddress])
+
+    expect(
+      findPayjoinMovedPayment([{ to: addressFor(0x22) }], signedTx, 'signet', {
+        ownedAddresses: [changeAddress]
+      })
+    ).toStrictEqual({
+      enteredAddress: addressFor(0x22),
+      paidAddress: boardAddress
+    })
+  })
+
+  it('skips a fresh change output present in the original PSBT', () => {
+    const changeAddress = addressFor(0x55)
+    const boardAddress = addressFor(0x44)
+    const originalPsbt = new bitcoinjs.Psbt({ network })
+    originalPsbt.addInput({ hash: Buffer.alloc(32, 0xaa), index: 0 })
+    originalPsbt.addOutput({
+      script: bitcoinjs.address.toOutputScript(changeAddress, network),
+      value: 49_000n
+    })
+    originalPsbt.addOutput({
+      script: bitcoinjs.address.toOutputScript(addressFor(0x22), network),
+      value: 50_000n
+    })
+    const signedTx = txPaying([changeAddress, boardAddress])
+
+    expect(
+      findPayjoinMovedPayment([{ to: addressFor(0x22) }], signedTx, 'signet', {
+        originalPsbtBase64: originalPsbt.toBase64()
+      })
+    ).toStrictEqual({
+      enteredAddress: addressFor(0x22),
+      paidAddress: boardAddress
+    })
+  })
+
   it('finds nothing before there is a signed transaction', () => {
     expect(findPayjoinMovedPayment(outputs, '', 'signet')).toBeUndefined()
   })
