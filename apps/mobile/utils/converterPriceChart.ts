@@ -1,5 +1,10 @@
 import { DEFAULT_FIAT_PRICE_API_URL } from '@/constants/fiatPriceApi'
-import { MS_PER_SECOND, SECONDS_PER_DAY } from '@/constants/time'
+import {
+  DAYS_PER_MONTH,
+  DAYS_PER_YEAR,
+  MS_PER_SECOND,
+  SECONDS_PER_DAY
+} from '@/constants/time'
 import { t } from '@/locales'
 import type {
   ConverterPriceChartData,
@@ -17,21 +22,17 @@ export const CONVERTER_DASHBOARD_CHART_INTERVALS: readonly ConverterPriceChartIn
 export const DEFAULT_CONVERTER_CHART_INTERVAL: ConverterPriceChartInterval =
   '1Y'
 
-const DAYS_IN_DAY = 1
-const DAYS_IN_MONTH = 30
-const DAYS_IN_YEAR = 365
-const DAYS_IN_FIVE_YEARS = 5 * DAYS_IN_YEAR
-const DAYS_IN_TEN_YEARS = 10 * DAYS_IN_YEAR
 const MAX_RENDER_POINTS = 360
 
-const INTERVAL_DEFAULT_DAYS: Record<ConverterPriceChartInterval, number> = {
-  '10Y': DAYS_IN_TEN_YEARS,
-  '1D': DAYS_IN_DAY,
-  '1M': DAYS_IN_MONTH,
-  '1Y': DAYS_IN_YEAR,
-  '5Y': DAYS_IN_FIVE_YEARS,
-  MAX: DAYS_IN_TEN_YEARS,
-  YTD: DAYS_IN_MONTH
+const INTERVAL_DAYS: Record<
+  Exclude<ConverterPriceChartInterval, 'MAX' | 'YTD'>,
+  number
+> = {
+  '10Y': 10 * DAYS_PER_YEAR,
+  '1D': 1,
+  '1M': DAYS_PER_MONTH,
+  '1Y': DAYS_PER_YEAR,
+  '5Y': 5 * DAYS_PER_YEAR
 }
 
 export function getRemoteProviderLabel(providerUrl: string | null): string {
@@ -66,16 +67,13 @@ export function getIntervalCutoffSec(
     const janFirstUtc = Date.UTC(latestDate.getUTCFullYear(), 0, 1)
     return Math.floor(janFirstUtc / MS_PER_SECOND)
   }
-  return latestTimeSec - INTERVAL_DEFAULT_DAYS[interval] * SECONDS_PER_DAY
+  return latestTimeSec - INTERVAL_DAYS[interval] * SECONDS_PER_DAY
 }
 
 export function sliceSeriesByInterval(
   series: ConverterPricePoint[],
   interval: ConverterPriceChartInterval
 ): ConverterPricePoint[] {
-  if (series.length === 0) {
-    return []
-  }
   const latest = series.at(-1)
   if (!latest) {
     return []
@@ -101,19 +99,11 @@ export function downsamplePriceSeries(
   if (points.length <= maxPoints || maxPoints < 3) {
     return points
   }
-  const result: ConverterPricePoint[] = [points[0]]
-  const interiorSlots = maxPoints - 2
-  const span = points.length - 2
-  const step = span / interiorSlots
-  for (let i = 0; i < interiorSlots; i += 1) {
-    const index = 1 + Math.floor(i * step)
-    result.push(points[index])
-  }
-  const last = points.at(-1)
-  if (last) {
-    result.push(last)
-  }
-  return result
+  const step = (points.length - 1) / (maxPoints - 1)
+  return Array.from(
+    { length: maxPoints },
+    (_, slot) => points[Math.round(slot * step)]
+  )
 }
 
 export function mergeSeriesWithRemoteSpot({
@@ -193,7 +183,7 @@ export function buildPriceChartData({
     maxPrice: null,
     minPrice: null,
     periodChangePercent: null,
-    periodDays: INTERVAL_DEFAULT_DAYS[interval],
+    periodDays: 0,
     points: [],
     source: 'none',
     sourceLabel: ''
