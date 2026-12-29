@@ -83,6 +83,8 @@ describe('formatPriceAxisValue', () => {
 
   it('shows the price of a log scale tick', () => {
     expect(formatPriceAxisValue(4, 365, true)).toBe('10.0k')
+    expect(formatPriceAxisValue(0, 6000, true)).toBe('1')
+    expect(formatPriceAxisValue(-1, 6000, true)).toBe('0.10')
   })
 })
 

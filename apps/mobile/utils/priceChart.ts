@@ -31,6 +31,7 @@ const DATE_AXIS_MAX_DAYS = DAYS_PER_YEAR - 1
 const MONTH_AXIS_MAX_DAYS = 5 * DAYS_PER_YEAR
 const COMPACT_FIAT_DECIMALS = 1
 const TIME_AXIS_FIAT_DECIMALS = 2
+const BELOW_ONE_FIAT_DECIMALS = 2
 
 export const PRICE_CHART_PADDING = {
   bottom: 28,
@@ -107,7 +108,8 @@ export function formatCompactFiat(
   if (value >= 1000) {
     return `${formatNumber(value / 1000, decimals)}k`
   }
-  return formatNumber(value, 0)
+  const isBelowOne = value > 0 && value < 1
+  return formatNumber(value, isBelowOne ? BELOW_ONE_FIAT_DECIMALS : 0)
 }
 
 function getPriceAxisDateFormatter(periodDays: number) {
