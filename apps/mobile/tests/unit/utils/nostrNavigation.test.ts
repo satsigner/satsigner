@@ -152,6 +152,39 @@ describe('nostrScannedContentHref', () => {
     ).toStrictEqual(nostrNoteHref(NPUB, note))
   })
 
+  it('opens uppercase values as their lowercase form', () => {
+    expect(
+      nostrScannedContentHref(NPUB, scanned('nostr_npub', NPUB.toUpperCase()))
+    ).toStrictEqual(nostrAccountProfileHref(NPUB))
+    const note = nip19.noteEncode(HEX_ID)
+    expect(
+      nostrScannedContentHref(NPUB, scanned('nostr_note', note.toUpperCase()))
+    ).toStrictEqual(nostrNoteHref(NPUB, note))
+    const nevent = nip19.neventEncode({ id: HEX_ID })
+    expect(
+      nostrScannedContentHref(
+        NPUB,
+        scanned('nostr_nevent', nevent.toUpperCase())
+      )
+    ).toStrictEqual(nostrNoteHref(NPUB, nevent))
+  })
+
+  it('opens a JSON note on the note screen', () => {
+    const json = '{"kind":1,"content":"hello","tags":[]}'
+    expect(
+      nostrScannedContentHref(NPUB, scanned('nostr_json', json))
+    ).toStrictEqual(nostrNoteHref(NPUB, json))
+  })
+
+  it('rejects JSON the note screen cannot show', () => {
+    expect(
+      nostrScannedContentHref(
+        NPUB,
+        scanned('nostr_json', '{"content":"no kind or tags"}')
+      )
+    ).toBeUndefined()
+  })
+
   it('rejects values that only look valid', () => {
     const badChecksum = `${TARGET_NPUB.slice(0, -1)}${
       TARGET_NPUB.endsWith('q') ? 'p' : 'q'
