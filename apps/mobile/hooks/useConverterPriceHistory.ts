@@ -58,14 +58,19 @@ export function useConverterPriceHistory({
       state.priceProviderUrl
     ])
   )
-  const [fetchCurrentPrices, fetchHistoricalPrices, privacyMode] =
-    useSettingsStore(
-      useShallow((state) => [
-        state.fetchCurrentPrices,
-        state.fetchHistoricalPrices,
-        state.privacyMode
-      ])
-    )
+  const [
+    fetchCurrentPrices,
+    fetchHistoricalPrices,
+    fetchHistoricalPricesFromNetwork,
+    privacyMode
+  ] = useSettingsStore(
+    useShallow((state) => [
+      state.fetchCurrentPrices,
+      state.fetchHistoricalPrices,
+      state.fetchHistoricalPricesFromNetwork,
+      state.privacyMode
+    ])
+  )
 
   const effectivePrice = fetchCurrentPrices ? btcPrice : 0
   const effectiveSource: ConverterPriceChartSource =
@@ -73,8 +78,15 @@ export function useConverterPriceHistory({
   const apiUrl = getFiatPriceApiUrl()
   const remoteProviderLabel = getRemoteProviderLabel(priceProviderUrl ?? apiUrl)
 
+  // The bundled history is private; the network one needs its own opt-in.
+  const usesRemoteSeries =
+    fetchRemoteSeries &&
+    fetchHistoricalPrices &&
+    fetchHistoricalPricesFromNetwork &&
+    interval === '1D'
+
   const remoteQuery = useQuery({
-    enabled: fetchRemoteSeries && fetchHistoricalPrices && interval === '1D',
+    enabled: usesRemoteSeries,
     queryFn: () => {
       const oracle = new MempoolOracle(apiUrl)
       return withExplorerTimeout(
@@ -99,7 +111,7 @@ export function useConverterPriceHistory({
     priceFetchedAtSec,
     priceSource: effectiveSource,
     remoteProviderLabel,
-    remoteSeries: remoteQuery.data
+    remoteSeries: usesRemoteSeries ? remoteQuery.data : undefined
   })
 
   return {
