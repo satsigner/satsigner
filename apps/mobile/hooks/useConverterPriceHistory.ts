@@ -17,7 +17,7 @@ import {
   DEFAULT_CONVERTER_CHART_INTERVAL,
   getRemoteProviderLabel
 } from '@/utils/converterPriceChart'
-import { withExplorerTimeout } from '@/utils/explorerTimeout'
+import { retryExplorerQuery, withExplorerTimeout } from '@/utils/explorerTimeout'
 import { time } from '@/utils/time'
 
 type UseConverterPriceHistoryOptions = {
@@ -95,6 +95,7 @@ export function useConverterPriceHistory({
       )
     },
     queryKey: ['converter-price-history-remote', fiatCurrency, apiUrl],
+    retry: retryExplorerQuery,
     staleTime: time.minutes(10)
   })
 
