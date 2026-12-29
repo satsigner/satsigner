@@ -1,4 +1,5 @@
 import ElectrumClient from '@/api/electrum'
+import { ElectrumUtxosRefusedError } from '@/api/electrumRefusal'
 import Esplora from '@/api/esplora'
 import { discoverSweepUtxos, scanSweepKey } from '@/services/wifSweep'
 import type { Server } from '@/types/settings/blockchain'
@@ -162,5 +163,27 @@ describe('scanSweepKey', () => {
       utxos: []
     })
     expect(scan.error).toContain('Electrum or Esplora')
+  })
+
+  it('names the server that refused and what to do about it', async () => {
+    jest.mocked(ElectrumClient.initClientFromUrl).mockResolvedValue({
+      close: jest.fn(),
+      getAddressUtxos: jest
+        .fn()
+        .mockRejectedValue(
+          new ElectrumUtxosRefusedError('electrum.example.com', { code: 1 })
+        )
+    })
+
+    const scan = await scanSweepKey({
+      compressed: true,
+      network: 'bitcoin',
+      privateKeyHex: PRIVATE_KEY_HEX,
+      server: server('electrum')
+    })
+
+    expect(scan.error).toBe(
+      "electrum.example.com can't list the coins of this address. Choose another server in Settings."
+    )
   })
 })

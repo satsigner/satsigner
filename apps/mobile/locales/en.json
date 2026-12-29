@@ -507,6 +507,8 @@
     "sync.serverUnreachable": "Can't reach %{server}",
     "sync.accountNotSynced": "%{name} wasn't synced. Check your connection or choose another server in Settings.",
     "sync.accountsNotSynced": "%{count} accounts weren't synced. Check your connection or choose another server in Settings.",
+    "sync.accountRefused": "%{name} wasn't synced. Choose another server in Settings.",
+    "sync.accountsRefused": "%{count} accounts weren't synced. Choose another server in Settings.",
     "sync.accountsFailed": "%{count} accounts couldn't sync",
     "sync.earlierSyncStuck": "An earlier sync of this account is still waiting on the server. Try again in a moment.",
     "sync.otherChainRescan": "This wallet holds another chain's history than the server's. Run Rescan Wallet in the account settings.",
@@ -533,7 +535,7 @@
     "syncBlocksPerSec": "%{rate} blk/s",
     "syncEta": "~%{eta} left",
     "syncEtaCalculating": "Estimating…",
-    "syncFailed": "Failed to sync wallet. Make sure you have internet connection.",
+    "syncFailed": "Failed to sync wallet.",
     "syncing": "Syncing...",
     "syncProgressAddresses": "%{current}/%{total} addresses",
     "syncProgressBlocks": "%{current} / %{tip} — %{pct}%",
@@ -1998,6 +2000,8 @@
     "warning.tokenStatusChecking": "Checking token status..."
   },
   "error": {
+    "electrum.chooseAnotherServer": "Choose another server in Settings.",
+    "electrum.utxosRefused": "%{server} can't list the coins of this address",
     "invalid.port": "Invalid port number",
     "invalid.url": "Invalid URL",
     "notFound.account": "Account not found",

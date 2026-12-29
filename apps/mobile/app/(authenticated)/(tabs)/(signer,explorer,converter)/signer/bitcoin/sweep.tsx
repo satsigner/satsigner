@@ -12,6 +12,7 @@ import SSScreenCaptureGuard from '@/components/SSScreenCaptureGuard'
 import SSSelectModal from '@/components/SSSelectModal'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
+import { SERVER_SETTINGS_ROUTE } from '@/constants/routes'
 import {
   MIN_SWEEP_FEE_RATE,
   SWEEP_FALLBACK_FEE_RATE
@@ -293,9 +294,18 @@ export default function SweepPrivateKey() {
             ) : null}
 
             {scanError ? (
-              <SSText color="muted" center>
-                {scanError}
-              </SSText>
+              <SSVStack gap="sm">
+                <SSText color="muted" center>
+                  {scanError}
+                </SSText>
+                <SSButton
+                  label={t(
+                    'settings.network.server.publicWarning.changeServer'
+                  )}
+                  variant="outline"
+                  onPress={() => router.navigate(SERVER_SETTINGS_ROUTE)}
+                />
+              </SSVStack>
             ) : null}
 
             {scanned && utxos.length === 0 ? (
