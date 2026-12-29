@@ -8,6 +8,12 @@ import {
   resolveLnurlUrl
 } from '@/utils/lnurl'
 
+import {
+  INVOICE_1000_SATS,
+  INVOICE_100000_SATS,
+  INVOICE_AMOUNTLESS
+} from './bolt11Samples'
+
 function encodeLnurl(url: string): string {
   const words = bech32.toWords(Buffer.from(url, 'utf8'))
   return bech32.encode('lnurl', words, 1023)
@@ -79,17 +85,6 @@ describe('isLnurlWithdrawAmountInRange', () => {
     expect(isLnurlWithdrawAmountInRange(4, fixed)).toBe(false)
   })
 })
-
-// Synthetic bolt11 invoices (signature is not verified by the decoder):
-// - 1,000 sats   (lnbc10u, 1_000_000 msat)
-// - 100,000 sats (lnbc1m, 100_000_000 msat)
-// - amountless
-const INVOICE_1000_SATS =
-  'lnbc10u1pjeyqyqpp5qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qursdqudahx2gr5dphh2umpdejzqumpw3essp5pyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyyscqrqqjqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpwuejmr'
-const INVOICE_100000_SATS =
-  'lnbc1m1pjeyqyqpp5qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qursdpgdahx2grgw4hxgun9vss8g6r0w4ekzmnyypekzarnsp5pyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyyscqrqqjqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgppw8uj0'
-const INVOICE_AMOUNTLESS =
-  'lnbc1pjeyqyqpp5qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qursdqsv9kk7atww3kx2umnsp5pyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyyscqrqqjqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpnlmy36'
 
 function mockInvoiceResponse(pr: string) {
   const fetchMock = jest.fn().mockResolvedValue({

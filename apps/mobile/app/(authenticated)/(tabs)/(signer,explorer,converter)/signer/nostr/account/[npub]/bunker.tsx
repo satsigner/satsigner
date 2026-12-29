@@ -24,11 +24,12 @@ import type { Nip46ParsedUri } from '@/types/models/Nostr'
 import type { DetectedContent } from '@/utils/contentDetector'
 import {
   canNostrIdentitySignRemotely,
+  formatNip46ClientKey,
   getNip46SessionName,
   parseNostrConnectUri
 } from '@/utils/nip46'
 import { announceNip46Answer } from '@/utils/nip46AnswerToast'
-import { isLentFromChat } from '@/utils/nip46Bunker'
+import { isOpenBunkerOffer } from '@/utils/nip46Bunker'
 
 type BunkerParams = {
   connectUri?: string
@@ -65,6 +66,9 @@ export default function NostrBunker() {
   const currentRequest =
     pendingRequests.find((r) => sessions.some((s) => s.id === r.sessionId)) ??
     null
+  const requestSession = sessions.find(
+    (session) => session.id === currentRequest?.sessionId
+  )
 
   function handlePreviewUri(uri: string) {
     const parsed = parseNostrConnectUri(uri)
@@ -266,6 +270,12 @@ export default function NostrBunker() {
                           </SSText>
                         )}
 
+                      {!isOpenBunkerOffer(session) && (
+                        <SSText size="xs" color="muted">
+                          {formatNip46ClientKey(session.clientPubkey)}
+                        </SSText>
+                      )}
+
                       <SSText size="xs" color="muted">
                         {session.relays.length}{' '}
                         {session.relays.length === 1 ? 'relay' : 'relays'}
@@ -363,9 +373,7 @@ export default function NostrBunker() {
       <SSNip46ApprovalModal
         visible={currentRequest !== null}
         request={currentRequest}
-        askEveryTime={isLentFromChat(
-          sessions.find((session) => session.id === currentRequest?.sessionId)
-        )}
+        session={requestSession}
         onApprove={handleApproveRequest}
         onReject={handleRejectRequest}
       />

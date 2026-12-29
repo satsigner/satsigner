@@ -2,6 +2,7 @@ import { nip19 } from 'nostr-tools'
 
 import { NostrAPI } from '@/api/nostr'
 import { getCachedProfile } from '@/db/nostrCache'
+import { t } from '@/locales'
 import { getNostrFollowCache } from '@/storage/mmkv'
 import type {
   NostrContactItem,
@@ -43,6 +44,19 @@ export function getNostrIdentityRelays(
     return identityRelays
   }
   return storeRelays.length ? storeRelays : NostrAPI.INDEXING_RELAYS
+}
+
+export function getFollowListNotFoundMessage(
+  connectedRelayCount: number,
+  relayCount: number
+): string {
+  if (connectedRelayCount === 0) {
+    return t('nostrIdentity.contacts.kind3NotFoundNoConn')
+  }
+  return t('nostrIdentity.contacts.kind3NotFound', {
+    connected: connectedRelayCount,
+    total: relayCount
+  })
 }
 
 export function getNostrContactsRelaysKey(contactsRelays: string[]): string {

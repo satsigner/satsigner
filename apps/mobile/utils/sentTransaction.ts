@@ -9,6 +9,7 @@ import type { Output } from '@/types/models/Output'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
 import type { Network } from '@/types/settings/blockchain'
+import { getAccountTotalBalance } from '@/utils/account'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import {
   labelWithPayeeName,
@@ -17,6 +18,7 @@ import {
 } from '@/utils/brantaPayee'
 import { removeReplacedTransaction } from '@/utils/feeReplacement'
 import { getRawTransactionSizes } from '@/utils/transaction'
+import { sumUtxoValues } from '@/utils/utxo'
 import { annotateTransactionsWithWalletOwnership } from '@/utils/walletOwnership'
 
 type AccountAddress = Account['addresses'][number]
@@ -91,6 +93,11 @@ function addressScriptHex(address: string, network: Network) {
   } catch {
     return undefined
   }
+}
+
+function addressScriptBytes(address: string, network: Network) {
+  const scriptHex = addressScriptHex(address, network)
+  return scriptHex ? [...hex.decode(scriptHex)] : []
 }
 
 function toTransactionOutput(output: { script: Uint8Array; value: bigint }) {
@@ -361,7 +368,7 @@ function addSentTransactionToAccount(
         { label: payeeOutputLabel(output, includePayeeName) },
         txLabel
       ),
-      script: '',
+      script: addressScriptBytes(output.to, account.network),
       value: output.amount
     })),
     ...(signedTx ? getRawTransactionSizes(signedTx) : {})
@@ -414,20 +421,31 @@ function addSentTransactionToAccount(
     [...account.addresses, ...newAddresses]
   )
 
+  const unconfirmedTxids = new Set(
+    kept.transactions.filter((tx) => !tx.blockHeight).map((tx) => tx.id)
+  )
+  const satsInMempool =
+    receivedReturned +
+    sumUtxoValues(
+      remainingUtxos.filter((utxo) => unconfirmedTxids.has(utxo.txid))
+    )
+  const totalBalance =
+    getAccountTotalBalance(account.summary) -
+    kept.replacedNet -
+    (totalIn - receivedReturned)
+
   return {
     ...account,
     addresses: [...account.addresses, ...newAddresses],
     summary: {
       ...account.summary,
-      balance:
-        account.summary.balance -
-        kept.replacedNet -
-        (totalIn - receivedReturned),
+      balance: totalBalance - satsInMempool,
       numberOfTransactions:
         account.summary.numberOfTransactions +
         1 -
         (account.transactions.length - kept.transactions.length),
-      numberOfUtxos: remainingUtxos.length + returnedUtxos.length
+      numberOfUtxos: remainingUtxos.length + returnedUtxos.length,
+      satsInMempool
     },
     transactions: [annotatedTx ?? optimisticTx, ...kept.transactions],
     utxos: [...returnedUtxos, ...remainingUtxos]

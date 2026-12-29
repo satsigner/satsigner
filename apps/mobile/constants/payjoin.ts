@@ -58,7 +58,10 @@ const PAYJOIN_RESUME_POLL_DEFAULT_TIMEOUT_MS = 15_000
 /** Delay between poll attempts while resuming a receiver session. */
 const PAYJOIN_RESUME_POLL_INTERVAL_MS = 500
 
-/** Default: do not allow payment output substitution (Bull Bitcoin parity). */
+/**
+ * What our receive URIs advertise, and what a URI without `pjos` means to us:
+ * no payment output substitution (Bull Bitcoin parity). Only binds v1 senders.
+ */
 const PAYJOIN_DEFAULT_PJOS: 0 | 1 = 0
 
 /**
@@ -105,16 +108,17 @@ const PAYJOIN_NATIVE_PROBE_URI =
  * signs (legacy or P2SH-wrapped inputs). Bark registers the pending board
  * under the unsigned proposal's txid and watches the chain for it, so an
  * unstable txid would leave the board funds unclaimable without manual
- * recovery. Matched as a terminal error by the receiver hook.
+ * recovery.
  */
 const PAYJOIN_BOARD_TXID_UNSTABLE_ERROR =
   'board payjoin requires segwit sender inputs (proposal txid not stable)'
 
-/**
- * Bark refused to cosign the board. The native proposal is consumed by then,
- * so the receiver hook treats this as terminal and the user mints a new QR.
- */
-const PAYJOIN_BOARD_COSIGN_FAILED_ERROR = 'board cosign failed'
+/** The sender's proposal outlived its session before the board was ready. */
+const PAYJOIN_BOARD_PROPOSAL_EXPIRED_ERROR = 'board payjoin proposal expired'
+
+/** The board is registered, but no post of its proposal was confirmed. */
+const PAYJOIN_BOARD_UNDELIVERED_ERROR =
+  'board payjoin proposal may not have reached the sender'
 
 /**
  * A retry re-derived a proposal whose txid differs from the one bark already
@@ -133,9 +137,10 @@ const PAYJOIN_MISSING_RECEIVE_SCRIPT_ERROR =
 export {
   PAYJOIN_BIP77_SEND_TIMEOUT_MS,
   PAYJOIN_BIP78_TIMEOUT_MS,
-  PAYJOIN_BOARD_COSIGN_FAILED_ERROR,
+  PAYJOIN_BOARD_PROPOSAL_EXPIRED_ERROR,
   PAYJOIN_BOARD_TXID_MISMATCH_ERROR,
   PAYJOIN_BOARD_TXID_UNSTABLE_ERROR,
+  PAYJOIN_BOARD_UNDELIVERED_ERROR,
   PAYJOIN_DEFAULT_COORDINATION_MODE,
   PAYJOIN_DEFAULT_PJOS,
   PAYJOIN_DIRECTORY_URL,

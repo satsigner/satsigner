@@ -231,25 +231,11 @@ function hasArkBoardCosignSessionExpired(
   return funding.session !== undefined && nowMs >= funding.session.expiresAt
 }
 
-// A payjoin mailbox for a board must close before the board's cosign session,
-// so no sender can pay the funding address once the server forgot it.
-function capTtlToArkBoardCosignSession(
-  ttlMs: number,
-  funding: Pick<ArkBoardFundingInfo, 'session'>,
-  nowMs: number
-): number {
-  if (!funding.session) {
-    return ttlMs
-  }
-  return Math.min(ttlMs, funding.session.expiresAt - nowMs)
-}
-
 export {
   type ArkBoardCosignPsbt,
   type ArkBoardCosignRejection,
   buildArkBoardCosignPsbt,
   canAccountFundArkBoard,
-  capTtlToArkBoardCosignSession,
   findArkBoardIntent,
   hasArkBoardCosignSessionExpired,
   isArkBoardIntentFresh

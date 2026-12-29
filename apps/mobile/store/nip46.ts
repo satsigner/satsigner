@@ -59,6 +59,7 @@ const useNip46Store = create<Nip46State & Nip46Actions>()(
         const updated: Nip46Session = {
           ...existing,
           lastActiveAt: Date.now(),
+          pairedAt: undefined,
           relays: session.relays,
           secret: session.secret
         }

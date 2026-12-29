@@ -201,7 +201,6 @@ describe('payjoin injected dependencies', () => {
     })
     const sendParams = {
       callbacks,
-      disableOutputSubstitution: false,
       fetchImpl: noopFetch,
       outputScriptsHex: [PAYMENT_SCRIPT.toString('hex')],
       paymentAmountSats: 50_000
@@ -256,7 +255,6 @@ describe('payjoin injected dependencies', () => {
     }
     const sendParams = {
       callbacks: cancellingCallbacks,
-      disableOutputSubstitution: false,
       fetchImpl: noopFetch,
       outputScriptsHex: [PAYMENT_SCRIPT.toString('hex')],
       paymentAmountSats: 50_000
@@ -299,7 +297,6 @@ describe('payjoin injected dependencies', () => {
     })
     const sendParams = {
       callbacks,
-      disableOutputSubstitution: false,
       fetchImpl: noopFetch,
       outputScriptsHex: [PAYMENT_SCRIPT.toString('hex')],
       paymentAmountSats: 50_000

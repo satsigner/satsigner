@@ -59,6 +59,24 @@ describe('efficiency UTXO Selection Algorithm', () => {
     expect(result.fee).toBe(150) // 10000 - 9850, the absorbed leftover
   })
 
+  it('should find inputs for every amount the coins can pay', () => {
+    const utxos = createMockUtxos([
+      546, 5000, 7412, 9999, 10_000, 12_345, 19_700, 20_001, 27_500, 33_333,
+      48_211, 60_000, 81_250, 99_871
+    ])
+    const failedAmounts: number[] = []
+    for (let amount = 1000; amount <= 420_000; amount += 1397) {
+      const result = selectEfficientUtxos(utxos, amount, 1)
+      const covered =
+        sumInputs(result.inputs) === amount + result.change + result.fee
+      if (result.error || !covered) {
+        failedAmounts.push(amount)
+      }
+    }
+
+    expect(failedAmounts).toStrictEqual([])
+  })
+
   it('should keep a change output when the leftover exceeds the cost of change', () => {
     const utxos = createMockUtxos([10_000])
     const targetAmount = 5000

@@ -6,20 +6,10 @@ import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Typography } from '@/styles'
+import type { LNURLPayResponse } from '@/types/models/Lightning'
 import type { DisplayPreferences } from '@/types/ui/displayPreferences'
 import { satsToFiat } from '@/utils/fiat'
 import { formatNumber } from '@/utils/format'
-
-type LNURLPayResponse = {
-  callback: string
-  maxSendable: number
-  minSendable: number
-  metadata: string
-  tag: 'payRequest'
-  commentAllowed?: number
-  nostrPubkey?: string
-  allowsNostr?: boolean
-}
 
 type SSLNURLDetailsProps = Pick<
   DisplayPreferences,
@@ -70,6 +60,8 @@ function SSLNURLDetails({
     return null
   }
 
+  const acceptsComment = Boolean(lnurlDetails?.commentAllowed)
+
   return (
     <SSVStack gap="sm" style={styles.lnurlDetails}>
       <SSText uppercase>{t('lightning.lnurlDetails.title')}</SSText>
@@ -101,7 +93,7 @@ function SSLNURLDetails({
                   )} sats`}
             </SSText>
           </SSHStack>
-          {showCommentInfo && lnurlDetails.commentAllowed && (
+          {showCommentInfo && acceptsComment && (
             <SSHStack gap="xs" style={styles.detailRow}>
               <SSText color="muted" style={styles.detailLabel}>
                 {t('lightning.lnurlDetails.commentAllowed')}
@@ -135,14 +127,17 @@ function SSLNURLDetails({
               </SSHStack>
             )}
           </SSVStack>
-          {onCommentChange && (
+          {onCommentChange && acceptsComment && (
             <SSVStack gap="xs">
-              <SSText color="muted">Comment (optional)</SSText>
+              <SSText color="muted">
+                {t('lightning.lnurlDetails.comment')}
+              </SSText>
               <TextInput
                 style={[styles.input, inputStyles]}
                 value={comment || ''}
                 onChangeText={onCommentChange}
-                placeholder="Enter comment"
+                placeholder={t('lightning.lnurlDetails.commentPlaceholder')}
+                maxLength={lnurlDetails.commentAllowed}
                 placeholderTextColor="#666"
                 editable={!isFetching}
               />

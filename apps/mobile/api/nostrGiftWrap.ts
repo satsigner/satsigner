@@ -142,6 +142,14 @@ function parseJson(json: string): unknown {
   }
 }
 
+/** A rumor put back together from its parts, only when they hash to its id. */
+function restoreRumor(
+  unsigned: Omit<NostrRumor, 'id'>,
+  id: string
+): NostrRumor | null {
+  return getEventHash(unsigned) === id ? { ...unsigned, id } : null
+}
+
 /** A rumor we stored as JSON, only when its id still matches its content. */
 function parseStoredRumor(json: string): NostrRumor | null {
   const parsed = StoredRumorSchema.safeParse(parseJson(json))
@@ -149,7 +157,7 @@ function parseStoredRumor(json: string): NostrRumor | null {
     return null
   }
   const { id, ...unsigned } = parsed.data
-  return getEventHash(unsigned) === id ? parsed.data : null
+  return restoreRumor(unsigned, id)
 }
 
 function toNdkEvent(event: NostrEvent): NDKEvent {
@@ -165,6 +173,7 @@ export {
   createDerivedWrapDeletion,
   deriveWrapSecretKey,
   parseStoredRumor,
+  restoreRumor,
   toNdkEvent
 }
 export type { NostrRumor }

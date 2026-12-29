@@ -13,6 +13,7 @@ export function useHistoryChartDisplay(): HistoryChartDisplay {
     fiatCurrency,
     fiatEnabled,
     historicalFiatEnabled,
+    privacyMode,
     useZeroPadding
   } = useDisplayPreferences()
   const [
@@ -52,6 +53,7 @@ export function useHistoryChartDisplay(): HistoryChartDisplay {
       historicalFiatEnabled,
       showHistoricalFiatLine
     }),
+    privacyMode,
     showAmount,
     showFiatAtTxTime,
     showFiatOnChart,

@@ -8,7 +8,6 @@ import SSTransactionCard from '@/components/SSTransactionCard'
 import { useExplorerAddressTxDetails } from '@/hooks/useExplorerAddressTxDetails'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn as _tn } from '@/locales'
-import { useBlockchainStore } from '@/store/blockchain'
 import { Colors, Layout } from '@/styles'
 import type { Transaction } from '@/types/models/Transaction'
 import type { DisplayPreferences } from '@/types/ui/displayPreferences'
@@ -50,10 +49,6 @@ function SSExplorerAddressTransactions({
   onOpenFiatSettings,
   ...display
 }: SSExplorerAddressTransactionsProps) {
-  const blockchainHeight = useBlockchainStore(
-    (state) => state.lastKnownBlockHeight
-  )
-
   const {
     data: transactions,
     isError,
@@ -61,6 +56,7 @@ function SSExplorerAddressTransactions({
     loadDetails,
     loadDetailsFromMempool,
     requested,
+    tipHeight,
     useMempool
   } = useExplorerAddressTxDetails({
     address,
@@ -131,7 +127,7 @@ function SSExplorerAddressTransactions({
             <SSTransactionCard
               key={transaction.id}
               transaction={transaction}
-              blockHeight={blockchainHeight}
+              blockHeight={tipHeight}
               {...display}
               onPress={() => onOpenTransaction(transaction.id)}
               onOpenFiatSettings={onOpenFiatSettings}

@@ -1,5 +1,16 @@
+// Real nostr-tools: the shared manual mock does not round-trip an npub.
+jest.mock<typeof import('nostr-tools')>('nostr-tools', () =>
+  jest.requireActual('nostr-tools')
+)
+
+import { nip19 } from 'nostr-tools'
+
+import type { Account } from '@/types/models/Account'
 import type { NostrDM } from '@/types/models/Nostr'
-import { applyDeviceDeletionRumor } from '@/utils/nostrDeviceChat'
+import {
+  applyDeviceDeletionRumor,
+  getDeletableOwnMessages
+} from '@/utils/nostrDeviceChat'
 
 const mockRemoveAccountDms = jest.fn()
 const mockTombstoneMessages = jest.fn()
@@ -91,5 +102,26 @@ describe('applyDeviceDeletionRumor', () => {
       [{ author: INTRUDER, messageId: LATE_ID }],
       expect.any(Number)
     )
+  })
+})
+
+describe('getDeletableOwnMessages', () => {
+  function accountWith(dms: NostrDM[]) {
+    // Test double: only the fields the filter reads.
+    return {
+      nostr: { deviceNpub: nip19.npubEncode(AUTHOR), dms }
+    } as unknown as Account
+  }
+
+  it('keeps only sent messages of this device', () => {
+    const other = { ...mockStoredMessage, author: INTRUDER, id: LATE_ID }
+    const pending = { ...mockStoredMessage, id: '3'.repeat(64), pending: true }
+    const legacy = { ...mockStoredMessage, id: 'pending-1' }
+
+    expect(
+      getDeletableOwnMessages(
+        accountWith([mockStoredMessage, other, pending, legacy])
+      )
+    ).toStrictEqual([mockStoredMessage])
   })
 })

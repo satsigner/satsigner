@@ -3,6 +3,7 @@ import * as Sharing from 'expo-sharing'
 import { useState } from 'react'
 import {
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   View,
@@ -232,6 +233,17 @@ function ExifMetaSection({ exif }: { exif: ImageExifData }) {
   )
 }
 
+async function saveImageIfAny(uri: string | null) {
+  if (!uri) {
+    return
+  }
+  try {
+    await saveImage(uri)
+  } catch {
+    // sharing cancelled or unavailable — silently ignored
+  }
+}
+
 export default function SSImageActionsSheet({
   selectedImage,
   onDismiss
@@ -240,41 +252,63 @@ export default function SSImageActionsSheet({
   const { height: windowHeight } = useWindowDimensions()
   const insets = useSafeAreaInsets()
   const translateY = useSharedValue(windowHeight)
+  const isClosing = useSharedValue(false)
+  const [imageToSave, setImageToSave] = useState<string | null>(null)
 
-  function handleDismiss() {
-    setShowMeta(false)
-    onDismiss()
+  function handleModalGone() {
+    setImageToSave(null)
+    void saveImageIfAny(imageToSave)
   }
 
-  function dismissWithAnimation() {
+  function handleDismiss(imageUri: string | null) {
+    setShowMeta(false)
+    onDismiss()
+    if (Platform.OS === 'ios') {
+      setImageToSave(imageUri)
+      return
+    }
+    void saveImageIfAny(imageUri)
+  }
+
+  // A second tap while the sheet slides out would drop the image to save.
+  function closeSheet(imageUri: string | null) {
+    if (isClosing.get()) {
+      return
+    }
+    isClosing.set(true)
     translateY.set(
       withTiming(windowHeight, { duration: 220 }, (finished) => {
         if (finished) {
-          scheduleOnRN(handleDismiss)
+          scheduleOnRN(handleDismiss, imageUri)
         }
       })
     )
+  }
+
+  function dismissWithAnimation() {
+    closeSheet(null)
   }
 
   const pan = Gesture.Pan()
     .maxPointers(1)
     .minDistance(0)
     .onUpdate((e) => {
-      translateY.set(Math.max(0, e.translationY))
+      if (!isClosing.get()) {
+        translateY.set(Math.max(0, e.translationY))
+      }
     })
     .onEnd((e) => {
+      if (isClosing.get()) {
+        return
+      }
       const shouldDismiss =
         translateY.get() > DISMISS_DRAG_THRESHOLD ||
         e.velocityY > DISMISS_VELOCITY_Y
-      translateY.set(
-        shouldDismiss
-          ? withTiming(windowHeight, { duration: 220 }, (finished) => {
-              if (finished) {
-                scheduleOnRN(handleDismiss)
-              }
-            })
-          : withTiming(0, { duration: 200 })
-      )
+      if (shouldDismiss) {
+        scheduleOnRN(closeSheet, null)
+        return
+      }
+      translateY.set(withTiming(0, { duration: 200 }))
     })
 
   const sheetAnimatedStyle = useAnimatedStyle(() => ({
@@ -289,16 +323,9 @@ export default function SSImageActionsSheet({
     dismissWithAnimation()
   }
 
-  async function handleSaveImage() {
-    if (!selectedImage) {
-      return
-    }
-    const { uri } = selectedImage
-    dismissWithAnimation()
-    try {
-      await saveImage(uri)
-    } catch {
-      // sharing cancelled or unavailable — silently ignored
+  function handleSaveImage() {
+    if (selectedImage) {
+      closeSheet(selectedImage.uri)
     }
   }
 
@@ -307,8 +334,12 @@ export default function SSImageActionsSheet({
       visible={selectedImage !== null}
       transparent
       animationType="none"
+      // iOS only. The share sheet freezes the app when it opens over a modal
+      // that is still closing.
+      onDismiss={handleModalGone}
       onRequestClose={dismissWithAnimation}
       onShow={() => {
+        isClosing.set(false)
         translateY.set(withTiming(0, { duration: 280 }))
       }}
       statusBarTranslucent
@@ -368,7 +399,7 @@ export default function SSImageActionsSheet({
                 <SSButton
                   label={t('nostrIdentity.note.imageSave')}
                   variant="subtle"
-                  onPress={() => void handleSaveImage()}
+                  onPress={handleSaveImage}
                 />
                 <SSButton
                   label={t('nostrIdentity.note.imageViewMetadata')}

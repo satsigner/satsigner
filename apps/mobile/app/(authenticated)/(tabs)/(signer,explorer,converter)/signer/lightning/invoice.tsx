@@ -31,6 +31,7 @@ import { t } from '@/locales'
 import { Colors, Typography } from '@/styles'
 import type { LNURLWithdrawDetails } from '@/types/models/Lightning'
 import type { DetectedContent } from '@/utils/contentDetector'
+import { cleanDecimalInput } from '@/utils/decimalInput'
 import { fiatToSats, satsToFiat } from '@/utils/fiat'
 import { formatNumber } from '@/utils/format'
 import { getLndErrorMessage } from '@/utils/lndHttpError'
@@ -148,7 +149,7 @@ export default function InvoicePage() {
   }
 
   const handleFiatAmountChange = (text: string) => {
-    const cleaned = text.replaceAll(/[^0-9.]/g, '')
+    const cleaned = cleanDecimalInput(text)
     setLocalFiatAmount(cleaned)
     const fiat = Number(cleaned)
     if (!Number.isNaN(fiat) && btcPrice && btcPrice > 0) {

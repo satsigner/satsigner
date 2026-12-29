@@ -118,7 +118,7 @@ function SSEcashProofCard({
 
           <SSVStack gap="none">
             <SSText color="muted" size="xs" uppercase>
-              {t('ecash.proofs.blindingFactor')}
+              {t('ecash.proofs.signature')}
             </SSText>
             <SSPressable onPress={handleCopyC} activeOpacity={0.7}>
               <SSText type="mono" size="xs" numberOfLines={1}>

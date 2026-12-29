@@ -83,6 +83,15 @@ type ScriptHashBatchRequest<T> = {
   resultSchema: z.ZodType<T>
 }
 
+// The native socket reports a failure as text, not as an Error.
+function toConnectError(failure: unknown, host: string, port: number) {
+  if (failure instanceof Error) {
+    return failure
+  }
+  const reason = typeof failure === 'string' && failure ? ` (${failure})` : ''
+  return new Error(`Electrum server ${host}:${port} is unreachable${reason}`)
+}
+
 class ModifiedClient extends BlueWalletElectrumClient {
   // Same as the library's connectSocket, plus a connect timeout.
   override connectSocket(conn: TcpSocketInstance, port: number, host: string) {
@@ -90,8 +99,8 @@ class ModifiedClient extends BlueWalletElectrumClient {
       ? ELECTRUM_CONNECT_TOR_TIMEOUT_MS
       : ELECTRUM_CONNECT_TIMEOUT_MS
     return new Promise<void>((resolve, reject) => {
-      function handleError(error: Error) {
-        reject(error)
+      function handleError(failure: unknown) {
+        reject(toConnectError(failure, host, port))
       }
       conn.connect({ connectTimeout, host, port: Number(port) }, () => {
         conn.removeListener('error', handleError)

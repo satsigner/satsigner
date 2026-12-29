@@ -15,6 +15,7 @@ import { t } from '@/locales'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
 import { Colors } from '@/styles'
 import type { NostrRelay } from '@/types/models/Nostr'
+import { isRelayHost, stripRelayProtocol } from '@/utils/nostrRelayUrl'
 
 type RelayRowProps = {
   relay: NostrRelay
@@ -51,6 +52,10 @@ export default function NostrRelays() {
         ? prev.filter((url) => url !== relayUrl)
         : [...prev, relayUrl]
     )
+  }
+
+  function handleCustomRelayChange(value: string) {
+    setCustomRelayUrl(stripRelayProtocol(value))
   }
 
   function handleAddCustomRelay() {
@@ -129,7 +134,7 @@ export default function NostrRelays() {
                     placeholder={t('nostrIdentity.relays.inputPlaceholder')}
                     value={customRelayUrl}
                     align="left"
-                    onChangeText={setCustomRelayUrl}
+                    onChangeText={handleCustomRelayChange}
                   />
                 </View>
               </SSHStack>
@@ -137,7 +142,7 @@ export default function NostrRelays() {
                 label={t('nostrIdentity.relays.addCustom')}
                 variant="outline"
                 onPress={handleAddCustomRelay}
-                disabled={!/^[a-z0-9-]+\.[a-z0-9.-]+/i.test(customRelayUrl)}
+                disabled={!isRelayHost(customRelayUrl)}
               />
             </SSVStack>
           </SSVStack>

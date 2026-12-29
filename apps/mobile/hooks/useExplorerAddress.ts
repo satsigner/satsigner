@@ -1,23 +1,19 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
 
 import {
   fetchExplorerAddressFromBackend,
   fetchExplorerAddressFromMempool
 } from '@/api/explorerAddress'
+import { useExplorerServer } from '@/hooks/useExplorerNetwork'
 import useMempoolOracle from '@/hooks/useMempoolOracle'
-import { useBlockchainStore } from '@/store/blockchain'
 import { matchAddressNetwork } from '@/utils/bitcoin'
 import { getExplorerCapability } from '@/utils/explorerCapabilities'
 import { time } from '@/utils/time'
 
 export function useExplorerAddress(address: string | null) {
-  const [selectedNetwork, configs] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork, state.configs])
-  )
-  const { server } = configs[selectedNetwork]
-  const oracle = useMempoolOracle(selectedNetwork)
+  const { network, server } = useExplorerServer()
+  const oracle = useMempoolOracle(network)
   const [useMempool, setUseMempool] = useState(false)
   const [mempoolForAddress, setMempoolForAddress] = useState<string | null>(
     null
@@ -26,7 +22,7 @@ export function useExplorerAddress(address: string | null) {
   const capability = getExplorerCapability(server.backend, 'addressHistory')
   const backendSupported = capability.available
   const trimmed = address?.trim() ?? ''
-  const addressNetworkMatch = matchAddressNetwork(trimmed, selectedNetwork)
+  const addressNetworkMatch = matchAddressNetwork(trimmed, network)
   const isValidAddress = addressNetworkMatch === 'match'
   const mempoolEnabled = useMempool && mempoolForAddress === trimmed
   const enabled = isValidAddress && (backendSupported || mempoolEnabled)
@@ -42,7 +38,7 @@ export function useExplorerAddress(address: string | null) {
         trimmed,
         server.url,
         server.backend,
-        selectedNetwork,
+        network,
         server.rpcCredentials
       )
     },
@@ -52,7 +48,7 @@ export function useExplorerAddress(address: string | null) {
       server.backend,
       server.url,
       mempoolEnabled,
-      selectedNetwork
+      network
     ],
     staleTime: time.minutes(2)
   })
