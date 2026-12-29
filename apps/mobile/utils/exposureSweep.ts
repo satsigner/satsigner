@@ -114,11 +114,9 @@ export function buildExposureSweepDraft({
   }
 
   const output = { amount: 0, label, to: destination.address }
-  const { vsize } = estimateTransactionSize(
-    inputs,
-    [{ ...output, localId: '0' }],
-    { multisig: getMultisigSpendPolicy(account) }
-  )
+  const { vsize } = estimateTransactionSize(inputs, [output], {
+    multisig: getMultisigSpendPolicy(account)
+  })
   const fee = Math.round(feeRate * vsize)
   const amount = sumUtxoValues(inputs) - fee
   if (amount < DUST_LIMIT) {

@@ -11,6 +11,7 @@ import { receiverNativeStateIsDurable } from '@/utils/payjoinReceiverState'
 import { withReceiverSessionBip21Params } from '@/utils/payjoinSessionParams'
 
 type ReceiverStartBip21 = {
+  address?: string
   amountSats?: number
   label?: string
 }
@@ -78,11 +79,12 @@ async function recoverErrorOrExpiredSession(
 async function resolveReceiverSessionOnStart(params: {
   accountId: string
   hydrated: PayjoinSession | null
+  address?: string
   amountSats?: number
   label?: string
 }): Promise<ReceiverStartResult> {
-  const { accountId, amountSats, hydrated, label } = params
-  const bip21 = { amountSats, label }
+  const { accountId, address, amountSats, hydrated, label } = params
+  const bip21 = { address, amountSats, label }
 
   if (
     hydrated &&

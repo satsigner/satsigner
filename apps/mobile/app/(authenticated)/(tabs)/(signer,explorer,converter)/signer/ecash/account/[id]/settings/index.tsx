@@ -62,7 +62,6 @@ export default function EcashAccountSettingsPage() {
   function handleConfirmClearData() {
     setClearDataModalVisible(false)
     clearAccountData()
-    toast.success(t('ecash.success.dataCleared'))
   }
 
   function handleDeleteAccount() {

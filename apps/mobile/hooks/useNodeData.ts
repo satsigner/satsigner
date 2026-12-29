@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query'
-import { useShallow } from 'zustand/react/shallow'
 
 import {
   fetchBackendServerInfo,
@@ -7,7 +6,7 @@ import {
   fetchBitnodesNodeInfo
 } from '@/api/explorerNode'
 import { useAutoConnection } from '@/hooks/useAutoConnection'
-import { useBlockchainStore } from '@/store/blockchain'
+import { useExplorerServer } from '@/hooks/useExplorerNetwork'
 import {
   retryExplorerQuery,
   withExplorerTimeout
@@ -15,11 +14,8 @@ import {
 import { time } from '@/utils/time'
 
 export function useBackendServerInfo() {
-  const [selectedNetwork, configs] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork, state.configs])
-  )
-  const { server } = configs[selectedNetwork]
-  const isAuto = useAutoConnection()
+  const { network, server } = useExplorerServer()
+  const isAuto = useAutoConnection(network)
   const supportsServerInfo =
     (server.backend === 'electrum' || server.backend === 'rpc') &&
     Boolean(server.url)
@@ -31,7 +27,7 @@ export function useBackendServerInfo() {
         fetchBackendServerInfo(
           server.url,
           server.backend,
-          selectedNetwork,
+          network,
           server.rpcCredentials
         ),
         server.url
@@ -40,7 +36,7 @@ export function useBackendServerInfo() {
       'backend-server-info',
       server.url,
       server.backend,
-      selectedNetwork,
+      network,
       server.rpcCredentials?.username
     ],
     retry: retryExplorerQuery,
@@ -49,17 +45,14 @@ export function useBackendServerInfo() {
 }
 
 export function useBitnodesNodeInfo(enabled: boolean) {
-  const [selectedNetwork, configs] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork, state.configs])
-  )
-  const { server } = configs[selectedNetwork]
+  const { network, server } = useExplorerServer()
   // Bitnodes indexes mainnet only; don't fire for testnet/signet.
-  const isMainnet = selectedNetwork === 'bitcoin'
+  const isMainnet = network === 'bitcoin'
 
   return useQuery({
     enabled: enabled && isMainnet && Boolean(server.url),
-    queryFn: () => fetchBitnodesNodeInfo(server.url, selectedNetwork),
-    queryKey: ['bitnodes-node', server.url, selectedNetwork],
+    queryFn: () => fetchBitnodesNodeInfo(server.url, network),
+    queryKey: ['bitnodes-node', server.url, network],
     staleTime: time.hours(1)
   })
 }

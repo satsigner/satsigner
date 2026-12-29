@@ -118,25 +118,15 @@ function EcashAccountCard({
                   letterSpacing={Typography.amountLetterSpacing.header}
                 />
               )}
-              <SSText
-                size="xs"
-                style={{
-                  color: ECASH_BALANCE_LABEL_COLOR,
-                  opacity: privacyMode ? 0 : 1
-                }}
-              >
+              <SSText size="xs" style={{ color: ECASH_BALANCE_LABEL_COLOR }}>
                 {currencyUnit === 'btc' ? 'BTC' : 'sats'}
               </SSText>
             </View>
             {btcPrice > 0 && (
-              <SSText
-                size="xs"
-                style={{
-                  color: ECASH_BALANCE_LABEL_COLOR,
-                  opacity: privacyMode ? 0 : 1
-                }}
-              >
-                {formatFiatPrice(balance, btcPrice)}{' '}
+              <SSText size="xs" style={{ color: ECASH_BALANCE_LABEL_COLOR }}>
+                {privacyMode
+                  ? NOSTR_PRIVACY_MASK
+                  : formatFiatPrice(balance, btcPrice)}{' '}
                 <SSText size="xs" style={{ color: ECASH_BALANCE_LABEL_COLOR }}>
                   {fiatCurrency}
                 </SSText>

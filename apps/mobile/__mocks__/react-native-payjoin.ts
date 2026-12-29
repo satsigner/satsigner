@@ -4,6 +4,8 @@
  */
 /* eslint-disable require-await -- async signatures match the native facade */
 
+import * as bitcoinjs from 'bitcoinjs-lib'
+
 import type { PayjoinNativeRequest } from '@/types/payjoin'
 
 type ReceiverSessionInit = {
@@ -42,6 +44,12 @@ type ProcessResult =
 type MockMailbox = {
   originalPsbtBase64?: string
   proposalPsbtBase64?: string
+  senderForbidsSubstitution?: boolean
+}
+
+type ReceiverWalletChecks = {
+  isOutpointOwned: (outpoint: string) => boolean
+  isOutpointSeen: (outpoint: string) => boolean
 }
 
 const mailboxes = new Map<string, MockMailbox>()
@@ -187,10 +195,7 @@ async function receiverContributeAndFinalize(
     scriptHex: string
   },
   signedPsbtBase64: string,
-  _checks?: {
-    isOutpointOwned: (outpoint: string) => boolean
-    isOutpointSeen: (outpoint: string) => boolean
-  }
+  _checks?: ReceiverWalletChecks
 ): Promise<{
   request: PayjoinNativeRequest
   state: string
@@ -229,16 +234,41 @@ async function receiverContributeAndFinalize(
   }
 }
 
+/** Points the output that pays `fromScriptHex` at `toScriptHex`, like PDK. */
+function substituteOutput(
+  psbtBase64: string,
+  fromScriptHex: string,
+  toScriptHex: string
+): string {
+  const original = bitcoinjs.Psbt.fromBase64(psbtBase64)
+  const psbt = new bitcoinjs.Psbt()
+  for (const [index, input] of original.txInputs.entries()) {
+    psbt.addInput({
+      hash: input.hash,
+      index: input.index,
+      sequence: input.sequence,
+      witnessUtxo: original.data.inputs[index].witnessUtxo
+    })
+  }
+  for (const output of original.txOutputs) {
+    const isPayment =
+      Buffer.from(output.script).toString('hex') === fromScriptHex
+    psbt.addOutput({
+      script: isPayment ? Buffer.from(toScriptHex, 'hex') : output.script,
+      value: output.value
+    })
+  }
+  return psbt.toBase64()
+}
+
 /**
- * Zero-input board finalize: the receiver adds nothing, so the proposal is
- * the sender's original PSBT posted straight back to the mailbox.
+ * Zero-input board finalize: the proposal is the sender's original PSBT, with
+ * the payment moved to `boardScriptHex` when one is given and the sender
+ * allows it.
  */
 async function receiverFinalizeWithoutInputs(
   state: string,
-  _checks?: {
-    isOutpointOwned: (outpoint: string) => boolean
-    isOutpointSeen: (outpoint: string) => boolean
-  }
+  { boardScriptHex }: { boardScriptHex?: string; checks?: ReceiverWalletChecks }
 ): Promise<{
   request: PayjoinNativeRequest
   state: string
@@ -251,7 +281,20 @@ async function receiverFinalizeWithoutInputs(
   if (!mailbox.originalPsbtBase64) {
     throw new Error('no original proposal to finalize; poll first')
   }
-  const psbtBase64 = mailbox.originalPsbtBase64
+  const movesPayment =
+    !!boardScriptHex && boardScriptHex !== data.receiveScriptHex
+  if (movesPayment && mailbox.senderForbidsSubstitution) {
+    throw new Error(
+      'Changing the receiver output script pubkey is not allowed when output substitution is disabled'
+    )
+  }
+  const psbtBase64 = boardScriptHex
+    ? substituteOutput(
+        mailbox.originalPsbtBase64,
+        String(data.receiveScriptHex),
+        boardScriptHex
+      )
+    : mailbox.originalPsbtBase64
   mailbox.proposalPsbtBase64 = psbtBase64
   mailboxes.set(mailboxId, mailbox)
   return {
@@ -333,6 +376,7 @@ async function createSenderSession(
   const mailboxId = pjEndpoint.split('/').pop()?.split('#')[0] ?? nextId('mb')
   const mailbox = mailboxes.get(mailboxId) ?? {}
   mailbox.originalPsbtBase64 = init.originalPsbtBase64
+  mailbox.senderForbidsSubstitution = init.disableOutputSubstitution
   mailboxes.set(mailboxId, mailbox)
 
   const state = encodeState({

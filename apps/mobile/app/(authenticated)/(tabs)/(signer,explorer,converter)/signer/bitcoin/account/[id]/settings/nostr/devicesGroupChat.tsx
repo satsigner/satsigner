@@ -237,7 +237,7 @@ export default function DevicesGroupChat() {
     scrollToBottom,
     scrollToIndex,
     showNewMessages
-  } = useNostrChatScroll<ChatRow<NostrDM>>(messages.at(-1)?.id)
+  } = useNostrChatScroll<ChatRow<NostrDM>>(messages.at(-1)?.id, handleLoadOlder)
   const todayStart = useLocalDayStart()
 
   const chatKey = deviceChatKey(accountId ?? '')
@@ -429,7 +429,7 @@ export default function DevicesGroupChat() {
       handleOpenMessage(parentId)
       return
     }
-    scrollToIndex(index)
+    void scrollToIndex(index)
   }
 
   function handleLoadOlder() {
@@ -520,7 +520,6 @@ export default function DevicesGroupChat() {
                   getItemType={getRowType}
                   extraData={rowContext}
                   maintainVisibleContentPosition={CHAT_VISIBLE_CONTENT_POSITION}
-                  onStartReached={handleLoadOlder}
                   {...scrollHandlers}
                   scrollEventThrottle={16}
                 />

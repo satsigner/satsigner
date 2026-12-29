@@ -102,7 +102,10 @@ function SSTimeAgoText({
   }
 
   return (
+    // Without the key, a list row that is reused for a newer date compares it
+    // with the time at which it showed the old one.
     <TimeAgo
+      key={date.getTime()}
       date={date}
       live={live}
       component={(props: { children?: React.ReactNode }) => {

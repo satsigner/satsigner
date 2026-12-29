@@ -71,8 +71,16 @@ const QUICK_CHECK_ESPLORA_PARALLEL_REQUESTS = 4
 const BDK_ELECTRUM_BATCH_SIZE = 50
 const BDK_ESPLORA_PARALLEL_REQUESTS = 4
 
+// Longest wait of BDK's Electrum client on one connect, read or write. It
+// connects while the JS thread is blocked, so without a limit a server that
+// accepts the connection and then stays silent freezes the app.
+const BDK_ELECTRUM_TIMEOUT_SECS = 30
+const BDK_ELECTRUM_TOR_TIMEOUT_SECS = 60
+
 export {
   BDK_ELECTRUM_BATCH_SIZE,
+  BDK_ELECTRUM_TIMEOUT_SECS,
+  BDK_ELECTRUM_TOR_TIMEOUT_SECS,
   BDK_ESPLORA_PARALLEL_REQUESTS,
   CORE_NODE_WAIT_HEARTBEAT_MS,
   MIN_USABLE_CHECKPOINT_HEIGHT,

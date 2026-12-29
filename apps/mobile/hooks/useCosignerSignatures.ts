@@ -15,6 +15,7 @@ import {
   combineSignaturesForSharing,
   getCollectedSignedPsbts,
   hasAllRequiredSignatures,
+  lacksCosignerSignature,
   validateCosignerSignatures
 } from '@/utils/psbt'
 
@@ -63,7 +64,7 @@ export function useCosignerSignatures({
     updateSignedPsbt,
     convertPsbtToFinalTransaction,
     handleSignWithLocalKey,
-    handleSignWithSeedQR
+    handleSignWithMnemonic
   } = usePSBTManagement({
     account,
     decryptedKeys,
@@ -121,6 +122,15 @@ export function useCosignerSignatures({
       onNotice({ key: result.errorKey, type: 'error' })
       return false
     }
+    const cosignerKey =
+      decryptedKeys[cosignerIndex] ?? account?.keys[cosignerIndex]
+    if (cosignerKey && lacksCosignerSignature(result.boundData, cosignerKey)) {
+      onNotice({
+        key: 'transaction.preview.missingCosignerSignature',
+        type: 'error'
+      })
+      return false
+    }
     updateSignedPsbt(cosignerIndex, result.boundData)
     return true
   }
@@ -163,7 +173,7 @@ export function useCosignerSignatures({
     ),
     importSignedDataMatchingPsbt,
     signWithLocalKey: handleSignWithLocalKey,
-    signWithMnemonic: handleSignWithSeedQR,
+    signWithMnemonic: handleSignWithMnemonic,
     signedPsbt,
     signedPsbts,
     validationResults
