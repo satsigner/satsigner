@@ -22,21 +22,20 @@ import {
   DASHBOARD_TEXT_PRIMARY
 } from '@/constants/dashboard'
 import { FIAT_DATA_SETTINGS_ROUTE } from '@/constants/routes'
-import { MS_PER_SECOND } from '@/constants/time'
 import { useConverterPriceHistory } from '@/hooks/useConverterPriceHistory'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn } from '@/locales'
 import { Colors } from '@/styles'
-import type { ConverterPriceChartInterval } from '@/types/ui/dashboard'
 import {
   CONVERTER_CHART_INTERVALS,
   getChartPeriodLabel
 } from '@/utils/converterPriceChart'
 import { PRIVACY_MASK, splitBtcPrice } from '@/utils/dashboardData'
 import {
-  formatCompactFiat,
+  formatPriceAxisDate,
+  formatPriceAxisValue,
   MAIN_HORIZONTAL_PAD_RATIO,
   PRICE_CHART_LOADER_SIZE,
   PRICE_CHART_PADDING,
@@ -51,44 +50,6 @@ const chartFont = require('@/assets/fonts/Geist-Medium.ttf')
 const FULL_CHART_HEIGHT = 280
 const LINE_STROKE_WIDTH = 1.75
 const FONT_SIZE = 10
-
-const SHORT_TIME_FORMATTER = new Intl.DateTimeFormat(undefined, {
-  hour: '2-digit',
-  minute: '2-digit'
-})
-const DAY_MONTH_FORMATTER = new Intl.DateTimeFormat(undefined, {
-  day: 'numeric',
-  month: 'short'
-})
-const MONTH_YEAR_FORMATTER = new Intl.DateTimeFormat(undefined, {
-  month: 'short',
-  year: '2-digit'
-})
-const YEAR_FORMATTER = new Intl.DateTimeFormat(undefined, {
-  year: 'numeric'
-})
-
-function formatAxisDate(
-  timestampSec: number,
-  interval: ConverterPriceChartInterval
-): string {
-  const date = new Date(timestampSec * MS_PER_SECOND)
-  if (interval === '1D') {
-    return SHORT_TIME_FORMATTER.format(date)
-  }
-  if (interval === '1M' || interval === 'YTD') {
-    return DAY_MONTH_FORMATTER.format(date)
-  }
-  if (interval === '1Y') {
-    return MONTH_YEAR_FORMATTER.format(date)
-  }
-  return YEAR_FORMATTER.format(date)
-}
-
-function formatYValue(value: number, logScale: boolean): string {
-  const linear = logScale ? 10 ** value : value
-  return formatCompactFiat(linear)
-}
 
 function formatChangeLabel(
   changePercent: number | null,
@@ -196,8 +157,9 @@ export default function ConverterPriceChartPage() {
   }
 
   const formatXLabel = (value: unknown) =>
-    formatAxisDate(Number(value), interval)
-  const formatYLabel = (value: unknown) => formatYValue(Number(value), logScale)
+    formatPriceAxisDate(Number(value), chart.periodDays)
+  const formatYLabel = (value: unknown) =>
+    formatPriceAxisValue(Number(value), chart.periodDays, logScale)
 
   const dotColor =
     chart.source === 'remote'
