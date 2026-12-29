@@ -29,10 +29,7 @@ import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn } from '@/locales'
 import { Colors } from '@/styles'
-import type {
-  ConverterPriceChartInterval,
-  ConverterPricePoint
-} from '@/types/ui/dashboard'
+import type { ConverterPriceChartInterval } from '@/types/ui/dashboard'
 import { CONVERTER_CHART_INTERVALS } from '@/utils/converterPriceChart'
 import { PRIVACY_MASK, splitBtcPrice } from '@/utils/dashboardData'
 import {
@@ -41,9 +38,9 @@ import {
   PRICE_CHART_LOADER_SIZE,
   PRICE_CHART_PADDING,
   PRICE_CHART_TICK_COUNT,
-  priceDomainFromData
+  priceDomainFromData,
+  toPriceChartPoints
 } from '@/utils/priceChart'
-import type { PriceChartPoint } from '@/utils/priceChart'
 
 const tl = tn('converter.priceChart')
 const chartFont = require('@/assets/fonts/Geist-Medium.ttf')
@@ -83,18 +80,6 @@ function formatAxisDate(
     return MONTH_YEAR_FORMATTER.format(date)
   }
   return YEAR_FORMATTER.format(date)
-}
-
-function toChartPoints(
-  points: ConverterPricePoint[],
-  logScale: boolean
-): PriceChartPoint[] {
-  return points
-    .filter((point) => point.price > 0)
-    .map((point) => ({
-      price: logScale ? Math.log10(point.price) : point.price,
-      x: point.time
-    }))
 }
 
 function formatYValue(value: number, logScale: boolean): string {
@@ -168,8 +153,8 @@ export default function ConverterPriceChartPage() {
     setInterval
   } = useConverterPriceHistory({ fetchRemoteSeries: true })
 
-  const chartPoints = toChartPoints(chart.points, logScale)
-  const chartDomain = priceDomainFromData(chartPoints)
+  const chartPoints = toPriceChartPoints(chart.points, logScale)
+  const chartDomain = priceDomainFromData(chartPoints, logScale)
   const latestPointPrice = chart.points.at(-1)?.price ?? 0
   const spotPrice = btcPrice > 0 ? btcPrice : latestPointPrice
   const spotDisplay =

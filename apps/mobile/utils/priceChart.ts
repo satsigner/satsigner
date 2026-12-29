@@ -1,4 +1,5 @@
 import { MS_PER_SECOND } from '@/constants/time'
+import type { ConverterPricePoint } from '@/types/ui/dashboard'
 import { formatNumber } from '@/utils/format'
 
 export const PRICE_CHART_DAYS = 30
@@ -39,13 +40,25 @@ function numberPair(a: number, b: number): [number, number] {
   return [a, b]
 }
 
+export function toPriceChartPoints(
+  points: ConverterPricePoint[],
+  logScale: boolean
+): PriceChartPoint[] {
+  return points.map(({ price, time }) => ({
+    price: logScale ? Math.log10(price) : price,
+    x: time
+  }))
+}
+
 export function priceDomainFromData(
-  data: PriceChartPoint[]
+  data: PriceChartPoint[],
+  logScale = false
 ): PriceChartDomain | undefined {
   if (data.length === 0) {
     return undefined
   }
-  const prices = data.map((d) => d.price).filter((p) => p > 0)
+  // Zero marks a missing linear price, but it is the logarithm of a price of 1.
+  const prices = data.map((d) => d.price).filter((p) => logScale || p > 0)
   const xValues = data.map((d) => d.x)
   if (prices.length === 0 || xValues.length === 0) {
     return undefined
