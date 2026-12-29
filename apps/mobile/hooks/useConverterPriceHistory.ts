@@ -81,7 +81,7 @@ export function useConverterPriceHistory({
         oracle.getHistoricalPriceSeries(fiatCurrency),
         oracle.baseUrl
       )
-      // The API sends every hour since 2010.
+      // The API always sends its whole history, which starts in 2010.
       return sliceSeriesByInterval(series, REMOTE_INTERVAL)
     },
     queryKey: ['converter-price-history-remote', fiatCurrency, apiUrl],
