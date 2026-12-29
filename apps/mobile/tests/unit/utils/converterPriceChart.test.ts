@@ -111,6 +111,25 @@ describe('converterPriceChart', () => {
     ])
   })
 
+  it('leaves out rows without a price for the currency', () => {
+    const merged = mergeSeriesWithRemoteSpot({
+      btcPrice: 0,
+      fetchCurrentPrices: false,
+      fetchHistoricalPrices: true,
+      localSeries: [],
+      priceFetchedAtSec: null,
+      priceSource: 'none',
+      remoteSeries: [
+        { price: 7_900_000, time: 100 },
+        { price: -1, time: 200 },
+        { price: 0, time: 300 },
+        { price: 7_950_000, time: 400 }
+      ]
+    })
+
+    expect(merged.map((point) => point.time)).toStrictEqual([100, 400])
+  })
+
   it('computes min, max, and change from the full selected window before downsampling', () => {
     const startSec = Math.floor(Date.UTC(2020, 0, 1) / 1000)
     const series = makeDailySeries(startSec, 500, 10_000)

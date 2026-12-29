@@ -138,7 +138,10 @@ export function mergeSeriesWithRemoteSpot({
     }
   }
 
-  const points = [...merged.values()].toSorted((a, b) => a.time - b.time)
+  // The API sends -1 for a currency it has no price of at that time.
+  const points = [...merged.values()]
+    .filter((point) => point.price > 0)
+    .toSorted((a, b) => a.time - b.time)
   const lastPoint = points.at(-1)
 
   if (
