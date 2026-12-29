@@ -157,6 +157,8 @@ export type SplitAmount = {
 }
 
 export const EMPTY_VALUE = '—'
+const PRICE_BELOW_ONE_DECIMALS = 2
+const PRICE_CHANGE_DECIMALS = 1
 // Marks where an amount node goes inside a translated sentence.
 export const AMOUNT_SLOT = '\u0000'
 
@@ -226,7 +228,37 @@ export function splitBtcPrice(price: number, currency: string): SplitAmount {
   if (price <= 0) {
     return { unit: '', value: EMPTY_VALUE }
   }
-  return { unit: currency, value: Math.round(price).toLocaleString('en-US') }
+  const maximumFractionDigits = price < 1 ? PRICE_BELOW_ONE_DECIMALS : 0
+  return {
+    unit: currency,
+    value: price.toLocaleString('en-US', { maximumFractionDigits })
+  }
+}
+
+export function formatMaskedBtcPrice(
+  price: number | null,
+  currency: string,
+  privacyMode: boolean
+): string {
+  return privacyMode ? PRIVACY_MASK : splitBtcPrice(price ?? 0, currency).value
+}
+
+export function formatPriceChange(
+  changePercent: number | null,
+  privacyMode: boolean
+): string | null {
+  if (privacyMode) {
+    return PRIVACY_MASK
+  }
+  if (changePercent === null) {
+    return null
+  }
+  const sign = changePercent > 0 ? '+' : ''
+  const value = changePercent.toLocaleString('en-US', {
+    maximumFractionDigits: PRICE_CHANGE_DECIMALS,
+    minimumFractionDigits: PRICE_CHANGE_DECIMALS
+  })
+  return `${sign}${value}%`
 }
 
 export function plainAmount(value: string | number, unit = ''): SplitAmount {

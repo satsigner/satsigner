@@ -32,7 +32,7 @@ import {
   CONVERTER_CHART_INTERVALS,
   getChartPeriodLabel
 } from '@/utils/converterPriceChart'
-import { PRIVACY_MASK, splitBtcPrice } from '@/utils/dashboardData'
+import { formatMaskedBtcPrice, formatPriceChange } from '@/utils/dashboardData'
 import { maskAxisTick } from '@/utils/historyChart'
 import {
   formatPriceAxisDate,
@@ -51,20 +51,6 @@ const chartFont = require('@/assets/fonts/Geist-Medium.ttf')
 const FULL_CHART_HEIGHT = 280
 const LINE_STROKE_WIDTH = 1.75
 const FONT_SIZE = 10
-
-function formatChangeLabel(
-  changePercent: number | null,
-  privacyMode: boolean
-): string | null {
-  if (privacyMode) {
-    return PRIVACY_MASK
-  }
-  if (changePercent === null) {
-    return null
-  }
-  const sign = changePercent > 0 ? '+' : ''
-  return `${sign}${changePercent.toFixed(1)}%`
-}
 
 function renderPriceLine({
   points
@@ -122,35 +108,12 @@ export default function ConverterPriceChartPage() {
   const chartDomain = priceDomainFromData(chartPoints, logScale)
   const latestPointPrice = chart.points.at(-1)?.price ?? 0
   const spotPrice = btcPrice > 0 ? btcPrice : latestPointPrice
-  const spotDisplay =
-    privacyMode || spotPrice <= 0
-      ? privacyMode
-        ? PRIVACY_MASK
-        : '--'
-      : splitBtcPrice(spotPrice, fiatCurrency).value
-
-  const changeLabel = formatChangeLabel(chart.periodChangePercent, privacyMode)
+  const changeLabel = formatPriceChange(chart.periodChangePercent, privacyMode)
   const isPositive = (chart.periodChangePercent ?? 0) >= 0
 
   const firstPrice = chart.points[0]?.price ?? null
-  const lowDisplay =
-    chart.minPrice !== null && !privacyMode
-      ? splitBtcPrice(chart.minPrice, fiatCurrency).value
-      : privacyMode
-        ? PRIVACY_MASK
-        : '--'
-  const highDisplay =
-    chart.maxPrice !== null && !privacyMode
-      ? splitBtcPrice(chart.maxPrice, fiatCurrency).value
-      : privacyMode
-        ? PRIVACY_MASK
-        : '--'
-  const openDisplay =
-    firstPrice !== null && !privacyMode
-      ? splitBtcPrice(firstPrice, fiatCurrency).value
-      : privacyMode
-        ? PRIVACY_MASK
-        : '--'
+  const formatPrice = (price: number | null) =>
+    formatMaskedBtcPrice(price, fiatCurrency, privacyMode)
 
   const chartBleedStyle = {
     marginLeft: -screenWidth * MAIN_HORIZONTAL_PAD_RATIO,
@@ -186,7 +149,7 @@ export default function ConverterPriceChartPage() {
               <SSVStack gap="none">
                 <SSHStack gap="sm" style={styles.spotRow}>
                   <SSText size="3xl" type="mono" weight="light">
-                    {spotDisplay}
+                    {formatPrice(spotPrice)}
                   </SSText>
                   <SSText size="md" color="muted">
                     {fiatCurrency}
@@ -361,9 +324,18 @@ export default function ConverterPriceChartPage() {
             ) : null}
 
             <SSHStack gap="sm" style={styles.statsRow}>
-              <StatTile label={tl('statLow')} value={lowDisplay} />
-              <StatTile label={tl('statHigh')} value={highDisplay} />
-              <StatTile label={tl('statOpen')} value={openDisplay} />
+              <StatTile
+                label={tl('statLow')}
+                value={formatPrice(chart.minPrice)}
+              />
+              <StatTile
+                label={tl('statHigh')}
+                value={formatPrice(chart.maxPrice)}
+              />
+              <StatTile
+                label={tl('statOpen')}
+                value={formatPrice(firstPrice)}
+              />
             </SSHStack>
           </SSVStack>
         </ScrollView>

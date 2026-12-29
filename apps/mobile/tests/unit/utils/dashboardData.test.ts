@@ -14,6 +14,8 @@ import {
   countSignerBalanceAccounts,
   didLastFetchFail,
   formatBtcPrice,
+  formatMaskedBtcPrice,
+  formatPriceChange,
   formatFiatValue,
   formatSatsCompact,
   PRIVACY_MASK,
@@ -462,6 +464,20 @@ describe('dashboardData', () => {
       onchainSats: 30_000,
       remoteSats: 0
     })
+  })
+
+  it('shows the first bitcoin prices and what changed since', () => {
+    expect(formatMaskedBtcPrice(0.0505, 'USD', false)).toBe('0.05')
+    expect(formatMaskedBtcPrice(125_073.4, 'USD', false)).toBe('125,073')
+    expect(formatMaskedBtcPrice(null, 'USD', false)).toBe('—')
+    expect(formatPriceChange(54_010_948.44, false)).toBe('+54,010,948.4%')
+    expect(formatPriceChange(-3.25, false)).toBe('-3.3%')
+    expect(formatPriceChange(null, false)).toBeNull()
+  })
+
+  it('hides prices and changes in privacy mode', () => {
+    expect(formatMaskedBtcPrice(125_073, 'USD', true)).toBe(PRIVACY_MASK)
+    expect(formatPriceChange(12, true)).toBe(PRIVACY_MASK)
   })
 
   it('uses priceFetchedAtSec for converter chart point and 12-hour append check', () => {

@@ -26,7 +26,7 @@ import type {
   ConverterPriceChartInterval
 } from '@/types/ui/dashboard'
 import { getChartPeriodLabel } from '@/utils/converterPriceChart'
-import { PRIVACY_MASK, splitBtcPrice } from '@/utils/dashboardData'
+import { formatMaskedBtcPrice, formatPriceChange } from '@/utils/dashboardData'
 
 const CHART_WIDTH = 300
 const CHART_HEIGHT = 76
@@ -81,17 +81,6 @@ function buildChartPaths(points: ConverterPriceChartData['points']) {
       : ''
 
   return { areaPath, last, linePath }
-}
-
-function formatChangePercent(change: number | null, privacyMode: boolean) {
-  if (privacyMode) {
-    return PRIVACY_MASK
-  }
-  if (change === null) {
-    return ''
-  }
-  const sign = change > 0 ? '+' : ''
-  return `${sign}${change.toFixed(1)}%`
 }
 
 function IntervalBar({
@@ -178,19 +167,8 @@ function SSDashboardPriceChart({
   }
 
   const { areaPath, last, linePath } = buildChartPaths(chart.points)
-  const changeLabel = formatChangePercent(
-    chart.periodChangePercent,
-    privacyMode
-  )
+  const changeLabel = formatPriceChange(chart.periodChangePercent, privacyMode)
   const isPositive = (chart.periodChangePercent ?? 0) >= 0
-  const lowFormatted =
-    chart.minPrice !== null && !privacyMode
-      ? splitBtcPrice(chart.minPrice, fiatCurrency).value
-      : PRIVACY_MASK
-  const highFormatted =
-    chart.maxPrice !== null && !privacyMode
-      ? splitBtcPrice(chart.maxPrice, fiatCurrency).value
-      : PRIVACY_MASK
 
   return (
     <SSVStack gap="xs">
@@ -226,11 +204,15 @@ function SSDashboardPriceChart({
       <SSHStack justifyBetween style={styles.footerRow}>
         <SSDashboardMeta mono tone="faint">
           {t('dashboard.converter.chartRange', {
-            high: highFormatted,
-            low: lowFormatted
+            high: formatMaskedBtcPrice(
+              chart.maxPrice,
+              fiatCurrency,
+              privacyMode
+            ),
+            low: formatMaskedBtcPrice(chart.minPrice, fiatCurrency, privacyMode)
           })}
         </SSDashboardMeta>
-        {changeLabel !== '' && (
+        {changeLabel !== null && (
           <SSText
             size="xs"
             type="mono"
