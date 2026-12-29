@@ -189,6 +189,20 @@ describe('nostr feed fetchers', () => {
       expect(getOrCreateNdk).toHaveBeenCalledTimes(2)
     })
 
+    it('counts the relays that join while the request is open', async () => {
+      const ndk = relaysUp([])
+      const relays = [{ url: 'wss://one.test' }, { url: 'wss://two.test' }]
+      ndk.pool.connectedRelays = () =>
+        ndk.filters.length > 0 ? relays : relays.slice(0, 1)
+
+      const result = await new NostrAPI(RELAYS).fetchKind3FollowingPubkeys(
+        SELF_NPUB
+      )
+
+      expect(result.data.kind3Found).toBe(false)
+      expect(result.data.connectedRelayCount).toBe(2)
+    })
+
     it('caches an empty follow list when the kind 3 follows nobody', async () => {
       setNostrFollowCache(SELF_NPUB, [FRIEND_A])
       relaysUp([makeEvent({ kind: 3, tags: [] })])

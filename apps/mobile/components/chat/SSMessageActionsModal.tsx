@@ -23,6 +23,8 @@ type SSMessageActionsModalProps = {
   onClose: () => void
   /** Reactions are offered (NIP-17 threads) only when this is set. */
   onReact?: (emoji: string) => void
+  /** Offered only for messages that failed to send. */
+  onResend?: () => void
 }
 
 function ReactionChoice({
@@ -58,7 +60,8 @@ function SSMessageActionsModal({
   onCopy,
   onDetails,
   onClose,
-  onReact
+  onReact,
+  onResend
 }: SSMessageActionsModalProps) {
   return (
     <SSModal visible={visible} onClose={onClose}>
@@ -73,10 +76,17 @@ function SSMessageActionsModal({
             ))}
           </SSHStack>
         ) : null}
+        {onResend ? (
+          <SSButton
+            label={t('nostrIdentity.chat.message.resend')}
+            onPress={onResend}
+          />
+        ) : null}
         {canReply ? (
           <SSButton
             label={t('nostrIdentity.chat.message.reply')}
             onPress={onReply}
+            variant={onResend ? 'outline' : 'default'}
           />
         ) : null}
         <SSButton

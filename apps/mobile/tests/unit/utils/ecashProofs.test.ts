@@ -2,9 +2,8 @@ import { PRIVACY_MASK } from '@/constants/privacy'
 import type { EcashProof } from '@/types/models/Ecash'
 import {
   ecashProofsToBubbleData,
-  proofsAfterMelt,
-  proofsAfterSend,
   removeSpentSecrets,
+  replaceConsumedProofs,
   uniqueProofsBySecret
 } from '@/utils/ecashProofs'
 import { formatNumber } from '@/utils/format'
@@ -20,7 +19,7 @@ describe('ecash proof accounting', () => {
     const allProofs = [proof('in-8', 8, mintA), proof('other', 4, mintB)]
     const keep = [proof('keep-3', 3, mintA)]
 
-    const remaining = proofsAfterSend(
+    const remaining = replaceConsumedProofs(
       allProofs,
       [proof('in-8', 8, mintA)],
       keep
@@ -33,7 +32,7 @@ describe('ecash proof accounting', () => {
     const mintA = 'https://mint-a.example'
     const allProofs = [proof('a', 4, mintA), proof('b', 1, mintA)]
 
-    const remaining = proofsAfterSend(allProofs, allProofs, [])
+    const remaining = replaceConsumedProofs(allProofs, allProofs, [])
 
     expect(remaining).toStrictEqual([])
   })
@@ -44,11 +43,10 @@ describe('ecash proof accounting', () => {
     const keep = [proof('keep-3', 3, mintA)]
     const change = [proof('chg-1', 1, mintA)]
 
-    const remaining = proofsAfterMelt(
+    const remaining = replaceConsumedProofs(
       allProofs,
       [proof('in-8', 8, mintA)],
-      keep,
-      change
+      [...keep, ...change]
     )
 
     expect(remaining.map((p) => p.secret).toSorted()).toStrictEqual([
@@ -68,7 +66,7 @@ describe('ecash proof accounting', () => {
 
   it('preserves proofs added while a send is pending', () => {
     const mintA = 'https://mint-a.example'
-    const remaining = proofsAfterSend(
+    const remaining = replaceConsumedProofs(
       [proof('in', 8, mintA), proof('new', 1, mintA)],
       [proof('in', 8, mintA)],
       [proof('keep', 3, mintA)]

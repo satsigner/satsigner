@@ -1,13 +1,12 @@
 import * as Print from 'expo-print'
 import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router'
-import * as Sharing from 'expo-sharing'
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import type { ViewInstance } from 'react-native'
 import { captureRef } from 'react-native-view-shot'
+import { toast } from 'sonner-native'
 
-import { getExtendedPublicKeyFromAccountKey } from '@/api/bdk'
 import { SSIconEyeOn } from '@/components/icons'
 import SSButton from '@/components/SSButton'
 import SSClipboardCopy from '@/components/SSClipboardCopy'
@@ -21,13 +20,10 @@ import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import { Colors } from '@/styles'
-import type { Account } from '@/types/models/Account'
+import type { Account, DecryptedKey } from '@/types/models/Account'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import type { Network } from '@/types/settings/blockchain'
-import {
-  getExtendedKeyFromDescriptor,
-  getFingerprintFromExtendedPublicKey
-} from '@/utils/bip32'
+import { getFingerprintFromExtendedPublicKey } from '@/utils/bip32'
 import { isElectrumDerivationPath } from '@/utils/bip39'
 import {
   getDerivationPathFromScriptVersion,
@@ -42,8 +38,13 @@ import {
   splitMultipathDescriptor
 } from '@/utils/descriptor'
 import { buildDescriptorsPdfHtml } from '@/utils/descriptorPdf'
-import { shareFile } from '@/utils/filesystem'
+import {
+  deletePrintedCopies,
+  shareFile,
+  shareTemporaryFile
+} from '@/utils/filesystem'
 import { singlesigDescriptorFromKeyPart } from '@/utils/getOutputDescriptorForKey'
+import { getKeyExtendedPublicKey } from '@/utils/key'
 import { publicDescriptorFromPrivateKey } from '@/utils/wif'
 
 type DescriptorQrItemProps = {
@@ -97,338 +98,203 @@ function captureQrDataUrl(
   }).catch(() => '')
 }
 
+async function getKeyOrigin(key: DecryptedKey, network: Network) {
+  const extendedPublicKey = await getKeyExtendedPublicKey(
+    key,
+    appNetworkToBdkNetwork(network)
+  ).catch(() => '')
+  const storedFingerprint = key.secret.fingerprint || key.fingerprint
+  if (storedFingerprint || !extendedPublicKey) {
+    return { extendedPublicKey, fingerprint: storedFingerprint ?? '' }
+  }
+  return {
+    extendedPublicKey,
+    fingerprint: getFingerprintFromExtendedPublicKey(extendedPublicKey)
+  }
+}
+
+// An account without a descriptor to show gives empty strings.
 async function buildDescriptorExports(account: Account, network: Network) {
   const isImportAddress = account.keys?.[0]?.creationType === 'importAddress'
 
   const temporaryAccount = await getAccountWithDecryptedKeys(account)
 
+  const [key] = temporaryAccount.keys
+  if (!key) {
+    return { exportString: '', separateExportString: '' }
+  }
+  const { secret } = key
+
   let descriptorString = ''
 
-  if (!temporaryAccount.keys || temporaryAccount.keys.length === 0) {
-    descriptorString = 'No keys available for account'
-  } else if (!isImportAddress) {
+  if (!isImportAddress) {
     if (temporaryAccount.policyType === 'singlesig') {
-      const [key] = temporaryAccount.keys
-      if (!key) {
-        descriptorString = 'No key data available for single signature account'
+      if (
+        key.creationType === 'importWif' &&
+        typeof secret === 'object' &&
+        secret.privateKey &&
+        secret.privateKeyCompressed !== undefined &&
+        key.scriptVersion
+      ) {
+        descriptorString =
+          publicDescriptorFromPrivateKey(
+            secret.privateKey,
+            secret.privateKeyCompressed,
+            key.scriptVersion
+          ) ?? ''
       } else {
-        const { secret } = key
-        if (
-          key.creationType === 'importWif' &&
-          typeof secret === 'object' &&
-          secret.privateKey &&
-          secret.privateKeyCompressed !== undefined &&
-          key.scriptVersion
-        ) {
-          descriptorString =
-            publicDescriptorFromPrivateKey(
-              secret.privateKey,
-              secret.privateKeyCompressed,
-              key.scriptVersion
-            ) ?? 'No descriptor available for imported private key'
-        } else {
-          let extendedPublicKey = ''
-          let fingerprint = ''
-
-          fingerprint =
-            (typeof secret === 'object' && secret.fingerprint) ||
-            key.fingerprint ||
-            ''
-
-          if (typeof secret === 'object') {
-            if (secret.extendedPublicKey) {
-              ;({ extendedPublicKey } = secret)
-            } else if (secret.externalDescriptor) {
-              extendedPublicKey = getExtendedKeyFromDescriptor(
-                secret.externalDescriptor
-              )
-            } else if (secret.mnemonic) {
-              try {
-                const extendedKey = await getExtendedPublicKeyFromAccountKey(
-                  {
-                    ...key,
-                    secret: {
-                      mnemonic: secret.mnemonic,
-                      passphrase: secret.passphrase
-                    }
-                  },
-                  appNetworkToBdkNetwork(network)
-                )
-                if (extendedKey) {
-                  extendedPublicKey = extendedKey
-                }
-              } catch {
-                // Failed to generate extended public key from mnemonic
-              }
-            }
-          }
-
-          if (!fingerprint && extendedPublicKey) {
-            fingerprint = getFingerprintFromExtendedPublicKey(extendedPublicKey)
-          }
-
-          if (!fingerprint && key.fingerprint) {
-            ;({ fingerprint } = key)
-          }
-
-          if (fingerprint && extendedPublicKey) {
-            const derivationPath = key.derivationPath || ''
-
-            const cleanDerivationPath = derivationPath.replace(/^m\/?/i, '')
-
-            const keyPart = `[${fingerprint}/${cleanDerivationPath}]${extendedPublicKey}/<0;1>/*`
-
-            descriptorString = addDescriptorChecksum(
-              singlesigDescriptorFromKeyPart(keyPart, key.scriptVersion)
-            )
-          } else {
-            descriptorString =
-              'No descriptor available - missing fingerprint or extended public key'
-          }
-        }
-      }
-    } else if (temporaryAccount.policyType === 'multisig') {
-      if (!temporaryAccount.keys || temporaryAccount.keys.length === 0) {
-        descriptorString = 'No keys available for multisig account'
-      } else {
-        const scriptVersion = temporaryAccount.keys[0]?.scriptVersion || 'P2WSH'
-        const keyCount = temporaryAccount.keys.length
-        const keysRequired = temporaryAccount.keysRequired || keyCount
-
-        const keyData = await Promise.all(
-          temporaryAccount.keys.map(async (key, index) => {
-            if (!key) {
-              return {
-                derivationPath: undefined,
-                extendedPublicKey: '',
-                fingerprint: '',
-                index
-              }
-            }
-
-            const { secret } = key
-            let extendedPublicKey = ''
-            let fingerprint = ''
-
-            fingerprint =
-              (typeof secret === 'object' && secret.fingerprint) ||
-              key.fingerprint ||
-              ''
-
-            if (typeof secret === 'object') {
-              if (secret.extendedPublicKey) {
-                ;({ extendedPublicKey } = secret)
-              } else if (secret.externalDescriptor) {
-                extendedPublicKey = getExtendedKeyFromDescriptor(
-                  secret.externalDescriptor
-                )
-              } else if (secret.mnemonic) {
-                try {
-                  const extendedKey = await getExtendedPublicKeyFromAccountKey(
-                    {
-                      ...key,
-                      secret: {
-                        mnemonic: secret.mnemonic,
-                        passphrase: secret.passphrase
-                      }
-                    },
-                    appNetworkToBdkNetwork(network)
-                  )
-                  if (extendedKey) {
-                    extendedPublicKey = extendedKey
-                  }
-                } catch {
-                  // Failed to generate extended public key from mnemonic for key ${index}
-                }
-              }
-            }
-
-            if (!fingerprint && extendedPublicKey) {
-              fingerprint =
-                getFingerprintFromExtendedPublicKey(extendedPublicKey)
-            }
-
-            if (!fingerprint && key.fingerprint) {
-              ;({ fingerprint } = key)
-            }
-
-            if (
-              !extendedPublicKey &&
-              typeof secret === 'object' &&
-              secret.externalDescriptor
-            ) {
-              extendedPublicKey = getExtendedKeyFromDescriptor(
-                secret.externalDescriptor
-              )
-            }
-
-            return {
-              derivationPath: key.derivationPath,
-              extendedPublicKey,
-              fingerprint,
-              index
-            }
-          })
+        const { extendedPublicKey, fingerprint } = await getKeyOrigin(
+          key,
+          network
         )
 
-        const validKeyData = keyData.filter(
-          (kd) => kd.fingerprint && kd.extendedPublicKey
-        )
-
-        if (validKeyData.length !== keyCount) {
-          // Missing fingerprint or extended public key for some keys
-          // Set a fallback descriptor string to indicate the issue
-          descriptorString =
-            'No descriptors available - missing fingerprint or extended public key for some keys'
-        } else {
-          const multisigScriptType =
-            getMultisigScriptTypeFromScriptVersion(scriptVersion)
-
-          const policyDerivationPath =
-            temporaryAccount.policyType === 'multisig'
-              ? getMultisigDerivationPathFromScriptVersion(
-                  multisigScriptType,
-                  network
-                )
-              : getDerivationPathFromScriptVersion(scriptVersion, network)
-
-          const cleanPolicyPath = policyDerivationPath.replace(/^m\/?/i, '')
-
-          // Sort keys by extended public key to ensure consistent ordering with other Bitcoin wallets
-          const sortedKeyData = validKeyData.toSorted((a, b) =>
-            a.extendedPublicKey.localeCompare(b.extendedPublicKey)
-          )
-
-          const keySection = sortedKeyData
-            .map(
-              ({ derivationPath, fingerprint, extendedPublicKey }) =>
-                `[${fingerprint}/${keyOriginPath(derivationPath, cleanPolicyPath)}]${extendedPublicKey}/<0;1>/*`
-            )
-            .join(',')
-
-          let finalDescriptor = ''
-          if (temporaryAccount.policyType === 'multisig') {
-            switch (multisigScriptType) {
-              case 'P2SH': {
-                finalDescriptor = `sh(sortedmulti(${keysRequired},${keySection}))`
-                break
-              }
-              case 'P2SH-P2WSH': {
-                finalDescriptor = `sh(wsh(sortedmulti(${keysRequired},${keySection})))`
-                break
-              }
-              case 'P2WSH': {
-                finalDescriptor = `wsh(sortedmulti(${keysRequired},${keySection}))`
-                break
-              }
-              case 'P2TR': {
-                finalDescriptor = `tr(sortedmulti(${keysRequired},${keySection}))`
-                break
-              }
-              default: {
-                finalDescriptor = `wsh(sortedmulti(${keysRequired},${keySection}))`
-              }
-            }
-          } else {
-            const [singleKey] = keySection.split(',')
-            switch (scriptVersion) {
-              case 'P2PKH': {
-                finalDescriptor = `pkh(${singleKey.replace(
-                  '/<0;1>/*',
-                  '/0/*'
-                )})`
-                break
-              }
-              case 'P2SH-P2WPKH': {
-                finalDescriptor = `sh(wpkh(${singleKey.replace(
-                  '/<0;1>/*',
-                  '/0/*'
-                )}))`
-                break
-              }
-              case 'P2WPKH': {
-                finalDescriptor = `wpkh(${singleKey.replace(
-                  '/<0;1>/*',
-                  '/0/*'
-                )})`
-                break
-              }
-              case 'P2TR': {
-                finalDescriptor = `tr(${singleKey.replace('/<0;1>/*', '/0/*')})`
-                break
-              }
-              default: {
-                finalDescriptor = `wpkh(${singleKey.replace(
-                  '/<0;1>/*',
-                  '/0/*'
-                )})`
-              }
-            }
-          }
-
-          descriptorString =
-            !finalDescriptor || keySection.split(',').length !== keyCount
-              ? finalDescriptor
-              : addDescriptorChecksum(finalDescriptor)
-        }
-      }
-    } else {
-      const [key] = temporaryAccount.keys
-      if (!key) {
-        descriptorString = 'No key data available for watch-only account'
-      } else {
-        const { secret } = key
-
-        if (
-          key.creationType === 'importDescriptor' &&
-          secret.externalDescriptor
-        ) {
-          descriptorString = addDescriptorChecksum(secret.externalDescriptor)
-        } else if (
-          key.creationType === 'importExtendedPub' &&
-          secret.extendedPublicKey &&
-          secret.fingerprint
-        ) {
+        if (fingerprint && extendedPublicKey) {
           const derivationPath = key.derivationPath || ''
 
           const cleanDerivationPath = derivationPath.replace(/^m\/?/i, '')
 
-          const keyPart = `[${secret.fingerprint}/${cleanDerivationPath}]${secret.extendedPublicKey}/<0;1>/*`
+          const keyPart = `[${fingerprint}/${cleanDerivationPath}]${extendedPublicKey}/<0;1>/*`
 
           descriptorString = addDescriptorChecksum(
             singlesigDescriptorFromKeyPart(keyPart, key.scriptVersion)
           )
-        } else if (
-          key.creationType === 'importAddress' &&
-          secret.externalDescriptor
-        ) {
-          descriptorString = addDescriptorChecksum(secret.externalDescriptor)
-        } else {
-          descriptorString =
-            'No descriptor available for watch-only account - missing required data'
         }
       }
-    }
-  } else {
-    const [key] = temporaryAccount.keys
-    if (!key) {
-      descriptorString = 'No key data available for imported address'
-    } else {
-      const { secret } = key
+    } else if (temporaryAccount.policyType === 'multisig') {
+      const scriptVersion = temporaryAccount.keys[0]?.scriptVersion || 'P2WSH'
+      const keyCount = temporaryAccount.keys.length
+      const keysRequired = temporaryAccount.keysRequired || keyCount
 
-      descriptorString = secret.externalDescriptor
-        ? addDescriptorChecksum(secret.externalDescriptor)
-        : 'No descriptor available for imported address - missing address data'
+      const keyData = await Promise.all(
+        temporaryAccount.keys.map(async (cosignerKey) => ({
+          ...(await getKeyOrigin(cosignerKey, network)),
+          derivationPath: cosignerKey.derivationPath
+        }))
+      )
+
+      const validKeyData = keyData.filter(
+        (kd) => kd.fingerprint && kd.extendedPublicKey
+      )
+
+      if (validKeyData.length === keyCount) {
+        const multisigScriptType =
+          getMultisigScriptTypeFromScriptVersion(scriptVersion)
+
+        const policyDerivationPath =
+          temporaryAccount.policyType === 'multisig'
+            ? getMultisigDerivationPathFromScriptVersion(
+                multisigScriptType,
+                network
+              )
+            : getDerivationPathFromScriptVersion(scriptVersion, network)
+
+        const cleanPolicyPath = policyDerivationPath.replace(/^m\/?/i, '')
+
+        // Sort keys by extended public key to ensure consistent ordering with other Bitcoin wallets
+        const sortedKeyData = validKeyData.toSorted((a, b) =>
+          a.extendedPublicKey.localeCompare(b.extendedPublicKey)
+        )
+
+        const keySection = sortedKeyData
+          .map(
+            ({ derivationPath, fingerprint, extendedPublicKey }) =>
+              `[${fingerprint}/${keyOriginPath(derivationPath, cleanPolicyPath)}]${extendedPublicKey}/<0;1>/*`
+          )
+          .join(',')
+
+        let finalDescriptor = ''
+        if (temporaryAccount.policyType === 'multisig') {
+          switch (multisigScriptType) {
+            case 'P2SH': {
+              finalDescriptor = `sh(sortedmulti(${keysRequired},${keySection}))`
+              break
+            }
+            case 'P2SH-P2WSH': {
+              finalDescriptor = `sh(wsh(sortedmulti(${keysRequired},${keySection})))`
+              break
+            }
+            case 'P2WSH': {
+              finalDescriptor = `wsh(sortedmulti(${keysRequired},${keySection}))`
+              break
+            }
+            case 'P2TR': {
+              finalDescriptor = `tr(sortedmulti(${keysRequired},${keySection}))`
+              break
+            }
+            default: {
+              finalDescriptor = `wsh(sortedmulti(${keysRequired},${keySection}))`
+            }
+          }
+        } else {
+          const [singleKey] = keySection.split(',')
+          switch (scriptVersion) {
+            case 'P2PKH': {
+              finalDescriptor = `pkh(${singleKey.replace('/<0;1>/*', '/0/*')})`
+              break
+            }
+            case 'P2SH-P2WPKH': {
+              finalDescriptor = `sh(wpkh(${singleKey.replace(
+                '/<0;1>/*',
+                '/0/*'
+              )}))`
+              break
+            }
+            case 'P2WPKH': {
+              finalDescriptor = `wpkh(${singleKey.replace('/<0;1>/*', '/0/*')})`
+              break
+            }
+            case 'P2TR': {
+              finalDescriptor = `tr(${singleKey.replace('/<0;1>/*', '/0/*')})`
+              break
+            }
+            default: {
+              finalDescriptor = `wpkh(${singleKey.replace('/<0;1>/*', '/0/*')})`
+            }
+          }
+        }
+
+        descriptorString =
+          !finalDescriptor || keySection.split(',').length !== keyCount
+            ? finalDescriptor
+            : addDescriptorChecksum(finalDescriptor)
+      }
+    } else {
+      if (
+        key.creationType === 'importDescriptor' &&
+        secret.externalDescriptor
+      ) {
+        descriptorString = addDescriptorChecksum(secret.externalDescriptor)
+      } else if (
+        key.creationType === 'importExtendedPub' &&
+        secret.extendedPublicKey &&
+        secret.fingerprint
+      ) {
+        const derivationPath = key.derivationPath || ''
+
+        const cleanDerivationPath = derivationPath.replace(/^m\/?/i, '')
+
+        const keyPart = `[${secret.fingerprint}/${cleanDerivationPath}]${secret.extendedPublicKey}/<0;1>/*`
+
+        descriptorString = addDescriptorChecksum(
+          singlesigDescriptorFromKeyPart(keyPart, key.scriptVersion)
+        )
+      } else if (
+        key.creationType === 'importAddress' &&
+        secret.externalDescriptor
+      ) {
+        descriptorString = addDescriptorChecksum(secret.externalDescriptor)
+      }
     }
+  } else if (secret.externalDescriptor) {
+    descriptorString = addDescriptorChecksum(secret.externalDescriptor)
   }
 
-  const exportString = descriptorString || 'No descriptor available'
-  const separateExportString = exportString
+  const separateExportString = descriptorString
     .split('\n')
     .filter(Boolean)
     .flatMap(splitMultipathDescriptor)
     .join('\n')
-  return { exportString, separateExportString }
+  return { exportString: descriptorString, separateExportString }
 }
 
 export default function ExportDescriptors() {
@@ -459,11 +325,8 @@ export default function ExportDescriptors() {
           await buildDescriptorExports(account, network)
         setExportContent(exportString)
         setSeparateExportContent(separateExportString)
-      } catch (error) {
-        const reason = error instanceof Error ? error.message : 'unknown reason'
-        const errorMessage = `Error generating descriptors: ${reason}`
-        setExportContent(errorMessage)
-        setSeparateExportContent(errorMessage)
+      } catch {
+        toast.error(t('account.descriptors.fetchFailed'))
       }
       setIsLoading(false)
     }
@@ -525,18 +388,17 @@ export default function ExportDescriptors() {
         ]
 
     try {
+      await deletePrintedCopies()
       const { uri } = await Print.printToFileAsync({
         base64: false,
         html: buildDescriptorsPdfHtml(account.name, sections)
       })
 
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, {
-          UTI: 'com.adobe.pdf',
-          dialogTitle: t('export.file.save'),
-          mimeType: 'application/pdf'
-        })
-      }
+      await shareTemporaryFile({
+        dialogTitle: t('export.file.save'),
+        fileUri: uri,
+        mimeType: 'application/pdf'
+      })
     } catch {
       // user cancelling the print/share sheet is not an error worth surfacing
     }

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
 import { toast } from 'sonner-native'
@@ -39,6 +39,10 @@ import type {
 import { arkSendFeeRequest } from '@/utils/ark'
 import { parseArkDestination } from '@/utils/arkDestination'
 import {
+  getArkSendErrorMessage,
+  isArkOutcomeUnknownError
+} from '@/utils/arkError'
+import {
   formatArkInvoiceLabel,
   truncateArkCounterparty
 } from '@/utils/arkMovement'
@@ -49,6 +53,15 @@ import { formatFiatPrice, formatNumber } from '@/utils/format'
 import { validateAddress } from '@/utils/validation'
 
 import { ArkInvoiceStats, styles } from '../../[id]/pay-invoice'
+
+function ArkSendConfirmTitle() {
+  return <SSText uppercase>{t('ark.send.confirmTitle')}</SSText>
+}
+
+const SCREEN_OPTIONS = {
+  headerRight: undefined,
+  headerTitle: ArkSendConfirmTitle
+}
 
 export default function ArkSendConfirmPage() {
   const router = useRouter()
@@ -117,8 +130,11 @@ export default function ArkSendConfirmPage() {
   const lnurlCommentAllowed = lnurlPayDetails?.commentAllowed
   const amountFromInvoice =
     draft?.kind === 'bolt11' ? draft.amountSatsFromInvoice : undefined
-  const effectiveAmountInput =
-    amountInput ?? (lnurlMinSats !== undefined ? String(lnurlMinSats) : '')
+  const requestedAmountSats =
+    draft && 'requestedAmountSats' in draft
+      ? draft.requestedAmountSats
+      : lnurlMinSats
+  const effectiveAmountInput = amountInput ?? String(requestedAmountSats ?? '')
   const amountSats =
     amountFromInvoice ?? (Number.parseInt(effectiveAmountInput, 10) || 0)
   const amountIsEditable = amountFromInvoice === undefined
@@ -174,6 +190,13 @@ export default function ArkSendConfirmPage() {
     void feeEstimateQuery.refetch()
   }
 
+  function returnToAccount() {
+    router.dismissTo({
+      params: { id },
+      pathname: '/signer/ark/account/[id]'
+    })
+  }
+
   function handleConfirm() {
     if (sendMutation.isPending) {
       return
@@ -188,21 +211,21 @@ export default function ArkSendConfirmPage() {
     const input = buildSendInput(draft, amountSats, comment)
     sendMutation.mutate(input, {
       onError: (error) => {
-        const reason = error instanceof Error ? error.message : 'unknown'
-        toast.error(`${t('ark.send.error.generic')}: ${reason}`)
+        toast.error(getArkSendErrorMessage(error))
+        if (isArkOutcomeUnknownError(error)) {
+          returnToAccount()
+        }
       },
       onSuccess: (outcome) => {
         toast.success(t(successToastKey(outcome)))
-        router.dismissTo({
-          params: { id },
-          pathname: '/signer/ark/account/[id]'
-        })
+        returnToAccount()
       }
     })
   }
 
   return (
     <SSMainLayout>
+      <Stack.Screen options={SCREEN_OPTIONS} />
       <SSScrollView>
         <SSVStack gap="lg" style={styles.container}>
           {parsedQuery.isLoading && (

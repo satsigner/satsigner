@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Image,
+  Platform,
   Pressable,
   ScrollView,
   Share,
@@ -30,6 +31,7 @@ import {
   NOSTR_SYNCING_MESSAGE_ROTATE_MS,
   NOSTR_TRUST_SYNC_RESTART_DELAY_MS
 } from '@/constants/nostr'
+import { useNostrRelayStatuses } from '@/hooks/useNostrRelayStatuses'
 import useNostrSync from '@/hooks/useNostrSync'
 import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
@@ -41,8 +43,11 @@ import { useNostrStore } from '@/store/nostr'
 import { Colors } from '@/styles'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import { formatDateShort } from '@/utils/date'
-import { generateColorFromNpub, getPubKeyHexFromNpub } from '@/utils/nostr'
-import { deleteOwnDeviceMessagesFromRelays } from '@/utils/nostrDeviceChat'
+import { generateColorFromNpub } from '@/utils/nostr'
+import {
+  deleteOwnDeviceMessagesFromRelays,
+  getDeletableOwnMessages
+} from '@/utils/nostrDeviceChat'
 import {
   getNostrErrorMessage,
   getNostrErrorMessageForCode
@@ -62,13 +67,10 @@ const SYNCING_MESSAGE_KEYS = [
 
 async function applyNostrAutoSyncToggle(options: {
   autoSync: boolean
-  relays: string[]
-  turnSyncOff: (relays: string[]) => Promise<void>
+  turnSyncOff: () => Promise<void>
   turnSyncOn: () => Promise<void>
 }) {
-  await (options.autoSync
-    ? options.turnSyncOff(options.relays)
-    : options.turnSyncOn())
+  await (options.autoSync ? options.turnSyncOff() : options.turnSyncOn())
 }
 
 type MemberNameBlockProps = {
@@ -128,6 +130,12 @@ function MemberNameBlock({
   )
 }
 
+// Android reports "shared" even when the user backs out, so only iOS can tell
+// that the content went somewhere.
+function isShareConfirmed(action: string) {
+  return Platform.OS === 'ios' && action === Share.sharedAction
+}
+
 export default function NostrSync() {
   const { id: accountId } = useLocalSearchParams<AccountSearchParams>()
   const [account, updateAccountNostr] = useAccountsStore(
@@ -183,9 +191,10 @@ export default function NostrSync() {
   const [deviceNpub, setDeviceNpub] = useState('')
   const [deviceColor, setDeviceColor] = useState(NOSTR_FALLBACK_NPUB_COLOR)
   const [selectedRelays, setSelectedRelays] = useState<string[]>([])
-  const [relayConnectionStatuses, setRelayConnectionStatuses] = useState<
-    Record<string, NostrRelayCheckStatus>
-  >({})
+  const relayStatuses = useNostrRelayStatuses(selectedRelays, {
+    isConnecting: isSyncing || syncState?.status === 'connecting',
+    isSyncOn: Boolean(account?.nostr?.autoSync)
+  })
   const [deletionModalVisible, setDeletionModalVisible] = useState(false)
   const [clearCachesModalVisible, setClearCachesModalVisible] = useState(false)
   const [syncingMessageIndex, setSyncingMessageIndex] = useState(0)
@@ -221,8 +230,8 @@ export default function NostrSync() {
 
   // Prefer store for device keys so we show updated values immediately after saving on manage-keys page (no stale local state)
   const displayDeviceNpub = account?.nostr?.deviceNpub ?? deviceNpub
-  const otherMembers = getOtherMembers(members, displayDeviceNpub)
   const displayDeviceNsec = account?.nostr?.deviceNsec ?? deviceNsec
+  const otherMembers = getOtherMembers(members, displayDeviceNpub)
   const deviceKind0Picture =
     account?.nostr?.devicePicture ??
     (displayDeviceNpub &&
@@ -247,14 +256,8 @@ export default function NostrSync() {
     setDeviceColor(generateColorFromNpub(account.nostr.deviceNpub))
   })
 
-  async function testRelaySync(relays: string[]) {
-    setRelayConnectionStatuses(
-      Object.fromEntries(relays.map((relay) => [relay, 'connecting']))
-    )
-    const statuses = await checkRelayStatuses(relays)
-    setRelayConnectionStatuses(statuses)
-
-    const unreachable = countDisconnected(statuses)
+  async function warnAboutUnreachableRelays(relays: string[]) {
+    const unreachable = countDisconnected(await checkRelayStatuses(relays))
     if (unreachable > 0) {
       toast.error(
         t('account.nostrSync.relaysUnreachable', {
@@ -262,13 +265,6 @@ export default function NostrSync() {
           total: relays.length
         })
       )
-    }
-
-    if (accountId) {
-      updateAccountNostr(accountId, {
-        lastUpdated: new Date(),
-        relayStatuses: statuses
-      })
     }
   }
 
@@ -328,7 +324,6 @@ export default function NostrSync() {
       clearNostrState(accountId)
       setSelectedMembers(new Set())
       setSelectedRelays([])
-      setRelayConnectionStatuses({})
       previousRelaysRef.current = []
       toast.success(t('account.nostrSync.clearCachesSuccess'))
     } catch {
@@ -337,12 +332,8 @@ export default function NostrSync() {
     setIsLoading(false)
   }
 
-  const eventCount = account?.nostr?.dms?.length ?? 0
-
-  function getDevicePubkeyHex(): string | null {
-    const npub = account?.nostr?.deviceNpub
-    return npub ? getPubKeyHexFromNpub(npub) : null
-  }
+  const deletableMessages = account ? getDeletableOwnMessages(account) : []
+  const eventCount = deletableMessages.length
 
   async function handleBackupEvents() {
     if (!account?.nostr) {
@@ -359,11 +350,13 @@ export default function NostrSync() {
       2
     )
     try {
-      await Share.share({
+      const result = await Share.share({
         message: payload,
         title: t('account.nostrSync.backupEvents')
       })
-      toast.success(t('account.nostrSync.backupSuccess'))
+      if (isShareConfirmed(result.action)) {
+        toast.success(t('account.nostrSync.backupSuccess'))
+      }
     } catch {
       toast.error(t('account.nostrSync.backupError'))
     }
@@ -378,21 +371,7 @@ export default function NostrSync() {
       toast.error(t('account.nostrSync.deletionError'))
       return
     }
-    const deviceHex = getDevicePubkeyHex()
-    if (!deviceHex) {
-      toast.error(t('account.nostrSync.deletionError'))
-      return
-    }
-    const ourMessages = (account.nostr.dms ?? []).filter(
-      (dm) =>
-        !dm.pending &&
-        dm.author &&
-        dm.author.toLowerCase() === deviceHex &&
-        typeof dm.id === 'string' &&
-        /^[a-f0-9]{64}$/i.test(dm.id)
-    )
-    const ourEventIds = ourMessages.map((dm) => dm.id)
-    if (ourEventIds.length === 0) {
+    if (deletableMessages.length === 0) {
       toast.info(t('account.nostrSync.noEventsToDelete'))
       setDeletionModalVisible(false)
       return
@@ -402,10 +381,13 @@ export default function NostrSync() {
       const api = new NostrAPI(account.nostr.relays)
       // Local messages go only once the relays took the deletion; otherwise
       // the next sync would fetch the "deleted" messages straight back.
-      await api.requestDeletion(ourEventIds, account.nostr.deviceNsec)
+      await api.requestDeletion(
+        deletableMessages.map((dm) => dm.id),
+        account.nostr.deviceNsec
+      )
       // Rumors are never published, so the request above can't reach them:
       // the wraps are what relays hold, each signed by its own derived key.
-      await deleteOwnDeviceMessagesFromRelays(account, ourMessages)
+      await deleteOwnDeviceMessagesFromRelays(account, deletableMessages)
       clearStoredDMs(account)
       updateAccountNostr(accountId, { dms: [] })
       clearNostrState(accountId)
@@ -448,10 +430,6 @@ export default function NostrSync() {
     if (previousRelaysRef.current.length === 0 && currentRelays.length > 0) {
       previousRelaysRef.current = [...currentRelays]
     }
-
-    if (acc.nostr.relayStatuses) {
-      setRelayConnectionStatuses(acc.nostr.relayStatuses)
-    }
   }
 
   function handleSyncLoadingChange(loading: boolean) {
@@ -463,21 +441,16 @@ export default function NostrSync() {
     })
   }
 
-  async function turnSyncOff(relays: string[]) {
+  async function turnSyncOff() {
     if (!accountId) {
       return
     }
     setIsSyncing(true)
     setSyncing(accountId, true)
     await nostrSyncService.stopSync(accountId)
-
-    const allRelaysDisconnected: Record<string, NostrRelayCheckStatus> =
-      Object.fromEntries(relays.map((relay) => [relay, 'disconnected']))
-    setRelayConnectionStatuses(allRelaysDisconnected)
     updateAccountNostr(accountId, {
       autoSync: false,
-      lastUpdated: new Date(),
-      relayStatuses: allRelaysDisconnected
+      lastUpdated: new Date()
     })
     setIsSyncing(false)
     setSyncing(accountId, false)
@@ -515,7 +488,7 @@ export default function NostrSync() {
     setIsSyncing(true)
     setSyncing(accountId, true)
     try {
-      await testRelaySync(updatedAccount.nostr.relays)
+      await warnAboutUnreachableRelays(updatedAccount.nostr.relays)
       void deviceAnnouncement(updatedAccount)
       await nostrSyncService.startSync(accountId, handleSyncLoadingChange)
     } catch (error) {
@@ -546,11 +519,9 @@ export default function NostrSync() {
       })
       return
     }
-    const relays = account.nostr.relays ?? []
     try {
       await applyNostrAutoSyncToggle({
         autoSync: account.nostr.autoSync,
-        relays,
         turnSyncOff,
         turnSyncOn
       })
@@ -1006,8 +977,8 @@ export default function NostrSync() {
                   {otherMembers.map((member, index) => (
                     <SSVStack key={index} gap="md">
                       {member?.npub && (
-                        <SSHStack gap="md">
-                          <SSVStack gap="xxs" style={{ flex: 0.7 }}>
+                        <SSHStack gap="sm">
+                          <SSVStack gap="xxs" style={styles.memberColumn}>
                             <Pressable
                               disabled={isSyncing}
                               onPress={() => {
@@ -1070,10 +1041,7 @@ export default function NostrSync() {
                             </Pressable>
                           </SSVStack>
                           <SSButton
-                            style={{
-                              flex: 0.25,
-                              height: 44
-                            }}
+                            style={styles.trustButton}
                             variant={
                               selectedMembers.has(member.npub)
                                 ? 'danger'
@@ -1105,8 +1073,7 @@ export default function NostrSync() {
                 <SSText center>{t('account.nostrSync.relayStatus')}</SSText>
                 <SSVStack gap="sm" style={styles.relayStatusContainer}>
                   {selectedRelays.map((relay) => {
-                    const status =
-                      relayConnectionStatuses[relay] || 'disconnected'
+                    const status = relayStatuses[relay]
                     const statusInfo = getRelayConnectionInfo(status)
 
                     return (
@@ -1179,7 +1146,7 @@ export default function NostrSync() {
         closeButtonVariant="ghost"
         fullOpacity
       >
-        <SSVStack gap="lg" style={styles.deletionModalContent}>
+        <SSVStack gap="lg" widthFull style={styles.deletionModalContent}>
           <SSText center>
             {eventCount === 0
               ? t('account.nostrSync.deletionModalZeroEvents')
@@ -1224,7 +1191,7 @@ export default function NostrSync() {
         closeButtonVariant="ghost"
         fullOpacity
       >
-        <SSVStack gap="lg" style={styles.deletionModalContent}>
+        <SSVStack gap="lg" widthFull style={styles.deletionModalContent}>
           <SSVStack gap="xs" style={styles.deletionModalWarningRow}>
             <SSIconWarning
               height={20}
@@ -1250,13 +1217,7 @@ export default function NostrSync() {
         showLabel={false}
         fullOpacity
       >
-        <SSVStack
-          style={{
-            flex: 1,
-            height: '100%',
-            justifyContent: 'center'
-          }}
-        >
+        <SSVStack widthFull style={styles.trustModalContent}>
           <SSText center size="md">
             {t('account.nostrSync.memberConfirmNew')}
           </SSText>
@@ -1342,6 +1303,9 @@ const styles = StyleSheet.create({
     height: 8,
     width: 8
   },
+  memberColumn: {
+    flex: 1
+  },
   memberNpubRow: {
     alignItems: 'center',
     marginTop: 2
@@ -1386,5 +1350,14 @@ const styles = StyleSheet.create({
   },
   syncStatusBlock: {
     alignItems: 'center'
+  },
+  trustButton: {
+    height: 44,
+    marginRight: 12,
+    width: 100
+  },
+  trustModalContent: {
+    flex: 1,
+    justifyContent: 'center'
   }
 })

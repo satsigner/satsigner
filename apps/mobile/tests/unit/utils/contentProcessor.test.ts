@@ -220,6 +220,15 @@ describe('getBitcoinContentHref', () => {
     })
   })
 
+  it('opens a raw transaction where it can be broadcast', () => {
+    expect(
+      getBitcoinContentHref(content('bitcoin_transaction', '0200'), 'acc')
+    ).toStrictEqual({
+      params: { id: 'acc' },
+      pathname: '/signer/bitcoin/account/[id]/signAndSend/signTransaction'
+    })
+  })
+
   it('leaves addresses to the output flow', () => {
     expect(
       getBitcoinContentHref(content('bitcoin_address', ADDRESS), 'acc')

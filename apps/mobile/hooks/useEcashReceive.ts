@@ -9,6 +9,7 @@ import type { EcashMint, EcashToken } from '@/types/models/Ecash'
 import type { LNURLWithdrawDetails } from '@/types/models/Lightning'
 import { prepareEcashTokenInput } from '@/utils/contentDetector'
 import { toMintInvoiceStatus } from '@/utils/ecashMintQuote'
+import { isSameMintUrl } from '@/utils/ecashMintUrl'
 import { readEcashToken } from '@/utils/ecashToken'
 import {
   decodeLNURL,
@@ -16,10 +17,6 @@ import {
   getLNURLType,
   requestLNURLWithdrawInvoice
 } from '@/utils/lnurl'
-
-function normalizeMintUrl(url: string): string {
-  return url.trim().replace(/\/+$/, '').toLowerCase()
-}
 
 type TokenSpentStatus = 'unknown' | 'checking' | 'unspent' | 'spent' | 'error'
 
@@ -61,11 +58,10 @@ export function useEcashReceive() {
   const [isAddingMint, setIsAddingMint] = useState(false)
   const [selectedMintUrlForLightning, setSelectedMintUrlForLightning] =
     useState<string | null>(null)
-  const selectedMintForLightning = selectedMintUrlForLightning
-    ? (mints.find((m) => m.url === selectedMintUrlForLightning) ?? null)
-    : mints.length === 1
-      ? mints[0]
-      : null
+  const selectedMintForLightning =
+    mints.find((mint) => mint.url === selectedMintUrlForLightning) ??
+    mints[0] ??
+    null
 
   function setSelectedMintForLightning(mint: EcashMint | null) {
     setSelectedMintUrlForLightning(mint?.url ?? null)
@@ -86,6 +82,10 @@ export function useEcashReceive() {
     ? transactions.find(({ quoteId }) => quoteId === mintQuote.quote)
     : undefined
   const invoiceStatus = toMintInvoiceStatus(invoiceTransaction?.status)
+  const isInvoiceUsable =
+    invoiceStatus === 'waiting' || invoiceStatus === 'received'
+  const isInvoiceFormLocked =
+    isCreatingQuote || (mintQuote !== null && isInvoiceUsable)
 
   function navigateToAccount() {
     router.dismissTo(
@@ -107,13 +107,14 @@ export function useEcashReceive() {
     checkTokenStatusRef.current = checkTokenStatus
   }, [checkTokenStatus])
 
-  // Compute whether the decoded token's mint matches one of the user's
-  // connected mints. We normalize to absorb trailing-slash / casing variance
-  // between mint metadata and the stored mint list.
-  const connectedMintUrls = mints.map((m) => normalizeMintUrl(m.url))
-  const tokenMintUrl = decodedToken?.mint ?? ''
-  const isTokenMintConnected =
-    !!tokenMintUrl && connectedMintUrls.includes(normalizeMintUrl(tokenMintUrl))
+  // The sender may spell the URL of the mint in another way. The proofs have to
+  // be stored under the URL of the connected mint to count in its balance.
+  const mintUrlInToken = decodedToken?.mint ?? ''
+  const connectedTokenMint = mints.find((mint) =>
+    isSameMintUrl(mint.url, mintUrlInToken)
+  )
+  const tokenMintUrl = connectedTokenMint?.url ?? mintUrlInToken
+  const isTokenMintConnected = connectedTokenMint !== undefined
 
   // Proactively check if the decoded token has already been claimed so we can
   // warn the user *before* they press redeem (instead of failing silently at
@@ -309,21 +310,14 @@ export function useEcashReceive() {
       return
     }
 
-    if (mints.length > 1 && !selectedMintForLightning) {
-      toast.error(t('ecash.mint.noMintSelected'))
-      return
-    }
-
-    const mintUrl = selectedMintForLightning?.url ?? mints[0]?.url
-
-    if (!mintUrl) {
+    if (!selectedMintForLightning) {
       toast.error(t('ecash.error.noMintConnected'))
       return
     }
 
     setIsCreatingQuote(true)
     try {
-      await createInvoiceForMint(mintUrl)
+      await createInvoiceForMint(selectedMintForLightning.url)
     } catch {
       // Error handling is done in the hook
     }
@@ -361,6 +355,7 @@ export function useEcashReceive() {
     isAddingMint,
     isCreatingQuote,
     isFetchingLNURL,
+    isInvoiceFormLocked,
     isLNURLWithdrawMode,
     isRedeeming,
     isTokenMintConnected,

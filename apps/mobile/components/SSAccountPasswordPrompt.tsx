@@ -29,8 +29,12 @@ function SSAccountPasswordPrompt({
   visible
 }: SSAccountPasswordPromptProps) {
   const [password, setPassword] = useState('')
+  const canSubmit = !!password && !submitting && !locked
 
   function handleSubmit() {
+    if (!canSubmit) {
+      return
+    }
     onSubmit(password)
     setPassword('')
   }
@@ -72,7 +76,7 @@ function SSAccountPasswordPrompt({
           </SSText>
         ) : null}
         <SSButton
-          disabled={!password || submitting || locked}
+          disabled={!canSubmit}
           label={
             submitting
               ? t('accountPassword.prompt.checking')

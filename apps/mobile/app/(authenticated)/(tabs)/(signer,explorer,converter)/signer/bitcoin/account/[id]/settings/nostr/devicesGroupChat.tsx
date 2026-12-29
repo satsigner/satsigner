@@ -70,6 +70,7 @@ import {
 } from '@/utils/nostrChatRows'
 import type { ChatRow } from '@/utils/nostrChatRows'
 import {
+  getDeviceSendBlocker,
   retryDeviceChatMessage,
   sendDeviceChatMessage
 } from '@/utils/nostrDeviceChat'
@@ -237,7 +238,7 @@ export default function DevicesGroupChat() {
     scrollToBottom,
     scrollToIndex,
     showNewMessages
-  } = useNostrChatScroll<ChatRow<NostrDM>>(messages.at(-1)?.id)
+  } = useNostrChatScroll<ChatRow<NostrDM>>(messages.at(-1)?.id, handleLoadOlder)
   const todayStart = useLocalDayStart()
 
   const chatKey = deviceChatKey(accountId ?? '')
@@ -264,11 +265,19 @@ export default function DevicesGroupChat() {
     clearReplyTo(chatKey)
   }
 
+  function handleResendMessage(messageId: string) {
+    void handleRetry(messageId)
+  }
+
   const messageActions = useNostrChatMessageActions({
     messages,
     onDetails: handleOpenMessage,
-    onReply: handleReplyTo
+    onReply: handleReplyTo,
+    onResend: handleResendMessage
   })
+  const canResendSelected =
+    messageActions.selectedMessage !== undefined &&
+    (failedSends[messageActions.selectedMessage.id]?.length ?? 0) > 0
   const isSyncInProgress = syncStatus === 'connecting' || isAccountSyncing
 
   const authorInput = account?.nostr
@@ -312,17 +321,9 @@ export default function DevicesGroupChat() {
       toast.error(t('common.error.messageCannotBeEmpty'))
       return
     }
-    if (!account?.nostr?.autoSync) {
-      toast.error(t('common.error.autoSyncMustBeEnabled'))
-      return
-    }
-    if (
-      !accountId ||
-      !account.nostr.deviceNsec ||
-      !account.nostr.deviceNpub ||
-      !account.nostr.relays?.length
-    ) {
-      toast.error(t('common.error.missingRequiredNostrConfig'))
+    const sendBlocker = getDeviceSendBlocker(account)
+    if (!accountId || sendBlocker) {
+      toast.error(sendBlocker ?? t('common.error.missingRequiredNostrConfig'))
       return
     }
 
@@ -353,6 +354,11 @@ export default function DevicesGroupChat() {
     const message = messages.find((dm) => dm.id === messageId)
     const failedDevices = failedSends[messageId]
     if (!accountId || !message || !failedDevices) {
+      return
+    }
+    const sendBlocker = getDeviceSendBlocker(account)
+    if (sendBlocker) {
+      toast.error(sendBlocker)
       return
     }
     if (retryingIds.current.has(messageId)) {
@@ -421,7 +427,7 @@ export default function DevicesGroupChat() {
       handleOpenMessage(parentId)
       return
     }
-    scrollToIndex(index)
+    void scrollToIndex(index)
   }
 
   function handleLoadOlder() {
@@ -512,7 +518,6 @@ export default function DevicesGroupChat() {
                   getItemType={getRowType}
                   extraData={rowContext}
                   maintainVisibleContentPosition={CHAT_VISIBLE_CONTENT_POSITION}
-                  onStartReached={handleLoadOlder}
                   {...scrollHandlers}
                   scrollEventThrottle={16}
                 />
@@ -558,6 +563,7 @@ export default function DevicesGroupChat() {
         onCopy={messageActions.handleCopy}
         onDetails={messageActions.handleDetails}
         onClose={messageActions.closeActions}
+        onResend={canResendSelected ? messageActions.handleResend : undefined}
       />
       <SSModal
         visible={isShareModalVisible}

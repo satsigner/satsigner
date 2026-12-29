@@ -15,3 +15,6 @@ export const RESTORE_ROLLBACK_ATTEMPTS = 3
 // only partly back.
 export const RESTORE_ROLLBACK_INCOMPLETE_TOAST_DURATION_MS =
   Number.POSITIVE_INFINITY
+
+/** The file was made without the data of at least one account key. */
+export const BACKUP_KEY_MISSING_DATA_ERROR = 'Backup key missing seed data'

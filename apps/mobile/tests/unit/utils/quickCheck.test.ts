@@ -95,6 +95,26 @@ describe('getQuickCheckAddresses', () => {
     )
   })
 
+  it('checks an unused address that was skipped, as Receive hands it out', () => {
+    const account: QuickCheckAccount = {
+      addresses: [
+        makeAddress('external', 0, ['a']),
+        makeAddress('external', 1),
+        makeAddress('external', 2, ['b']),
+        ...[3, 4, 5, 6].map((index) => makeAddress('external', index))
+      ],
+      transactions: [makeTx('a', 100), makeTx('b', 101)],
+      utxos: []
+    }
+
+    expect(getQuickCheckAddresses(account, STOP_GAP)).toStrictEqual([
+      'external-1',
+      'external-3',
+      'external-4',
+      'external-5'
+    ])
+  })
+
   it('checks the first addresses of a keychain that was never used', () => {
     const account: QuickCheckAccount = {
       addresses: [0, 1, 2, 3, 4].map((index) => makeAddress('internal', index)),

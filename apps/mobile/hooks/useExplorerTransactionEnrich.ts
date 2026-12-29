@@ -2,8 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { HASH_HEX_LENGTH } from '@/constants/btc'
+import { useExplorerNetwork } from '@/hooks/useExplorerNetwork'
 import useMempoolOracle from '@/hooks/useMempoolOracle'
-import { useBlockchainStore } from '@/store/blockchain'
 import type { TxOutspend, TxStatus } from '@/types/models/Blockchain'
 import { time } from '@/utils/time'
 
@@ -65,8 +65,8 @@ function parseOutspends(raw: unknown): TxOutspend[] {
 }
 
 export function useExplorerTransactionEnrich(txid: string | null) {
-  const selectedNetwork = useBlockchainStore((state) => state.selectedNetwork)
-  const oracle = useMempoolOracle(selectedNetwork)
+  const network = useExplorerNetwork()
+  const oracle = useMempoolOracle(network)
   const [enabledForTxid, setEnabledForTxid] = useState<string | null>(null)
 
   const normalizedTxid = txid?.trim().toLowerCase() ?? null
@@ -90,7 +90,7 @@ export function useExplorerTransactionEnrich(txid: string | null) {
         status: parseStatus(statusRaw)
       }
     },
-    queryKey: ['explorer-tx-enrich', normalizedTxid, selectedNetwork],
+    queryKey: ['explorer-tx-enrich', normalizedTxid, network],
     staleTime: time.minutes(5)
   })
 

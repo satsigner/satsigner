@@ -27,21 +27,23 @@ export function useNostrSignFlow() {
   const accounts = useAccountsStore((state) => state.accounts)
   const ensureKeyFingerprints = useAccountKeyFingerprintsLoader(accounts)
   const [
-    clearTransaction,
+    discardDraft,
+    setAccountId,
     addInput,
     addOutput,
     setFee,
     setRbf,
-    setPsbt,
+    setPrebuiltPsbt,
     setSignedPsbts
   ] = useTransactionBuilderStore(
     useShallow((s) => [
-      s.clearTransaction,
+      s.discardDraft,
+      s.setAccountId,
       s.addInput,
       s.addOutput,
       s.setFee,
       s.setRbf,
-      s.setPsbt,
+      s.setPrebuiltPsbt,
       s.setSignedPsbts
     ])
   )
@@ -131,8 +133,11 @@ export function useNostrSignFlow() {
     }
 
     // The draft is replaced only once the shared PSBT checked out: a bad one
-    // must leave the user's current draft as it was.
-    clearTransaction()
+    // must leave the user's current draft as it was. The builder has to be on
+    // the account before it is filled, or opening the sign flow loads the
+    // account's own (now empty) draft over it.
+    discardDraft(accountMatch.account.id)
+    setAccountId(accountMatch.account.id)
     for (const input of inputs) {
       addInput({
         ...input,
@@ -161,7 +166,9 @@ export function useNostrSignFlow() {
     }
     setSignedPsbts(signedPsbtsMap)
 
-    setPsbt(new Psbt(originalPsbt))
+    // Building it again would give another transaction, which the signatures
+    // already collected do not fit.
+    setPrebuiltPsbt(new Psbt(originalPsbt))
 
     router.replace(
       `/signer/bitcoin/account/${accountMatch.account.id}/signAndSend/previewTransaction`

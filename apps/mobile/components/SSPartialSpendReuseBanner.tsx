@@ -8,6 +8,9 @@ import { t } from '@/locales'
 import { Colors, Sizes } from '@/styles'
 import type { PartialSpendReuseWarning } from '@/utils/addressExposure'
 
+// Opaque: the banner also lies on top of the bubble chart.
+const BANNER_BACKGROUND = '#211C14'
+
 type SSPartialSpendReuseBannerProps = {
   warnings: PartialSpendReuseWarning[]
   onSelectAllOnAddresses?: () => void
@@ -76,7 +79,7 @@ const styles = StyleSheet.create({
   },
   banner: {
     alignSelf: 'stretch',
-    backgroundColor: 'rgba(245, 194, 107, 0.1)',
+    backgroundColor: BANNER_BACKGROUND,
     borderBottomColor: 'rgba(245, 194, 107, 0.35)',
     borderBottomWidth: 1,
     paddingHorizontal: '5%',
