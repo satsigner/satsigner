@@ -56,6 +56,7 @@ import { generateDeviceNostrKeysFromSeed } from '@/utils/nostrIdentity'
 import { checkRelayStatuses, countDisconnected } from '@/utils/nostrRelayStatus'
 import type { NostrRelayCheckStatus } from '@/utils/nostrRelayStatus'
 import { nostrSyncService } from '@/utils/nostrSyncService'
+import { getOtherMembers } from '@/utils/nostrSyncSettings'
 
 const SYNCING_MESSAGE_KEYS = [
   'account.nostrSync.syncingConnecting',
@@ -230,9 +231,7 @@ export default function NostrSync() {
   // Prefer store for device keys so we show updated values immediately after saving on manage-keys page (no stale local state)
   const displayDeviceNpub = account?.nostr?.deviceNpub ?? deviceNpub
   const displayDeviceNsec = account?.nostr?.deviceNsec ?? deviceNsec
-  const otherMembers = members.filter(
-    (member) => member.npub !== displayDeviceNpub
-  )
+  const otherMembers = getOtherMembers(members, displayDeviceNpub)
   const deviceKind0Picture =
     account?.nostr?.devicePicture ??
     (displayDeviceNpub &&
