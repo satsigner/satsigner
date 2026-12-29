@@ -192,7 +192,7 @@ export default function NostrChatThread() {
     selectedItem !== undefined &&
     isChatThreadItemDelivered(selectedItem)
   const canResendSelected =
-    selectedItem?.failed === true && isNonEmptyString(identity?.nsec)
+    selectedItem?.canResend === true && isNonEmptyString(identity?.nsec)
 
   if (!canShowThread) {
     return (

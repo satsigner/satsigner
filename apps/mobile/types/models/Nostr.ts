@@ -856,6 +856,8 @@ export type NostrChatGiftWrap = NostrChatEventRef & {
 export type NostrChatThreadItem = {
   /** What the peer's agent reported for this reply; only on its messages. */
   agent?: NostrChatAgentReply
+  /** Failed, and it can be sent again exactly as it was. */
+  canResend?: boolean
   dm: NostrDM
   failed: boolean
   reactions: NostrChatReaction[]
