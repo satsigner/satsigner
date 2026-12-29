@@ -23,6 +23,8 @@ import SSPressable from './SSPressable'
 import SSText from './SSText'
 
 type SSKeyboardProps = {
+  /** Flatter keys, for short screens. */
+  compact?: boolean
   gap?: HStackGap
   items?: string[]
   nCols?: number
@@ -35,6 +37,7 @@ type SSKeyboardProps = {
 }
 
 type SSKeyboardCellProps = {
+  aspectRatio: number
   cellWidth: DimensionValue
   gap: HStackGap
   index: number
@@ -51,6 +54,7 @@ const NUMERIC_PAD = [...range(10, 1).map((x) => x.toString()), '0']
 const KEY_BORDER = Math.max(StyleSheet.hairlineWidth, 1)
 const KEY_OUTER_RADIUS = Sizes.button.borderRadius + KEY_BORDER
 const KEY_ASPECT_RATIO = 1.32 /** Width ÷ height; > 1 is wider than tall (less square than 1:1). */
+const KEY_ASPECT_RATIO_COMPACT = 1.8
 const KEY_LIGHT_GRADIENT_SPREAD = 0.34 /** Extends gradient past the key bounds so the transition is stretched on the thin border ring. */
 const KEY_LIGHT_CENTER_X_HALF = 0.075 /** Half-width of gradient in x (narrow = reads as overhead, not side-lit). */
 const KEY_LIGHT_CENTER_WOBBLE = 0.028 /** Tiny horizontal wobble per key so they are not identical (stays near center). */
@@ -64,6 +68,7 @@ const KEY_PRESS_GLOW_RADIUS =
 const KEY_PRESS_OVERLAY_OPACITY = 0.42 /** Peak opacity of the press highlight gradient wash. */
 
 export default function SSKeyboard({
+  compact = false,
   onClear,
   onDelete,
   onPress,
@@ -136,6 +141,9 @@ export default function SSKeyboard({
             return (
               <SSKeyboardCell
                 key={idx}
+                aspectRatio={
+                  compact ? KEY_ASPECT_RATIO_COMPACT : KEY_ASPECT_RATIO
+                }
                 cellWidth={cellWidth}
                 gap={gap}
                 index={idx}
@@ -152,6 +160,7 @@ export default function SSKeyboard({
 }
 
 function SSKeyboardCell({
+  aspectRatio,
   cellWidth,
   gap,
   index,
@@ -199,7 +208,7 @@ function SSKeyboardCell({
         locations={borderLight.locations}
         start={borderLight.start}
         style={{
-          aspectRatio: KEY_ASPECT_RATIO,
+          aspectRatio,
           borderRadius: KEY_OUTER_RADIUS,
           overflow: 'hidden',
           padding: KEY_BORDER,

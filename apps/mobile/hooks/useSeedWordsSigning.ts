@@ -7,7 +7,11 @@ import type { Notice } from '@/types/ui/notice'
 type UseSeedWordsSigningParams = {
   selectedCosignerIndex: number | null
   setSelectedCosignerIndex: (cosignerIndex: number | null) => void
-  signWithMnemonic: (cosignerIndex: number, mnemonic: string) => void
+  signWithMnemonic: (
+    cosignerIndex: number,
+    mnemonic: string,
+    passphrase: string
+  ) => boolean
   onNotice: (notice: Notice) => void
 }
 
@@ -23,6 +27,7 @@ export function useSeedWordsSigning({
     LONG_MNEMONIC_WORD_COUNT
   )
   const [currentMnemonic, setCurrentMnemonic] = useState('')
+  const [currentPassphrase, setCurrentPassphrase] = useState('')
 
   function startSeedWordsSigning(index: number) {
     setSelectedCosignerIndex(index)
@@ -39,12 +44,24 @@ export function useSeedWordsSigning({
     setSelectedCosignerIndex(null)
   }
 
-  function handleMnemonicValid(mnemonic: string) {
+  function handleMnemonicValid(
+    mnemonic: string,
+    _fingerprint: string,
+    passphrase: string
+  ) {
     setCurrentMnemonic(mnemonic)
+    setCurrentPassphrase(passphrase)
   }
 
   function handleMnemonicInvalid() {
     setCurrentMnemonic('')
+    setCurrentPassphrase('')
+  }
+
+  function closeSeedWordsModal() {
+    setSeedWordsModalVisible(false)
+    handleMnemonicInvalid()
+    setSelectedCosignerIndex(null)
   }
 
   function submitSeedWords() {
@@ -53,17 +70,15 @@ export function useSeedWordsSigning({
       return
     }
 
-    signWithMnemonic(selectedCosignerIndex, currentMnemonic)
-
-    setSeedWordsModalVisible(false)
-    setCurrentMnemonic('')
-    setSelectedCosignerIndex(null)
-  }
-
-  function closeSeedWordsModal() {
-    setSeedWordsModalVisible(false)
-    setCurrentMnemonic('')
-    setSelectedCosignerIndex(null)
+    if (
+      signWithMnemonic(
+        selectedCosignerIndex,
+        currentMnemonic,
+        currentPassphrase
+      )
+    ) {
+      closeSeedWordsModal()
+    }
   }
 
   return {

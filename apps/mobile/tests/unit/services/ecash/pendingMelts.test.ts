@@ -1,11 +1,11 @@
-import { checkMeltQuoteState } from '@/api/ecash'
+import { checkMeltQuote } from '@/api/ecash'
 import { settlePendingMelts } from '@/services/ecash/pendingMelts'
 import { useEcashStore } from '@/store/ecash'
 import type { EcashProof } from '@/types/models/Ecash'
 
 jest.mock<Partial<typeof import('@/api/ecash')>>('@/api/ecash', () => ({
   __esModule: true,
-  checkMeltQuoteState: jest.fn(),
+  checkMeltQuote: jest.fn(),
   getMintBalance: (mintUrl: string, proofs: EcashProof[]) =>
     proofs
       .filter((p) => p.mintUrl === mintUrl)
@@ -71,12 +71,12 @@ describe('settlePendingMelts', () => {
   })
 
   afterEach(() => {
-    jest.mocked(checkMeltQuoteState).mockReset()
+    jest.mocked(checkMeltQuote).mockReset()
   })
 
   it('keeps a still pending payment reserved', async () => {
     addPendingMelt('inFlight')
-    jest.mocked(checkMeltQuoteState).mockResolvedValue('pending')
+    jest.mocked(checkMeltQuote).mockResolvedValue({ status: 'pending' })
 
     await expect(settlePendingMelts()).resolves.toStrictEqual(['waiting'])
 
@@ -86,7 +86,7 @@ describe('settlePendingMelts', () => {
 
   it('keeps the payment reserved while the mint is unreachable', async () => {
     addPendingMelt('offline')
-    jest.mocked(checkMeltQuoteState).mockRejectedValue(new Error('offline'))
+    jest.mocked(checkMeltQuote).mockRejectedValue(new Error('offline'))
 
     await expect(settlePendingMelts()).resolves.toStrictEqual(['waiting'])
 
@@ -95,7 +95,9 @@ describe('settlePendingMelts', () => {
 
   it('settles a paid payment and drops its reserved proofs', async () => {
     addPendingMelt('paid')
-    jest.mocked(checkMeltQuoteState).mockResolvedValue('paid')
+    jest
+      .mocked(checkMeltQuote)
+      .mockResolvedValue({ change: [], status: 'paid' })
 
     await expect(settlePendingMelts()).resolves.toStrictEqual(['paid'])
 
@@ -107,7 +109,7 @@ describe('settlePendingMelts', () => {
 
   it('returns the reserved proofs to the balance when the payment fails', async () => {
     addPendingMelt('failed')
-    jest.mocked(checkMeltQuoteState).mockResolvedValue('unpaid')
+    jest.mocked(checkMeltQuote).mockResolvedValue({ status: 'unpaid' })
 
     await expect(settlePendingMelts()).resolves.toStrictEqual(['released'])
 

@@ -4,7 +4,7 @@ import {
   buildExposureSweepDraft,
   needsExposureSweepConfirmation
 } from '@/utils/exposureSweep'
-import { getProjectedMinerFeeSats } from '@/utils/transactionFunding'
+import { estimateFundedTransaction } from '@/utils/transactionFunding'
 
 jest.mock<typeof import('expo-router')>('expo-router', () => ({
   router: { navigate: jest.fn() }
@@ -77,13 +77,11 @@ describe('buildExposureSweepDraft', () => {
     expect(draft?.fee).toBeGreaterThan(0)
     expect(output.amount + (draft?.fee ?? 0)).toBe(150_000)
     expect(
-      getProjectedMinerFeeSats({
-        committedOutputSats: output.amount,
+      estimateFundedTransaction({
         feeRate: FEE_RATE,
-        fundingOutputs: [{ ...output, localId: 'sweep' }],
         inputs: utxos,
-        totalInputSats: 150_000
-      })
+        outputs: [{ ...output, localId: 'sweep' }]
+      }).minerFeeSats
     ).toBe(draft?.fee)
   })
 

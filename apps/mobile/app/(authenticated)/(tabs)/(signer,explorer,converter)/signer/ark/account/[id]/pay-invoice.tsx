@@ -21,6 +21,10 @@ import { t } from '@/locales'
 import { useArkStore } from '@/store/ark'
 import { useZapFlowStore } from '@/store/zapFlow'
 import { Colors, Sizes, Typography } from '@/styles'
+import {
+  getArkSendErrorMessage,
+  isArkOutcomeUnknownError
+} from '@/utils/arkError'
 import { formatArkInvoiceLabel } from '@/utils/arkMovement'
 import { resolveArkPaymentCost } from '@/utils/arkPaymentCost'
 import type { ArkPaymentCostState } from '@/utils/arkPaymentCost'
@@ -107,8 +111,10 @@ export default function ArkPayInvoicePage() {
       { amountSats, invoice },
       {
         onError: (error) => {
-          const reason = error instanceof Error ? error.message : 'unknown'
-          toast.error(`${t('ark.send.error.generic')}: ${reason}`)
+          toast.error(getArkSendErrorMessage(error))
+          if (isArkOutcomeUnknownError(error)) {
+            router.back()
+          }
         },
         onSuccess: () => {
           router.back()

@@ -1,5 +1,9 @@
 import { getDb } from '@/db/connection'
-import { deleteArkLabelsByAccount, setArkLabel } from '@/db/mutations/arkLabels'
+import {
+  deleteAllArkLabels,
+  deleteArkLabelsByAccount,
+  setArkLabel
+} from '@/db/mutations/arkLabels'
 import { getArkLabelsByAccount } from '@/db/queries/arkLabels'
 
 import { mockQueryResult } from './queryResult'
@@ -58,6 +62,15 @@ describe('ark labels db', () => {
         expect.stringContaining('DELETE FROM ark_labels WHERE account_id = ?'),
         ['account1']
       )
+    })
+  })
+
+  describe('deleteAllArkLabels', () => {
+    it('deletes the label rows of every account', () => {
+      deleteAllArkLabels()
+
+      expect(execute).toHaveBeenCalledTimes(1)
+      expect(execute).toHaveBeenCalledWith('DELETE FROM ark_labels')
     })
   })
 

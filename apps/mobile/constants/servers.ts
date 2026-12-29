@@ -6,15 +6,15 @@ export const servers: Server[] = [
   // because VerifyingTLSSocket enforces rejectUnauthorized: true.
   {
     backend: 'electrum',
-    name: 'Bull Bitcoin',
-    network: 'bitcoin',
-    url: 'ssl://electrum.bullbitcoin.com:50002'
-  },
-  {
-    backend: 'electrum',
     name: 'Blockstream',
     network: 'bitcoin',
     url: 'ssl://electrum.blockstream.info:50002'
+  },
+  {
+    backend: 'electrum',
+    name: 'Bull Bitcoin',
+    network: 'bitcoin',
+    url: 'ssl://electrum.bullbitcoin.com:50002'
   },
   {
     backend: 'electrum',

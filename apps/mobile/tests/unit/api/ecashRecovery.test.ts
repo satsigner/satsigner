@@ -135,7 +135,7 @@ describe('ecash seed recovery', () => {
       const result = await restoreProofsFromSeed('acc-1', mintUrl, seed)
 
       expect(result.proofs).toStrictEqual([])
-      expect(result.lastCounter).toBeUndefined()
+      expect(result.lastCounters).toStrictEqual([])
       expect(result.complete).toBe(true)
     })
 
@@ -233,10 +233,12 @@ describe('ecash seed recovery', () => {
       expect(result.proofs).toHaveLength(1)
       expect(result.proofs[0].amount).toBe(64)
       expect(result.proofs[0].mintUrl).toBe(mintUrl)
-      expect(result.lastCounter).toBe(10)
+      expect(result.lastCounters).toStrictEqual([
+        { counter: 10, keysetId: 'ks-active-1' }
+      ])
     })
 
-    it('tracks lastCounter across multiple batches', async () => {
+    it('tracks the last counter across multiple batches', async () => {
       mockRestore
         // First batch: proofs found, counter at 20
         .mockResolvedValueOnce({
@@ -261,8 +263,37 @@ describe('ecash seed recovery', () => {
 
       const result = await restoreProofsFromSeed('acc-1', mintUrl, seed)
 
-      expect(result.lastCounter).toBe(45)
+      expect(result.lastCounters).toStrictEqual([
+        { counter: 45, keysetId: 'ks-active-1' }
+      ])
       expect(result.proofs).toHaveLength(2)
+    })
+
+    it('tracks the last counter of each keyset on its own', async () => {
+      mockRestore
+        .mockResolvedValueOnce({
+          lastCounterWithSignature: 3,
+          proofs: [{ C: 'C1', amount: 64, id: 'ks-active-1', secret: 's1' }]
+        })
+        .mockResolvedValueOnce({ proofs: [] })
+        .mockResolvedValueOnce({ proofs: [] })
+        .mockResolvedValueOnce({
+          lastCounterWithSignature: 20,
+          proofs: [{ C: 'C2', amount: 32, id: 'ks-inactive', secret: 's2' }]
+        })
+        .mockResolvedValueOnce({ proofs: [] })
+        .mockResolvedValueOnce({ proofs: [] })
+
+      mockCheckProofsStates.mockResolvedValue([
+        { state: 'SPENT' },
+        { state: 'SPENT' }
+      ])
+
+      const result = await restoreProofsFromSeed('acc-1', mintUrl, seed)
+
+      expect(result.lastCounters.map(({ counter }) => counter)).toStrictEqual([
+        3, 20
+      ])
     })
 
     it('continues scanning after gaps in proofs', async () => {
@@ -293,7 +324,9 @@ describe('ecash seed recovery', () => {
       const result = await restoreProofsFromSeed('acc-1', mintUrl, seed)
 
       expect(result.proofs).toHaveLength(2)
-      expect(result.lastCounter).toBe(60)
+      expect(result.lastCounters).toStrictEqual([
+        { counter: 60, keysetId: 'ks-active-1' }
+      ])
     })
 
     it('stops after MAX_EMPTY_BATCHES consecutive empty results', async () => {

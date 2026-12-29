@@ -7,6 +7,9 @@ import type {
   LNDDecodedInvoice
 } from '@/types/models/Lightning'
 
+// BOLT11: an invoice without an expiry field is valid for one hour.
+const DEFAULT_EXPIRY_SECONDS = 3600
+
 // The decoder returns byte sections (payment hash, payment secret) as
 // Buffers; toString() would decode them as UTF-8 instead of hex.
 function bolt11SectionToString(section: Bolt11Section | undefined): string {
@@ -54,7 +57,7 @@ function mapBolt11DecodeToDecodedInvoice(
 
   return {
     description: (descriptionSection?.value || '').toString(),
-    expiry: (expirySection?.value ?? '').toString(),
+    expiry: (expirySection?.value ?? DEFAULT_EXPIRY_SECONDS).toString(),
     features: {},
     min_final_cltv_expiry: (minFinalCltvExpirySection?.value || '').toString(),
     num_msat: numMsats.toString(),

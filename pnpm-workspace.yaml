@@ -27,11 +27,16 @@ overrides:
   '@types/react': 19.3.0
   react: 19.3.0
   react-dom: 19.3.0
+  # CocoaPods allows one version of this pod, and bark and payjoin pin this one.
+  # The patch of react-native-bdk-sdk sets the same version in its podspec.
+  react-native-bdk-sdk>uniffi-bindgen-react-native: 0.31.0-5
 patchedDependencies:
-  '@ubjs/core@0.31.0-5': patches/@ubjs__core@0.31.0-5.patch
+  '@miblanchard/react-native-slider@2.6.0': patches/@miblanchard__react-native-slider@2.6.0.patch
   expo-screen-capture@58.0.6: patches/expo-screen-capture@58.0.6.patch
-  react-native-bdk-sdk@0.9.0: patches/react-native-bdk-sdk@0.9.0.patch
+  react-native-bdk-sdk@0.10.0: patches/react-native-bdk-sdk@0.10.0.patch
   react-native-draggable-flatlist@4.0.3: patches/react-native-draggable-flatlist@4.0.3.patch
+  react-native-nitro-modules@0.35.7: patches/react-native-nitro-modules@0.35.7.patch
   react-native-tcp-socket@6.4.1: patches/react-native-tcp-socket@6.4.1.patch
 minimumReleaseAgeExclude:
-  - react-native-bdk-sdk@0.9.0
+  - react-native-bdk-sdk@0.10.0
+  - react-native-payjoin@0.9.0

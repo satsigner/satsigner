@@ -1,14 +1,19 @@
-import { Network } from 'react-native-bdk-sdk'
+import { KeychainKind, Network } from 'react-native-bdk-sdk'
 
 import type { DecryptedKey } from '@/types/models/Account'
 import {
   getExtendedPublicKeyFromMnemonic,
-  getExtendedPublicKeyFromMnemonicCustom
+  getExtendedPublicKeyFromMnemonicCustom,
+  getPublicDescriptorFromMnemonic
 } from '@/utils/bip39'
 import { getKeyExtendedPublicKey } from '@/utils/key'
 
 const MNEMONIC =
   'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
+
+// Same Electrum seed as in bip39.test.ts.
+const ELECTRUM_SEGWIT_MNEMONIC =
+  'love narrow noble little cat wonder daring drift absent lyrics noodle pudding'
 
 function makeKey(
   secret: DecryptedKey['secret'],
@@ -59,6 +64,28 @@ describe('getKeyExtendedPublicKey', () => {
     expect(expected).not.toBe(
       getExtendedPublicKeyFromMnemonic(MNEMONIC, '', Network.Signet, 'P2WPKH')
     )
+  })
+
+  it('derives the key of an Electrum seed with the Electrum scheme', async () => {
+    const descriptor = await getPublicDescriptorFromMnemonic(
+      ELECTRUM_SEGWIT_MNEMONIC,
+      'P2WPKH',
+      KeychainKind.External,
+      '',
+      Network.Signet
+    )
+    const key = makeKey(
+      {
+        externalDescriptor: 'wpkh([e30a0cd1/0h]tprv8ZgxMBicQKsP/0/*)',
+        mnemonic: ELECTRUM_SEGWIT_MNEMONIC
+      },
+      { derivationPath: "m/0'" }
+    )
+
+    const extendedPublicKey = await getKeyExtendedPublicKey(key, Network.Signet)
+
+    expect(extendedPublicKey).toMatch(/^tpub/)
+    expect(descriptor).toContain(extendedPublicKey)
   })
 
   it('reads the key from a public descriptor', async () => {

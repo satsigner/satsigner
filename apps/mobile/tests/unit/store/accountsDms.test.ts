@@ -1,4 +1,4 @@
-import { deleteAllAccounts } from '@/db/mutations/accounts'
+import { deleteAllAccounts, updateFullAccount } from '@/db/mutations/accounts'
 import { insertDms, replaceDm, updateDmStatus } from '@/db/mutations/nostr'
 import {
   getAccountStatusHashCache,
@@ -24,7 +24,8 @@ jest.mock<typeof import('@/db/mutations/accounts')>(
   () => ({
     ...jest.requireActual('@/db/mutations/accounts'),
     deleteAccount: jest.fn(),
-    deleteAllAccounts: jest.fn()
+    deleteAllAccounts: jest.fn(),
+    updateFullAccount: jest.fn()
   })
 )
 
@@ -139,6 +140,37 @@ describe('accounts store DM writes', () => {
       dm('real', 11)
     )
     expect(storedDms().map((stored) => stored.id)).toStrictEqual(['real'])
+  })
+
+  it('keeps Nostr changes made while a wallet refresh was running', () => {
+    const refreshed = account([dm('old', 10)])
+    const { addAccountDms, updateAccount } = useAccountsStore.getState()
+    addAccountDms(ACCOUNT_ID, [dm('during refresh', 20)])
+    useAccountsStore.setState((state) => {
+      state.accounts[0].nostr.relays = ['wss://new']
+      state.accounts[0].nostr.trustedMemberDevices = ['npub1new']
+    })
+
+    updateAccount({ ...refreshed, syncStatus: 'synced' })
+
+    const [[saved]] = jest.mocked(updateFullAccount).mock.calls
+    expect(saved.syncStatus).toBe('synced')
+    expect(saved.nostr.dms.map((stored) => stored.id)).toStrictEqual([
+      'old',
+      'during refresh'
+    ])
+    expect(saved.nostr.relays).toStrictEqual(['wss://new'])
+    expect(saved.nostr.trustedMemberDevices).toStrictEqual(['npub1new'])
+  })
+
+  it('takes Nostr ids from the refreshed copy when the store has none', () => {
+    const refreshed = account([])
+    refreshed.nostr.commonNpub = 'npub1common'
+
+    useAccountsStore.getState().updateAccount(refreshed)
+
+    const [[saved]] = jest.mocked(updateFullAccount).mock.calls
+    expect(saved.nostr.commonNpub).toBe('npub1common')
   })
 
   it('drops the account nostr state when the account is deleted', () => {

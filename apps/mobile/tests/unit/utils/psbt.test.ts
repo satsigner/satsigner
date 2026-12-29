@@ -1,9 +1,11 @@
 import * as ecc from '@bitcoinerlab/secp256k1'
+import BIP32Factory from 'bip32'
 import * as bitcoinjs from 'bitcoinjs-lib'
 
 import { PSBT_MAGIC_BASE64, PSBT_MAGIC_HEX } from '@/constants/btc'
 import { required } from '@/tests/utils/required'
 import type { Account, Key } from '@/types/models/Account'
+import { mnemonicToSeed } from '@/utils/bip39'
 import {
   bindImportedSignature,
   combinePsbts,
@@ -13,15 +15,18 @@ import {
   combineAndFinalizePsbts,
   combineSignaturesForSharing,
   extractTransactionDataFromPSBT,
+  finalizeOpenInputs,
   getCollectedSignedPsbts,
   getPsbtExtractionNotice,
   getPsbtTxidOrFallback,
   hasAllRequiredSignatures,
+  countValidSignatures,
   hasEnoughSignatures,
   normalizePsbtToBase64,
   parseWitnessScript,
   validateCosignerSignatures,
   readPartiallySignedPsbt,
+  signPsbtAsCosigner,
   signedTransactionMatchesPsbt
 } from '@/utils/psbt'
 
@@ -228,6 +233,125 @@ const MULTISIG_KEY: Key = {
   iv: '',
   secret: ''
 }
+
+const COSIGNER_MNEMONICS = [
+  'peanut give off swap name wool avoid pattern airport ordinary average spoil',
+  'hope problem brown spray custom receive remember hole junior help marriage dream'
+]
+const COSIGNER_PATH = "m/48'/1'/0'/2'/0/0"
+
+function cosignerDerivation(mnemonic: string, passphrase = '') {
+  const root = BIP32Factory(ecc).fromSeed(mnemonicToSeed(mnemonic, passphrase))
+  return {
+    masterFingerprint: root.fingerprint,
+    path: COSIGNER_PATH,
+    pubkey: root.derivePath(COSIGNER_PATH).publicKey
+  }
+}
+
+function buildCosignerPsbt(
+  derivations: ReturnType<typeof cosignerDerivation>[]
+) {
+  const p2wsh = bitcoinjs.payments.p2wsh({
+    redeem: bitcoinjs.payments.p2ms({
+      m: 1,
+      pubkeys: derivations.map(({ pubkey }) => pubkey)
+    })
+  })
+  const script = required(p2wsh.output)
+  const psbt = new bitcoinjs.Psbt()
+  psbt.addInput({
+    bip32Derivation: derivations,
+    hash: Buffer.alloc(32, 0x11),
+    index: 0,
+    witnessScript: p2wsh.redeem?.output,
+    witnessUtxo: { script, value: 100_000n }
+  })
+  psbt.addOutput({ script, value: 90_000n })
+  return psbt.toBase64()
+}
+
+function cosignerKey(derivation: ReturnType<typeof cosignerDerivation>): Key {
+  return {
+    ...MULTISIG_KEY,
+    fingerprint: Buffer.from(derivation.masterFingerprint).toString('hex'),
+    scriptVersion: 'P2WSH'
+  }
+}
+
+describe('signPsbtAsCosigner', () => {
+  const derivations = COSIGNER_MNEMONICS.map((mnemonic) =>
+    cosignerDerivation(mnemonic)
+  )
+
+  it("signs with the seed of the cosigner's key", () => {
+    const result = signPsbtAsCosigner(
+      buildCosignerPsbt(derivations),
+      cosignerKey(derivations[0]),
+      COSIGNER_MNEMONICS[0]
+    )
+    expect(result).toHaveProperty('signedPsbtBase64')
+  })
+
+  it('signs with a seed that has a passphrase', () => {
+    const [mnemonic] = COSIGNER_MNEMONICS
+    const derivation = cosignerDerivation(mnemonic, 'orange harbor')
+    const result = signPsbtAsCosigner(
+      buildCosignerPsbt([derivation, derivations[1]]),
+      cosignerKey(derivation),
+      mnemonic,
+      'orange harbor'
+    )
+    expect(result).toHaveProperty('signedPsbtBase64')
+  })
+
+  it('refuses the seed of another cosigner', () => {
+    const result = signPsbtAsCosigner(
+      buildCosignerPsbt(derivations),
+      cosignerKey(derivations[0]),
+      COSIGNER_MNEMONICS[1]
+    )
+    expect(result).toStrictEqual({
+      errorKey: 'transaction.preview.seedOfOtherKey'
+    })
+  })
+
+  it('says that the seed is not part of the wallet', () => {
+    const [mnemonic] = COSIGNER_MNEMONICS
+    const derivation = cosignerDerivation(mnemonic)
+    const result = signPsbtAsCosigner(
+      buildCosignerPsbt([derivation]),
+      cosignerKey(derivation),
+      `${'abandon '.repeat(11)}about`
+    )
+    expect(result).toStrictEqual({
+      errorKey: 'transaction.preview.seedNotInWallet'
+    })
+  })
+
+  it('reports words that are not a seed', () => {
+    const [derivation] = derivations
+    const result = signPsbtAsCosigner(
+      buildCosignerPsbt([derivation]),
+      cosignerKey(derivation),
+      'not a seed'
+    )
+    expect(result).toStrictEqual({
+      errorKey: 'transaction.preview.signingFailed'
+    })
+  })
+})
+
+describe('countValidSignatures', () => {
+  it('leaves out the signatures of a wrong key', () => {
+    const validationResults = new Map([
+      [0, true],
+      [1, false]
+    ])
+    expect(countValidSignatures(validationResults)).toBe(1)
+  })
+})
+
 const MULTISIG_ACCOUNT: Account = {
   addresses: [],
   createdAt: new Date('2024-01-01'),
@@ -392,16 +516,18 @@ describe('2-of-2 multisig signatures', () => {
     })
   })
 
-  it('returns the finalized PSBT of the extracted transaction', () => {
+  it('returns the PSBT with every signature of the extracted transaction', () => {
     const original = buildMultisigPsbt()
     const result = combineAndFinalizePsbts(original, signAll(original))
 
     if (!('psbtBase64' in result)) {
       throw new Error('expected a finalized transaction')
     }
-    expect(
-      bitcoinjs.Psbt.fromBase64(result.psbtBase64).extractTransaction().toHex()
-    ).toBe(result.hex)
+    const signedPsbt = bitcoinjs.Psbt.fromBase64(result.psbtBase64)
+    expect(signedPsbt.data.inputs[0].partialSig).toHaveLength(2)
+    expect(signedPsbt.finalizeAllInputs().extractTransaction().toHex()).toBe(
+      result.hex
+    )
   })
 
   it('keeps a fully signed PSBT imported into a cosigner slot unfinalized', () => {
@@ -462,11 +588,57 @@ describe('2-of-2 multisig signatures', () => {
 
   it('finalizes a PSBT imported for watch-only broadcast', () => {
     const original = buildMultisigPsbt()
-    const finalize = jest.fn(() => 'final-tx-hex')
+    const result = combineAndFinalizePsbts(original, signAll(original))
+    if (!('hex' in result)) {
+      throw new Error('expected a finalized transaction')
+    }
 
     expect(
-      bindImportedSignature(original, original, true, finalize)
-    ).toStrictEqual({ boundData: 'final-tx-hex' })
+      bindImportedSignature(original, original, true, () => result.hex)
+    ).toStrictEqual({ boundData: result.hex })
+  })
+
+  it('rejects an unsigned PSBT imported for watch-only broadcast', () => {
+    const original = buildMultisigPsbt()
+
+    expect(
+      bindImportedSignature(original, original, true, () => original)
+    ).toStrictEqual({ errorKey: 'transaction.preview.unsignedPsbt' })
+  })
+
+  it('rejects an unsigned transaction imported for watch-only broadcast', () => {
+    const original = buildMultisigPsbt()
+    const unsignedTxHex = bitcoinjs.Transaction.fromBuffer(
+      bitcoinjs.Psbt.fromBase64(original).data.globalMap.unsignedTx.toBuffer()
+    ).toHex()
+
+    expect(
+      bindImportedSignature(unsignedTxHex, original, true, jest.fn())
+    ).toStrictEqual({ errorKey: 'transaction.preview.unsignedPsbt' })
+  })
+
+  it('keeps a partly signed PSBT imported for watch-only broadcast', () => {
+    const original = buildMultisigPsbt()
+    const [firstSignature] = signAll(original)
+
+    expect(
+      bindImportedSignature(
+        firstSignature,
+        original,
+        true,
+        () => firstSignature
+      )
+    ).toStrictEqual({ boundData: firstSignature })
+  })
+
+  it('leaves inputs that are already final alone when finalizing', () => {
+    const original = buildMultisigPsbt()
+    const psbt = bitcoinjs.Psbt.fromBase64(combinePsbts(signAll(original)))
+
+    finalizeOpenInputs(psbt)
+    finalizeOpenInputs(psbt)
+
+    expect(psbt.extractTransaction().ins[0].witness).not.toHaveLength(0)
   })
 
   it('reports a missing PSBT under review when finalizing', () => {

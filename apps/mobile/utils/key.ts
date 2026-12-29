@@ -103,7 +103,7 @@ export async function getKeyExtendedPublicKey(
   if (extendedPublicKey || !mnemonic || !key.scriptVersion) {
     return extractPublicKeyFromObjectSecret(key.secret)
   }
-  if (key.derivationPath) {
+  if (key.derivationPath && !detectElectrumSeed(mnemonic)) {
     return getExtendedPublicKeyFromMnemonicCustom(
       mnemonic,
       passphrase ?? '',

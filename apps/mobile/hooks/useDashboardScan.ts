@@ -10,8 +10,11 @@ import { useBlockchainStore } from '@/store/blockchain'
 import { useEcashStore } from '@/store/ecash'
 import { useLightningStore } from '@/store/lightning'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
+import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import type { DetectedContent } from '@/utils/contentDetector'
+import { startSignedTransactionDraft } from '@/utils/contentProcessor'
 import { resolveDashboardScanHref } from '@/utils/dashboardScan'
+import { hasAnySignature } from '@/utils/psbt'
 
 export function useDashboardScan() {
   const router = useRouter()
@@ -39,21 +42,35 @@ export function useDashboardScan() {
   }
 
   function handleContentScanned(content: DetectedContent) {
+    const bitcoinAccountIds = accounts
+      .filter((account) => account.network === selectedNetwork)
+      .map((account) => account.id)
     const href = resolveDashboardScanHref(content, {
       activeEcashAccountId,
       activeNostrNpub: activeNostrNpub ?? nostrIdentities[0]?.npub ?? null,
       arkAccountIds: arkAccounts
         .filter((account) => account.network === selectedNetwork)
         .map((account) => account.id),
-      bitcoinAccountIds: accounts
-        .filter((account) => account.network === selectedNetwork)
-        .map((account) => account.id),
+      bitcoinAccountIds,
       hasEcashAccounts: ecashAccounts.length > 0,
       lightningConfigured
     })
     if (!href) {
       toast.error(t('camera.error.invalidContent'))
       return
+    }
+    if (content.type === 'bitcoin_transaction') {
+      if (!hasAnySignature(content.cleaned)) {
+        toast.error(t('transaction.preview.unsignedPsbt'))
+        return
+      }
+      if (bitcoinAccountIds.length === 1) {
+        startSignedTransactionDraft(
+          useTransactionBuilderStore.getState(),
+          bitcoinAccountIds[0],
+          content.cleaned
+        )
+      }
     }
     router.navigate(href)
   }
