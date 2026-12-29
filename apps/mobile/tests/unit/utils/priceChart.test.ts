@@ -66,9 +66,7 @@ describe('formatPriceAxisDate', () => {
   })
 
   it('shows the same day for the hours of a longer period', () => {
-    expect(formatPriceAxisDate(noon, 9)).toBe(
-      formatPriceAxisDate(noon + 60, 9)
-    )
+    expect(formatPriceAxisDate(noon, 9)).toBe(formatPriceAxisDate(noon + 60, 9))
   })
 
   it('shows years for a longer history', () => {

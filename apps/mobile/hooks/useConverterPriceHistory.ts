@@ -13,7 +13,10 @@ import {
   buildPriceChartData,
   getRemoteProviderLabel
 } from '@/utils/converterPriceChart'
-import { retryExplorerQuery, withExplorerTimeout } from '@/utils/explorerTimeout'
+import {
+  retryExplorerQuery,
+  withExplorerTimeout
+} from '@/utils/explorerTimeout'
 import { time } from '@/utils/time'
 
 type UseConverterPriceHistoryOptions = {
