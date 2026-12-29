@@ -25,6 +25,7 @@ import type {
   ConverterPriceChartData,
   ConverterPriceChartInterval
 } from '@/types/ui/dashboard'
+import { getChartPeriodLabel } from '@/utils/converterPriceChart'
 import { PRIVACY_MASK, splitBtcPrice } from '@/utils/dashboardData'
 
 const CHART_WIDTH = 300
@@ -190,10 +191,6 @@ function SSDashboardPriceChart({
     chart.maxPrice !== null && !privacyMode
       ? splitBtcPrice(chart.maxPrice, fiatCurrency).value
       : PRIVACY_MASK
-  const periodLabel =
-    selectedInterval ??
-    chart.interval ??
-    t('dashboard.converter.chartPeriod', { days: chart.periodDays })
 
   return (
     <SSVStack gap="xs">
@@ -245,7 +242,7 @@ function SSDashboardPriceChart({
                   : Colors.mutedRed
             }}
           >
-            {changeLabel} ({periodLabel})
+            {changeLabel} ({getChartPeriodLabel(chart)})
           </SSText>
         )}
       </SSHStack>

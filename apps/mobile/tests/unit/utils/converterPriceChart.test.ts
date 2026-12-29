@@ -4,6 +4,7 @@ import {
   CONVERTER_CHART_INTERVALS,
   CONVERTER_DASHBOARD_CHART_INTERVALS,
   downsamplePriceSeries,
+  getChartPeriodLabel,
   getIntervalCutoffSec,
   mergeSeriesWithRemoteSpot,
   sliceSeriesByInterval
@@ -128,6 +129,31 @@ describe('converterPriceChart', () => {
     })
 
     expect(merged.map((point) => point.time)).toStrictEqual([100, 400])
+  })
+
+  it('labels the change with the real period when older prices stand in', () => {
+    const lastClose = Math.floor(Date.UTC(2026, 11, 20) / 1000)
+    const base = {
+      btcPrice: 95_000,
+      fetchCurrentPrices: true,
+      fetchHistoricalPrices: true,
+      interval: '1D' as const,
+      localSeries: makeDailySeries(lastClose - SECONDS_PER_DAY, 2),
+      priceSource: 'remote' as const,
+      remoteProviderLabel: 'Mempool'
+    }
+
+    const recent = buildPriceChartData({
+      ...base,
+      priceFetchedAtSec: lastClose + SECONDS_PER_DAY
+    })
+    const stale = buildPriceChartData({
+      ...base,
+      priceFetchedAtSec: lastClose + 9 * SECONDS_PER_DAY
+    })
+
+    expect(getChartPeriodLabel(recent)).toBe('1D')
+    expect(getChartPeriodLabel(stale)).toBe('9d')
   })
 
   it('computes min, max, and change from the full selected window before downsampling', () => {

@@ -46,6 +46,14 @@ export function getRemoteProviderLabel(providerUrl: string | null): string {
   }
 }
 
+/** The real number of days when the prices do not match an interval. */
+export function getChartPeriodLabel({
+  interval,
+  periodDays
+}: Pick<ConverterPriceChartData, 'interval' | 'periodDays'>): string {
+  return interval ?? t('dashboard.converter.chartPeriod', { days: periodDays })
+}
+
 export function getIntervalCutoffSec(
   interval: ConverterPriceChartInterval,
   latestTimeSec: number
@@ -231,6 +239,10 @@ export function buildPriceChartData({
     (priceSource === 'remote' && fetchCurrentPrices)
   const hasLocalPoints = fetchHistoricalPrices && localSeries.length > 0
 
+  // With too few prices inside the interval, older ones stand in for it.
+  const cutoff = getIntervalCutoffSec(interval, latestTime)
+  const isInterval = cutoff === null || firstTime >= cutoff - SECONDS_PER_DAY
+
   const source: ConverterPriceChartSource = hasRemotePoints ? 'remote' : 'local'
   const sourceLabel =
     hasRemotePoints && hasLocalPoints
@@ -243,7 +255,7 @@ export function buildPriceChartData({
         : t('dashboard.converter.sourceLocalBundle')
 
   return {
-    interval,
+    interval: isInterval ? interval : undefined,
     maxPrice,
     minPrice,
     periodChangePercent,

@@ -5,7 +5,7 @@
     "converter.btcRate": "BTC / %{currency}",
     "converter.chartNoData": "No price data available",
     "converter.chartNoDataHint": "No local or remote price history found",
-    "converter.chartPeriod": "(%{days}d)",
+    "converter.chartPeriod": "%{days}d",
     "converter.chartRange": "L %{low} · H %{high}",
     "converter.chartTitle": "Price history",
     "converter.energyConfigured": "Solo mining ready",

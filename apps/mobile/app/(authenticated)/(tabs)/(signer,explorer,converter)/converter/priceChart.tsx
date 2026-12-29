@@ -30,7 +30,10 @@ import SSVStack from '@/layouts/SSVStack'
 import { t, tn } from '@/locales'
 import { Colors } from '@/styles'
 import type { ConverterPriceChartInterval } from '@/types/ui/dashboard'
-import { CONVERTER_CHART_INTERVALS } from '@/utils/converterPriceChart'
+import {
+  CONVERTER_CHART_INTERVALS,
+  getChartPeriodLabel
+} from '@/utils/converterPriceChart'
 import { PRIVACY_MASK, splitBtcPrice } from '@/utils/dashboardData'
 import {
   formatCompactFiat,
@@ -242,7 +245,7 @@ export default function ConverterPriceChartPage() {
                       {changeLabel}
                     </SSText>
                     <SSText size="xs" color="muted">
-                      {interval}
+                      {getChartPeriodLabel(chart)}
                     </SSText>
                   </SSHStack>
                 )}
