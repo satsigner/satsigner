@@ -152,6 +152,22 @@ describe('nostrScannedContentHref', () => {
     ).toStrictEqual(nostrNoteHref(NPUB, note))
   })
 
+  it('opens a JSON note on the note screen', () => {
+    const json = '{"kind":1,"content":"hello","tags":[]}'
+    expect(
+      nostrScannedContentHref(NPUB, scanned('nostr_json', json))
+    ).toStrictEqual(nostrNoteHref(NPUB, json))
+  })
+
+  it('rejects JSON the note screen cannot show', () => {
+    expect(
+      nostrScannedContentHref(
+        NPUB,
+        scanned('nostr_json', '{"content":"no kind or tags"}')
+      )
+    ).toBeUndefined()
+  })
+
   it('rejects values that only look valid', () => {
     const badChecksum = `${TARGET_NPUB.slice(0, -1)}${
       TARGET_NPUB.endsWith('q') ? 'p' : 'q'

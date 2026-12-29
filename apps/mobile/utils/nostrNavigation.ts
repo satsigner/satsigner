@@ -5,6 +5,7 @@ import type { NostrChatProtocol } from '@/types/models/Nostr'
 import type { DetectedContent } from '@/utils/contentDetector'
 import { parseNostrConnectUri } from '@/utils/nip46'
 import { getNip19Type } from '@/utils/nostr'
+import { decodeNostrContent } from '@/utils/nostrIdentity'
 
 export function nostrAccountProfileHref(npub: string): Href {
   return { params: { npub }, pathname: '/signer/nostr/account/[npub]' }
@@ -229,6 +230,12 @@ export function nostrScannedContentHref(
         return undefined
       }
       return nostrAuthorProfileHref(ownerNpub, npub)
+    }
+    case 'nostr_json': {
+      if (decodeNostrContent(value).kind !== 'json_note') {
+        return undefined
+      }
+      return nostrNoteHref(ownerNpub, value)
     }
     default: {
       return undefined
