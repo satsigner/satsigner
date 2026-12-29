@@ -5,6 +5,7 @@ import type { ReactTestRenderer } from 'react-test-renderer'
 
 import { MempoolOracle } from '@/api/blockchain'
 import { getLocalPriceSeries } from '@/api/localPrices'
+import { DEFAULT_FIAT_PRICE_API_URL } from '@/constants/fiatPriceApi'
 import { SECONDS_PER_DAY, SECONDS_PER_HOUR } from '@/constants/time'
 import { useConverterPriceHistory } from '@/hooks/useConverterPriceHistory'
 import { usePriceStore } from '@/store/price'
@@ -64,7 +65,8 @@ describe('useConverterPriceHistory', () => {
     useSettingsStore.setState({
       fetchCurrentPrices: false,
       fetchHistoricalPrices: true,
-      fetchHistoricalPricesFromNetwork: true
+      fetchHistoricalPricesFromNetwork: true,
+      fiatPriceProvider: 'mempool'
     })
   })
 
@@ -90,6 +92,26 @@ describe('useConverterPriceHistory', () => {
 
     expect(getHistoricalPriceSeries).toHaveBeenCalledTimes(1)
     expect(result.current?.chart.points).toStrictEqual(REMOTE_SERIES.slice(-25))
+  })
+
+  it('asks the new provider after a provider change', async () => {
+    await renderPriceHistory()
+
+    act(() => {
+      useSettingsStore.setState({
+        fiatPriceApiUrl: 'https://prices.example.com',
+        fiatPriceProvider: 'custom'
+      })
+    })
+    await settle()
+
+    const askedUrls = getHistoricalPriceSeries.mock.contexts.map(
+      (oracle) => oracle.baseUrl
+    )
+    expect(askedUrls).toStrictEqual([
+      DEFAULT_FIAT_PRICE_API_URL,
+      'https://prices.example.com'
+    ])
   })
 
   it('leaves the hourly prices out of the other intervals', async () => {

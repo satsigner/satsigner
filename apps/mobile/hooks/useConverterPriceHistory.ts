@@ -75,7 +75,7 @@ export function useConverterPriceHistory({
   const effectivePrice = fetchCurrentPrices ? btcPrice : 0
   const effectiveSource: ConverterPriceChartSource =
     effectivePrice > 0 ? storePriceSource : 'none'
-  const apiUrl = getFiatPriceApiUrl()
+  const apiUrl = useSettingsStore(getFiatPriceApiUrl)
   const remoteProviderLabel = getRemoteProviderLabel(priceProviderUrl ?? apiUrl)
 
   // The bundled history is private; the network one needs its own opt-in.
