@@ -11,13 +11,16 @@ import type {
 } from '@/types/ui/dashboard'
 import {
   buildPriceChartData,
-  getRemoteProviderLabel
+  getRemoteProviderLabel,
+  sliceSeriesByInterval
 } from '@/utils/converterPriceChart'
 import {
   retryExplorerQuery,
   withExplorerTimeout
 } from '@/utils/explorerTimeout'
 import { time } from '@/utils/time'
+
+const REMOTE_INTERVAL: ConverterPriceChartInterval = '1D'
 
 type UseConverterPriceHistoryOptions = {
   interval: ConverterPriceChartInterval
@@ -68,16 +71,18 @@ export function useConverterPriceHistory({
     fetchRemoteSeries &&
     fetchHistoricalPrices &&
     fetchHistoricalPricesFromNetwork &&
-    interval === '1D'
+    interval === REMOTE_INTERVAL
 
   const remoteQuery = useQuery({
     enabled: usesRemoteSeries,
-    queryFn: () => {
+    queryFn: async () => {
       const oracle = new MempoolOracle(apiUrl)
-      return withExplorerTimeout(
+      const series = await withExplorerTimeout(
         oracle.getHistoricalPriceSeries(fiatCurrency),
         oracle.baseUrl
       )
+      // The API sends every hour since 2010.
+      return sliceSeriesByInterval(series, REMOTE_INTERVAL)
     },
     queryKey: ['converter-price-history-remote', fiatCurrency, apiUrl],
     retry: retryExplorerQuery,
