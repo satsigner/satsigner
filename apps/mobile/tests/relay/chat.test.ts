@@ -8,6 +8,7 @@ import {
   NOSTR_GIFT_WRAP_TIMESTAMP_JITTER_SEC
 } from '@/constants/nostr'
 import { MS_PER_SECOND } from '@/constants/time'
+import { updateChatMessageStatus } from '@/db/mutations/nostrChat'
 import {
   getChatSessionState,
   listChatConversations,
@@ -18,6 +19,7 @@ import {
   clearRecipientRelaysCache,
   closeActiveChatPipeline,
   getChatPipelineStatus,
+  resendChatMessage,
   sendNip17Chat
 } from '@/utils/nostrChat'
 import type { ChatIdentity } from '@/utils/nostrChat'
@@ -242,6 +244,33 @@ describe('chat pipeline against the test relay', () => {
       expect(thread(sender, receiver)).toMatchObject([
         { content: text, direction: 'out', status: 'sent' }
       ])
+    },
+    SCENARIO_TIMEOUT_MS
+  )
+
+  it(
+    'resends a message marked failed after the peer got it without a duplicate',
+    async () => {
+      const { receiver, sender, text } = await sendBetweenTwoIdentities()
+      const [{ id }] = thread(sender, receiver)
+      // What an app killed before the relay answered leaves behind.
+      updateChatMessageStatus(sender.npub, id, 'failed')
+      const lease = acquireChatPipeline(chatIdentity(receiver, [relay().url]))
+      await lease.ready
+      await waitForPipelineState(receiver, 'live')
+
+      await resendChatMessage(
+        new NostrAPI([relay().url]),
+        chatIdentity(sender, [relay().url]),
+        id
+      )
+      await delay(SETTLE_MS)
+      lease.release()
+
+      expect(thread(sender, receiver)).toMatchObject([
+        { content: text, id, status: 'sent' }
+      ])
+      expect(thread(receiver, sender)).toMatchObject([{ content: text, id }])
     },
     SCENARIO_TIMEOUT_MS
   )

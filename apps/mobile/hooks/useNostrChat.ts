@@ -32,6 +32,7 @@ import {
   loadChatThreadItems,
   loadOlderChatHistory,
   nostrChatQueryKeys,
+  resendChatMessage,
   restartChatPipeline,
   sendNip04Chat,
   sendNip17Chat,
@@ -150,6 +151,22 @@ async function sendChatMessage(
     return await sendNip17Chat(api, identity, peerNpub, text, options)
   }
   return await sendNip04Chat(api, identity, peerNpub, text)
+}
+
+async function resendOnChatApi(
+  identity: { npub: string; nsec: string; relays?: string[] },
+  messageId: string
+): Promise<ChatSendResult | null> {
+  const pipelineApi = getChatPipelineApi(identity.npub)
+  const api =
+    pipelineApi ?? new NostrAPI(getNostrContactsRelays(identity.relays))
+  try {
+    return await resendChatMessage(api, identity, messageId)
+  } finally {
+    if (!pipelineApi) {
+      api.closeAllSubscriptions()
+    }
+  }
 }
 
 export function useNostrChatThread(
@@ -271,6 +288,26 @@ export function useNostrChatThread(
     }
   }
 
+  async function resend(messageId: string) {
+    if (!isNonEmptyString(identity?.nsec)) {
+      return
+    }
+    // The failed send put its text back in the composer; sending that draft
+    // as well would deliver the message twice.
+    const failed = items.find((item) => item.dm.id === messageId)
+    if (failed?.dm.description === input) {
+      setInput('')
+      clearReplyTo()
+    }
+    const result = await resendOnChatApi(
+      { npub: identity.npub, nsec: identity.nsec, relays: identity.relays },
+      messageId
+    )
+    if (result) {
+      announceSentWithoutPow(result)
+    }
+  }
+
   return {
     clearReplyTo,
     input,
@@ -278,6 +315,7 @@ export function useNostrChatThread(
     loadOlder,
     loadingOlder,
     replyParent,
+    resend,
     send,
     sending,
     setInput,
