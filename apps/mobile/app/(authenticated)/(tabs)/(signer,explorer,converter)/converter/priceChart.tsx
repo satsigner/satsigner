@@ -33,6 +33,7 @@ import {
   getChartPeriodLabel
 } from '@/utils/converterPriceChart'
 import { PRIVACY_MASK, splitBtcPrice } from '@/utils/dashboardData'
+import { maskAxisTick } from '@/utils/historyChart'
 import {
   formatPriceAxisDate,
   formatPriceAxisValue,
@@ -327,7 +328,7 @@ export default function ConverterPriceChartPage() {
                     axisSide: { x: 'bottom', y: 'right' },
                     font: axisFont ?? undefined,
                     formatXLabel,
-                    formatYLabel,
+                    formatYLabel: privacyMode ? maskAxisTick : formatYLabel,
                     labelColor: {
                       x: Colors.gray[500],
                       y: Colors.gray[300]
