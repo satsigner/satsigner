@@ -188,6 +188,15 @@ export type ConverterQuickPreset = {
 
 export type ConverterPriceChartSource = 'remote' | 'local' | 'none'
 
+export type ConverterPriceChartInterval =
+  | '1D'
+  | '1M'
+  | 'YTD'
+  | '1Y'
+  | '5Y'
+  | '10Y'
+  | 'MAX'
+
 export type ConverterPricePoint = {
   time: number
   price: number
@@ -201,6 +210,7 @@ export type ConverterPriceChartData = {
   maxPrice: number | null
   periodChangePercent: number | null
   periodDays: number
+  interval?: ConverterPriceChartInterval
 }
 
 export type ConverterDashboardData = {
