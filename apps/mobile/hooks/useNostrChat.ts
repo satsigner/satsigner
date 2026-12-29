@@ -292,6 +292,13 @@ export function useNostrChatThread(
     if (!isNonEmptyString(identity?.nsec)) {
       return
     }
+    // The failed send put its text back in the composer; sending that draft
+    // as well would deliver the message twice.
+    const failed = items.find((item) => item.dm.id === messageId)
+    if (failed?.dm.description === input) {
+      setInput('')
+      clearReplyTo()
+    }
     const result = await resendOnChatApi(
       { npub: identity.npub, nsec: identity.nsec, relays: identity.relays },
       messageId
