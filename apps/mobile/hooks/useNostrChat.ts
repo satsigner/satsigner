@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useFocusEffect } from 'expo-router'
 import { useIsFocused } from 'expo-router/react-navigation'
-import { useCallback, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useState, useSyncExternalStore } from 'react'
 
 import { NostrAPI } from '@/api/nostr'
 import {
@@ -153,6 +153,22 @@ async function sendChatMessage(
   return await sendNip04Chat(api, identity, peerNpub, text)
 }
 
+async function resendOnChatApi(
+  identity: { npub: string; nsec: string; relays?: string[] },
+  messageId: string
+): Promise<ChatSendResult | null> {
+  const pipelineApi = getChatPipelineApi(identity.npub)
+  const api =
+    pipelineApi ?? new NostrAPI(getNostrContactsRelays(identity.relays))
+  try {
+    return await resendChatMessage(api, identity, messageId)
+  } finally {
+    if (!pipelineApi) {
+      api.closeAllSubscriptions()
+    }
+  }
+}
+
 export function useNostrChatThread(
   identity: ChatIdentity | undefined,
   protocol: NostrChatProtocol,
@@ -165,7 +181,6 @@ export function useNostrChatThread(
   const [limit, setLimit] = useState(NOSTR_CHAT_THREAD_PAGE_SIZE)
   const [loadingOlder, setLoadingOlder] = useState(false)
   const [historyExhausted, setHistoryExhausted] = useState(false)
-  const resendingIds = useRef(new Set<string>())
   const identityNpub = identity?.npub ?? ''
   const focused = useIsFocused()
   const thread = {
@@ -277,24 +292,12 @@ export function useNostrChatThread(
     if (!isNonEmptyString(identity?.nsec)) {
       return
     }
-    if (resendingIds.current.has(messageId)) {
-      return
-    }
-    resendingIds.current.add(messageId)
-    const pipelineApi = getChatPipelineApi(identity.npub)
-    const api =
-      pipelineApi ?? new NostrAPI(getNostrContactsRelays(identity.relays))
-    try {
-      await resendChatMessage(
-        api,
-        { npub: identity.npub, nsec: identity.nsec },
-        messageId
-      )
-    } finally {
-      resendingIds.current.delete(messageId)
-      if (!pipelineApi) {
-        api.closeAllSubscriptions()
-      }
+    const result = await resendOnChatApi(
+      { npub: identity.npub, nsec: identity.nsec, relays: identity.relays },
+      messageId
+    )
+    if (result) {
+      announceSentWithoutPow(result)
     }
   }
 
