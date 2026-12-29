@@ -227,7 +227,8 @@ export function buildPriceChartData({
   const hasRemotePoints =
     (remoteSeries !== undefined && remoteSeries.length > 0) ||
     (priceSource === 'remote' && fetchCurrentPrices)
-  const hasLocalPoints = fetchHistoricalPrices && localSeries.length > 0
+  const lastLocalTime = localSeries.at(-1)?.time ?? 0
+  const hasLocalPoints = fetchHistoricalPrices && lastLocalTime >= firstTime
 
   // With too few prices inside the interval, older ones stand in for it.
   const cutoff = getIntervalCutoffSec(interval, latestTime)

@@ -156,6 +156,31 @@ describe('converterPriceChart', () => {
     expect(getChartPeriodLabel(stale)).toBe('9d')
   })
 
+  it('names only the provider when its prices fill the whole period', () => {
+    const lastClose = Math.floor(Date.UTC(2026, 11, 20) / 1000)
+    const remoteStart = lastClose + 2 * SECONDS_PER_DAY
+    const base = {
+      btcPrice: 0,
+      fetchCurrentPrices: false,
+      fetchHistoricalPrices: true,
+      localSeries: makeDailySeries(lastClose - 40 * SECONDS_PER_DAY, 41),
+      priceFetchedAtSec: null,
+      priceSource: 'none' as const,
+      remoteProviderLabel: 'Mempool',
+      remoteSeries: Array.from({ length: 30 }, (_, hour) => ({
+        price: 50_000 + hour,
+        time: remoteStart + hour * 3600
+      }))
+    }
+
+    expect(buildPriceChartData({ ...base, interval: '1D' }).sourceLabel).toBe(
+      'Mempool'
+    )
+    expect(buildPriceChartData({ ...base, interval: '1M' }).sourceLabel).toBe(
+      'Mempool + Local'
+    )
+  })
+
   it('computes min, max, and change from the full selected window before downsampling', () => {
     const startSec = Math.floor(Date.UTC(2020, 0, 1) / 1000)
     const series = makeDailySeries(startSec, 500, 10_000)
