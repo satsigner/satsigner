@@ -20,6 +20,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Option to keep the wallet after wrong PINs: instead of erasing everything,
   the pin pad locks for a longer delay after each wrong attempt.
 
+### Changed
+
+- Development tooling: Expo CLI makes no usage reports or expo.dev calls, and
+  Android debug builds no longer include Google Play services, ML Kit or
+  Firebase. Release builds fail if any of them is added. Exceptions are in
+  `DEVELOPMENT.md`.
+
 ### Fixed
 
 - Deleting a Bitcoin account left its wallet database file and payjoin
