@@ -303,7 +303,10 @@ export default function SSChatThread({
     scrollToBottom,
     scrollToIndex,
     showNewMessages
-  } = useNostrChatScroll<ChatRow<NostrChatThreadItem>>(items.at(-1)?.dm.id)
+  } = useNostrChatScroll<ChatRow<NostrChatThreadItem>>(
+    items.at(-1)?.dm.id,
+    onLoadOlder
+  )
   const todayStart = useLocalDayStart()
   const nowMs = useNow()
   const {
@@ -338,7 +341,7 @@ export default function SSChatThread({
       onOpenMessage?.(parentId)
       return
     }
-    scrollToIndex(index)
+    void scrollToIndex(index)
   }
 
   function handleToggleVisibility(
@@ -448,7 +451,6 @@ export default function SSChatThread({
               getItemType={getChatRowType}
               extraData={rowContext}
               maintainVisibleContentPosition={CHAT_VISIBLE_CONTENT_POSITION}
-              onStartReached={onLoadOlder}
               ListHeaderComponent={
                 loadingOlder ? <ActivityIndicator color={Colors.white} /> : null
               }

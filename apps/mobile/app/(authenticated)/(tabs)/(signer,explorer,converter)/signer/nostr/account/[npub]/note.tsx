@@ -7,12 +7,12 @@ import {
   ActivityIndicator,
   Image,
   Pressable,
-  ScrollView,
   StyleSheet,
   TextInput,
   View
 } from 'react-native'
-import type { LayoutChangeEvent, ScrollViewInstance } from 'react-native'
+import type { LayoutChangeEvent } from 'react-native'
+import type { KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller'
 import { toast } from 'sonner-native'
 
 import { NostrAPI } from '@/api/nostr'
@@ -62,13 +62,14 @@ import { useNostrZapFlow } from '@/hooks/useNostrZapFlow'
 import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
+import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
 import { useNostrProfilesStore } from '@/store/nostrProfiles'
 import { usePriceStore } from '@/store/price'
 import { useSettingsStore } from '@/store/settings'
-import { Colors, Typography } from '@/styles'
+import { Colors, Sizes, Typography } from '@/styles'
 import type {
   NostrDecodedContent,
   NostrFetchedNoteData,
@@ -111,11 +112,15 @@ import { extractPollInfo, isPollExpired } from '@/utils/nostrPoll'
 import {
   applyZapProfiles,
   countQualifyingZaps,
+  isZapAmountInRange,
   sortZapReceipts
 } from '@/utils/nostrZap'
 
 const NO_ZAP_RECEIPTS: ZapReceiptInfo[] = []
 const NO_PUBKEYS: string[] = []
+
+/** Keeps the Zap button under the amount field above the keyboard too. */
+const CUSTOM_AMOUNT_KEYBOARD_OFFSET = Sizes.button.height + 48
 
 type NoteQrFormat = 'nevent' | 'id'
 
@@ -228,7 +233,7 @@ export default function NostrNotePage() {
     eventId: noteEventId,
     relays: effectiveRelays
   })
-  const scrollViewRef = useRef<ScrollViewInstance>(null)
+  const scrollViewRef = useRef<KeyboardAwareScrollViewRef>(null)
   const reactionsSectionY = useRef(0)
 
   function handleReactionsLayout(event: LayoutChangeEvent) {
@@ -495,11 +500,13 @@ export default function NostrNotePage() {
   const zapTarget =
     fetched && decoded?.data
       ? {
-          id: decoded.data,
-          kind: fetched.kind,
           lud16: effectiveLud16,
-          pubkey: fetched.pubkey,
-          tags: fetched.tags
+          note: {
+            id: decoded.data,
+            kind: fetched.kind,
+            tags: fetched.tags
+          },
+          pubkey: fetched.pubkey
         }
       : null
 
@@ -510,12 +517,30 @@ export default function NostrNotePage() {
     }
   }
 
+  const customSats = Number.parseInt(customAmount, 10)
+  const isCustomAmountAllowed =
+    customSats > 0 && isZapAmountInRange(customSats, zapMin, zapMax)
+
+  function formatRangeLimit(sats?: number) {
+    return privacyMode || sats === undefined
+      ? NOSTR_PRIVACY_MASK
+      : sats.toLocaleString()
+  }
+
+  const rangeHint = t('nostrIdentity.note.rangeHint', {
+    max: formatRangeLimit(zapMax),
+    min: formatRangeLimit(zapMin)
+  })
+
   function handleCustomAmountSubmit() {
-    const sats = Number.parseInt(customAmount, 10)
-    if (!sats || sats <= 0 || !zapTarget) {
+    if (!customAmount || !zapTarget) {
       return
     }
-    void zapFlow.zap(zapTarget, sats)
+    if (!isCustomAmountAllowed) {
+      toast.error(rangeHint)
+      return
+    }
+    void zapFlow.zap(zapTarget, customSats)
   }
 
   function handleOneTapZap() {
@@ -670,7 +695,11 @@ export default function NostrNotePage() {
           </SSText>
         </SSVStack>
       ) : (
-        <ScrollView ref={scrollViewRef} showsVerticalScrollIndicator={false}>
+        <SSScrollView
+          ref={scrollViewRef}
+          bottomOffset={CUSTOM_AMOUNT_KEYBOARD_OFFSET}
+          showsVerticalScrollIndicator={false}
+        >
           <SSVStack gap="md" style={styles.content}>
             {!noteItemForFeed && fetched?.pubkey ? (
               <SSPressable
@@ -1209,15 +1238,7 @@ export default function NostrNotePage() {
                     {isRangeAmount && !isRequestComplete && (
                       <SSVStack gap="sm">
                         <SSText size="xs" color="muted">
-                          {privacyMode
-                            ? t('nostrIdentity.note.rangeHint', {
-                                max: NOSTR_PRIVACY_MASK,
-                                min: NOSTR_PRIVACY_MASK
-                              })
-                            : t('nostrIdentity.note.rangeHint', {
-                                max: zapMax.toLocaleString(),
-                                min: zapMin.toLocaleString()
-                              })}
+                          {rangeHint}
                         </SSText>
                         <SSHStack gap="sm" style={styles.presetRow}>
                           {[
@@ -1257,19 +1278,15 @@ export default function NostrNotePage() {
                         />
                         <SSButton
                           label={
-                            customAmount &&
-                            Number.parseInt(customAmount, 10) > 0
-                              ? `${t('nostrIdentity.note.zap')} ${privacyMode ? NOSTR_PRIVACY_MASK : Number.parseInt(customAmount, 10).toLocaleString()} sats`
+                            customSats > 0
+                              ? `${t('nostrIdentity.note.zap')} ${privacyMode ? NOSTR_PRIVACY_MASK : customSats.toLocaleString()} sats`
                               : t('nostrIdentity.note.zap')
                           }
                           variant="secondary"
                           disabled={
                             zapFlow.zapping ||
                             !effectiveLud16 ||
-                            !customAmount ||
-                            Number.parseInt(customAmount, 10) < (zapMin ?? 1) ||
-                            Number.parseInt(customAmount, 10) >
-                              (zapMax ?? Infinity)
+                            !isCustomAmountAllowed
                           }
                           onPress={handleCustomAmountSubmit}
                         />
@@ -1368,7 +1385,9 @@ export default function NostrNotePage() {
                 error={zapsQuery.data.error}
                 onRetry={zapsQuery.refetch}
                 retrying={zapsQuery.isRefetching}
-                source={zapsQuery.data.source}
+                source={
+                  zapReceipts.length > 0 ? zapsQuery.data.source : undefined
+                }
               />
             ) : null}
 
@@ -1519,7 +1538,6 @@ export default function NostrNotePage() {
                     error={noteRelayError}
                     onRetry={noteQuery.refetch}
                     retrying={noteQuery.isRefetching}
-                    source="cache"
                   />
                 ) : (
                   <SSText color="muted">
@@ -1641,7 +1659,7 @@ export default function NostrNotePage() {
               </SSVStack>
             ) : null}
           </SSVStack>
-        </ScrollView>
+        </SSScrollView>
       )}
 
       <SSNostrZapSheets
@@ -2065,7 +2083,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2
   },
   zapButton: {
-    minWidth: 90
+    width: 90
   },
   zapLoader: {
     marginVertical: 8

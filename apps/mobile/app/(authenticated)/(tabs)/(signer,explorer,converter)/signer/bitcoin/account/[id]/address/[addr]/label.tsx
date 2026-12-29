@@ -1,4 +1,4 @@
-import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router'
+import { Redirect, router, useLocalSearchParams } from 'expo-router'
 import { useShallow } from 'zustand/react/shallow'
 
 import SSAddressDisplay from '@/components/SSAddressDisplay'
@@ -52,13 +52,6 @@ function AddressLabel() {
 
   return (
     <SSScrollView keyboardDismissMode="interactive">
-      <Stack.Screen
-        options={{
-          headerTitle: () => (
-            <SSText uppercase>{t('address.label.title')}</SSText>
-          )
-        }}
-      />
       <SSVStack gap="none" style={{ padding: 20 }}>
         <SSVStack gap="none">
           <SSVStack>

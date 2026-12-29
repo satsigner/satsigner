@@ -29,9 +29,17 @@ function isScrolledToBottom({
  * user isn't touching it. FlashList's own autoscrollToBottomThreshold isn't
  * used: its "near the bottom" flag only updates on its bound checks, so a
  * row measured while the user starts scrolling up snapped the list back.
+ *
+ * Older messages asked for while a jump to a row runs are loaded after it:
+ * rows added above would move the target to another index.
  */
-function useNostrChatScroll<T>(newestId: string | undefined) {
+function useNostrChatScroll<T>(
+  newestId: string | undefined,
+  onLoadOlder?: () => void
+) {
   const listRef = useRef<FlashListRef<T>>(null)
+  const runningJumpsRef = useRef(0)
+  const heldLoadOlderRef = useRef<() => void>(undefined)
   const atBottomRef = useRef(true)
   const interactingRef = useRef(false)
   const [isAtBottom, setIsAtBottom] = useState(true)
@@ -74,13 +82,33 @@ function useNostrChatScroll<T>(newestId: string | undefined) {
     setIsAtBottom(true)
   }
 
-  function scrollToIndex(index: number) {
+  function handleStartReached() {
+    if (runningJumpsRef.current > 0) {
+      heldLoadOlderRef.current = onLoadOlder
+      return
+    }
+    onLoadOlder?.()
+  }
+
+  function finishJump() {
+    runningJumpsRef.current -= 1
+    if (runningJumpsRef.current > 0) {
+      return
+    }
+    const loadOlder = heldLoadOlderRef.current
+    heldLoadOlderRef.current = undefined
+    loadOlder?.()
+  }
+
+  async function scrollToIndex(index: number) {
     atBottomRef.current = false
-    listRef.current?.scrollToIndex({
+    runningJumpsRef.current += 1
+    await listRef.current?.scrollToIndex({
       animated: true,
       index,
       viewPosition: SCROLL_TO_MESSAGE_VIEW_POSITION
     })
+    finishJump()
   }
 
   return {
@@ -91,7 +119,8 @@ function useNostrChatScroll<T>(newestId: string | undefined) {
       onMomentumScrollEnd: handleInteractionEnd,
       onScroll: handleListScroll,
       onScrollBeginDrag: handleInteractionStart,
-      onScrollEndDrag: handleInteractionEnd
+      onScrollEndDrag: handleInteractionEnd,
+      onStartReached: handleStartReached
     },
     scrollToBottom,
     scrollToIndex,

@@ -1,3 +1,5 @@
+import * as bitcoinjs from 'bitcoinjs-lib'
+
 import {
   boardArkPsbt,
   fetchArkServerInfo,
@@ -12,6 +14,7 @@ import {
 } from '@/constants/ark'
 import { t } from '@/locales'
 import {
+  blockMovedPaymentFeeBump,
   cosignArkBoardFunding,
   prepareArkBoardFromAccount
 } from '@/services/arkBoardFunding'
@@ -303,5 +306,43 @@ describe('arkBoardFunding service', () => {
         t('ark.board.error.payjoinNative')
       )
     })
+  })
+})
+
+describe('blockMovedPaymentFeeBump', () => {
+  const { testnet } = bitcoinjs.networks
+
+  function addressFor(fill: number): string {
+    return bitcoinjs.address.toBech32(Buffer.alloc(20, fill), 0, testnet.bech32)
+  }
+
+  function txPaying(address: string) {
+    const tx = new bitcoinjs.Transaction()
+    tx.addInput(Buffer.alloc(32, 0xaa), 0)
+    tx.addOutput(bitcoinjs.address.toOutputScript(address, testnet), 1000n)
+    return tx
+  }
+
+  beforeEach(() => {
+    useArkStore.setState({ boardFundingTxids: [] })
+  })
+
+  it('blocks a transaction whose payment moved to another address', () => {
+    const tx = txPaying(addressFor(0x44))
+    blockMovedPaymentFeeBump({
+      network: 'signet',
+      outputs: [{ to: addressFor(0x22) }],
+      signedTxHex: tx.toHex()
+    })
+    expect(useArkStore.getState().boardFundingTxids).toStrictEqual([tx.getId()])
+  })
+
+  it('leaves a transaction that pays the address the user entered', () => {
+    blockMovedPaymentFeeBump({
+      network: 'signet',
+      outputs: [{ to: addressFor(0x22) }],
+      signedTxHex: txPaying(addressFor(0x22)).toHex()
+    })
+    expect(useArkStore.getState().boardFundingTxids).toHaveLength(0)
   })
 })

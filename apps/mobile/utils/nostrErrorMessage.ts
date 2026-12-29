@@ -4,7 +4,8 @@ import {
   NostrNoRelaysError,
   NostrPartialSendError,
   NostrPublishError,
-  NostrRelayTimeoutError
+  NostrRelayTimeoutError,
+  NostrZapError
 } from '@/utils/errors'
 
 function getNostrErrorCode(error: unknown): NostrErrorCode {
@@ -38,4 +39,16 @@ function getNostrErrorMessage(error: unknown): string {
   return getNostrErrorMessageForCode(getNostrErrorCode(error))
 }
 
-export { getNostrErrorCode, getNostrErrorMessage, getNostrErrorMessageForCode }
+/** Preparing a zap only talks to the recipient's Lightning server, never to relays. */
+function getNostrZapErrorMessage(error: unknown): string {
+  return error instanceof NostrZapError
+    ? error.message
+    : t('nostrIdentity.note.zapNoInvoice')
+}
+
+export {
+  getNostrErrorCode,
+  getNostrErrorMessage,
+  getNostrErrorMessageForCode,
+  getNostrZapErrorMessage
+}

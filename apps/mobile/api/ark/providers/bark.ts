@@ -13,6 +13,9 @@ import {
   OnchainWallet,
   RoundFlowKind,
   setLogger,
+  VtxoLockHolder,
+  VtxoLockHolder_Tags,
+  VtxoState_Tags,
   Wallet,
   WalletNotification_Tags,
   WalletNotifications
@@ -42,6 +45,7 @@ import {
   ARK_BOARD_EXPIRY_HEIGHT,
   ARK_BOARD_PAYJOIN_NATIVE_MISSING,
   ARK_DAEMON_STOP_TIMEOUT_MS,
+  ARK_EXIT_LOCK_ID,
   ARK_LEGACY_BOARD_FUNDING_MISMATCH,
   ARK_LIGHTNING_INVOICE_EXPIRY_SECS,
   ARK_LIGHTNING_INVOICE_TOKEN,
@@ -117,6 +121,11 @@ const heldOperations = new Map<string, number>()
 // was released destroys what it opened instead of caching it again.
 const walletGenerations = new Map<string, number>()
 const releasesInProgress = new Set<Promise<unknown>>()
+const EXIT_LOCK_HOLDER = new VtxoLockHolder.Action({ id: ARK_EXIT_LOCK_ID })
+const EXIT_STATES_LEAVING_VTXO: ReadonlySet<ExitState_Tags> = new Set([
+  ExitState_Tags.Canceled,
+  ExitState_Tags.VtxoSwept
+])
 // The account each open seed belongs to, per Ark server. Two wallets on one
 // seed act on the same VTXOs: their daemons race to refresh the same coins
 // and the server refuses one of them, which can let a VTXO expire. Keyed by a
@@ -326,6 +335,7 @@ async function openAndCacheWallet(args: ArkWalletArgs): Promise<void> {
   await openWalletWithOnchain(args)
   const wallet = getCachedWallet(args.accountId)
   await cancelWaitingSelfSignedRounds(wallet).catch(logSelfSignedCancelFailure)
+  await syncExitLocks(wallet).catch(logExitLockFailure)
   try {
     await wallet.sync()
   } catch (error) {
@@ -797,16 +807,77 @@ async function listAllVtxos(accountId: string): Promise<ArkVtxo[]> {
   )
 }
 
-async function startExit(accountId: string, vtxoIds?: string[]): Promise<void> {
-  const wallet = getCachedWallet(accountId)
+function isVtxoLockedForExit({ state }: Vtxo): boolean {
+  if (state.tag !== VtxoState_Tags.Locked) {
+    return false
+  }
+  const { holder } = state.inner
+  return (
+    holder?.tag === VtxoLockHolder_Tags.Action &&
+    holder.inner.id === ARK_EXIT_LOCK_ID
+  )
+}
+
+// Starting an exit leaves its VTXOs spendable in bark, so a payment or an
+// automatic refresh could still spend them. A VTXO something else already
+// holds stays with that holder.
+async function syncExitLocks(wallet: WalletLike): Promise<void> {
+  const [exits, vtxos] = await Promise.all([
+    wallet.listAllExits(false, false),
+    wallet.vtxos()
+  ])
+  const exitingIds = new Set(
+    exits
+      .filter((exit) => !EXIT_STATES_LEAVING_VTXO.has(exit.state.tag))
+      .map((exit) => exit.vtxoId)
+  )
+  const unlocked = vtxos.filter(
+    (vtxo) =>
+      vtxo.state.tag === VtxoState_Tags.Spendable && exitingIds.has(vtxo.id)
+  )
+  const leftLocked = vtxos.filter(
+    (vtxo) => isVtxoLockedForExit(vtxo) && !exitingIds.has(vtxo.id)
+  )
+  const changes = await Promise.allSettled([
+    ...unlocked.map((vtxo) => wallet.lockVtxos([vtxo.id], EXIT_LOCK_HOLDER)),
+    ...leftLocked.map((vtxo) => wallet.unlockVtxos([vtxo.id], EXIT_LOCK_HOLDER))
+  ])
+  for (const change of changes) {
+    if (change.status === 'rejected') {
+      logExitLockFailure(change.reason)
+    }
+  }
+}
+
+function logExitLockFailure(error: unknown) {
+  devLog(
+    'ark',
+    `updating the locks of exiting VTXOs failed: ${formatConsoleArgs([error])}`,
+    'warn'
+  )
+}
+
+function startWalletExit(
+  wallet: WalletLike,
+  vtxoIds?: string[]
+): Promise<void> {
   if (vtxoIds === undefined) {
-    await wallet.startExitForEntireWallet()
-    return
+    return wallet.startExitForEntireWallet()
   }
   if (vtxoIds.length === 0) {
     throw new Error('No VTXOs selected for exit')
   }
-  await wallet.startExitForVtxos(vtxoIds)
+  return wallet.startExitForVtxos(vtxoIds)
+}
+
+async function startExit(accountId: string, vtxoIds?: string[]): Promise<void> {
+  const wallet = getCachedWallet(accountId)
+  // bark can fail on one VTXO after it started the exits of others.
+  try {
+    await startWalletExit(wallet, vtxoIds)
+  } finally {
+    await syncExitLocks(wallet).catch(logExitLockFailure)
+  }
 }
 
 type ArkExitStateFields = Pick<
@@ -1309,11 +1380,17 @@ async function fetchServerInfo(
 
 async function fetchBalance(accountId: string): Promise<ArkBalance> {
   const wallet = getCachedWallet(accountId)
-  const [balance, spendable, busy] = await Promise.all([
+  const [balance, spendable, unspent, busy] = await Promise.all([
     wallet.balance(),
     wallet.spendableVtxos(),
+    wallet.vtxos(),
     fetchBusyVtxoIds(wallet)
   ])
+  // bark counts a locked VTXO only for the holders it knows, so the ones
+  // locked here would be missing from every part of the balance.
+  const lockedForExitSats = unspent
+    .filter(isVtxoLockedForExit)
+    .reduce((total, vtxo) => total + Number(vtxo.amountSats), 0)
   const barkBalance = {
     claimableLightningReceiveSats: Number(
       balance.claimableLightningReceiveSats
@@ -1321,7 +1398,7 @@ async function fetchBalance(accountId: string): Promise<ArkBalance> {
     needsRefreshSats: Number(balance.needsRefreshSats),
     pendingArkoorSendSats: Number(balance.pendingArkoorSendSats),
     pendingBoardSats: Number(balance.pendingBoardSats),
-    pendingExitSats: Number(balance.pendingExitSats),
+    pendingExitSats: Number(balance.pendingExitSats) + lockedForExitSats,
     pendingInRoundSats: Number(balance.pendingInRoundSats),
     pendingLightningSendSats: Number(balance.pendingLightningSendSats),
     pendingOffboardSats: Number(balance.pendingOffboardSats),

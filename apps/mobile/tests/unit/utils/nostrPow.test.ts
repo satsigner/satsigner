@@ -4,6 +4,7 @@ import {
   countLeadingZeroBits,
   expectedPowHashes,
   getCommittedPow,
+  meetsPowTarget,
   mineEventWithinDeadline,
   mineNostrPow,
   NostrPowAbortedError,
@@ -127,5 +128,24 @@ describe('mineEventWithinDeadline', () => {
 
   it('returns the event untouched when no work is asked', async () => {
     await expect(mineEventWithinDeadline(template, 0)).resolves.toBe(template)
+  })
+})
+
+describe('meetsPowTarget', () => {
+  const bareEvent = { id: '00ff'.padEnd(64, 'f'), tags: [] }
+
+  it('accepts any event when no work is asked', () => {
+    expect(meetsPowTarget(bareEvent, 0)).toBe(true)
+  })
+
+  it('rejects an event that never committed to a target', () => {
+    expect(meetsPowTarget(bareEvent, 8)).toBe(false)
+  })
+
+  it('accepts an event whose id and nonce tag reach the target', () => {
+    const mined = { ...bareEvent, tags: [['nonce', '1', '8']] }
+
+    expect(meetsPowTarget(mined, 8)).toBe(true)
+    expect(meetsPowTarget(mined, 9)).toBe(false)
   })
 })

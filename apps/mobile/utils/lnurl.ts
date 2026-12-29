@@ -43,7 +43,7 @@ const LNURLPayResponseSchema = z.object({
 // amount. A malicious or compromised LNURL service could otherwise answer a
 // "pay 1,000 sats" request with a 1,000,000 sats invoice that gets paid
 // without any user-visible discrepancy.
-function assertInvoiceMatchesRequest(
+export function assertInvoiceMatchesRequest(
   invoice: string,
   expectedAmountMillisats: number
 ): void {

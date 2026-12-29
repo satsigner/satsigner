@@ -7,6 +7,7 @@ import {
 } from 'react-native-bdk-sdk'
 
 import {
+  deleteAllWalletDbs,
   getWalletData,
   getWalletDbPath,
   getWalletFromDescriptor,
@@ -330,5 +331,16 @@ describe('moveWalletDb', () => {
     await moveWalletDb('/doc/wallets/a.sqlite', '/doc/wallets/a.sqlite')
 
     expect(FileSystem.getInfoAsync).not.toHaveBeenCalled()
+  })
+})
+
+describe('deleteAllWalletDbs', () => {
+  it('deletes the folder with the database of every wallet', async () => {
+    await deleteAllWalletDbs()
+
+    expect(FileSystem.deleteAsync).toHaveBeenCalledWith(
+      'file:///doc/wallets/',
+      { idempotent: true }
+    )
   })
 })

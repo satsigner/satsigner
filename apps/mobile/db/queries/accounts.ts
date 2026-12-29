@@ -132,7 +132,7 @@ function hydratePlaintextAccount(row: AccountRow): Account {
   const labels = getLabelsByAccount(accountId)
 
   const { rows: dmRows } = db.execute<NostrDmRow>(
-    'SELECT * FROM nostr_dms WHERE account_id = ? ORDER BY created_at DESC',
+    'SELECT * FROM nostr_dms WHERE account_id = ? ORDER BY created_at, rowid',
     [accountId]
   )
   const dms = dmRows._array.map((dmRow) => rowToNostrDm(dmRow))

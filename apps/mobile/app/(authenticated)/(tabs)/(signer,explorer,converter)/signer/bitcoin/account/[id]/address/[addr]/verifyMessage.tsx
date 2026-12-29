@@ -1,10 +1,8 @@
-import { Redirect, Stack, useLocalSearchParams } from 'expo-router'
+import { Redirect, useLocalSearchParams } from 'expo-router'
 import { useShallow } from 'zustand/react/shallow'
 
-import SSText from '@/components/SSText'
 import SSVerifyMessage from '@/components/SSVerifyMessage'
 import SSScrollView from '@/layouts/SSScrollView'
-import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import type { AddrSearchParams } from '@/types/navigation/searchParams'
 
@@ -26,13 +24,6 @@ function AddressVerifyMessage() {
 
   return (
     <SSScrollView keyboardDismissMode="interactive">
-      <Stack.Screen
-        options={{
-          headerTitle: () => (
-            <SSText uppercase>{t('address.verifyMessage.title')}</SSText>
-          )
-        }}
-      />
       <SSVerifyMessage address={addr} network={account.network} />
     </SSScrollView>
   )

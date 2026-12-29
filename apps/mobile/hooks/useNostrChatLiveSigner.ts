@@ -18,15 +18,15 @@ export function useNostrChatLiveSigner(
 ) {
   const sessions = useNip46Store((state) => state.sessions)
   const pendingRequests = useNip46Store((state) => state.pendingRequests)
-  const lentSessionIds = new Set(
+  const lentSessions = new Map(
     sessions
       .filter((session) =>
         isLentInChatSession(session, { identityNpub, peerPubkey, sessionId })
       )
-      .map((session) => session.id)
+      .map((session) => [session.id, session])
   )
   const currentRequest =
-    pendingRequests.find((request) => lentSessionIds.has(request.sessionId)) ??
+    pendingRequests.find((request) => lentSessions.has(request.sessionId)) ??
     null
 
   async function approve(requestId: string, alwaysAllow: boolean) {
@@ -54,6 +54,9 @@ export function useNostrChatLiveSigner(
   return {
     currentRequest,
     handleApprove,
-    handleReject
+    handleReject,
+    requestSession: currentRequest
+      ? lentSessions.get(currentRequest.sessionId)
+      : undefined
   }
 }

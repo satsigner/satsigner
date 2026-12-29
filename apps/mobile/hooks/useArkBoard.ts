@@ -11,14 +11,12 @@ import {
   boardArk,
   fetchArkOnchainBalance,
   fetchArkServerInfo,
-  getArkBoardFundingAddress,
   listArkPendingBoards,
   newArkOnchainAddress
 } from '@/api/ark'
 import { withArkOnchainSpendLock } from '@/services/arkOnchainSpendLock'
 import { getArkAccountOrThrow, useArkStore } from '@/store/ark'
 import type {
-  ArkBoardFundingInfo,
   ArkOnchainBalance,
   ArkPendingBoard,
   ArkServerInfo
@@ -26,9 +24,11 @@ import type {
 import { getArkAutoBoardStatus, getArkMinBoardAmount } from '@/utils/arkBoard'
 import type { ArkAutoBoardStatus } from '@/utils/arkBoard'
 import { ArkOperationBusyError } from '@/utils/arkError'
+import type { ArkOnchainWalletConflict } from '@/utils/arkOnchainWallet'
 import { syncArkAccountAndInvalidate } from '@/utils/arkSync'
 
 import { useArkBalance } from './useArkBalance'
+import { useArkOnchainWalletConflict } from './useArkOnchainWalletConflict'
 import { useArkWallet } from './useArkWallet'
 
 const ONCHAIN_BALANCE_REFETCH_INTERVAL_MS = 15_000
@@ -112,33 +112,6 @@ export function useArkOnchainAddress(accountId: string | null | undefined) {
   })
 }
 
-/**
- * Board funding destination for externally funded boards (payjoin receive).
- * The address is only spendable through the boardPsbt cosign path, so callers
- * must never expose it as a plain scannable address — see useArkBoardPayjoin.
- * Its server cosign session closes within minutes, so a closed screen drops
- * it and the next one asks for a new one.
- */
-export function useArkBoardFundingInfo(
-  accountId: string | null | undefined,
-  enabled: boolean
-) {
-  const { data: walletReady } = useArkWallet(accountId)
-  return useQuery<ArkBoardFundingInfo, Error>({
-    enabled: Boolean(walletReady && accountId) && enabled,
-    gcTime: 0,
-    queryFn: () => {
-      if (!accountId) {
-        throw new Error('Ark account id is required')
-      }
-      const account = getArkAccountOrThrow(accountId)
-      return getArkBoardFundingAddress(account.serverId, accountId)
-    },
-    queryKey: ['ark', 'board-funding-address', accountId],
-    staleTime: Infinity
-  })
-}
-
 export function useArkPendingBoards(accountId: string | null | undefined) {
   const { data: walletReady } = useArkWallet(accountId)
   return useQuery<ArkPendingBoard[], Error>({
@@ -204,6 +177,8 @@ export type ArkAutoBoard = {
   pendingSats: number
   minAmountSats: number | undefined
   error: Error | null
+  /** Set when the coins may not be Ark's alone, which keeps auto-board off. */
+  conflict: ArkOnchainWalletConflict | undefined
   retry: () => void
 }
 
@@ -231,6 +206,8 @@ export function useArkAutoBoard({
   // one is in progress, nor before the balance says whether one is. The
   // balance polls with the on-chain one so a finished exit stops blocking.
   const exitClear = arkBalanceQuery.data?.pendingExitSats === 0
+  const { conflict, isChecked } = useArkOnchainWalletConflict(accountId)
+  const ownsItsCoins = isChecked && !conflict
   const hasFiredRef = useRef(false)
 
   const confirmedSats = balanceQuery.data?.confirmedSats ?? 0
@@ -261,6 +238,7 @@ export function useArkAutoBoard({
     }
     const shouldBoard =
       enabled &&
+      ownsItsCoins &&
       exitClear &&
       status === 'readyToBoard' &&
       boardMutation.isIdle &&
@@ -276,6 +254,7 @@ export function useArkAutoBoard({
     )
   }, [
     enabled,
+    ownsItsCoins,
     status,
     confirmedSats,
     minAmountSats,
@@ -292,6 +271,7 @@ export function useArkAutoBoard({
 
   return {
     confirmedSats,
+    conflict,
     error: boardMutation.error,
     minAmountSats,
     pendingSats,

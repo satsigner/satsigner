@@ -103,9 +103,10 @@ export function meltSatsNeeded(quote: {
 
 export function mintCoversMeltQuote(
   balance: number,
-  quote: { amount: number; fee_reserve: number }
+  quote: { amount: number; fee_reserve: number },
+  inputFee: number
 ): boolean {
-  return balance >= meltSatsNeeded(quote)
+  return balance >= meltSatsNeeded(quote) + inputFee
 }
 
 export function coveringMintUrls(
@@ -129,9 +130,9 @@ export function coveringMintUrls(
 export function sliceAmountAfterFeeMiss(
   balance: number,
   remainingSats: number,
-  feeReserve: number
+  fees: number
 ): number {
-  return Math.min(remainingSats, Math.max(0, balance - feeReserve))
+  return Math.min(remainingSats, Math.max(0, balance - fees))
 }
 
 export function describeTokenRoute(

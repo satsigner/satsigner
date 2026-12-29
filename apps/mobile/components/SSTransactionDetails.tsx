@@ -26,7 +26,13 @@ import {
   buildTxLabelsById
 } from '@/utils/sankeyInputLabel'
 import { buildOwnedOutpoints } from '@/utils/sankeyInputOwnership'
-import { legacyEstimateTransactionSize } from '@/utils/transaction'
+import {
+  estimateTransactionSize,
+  getMultisigSpendPolicy
+} from '@/utils/transaction'
+
+/** The window's width does not fit next to the paddings around the chart. */
+const CHART_SCALE = 0.75
 
 type SSTransactionDetailsProps = {
   transactionData: TransactionData
@@ -118,9 +124,10 @@ function SSTransactionDetails({
   const finalInputs = extractedData?.inputs || []
   const finalOutputs = extractedData?.outputs || []
 
-  const { size, vsize } = legacyEstimateTransactionSize(
-    finalInputs.length,
-    finalOutputs.length
+  const { size, vsize } = estimateTransactionSize(
+    finalInputs.map((input) => ({ addressTo: input.address })),
+    finalOutputs.map((output) => ({ to: output.address })),
+    { multisig: matchedAccount && getMultisigSpendPolicy(matchedAccount) }
   )
   const vin = finalInputs.map((input) => ({
     label: input.label || '',
@@ -139,6 +146,27 @@ function SSTransactionDetails({
     vout,
     vsize
   }
+
+  // The outputs of a transaction that was not sent can't be spent, but a
+  // server answers "not unspent" for them.
+  const isSent = knownTxIds.has(txid)
+  const chart = (
+    <SSTransactionChart
+      transaction={transaction}
+      ownAddresses={ownAddresses}
+      internalAddresses={internalAddresses}
+      unspentOutpoints={unspentOutpoints}
+      ownedOutpoints={ownedOutpoints}
+      txLabelsById={txLabelsById}
+      knownTxIds={knownTxIds}
+      spendingTxIdsByOutpoint={spendingTxIdsByOutpoint}
+      outpointLabelsByRef={outpointLabelsByRef}
+      loadsOutspends={isSent ? undefined : false}
+      showUnspentLabel={isSent}
+      scale={CHART_SCALE}
+      onOpenLinkedTx={handleOpenLinkedTx}
+    />
+  )
 
   const textSize = onToggleVisibility ? 'lg' : 'md'
 
@@ -162,21 +190,7 @@ function SSTransactionDetails({
       {onToggleVisibility ? (
         <>
           {visibility?.sankey ? (
-            <View style={styles.chatChartContainer}>
-              <SSTransactionChart
-                transaction={transaction}
-                ownAddresses={ownAddresses}
-                internalAddresses={internalAddresses}
-                unspentOutpoints={unspentOutpoints}
-                ownedOutpoints={ownedOutpoints}
-                txLabelsById={txLabelsById}
-                knownTxIds={knownTxIds}
-                spendingTxIdsByOutpoint={spendingTxIdsByOutpoint}
-                outpointLabelsByRef={outpointLabelsByRef}
-                scale={0.75}
-                onOpenLinkedTx={handleOpenLinkedTx}
-              />
-            </View>
+            <View style={styles.chatChartContainer}>{chart}</View>
           ) : (
             <SSButton
               label={t('transaction.loadSankey')}
@@ -200,19 +214,7 @@ function SSTransactionDetails({
         </>
       ) : (
         <>
-          <View style={styles.chartContainer}>
-            <SSTransactionChart
-              transaction={transaction}
-              ownAddresses={ownAddresses}
-              internalAddresses={internalAddresses}
-              unspentOutpoints={unspentOutpoints}
-              ownedOutpoints={ownedOutpoints}
-              txLabelsById={txLabelsById}
-              knownTxIds={knownTxIds}
-              outpointLabelsByRef={outpointLabelsByRef}
-              onOpenLinkedTx={handleOpenLinkedTx}
-            />
-          </View>
+          <View style={styles.chartContainer}>{chart}</View>
           {isMultisig && (
             <View style={styles.signatureContainer}>
               <SSSignatureRequiredDisplay

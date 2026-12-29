@@ -46,20 +46,12 @@ const psbtHandler: NostrMsgHandler = {
         ? Math.floor(coercedCreatedAt)
         : Math.floor(Date.now() / MS_PER_SECOND)
 
-    const rawDescription = data.data
-    const description =
-      typeof rawDescription === 'string'
-        ? rawDescription.trim()
-        : String(rawDescription ?? '').trim()
-    const DESCRIPTION_MAX = 2000
-    const safeDescription =
-      description.length > DESCRIPTION_MAX
-        ? description.slice(0, DESCRIPTION_MAX)
-        : description || ''
+    // Stored whole: a cut PSBT can no longer be read or signed.
+    const description = String(data.data ?? '').trim()
 
     const psbtEventContent: Record<string, unknown> = {
       created_at,
-      description: safeDescription
+      description
     }
 
     onPendingDM({

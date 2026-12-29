@@ -1,6 +1,7 @@
 import {
   isAlreadyHasProposalError,
-  isMailboxExpiredError
+  isMailboxExpiredError,
+  isMissingPaymentError
 } from '@/utils/payjoinErrors'
 
 describe('isAlreadyHasProposalError', () => {
@@ -40,5 +41,12 @@ describe('isMailboxExpiredError', () => {
   it('ignores unrelated poll errors', () => {
     expect(isMailboxExpiredError('iterator method is not callable')).toBe(false)
     expect(isMailboxExpiredError('receiver session not found')).toBe(false)
+  })
+})
+
+describe('isMissingPaymentError', () => {
+  it('matches only a proposal that does not pay the receiver', () => {
+    expect(isMissingPaymentError('Protocol error: Missing payment.')).toBe(true)
+    expect(isMissingPaymentError('server rejected board')).toBe(false)
   })
 })

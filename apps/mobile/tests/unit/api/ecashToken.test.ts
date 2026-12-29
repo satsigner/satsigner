@@ -57,11 +57,12 @@ function tokenProofs(keysetId: string) {
 
 function encodeToken(
   keysetId: string,
-  encode: typeof getEncodedTokenV4 = getEncodedTokenV4
+  encode: typeof getEncodedTokenV4 = getEncodedTokenV4,
+  mint = MINT_URL
 ) {
   return encode({
     memo: 'thanks',
-    mint: MINT_URL,
+    mint,
     proofs: tokenProofs(keysetId),
     unit: 'sat'
   })
@@ -117,6 +118,33 @@ describe('ecash token decoding at the mint', () => {
       expect(mockReceive).toHaveBeenCalledWith(
         expect.objectContaining({ proofs: tokenProofs(V1_KEYSET_ID) })
       )
+    })
+
+    it.each(['https://mint.example/', 'https://MINT.example'])(
+      'redeems a token that spells the mint %s',
+      async (tokenMintUrl) => {
+        const result = await receiveEcash(
+          'acc-spelling',
+          MINT_URL,
+          encodeToken(V2_KEYSET_ID, getEncodedTokenV4, tokenMintUrl)
+        )
+
+        expect(mockReceive).toHaveBeenCalledWith(
+          expect.objectContaining({ mint: MINT_URL })
+        )
+        expect(result.proofs[0].mintUrl).toBe(MINT_URL)
+      }
+    )
+
+    it('refuses a token of another mint', async () => {
+      await expect(
+        receiveEcash(
+          'acc-other',
+          MINT_URL,
+          encodeToken(V2_KEYSET_ID, getEncodedTokenV4, 'https://other.example')
+        )
+      ).rejects.toThrow('does not match')
+      expect(mockReceive).not.toHaveBeenCalled()
     })
 
     it('refuses a token whose v2 keyset the mint does not have', async () => {
