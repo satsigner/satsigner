@@ -288,6 +288,19 @@ describe('dashboardData', () => {
     expect(bands[1].kind).toBe('pair')
   })
 
+  it('opens the chart page without a current price when there is a history', () => {
+    const [offline, live] = CONVERTER_DESIGN_SCENARIOS
+    const chartRoute = (data: typeof offline.data) =>
+      buildConverterDashboardWidgets(data).find(
+        (widget) => widget.kind === 'priceChart'
+      )?.route
+
+    expect(chartRoute(offline.data)).toBe('/settings/fiat')
+    expect(
+      chartRoute({ ...offline.data, priceChart: live.data.priceChart })
+    ).toBe('/converter/priceChart')
+  })
+
   it('cycles scenario indices cleanly', () => {
     expect(getNextScenarioIndex(0, 4)).toBe(1)
     expect(getNextScenarioIndex(3, 4)).toBe(0)

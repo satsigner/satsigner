@@ -716,7 +716,10 @@ export function buildConverterDashboardWidgets(
       {
         id: 'converter-price-chart',
         kind: 'priceChart',
-        route: '/settings/fiat',
+        route:
+          data.priceChart.source === 'none'
+            ? '/settings/fiat'
+            : '/converter/priceChart',
         size: 'full',
         tone: 'default'
       },
