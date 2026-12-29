@@ -19,10 +19,12 @@ import {
   buildDeviceRumor,
   buildDmPayload,
   buildPayloadRumor,
+  canSendToDevices,
   sendDeviceDM,
   sendRumorToDevices
 } from '@/hooks/useNostrPublish'
 import type { NostrDeviceSendResult } from '@/hooks/useNostrPublish'
+import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import type { Account } from '@/types/models/Account'
 import type { NostrDM, NostrUnwrappedEvent } from '@/types/models/Nostr'
@@ -44,6 +46,20 @@ type DeviceChatSendOutcome = {
 
 function getAccount(accountId: string) {
   return useAccountsStore.getState().accounts.find((a) => a.id === accountId)
+}
+
+/**
+ * Why this account can't send to its devices right now, or null when it can.
+ * Sending anyway publishes nothing and resolves, which reads as delivered.
+ */
+function getDeviceSendBlocker(account: Account | undefined): string | null {
+  if (!account?.nostr?.autoSync) {
+    return t('common.error.autoSyncMustBeEnabled')
+  }
+  if (!canSendToDevices(account) || !account.nostr.deviceNpub) {
+    return t('common.error.missingRequiredNostrConfig')
+  }
+  return null
 }
 
 /**
@@ -292,6 +308,7 @@ export {
   deleteDeviceMessageForEveryone,
   deleteDeviceMessageForMe,
   getDeletableOwnMessages,
+  getDeviceSendBlocker,
   isOwnDeviceMessage,
   retryDeviceChatMessage,
   sendDeviceChatMessage

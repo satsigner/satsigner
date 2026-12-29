@@ -70,6 +70,7 @@ import {
 } from '@/utils/nostrChatRows'
 import type { ChatRow } from '@/utils/nostrChatRows'
 import {
+  getDeviceSendBlocker,
   retryDeviceChatMessage,
   sendDeviceChatMessage
 } from '@/utils/nostrDeviceChat'
@@ -320,17 +321,9 @@ export default function DevicesGroupChat() {
       toast.error(t('common.error.messageCannotBeEmpty'))
       return
     }
-    if (!account?.nostr?.autoSync) {
-      toast.error(t('common.error.autoSyncMustBeEnabled'))
-      return
-    }
-    if (
-      !accountId ||
-      !account.nostr.deviceNsec ||
-      !account.nostr.deviceNpub ||
-      !account.nostr.relays?.length
-    ) {
-      toast.error(t('common.error.missingRequiredNostrConfig'))
+    const sendBlocker = getDeviceSendBlocker(account)
+    if (!accountId || sendBlocker) {
+      toast.error(sendBlocker ?? t('common.error.missingRequiredNostrConfig'))
       return
     }
 
@@ -361,6 +354,11 @@ export default function DevicesGroupChat() {
     const message = messages.find((dm) => dm.id === messageId)
     const failedDevices = failedSends[messageId]
     if (!accountId || !message || !failedDevices) {
+      return
+    }
+    const sendBlocker = getDeviceSendBlocker(account)
+    if (sendBlocker) {
+      toast.error(sendBlocker)
       return
     }
     if (retryingIds.current.has(messageId)) {
