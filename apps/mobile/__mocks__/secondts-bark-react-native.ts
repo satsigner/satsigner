@@ -42,6 +42,29 @@ export const ExitTxStatus_Tags = {
   VerifyInputs: 'VerifyInputs'
 } as const
 
+export const VtxoState_Tags = {
+  Exited: 'Exited',
+  Locked: 'Locked',
+  Spendable: 'Spendable',
+  Spent: 'Spent'
+} as const
+
+export const VtxoLockHolder_Tags = {
+  Action: 'Action',
+  Movement: 'Movement'
+} as const
+
+export const VtxoLockHolder = {
+  Action: class {
+    readonly tag = VtxoLockHolder_Tags.Action
+    readonly inner: { id: string }
+
+    constructor(inner: { id: string }) {
+      this.inner = inner
+    }
+  }
+}
+
 export const AutoRefreshStrategy = {
   Delegated: 0,
   Disabled: 2,

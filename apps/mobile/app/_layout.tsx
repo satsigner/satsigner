@@ -36,6 +36,7 @@ import { Colors } from '@/styles'
 import { toasterStyles } from '@/styles/toaster'
 import { nextAppLifecycleStep } from '@/utils/appLifecycle'
 import type { AppLifecycleStep } from '@/utils/appLifecycle'
+import { disableReachabilityRequests } from '@/utils/connectivity'
 import { installDevConsole, isDevConsoleAvailable } from '@/utils/devConsole'
 import { installDevErrorReporting } from '@/utils/devErrorReporting'
 import { saveLastRoute } from '@/utils/lastRouteSession'
@@ -44,6 +45,7 @@ import { saveLastRoute } from '@/utils/lastRouteSession'
 // Metro console. Installed before any component code runs.
 installDevErrorReporting()
 installDevConsole()
+disableReachabilityRequests()
 
 const DEV_CONSOLE_AVAILABLE = isDevConsoleAvailable()
 

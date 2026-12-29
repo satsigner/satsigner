@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
+import SSArkWalletLoadError from '@/components/SSArkWalletLoadError'
 import SSButton from '@/components/SSButton'
 import SSCameraModal from '@/components/SSCameraModal'
 import SSCheckbox from '@/components/SSCheckbox'
@@ -15,17 +16,23 @@ import { VTXO_ID_TRUNCATE_CHARS } from '@/constants/format'
 import { useArkFeeEstimate } from '@/hooks/useArkFeeEstimate'
 import { useArkOffboard } from '@/hooks/useArkOffboard'
 import { useArkSpendableVtxos } from '@/hooks/useArkSpendableVtxos'
+import { useArkWallet } from '@/hooks/useArkWallet'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useArkStore } from '@/store/ark'
 import { usePriceStore } from '@/store/price'
+import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
+import {
+  getArkOffboardErrorMessage,
+  isArkOutcomeUnknownError
+} from '@/utils/arkError'
 import { sumArkVtxoSats } from '@/utils/arkVtxo'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import type { DetectedContent } from '@/utils/contentDetector'
-import { formatFiatPrice, formatNumber, truncate } from '@/utils/format'
+import { formatFiatPrice, formatMaskedNumber, truncate } from '@/utils/format'
 import { validateAddress } from '@/utils/validation'
 
 const OFFBOARD_CONTEXT = 'bitcoin' as const
@@ -53,6 +60,9 @@ export default function ArkSendOffboardPage() {
     useShallow((state) => [state.btcPrice, state.fiatCurrency])
   )
 
+  const privacyMode = useSettingsStore((state) => state.privacyMode)
+
+  const walletQuery = useArkWallet(id)
   const vtxosQuery = useArkSpendableVtxos(id)
   const offboardMutation = useArkOffboard(id)
 
@@ -109,6 +119,10 @@ export default function ArkSendOffboardPage() {
     })
   }
 
+  function handleRetryWallet() {
+    walletQuery.refetch()
+  }
+
   function handleSelectAll() {
     if (allSelected) {
       setSelectedIds(new Set())
@@ -121,6 +135,13 @@ export default function ArkSendOffboardPage() {
     setCameraVisible(false)
     setPasteVisible(false)
     setAddress((content.cleaned ?? content.raw ?? '').trim())
+  }
+
+  function returnToAccount() {
+    router.dismissTo({
+      params: { id },
+      pathname: '/signer/ark/account/[id]'
+    })
   }
 
   function handleConfirm() {
@@ -146,15 +167,14 @@ export default function ArkSendOffboardPage() {
       },
       {
         onError: (error) => {
-          const reason = error instanceof Error ? error.message : 'unknown'
-          toast.error(`${t('ark.offboard.error.generic')}: ${reason}`)
+          toast.error(getArkOffboardErrorMessage(error))
+          if (isArkOutcomeUnknownError(error)) {
+            returnToAccount()
+          }
         },
         onSuccess: () => {
           toast.success(t('ark.offboard.success'))
-          router.dismissTo({
-            params: { id },
-            pathname: '/signer/ark/account/[id]'
-          })
+          returnToAccount()
         }
       }
     )
@@ -223,7 +243,7 @@ export default function ArkSendOffboardPage() {
               </SSText>
             )}
           </SSHStack>
-          {vtxosQuery.isLoading && (
+          {(walletQuery.isLoading || vtxosQuery.isLoading) && (
             <SSText color="muted" size="xs">
               {t('common.loading')}
             </SSText>
@@ -233,7 +253,11 @@ export default function ArkSendOffboardPage() {
               {t('ark.offboard.error.load')}
             </SSText>
           )}
-          {!vtxosQuery.isLoading && vtxos.length === 0 && (
+          <SSArkWalletLoadError
+            error={walletQuery.error}
+            onRetry={handleRetryWallet}
+          />
+          {vtxosQuery.data?.length === 0 && (
             <SSText color="muted" size="xs">
               {t('ark.offboard.noVtxos')}
             </SSText>
@@ -245,7 +269,7 @@ export default function ArkSendOffboardPage() {
               renderItem={({ item }) => {
                 const truncatedId = truncate(item.id, VTXO_ID_TRUNCATE_CHARS)
                 const description =
-                  btcPrice > 0
+                  btcPrice > 0 && !privacyMode
                     ? `${formatFiatPrice(item.amountSats, btcPrice)} ${fiatCurrency}`
                     : ''
                 return (
@@ -254,7 +278,7 @@ export default function ArkSendOffboardPage() {
                       <SSCheckbox
                         selected={selectedIds.has(item.id)}
                         onPress={() => toggleVtxo(item.id)}
-                        label={`${formatNumber(item.amountSats)} ${t('bitcoin.sats')}`}
+                        label={`${formatMaskedNumber(item.amountSats, privacyMode)} ${t('bitcoin.sats')}`}
                         description={description}
                         labelProps={{ color: 'white', size: 'sm' }}
                       />
@@ -282,7 +306,7 @@ export default function ArkSendOffboardPage() {
           <SSVStack gap="xs">
             <SSText color="muted" size="xs">
               {t('ark.offboard.selectedSummary', {
-                amount: formatNumber(selectedAmount),
+                amount: formatMaskedNumber(selectedAmount, privacyMode),
                 count: selectedIds.size
               })}
             </SSText>
@@ -296,7 +320,8 @@ export default function ArkSendOffboardPage() {
                     size="xs"
                     style={feeExceedsAmount ? { color: Colors.warning } : null}
                   >
-                    {formatNumber(feeSats)} {t('bitcoin.sats')}
+                    {formatMaskedNumber(feeSats, privacyMode)}{' '}
+                    {t('bitcoin.sats')}
                   </SSText>
                 ) : feeEstimateQuery.isPending ? (
                   <SSText color="muted" size="xs">

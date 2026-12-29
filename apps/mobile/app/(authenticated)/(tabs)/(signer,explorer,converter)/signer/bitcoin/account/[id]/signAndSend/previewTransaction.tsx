@@ -50,11 +50,15 @@ import type { PayjoinInvoice } from '@/types/payjoin'
 import type { Network } from '@/types/settings/blockchain'
 import type { Notice } from '@/types/ui/notice'
 import { appNetworkToBdkNetwork } from '@/utils/bitcoin'
-import { isPSBT } from '@/utils/bitcoinContent'
+import { isFinalTransactionHex, isPSBT } from '@/utils/bitcoinContent'
 import type { DetectedContent } from '@/utils/contentDetector'
 import { formatMessage } from '@/utils/notice'
 import { formatPayjoinSummary } from '@/utils/payjoinInvoice'
-import { getCollectedSignedPsbts, getPsbtTxidOrFallback } from '@/utils/psbt'
+import {
+  countValidSignatures,
+  getCollectedSignedPsbts,
+  getPsbtTxidOrFallback
+} from '@/utils/psbt'
 import {
   buildKnownTxIds,
   buildOutpointLabelsByRef,
@@ -401,6 +405,17 @@ function PreviewTransaction() {
     router.navigate(`/signer/bitcoin/account/${id}/signAndSend/signTransaction`)
   }
 
+  function handleCheckSignature() {
+    if (!isFinalTransactionHex(signedPsbt)) {
+      showNoticeAsToast({
+        key: 'transaction.preview.notEnoughSignatures',
+        type: 'error'
+      })
+      return
+    }
+    navigateToSignTransaction()
+  }
+
   function handleSign() {
     if (isMultisig && !combineAndFinalizeSignatures()) {
       return
@@ -421,7 +436,7 @@ function PreviewTransaction() {
     account,
     canShareWithGroup:
       !!account.nostr?.autoSync && !!txBuilderResult?.toBase64(),
-    collectedSignatures: getCollectedSignedPsbts(signedPsbts).size,
+    collectedSignatures: countValidSignatures(validationResults),
     isSignDisabled:
       !transactionId ||
       psbtBuildStatus !== 'idle' ||
@@ -435,7 +450,7 @@ function PreviewTransaction() {
     isEmitting,
     isReading,
     nfcHardwareSupported: isNfcSupported,
-    onCheckSignature: navigateToSignTransaction,
+    onCheckSignature: handleCheckSignature,
     onCopy: handleCopyUnsignedPsbt,
     onNFCExport: startOrCancelNfcExport,
     onNFCScan: handleWatchOnlyNFCScan,

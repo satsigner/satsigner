@@ -1,5 +1,6 @@
-import { checkMeltQuoteState, getMintBalance } from '@/api/ecash'
+import { checkMeltQuote } from '@/api/ecash'
 import { ECASH_PENDING_MELT_TIMEOUT_MS } from '@/constants/ecash'
+import { recordFailedMelt, recordPaidMelt } from '@/services/ecash/meltRecord'
 import { getEcashWalletOptions } from '@/services/ecash/walletOptions'
 import { useEcashStore } from '@/store/ecash'
 import type { EcashMeltResult } from '@/types/models/Ecash'
@@ -16,69 +17,61 @@ function isAccountKnown(accountId: string) {
   return useEcashStore.getState().accounts.some(({ id }) => id === accountId)
 }
 
-function markPaid({ accountId, transactionId }: PendingMelt) {
-  useEcashStore.getState().updateTransaction(accountId, transactionId, {
-    reservedProofs: undefined,
-    status: 'settled'
-  })
-}
-
-/** A failed payment frees its reserved proofs at the mint, so they are spendable again. */
-function releaseReservedProofs({
-  accountId,
-  mintUrl,
-  reservedProofs,
-  transactionId
-}: PendingMelt) {
-  const store = useEcashStore.getState()
-  store.addProofs(accountId, reservedProofs)
-  const accountProofs = useEcashStore.getState().proofs[accountId] ?? []
-  store.updateMintBalance(
-    accountId,
-    mintUrl,
-    getMintBalance(mintUrl, accountProofs)
-  )
-  store.updateTransaction(accountId, transactionId, {
-    reservedProofs: undefined,
-    status: 'failed'
-  })
-}
-
 async function askMint({
   accountId,
+  changeOutputs,
   mintUrl,
   quoteId
-}: PendingMelt): Promise<EcashMeltResult['status']> {
+}: PendingMelt): Promise<EcashMeltResult> {
   const options = await getEcashWalletOptions(accountId)
   try {
-    return await checkMeltQuoteState(accountId, mintUrl, quoteId, options)
+    return await checkMeltQuote(
+      accountId,
+      mintUrl,
+      quoteId,
+      changeOutputs,
+      options
+    )
   } catch {
-    return 'pending'
+    return { status: 'pending' }
   }
 }
 
 async function advancePendingMelt(
   pendingMelt: PendingMelt
 ): Promise<PendingMeltResult> {
-  const status = await askMint(pendingMelt)
+  const result = await askMint(pendingMelt)
   if (!isAccountKnown(pendingMelt.accountId)) {
     return 'waiting'
   }
-  switch (status) {
+  switch (result.status) {
     case 'pending': {
       return 'waiting'
     }
     case 'paid': {
-      markPaid(pendingMelt)
+      recordPaidMelt(pendingMelt, result.change)
       return 'paid'
     }
     case 'unpaid': {
-      releaseReservedProofs(pendingMelt)
+      recordFailedMelt(pendingMelt)
       return 'released'
     }
     default: {
-      return assertNever(status)
+      return assertNever(result)
     }
+  }
+}
+
+/**
+ * Runs a payment that stores its own outcome. Until then the mint may still
+ * report the quote as unpaid, which would release proofs that are being spent.
+ */
+async function withoutSettling<T>(quoteId: string, pay: () => Promise<T>) {
+  quoteIdsInProgress.add(quoteId)
+  try {
+    return await pay()
+  } finally {
+    quoteIdsInProgress.delete(quoteId)
   }
 }
 
@@ -119,4 +112,4 @@ function settlePendingMelts(): Promise<PendingMeltResult[]> {
   return Promise.all(dueMelts.map(settlePendingMelt))
 }
 
-export { type PendingMeltResult, settlePendingMelts }
+export { type PendingMeltResult, settlePendingMelts, withoutSettling }

@@ -213,7 +213,9 @@ describe('ecash store', () => {
       expect(state.accounts).toHaveLength(1)
       expect(state.mints['acc-1']).toStrictEqual([])
       expect(state.proofs['acc-1']).toStrictEqual([])
-      expect(state.counters['acc-1']).toStrictEqual([])
+      expect(state.counters['acc-1']).toStrictEqual([
+        { counter: 5, keysetId: 'ks-1' }
+      ])
     })
   })
 

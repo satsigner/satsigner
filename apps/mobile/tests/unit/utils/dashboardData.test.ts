@@ -14,6 +14,8 @@ import {
   countSignerBalanceAccounts,
   didLastFetchFail,
   formatBtcPrice,
+  formatMaskedBtcPrice,
+  formatPriceChange,
   formatFiatValue,
   formatSatsCompact,
   PRIVACY_MASK,
@@ -286,6 +288,19 @@ describe('dashboardData', () => {
     expect(bands[1].kind).toBe('pair')
   })
 
+  it('opens the chart page without a current price when there is a history', () => {
+    const [offline, live] = CONVERTER_DESIGN_SCENARIOS
+    const chartRoute = (data: typeof offline.data) =>
+      buildConverterDashboardWidgets(data).find(
+        (widget) => widget.kind === 'priceChart'
+      )?.route
+
+    expect(chartRoute(offline.data)).toBe('/settings/fiat')
+    expect(
+      chartRoute({ ...offline.data, priceChart: live.data.priceChart })
+    ).toBe('/converter/priceChart')
+  })
+
   it('cycles scenario indices cleanly', () => {
     expect(getNextScenarioIndex(0, 4)).toBe(1)
     expect(getNextScenarioIndex(3, 4)).toBe(0)
@@ -462,6 +477,20 @@ describe('dashboardData', () => {
       onchainSats: 30_000,
       remoteSats: 0
     })
+  })
+
+  it('shows the first bitcoin prices and what changed since', () => {
+    expect(formatMaskedBtcPrice(0.0505, 'USD', false)).toBe('0.05')
+    expect(formatMaskedBtcPrice(125_073.4, 'USD', false)).toBe('125,073')
+    expect(formatMaskedBtcPrice(null, 'USD', false)).toBe('—')
+    expect(formatPriceChange(54_010_948.44, false)).toBe('+54,010,948.4%')
+    expect(formatPriceChange(-3.25, false)).toBe('-3.3%')
+    expect(formatPriceChange(null, false)).toBeNull()
+  })
+
+  it('hides prices and changes in privacy mode', () => {
+    expect(formatMaskedBtcPrice(125_073, 'USD', true)).toBe(PRIVACY_MASK)
+    expect(formatPriceChange(12, true)).toBe(PRIVACY_MASK)
   })
 
   it('uses priceFetchedAtSec for converter chart point and 12-hour append check', () => {

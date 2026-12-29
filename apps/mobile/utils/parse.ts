@@ -100,13 +100,18 @@ function parseAccountAddressesDetails({
     }
   }
 
+  const unconfirmedTxids = new Set(
+    transactions.filter((tx) => !tx.blockHeight).map((tx) => tx.id)
+  )
+
   for (const utxo of utxos) {
     if (!utxo.addressTo || addrDictionary[utxo.addressTo] === undefined) {
       continue
     }
     const index = addrDictionary[utxo.addressTo]
+    const total = unconfirmedTxids.has(utxo.txid) ? 'satsInMempool' : 'balance'
     addressesDetailed[index].summary.utxos += 1
-    addressesDetailed[index].summary.balance += utxo.value
+    addressesDetailed[index].summary[total] += utxo.value
     addressesDetailed[index].utxos.push(getUtxoOutpoint(utxo))
   }
 
@@ -117,6 +122,10 @@ function parseAccountAddressesDetails({
   return addressesDetailed
 }
 
+function findDescriptorAddress(descriptor = '') {
+  return descriptor.match(/^addr\(([a-z0-9]+)\)$/i)?.[1]
+}
+
 function parseAddressDescriptorToAddress(descriptor: string | undefined) {
   if (!descriptor || typeof descriptor !== 'string') {
     throw new Error(
@@ -124,14 +133,14 @@ function parseAddressDescriptorToAddress(descriptor: string | undefined) {
     )
   }
 
-  const match = descriptor.match(/^addr\(([a-z0-9]+)\)$/i)
-  if (!match) {
+  const address = findDescriptorAddress(descriptor)
+  if (!address) {
     throw new Error(
       `Invalid address descriptor format: "${descriptor}". Expected format: addr(address)`
     )
   }
 
-  return match[1]
+  return address
 }
 
 function parseLabel(rawLabel: string) {
@@ -458,6 +467,7 @@ function parseUriParameters(content: string): ParsedUriParams | null {
 
 export {
   ensureBitcoinPrefix,
+  findDescriptorAddress,
   hasBitcoinPrefix,
   hasMalformedUriEncoding,
   hasRequiredUriParam,

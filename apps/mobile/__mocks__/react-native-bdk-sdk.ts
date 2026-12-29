@@ -302,7 +302,15 @@ export const SelectionStrategy = {
 }
 
 export class BdkElectrumClient {
-  constructor(_url: string, _options?: { batchSize?: number }) {}
+  readonly options
+
+  constructor(
+    _url: string,
+    options?: { batchSize?: number; timeoutSecs?: number }
+  ) {
+    this.options = options
+  }
+
   get raw() {
     return {}
   }

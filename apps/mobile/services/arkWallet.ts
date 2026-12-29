@@ -17,6 +17,8 @@ import type { ArkAccount, ArkWalletArgs } from '@/types/models/Ark'
 import { isAppLocked } from '@/utils/appLifecycle'
 import { getArkServer } from '@/utils/ark'
 import { ArkSeedInUseError } from '@/utils/arkError'
+import { getArkOnchainWalletIdentity } from '@/utils/arkOnchainWallet'
+import type { ArkOnchainWalletIdentity } from '@/utils/arkOnchainWallet'
 import { devLog, devStep } from '@/utils/devConsole'
 import { normalizeMnemonic } from '@/utils/seed'
 
@@ -76,6 +78,22 @@ function findEarlierArkSeedHolder(
   return findArkSeedHolder(sameServerAccounts.slice(0, position), mnemonic)
 }
 
+async function getArkMnemonicOrThrow(accountId: string): Promise<string> {
+  const mnemonic = await getArkMnemonic(accountId)
+  if (!mnemonic) {
+    throw new Error('Ark mnemonic not found in secure storage')
+  }
+  return mnemonic
+}
+
+export async function fetchArkOnchainWalletIdentity(
+  accountId: string
+): Promise<ArkOnchainWalletIdentity> {
+  const { network } = getArkAccountOrThrow(accountId)
+  const mnemonic = await getArkMnemonicOrThrow(accountId)
+  return getArkOnchainWalletIdentity(mnemonic, network)
+}
+
 export async function ensureArkWalletOpen(accountId: string): Promise<true> {
   const account = getArkAccountOrThrow(accountId)
 
@@ -84,11 +102,7 @@ export async function ensureArkWalletOpen(accountId: string): Promise<true> {
     throw new Error('Ark server configuration missing')
   }
 
-  const mnemonic = await getArkMnemonic(accountId)
-  if (!mnemonic) {
-    throw new Error('Ark mnemonic not found in secure storage')
-  }
-
+  const mnemonic = await getArkMnemonicOrThrow(accountId)
   const seedHolder = await findEarlierArkSeedHolder(account, mnemonic)
   if (seedHolder) {
     throw new ArkSeedInUseError(seedHolder.name)

@@ -1,7 +1,10 @@
 import { addEventListener as addNetInfoListener } from '@react-native-community/netinfo'
 import { AppState } from 'react-native'
 
+import { getOrCreateNdk } from '@/api/ndkRegistry'
 import { reconnectNdkForRelays } from '@/api/nostr'
+import { subscribeRelayReconnects } from '@/api/nostrRelayHealth'
+import { NOSTR_RELAY_RECONNECT_RESTART_DELAY_MS } from '@/constants/nostr'
 import {
   getNostrLifecycleDiagnostics,
   registerNostrLifecycleHandler,
@@ -28,7 +31,7 @@ const mockAccountsState = {
 }
 
 const mockNostrState: {
-  syncStatus: Record<string, { status: string }>
+  syncStatus: Record<string, { lastSyncAt?: number; status: string }>
 } = { syncStatus: {} }
 
 jest.mock<typeof import('@/store/nostr')>('@/store/nostr', () => ({
@@ -44,6 +47,12 @@ jest.mock<typeof import('@react-native-community/netinfo')>(
 
 jest.mock<typeof import('@/api/nostr')>('@/api/nostr', () => ({
   reconnectNdkForRelays: jest.fn().mockResolvedValue(undefined)
+}))
+
+jest.mock<
+  Pick<typeof import('@/api/nostrRelayHealth'), 'subscribeRelayReconnects'>
+>('@/api/nostrRelayHealth', () => ({
+  subscribeRelayReconnects: jest.fn(() => jest.fn())
 }))
 
 jest.mock<typeof import('@/store/accounts')>('@/store/accounts', () => ({
@@ -135,5 +144,64 @@ describe('nostrLifecycle', () => {
     await flushPromises()
 
     expect(nostrSyncService.restartSync).toHaveBeenCalledWith('account-1')
+  })
+
+  describe('when a dropped relay is back', () => {
+    const ndk = getOrCreateNdk(['wss://relay.test'])
+
+    function relayReconnects(pool = ndk) {
+      const [[onReconnect]] = jest.mocked(subscribeRelayReconnects).mock.calls
+      onReconnect(pool)
+    }
+
+    beforeEach(() => {
+      jest.useFakeTimers()
+      AppState.currentState = 'active'
+      startNostrLifecycle()
+    })
+
+    afterEach(() => {
+      jest.useRealTimers()
+    })
+
+    it('re-subscribes the syncs on its pool once', () => {
+      const onRelayReconnect = jest.fn()
+      const unregister = registerNostrLifecycleHandler({ onRelayReconnect })
+
+      relayReconnects()
+      relayReconnects()
+      jest.advanceTimersByTime(NOSTR_RELAY_RECONNECT_RESTART_DELAY_MS)
+      unregister()
+
+      expect(nostrSyncService.restartSync).toHaveBeenCalledTimes(1)
+      expect(nostrSyncService.restartSync).toHaveBeenCalledWith('account-1')
+      expect(onRelayReconnect).toHaveBeenCalledTimes(1)
+      expect(onRelayReconnect).toHaveBeenCalledWith(ndk)
+    })
+
+    it('leaves syncs of another pool alone', () => {
+      relayReconnects(getOrCreateNdk(['wss://other.test']))
+      jest.advanceTimersByTime(NOSTR_RELAY_RECONNECT_RESTART_DELAY_MS)
+
+      expect(nostrSyncService.restartSync).not.toHaveBeenCalled()
+    })
+
+    it('leaves a sync alone that started after the relay was back', () => {
+      relayReconnects()
+      mockNostrState.syncStatus = {
+        'account-1': { lastSyncAt: Date.now() + 1, status: 'syncing' }
+      }
+      jest.advanceTimersByTime(NOSTR_RELAY_RECONNECT_RESTART_DELAY_MS)
+
+      expect(nostrSyncService.restartSync).not.toHaveBeenCalled()
+    })
+
+    it('does nothing in the background', () => {
+      AppState.currentState = 'background'
+      relayReconnects()
+      jest.advanceTimersByTime(NOSTR_RELAY_RECONNECT_RESTART_DELAY_MS)
+
+      expect(nostrSyncService.restartSync).not.toHaveBeenCalled()
+    })
   })
 })

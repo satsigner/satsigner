@@ -23,7 +23,10 @@ type PayjoinSessionsState = {
 
 type PayjoinSessionsAction = Omit<PayjoinSessionStore, 'getSessions'> & {
   getActiveReceiverSession: (accountId: string) => PayjoinSession | undefined
-  getActiveSenderSession: (accountId: string) => PayjoinSession | undefined
+  getActiveSenderSession: (
+    accountId: string,
+    uri: string
+  ) => PayjoinSession | undefined
   clearExpiredSessions: (now?: number) => void
   clearAll: () => void
 }
@@ -91,12 +94,13 @@ const usePayjoinSessionsStore = create<
         return candidates.find((s) => !!s.nativeState) ?? candidates[0]
       },
 
-      getActiveSenderSession: (accountId) => {
+      getActiveSenderSession: (accountId, uri) => {
         const now = Date.now()
         return get().sessions.find(
           (s) =>
             s.accountId === accountId &&
             s.role === 'sender' &&
+            s.uri === uri &&
             s.expiresAt > now &&
             !!s.nativeState &&
             (s.status === 'waiting' ||

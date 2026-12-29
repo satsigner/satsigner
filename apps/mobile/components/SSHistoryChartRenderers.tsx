@@ -16,6 +16,7 @@ import type { SkParagraph } from '@shopify/react-native-skia'
 import type { ScaleLinear, ScaleTime } from 'd3-scale'
 import { Fragment, memo, useEffect, useMemo } from 'react'
 
+import { PRIVACY_MASK } from '@/constants/privacy'
 import type { useGeistFonts } from '@/hooks/useGeistFonts'
 import type { Utxo } from '@/types/models/Utxo'
 import type { Rectangle } from '@/types/ui/geometry'
@@ -113,19 +114,13 @@ type TransactionInfoRendererProps = {
     id: string
   }[]
   labelParagraphs: Map<string, SkParagraph>
-  showLabel: boolean
-  showAmount: boolean
   zeroPadding: boolean
   labelRectRef: React.MutableRefObject<{ rect: Rectangle; id: string }[]>
 }
 
 type TxInfoLabelLayoutParams = Pick<
   TransactionInfoRendererProps,
-  | 'txInfoLabels'
-  | 'labelParagraphs'
-  | 'showLabel'
-  | 'showAmount'
-  | 'zeroPadding'
+  'txInfoLabels' | 'labelParagraphs' | 'zeroPadding'
 > & {
   font: ReturnType<typeof matchFont>
 }
@@ -146,6 +141,7 @@ type CursorRendererProps = {
   cursorY: number | undefined
   xScale: ScaleTime<number, number>
   chartHeight: number
+  privacyMode: boolean
   zeroPadding: boolean
 }
 
@@ -535,8 +531,6 @@ function layoutTxInfoLabels({
   font,
   txInfoLabels,
   labelParagraphs,
-  showLabel,
-  showAmount,
   zeroPadding
 }: TxInfoLabelLayoutParams): TxInfoLabelLayout[] {
   return txInfoLabels.flatMap((label) => {
@@ -544,9 +538,8 @@ function layoutTxInfoLabels({
       return []
     }
     const text =
-      (showLabel && label.memo) ||
-      (showAmount &&
-        label.amount !== undefined &&
+      label.memo ||
+      (label.amount !== undefined &&
         `${label.amount >= 0 ? '+' : ''}${formatNumber(
           label.amount,
           0,
@@ -581,8 +574,6 @@ function TransactionInfoRenderer({
   fontStyle,
   txInfoLabels,
   labelParagraphs,
-  showLabel,
-  showAmount,
   zeroPadding,
   labelRectRef
 }: TransactionInfoRendererProps) {
@@ -593,8 +584,6 @@ function TransactionInfoRenderer({
     ? layoutTxInfoLabels({
         font,
         labelParagraphs,
-        showAmount,
-        showLabel,
         txInfoLabels,
         zeroPadding
       })
@@ -661,13 +650,16 @@ function CursorRenderer({
   cursorY,
   xScale,
   chartHeight,
+  privacyMode,
   zeroPadding
 }: CursorRendererProps) {
   if (!customFontManager || cursorX === undefined) {
     return null
   }
   const font = matchFont(fontStyle, customFontManager)
-  const formattedAmount = formatNumber(cursorY ?? 0, 0, zeroPadding)
+  const formattedAmount = privacyMode
+    ? PRIVACY_MASK
+    : formatNumber(cursorY ?? 0, 0, zeroPadding)
   const segments = formatAmountWithLeadingZeros(formattedAmount, font)
 
   return (

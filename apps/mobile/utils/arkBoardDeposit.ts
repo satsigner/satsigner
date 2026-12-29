@@ -5,24 +5,27 @@ import { AUTO_SELECT_FROM_URI_SEARCH_PARAM } from '@/constants/autoSelectUtxos'
 import { t } from '@/locales'
 import { extractTransactionIdFromPSBT } from '@/utils/psbt'
 
+function txidFromHex(txHex: string): string | undefined {
+  try {
+    return bitcoinjs.Transaction.fromHex(txHex).getId()
+  } catch {
+    return undefined
+  }
+}
+
 function txidFromSignedDraft(
   signedPsbtBase64: string | undefined,
   signedTxHex: string | undefined
 ): string | undefined {
-  if (signedPsbtBase64) {
-    const fromPsbt = extractTransactionIdFromPSBT(signedPsbtBase64)
-    if (fromPsbt) {
-      return fromPsbt
-    }
+  // The hex comes first: a PSBT that is not finalized gives another txid when
+  // an input is not native segwit.
+  const fromHex = signedTxHex ? txidFromHex(signedTxHex) : undefined
+  if (fromHex) {
+    return fromHex
   }
-  if (!signedTxHex) {
-    return undefined
-  }
-  try {
-    return bitcoinjs.Transaction.fromHex(signedTxHex).getId()
-  } catch {
-    return undefined
-  }
+  return signedPsbtBase64
+    ? (extractTransactionIdFromPSBT(signedPsbtBase64) ?? undefined)
+    : undefined
 }
 
 function matchingUnbroadcastBoardTxid(params: {

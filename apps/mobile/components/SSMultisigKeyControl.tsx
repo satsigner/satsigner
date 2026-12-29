@@ -23,7 +23,6 @@ import { t } from '@/locales'
 import { useAccountBuilderStore } from '@/store/accountBuilder'
 import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
-import { Colors } from '@/styles'
 import type { Key } from '@/types/models/Account'
 import { getExtendedKeyFromDescriptor } from '@/utils/bip32'
 import { hasEncryptedSecret, secretHoldsSeed } from '@/utils/key'
@@ -110,14 +109,9 @@ function SSMultisigKeyControl({
       state.scriptVersion
     ])
   )
-  const [updateKeyName, resetKeyExisting, dropSeedFromKeyExisting] =
-    useAccountsStore(
-      useShallow((state) => [
-        state.updateKeyName,
-        state.resetKey,
-        state.dropSeedFromKey
-      ])
-    )
+  const [updateKeyName, dropSeedFromKeyExisting] = useAccountsStore(
+    useShallow((state) => [state.updateKeyName, state.dropSeedFromKey])
+  )
   const network = useBlockchainStore((state) => state.selectedNetwork)
 
   // Use account's script version in settings mode, global script version in creation mode
@@ -260,26 +254,48 @@ function SSMultisigKeyControl({
     setSeedDropped(true)
   }
 
+  async function resetExistingKey(existingAccountId: string) {
+    const result = await dropSeedFromKeyExisting(existingAccountId, index)
+    if (!result.success) {
+      toast.error(t('account.seed.resetKeyError'))
+      return
+    }
+    setSeedDropped(true)
+    toast.success(t('account.seed.resetKeySuccess'))
+  }
+
   function handleResetKey() {
     if (!keyDetails) {
       return
     }
-
-    const existingAccountId = isSettingsMode ? accountId : undefined
-
-    try {
-      if (existingAccountId) {
-        resetKeyExisting(existingAccountId, index)
-      } else {
-        resetKey(index)
-      }
-      setLocalKeyName('')
-      setExtractedPublicKey('')
-      setSeedDropped(false)
-      toast.success(t('account.seed.resetKeySuccess'))
-    } catch {
-      toast.error(t('account.seed.resetKeyError'))
+    if (isSettingsMode && accountId) {
+      void resetExistingKey(accountId)
+      return
     }
+
+    resetKey(index)
+    setLocalKeyName('')
+    setExtractedPublicKey('')
+    setSeedDropped(false)
+    toast.success(t('account.seed.resetKeySuccess'))
+  }
+
+  function closeDropSeedModal() {
+    setDropSeedModalVisible(false)
+  }
+
+  function closeResetKeyModal() {
+    setResetKeyModalVisible(false)
+  }
+
+  function handleConfirmDropSeed() {
+    closeDropSeedModal()
+    void handleDropSeed()
+  }
+
+  function handleConfirmResetKey() {
+    closeResetKeyModal()
+    handleResetKey()
   }
 
   function handleKeyNameChange(newName: string) {
@@ -340,11 +356,13 @@ function SSMultisigKeyControl({
             variant="outline"
           />
         ) : null}
-        <SSButton
-          label={t('account.seed.resetKey')}
-          onPress={() => handleCompletedKeyAction('resetKey')}
-          variant="danger"
-        />
+        {hasSeed || !isSettingsMode ? (
+          <SSButton
+            label={t('account.seed.resetKey')}
+            onPress={() => handleCompletedKeyAction('resetKey')}
+            variant="danger"
+          />
+        ) : null}
       </>
     )
   }
@@ -542,140 +560,33 @@ function SSMultisigKeyControl({
         </SSVStack>
       </Animated.View>
 
-      {/* Drop Seed Confirmation Modal */}
       <SSModal
         visible={dropSeedModalVisible}
-        onClose={() => setDropSeedModalVisible(false)}
-        label=""
+        fullOpacity
+        title={t('account.seed.dropSeedConfirm.title')}
+        confirmLabel={t('account.seed.dropSeedConfirm.confirm')}
+        confirmVariant="danger"
+        onConfirm={handleConfirmDropSeed}
+        onClose={closeDropSeedModal}
       >
-        <SSVStack
-          itemsCenter
-          gap="lg"
-          style={{
-            backgroundColor: Colors.white,
-            borderRadius: 8,
-            boxShadow: '0 2px 3.84px rgba(0, 0, 0, 0.25)',
-            marginHorizontal: 40,
-            maxWidth: 300,
-            paddingHorizontal: 16,
-            paddingVertical: 20
-          }}
-        >
-          {/* Title */}
-          <SSText
-            size="lg"
-            weight="bold"
-            center
-            style={{ color: Colors.black, marginBottom: 4 }}
-          >
-            {t('account.seed.dropSeedConfirm.title')}
-          </SSText>
-
-          {/* Message */}
-          <SSText
-            color="muted"
-            center
-            size="md"
-            style={{
-              lineHeight: 20,
-              marginBottom: 8,
-              maxWidth: 260
-            }}
-          >
-            {t('account.seed.dropSeedConfirm.message')}
-          </SSText>
-
-          {/* Action Buttons */}
-          <SSHStack gap="sm" style={{ width: '100%' }}>
-            <SSButton
-              label={t('common.cancel')}
-              variant="ghost"
-              onPress={() => setDropSeedModalVisible(false)}
-              style={{
-                backgroundColor: Colors.gray[100],
-                borderWidth: 0,
-                flex: 1
-              }}
-              textStyle={{ color: Colors.black }}
-            />
-            <SSButton
-              label={t('account.seed.dropSeedConfirm.confirm')}
-              variant="danger"
-              onPress={() => {
-                setDropSeedModalVisible(false)
-                handleDropSeed()
-              }}
-              style={{ flex: 1 }}
-            />
-          </SSHStack>
-        </SSVStack>
+        <SSText center color="muted">
+          {t('account.seed.dropSeedConfirm.message')}
+        </SSText>
       </SSModal>
       <SSModal
         visible={resetKeyModalVisible}
-        onClose={() => setResetKeyModalVisible(false)}
-        label=""
+        fullOpacity
+        title={t('account.seed.resetKeyConfirm.title')}
+        confirmLabel={t('account.seed.resetKeyConfirm.confirm')}
+        confirmVariant="danger"
+        onConfirm={handleConfirmResetKey}
+        onClose={closeResetKeyModal}
       >
-        <SSVStack
-          itemsCenter
-          gap="lg"
-          style={{
-            backgroundColor: Colors.white,
-            borderRadius: 8,
-            boxShadow: '0 2px 3.84px rgba(0, 0, 0, 0.25)',
-            marginHorizontal: 40,
-            maxWidth: 300,
-            paddingHorizontal: 16,
-            paddingVertical: 20
-          }}
-        >
-          {/* Title */}
-          <SSText
-            size="lg"
-            weight="bold"
-            center
-            style={{ color: Colors.black, marginBottom: 4 }}
-          >
-            {t('account.seed.resetKeyConfirm.title')}
-          </SSText>
-
-          {/* Message */}
-          <SSText
-            color="muted"
-            center
-            size="md"
-            style={{
-              lineHeight: 20,
-              marginBottom: 8,
-              maxWidth: 260
-            }}
-          >
-            {isSettingsMode
-              ? t('account.seed.resetKeyConfirm.messageExisting')
-              : t('account.seed.resetKeyConfirm.message')}
-          </SSText>
-          <SSHStack gap="sm" style={{ width: '100%' }}>
-            <SSButton
-              label={t('common.cancel')}
-              variant="ghost"
-              onPress={() => setResetKeyModalVisible(false)}
-              style={{
-                backgroundColor: Colors.gray[100],
-                borderWidth: 0,
-                flex: 1
-              }}
-              textStyle={{ color: Colors.black }}
-            />
-            <SSButton
-              label={t('account.seed.resetKeyConfirm.confirm')}
-              variant="danger"
-              onPress={() => {
-                setResetKeyModalVisible(false)
-                handleResetKey()
-              }}
-              style={{ flex: 1 }}
-            />
-          </SSHStack>
-        </SSVStack>
+        <SSText center color="muted">
+          {isSettingsMode
+            ? t('account.seed.resetKeyConfirm.messageExisting')
+            : t('account.seed.resetKeyConfirm.message')}
+        </SSText>
       </SSModal>
       <SSMnemonicWordCountSelectModal
         visible={wordCountModalVisible}
