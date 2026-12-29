@@ -10,6 +10,7 @@ import { SECONDS_PER_DAY, SECONDS_PER_HOUR } from '@/constants/time'
 import { useConverterPriceHistory } from '@/hooks/useConverterPriceHistory'
 import { usePriceStore } from '@/store/price'
 import { useSettingsStore } from '@/store/settings'
+import type { ConverterPriceChartInterval } from '@/types/ui/dashboard'
 
 const LOCAL_SERIES = getLocalPriceSeries('USD')
 const REMOTE_START = (LOCAL_SERIES.at(-1)?.time ?? 0) + 2 * SECONDS_PER_DAY
@@ -28,17 +29,23 @@ async function settle() {
   })
 }
 
-async function renderPriceHistory() {
+function createClient() {
+  return new QueryClient({
+    defaultOptions: { queries: { gcTime: Infinity } }
+  })
+}
+
+async function renderPriceHistory(
+  interval: ConverterPriceChartInterval,
+  client = createClient()
+) {
   const result: {
     current: ReturnType<typeof useConverterPriceHistory> | null
   } = { current: null }
-  const client = new QueryClient({
-    defaultOptions: { queries: { gcTime: Infinity } }
-  })
   function Harness() {
     result.current = useConverterPriceHistory({
       fetchRemoteSeries: true,
-      initialInterval: '1D'
+      interval
     })
     return null
   }
@@ -81,21 +88,21 @@ describe('useConverterPriceHistory', () => {
   it('stays on the bundled history without the network opt-in', async () => {
     useSettingsStore.setState({ fetchHistoricalPricesFromNetwork: false })
 
-    const result = await renderPriceHistory()
+    const result = await renderPriceHistory('1D')
 
     expect(getHistoricalPriceSeries).not.toHaveBeenCalled()
     expect(result.current?.chart.source).toBe('local')
   })
 
   it('charts the hourly prices of the last day after the opt-in', async () => {
-    const result = await renderPriceHistory()
+    const result = await renderPriceHistory('1D')
 
     expect(getHistoricalPriceSeries).toHaveBeenCalledTimes(1)
     expect(result.current?.chart.points).toStrictEqual(REMOTE_SERIES.slice(-25))
   })
 
   it('asks the new provider after a provider change', async () => {
-    await renderPriceHistory()
+    await renderPriceHistory('1D')
 
     act(() => {
       useSettingsStore.setState({
@@ -115,11 +122,9 @@ describe('useConverterPriceHistory', () => {
   })
 
   it('leaves the hourly prices out of the other intervals', async () => {
-    const result = await renderPriceHistory()
-
-    act(() => {
-      result.current?.setInterval('1M')
-    })
+    const client = createClient()
+    await renderPriceHistory('1D', client)
+    const result = await renderPriceHistory('1M', client)
 
     expect(result.current?.chart.source).toBe('local')
     expect(result.current?.chart.points.at(-1)).toStrictEqual(

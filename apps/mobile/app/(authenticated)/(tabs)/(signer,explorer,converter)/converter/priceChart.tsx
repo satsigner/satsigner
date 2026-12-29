@@ -30,6 +30,7 @@ import { t, tn } from '@/locales'
 import { Colors } from '@/styles'
 import {
   CONVERTER_CHART_INTERVALS,
+  DEFAULT_CONVERTER_CHART_INTERVAL,
   getChartPeriodLabel
 } from '@/utils/converterPriceChart'
 import { formatMaskedBtcPrice, formatPriceChange } from '@/utils/dashboardData'
@@ -91,6 +92,9 @@ export default function ConverterPriceChartPage() {
   const router = useRouter()
   const { width: screenWidth } = useWindowDimensions()
   const axisFont = useFont(chartFont, FONT_SIZE)
+  const [chartInterval, setChartInterval] = useState(
+    DEFAULT_CONVERTER_CHART_INTERVAL
+  )
   const [logScale, setLogScale] = useState(false)
 
   const {
@@ -98,11 +102,12 @@ export default function ConverterPriceChartPage() {
     chart,
     fetchHistoricalPrices,
     fiatCurrency,
-    interval,
     isLoadingRemote,
-    privacyMode,
-    setInterval
-  } = useConverterPriceHistory({ fetchRemoteSeries: true })
+    privacyMode
+  } = useConverterPriceHistory({
+    fetchRemoteSeries: true,
+    interval: chartInterval
+  })
 
   const chartPoints = toPriceChartPoints(chart.points, logScale)
   const chartDomain = priceDomainFromData(chartPoints, logScale)
@@ -191,13 +196,13 @@ export default function ConverterPriceChartPage() {
 
             <SSHStack gap="xs" style={styles.intervalRow}>
               {CONVERTER_CHART_INTERVALS.map((option) => {
-                const selected = option === interval
+                const selected = option === chartInterval
                 return (
                   <Pressable
                     key={option}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
-                    onPress={() => setInterval(option)}
+                    onPress={() => setChartInterval(option)}
                     style={({ pressed }) => [
                       styles.intervalPill,
                       selected && styles.intervalPillSelected,

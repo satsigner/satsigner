@@ -1,48 +1,30 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 
 import { MempoolOracle } from '@/api/blockchain'
 import { getLocalPriceSeries } from '@/api/localPrices'
 import { usePriceStore } from '@/store/price'
 import { getFiatPriceApiUrl, useSettingsStore } from '@/store/settings'
-import type { Currency } from '@/types/models/Blockchain'
 import type {
-  ConverterPriceChartData,
   ConverterPriceChartInterval,
   ConverterPriceChartSource
 } from '@/types/ui/dashboard'
 import {
   buildPriceChartData,
-  DEFAULT_CONVERTER_CHART_INTERVAL,
   getRemoteProviderLabel
 } from '@/utils/converterPriceChart'
 import { retryExplorerQuery, withExplorerTimeout } from '@/utils/explorerTimeout'
 import { time } from '@/utils/time'
 
 type UseConverterPriceHistoryOptions = {
-  initialInterval?: ConverterPriceChartInterval
+  interval: ConverterPriceChartInterval
   fetchRemoteSeries?: boolean
 }
 
-export type ConverterPriceHistoryResult = {
-  btcPrice: number
-  chart: ConverterPriceChartData
-  fetchCurrentPrices: boolean
-  fetchHistoricalPrices: boolean
-  fiatCurrency: Currency
-  interval: ConverterPriceChartInterval
-  isLoadingRemote: boolean
-  privacyMode: boolean
-  setInterval: (interval: ConverterPriceChartInterval) => void
-}
-
 export function useConverterPriceHistory({
-  initialInterval = DEFAULT_CONVERTER_CHART_INTERVAL,
+  interval,
   fetchRemoteSeries = false
-}: UseConverterPriceHistoryOptions = {}): ConverterPriceHistoryResult {
-  const [interval, setInterval] =
-    useState<ConverterPriceChartInterval>(initialInterval)
+}: UseConverterPriceHistoryOptions) {
   const [
     btcPrice,
     fiatCurrency,
@@ -71,11 +53,11 @@ export function useConverterPriceHistory({
       state.privacyMode
     ])
   )
+  const apiUrl = useSettingsStore(getFiatPriceApiUrl)
 
   const effectivePrice = fetchCurrentPrices ? btcPrice : 0
-  const effectiveSource: ConverterPriceChartSource =
+  const priceSource: ConverterPriceChartSource =
     effectivePrice > 0 ? storePriceSource : 'none'
-  const apiUrl = useSettingsStore(getFiatPriceApiUrl)
   const remoteProviderLabel = getRemoteProviderLabel(priceProviderUrl ?? apiUrl)
 
   // The bundled history is private; the network one needs its own opt-in.
@@ -110,7 +92,7 @@ export function useConverterPriceHistory({
     interval,
     localSeries,
     priceFetchedAtSec,
-    priceSource: effectiveSource,
+    priceSource,
     remoteProviderLabel,
     remoteSeries: usesRemoteSeries ? remoteQuery.data : undefined
   })
@@ -121,9 +103,9 @@ export function useConverterPriceHistory({
     fetchCurrentPrices,
     fetchHistoricalPrices,
     fiatCurrency,
-    interval,
-    isLoadingRemote: remoteQuery.isFetching,
+    isLoadingRemote: usesRemoteSeries && remoteQuery.isFetching,
+    priceSource,
     privacyMode,
-    setInterval
+    remoteProviderLabel
   }
 }

@@ -31,10 +31,7 @@ import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
 import type { NavMenuItem } from '@/types/navigation/navMenu'
 import { DEFAULT_TAB_SEGMENT } from '@/types/navigation/tabs'
-import type {
-  ConverterPriceChartInterval,
-  DashboardSection
-} from '@/types/ui/dashboard'
+import type { DashboardSection } from '@/types/ui/dashboard'
 import { DEFAULT_CONVERTER_CHART_INTERVAL } from '@/utils/converterPriceChart'
 import {
   getTabSegmentLabel,
@@ -103,8 +100,9 @@ function LiveConverterDashboard({
 }: {
   onNavigate: (route: Href) => void
 }) {
-  const [chartInterval, setChartInterval] =
-    useState<ConverterPriceChartInterval>(DEFAULT_CONVERTER_CHART_INTERVAL)
+  const [chartInterval, setChartInterval] = useState(
+    DEFAULT_CONVERTER_CHART_INTERVAL
+  )
   const data = useConverterDashboardData(chartInterval)
   const { chainQuery, network, refetchTip } = useChainTip()
   return (

@@ -1,54 +1,32 @@
 import { useShallow } from 'zustand/react/shallow'
 
-import { getLocalPriceSeries } from '@/api/localPrices'
 import { SATS_PER_BITCOIN } from '@/constants/btc'
 import { CONVERTER_QUICK_PRESETS } from '@/constants/dashboard'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useChainTip } from '@/hooks/useChainTip'
+import { useConverterPriceHistory } from '@/hooks/useConverterPriceHistory'
 import { t } from '@/locales'
 import { useEnergyStore } from '@/store/energy'
-import { usePriceStore } from '@/store/price'
-import { useSettingsStore } from '@/store/settings'
 import type {
   ConverterDashboardData,
-  ConverterPriceChartInterval,
-  ConverterPriceChartSource
+  ConverterPriceChartInterval
 } from '@/types/ui/dashboard'
 import { nextHalvingHeight } from '@/utils/bitcoin/consensus'
 import { estimateDateForHeight } from '@/utils/bitcoinTime'
-import {
-  buildPriceChartData,
-  DEFAULT_CONVERTER_CHART_INTERVAL,
-  getRemoteProviderLabel
-} from '@/utils/converterPriceChart'
 import { computeHalvingSnapshot } from '@/utils/dashboardData'
 
 export function useConverterDashboardData(
-  chartInterval: ConverterPriceChartInterval = DEFAULT_CONVERTER_CHART_INTERVAL
+  chartInterval: ConverterPriceChartInterval
 ): ConverterDashboardData {
-  const [
+  const {
     btcPrice,
+    chart,
+    fetchCurrentPrices,
     fiatCurrency,
-    priceFetchedAtSec,
-    storePriceSource,
-    priceProviderUrl
-  ] = usePriceStore(
-    useShallow((state) => [
-      state.btcPrice,
-      state.fiatCurrency,
-      state.priceFetchedAtSec,
-      state.priceSource,
-      state.priceProviderUrl
-    ])
-  )
-  const [fetchCurrentPrices, fetchHistoricalPrices, privacyMode] =
-    useSettingsStore(
-      useShallow((state) => [
-        state.fetchCurrentPrices,
-        state.fetchHistoricalPrices,
-        state.privacyMode
-      ])
-    )
+    priceSource,
+    privacyMode,
+    remoteProviderLabel
+  } = useConverterPriceHistory({ interval: chartInterval })
   const [rpcUrl, miningAddress, opReturnContent] = useEnergyStore(
     useShallow((state) => [
       state.rpcUrl,
@@ -65,36 +43,17 @@ export function useConverterDashboardData(
           timestampSec
         }).getTime() / MS_PER_SECOND
       : null
-  const effectivePrice = fetchCurrentPrices ? btcPrice : 0
-  const effectiveSource: ConverterPriceChartSource =
-    effectivePrice > 0 ? storePriceSource : 'none'
-  const remoteProviderLabel = getRemoteProviderLabel(priceProviderUrl)
   const priceSourceLabel =
-    effectiveSource === 'remote'
+    priceSource === 'remote'
       ? remoteProviderLabel
-      : effectiveSource === 'local'
+      : priceSource === 'local'
         ? t('dashboard.converter.sourceLocalBundle')
         : ''
-  const satsPerFiatUnit =
-    effectivePrice > 0 ? SATS_PER_BITCOIN / effectivePrice : 0
-
-  const localSeries = fetchHistoricalPrices
-    ? getLocalPriceSeries(fiatCurrency)
-    : []
-  const priceChart = buildPriceChartData({
-    btcPrice: effectivePrice,
-    fetchCurrentPrices,
-    fetchHistoricalPrices,
-    interval: chartInterval,
-    localSeries,
-    priceFetchedAtSec,
-    priceSource: effectiveSource,
-    remoteProviderLabel
-  })
+  const satsPerFiatUnit = btcPrice > 0 ? SATS_PER_BITCOIN / btcPrice : 0
 
   return {
     blockHeight,
-    btcPrice: effectivePrice,
+    btcPrice,
     energy: {
       configured: Boolean(rpcUrl.trim() || miningAddress.trim()),
       miningAddress,
@@ -106,8 +65,8 @@ export function useConverterDashboardData(
     halvingProgressPercent: halving.progressPercent,
     halvingRemainingBlocks: halving.remainingBlocks,
     nextHalvingTimestampSec,
-    priceChart,
-    priceSource: effectiveSource,
+    priceChart: chart,
+    priceSource,
     priceSourceLabel,
     privacyMode,
     quickPresets: CONVERTER_QUICK_PRESETS,
