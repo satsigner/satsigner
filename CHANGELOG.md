@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.24] - 2026-12-29
+
 ### Added
 
 - **Account passwords**: encrypt an entire Bitcoin account — keys, xpubs,
@@ -19,6 +21,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   longer each time; deleting the account after too many is an opt-in setting.
 - Option to keep the wallet after wrong PINs: instead of erasing everything,
   the pin pad locks for a longer delay after each wrong attempt.
+- Scrambled PIN keyboard and PIN/password authentication switching.
+- Search and filter screen for used addresses.
+- WIF & BIP38 private key sweep, key exposure hygiene, Android HCE NFC
+  transfer diagnostics, and upgraded animated QR encoder/scanner.
+- Ark boarding balance clarity and confirmation time estimates.
+- Converter price chart time intervals and dedicated converter price chart
+  page.
+- Long-press resend option for failed Nostr chat messages.
 
 ### Changed
 
@@ -26,11 +36,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Android debug builds no longer include Google Play services, ML Kit or
   Firebase. Release builds fail if any of them is added. Exceptions are in
   `DEVELOPMENT.md`.
+- Update BDK (`0.10.0`) and Payjoin (`0.9.0`), plus refreshed BTC price
+  history.
 
 ### Fixed
 
 - Deleting a Bitcoin account left its wallet database file and payjoin
   sessions on the device.
+- Stop automatic network requests in manual connection mode.
+- Refresh Ark VTXOs through delegated rounds, wait for fee/balance estimates
+  before showing insufficient balance on Ark payments, and board Ark payjoins
+  by output substitution instead of sharing the board address.
+- Route scanned `npub` and `nprofile` QR codes to the profile view instead of
+  the note view, and show "No members found" when syncing Nostr on a single
+  device.
+- Respect currency unit and zero-padding settings across dashboards and
+  balance views, and spend a UTXO in a fresh draft of its own account.
+- Improve Sankey load history layout, UTXO cards, excluded UTXO accounting,
+  fonts, labels, addresses, and end-to-end test reliability.
+- Resolve QA round-two bugs and UI, modal, layout, and navigation
+  inconsistencies.
 
 ## [0.3.15] - 2026-12-04
 
