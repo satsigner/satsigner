@@ -1,26 +1,15 @@
 import { useFont } from '@shopify/react-native-skia'
 import { Stack, useRouter } from 'expo-router'
 import { useState } from 'react'
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  useWindowDimensions,
-  View
-} from 'react-native'
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { CartesianChart, Line } from 'victory-native'
 
+import SSDashboardPill from '@/components/dashboard/SSDashboardPill'
+import SSDashboardSourceBadge from '@/components/dashboard/SSDashboardSourceBadge'
 import SSButton from '@/components/SSButton'
 import SSLoader from '@/components/SSLoader'
 import SSText from '@/components/SSText'
-import {
-  DASHBOARD_CHIP_RADIUS,
-  DASHBOARD_HAIRLINE,
-  DASHBOARD_HAIRLINE_STRONG,
-  DASHBOARD_LIVE_DOT_COLOR,
-  DASHBOARD_TEXT_FAINT,
-  DASHBOARD_TEXT_PRIMARY
-} from '@/constants/dashboard'
+import { DASHBOARD_HAIRLINE, DASHBOARD_TEXT_FAINT } from '@/constants/dashboard'
 import { FIAT_DATA_SETTINGS_ROUTE } from '@/constants/routes'
 import { useConverterPriceHistory } from '@/hooks/useConverterPriceHistory'
 import SSHStack from '@/layouts/SSHStack'
@@ -130,13 +119,6 @@ export default function ConverterPriceChartPage() {
   const formatYLabel = (value: unknown) =>
     formatPriceAxisValue(Number(value), chart.periodDays, logScale)
 
-  const dotColor =
-    chart.source === 'remote'
-      ? DASHBOARD_LIVE_DOT_COLOR
-      : chart.source === 'local'
-        ? Colors.gray[200]
-        : Colors.gray[600]
-
   return (
     <>
       <Stack.Screen
@@ -182,48 +164,23 @@ export default function ConverterPriceChartPage() {
                 )}
               </SSVStack>
 
-              <SSHStack gap="xs" style={styles.sourceBadge}>
-                <View
-                  style={[styles.sourceDot, { backgroundColor: dotColor }]}
-                />
-                <SSText size="xxs" color="muted">
-                  {chart.source === 'none'
-                    ? t('dashboard.converter.sourceMissing')
-                    : chart.sourceLabel}
-                </SSText>
-              </SSHStack>
+              <SSDashboardSourceBadge
+                label={chart.sourceLabel}
+                source={chart.source}
+              />
             </SSHStack>
 
             <SSHStack gap="xs" style={styles.intervalRow}>
-              {CONVERTER_CHART_INTERVALS.map((option) => {
-                const selected = option === chartInterval
-                return (
-                  <Pressable
-                    key={option}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    onPress={() => setChartInterval(option)}
-                    style={({ pressed }) => [
-                      styles.intervalPill,
-                      selected && styles.intervalPillSelected,
-                      pressed && styles.pressed
-                    ]}
-                  >
-                    <SSText
-                      size="xs"
-                      type="mono"
-                      weight={selected ? 'medium' : 'regular'}
-                      style={
-                        selected
-                          ? styles.intervalTextSelected
-                          : styles.intervalText
-                      }
-                    >
-                      {option}
-                    </SSText>
-                  </Pressable>
-                )
-              })}
+              {CONVERTER_CHART_INTERVALS.map((option) => (
+                <SSDashboardPill
+                  key={option}
+                  label={option}
+                  onPress={() => setChartInterval(option)}
+                  selected={option === chartInterval}
+                  size="xs"
+                  style={styles.intervalPill}
+                />
+              ))}
             </SSHStack>
 
             <SSHStack justifyBetween style={styles.controlsRow}>
@@ -231,50 +188,18 @@ export default function ConverterPriceChartPage() {
                 {tl('scaleLabel')}
               </SSText>
               <SSHStack gap="xs">
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: !logScale }}
+                <SSDashboardPill
+                  label={tl('scaleLinear')}
                   onPress={() => setLogScale(false)}
-                  style={({ pressed }) => [
-                    styles.scalePill,
-                    !logScale && styles.intervalPillSelected,
-                    pressed && styles.pressed
-                  ]}
-                >
-                  <SSText
-                    size="xxs"
-                    type="mono"
-                    style={
-                      !logScale
-                        ? styles.intervalTextSelected
-                        : styles.intervalText
-                    }
-                  >
-                    {tl('scaleLinear')}
-                  </SSText>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: logScale }}
+                  selected={!logScale}
+                  style={styles.scalePill}
+                />
+                <SSDashboardPill
+                  label={tl('scaleLog')}
                   onPress={() => setLogScale(true)}
-                  style={({ pressed }) => [
-                    styles.scalePill,
-                    logScale && styles.intervalPillSelected,
-                    pressed && styles.pressed
-                  ]}
-                >
-                  <SSText
-                    size="xxs"
-                    type="mono"
-                    style={
-                      logScale
-                        ? styles.intervalTextSelected
-                        : styles.intervalText
-                    }
-                  >
-                    {tl('scaleLog')}
-                  </SSText>
-                </Pressable>
+                  selected={logScale}
+                  style={styles.scalePill}
+                />
               </SSHStack>
             </SSHStack>
 
@@ -373,52 +298,17 @@ const styles = StyleSheet.create({
     letterSpacing: 1
   },
   intervalPill: {
-    alignItems: 'center',
-    borderColor: DASHBOARD_HAIRLINE,
-    borderRadius: DASHBOARD_CHIP_RADIUS,
-    borderWidth: 1,
     flex: 1,
-    justifyContent: 'center',
     paddingVertical: 7
-  },
-  intervalPillSelected: {
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    borderColor: DASHBOARD_HAIRLINE_STRONG
   },
   intervalRow: {
     width: '100%'
   },
-  intervalText: {
-    color: DASHBOARD_TEXT_FAINT
-  },
-  intervalTextSelected: {
-    color: DASHBOARD_TEXT_PRIMARY
-  },
-  pressed: {
-    opacity: 0.6
-  },
   scalePill: {
-    borderColor: DASHBOARD_HAIRLINE,
-    borderRadius: DASHBOARD_CHIP_RADIUS,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 4
+    paddingHorizontal: 10
   },
   scrollContent: {
     paddingBottom: 32
-  },
-  sourceBadge: {
-    alignItems: 'center',
-    borderColor: DASHBOARD_HAIRLINE_STRONG,
-    borderRadius: DASHBOARD_CHIP_RADIUS,
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 3
-  },
-  sourceDot: {
-    borderRadius: 3,
-    height: 6,
-    width: 6
   },
   spotRow: {
     alignItems: 'baseline'

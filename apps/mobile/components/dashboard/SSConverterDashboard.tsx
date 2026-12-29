@@ -12,6 +12,7 @@ import SSDashboardMeta from '@/components/dashboard/SSDashboardMeta'
 import SSDashboardPriceChart from '@/components/dashboard/SSDashboardPriceChart'
 import SSDashboardQuickActions from '@/components/dashboard/SSDashboardQuickActions'
 import type { DashboardQuickActionItem } from '@/components/dashboard/SSDashboardQuickActions'
+import SSDashboardSourceBadge from '@/components/dashboard/SSDashboardSourceBadge'
 import SSDashboardStat from '@/components/dashboard/SSDashboardStat'
 import SSDashboardWidgetHeader from '@/components/dashboard/SSDashboardWidgetHeader'
 import {
@@ -22,18 +23,12 @@ import {
   SSIconTime
 } from '@/components/icons'
 import SSText from '@/components/SSText'
-import {
-  DASHBOARD_CHIP_RADIUS,
-  DASHBOARD_HAIRLINE_STRONG,
-  DASHBOARD_LIVE_DOT_COLOR
-} from '@/constants/dashboard'
-import SSHStack from '@/layouts/SSHStack'
+import { DASHBOARD_LIVE_DOT_COLOR } from '@/constants/dashboard'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
 import type {
   ConverterDashboardData,
-  ConverterPriceChartInterval,
-  ConverterPriceChartSource
+  ConverterPriceChartInterval
 } from '@/types/ui/dashboard'
 import { formatMonthYear } from '@/utils/bitcoinTime'
 import {
@@ -59,32 +54,6 @@ type SSConverterDashboardProps = {
   onChartIntervalChange?: (interval: ConverterPriceChartInterval) => void
   layoutKey?: string
   onNavigate?: (route: Href) => void
-}
-
-function SourceBadge({
-  source,
-  label
-}: {
-  source: ConverterPriceChartSource
-  label: string
-}) {
-  const displayLabel =
-    source === 'none'
-      ? t('dashboard.converter.sourceMissing')
-      : label || t('dashboard.converter.sourceLocal')
-  const dotColor =
-    source === 'remote'
-      ? DASHBOARD_LIVE_DOT_COLOR
-      : source === 'local'
-        ? Colors.gray[200]
-        : Colors.gray[600]
-
-  return (
-    <SSHStack gap="xs" style={styles.sourceBadge}>
-      <View style={[styles.sourceDot, { backgroundColor: dotColor }]} />
-      <SSDashboardMeta tone="faint">{displayLabel}</SSDashboardMeta>
-    </SSHStack>
-  )
 }
 
 function SSConverterDashboard({
@@ -130,7 +99,7 @@ function SSConverterDashboard({
                   currency: data.fiatCurrency
                 })}
                 trailing={
-                  <SourceBadge
+                  <SSDashboardSourceBadge
                     source={data.priceSource}
                     label={data.priceSourceLabel}
                   />
@@ -188,7 +157,7 @@ function SSConverterDashboard({
               }
               label={`${t('dashboard.converter.chartTitle')} · ${data.fiatCurrency}`}
               trailing={
-                <SourceBadge
+                <SSDashboardSourceBadge
                   source={data.priceChart.source}
                   label={data.priceChart.sourceLabel}
                 />
@@ -399,18 +368,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8
-  },
-  sourceBadge: {
-    borderColor: DASHBOARD_HAIRLINE_STRONG,
-    borderRadius: DASHBOARD_CHIP_RADIUS,
-    borderWidth: 1,
-    paddingHorizontal: 6,
-    paddingVertical: 1
-  },
-  sourceDot: {
-    borderRadius: 3,
-    height: 5,
-    width: 5
   },
   spaceBetween: {
     flex: 1,

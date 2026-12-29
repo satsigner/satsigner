@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import Svg, {
   Circle,
   Defs,
@@ -9,11 +9,9 @@ import Svg, {
 } from 'react-native-svg'
 
 import SSDashboardMeta from '@/components/dashboard/SSDashboardMeta'
+import SSDashboardPill from '@/components/dashboard/SSDashboardPill'
 import SSText from '@/components/SSText'
 import {
-  DASHBOARD_CHIP_RADIUS,
-  DASHBOARD_HAIRLINE,
-  DASHBOARD_HAIRLINE_STRONG,
   DASHBOARD_TEXT_FAINT,
   DASHBOARD_TEXT_PRIMARY
 } from '@/constants/dashboard'
@@ -94,33 +92,15 @@ function IntervalBar({
 }) {
   return (
     <SSHStack gap="xs" style={styles.intervalRow}>
-      {intervals.map((interval) => {
-        const selected = interval === selectedInterval
-        return (
-          <Pressable
-            key={interval}
-            accessibilityRole="button"
-            accessibilityState={{ selected }}
-            onPress={() => onSelectInterval(interval)}
-            style={({ pressed }) => [
-              styles.intervalPill,
-              selected && styles.intervalPillSelected,
-              pressed && styles.intervalPillPressed
-            ]}
-          >
-            <SSText
-              size="xxs"
-              type="mono"
-              weight={selected ? 'medium' : 'regular'}
-              style={
-                selected ? styles.intervalTextSelected : styles.intervalText
-              }
-            >
-              {interval}
-            </SSText>
-          </Pressable>
-        )
-      })}
+      {intervals.map((interval) => (
+        <SSDashboardPill
+          key={interval}
+          label={interval}
+          onPress={() => onSelectInterval(interval)}
+          selected={interval === selectedInterval}
+          style={styles.intervalPill}
+        />
+      ))}
     </SSHStack>
   )
 }
@@ -258,29 +238,10 @@ const styles = StyleSheet.create({
     alignItems: 'baseline'
   },
   intervalPill: {
-    alignItems: 'center',
-    borderColor: DASHBOARD_HAIRLINE,
-    borderRadius: DASHBOARD_CHIP_RADIUS,
-    borderWidth: 1,
-    flex: 1,
-    justifyContent: 'center',
-    paddingVertical: 4
-  },
-  intervalPillPressed: {
-    opacity: 0.6
-  },
-  intervalPillSelected: {
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    borderColor: DASHBOARD_HAIRLINE_STRONG
+    flex: 1
   },
   intervalRow: {
     paddingTop: 4
-  },
-  intervalText: {
-    color: DASHBOARD_TEXT_FAINT
-  },
-  intervalTextSelected: {
-    color: DASHBOARD_TEXT_PRIMARY
   }
 })
 
