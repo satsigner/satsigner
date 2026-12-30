@@ -45,6 +45,13 @@ describe('parseTextLinks', () => {
     ])
   })
 
+  it.each(['https://a.com/x)y_(z)', 'https://a.com/x]y_[z]'])(
+    'keeps the balanced end of %s after an earlier unmatched closer',
+    (url) => {
+      expect(parseTextLinks(url)).toStrictEqual([{ type: 'link', url }])
+    }
+  )
+
   it('ignores non-http schemes', () => {
     expect(
       parseTextLinks('Pay bitcoin:bc1qxy or javascript:alert(1)')

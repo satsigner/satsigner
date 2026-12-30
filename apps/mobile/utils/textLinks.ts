@@ -17,14 +17,25 @@ const TRAILING_PUNCTUATION_CHARS = new Set([
 ])
 const BOUNDARY_BEFORE_URL_RE = /[\s([{-]/
 
-function countOccurrences(value: string, char: string): number {
-  let count = 0
-  for (const ch of value) {
-    if (ch === char) {
-      count += 1
+/** Positions of the closing delimiters that no earlier opening one pairs with. */
+function findUnmatchedClosers(
+  value: string,
+  open: string,
+  close: string
+): Set<number> {
+  const unmatched = new Set<number>()
+  let depth = 0
+  for (let index = 0; index < value.length; index += 1) {
+    const char = value.charAt(index)
+    if (char === open) {
+      depth += 1
+    } else if (char === close && depth > 0) {
+      depth -= 1
+    } else if (char === close) {
+      unmatched.add(index)
     }
   }
-  return count
+  return unmatched
 }
 
 function isUrlBoundaryBefore(text: string, start: number): boolean {
@@ -32,24 +43,17 @@ function isUrlBoundaryBefore(text: string, start: number): boolean {
 }
 
 function trimTrailingDelimiters(raw: string): string {
-  let unmatchedParens = countOccurrences(raw, ')') - countOccurrences(raw, '(')
-  let unmatchedBrackets =
-    countOccurrences(raw, ']') - countOccurrences(raw, '[')
+  const unmatchedParens = findUnmatchedClosers(raw, '(', ')')
+  const unmatchedBrackets = findUnmatchedClosers(raw, '[', ']')
   let end = raw.length
 
-  while (end > 0) {
-    const lastChar = raw.charAt(end - 1)
-    if (TRAILING_PUNCTUATION_CHARS.has(lastChar)) {
-      end -= 1
-    } else if (lastChar === ')' && unmatchedParens > 0) {
-      unmatchedParens -= 1
-      end -= 1
-    } else if (lastChar === ']' && unmatchedBrackets > 0) {
-      unmatchedBrackets -= 1
-      end -= 1
-    } else {
-      break
-    }
+  while (
+    end > 0 &&
+    (TRAILING_PUNCTUATION_CHARS.has(raw.charAt(end - 1)) ||
+      unmatchedParens.has(end - 1) ||
+      unmatchedBrackets.has(end - 1))
+  ) {
+    end -= 1
   }
 
   return raw.slice(0, end)
