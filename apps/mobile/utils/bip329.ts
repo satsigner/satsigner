@@ -274,11 +274,28 @@ function toCsvCell(value: string | boolean | undefined): string {
     : text
 }
 
+/** Clearing a label keeps its record with an empty text. */
+export function nonEmptyLabels(labels: Label[]): Label[] {
+  return labels.filter((label) => label.label !== '')
+}
+
+/** Keeps the stored fields, such as `spendable`, that an import leaves out. */
+export function withStoredFields(
+  incomingLabels: Label[],
+  storedLabels: Label[]
+): Label[] {
+  const storedByRef = new Map(storedLabels.map((label) => [label.ref, label]))
+  return incomingLabels.map((label) => ({
+    ...storedByRef.get(label.ref),
+    ...label
+  }))
+}
+
 function labelsToCSV(labels: Label[]) {
   const CsvHeaderItems = ['type', 'ref', 'spendable', 'label'] as const
   const CsvHeader = CsvHeaderItems.join(',')
   const CsvRows: string[] = []
-  for (const label of labels) {
+  for (const label of nonEmptyLabels(labels)) {
     const row = []
     for (const column of CsvHeaderItems) {
       row.push(toCsvCell(label[column]))
@@ -392,7 +409,7 @@ export function CSVtoLabels(CsvText: string): Label[] {
 }
 
 function labelsToJSON(labels: Label[]): string {
-  return JSON.stringify(labels)
+  return JSON.stringify(nonEmptyLabels(labels))
 }
 
 function JSONtoLabels(JSONtext: string): Label[] {
@@ -402,7 +419,9 @@ function JSONtoLabels(JSONtext: string): Label[] {
 }
 
 export function labelsToJSONL(labels: Label[]): string {
-  return labels.map((label) => JSON.stringify(label)).join('\n')
+  return nonEmptyLabels(labels)
+    .map((label) => JSON.stringify(label))
+    .join('\n')
 }
 
 function parseJsonlRecord(line: string): Record<string, unknown> {

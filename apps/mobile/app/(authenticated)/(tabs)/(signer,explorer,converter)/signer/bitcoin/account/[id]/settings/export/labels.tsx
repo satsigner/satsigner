@@ -12,10 +12,10 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import { Colors } from '@/styles'
-import type { Bip329FileType, Label } from '@/types/bips/329'
+import type { Bip329FileType } from '@/types/bips/329'
 import { bip329FileTypes } from '@/types/bips/329'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
-import { bip329export, bip329mimes } from '@/utils/bip329'
+import { bip329export, bip329mimes, nonEmptyLabels } from '@/utils/bip329'
 import { shareFile } from '@/utils/filesystem'
 
 export default function ExportLabels() {
@@ -26,7 +26,7 @@ export default function ExportLabels() {
   )
 
   const [exportType, setExportType] = useState<Bip329FileType>('JSONL')
-  const labels: Label[] = Object.values(account?.labels || {})
+  const labels = nonEmptyLabels(Object.values(account?.labels || {}))
   const exportContent = bip329export[exportType](labels)
 
   function exportLabels() {

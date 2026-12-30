@@ -54,7 +54,7 @@ export function detectConflcits(
       continue
     }
     const current = currentLabelsDict[incoming.ref]
-    if (current.label === incoming.label) {
+    if (current.label === '' || current.label === incoming.label) {
       continue
     }
     conflicts.push([current, incoming])
@@ -211,15 +211,8 @@ function SSLabelConflict({ conflicts, onResolve }: SSLabelConflictProps) {
     setSolvedStrategy(conflictStrategy)
     setResults(solveConflicts(conflicts, conflictStrategy))
 
-    if (
-      conflictStrategy.length !== conflictStrategyPerLabel.length &&
-      conflictStrategy === 'manual'
-    ) {
-      setConflictStrategyPerLabel(
-        Array.from<ConflictStrategy>({ length: conflicts.length }).fill(
-          'manual'
-        )
-      )
+    if (conflictStrategy === 'manual') {
+      setConflictStrategyPerLabel(conflicts.map(() => 'manual'))
     }
   }
 
