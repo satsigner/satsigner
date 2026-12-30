@@ -24,6 +24,7 @@ import SSIconQR from '@/components/icons/SSIconQR'
 import SSButton from '@/components/SSButton'
 import SSClipboardCopy from '@/components/SSClipboardCopy'
 import SSIconButton from '@/components/SSIconButton'
+import SSLinkedText from '@/components/SSLinkedText'
 import SSMarkdown from '@/components/SSMarkdown'
 import SSModal from '@/components/SSModal'
 import {
@@ -834,6 +835,7 @@ export default function NostrNotePage() {
                 privacyMode={privacyMode}
                 showAuthor={Boolean(fetched.pubkey)}
                 expandContent
+                selectable
                 formatMarkdown={formatMarkdown && showMarkdownToggle}
                 authorPreview={
                   noteAuthorFeedProps ? (
@@ -888,20 +890,25 @@ export default function NostrNotePage() {
                 ) : null}
                 {fetched.content.length > 0 ? (
                   formatMarkdown && showMarkdownToggle ? (
-                    <SSMarkdown content={fetched.content} />
+                    <SSMarkdown
+                      content={fetched.content}
+                      confirmLinks
+                      selectable
+                    />
+                  ) : privacyMode ? (
+                    <SSText style={styles.noteText}>
+                      {t('nostrIdentity.feed.hiddenInPrivacyMode')}
+                    </SSText>
                   ) : (
-                    <SSText
+                    <SSLinkedText
+                      text={fetched.content}
+                      selectable
                       style={[
                         styles.noteText,
-                        !privacyMode &&
-                          noteLooksLikeReply(fetched.tags) &&
+                        noteLooksLikeReply(fetched.tags) &&
                           styles.noteTextWithReplyTag
                       ]}
-                    >
-                      {privacyMode
-                        ? t('nostrIdentity.feed.hiddenInPrivacyMode')
-                        : fetched.content}
-                    </SSText>
+                    />
                   )
                 ) : null}
                 {noteImageUrls.length > 0 ? (
