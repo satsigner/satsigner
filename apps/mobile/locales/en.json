@@ -5022,6 +5022,7 @@
   },
   "utxoFlow": {
     "title": "Funds flow",
+    "manage": "Output flow management",
     "empty": "No transactions yet. The flow of your funds shows here after a sync.",
     "summary": "%{unspent} UTXOs, %{linked} linked to several receives, %{merges} merges",
     "filter.showSpent": "Spent outputs",

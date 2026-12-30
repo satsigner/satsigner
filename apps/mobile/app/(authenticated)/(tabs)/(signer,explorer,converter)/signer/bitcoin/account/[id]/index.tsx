@@ -114,7 +114,7 @@ import { usePriceStore } from '@/store/price'
 import { useSettingsStore } from '@/store/settings'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import { useUtxoListControlsStore } from '@/store/utxoListControls'
-import { Colors, Sizes, Typography } from '@/styles'
+import { Colors, Layout, Sizes, Typography } from '@/styles'
 import { addressTableStyles } from '@/styles/addressTable'
 import type { Direction } from '@/types/logic/sort'
 import type { Account } from '@/types/models/Account'
@@ -1971,6 +1971,14 @@ function SpendableOutputs({
           />
         </View>
       )}
+      <SSButton
+        variant="outline"
+        style={styles.utxoFlowButton}
+        label={t('utxoFlow.manage')}
+        onPress={() =>
+          router.navigate(`/signer/bitcoin/account/${account.id}/utxoFlow`)
+        }
+      />
       <SSUtxoListControlsModal
         visible={controlsModalVisible}
         filter={filter}
@@ -3062,6 +3070,9 @@ const styles = StyleSheet.create({
   },
   syncStats: {
     paddingBottom: 12
+  },
+  utxoFlowButton: {
+    marginTop: Layout.vStack.gap.sm
   }
 })
 
