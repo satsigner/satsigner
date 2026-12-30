@@ -23,6 +23,7 @@ import type {
   SignedSweepTransaction,
   SweepCandidateAddress,
   SweepEstimate,
+  SweepKeyScan,
   SweepScriptType,
   SweepUtxo,
   WifSweepRequest
@@ -209,6 +210,22 @@ export function computeSweepEstimate({
     return { ok: false, reason: 'belowDust', totalSats }
   }
   return { feeSats, ok: true, receiveSats, totalSats, vbytes }
+}
+
+/** The scan, unless the key or the server changed since it was made. */
+export function currentSweepScan(
+  scan: SweepKeyScan | undefined,
+  decoded: WifDecodeResult,
+  serverUrl: string
+): SweepKeyScan | undefined {
+  if (!scan || !decoded.ok) {
+    return undefined
+  }
+  const isCurrent =
+    scan.privateKeyHex === decoded.privateKeyHex &&
+    scan.compressed === decoded.compressed &&
+    scan.serverUrl === serverUrl
+  return isCurrent ? scan : undefined
 }
 
 export function isValidSweepFeeRate(feeRateSatPerVb: number) {

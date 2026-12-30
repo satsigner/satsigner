@@ -7,9 +7,20 @@ import type { SyncFailure, SyncFailureNotice } from '@/utils/syncFailures'
 export type SyncErrorReporter = (accountName: string, error: unknown) => void
 
 function showNotice(notice: SyncFailureNotice): void {
-  if (notice.server) {
+  if (notice.serverIssue?.kind === 'refused') {
+    toast.error(notice.reason, {
+      description:
+        notice.kind === 'accounts'
+          ? t('account.sync.accountsRefused', { count: notice.count })
+          : t('account.sync.accountRefused', { name: notice.accountName })
+    })
+    return
+  }
+  if (notice.serverIssue) {
     toast.error(
-      t('account.sync.serverUnreachable', { server: notice.server }),
+      t('account.sync.serverUnreachable', {
+        server: notice.serverIssue.server
+      }),
       {
         description:
           notice.kind === 'accounts'

@@ -26,7 +26,7 @@ APP_ID=com.satsigner.satsigner.dev.<your_suffix> pnpm maestro:smoke
 1. [Maestro CLI](https://maestro.mobile.dev/getting-started/installing-maestro)
 2. App built (`pnpm variant` / `expo run:android`)
 3. Emulator or device online
-4. **Metro** on host `:8081` (`APP_VARIANT=development npx expo start`)
+4. **Metro** on host `:8081` (`pnpm start`)
 5. Quit **Maestro Studio** before CLI runs (shared Android driver)
 
 ### Launch troubleshooting
