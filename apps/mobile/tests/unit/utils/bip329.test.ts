@@ -342,6 +342,8 @@ describe('csv to labels', () => {
     expect(bip329export.JSONL(labels)).toBe(
       JSON.stringify({ label: 'kept', ref: TXID, type: 'tx' })
     )
-    expect(bip329export.CSV(labels)).toBe(`type,ref,spendable,label\ntx,${TXID},,kept`)
+    expect(bip329export.CSV(labels)).toBe(
+      `type,ref,spendable,label\ntx,${TXID},,kept`
+    )
   })
 })

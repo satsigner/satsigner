@@ -298,11 +298,7 @@ function SSLabelConflict({ conflicts, onResolve }: SSLabelConflictProps) {
             <SSButton
               label={t('common.confirm')}
               variant="secondary"
-              disabled={results.some((label, index) => {
-                const effectiveStrategy =
-                  conflictStrategyPerLabel[index] ?? conflictStrategy
-                return effectiveStrategy === 'manual' && label.label === ''
-              })}
+              disabled={results.some((label) => label.label === '')}
               onPress={() => onResolve(results)}
               style={styles.button}
             />
