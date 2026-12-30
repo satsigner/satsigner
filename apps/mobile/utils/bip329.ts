@@ -274,7 +274,8 @@ function toCsvCell(value: string | boolean | undefined): string {
     : text
 }
 
-function nonEmptyLabels(labels: Label[]): Label[] {
+/** Clearing a label keeps its record with an empty text. */
+export function nonEmptyLabels(labels: Label[]): Label[] {
   return labels.filter((label) => label.label !== '')
 }
 
