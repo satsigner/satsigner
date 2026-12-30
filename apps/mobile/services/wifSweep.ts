@@ -153,17 +153,13 @@ function scanErrorMessage(error: unknown): string {
 export async function scanSweepKey(
   params: DiscoverSweepUtxosParams
 ): Promise<SweepKeyScan> {
-  const { compressed, privateKeyHex } = params
+  const { compressed, privateKeyHex, server } = params
+  const source = { compressed, privateKeyHex, serverUrl: server.url }
   try {
     const utxos = await discoverSweepUtxos(params)
-    return { compressed, error: '', privateKeyHex, utxos }
+    return { ...source, error: '', utxos }
   } catch (error) {
-    return {
-      compressed,
-      error: scanErrorMessage(error),
-      privateKeyHex,
-      utxos: []
-    }
+    return { ...source, error: scanErrorMessage(error), utxos: [] }
   }
 }
 

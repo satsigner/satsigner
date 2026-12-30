@@ -48,6 +48,7 @@ import {
 import {
   buildWifSweepRequest,
   computeSweepEstimate,
+  currentSweepScan,
   isValidSweepFeeRate,
   sweepOutputVbytesForScript
 } from '@/utils/wifSweep'
@@ -98,12 +99,7 @@ export default function SweepPrivateKey() {
 
   const encrypted = isBip38(rawKey)
   const decoded = decodeWif(rawKey, network)
-  const currentScan =
-    decoded.ok &&
-    keyScan?.privateKeyHex === decoded.privateKeyHex &&
-    keyScan.compressed === decoded.compressed
-      ? keyScan
-      : undefined
+  const currentScan = currentSweepScan(keyScan, decoded, server.url)
   const scanError = currentScan?.error ?? ''
   const scanned = currentScan !== undefined && !scanError
   const utxos = currentScan?.utxos ?? []

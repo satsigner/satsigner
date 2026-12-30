@@ -128,7 +128,7 @@ describe('discoverSweepUtxos', () => {
 })
 
 describe('scanSweepKey', () => {
-  it('ties the UTXOs found to the key and its compression', async () => {
+  it('ties the UTXOs found to the key, its compression and the server', async () => {
     jest.mocked(Esplora).mockReturnValue({
       getAddressUtxos: jest.fn().mockResolvedValue([]),
       getTxHex: jest.fn()
@@ -145,6 +145,7 @@ describe('scanSweepKey', () => {
       compressed: false,
       error: '',
       privateKeyHex: PRIVATE_KEY_HEX,
+      serverUrl: 'test://server',
       utxos: []
     })
   })
@@ -160,6 +161,7 @@ describe('scanSweepKey', () => {
     expect(scan).toMatchObject({
       compressed: true,
       privateKeyHex: PRIVATE_KEY_HEX,
+      serverUrl: 'test://server',
       utxos: []
     })
     expect(scan.error).toContain('Electrum or Esplora')
