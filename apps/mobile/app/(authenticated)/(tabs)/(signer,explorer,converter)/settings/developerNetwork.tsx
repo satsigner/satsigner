@@ -33,6 +33,7 @@ import { saveFile } from '@/utils/filesystem'
 import {
   describeNetworkLogFilters,
   filterNetworkLog,
+  findLatestEntry,
   getNetworkLogFilename,
   getNetworkLogFilterOptions,
   networkLogToCsv,
@@ -66,16 +67,12 @@ export default function DeveloperNetwork() {
   const [query, setQuery] = useState('')
   const [filters, setFilters] = useState(NETWORK_LOG_NO_FILTERS)
   const [sheet, setSheet] = useState<NetworkLogSheet>('none')
-  const [selected, setSelected] = useState<NetworkLogEntry | null>(null)
+  const [selectedEntry, setSelectedEntry] = useState<NetworkLogEntry | null>(
+    null
+  )
   const [exporting, setExporting] = useState(false)
 
   const results = filterNetworkLog(entries, query, filters)
-
-  // An open pending entry shows its result once it settles. Ids can be reused.
-  const openEntry =
-    entries.find(
-      ({ id, time }) => id === selected?.id && time === selected.time
-    ) ?? selected
 
   function closeSheet() {
     setSheet('none')
@@ -129,7 +126,7 @@ export default function DeveloperNetwork() {
     return (
       <SSNetworkLogRow
         entry={item}
-        onPress={setSelected}
+        onPress={setSelectedEntry}
         visibleFields={visibleFields}
       />
     )
@@ -207,8 +204,8 @@ export default function DeveloperNetwork() {
         resultsLabel={tn('results', { count: results.length })}
       />
       <SSNetworkLogDetailsModal
-        entry={openEntry}
-        onClose={() => setSelected(null)}
+        entry={findLatestEntry(entries, selectedEntry)}
+        onClose={() => setSelectedEntry(null)}
       />
       <SSNetworkLogFilterModal
         filters={filters}

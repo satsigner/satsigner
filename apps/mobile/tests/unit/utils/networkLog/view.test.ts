@@ -3,6 +3,7 @@ import type { NetworkLogEntry } from '@/types/models/NetworkLog'
 import {
   describeNetworkLogFilters,
   filterNetworkLog,
+  findLatestEntry,
   getNetworkLogFilterOptions,
   networkLogToCsv,
   toggleNetworkLogField,
@@ -67,6 +68,19 @@ describe('filterNetworkLog', () => {
   it('hides entries without method when method filter set', () => {
     const filters = toggleNetworkLogFilter(NO_FILTERS, 'method', 'GET')
     expect(filterNetworkLog(ENTRIES, '', filters)).toStrictEqual([ESPLORA])
+  })
+})
+
+describe('findLatestEntry', () => {
+  it('returns settled version of shown entry', () => {
+    const pending: NetworkLogEntry = { ...ESPLORA, status: 'pending' }
+    expect(findLatestEntry(ENTRIES, pending)).toBe(ESPLORA)
+  })
+
+  it('keeps shown entry when its id was reused', () => {
+    const evicted = { ...ESPLORA, time: 500 }
+    expect(findLatestEntry(ENTRIES, evicted)).toBe(evicted)
+    expect(findLatestEntry(ENTRIES, null)).toBeNull()
   })
 })
 

@@ -61,6 +61,20 @@ export function filterNetworkLog(
     .toReversed()
 }
 
+/**
+ * The logged version of an entry shown earlier, which has the result of a
+ * request that was pending. Ids are reused, so the time has to match too.
+ */
+export function findLatestEntry(
+  entries: NetworkLogEntry[],
+  shown: NetworkLogEntry | null
+): NetworkLogEntry | null {
+  const latest = entries.find(
+    ({ id, time }) => id === shown?.id && time === shown.time
+  )
+  return latest ?? shown
+}
+
 /** Status is translated; the other filters hold protocol names and slugs. */
 export function getNetworkLogFilterLabel(
   key: NetworkLogFilterKey,
