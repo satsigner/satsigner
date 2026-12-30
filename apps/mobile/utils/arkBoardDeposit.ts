@@ -74,9 +74,28 @@ function arkBoardIoPreviewHref(accountId: string): Href {
   return `/signer/bitcoin/account/${accountId}/signAndSend/ioPreview?autoSelectFromUri=${AUTO_SELECT_FROM_URI_SEARCH_PARAM}`
 }
 
+type PendingBoardRowStatus = 'waiting_broadcast' | 'confirming'
+
+function pendingBoardRowStatus(params: {
+  txid: string
+  resumeTxid: string | undefined
+  hasLinkedAccount: boolean
+}): PendingBoardRowStatus {
+  if (
+    params.hasLinkedAccount &&
+    params.resumeTxid !== undefined &&
+    params.txid === params.resumeTxid
+  ) {
+    return 'waiting_broadcast'
+  }
+  return 'confirming'
+}
+
 export {
   arkBoardIoPreviewHref,
   isArkBoardPayjoinSend,
   matchingUnbroadcastBoardTxid,
+  pendingBoardRowStatus,
   txidFromSignedDraft
 }
+export type { PendingBoardRowStatus }

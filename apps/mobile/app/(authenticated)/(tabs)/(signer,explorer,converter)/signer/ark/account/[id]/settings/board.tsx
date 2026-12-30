@@ -52,6 +52,7 @@ import {
 import type { ArkBoardValidationReason } from '@/utils/arkBoard'
 import {
   matchingUnbroadcastBoardTxid,
+  pendingBoardRowStatus,
   txidFromSignedDraft
 } from '@/utils/arkBoardDeposit'
 import {
@@ -211,7 +212,6 @@ export default function ArkBoardPage() {
       savedLinkedDraft?.signedTx
     )
   })
-  const showResumeBroadcast = !!resumeTxid && !!linkedAccount
 
   const minAmountSats = Math.max(DUST_LIMIT, minBoardAmountSats ?? 0)
   const sources = account
@@ -690,43 +690,57 @@ export default function ArkBoardPage() {
               <SSText color="muted" size="xs" uppercase>
                 {t('ark.board.pendingTitle')}
               </SSText>
-              {showResumeBroadcast && linkedAccount ? (
-                <SSText color="muted" size="xs">
-                  {t('ark.board.pendingWaitingBroadcast', {
-                    name: linkedAccount.name
-                  })}
-                </SSText>
-              ) : confirmationsTimeLabel ? (
-                <SSText size="xs" style={{ color: Colors.warning }}>
-                  {t('ark.board.pendingConfirmationsWithTime', {
-                    time: confirmationsTimeLabel
-                  })}
-                </SSText>
-              ) : null}
-              {pendingBoards.map((pendingBoard) => (
-                <SSHStack
-                  key={pendingBoard.vtxoId}
-                  justifyBetween
-                  style={styles.pendingRow}
-                >
-                  <SSText size="sm">
-                    {formatMaskedNumber(pendingBoard.amountSats, privacyMode)}{' '}
-                    {t('bitcoin.sats')}
-                  </SSText>
-                  <SSText color="muted" size="xs" style={styles.monospace}>
-                    {formatTxId(pendingBoard.txid, 'wide')}
-                  </SSText>
-                </SSHStack>
-              ))}
-              {showResumeBroadcast && linkedAccount ? (
-                <SSButton
-                  label={t('ark.board.broadcastFromLinked', {
-                    name: linkedAccount.name
-                  })}
-                  onPress={resumeLinkedBroadcast}
-                  variant="secondary"
-                />
-              ) : null}
+              {pendingBoards.map((pendingBoard) => {
+                const rowStatus = pendingBoardRowStatus({
+                  hasLinkedAccount: !!linkedAccount,
+                  resumeTxid,
+                  txid: pendingBoard.txid
+                })
+                const isWaitingBroadcast =
+                  rowStatus === 'waiting_broadcast' && !!linkedAccount
+                return (
+                  <SSVStack
+                    key={pendingBoard.vtxoId}
+                    gap="xxs"
+                    style={styles.pendingRow}
+                  >
+                    <SSHStack justifyBetween>
+                      <SSText size="sm">
+                        {formatMaskedNumber(
+                          pendingBoard.amountSats,
+                          privacyMode
+                        )}{' '}
+                        {t('bitcoin.sats')}
+                      </SSText>
+                      <SSText color="muted" size="xs" style={styles.monospace}>
+                        {formatTxId(pendingBoard.txid, 'wide')}
+                      </SSText>
+                    </SSHStack>
+                    {isWaitingBroadcast ? (
+                      <SSText color="muted" size="xs">
+                        {t('ark.board.pendingWaitingBroadcast', {
+                          name: linkedAccount.name
+                        })}
+                      </SSText>
+                    ) : confirmationsTimeLabel ? (
+                      <SSText size="xs" style={{ color: Colors.warning }}>
+                        {t('ark.board.pendingConfirmationsWithTime', {
+                          time: confirmationsTimeLabel
+                        })}
+                      </SSText>
+                    ) : null}
+                    {isWaitingBroadcast && (
+                      <SSButton
+                        label={t('ark.board.broadcastFromLinked', {
+                          name: linkedAccount.name
+                        })}
+                        onPress={resumeLinkedBroadcast}
+                        variant="secondary"
+                      />
+                    )}
+                  </SSVStack>
+                )
+              })}
             </SSVStack>
           )}
 
