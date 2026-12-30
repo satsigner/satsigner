@@ -5,7 +5,7 @@ import {
   NETWORK_LOG_RAW_LENGTH_FACTOR
 } from '@/constants/networkLog'
 import type { NetworkEvent } from '@/types/models/NetworkLog'
-import { REDACTED, redactSecrets } from '@/utils/redactSecrets'
+import { BASE58, BECH32, REDACTED, redactSecrets } from '@/utils/redactSecrets'
 
 // The second form covers passwords with an unescaped `/`, `?` or `#`. A port
 // before a path that holds an `@` is not one. Repeats are bounded, as errors
@@ -20,6 +20,21 @@ const CASHU_QUOTE_ID = /(\/v1\/(?:melt|mint)\/quote\/[^/?#\s]+\/)[^/?#\s]+/gi
 
 // A withdraw link opened on a pay page is fetched as a pay link.
 const LNURL_WITHDRAW_PATH = /(\/(?:lnurlw|withdraw)\/)[^?#\s]+/gi
+
+// The log outlives the unlocked session of a password-protected account, so it
+// must not list addresses or transactions. The `v2` paths are Branta lookups.
+const WALLET_LOOKUP_ID =
+  /(\/(?:address|tx|v2\/(?:payments|verify))\/)[^/?#\s]+/gi
+
+// Servers quote these in errors, some with the whole raw transaction.
+const LONG_HEX = /[0-9a-f]{64,}/gi
+const SEGWIT_ADDRESS = new RegExp(`\\b(?:bc|bcrt|tb)1[${BECH32}]{20,}`, 'gi')
+// Testnet ones start with a letter, so a digit tells them from a long word.
+const LEGACY_ADDRESS = new RegExp(
+  `\\b(?:[123]|[mn](?=\\w*\\d))[${BASE58}]{25,34}\\b`,
+  'g'
+)
+const EXTENDED_PUBLIC_KEY = new RegExp(`\\b[a-zA-Z]pub[${BASE58}]{100,}`, 'g')
 
 // Never sent to the server, and home of keys: payjoin sessions, shared files.
 const URL_FRAGMENT = /#.*$/s
@@ -37,7 +52,16 @@ function maskUrlSecrets(text: string): string {
       .replace(SECRET_QUERY_PARAM, `$1${REDACTED}`)
       .replace(CASHU_QUOTE_ID, `$1${REDACTED}`)
       .replace(LNURL_WITHDRAW_PATH, `$1${REDACTED}`)
+      .replace(WALLET_LOOKUP_ID, `$1${REDACTED}`)
   )
+}
+
+function maskWalletData(text: string): string {
+  return text
+    .replace(LONG_HEX, REDACTED)
+    .replace(SEGWIT_ADDRESS, REDACTED)
+    .replace(LEGACY_ADDRESS, REDACTED)
+    .replace(EXTENDED_PUBLIC_KEY, REDACTED)
 }
 
 function maskUrl(url: string, event: NetworkEvent): string {
@@ -68,8 +92,8 @@ export function sanitizeNetworkError(
     0,
     NETWORK_LOG_MAX_ERROR_LENGTH * NETWORK_LOG_RAW_LENGTH_FACTOR
   )
-  return truncate(
-    maskUrlSecrets(raw).replace(URL_IN_TEXT, (url) => maskUrl(url, event)),
-    NETWORK_LOG_MAX_ERROR_LENGTH
+  const text = maskUrlSecrets(raw).replace(URL_IN_TEXT, (url) =>
+    maskUrl(url, event)
   )
+  return truncate(maskWalletData(text), NETWORK_LOG_MAX_ERROR_LENGTH)
 }

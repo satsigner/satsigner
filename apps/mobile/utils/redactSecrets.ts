@@ -1,7 +1,7 @@
 export const REDACTED = '[redacted]'
 
-const BASE58 = '1-9A-HJ-NP-Za-km-z'
-const BECH32 = '02-9ac-hj-np-z'
+export const BASE58 = '1-9A-HJ-NP-Za-km-z'
+export const BECH32 = '02-9ac-hj-np-z'
 
 const EXTENDED_PRIVATE_KEY = new RegExp(`\\b[a-zA-Z]prv[${BASE58}]{100,}`, 'g')
 const NOSTR_SECRET_KEY = new RegExp(`\\bnsec1[${BECH32}]{20,}`, 'gi')

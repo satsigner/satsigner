@@ -4,16 +4,38 @@ import {
 } from '@/utils/networkLog/sanitize'
 
 const TXID = 'a'.repeat(64)
+const ADDRESS = 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq'
+const XPUB =
+  'xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8'
 
 // Far above the usual few ms, far below a quadratic regex on a slow machine.
 const MAX_SANITIZE_MS = 50
 
 describe('sanitizeNetworkUrl', () => {
   it.each([
-    `https://mempool.space/api/tx/${TXID}`,
-    'https://mempool.space/api/address/bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq/txs'
-  ])('keeps address and txid', (url) => {
-    expect(sanitizeNetworkUrl(url, 'bitcoinTransactionFetch')).toBe(url)
+    [
+      `https://mempool.space/api/tx/${TXID}`,
+      'https://mempool.space/api/tx/[redacted]'
+    ],
+    [
+      `https://mempool.space/api/address/${ADDRESS}/txs?after=1`,
+      'https://mempool.space/api/address/[redacted]/txs?after=1'
+    ],
+    [
+      `https://guardrail.branta.pro/v2/payments/${ADDRESS}`,
+      'https://guardrail.branta.pro/v2/payments/[redacted]'
+    ],
+    [
+      `https://guardrail.branta.pro/v2/verify/bitcoin%3A${ADDRESS}`,
+      'https://guardrail.branta.pro/v2/verify/[redacted]'
+    ]
+  ])('masks address and txid in %s', (url, masked) => {
+    expect(sanitizeNetworkUrl(url, 'bitcoinTransactionFetch')).toBe(masked)
+  })
+
+  it('keeps block hash and height', () => {
+    const url = `https://mempool.space/api/block/${TXID}/txs/25`
+    expect(sanitizeNetworkUrl(url, 'bitcoinBlockFetch')).toBe(url)
   })
 
   it('masks credentials and secret query values', () => {
@@ -152,6 +174,30 @@ describe('sanitizeNetworkError', () => {
         'payjoinRequestPost'
       )
     ).toBe('error #5 at https://payjo.in/BOX#[redacted] now')
+  })
+
+  it.each([
+    ['txid', TXID],
+    ['raw transaction', `02000000${TXID.repeat(3)}`],
+    ['segwit address', ADDRESS],
+    ['testnet address', 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'],
+    ['legacy address', '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa'],
+    ['legacy testnet address', 'mipcBbFg9gMiCh81Kj8tqqdgoZub1ZJRfn'],
+    ['extended public key', XPUB]
+  ])('masks %s', (_name, value) => {
+    expect(
+      sanitizeNetworkError(`rejected [${value}]`, 'bitcoinTransactionBroadcast')
+    ).toBe('rejected [[redacted]]')
+  })
+
+  it.each([
+    'bad-txns-inputs-missingorspent',
+    'nativeSocketConnectionTimedOut',
+    'min relay fee not met, 141 < 1410'
+  ])('keeps reason %s', (reason) => {
+    expect(sanitizeNetworkError(reason, 'bitcoinTransactionBroadcast')).toBe(
+      reason
+    )
   })
 
   it.each(['a', '?', '?token', 'a://', '/withdraw/', 'seed'])(
