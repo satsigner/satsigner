@@ -1,21 +1,21 @@
 import { Stack } from 'expo-router'
 import { useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
-import { useShallow } from 'zustand/react/shallow'
 
 import SSButton from '@/components/SSButton'
 import SSExplorerRow from '@/components/SSExplorerRow'
 import SSExplorerSectionHeader from '@/components/SSExplorerSectionHeader'
 import SSLoader from '@/components/SSLoader'
+import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSText from '@/components/SSText'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useChainData } from '@/hooks/useChainData'
+import { useExplorerServer } from '@/hooks/useExplorerNetwork'
 import { useBackendServerInfo, useBitnodesNodeInfo } from '@/hooks/useNodeData'
 import { useNow } from '@/hooks/useNow'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn as _tn } from '@/locales'
-import { useBlockchainStore } from '@/store/blockchain'
 import { Colors, Typography } from '@/styles'
 import { formatDate, formatTime, formatTimeFromNow } from '@/utils/format'
 
@@ -23,24 +23,28 @@ const tn = _tn('explorer.node')
 const tnTime = _tn('time')
 
 export default function ExplorerNode() {
-  const [selectedNetwork, configs] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork, state.configs])
-  )
-  const { server } = configs[selectedNetwork]
+  const { network, server } = useExplorerServer()
   const [showExternal, setShowExternal] = useState(false)
 
   const {
     data: chainData,
     isError: isChainError,
-    isLoading: isLoadingChain
+    isFetching: isFetchingChain,
+    isLoading: isLoadingChain,
+    refetch: refetchChain
   } = useChainData()
   const {
     data: serverInfo,
     isError: isServerInfoError,
-    isLoading: isLoadingInfo
+    isFetching: isFetchingInfo,
+    isLoading: isLoadingInfo,
+    refetch: refetchInfo
   } = useBackendServerInfo()
-  const { data: bitnodesInfo, isLoading: isLoadingBitnodes } =
-    useBitnodesNodeInfo(showExternal)
+  const {
+    data: bitnodesInfo,
+    isError: isBitnodesError,
+    isLoading: isLoadingBitnodes
+  } = useBitnodesNodeInfo(showExternal)
   const nowMs = useNow()
 
   const showServerInfo =
@@ -59,6 +63,13 @@ export default function ExplorerNode() {
     return tnTime(`${unit}sAgo`, { value: floored.toString() })
   }
 
+  function fetchData() {
+    void refetchChain()
+    if (showServerInfo) {
+      void refetchInfo()
+    }
+  }
+
   return (
     <SSMainLayout style={styles.container}>
       <Stack.Screen
@@ -66,13 +77,13 @@ export default function ExplorerNode() {
           headerTitle: () => <SSText uppercase>{tn('title')}</SSText>
         }}
       />
-      {(isLoadingChain || isLoadingInfo) && (
-        <View style={styles.loadingContainer}>
-          <SSLoader size={80} />
-        </View>
-      )}
       <ScrollView showsVerticalScrollIndicator={false}>
         <SSVStack gap="xl" style={{ paddingBottom: 32, paddingTop: 20 }}>
+          <SSManualFetchButton
+            loading={isFetchingChain || isFetchingInfo}
+            network={network}
+            onPress={fetchData}
+          />
           {/* Server configuration — from local config, no network needed */}
           <SSVStack gap="sm">
             <SSText uppercase size="md" style={styles.sectionTitle}>
@@ -91,7 +102,7 @@ export default function ExplorerNode() {
               />
               <SSExplorerRow
                 label={tn('network')}
-                value={selectedNetwork}
+                value={network}
                 loading={false}
               />
               <SSVStack gap="none">
@@ -216,6 +227,16 @@ export default function ExplorerNode() {
                   <SSLoader size={64} />
                 </View>
               )}
+              {network !== 'bitcoin' && (
+                <SSText size="sm" style={styles.labelText}>
+                  {tn('bitnodesMainnetOnly')}
+                </SSText>
+              )}
+              {isBitnodesError && (
+                <SSText size="sm" style={styles.labelText}>
+                  {tn('bitnodesError')}
+                </SSText>
+              )}
               {!isLoadingBitnodes && bitnodesInfo === null && (
                 <SSText size="sm" style={styles.labelText}>
                   {tn('notFound')}
@@ -269,7 +290,6 @@ const styles = StyleSheet.create({
     paddingVertical: 24
   },
   labelText: { color: Colors.gray['400'] },
-  loadingContainer: { alignItems: 'center', flex: 1, justifyContent: 'center' },
   privacyNote: { color: Colors.gray['600'], marginTop: 4, textAlign: 'center' },
   sectionTitle: { color: Colors.gray['400'], letterSpacing: 1.5 }
 })

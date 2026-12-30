@@ -1,6 +1,8 @@
 import {
   SANKEY_BAND_HEIGHT_MAX_PX,
   SANKEY_BAND_HEIGHT_MIN_PX,
+  SANKEY_BLOCK_TX_STRIP_MAX_PX,
+  SANKEY_BLOCK_TX_STRIP_PX_PER_BYTE,
   SANKEY_RIBBON_DUST_MIN_PX
 } from '@/constants/sankey'
 import {
@@ -8,7 +10,8 @@ import {
   linearShareWidths,
   linkRibbonKey,
   ribbonWidthForLink,
-  totalThroughputToBandHeight
+  totalThroughputToBandHeight,
+  txSizeToBlockStripHeight
 } from '@/utils/sankeyFlowWidths'
 
 describe('linearShareWidths', () => {
@@ -39,6 +42,21 @@ describe('totalThroughputToBandHeight', () => {
     const mid = totalThroughputToBandHeight(50_000)
     expect(mid).toBeGreaterThanOrEqual(SANKEY_BAND_HEIGHT_MIN_PX)
     expect(mid).toBeLessThanOrEqual(SANKEY_BAND_HEIGHT_MAX_PX)
+  })
+})
+
+describe('txSizeToBlockStripHeight', () => {
+  it('scales with tx size inside the strip range', () => {
+    expect(txSizeToBlockStripHeight(500)).toBeCloseTo(
+      500 * SANKEY_BLOCK_TX_STRIP_PX_PER_BYTE,
+      5
+    )
+  })
+
+  it('clamps to the band minimum and the strip maximum', () => {
+    expect(txSizeToBlockStripHeight()).toBe(SANKEY_BAND_HEIGHT_MIN_PX)
+    expect(txSizeToBlockStripHeight(100)).toBe(SANKEY_BAND_HEIGHT_MIN_PX)
+    expect(txSizeToBlockStripHeight(100_000)).toBe(SANKEY_BLOCK_TX_STRIP_MAX_PX)
   })
 })
 

@@ -90,7 +90,10 @@ export default function AccountPasswordSettings() {
       router.back()
       return
     }
-    toast.error(getAccountPasswordSettingsError(result))
+    const error = getAccountPasswordSettingsError(result, Date.now())
+    if (error) {
+      toast.error(error)
+    }
     if (result.kind === 'deleted') {
       router.replace('/signer/bitcoin/accountList')
     }
@@ -161,6 +164,12 @@ export default function AccountPasswordSettings() {
 
           {form.mode === 'remove' && (
             <SSText color="muted">{tn('removeDescription')}</SSText>
+          )}
+
+          {form.lockedMessage !== '' && (
+            <SSText center style={{ color: Colors.error }}>
+              {form.lockedMessage}
+            </SSText>
           )}
 
           <SSVStack gap="sm">

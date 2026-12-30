@@ -59,6 +59,24 @@ describe('efficiency UTXO Selection Algorithm', () => {
     expect(result.fee).toBe(150) // 10000 - 9850, the absorbed leftover
   })
 
+  it('should find inputs for every amount the coins can pay', () => {
+    const utxos = createMockUtxos([
+      546, 5000, 7412, 9999, 10_000, 12_345, 19_700, 20_001, 27_500, 33_333,
+      48_211, 60_000, 81_250, 99_871
+    ])
+    const failedAmounts: number[] = []
+    for (let amount = 1000; amount <= 420_000; amount += 1397) {
+      const result = selectEfficientUtxos(utxos, amount, 1)
+      const covered =
+        sumInputs(result.inputs) === amount + result.change + result.fee
+      if (result.error || !covered) {
+        failedAmounts.push(amount)
+      }
+    }
+
+    expect(failedAmounts).toStrictEqual([])
+  })
+
   it('should keep a change output when the leftover exceeds the cost of change', () => {
     const utxos = createMockUtxos([10_000])
     const targetAmount = 5000
@@ -75,6 +93,19 @@ describe('efficiency UTXO Selection Algorithm', () => {
     expect(sumInputs(result.inputs)).toBe(
       targetAmount + result.fee + result.change
     )
+  })
+
+  it('sizes multisig inputs by the account policy', () => {
+    const [utxo] = createMockUtxos([10_000])
+    const p2wshUtxo = { ...utxo, addressTo: `bc1q${'0'.repeat(58)}` }
+
+    const result = selectEfficientUtxos([p2wshUtxo], 5000, 1, {
+      multisig: { required: 2, scriptType: 'P2WSH', total: 3 }
+    })
+
+    // floor(10 + 0.5 segwit + 104.5 2-of-3 input + 31 recipient + 31 change)
+    expect(result.fee).toBe(177)
+    expect(result.change).toBe(4823)
   })
 
   it('should return error when there are insufficient funds', () => {

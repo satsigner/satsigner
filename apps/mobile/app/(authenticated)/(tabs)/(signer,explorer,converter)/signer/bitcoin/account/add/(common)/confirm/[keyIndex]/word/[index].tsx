@@ -211,7 +211,7 @@ export default function Confirm() {
           />
           <SSButton
             label={t('common.cancel')}
-            variant="subtle"
+            variant="ghost"
             onPress={handleOnPressCancel}
           />
           {skipSeedConfirmation && (
@@ -270,6 +270,7 @@ export default function Confirm() {
       </SSWarningModal>
       <SSModal
         visible={skipModalVisible}
+        showLabel={false}
         onClose={() => setSkipModalVisible(false)}
       >
         <SSVStack style={styles.skipModalContainer} itemsCenter>
@@ -284,6 +285,7 @@ export default function Confirm() {
           />
           <SSButton
             label={t('common.no')}
+            variant="ghost"
             onPress={() => setSkipModalVisible(false)}
           />
         </SSVStack>

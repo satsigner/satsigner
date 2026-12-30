@@ -1,12 +1,12 @@
 import { useMemo } from 'react'
-import { useShallow } from 'zustand/react/shallow'
 
 import { t } from '@/locales'
-import { usePriceStore } from '@/store/price'
 import type { Output } from '@/types/models/Output'
 import type { Utxo } from '@/types/models/Utxo'
+import type { DisplayPreferences } from '@/types/ui/displayPreferences'
 import { formatDate, formatRelativeTime } from '@/utils/date'
 import { getFeePercentage, isHighMinerFee } from '@/utils/feeWarnings'
+import { satsToFiat } from '@/utils/fiat'
 import { formatAddress, formatNumber, formatTxId } from '@/utils/format'
 import { resolveSankeyInputLabel } from '@/utils/sankeyInputLabel'
 import {
@@ -14,6 +14,8 @@ import {
   classifyChartOutputs
 } from '@/utils/stonewall'
 import { estimateTransactionSize, weightToVsize } from '@/utils/transaction'
+import type { MultisigSpendPolicy, TransactionSize } from '@/utils/transaction'
+import { getPaidFeeRate } from '@/utils/transactionFunding'
 import { getUtxoOutpoint } from '@/utils/utxo'
 
 import type { ExtendedTransaction } from './useInputTransactions'
@@ -81,13 +83,20 @@ type Link = {
   value: number
 }
 
-type UseNodesAndLinksProps = {
+type UseNodesAndLinksProps = Pick<
+  DisplayPreferences,
+  'btcPrice' | 'fiatCurrency' | 'fiatEnabled'
+> & {
   transactions: Map<string, ExtendedTransaction>
   inputs: Map<string, Utxo>
   outputs: Output[]
   feeRate: number
   /** When set, use this confirmed fee instead of feeRate × estimated vsize. */
   minerFeeSats?: number
+  /** Size of a transaction that already exists; estimated when not set. */
+  knownSize?: TransactionSize
+  /** Sizes the inputs of a multisig account by its policy. */
+  multisig?: MultisigSpendPolicy
   elevatedFeeRateHighlight?: boolean
   ownAddresses?: Set<string>
   /**
@@ -206,16 +215,17 @@ export const useNodesAndLinks = ({
   outputs,
   feeRate,
   minerFeeSats,
+  knownSize,
+  multisig,
   elevatedFeeRateHighlight = false,
   ownAddresses = NO_OWN_ADDRESSES,
   walletSpendColors = true,
   txLabelsById: accountTxLabelsById,
-  outpointLabelsByRef: accountOutpointLabelsByRef
+  outpointLabelsByRef: accountOutpointLabelsByRef,
+  btcPrice,
+  fiatCurrency,
+  fiatEnabled
 }: UseNodesAndLinksProps) => {
-  const [fiatCurrency, satsToFiat] = usePriceStore(
-    useShallow((state) => [state.fiatCurrency, state.satsToFiat])
-  )
-
   const maxExistingDepth =
     transactions.size > 0
       ? Math.max(...[...transactions.values()].map((tx) => tx.depthH))
@@ -224,15 +234,18 @@ export const useNodesAndLinks = ({
     if (inputs.size > 0 && transactions.size > 0) {
       const blockDepth = maxExistingDepth + 2
 
-      const { size, vsize } = estimateTransactionSize(
-        [...inputs.values()],
-        outputs
-      )
+      const { size, vsize } =
+        knownSize ??
+        estimateTransactionSize([...inputs.values()], outputs, { multisig })
       const minerFee =
         minerFeeSats !== undefined
           ? Math.max(0, Math.round(minerFeeSats))
           : Math.round(feeRate * vsize)
-      const displayFeeRate = vsize > 0 ? minerFee / vsize : feeRate
+      const displayFeeRate = getPaidFeeRate({
+        chosenFeeRate: feeRate,
+        minerFeeSats: minerFee,
+        vsize
+      })
 
       const totalInputValue = [...inputs.values()].reduce(
         (sum, input) => sum + input.value,
@@ -257,7 +270,10 @@ export const useNodesAndLinks = ({
         ioData: {
           address: formatAddress(output.to, 'compact'),
           fiatCurrency,
-          fiatValue: formatNumber(satsToFiat(output.amount), 2),
+          fiatValue: formatNumber(
+            satsToFiat(output.amount, btcPrice, fiatEnabled),
+            2
+          ),
           ...(walletSpendColors
             ? (outputFlags[index] ?? {
                 isChange: false,
@@ -298,7 +314,10 @@ export const useNodesAndLinks = ({
           indexV: outputs.length,
           ioData: {
             fiatCurrency,
-            fiatValue: formatNumber(satsToFiat(remainingBalance), 2),
+            fiatValue: formatNumber(
+              satsToFiat(remainingBalance, btcPrice, fiatEnabled),
+              2
+            ),
             isChange: true,
             isUnspent: true,
             text: t('transaction.build.unspent'),
@@ -334,7 +353,10 @@ export const useNodesAndLinks = ({
             feePercentage: Math.round(feePercentageForCurrentTx * 10_000) / 100,
             feeRate: displayFeeRate,
             fiatCurrency,
-            fiatValue: formatNumber(satsToFiat(minerFee), 2),
+            fiatValue: formatNumber(
+              satsToFiat(minerFee, btcPrice, fiatEnabled),
+              2
+            ),
             higherFee: higherFeeForCurrentTx,
             minerFee,
             text: t('transaction.build.minerFee'),
@@ -375,8 +397,11 @@ export const useNodesAndLinks = ({
     outputs,
     feeRate,
     minerFeeSats,
+    knownSize,
+    multisig,
     elevatedFeeRateHighlight,
-    satsToFiat,
+    btcPrice,
+    fiatEnabled,
     fiatCurrency,
     ownAddresses,
     walletSpendColors
@@ -476,7 +501,10 @@ export const useNodesAndLinks = ({
                 ioData: {
                   address: formatTxId(input.previousOutput.txid, 'compact'),
                   fiatCurrency,
-                  fiatValue: formatNumber(satsToFiat(input.value ?? 0), 2),
+                  fiatValue: formatNumber(
+                    satsToFiat(input.value ?? 0, btcPrice, fiatEnabled),
+                    2
+                  ),
                   isInput: true,
                   isSelfSend: ownAddresses.has(input.address),
                   label: resolveSankeyInputLabel(
@@ -575,7 +603,10 @@ export const useNodesAndLinks = ({
               ioData: {
                 address: formatAddress(output.address, 'compact'),
                 fiatCurrency,
-                fiatValue: formatNumber(satsToFiat(output.value ?? 0), 2),
+                fiatValue: formatNumber(
+                  satsToFiat(output.value ?? 0, btcPrice, fiatEnabled),
+                  2
+                ),
                 isNeutralOutput: !walletSpendColors,
                 isReceive:
                   walletSpendColors &&
@@ -623,7 +654,10 @@ export const useNodesAndLinks = ({
                   Math.round(feePercentageForPastTx * 10_000) / 100,
                 feeRate: minerFeeRate,
                 fiatCurrency,
-                fiatValue: formatNumber(satsToFiat(minerFee), 2),
+                fiatValue: formatNumber(
+                  satsToFiat(minerFee, btcPrice, fiatEnabled),
+                  2
+                ),
                 higherFee: higherFeeForPastTx,
                 minerFee,
                 text: t('transaction.build.minerFee'),
@@ -655,7 +689,8 @@ export const useNodesAndLinks = ({
     outputAddresses,
     outputValues,
     transactions,
-    satsToFiat,
+    btcPrice,
+    fiatEnabled,
     fiatCurrency,
     ownAddresses,
     walletSpendColors,

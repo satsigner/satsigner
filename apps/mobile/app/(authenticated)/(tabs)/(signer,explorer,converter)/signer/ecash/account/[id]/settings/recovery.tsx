@@ -57,9 +57,9 @@ export default function EcashAccountRecoveryPage() {
     setIsRestoring(false)
   }
 
-  function handleRestoreBackup() {
+  async function handleRestoreBackup() {
     setIsRestoringBackup(true)
-    restoreFromBackup(backupJson)
+    await restoreFromBackup(backupJson)
     setIsRestoringBackup(false)
   }
 

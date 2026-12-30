@@ -1,3 +1,4 @@
+import { required } from '@/tests/utils/required'
 import type { ArkMovement } from '@/types/models/Ark'
 import type { LNDChannel } from '@/types/models/Lightning'
 import { buildPriceChartData } from '@/utils/converterPriceChart'
@@ -13,6 +14,8 @@ import {
   countSignerBalanceAccounts,
   didLastFetchFail,
   formatBtcPrice,
+  formatMaskedBtcPrice,
+  formatPriceChange,
   formatFiatValue,
   formatSatsCompact,
   PRIVACY_MASK,
@@ -45,12 +48,19 @@ describe('dashboardData', () => {
     expect(formatFiatValue(250_000, 95_000, 'USD', true)).toBe(PRIVACY_MASK)
   })
 
-  it('formats sats and BTC cleanly and respects currencyUnit', () => {
+  it('formats sats and BTC cleanly and respects currencyUnit and useZeroPadding', () => {
+    expect(formatSatsCompact(21)).toBe('21 sats')
     expect(formatSatsCompact(42_500)).toBe('42,500 sats')
-    expect(formatSatsCompact(150_000_000)).toBe('1.5000 BTC')
-    expect(formatSatsCompact(42_500, false, 'btc')).toBe('0.0004 BTC')
-    expect(formatSatsCompact(1000, false, 'btc')).toBe('0.00001000 BTC')
-    expect(formatSatsCompact(0, false, 'btc')).toBe('0.0000 BTC')
+    expect(formatSatsCompact(150_000_000)).toBe('150,000,000 sats')
+    expect(formatSatsCompact(42_500, false, 'btc')).toBe('0.00 042 500 BTC')
+    expect(formatSatsCompact(1000, false, 'btc')).toBe('0.00 001 000 BTC')
+    expect(formatSatsCompact(150_000_000, false, 'btc')).toBe(
+      '1.50 000 000 BTC'
+    )
+    expect(formatSatsCompact(0, false, 'btc')).toBe('0.00 000 000 BTC')
+    expect(formatSatsCompact(21_000, false, 'sats', true)).toBe(
+      '0.00 021 000 sats'
+    )
   })
 
   it('formats sats per fiat with decimals for high-nominal currencies', () => {
@@ -78,8 +88,16 @@ describe('dashboardData', () => {
       value: '42,500'
     })
     expect(splitSatsAmount(150_000_000)).toStrictEqual({
+      unit: 'sats',
+      value: '150,000,000'
+    })
+    expect(splitSatsAmount(150_000_000, false, 'btc')).toStrictEqual({
       unit: 'BTC',
-      value: '1.5000'
+      value: '1.50 000 000'
+    })
+    expect(splitSatsAmount(21_000, false, 'sats', true)).toStrictEqual({
+      unit: 'sats',
+      value: '0.00 021 000'
     })
     expect(splitFiatAmount(100_000, 95_000, 'USD')).toStrictEqual({
       unit: 'USD',
@@ -162,9 +180,8 @@ describe('dashboardData', () => {
   })
 
   it('shows unified balance, txLabels, calendar, agent sessions, and branta for power user', () => {
-    const powerUser = SIGNER_DESIGN_SCENARIOS.at(-1)
-    expect(powerUser).toBeDefined()
-    const widgets = buildSignerDashboardWidgets(powerUser!.data)
+    const powerUser = required(SIGNER_DESIGN_SCENARIOS.at(-1))
+    const widgets = buildSignerDashboardWidgets(powerUser.data)
     const kinds = widgets.map((w) => w.kind)
 
     expect(kinds).toStrictEqual(
@@ -180,8 +197,8 @@ describe('dashboardData', () => {
         'nostr'
       ])
     )
-    expect(powerUser!.data.watchOnlyBalanceSats).toBeGreaterThan(0)
-    expect(powerUser!.data.excludedPasswordProtectedCount).toBeGreaterThan(0)
+    expect(powerUser.data.watchOnlyBalanceSats).toBeGreaterThan(0)
+    expect(powerUser.data.excludedPasswordProtectedCount).toBeGreaterThan(0)
 
     const bands = planDashboardLayout(widgets)
     expect(bands[0].kind).toBe('full')
@@ -269,6 +286,19 @@ describe('dashboardData', () => {
     const bands = planDashboardLayout(liveWidgets)
     expect(bands[0].kind).toBe('full')
     expect(bands[1].kind).toBe('pair')
+  })
+
+  it('opens the chart page without a current price when there is a history', () => {
+    const [offline, live] = CONVERTER_DESIGN_SCENARIOS
+    const chartRoute = (data: typeof offline.data) =>
+      buildConverterDashboardWidgets(data).find(
+        (widget) => widget.kind === 'priceChart'
+      )?.route
+
+    expect(chartRoute(offline.data)).toBe('/settings/fiat')
+    expect(
+      chartRoute({ ...offline.data, priceChart: live.data.priceChart })
+    ).toBe('/converter/priceChart')
   })
 
   it('cycles scenario indices cleanly', () => {
@@ -447,6 +477,20 @@ describe('dashboardData', () => {
       onchainSats: 30_000,
       remoteSats: 0
     })
+  })
+
+  it('shows the first bitcoin prices and what changed since', () => {
+    expect(formatMaskedBtcPrice(0.0505, 'USD', false)).toBe('0.05')
+    expect(formatMaskedBtcPrice(125_073.4, 'USD', false)).toBe('125,073')
+    expect(formatMaskedBtcPrice(null, 'USD', false)).toBe('—')
+    expect(formatPriceChange(54_010_948.44, false)).toBe('+54,010,948.4%')
+    expect(formatPriceChange(-3.25, false)).toBe('-3.3%')
+    expect(formatPriceChange(null, false)).toBeNull()
+  })
+
+  it('hides prices and changes in privacy mode', () => {
+    expect(formatMaskedBtcPrice(125_073, 'USD', true)).toBe(PRIVACY_MASK)
+    expect(formatPriceChange(12, true)).toBe(PRIVACY_MASK)
   })
 
   it('uses priceFetchedAtSec for converter chart point and 12-hour append check', () => {

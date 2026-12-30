@@ -5,7 +5,10 @@ import type { AddressInfo, BdkWallet } from 'react-native-bdk-sdk'
 import type { Account } from '@/types/models/Account'
 import { peekDerivedAddress } from '@/utils/derivedAddress'
 
-function useGetFirstUnusedAddress(wallet: BdkWallet, account: Account) {
+function useGetFirstUnusedAddress(
+  wallet: BdkWallet | undefined,
+  account: Account | undefined
+) {
   const [firstUnusedAddress, setUnusedFirstAddress] = useState('')
   const [firstUnusedAddressInfo, setUnusedFirstAddressInfo] =
     useState<AddressInfo | null>(null)

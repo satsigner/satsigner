@@ -9,6 +9,7 @@ import SSTextInput from '@/components/SSTextInput'
 import { NOSTR_BLOSSOM_DEFAULT_SERVER } from '@/constants/nostr'
 import useBlossomImageUpload from '@/hooks/useBlossomImageUpload'
 import { useNostrProfileSave } from '@/hooks/useNostrProfileSave'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
@@ -22,6 +23,7 @@ type ProfileParams = {
 }
 
 export default function NostrIdentityProfile() {
+  const isNostrAllowed = useServiceAccess('nostr')
   const router = useRouter()
   const { npub } = useLocalSearchParams<ProfileParams>()
 
@@ -112,7 +114,7 @@ export default function NostrIdentityProfile() {
           {/* Banner + Avatar preview */}
           <View style={styles.headerContainer}>
             <View style={styles.bannerContainer}>
-              {bannerUrl ? (
+              {isNostrAllowed && bannerUrl ? (
                 <Image
                   source={{ uri: bannerUrl }}
                   style={styles.bannerImage}
@@ -123,7 +125,7 @@ export default function NostrIdentityProfile() {
               )}
             </View>
             <View style={styles.avatarWrapper}>
-              {pictureUrl ? (
+              {isNostrAllowed && pictureUrl ? (
                 <Image source={{ uri: pictureUrl }} style={styles.avatar} />
               ) : (
                 <View style={[styles.avatar, styles.avatarPlaceholder]}>

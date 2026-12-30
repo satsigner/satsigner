@@ -50,11 +50,15 @@ import type { PayjoinInvoice } from '@/types/payjoin'
 import type { Network } from '@/types/settings/blockchain'
 import type { Notice } from '@/types/ui/notice'
 import { appNetworkToBdkNetwork } from '@/utils/bitcoin'
-import { isPSBT } from '@/utils/bitcoinContent'
+import { isFinalTransactionHex, isPSBT } from '@/utils/bitcoinContent'
 import type { DetectedContent } from '@/utils/contentDetector'
 import { formatMessage } from '@/utils/notice'
 import { formatPayjoinSummary } from '@/utils/payjoinInvoice'
-import { getCollectedSignedPsbts, getPsbtTxidOrFallback } from '@/utils/psbt'
+import {
+  countValidSignatures,
+  getCollectedSignedPsbts,
+  getPsbtTxidOrFallback
+} from '@/utils/psbt'
 import {
   buildKnownTxIds,
   buildOutpointLabelsByRef,
@@ -62,6 +66,7 @@ import {
 } from '@/utils/sankeyInputLabel'
 import {
   buildChartTransactionFromBuilder,
+  getMultisigSpendPolicy,
   getPreviewTransactionHex,
   getTransactionIdDisplay
 } from '@/utils/transaction'
@@ -114,6 +119,7 @@ type MultisigSignaturesSectionProps = {
   nfcHardwareSupported: boolean
   isEmitting: boolean
   isReading: boolean
+  network: Network
   handleNFCExport: () => void
   handleCosignerPasteFromClipboard: (index: number) => void
   handleCosignerCameraScan: (index: number) => void
@@ -294,7 +300,8 @@ function PreviewTransaction() {
   const transaction = buildChartTransactionFromBuilder(
     inputs,
     outputs,
-    getPsbtTxidOrFallback(txBuilderResult, transactionId)
+    getPsbtTxidOrFallback(txBuilderResult, transactionId),
+    account && getMultisigSpendPolicy(account)
   )
 
   function openCameraForCosigner(index: number, purpose: CameraScanPurpose) {
@@ -382,6 +389,7 @@ function PreviewTransaction() {
     handleSignWithLocalKey: signWithLocalKey,
     isEmitting,
     isReading,
+    network,
     nfcHardwareSupported: isNfcSupported,
     serializedPsbt,
     showQrExportModal,
@@ -397,6 +405,17 @@ function PreviewTransaction() {
     router.navigate(`/signer/bitcoin/account/${id}/signAndSend/signTransaction`)
   }
 
+  function handleCheckSignature() {
+    if (!isFinalTransactionHex(signedPsbt)) {
+      showNoticeAsToast({
+        key: 'transaction.preview.notEnoughSignatures',
+        type: 'error'
+      })
+      return
+    }
+    navigateToSignTransaction()
+  }
+
   function handleSign() {
     if (isMultisig && !combineAndFinalizeSignatures()) {
       return
@@ -410,14 +429,14 @@ function PreviewTransaction() {
       return
     }
     Clipboard.setStringAsync(psbtBase64)
-    toast(t('common.copiedToClipboard'))
+    toast.success(t('common.copiedToClipboard'))
   }
 
   const propsSignActions = {
     account,
     canShareWithGroup:
       !!account.nostr?.autoSync && !!txBuilderResult?.toBase64(),
-    collectedSignatures: getCollectedSignedPsbts(signedPsbts).size,
+    collectedSignatures: countValidSignatures(validationResults),
     isSignDisabled:
       !transactionId ||
       psbtBuildStatus !== 'idle' ||
@@ -431,7 +450,7 @@ function PreviewTransaction() {
     isEmitting,
     isReading,
     nfcHardwareSupported: isNfcSupported,
-    onCheckSignature: navigateToSignTransaction,
+    onCheckSignature: handleCheckSignature,
     onCopy: handleCopyUnsignedPsbt,
     onNFCExport: startOrCancelNfcExport,
     onNFCScan: handleWatchOnlyNFCScan,
@@ -536,6 +555,7 @@ function PreviewTransaction() {
       <SeedWordsSignModal {...propsSeedWordsModal} />
       <SSAccountPasswordPrompt
         error={passwordPrompt.prompt.error}
+        locked={passwordPrompt.prompt.locked}
         onCancel={passwordPrompt.cancel}
         onSubmit={passwordPrompt.submit}
         reason={passwordPrompt.prompt.reason}
@@ -673,6 +693,7 @@ function MultisigSignaturesSection({
   nfcHardwareSupported,
   isEmitting,
   isReading,
+  network,
   handleNFCExport,
   handleCosignerPasteFromClipboard,
   handleCosignerCameraScan,
@@ -725,6 +746,7 @@ function MultisigSignaturesSection({
             isReading={isReading}
             decryptedKey={decryptedKeys[index]}
             account={account}
+            network={network}
             onShowQR={showQrExportModal}
             onShareWithGroup={handleShareSignaturesWithNostrGroup}
             onNFCExport={handleNFCExport}

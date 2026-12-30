@@ -4,12 +4,13 @@ import type { SetStateAction } from 'react'
 import { toast } from 'sonner-native'
 
 import { DURESS_PIN_KEY, SALT_KEY } from '@/config/auth'
+import { useStoredAuthMode } from '@/hooks/useStoredAuthMode'
 import { useStoredPinLength } from '@/hooks/useStoredPinLength'
 import { t } from '@/locales'
 import { getItem } from '@/storage/encrypted'
 import { useAuthStore } from '@/store/auth'
 import { loadAuthenticatedSession } from '@/utils/authenticatedSession'
-import { emptyPin, getPin } from '@/utils/pin'
+import { emptyPin, getPin, normalizeAppPassword } from '@/utils/pin'
 import { getPinGate, isPinAttemptsExhausted } from '@/utils/pinGate'
 import {
   applyPendingPinKdfCommit,
@@ -131,8 +132,10 @@ function usePinAuth({
   onTriesOver,
   maxTries
 }: UsePinAuthProps) {
+  const authMode = useStoredAuthMode()
   const pinLength = useStoredPinLength()
   const [enteredPin, setEnteredPin] = useState<string[] | null>(null)
+  const [password, setPassword] = useState('')
   const [tries, setTries] = useState(0)
   const [verifying, setVerifying] = useState(false)
   const verifyingRef = useRef(false)
@@ -149,8 +152,16 @@ function usePinAuth({
     )
   }
 
+  function setPasswordValue(value: string) {
+    if (verifyingRef.current) {
+      return
+    }
+    setPassword(value)
+  }
+
   function finishVerifying() {
     setEnteredPin(null)
+    setPassword('')
     verifyingRef.current = false
     setVerifying(false)
   }
@@ -173,6 +184,7 @@ function usePinAuth({
 
   async function handleFailedAttempt() {
     setEnteredPin(null)
+    setPassword('')
 
     const newTries = tries + 1
     setTries(newTries)
@@ -239,9 +251,20 @@ function usePinAuth({
     setTries(0)
   }
 
+  function handlePasswordSubmit() {
+    if (!password) {
+      return
+    }
+    void handleFillEnded(normalizeAppPassword(password))
+  }
+
   return {
+    authMode,
     handleFillEnded,
+    handlePasswordSubmit,
+    password,
     pin,
+    setPassword: setPasswordValue,
     setPin,
     verifying
   }

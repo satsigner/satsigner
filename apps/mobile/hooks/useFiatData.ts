@@ -28,13 +28,14 @@ export function useFiatData() {
       state.setFiatPriceProvider
     ])
   )
+  const effectiveFiatPriceApiUrl = useSettingsStore(getFiatPriceApiUrl)
 
   return {
     customFiatPriceApiUrl: fiatPriceApiUrl,
     fetchCurrentPrices,
     fetchHistoricalPrices,
     fetchHistoricalPricesFromNetwork,
-    fiatPriceApiUrl: getFiatPriceApiUrl(),
+    fiatPriceApiUrl: effectiveFiatPriceApiUrl,
     fiatPriceProvider,
     setCustomFiatPriceApiUrl: setFiatPriceApiUrl,
     setFetchCurrentPrices,

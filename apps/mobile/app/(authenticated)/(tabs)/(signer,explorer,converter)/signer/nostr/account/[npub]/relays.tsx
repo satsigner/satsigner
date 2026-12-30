@@ -14,6 +14,7 @@ import {
   NOSTR_RELAY_PROTOCOL_PREFIX,
   NOSTR_RELAY_REACHABILITY_STALE_TIME_MS
 } from '@/constants/nostr'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
@@ -32,6 +33,7 @@ import {
   relayEditorSelection,
   relayStatusNote
 } from '@/utils/nostrIdentity'
+import { isRelayHost, stripRelayProtocol } from '@/utils/nostrRelayUrl'
 
 type RelaysParams = {
   npub: string
@@ -106,7 +108,6 @@ export default function NostrIdentityRelays() {
   )
   const globalRelays = useNostrIdentityStore((state) => state.relays)
   const updateIdentity = useNostrIdentityStore((state) => state.updateIdentity)
-  const addGlobalRelay = useNostrIdentityStore((state) => state.addRelay)
 
   const explicitRelays = identity?.relays?.length
     ? identity.relays
@@ -116,8 +117,9 @@ export default function NostrIdentityRelays() {
     globalRelays
   )
   const effectiveRelays = getNostrIdentityRelays(identity?.relays, globalRelays)
+  const isNostrAllowed = useServiceAccess('nostr')
   const connectionQuery = useQuery({
-    enabled: !!identity && effectiveRelays.length > 0,
+    enabled: isNostrAllowed && !!identity && effectiveRelays.length > 0,
     queryFn: () => probeIdentityRelays(effectiveRelays),
     queryKey: identityRelayConnectionQueryKey(npub, effectiveRelays),
     refetchOnWindowFocus: false,
@@ -151,12 +153,10 @@ export default function NostrIdentityRelays() {
   }
 
   function handleCustomRelayChange(value: string) {
-    if (value.startsWith(NOSTR_RELAY_PROTOCOL_PREFIX)) {
-      setCustomRelayUrl(value)
-      return
-    }
-    const host = value.replace(/^wss?:?\/?\/?/, '')
-    setCustomRelayUrl(NOSTR_RELAY_PROTOCOL_PREFIX + host)
+    const host = value.startsWith(NOSTR_RELAY_PROTOCOL_PREFIX)
+      ? value
+      : value.replace(/^wss?:?\/?\/?/, '')
+    setCustomRelayUrl(NOSTR_RELAY_PROTOCOL_PREFIX + stripRelayProtocol(host))
   }
 
   function handleAddCustomRelay() {
@@ -167,7 +167,6 @@ export default function NostrIdentityRelays() {
     if (!selectedRelays.includes(relayUrl)) {
       setRelayOverride([...selectedRelays, relayUrl])
     }
-    addGlobalRelay(relayUrl)
     setCustomRelayUrl(NOSTR_RELAY_PROTOCOL_PREFIX)
   }
 
@@ -273,9 +272,7 @@ export default function NostrIdentityRelays() {
               label={t('nostrIdentity.relays.addCustom')}
               variant="outline"
               onPress={handleAddCustomRelay}
-              disabled={
-                !/^wss:\/\/[a-z0-9-]+\.[a-z0-9.-]+/i.test(customRelayUrl)
-              }
+              disabled={!isRelayHost(stripRelayProtocol(customRelayUrl))}
             />
           </SSVStack>
 

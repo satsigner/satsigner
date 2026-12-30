@@ -1,9 +1,10 @@
-import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router'
+import { Redirect, router, useLocalSearchParams } from 'expo-router'
 import { useShallow } from 'zustand/react/shallow'
 
 import SSAddressDisplay from '@/components/SSAddressDisplay'
 import SSLabelInput from '@/components/SSLabelInput'
 import SSText from '@/components/SSText'
+import { useLabelTags } from '@/hooks/useLabelTags'
 import useNostrSync from '@/hooks/useNostrSync'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
@@ -15,6 +16,7 @@ import type { Address } from '@/types/models/Address'
 import type { AddrSearchParams } from '@/types/navigation/searchParams'
 
 function AddressLabel() {
+  const labelTags = useLabelTags()
   const { id: accountId, addr } = useLocalSearchParams<AddrSearchParams>()
 
   const { sendLabelsToNostr } = useNostrSync()
@@ -50,13 +52,6 @@ function AddressLabel() {
 
   return (
     <SSScrollView keyboardDismissMode="interactive">
-      <Stack.Screen
-        options={{
-          headerTitle: () => (
-            <SSText uppercase>{t('address.label.title')}</SSText>
-          )
-        }}
-      />
       <SSVStack gap="none" style={{ padding: 20 }}>
         <SSVStack gap="none">
           <SSVStack>
@@ -67,6 +62,7 @@ function AddressLabel() {
           </SSVStack>
         </SSVStack>
         <SSLabelInput
+          {...labelTags}
           label={address.label}
           onUpdateLabel={updateLabel}
           onCancel={() => router.back()}

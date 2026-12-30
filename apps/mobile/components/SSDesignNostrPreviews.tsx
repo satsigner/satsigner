@@ -99,6 +99,7 @@ const NO_VISIBLE_COMPONENTS = new Map<
   { sankey: boolean; status: boolean }
 >()
 const NO_KEY_FINGERPRINTS = {}
+const NO_PEER_PROFILES = {}
 const SAMPLE_REPLY_WRAP_COUNT = 3
 const NO_REACTIONS: NostrChatReaction[] = []
 
@@ -406,6 +407,7 @@ function NostrChatPreview({ setIndex }: SetPreviewProps) {
                 : DESIGN_NOSTR_OTHER_CONVERSATIONS
             }
             onOpenPeer={NOOP}
+            profiles={NO_PEER_PROFILES}
             privacyMode={displayPreferences.privacyMode}
           />
         </SSDesignSection>

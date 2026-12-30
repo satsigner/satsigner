@@ -1,11 +1,11 @@
 import { Modal, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Toaster } from 'sonner-native'
 
 import { t } from '@/locales'
 import { Colors, Layout } from '@/styles'
 
 import SSButton from './SSButton'
+import SSModalToaster from './SSModalToaster'
 
 type SSWarningModalProps = {
   visible: boolean
@@ -17,7 +17,7 @@ function SSWarningModal({ visible, onClose, children }: SSWarningModalProps) {
   const insets = useSafeAreaInsets()
 
   return (
-    <Modal visible={visible} transparent={false}>
+    <Modal visible={visible} transparent={false} onRequestClose={onClose}>
       <View
         style={[
           styles.safeArea,
@@ -27,7 +27,6 @@ function SSWarningModal({ visible, onClose, children }: SSWarningModalProps) {
           }
         ]}
       >
-        <Toaster />
         <View style={styles.container}>
           <ScrollView>
             {children}
@@ -38,6 +37,7 @@ function SSWarningModal({ visible, onClose, children }: SSWarningModalProps) {
             />
           </ScrollView>
         </View>
+        <SSModalToaster />
       </View>
     </Modal>
   )

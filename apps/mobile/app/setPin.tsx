@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Redirect, useRouter } from 'expo-router'
 import React, { useRef, useState } from 'react'
 import { Pressable } from 'react-native'
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller'
 import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { toast } from 'sonner-native'
@@ -9,13 +10,23 @@ import { useShallow } from 'zustand/react/shallow'
 
 import { SSIconCheckCircleThin } from '@/components/icons'
 import SSButton from '@/components/SSButton'
+import SSPasswordInput from '@/components/SSPasswordInput'
 import SSPinInput from '@/components/SSPinInput'
 import SSText from '@/components/SSText'
-import { PIN_MAX_LENGTH, PIN_MIN_LENGTH, PIN_SIZE } from '@/config/auth'
+import {
+  APP_PASSWORD_MIN_LENGTH,
+  PIN_MAX_LENGTH,
+  PIN_MIN_LENGTH,
+  PIN_SIZE
+} from '@/config/auth'
 import { useAnimatedShake } from '@/hooks/useAnimatedShake'
 import { useAuthHydrated } from '@/hooks/useAuthHydrated'
 import { usePinTriesFeedback } from '@/hooks/usePinTriesFeedback'
 import useReEncryptAccounts from '@/hooks/useReEncryptAccounts'
+import {
+  STORED_AUTH_MODE_QUERY_KEY,
+  useStoredAuthMode
+} from '@/hooks/useStoredAuthMode'
 import {
   STORED_PIN_LENGTH_QUERY_KEY,
   useStoredPinLength
@@ -28,7 +39,8 @@ import { useAuthStore } from '@/store/auth'
 import { useSettingsStore } from '@/store/settings'
 import { Colors, Layout, Sizes } from '@/styles'
 import { error as errorColor, warning } from '@/styles/colors'
-import { emptyPin } from '@/utils/pin'
+import { emptyPin, isValidAppPassword, normalizeAppPassword } from '@/utils/pin'
+import type { AuthMode } from '@/utils/pin'
 import { toPinAttempts } from '@/utils/pinAttempts'
 import { changePinOrFail } from '@/utils/pinChange'
 import { getPinGate, isPinAttemptsExhausted } from '@/utils/pinGate'
@@ -36,14 +48,17 @@ import { getPinSetupStart, isPinSetupLocked } from '@/utils/pinSetup'
 import type { PinSetupStart } from '@/utils/pinSetup'
 import { secureWipeAfterMaxPinTries } from '@/utils/secureWipe'
 
-// 'done' is terminal: the new PIN is committed, so no keypad may be offered.
+// 'done' is terminal: the new credential is committed, so no input may be offered.
 type Stage = 'verify' | 'set' | 're-enter' | 'done'
 
 type PinChangeNotice = 'duressCleared' | 'duressClearFailed'
 
 const BOTTOM_ACTIONS_MIN_HEIGHT = Sizes.button.height * 2 + Layout.vStack.gap.md
+const SINGLE_ACTION_MIN_HEIGHT = Sizes.button.height
+const AUTH_MODES: readonly AuthMode[] = ['pin', 'password']
 
 type SetPinFormProps = {
+  initialAuthMode: AuthMode
   initialPinLength: number
   start: PinSetupStart
 }
@@ -61,6 +76,7 @@ export default function SetPin() {
       ])
     )
   const storedPinLength = useStoredPinLength()
+  const storedAuthMode = useStoredAuthMode()
   // Latch the resolved initial form props once hydrated so post-commit auth
   // flag updates inside SetPinForm cannot unmount the form mid-flow (e.g.
   // while displaying a duress-cleared notice).
@@ -76,17 +92,22 @@ export default function SetPin() {
     return <SetPinForm {...latchedFormProps} />
   }
   const start = getPinSetupStart({ firstTime, requirePinMigration, skipPin })
-  // The current PIN can only be typed at its stored length.
+  // The current PIN can only be typed at its stored length and auth mode.
   const initialPinLength = start.stage === 'verify' ? storedPinLength : PIN_SIZE
-  if (initialPinLength === undefined) {
+  const initialAuthMode = start.stage === 'verify' ? storedAuthMode : 'pin'
+  if (initialPinLength === undefined || initialAuthMode === undefined) {
     return null
   }
-  const formProps = { initialPinLength, start }
+  const formProps = { initialAuthMode, initialPinLength, start }
   setLatchedFormProps(formProps)
   return <SetPinForm {...formProps} />
 }
 
-function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
+function SetPinForm({
+  initialAuthMode,
+  initialPinLength,
+  start
+}: SetPinFormProps) {
   const router = useRouter()
   const queryClient = useQueryClient()
   const insets = useSafeAreaInsets()
@@ -126,25 +147,56 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
   const [pinChangeNotice, setPinChangeNotice] =
     useState<PinChangeNotice | null>(null)
   const [stage, setStage] = useState<Stage>(start.stage)
+  const [targetAuthMode, setTargetAuthMode] =
+    useState<AuthMode>(initialAuthMode)
 
   const [currentPinArray, setCurrentPinArray] = useState(() =>
     emptyPin(initialPinLength)
   )
-  const [pinArray, setPinArray] = useState(() => emptyPin(initialPinLength))
-  const [confirmationPinArray, setConfirmationPinArray] = useState(() =>
-    emptyPin(initialPinLength)
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [pinArray, setPinArray] = useState(() =>
+    emptyPin(initialAuthMode === 'pin' ? initialPinLength : PIN_SIZE)
   )
+  const [confirmationPinArray, setConfirmationPinArray] = useState(() =>
+    emptyPin(initialAuthMode === 'pin' ? initialPinLength : PIN_SIZE)
+  )
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [currentPinWrong, setCurrentPinWrong] = useState(false)
   const [verifyPending, setVerifyPending] = useState(false)
   const { shake, shakeStyle } = useAnimatedShake()
   const verifyingPin = useRef(false)
   const settingPin = useRef(false)
-  const [pinLength, setPinLength] = useState(initialPinLength)
+  const [pinLength, setPinLength] = useState(
+    initialAuthMode === 'pin' ? initialPinLength : PIN_SIZE
+  )
 
-  const currentPinFilled = !currentPinArray.includes('')
-  const pinFilled = !pinArray.includes('')
-  const confirmationPinFilled = !confirmationPinArray.includes('')
-  const pinsMatch = pinArray.join('') === confirmationPinArray.join('')
+  const currentCredential =
+    initialAuthMode === 'password'
+      ? normalizeAppPassword(currentPassword)
+      : currentPinArray.join('')
+  const newCredential =
+    targetAuthMode === 'password'
+      ? normalizeAppPassword(newPassword)
+      : pinArray.join('')
+  const confirmationCredential =
+    targetAuthMode === 'password'
+      ? normalizeAppPassword(confirmPassword)
+      : confirmationPinArray.join('')
+
+  const currentFilled =
+    initialAuthMode === 'password'
+      ? currentPassword.length > 0
+      : !currentPinArray.includes('')
+  const nextFilled =
+    targetAuthMode === 'password'
+      ? isValidAppPassword(newPassword)
+      : !pinArray.includes('')
+  const confirmationFilled =
+    targetAuthMode === 'password'
+      ? confirmPassword.length > 0
+      : !confirmationPinArray.includes('')
+  const credentialsMatch = newCredential === confirmationCredential
   const busy = loading || verifyPending
   const attemptsExhausted =
     useAuthStore((state) =>
@@ -162,11 +214,27 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
     setConfirmationPinArray(emptyPin(length))
   }
 
-  function handleClearCurrentPin() {
+  function handleTargetAuthModeChange(mode: AuthMode) {
+    if (busy || mode === targetAuthMode) {
+      return
+    }
+    setTargetAuthMode(mode)
+    setPinArray(emptyPin(pinLength))
+    setConfirmationPinArray(emptyPin(pinLength))
+    setNewPassword('')
+    setConfirmPassword('')
+  }
+
+  function clearCurrent() {
+    setCurrentPinArray(emptyPin(currentPinArray.length))
+    setCurrentPassword('')
+  }
+
+  function handleClearCurrent() {
     if (busy) {
       return
     }
-    setCurrentPinArray(emptyPin(currentPinArray.length))
+    clearCurrent()
   }
 
   function handleCurrentPinChange(newPin: React.SetStateAction<string[]>) {
@@ -174,6 +242,16 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
       return
     }
     setCurrentPinArray(newPin)
+    if (currentPinWrong) {
+      setCurrentPinWrong(false)
+    }
+  }
+
+  function handleCurrentPasswordChange(value: string) {
+    if (busy) {
+      return
+    }
+    setCurrentPassword(value)
     if (currentPinWrong) {
       setCurrentPinWrong(false)
     }
@@ -196,8 +274,8 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
     router.replace('/')
   }
 
-  // Once the tries are used up no PIN may be checked here either; only the
-  // wipe is retried.
+  // Once the tries are used up no credential may be checked here either; only
+  // the wipe is retried.
   async function verifyCurrentPin() {
     const gate = getPinGate()
     if (gate === 'exhausted') {
@@ -205,19 +283,19 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
       return
     }
     if (gate === 'locked') {
-      setCurrentPinArray(emptyPin(currentPinArray.length))
+      clearCurrent()
       return
     }
-    const isValid = await validatePin(currentPinArray.join(''))
+    const isValid = await validatePin(currentCredential)
     if (isValid) {
       resetPinTries()
       setStage('set')
       setCurrentPinWrong(false)
       return
     }
-    setCurrentPinArray(emptyPin(currentPinArray.length))
+    clearCurrent()
     setCurrentPinWrong(true)
-    // Shares the persisted unlock tries, so the PIN cannot be guessed here.
+    // Shares the persisted unlock tries, so the credential cannot be guessed here.
     if (!isPinAttemptsExhausted(incrementPinTries())) {
       shake()
       return
@@ -231,7 +309,7 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
   }
 
   async function handleVerifyPin() {
-    if (verifyingPin.current) {
+    if (verifyingPin.current || !currentFilled) {
       return
     }
     verifyingPin.current = true
@@ -265,20 +343,25 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
   }
 
   function handleConfirmPin() {
+    if (!nextFilled) {
+      return
+    }
     setStage('re-enter')
   }
 
   function handleCancelPinChange() {
-    setCurrentPinArray(emptyPin(currentPinArray.length))
+    clearCurrent()
     router.back()
   }
 
-  function clearPin() {
+  function clearNext() {
     setPinArray(emptyPin(pinLength))
+    setNewPassword('')
   }
 
-  function clearConfirmationPin() {
+  function clearConfirmation() {
     setConfirmationPinArray(emptyPin(pinLength))
+    setConfirmPassword('')
   }
 
   function leaveAfterPinChange() {
@@ -294,15 +377,15 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
   }
 
   function handleGoBack() {
-    clearPin()
-    clearConfirmationPin()
+    clearNext()
+    clearConfirmation()
     setStage('set')
   }
 
   function restartAtVerify() {
-    clearPin()
-    clearConfirmationPin()
-    setCurrentPinArray(emptyPin(currentPinArray.length))
+    clearNext()
+    clearConfirmation()
+    clearCurrent()
     setCurrentPinWrong(true)
     setStage('verify')
     shake()
@@ -312,13 +395,17 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
     if (settingPin.current) {
       return
     }
-    if (pinArray.join('') !== confirmationPinArray.join('')) {
+    if (!nextFilled || newCredential !== confirmationCredential) {
       return
     }
     settingPin.current = true
     setLoading(true)
     const result = await changePinOrFail(
-      { currentPin: currentPinArray.join(''), newPin: pinArray.join('') },
+      {
+        authMode: targetAuthMode,
+        currentPin: currentCredential,
+        newPin: newCredential
+      },
       reEncryptAccounts
     )
     settingPin.current = false
@@ -329,27 +416,40 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
       return
     }
     if (result === 'matchesDuress') {
-      toast.error(t('auth.pinMatchDuressPin'))
+      toast.error(
+        targetAuthMode === 'password'
+          ? t('auth.passwordMatchDuress')
+          : t('auth.pinMatchDuressPin')
+      )
       handleGoBack()
       return
     }
     if (result === 'reEncryptFailed') {
-      toast.error(t('auth.pinChangeError'))
+      toast.error(
+        targetAuthMode === 'password'
+          ? t('auth.passwordChangeError')
+          : t('auth.pinChangeError')
+      )
       return
     }
 
-    setCurrentPinArray(emptyPin(currentPinArray.length))
-    clearPin()
-    clearConfirmationPin()
+    clearCurrent()
+    clearNext()
+    clearConfirmation()
     void queryClient.invalidateQueries({
       queryKey: STORED_PIN_LENGTH_QUERY_KEY
+    })
+    void queryClient.invalidateQueries({
+      queryKey: STORED_AUTH_MODE_QUERY_KEY
     })
 
     setSkipPin(false)
     setRequirePinMigration(false)
+    // Also when changing: the first PIN may have been skipped, which leaves the
+    // lock off.
+    setRequiresAuth(true)
     if (!changingPin) {
       setFirstTime(false)
-      setRequiresAuth(true)
     }
 
     if (result === 'duressCleared' || result === 'duressClearFailed') {
@@ -363,29 +463,41 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
 
   function getTitle() {
     if (stage === 'verify') {
-      return t('auth.verifyPinTitle')
+      return initialAuthMode === 'password'
+        ? t('auth.verifyPasswordTitle')
+        : t('auth.verifyPinTitle')
     }
     if (stage === 'set') {
-      return t('auth.setPinTitle')
+      return targetAuthMode === 'password'
+        ? t('auth.setPasswordTitle')
+        : t('auth.setPinTitle')
     }
     if (stage === 'done') {
-      return t('auth.setPin')
+      return targetAuthMode === 'password'
+        ? t('auth.setPassword')
+        : t('auth.setPin')
     }
-    return t('auth.reenterPinTitle')
+    return targetAuthMode === 'password'
+      ? t('auth.reenterPasswordTitle')
+      : t('auth.reenterPinTitle')
   }
 
   function getFeedback() {
-    if (stage === 'verify' && currentPinWrong && !currentPinFilled) {
+    if (stage === 'verify' && currentPinWrong && !currentFilled) {
       return (
         <SSText uppercase size="lg" center style={{ color: errorColor }}>
-          {t('auth.wrongPin')}
+          {initialAuthMode === 'password'
+            ? t('auth.wrongPassword')
+            : t('auth.wrongPin')}
         </SSText>
       )
     }
     if (pinChangeNotice === 'duressCleared') {
       return (
         <SSText uppercase size="lg" center style={{ color: warning }}>
-          {t('auth.duressPinClearedPinLength')}
+          {initialAuthMode === targetAuthMode
+            ? t('auth.duressPinClearedPinLength')
+            : t('auth.duressPinClearedAuthMode')}
         </SSText>
       )
     }
@@ -396,204 +508,293 @@ function SetPinForm({ initialPinLength, start }: SetPinFormProps) {
         </SSText>
       )
     }
-    if (stage === 're-enter' && confirmationPinFilled && pinsMatch) {
+    if (
+      stage === 'set' &&
+      targetAuthMode === 'password' &&
+      newPassword.length > 0 &&
+      !nextFilled
+    ) {
+      return (
+        <SSText size="sm" color="muted" center>
+          {t('auth.passwordMinLength', { count: APP_PASSWORD_MIN_LENGTH })}
+        </SSText>
+      )
+    }
+    if (stage === 're-enter' && confirmationFilled && credentialsMatch) {
       return (
         <SSVStack itemsCenter gap="xs">
           <SSIconCheckCircleThin height={32} width={32} />
           <SSText uppercase size="lg" color="muted" center>
-            {t('auth.pinsMatch')}
+            {targetAuthMode === 'password'
+              ? t('auth.passwordsMatch')
+              : t('auth.pinsMatch')}
           </SSText>
         </SSVStack>
       )
     }
-    if (stage === 're-enter' && confirmationPinFilled && !pinsMatch) {
+    if (stage === 're-enter' && confirmationFilled && !credentialsMatch) {
       return (
         <SSText uppercase size="lg" center style={{ color: errorColor }}>
-          {t('auth.pinsDontMatch')}
+          {targetAuthMode === 'password'
+            ? t('auth.passwordsDontMatch')
+            : t('auth.pinsDontMatch')}
         </SSText>
       )
     }
     return null
   }
 
+  const hasTypedNext =
+    targetAuthMode === 'password' ? newPassword.length > 0 : nextFilled
+  // The length picker leaves room for one action only; the keypad clears.
+  const isChoosingPin = stage === 'set' && targetAuthMode === 'pin'
+
   return (
-    <SSMainLayout
-      style={{
-        paddingBottom: Layout.mainContainer.paddingBottom,
-        paddingTop: Math.max(Layout.mainContainer.paddingTop, insets.top + 32)
-      }}
-    >
-      <SSVStack style={{ flex: 1, height: '100%' }}>
-        <SSVStack gap="md" style={{ flex: 1, width: '100%' }}>
-          <SSVStack>
-            <SSText uppercase size="lg" color="muted" center weight="light">
-              {getTitle()}
-            </SSText>
-          </SSVStack>
-          {stage === 'verify' && (
-            <Animated.View style={[{ flex: 1, width: '100%' }, shakeStyle]}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      <SSMainLayout
+        style={{
+          paddingBottom: Layout.mainContainer.paddingBottom,
+          paddingTop: Math.max(Layout.mainContainer.paddingTop, insets.top + 32)
+        }}
+      >
+        <SSVStack style={{ flex: 1, height: '100%' }}>
+          <SSVStack gap="md" style={{ flex: 1, width: '100%' }}>
+            <SSVStack gap="md">
+              <SSText uppercase size="lg" color="muted" center weight="light">
+                {getTitle()}
+              </SSText>
+              {stage === 'set' && (
+                <SSHStack gap="sm" style={{ width: '100%' }}>
+                  {AUTH_MODES.map((mode) => (
+                    <SSButton
+                      key={mode}
+                      label={
+                        mode === 'pin'
+                          ? t('auth.modePin')
+                          : t('auth.modePassword')
+                      }
+                      onPress={() => handleTargetAuthModeChange(mode)}
+                      style={{ flex: 1 }}
+                      variant={targetAuthMode === mode ? 'secondary' : 'ghost'}
+                    />
+                  ))}
+                </SSHStack>
+              )}
+            </SSVStack>
+            {stage === 'verify' && initialAuthMode === 'pin' && (
+              <Animated.View style={[{ flex: 1, width: '100%' }, shakeStyle]}>
+                <SSPinInput
+                  pin={currentPinArray}
+                  setPin={handleCurrentPinChange}
+                  feedback={getFeedback()}
+                  {...triesFeedback}
+                />
+              </Animated.View>
+            )}
+            {stage === 'verify' && initialAuthMode === 'password' && (
+              <Animated.View style={[{ flex: 1, width: '100%' }, shakeStyle]}>
+                <SSPasswordInput
+                  {...triesFeedback}
+                  autoFocus
+                  disabled={busy || triesFeedback.disabled}
+                  feedback={getFeedback()}
+                  onChangeText={handleCurrentPasswordChange}
+                  onSubmit={handleVerifyPin}
+                  value={currentPassword}
+                />
+              </Animated.View>
+            )}
+            {stage === 'set' && targetAuthMode === 'pin' && (
               <SSPinInput
-                pin={currentPinArray}
-                setPin={handleCurrentPinChange}
-                feedback={getFeedback()}
-                {...triesFeedback}
-              />
-            </Animated.View>
-          )}
-          {stage === 'set' && (
-            <SSPinInput
-              pin={pinArray}
-              setPin={setPinArray}
-              belowInput={
-                <SSVStack gap="sm" itemsCenter>
-                  <SSText uppercase size="sm" color="muted" center>
-                    {t('auth.pinLength')}
-                  </SSText>
-                  <SSHStack gap="sm" style={{ alignItems: 'center' }}>
-                    {Array.from(
-                      { length: PIN_MAX_LENGTH - PIN_MIN_LENGTH + 1 },
-                      (_, i) => PIN_MIN_LENGTH + i
-                    ).map((length) => (
-                      <Pressable
-                        key={length}
-                        onPress={() => handlePinLengthChange(length)}
-                        style={{
-                          alignItems: 'center',
-                          borderColor:
-                            length === pinLength
-                              ? Colors.gray[200]
-                              : Colors.gray[700],
-                          borderRadius: 4,
-                          borderWidth: 1,
-                          height: 32,
-                          justifyContent: 'center',
-                          width: 32
-                        }}
-                      >
-                        <SSText
-                          size="sm"
-                          color={length === pinLength ? undefined : 'muted'}
-                          weight={length === pinLength ? 'bold' : 'regular'}
+                pin={pinArray}
+                setPin={setPinArray}
+                belowInput={
+                  <SSVStack gap="sm" itemsCenter>
+                    <SSText uppercase size="sm" color="muted" center>
+                      {t('auth.pinLength')}
+                    </SSText>
+                    <SSHStack gap="sm" style={{ alignItems: 'center' }}>
+                      {Array.from(
+                        { length: PIN_MAX_LENGTH - PIN_MIN_LENGTH + 1 },
+                        (_, i) => PIN_MIN_LENGTH + i
+                      ).map((length) => (
+                        <Pressable
+                          key={length}
+                          onPress={() => handlePinLengthChange(length)}
+                          style={{
+                            alignItems: 'center',
+                            borderColor:
+                              length === pinLength
+                                ? Colors.gray[200]
+                                : Colors.gray[700],
+                            borderRadius: 4,
+                            borderWidth: 1,
+                            height: 32,
+                            justifyContent: 'center',
+                            width: 32
+                          }}
                         >
-                          {String(length)}
-                        </SSText>
-                      </Pressable>
-                    ))}
-                  </SSHStack>
-                </SSVStack>
-              }
-            />
-          )}
-          {stage === 're-enter' && (
-            <SSPinInput
-              pin={confirmationPinArray}
-              setPin={handleConfirmationPinChange}
-              feedback={getFeedback()}
-            />
-          )}
-          {stage === 'done' && getFeedback()}
+                          <SSText
+                            size="sm"
+                            color={length === pinLength ? undefined : 'muted'}
+                            weight={length === pinLength ? 'bold' : 'regular'}
+                          >
+                            {String(length)}
+                          </SSText>
+                        </Pressable>
+                      ))}
+                    </SSHStack>
+                  </SSVStack>
+                }
+              />
+            )}
+            {stage === 'set' && targetAuthMode === 'password' && (
+              <SSPasswordInput
+                autoFocus
+                disabled={busy}
+                feedback={getFeedback()}
+                onChangeText={setNewPassword}
+                onSubmit={handleConfirmPin}
+                submitDisabled={!nextFilled}
+                value={newPassword}
+              />
+            )}
+            {stage === 're-enter' && targetAuthMode === 'pin' && (
+              <SSPinInput
+                pin={confirmationPinArray}
+                setPin={handleConfirmationPinChange}
+                feedback={getFeedback()}
+              />
+            )}
+            {stage === 're-enter' && targetAuthMode === 'password' && (
+              <SSPasswordInput
+                autoFocus
+                disabled={busy}
+                feedback={getFeedback()}
+                onChangeText={setConfirmPassword}
+                onSubmit={handleSetPin}
+                submitDisabled={!confirmationFilled || !credentialsMatch}
+                value={confirmPassword}
+              />
+            )}
+            {stage === 'done' && getFeedback()}
+          </SSVStack>
+          <SSVStack
+            widthFull
+            style={{
+              justifyContent: 'flex-end',
+              minHeight: isChoosingPin
+                ? SINGLE_ACTION_MIN_HEIGHT
+                : BOTTOM_ACTIONS_MIN_HEIGHT
+            }}
+          >
+            {stage === 'verify' && currentFilled && (
+              <SSButton
+                label={
+                  initialAuthMode === 'password'
+                    ? t('auth.confirmPassword')
+                    : t('auth.confirmPin')
+                }
+                variant="secondary"
+                loading={verifyPending}
+                disabled={busy}
+                onPress={handleVerifyPin}
+              />
+            )}
+            {stage === 'set' && nextFilled && (
+              <SSButton
+                label={
+                  targetAuthMode === 'password'
+                    ? t('auth.confirmPassword')
+                    : t('auth.confirmPin')
+                }
+                variant="secondary"
+                onPress={handleConfirmPin}
+              />
+            )}
+            {stage === 'done' ? (
+              <SSButton
+                label={t('common.continue')}
+                variant="secondary"
+                onPress={leaveAfterPinChange}
+              />
+            ) : null}
+            {stage === 're-enter' && confirmationFilled && credentialsMatch ? (
+              <SSButton
+                label={
+                  targetAuthMode === 'password'
+                    ? t('auth.setPassword')
+                    : t('auth.setPin')
+                }
+                variant="secondary"
+                loading={loading}
+                disabled={busy}
+                onPress={handleSetPin}
+              />
+            ) : null}
+            {stage === 'verify' && !currentFilled && !attemptsExhausted && (
+              <SSButton
+                label={t('common.cancel')}
+                variant="ghost"
+                disabled={busy}
+                onPress={() => router.back()}
+              />
+            )}
+            {stage === 'verify' && currentFilled && (
+              <SSButton
+                label={t('common.clear')}
+                variant="ghost"
+                disabled={busy}
+                onPress={handleClearCurrent}
+              />
+            )}
+            {__DEV__ && stage === 'set' && !hasTypedNext && !changingPin ? (
+              <SSButton
+                label={t('auth.setPinLater')}
+                variant="ghost"
+                onPress={handleSetPinLater}
+              />
+            ) : null}
+            {__DEV__ && stage === 'set' && !hasTypedNext && changingPin ? (
+              <SSButton
+                label={t('auth.noPin')}
+                variant="ghost"
+                onPress={handleSetPinLater}
+              />
+            ) : null}
+            {!__DEV__ && stage === 'set' && !hasTypedNext && changingPin ? (
+              <SSButton
+                label={t('common.cancel')}
+                variant="ghost"
+                onPress={handleCancelPinChange}
+              />
+            ) : null}
+            {stage === 'set' && hasTypedNext && !isChoosingPin && (
+              <SSButton
+                label={t('common.clear')}
+                variant="ghost"
+                onPress={clearNext}
+              />
+            )}
+            {stage === 're-enter' && !confirmationFilled && (
+              <SSButton
+                label={t('common.goBack')}
+                variant="ghost"
+                disabled={busy}
+                onPress={handleGoBack}
+              />
+            )}
+            {stage === 're-enter' && confirmationFilled ? (
+              <SSButton
+                label={t('common.clear')}
+                variant="ghost"
+                disabled={busy}
+                onPress={clearConfirmation}
+              />
+            ) : null}
+          </SSVStack>
         </SSVStack>
-        <SSVStack
-          widthFull
-          style={{
-            justifyContent: 'flex-end',
-            minHeight: BOTTOM_ACTIONS_MIN_HEIGHT
-          }}
-        >
-          {stage === 'verify' && currentPinFilled && (
-            <SSButton
-              label={t('auth.confirmPin')}
-              variant="secondary"
-              loading={verifyPending}
-              disabled={busy}
-              onPress={handleVerifyPin}
-            />
-          )}
-          {stage === 'set' && pinFilled && (
-            <SSButton
-              label={t('auth.confirmPin')}
-              variant="secondary"
-              onPress={() => handleConfirmPin()}
-            />
-          )}
-          {stage === 'done' ? (
-            <SSButton
-              label={t('common.continue')}
-              variant="secondary"
-              onPress={() => leaveAfterPinChange()}
-            />
-          ) : null}
-          {stage === 're-enter' && confirmationPinFilled && pinsMatch ? (
-            <SSButton
-              label={t('auth.setPin')}
-              variant="secondary"
-              loading={loading}
-              disabled={busy}
-              onPress={() => handleSetPin()}
-            />
-          ) : null}
-          {stage === 'verify' && !currentPinFilled && !attemptsExhausted && (
-            <SSButton
-              label={t('common.cancel')}
-              variant="ghost"
-              disabled={busy}
-              onPress={() => router.back()}
-            />
-          )}
-          {stage === 'verify' && currentPinFilled && (
-            <SSButton
-              label={t('common.clear')}
-              variant="ghost"
-              disabled={busy}
-              onPress={() => handleClearCurrentPin()}
-            />
-          )}
-          {__DEV__ && stage === 'set' && !pinFilled && !changingPin ? (
-            <SSButton
-              label={t('auth.setPinLater')}
-              variant="ghost"
-              onPress={() => handleSetPinLater()}
-            />
-          ) : null}
-          {__DEV__ && stage === 'set' && !pinFilled && changingPin ? (
-            <SSButton
-              label={t('auth.noPin')}
-              variant="ghost"
-              onPress={() => handleSetPinLater()}
-            />
-          ) : null}
-          {!__DEV__ && stage === 'set' && !pinFilled && changingPin ? (
-            <SSButton
-              label={t('common.cancel')}
-              variant="ghost"
-              onPress={() => handleCancelPinChange()}
-            />
-          ) : null}
-          {stage === 'set' && pinFilled && (
-            <SSButton
-              label={t('common.clear')}
-              variant="ghost"
-              onPress={() => clearPin()}
-            />
-          )}
-          {stage === 're-enter' && !confirmationPinFilled && (
-            <SSButton
-              label={t('common.goBack')}
-              variant="ghost"
-              disabled={busy}
-              onPress={() => handleGoBack()}
-            />
-          )}
-          {stage === 're-enter' && confirmationPinFilled ? (
-            <SSButton
-              label={t('common.clear')}
-              variant="ghost"
-              disabled={busy}
-              onPress={() => clearConfirmationPin()}
-            />
-          ) : null}
-        </SSVStack>
-      </SSVStack>
-    </SSMainLayout>
+      </SSMainLayout>
+    </KeyboardAvoidingView>
   )
 }

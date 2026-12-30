@@ -14,6 +14,7 @@ import { finalizeEvent, getEventHash, getPublicKey } from 'nostr-tools/pure'
 
 import {
   fetchProfileResult,
+  refetchProfileResult,
   fetchProfilesCoalesced,
   queueProfileFetches
 } from '@/api/nostrProfileFetcher'
@@ -422,6 +423,25 @@ export class NostrAPI {
   }
 
   /**
+   * Like `fetchKind0`, but always asks the relays and throws when none of
+   * them answered, so a missing profile is not mistaken for a lost connection.
+   */
+  async refetchKind0(npub: string): Promise<NostrKind0Profile | null> {
+    const hexPubkey = getPubKeyHexFromNpub(npub)
+    if (!hexPubkey) {
+      return null
+    }
+    const { data, error } = await refetchProfileResult(hexPubkey, this.relays)
+    if (error === 'noRelays') {
+      throw new NostrNoRelaysError('No relay reachable for the kind 0 REQ')
+    }
+    if (error) {
+      throw new NostrRelayTimeoutError('No relay answered the kind 0 REQ')
+    }
+    return data
+  }
+
+  /**
    * Events matching `filter`, as raw signed events whose signatures check
    * out. Throws NostrRelayTimeoutError when no relay answered at all.
    */
@@ -702,13 +722,15 @@ export class NostrAPI {
   ): Promise<NostrFollowList> {
     await this.connect()
     const ndk = this.requireNdk()
-    const connectedRelayCount = ndk.pool.connectedRelays().length
 
     const events = await NostrAPI.fetchManyWithTimeout(
       ndk,
       { authors: [hexPubkey], kinds: [nostrKinds.Contacts], limit: 1 },
       NOSTR_DEFAULT_FETCH_TIMEOUT_MS
     )
+    // Counted after the fetch: connect() returns with the first relay, and the
+    // others join while the request is open.
+    const connectedRelayCount = ndk.pool.connectedRelays().length
     const [latest] = [...events].toSorted(
       (a, b) => (b.created_at ?? 0) - (a.created_at ?? 0)
     )
@@ -2245,7 +2267,8 @@ export class NostrAPI {
    */
   async probeLiveness(timeoutMs = 8000): Promise<boolean> {
     await this.connect()
-    if (!this.ndk) {
+    const { ndk } = this
+    if (!ndk) {
       return false
     }
     return new Promise((resolve) => {
@@ -2257,7 +2280,7 @@ export class NostrAPI {
         settled = true
         resolve(value)
       }
-      const sub = this.ndk!.subscribe(
+      const sub = ndk.subscribe(
         {
           authors: ['0'.repeat(NOSTR_PUBKEY_HEX_LENGTH)],
           kinds: [nostrKinds.Metadata],
@@ -2277,7 +2300,8 @@ export class NostrAPI {
     })
   }
 
-  async publishEvent(event: NDKEvent): Promise<void> {
+  /** Resolves with the relays that accepted the event; rejects if none did. */
+  async publishEvent(event: NDKEvent): Promise<string[]> {
     if (!this.ndk) {
       await this.connect()
     }
@@ -2353,8 +2377,9 @@ export class NostrAPI {
       }
     }
 
-    if (results.some((r) => r.success)) {
-      return
+    const acceptedUrls = results.filter((r) => r.success).map((r) => r.url)
+    if (acceptedUrls.length > 0) {
+      return acceptedUrls
     }
     throw new NostrPublishError(
       results.flatMap((r) =>

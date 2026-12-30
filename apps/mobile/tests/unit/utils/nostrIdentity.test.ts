@@ -1,5 +1,7 @@
 import { HDKey } from '@scure/bip32'
 
+import { required } from '@/tests/utils/required'
+
 /**
  * NIP-06 derivation test vectors.
  *
@@ -71,10 +73,10 @@ describe('nIP-06 derivation from mnemonic', () => {
 
     const root = HDKey.fromMasterSeed(seed)
     const child = root.derive(NIP06_PATH)
-    expect(child.privateKey).toBeDefined()
-    expect(child.privateKey!).toHaveLength(32)
+    const privateKey = required(child.privateKey)
+    expect(privateKey).toHaveLength(32)
 
-    const privateKeyHex = Buffer.from(child.privateKey!).toString('hex')
+    const privateKeyHex = Buffer.from(privateKey).toString('hex')
     expect(privateKeyHex).toHaveLength(64)
   })
 
@@ -93,16 +95,15 @@ describe('nIP-06 derivation from mnemonic', () => {
 
     const root = HDKey.fromMasterSeed(seed)
     const child = root.derive(NIP06_PATH)
-    const _privateKey = new Uint8Array(child.privateKey!)
+    const _privateKey = new Uint8Array(required(child.privateKey))
 
     // Compute public key using secp256k1
     // @scure/bip32 exposes the public key on the derived key
-    const publicKeyBytes = child.publicKey
-    expect(publicKeyBytes).toBeDefined()
+    const publicKeyBytes = required(child.publicKey)
 
     // BIP-32 public keys are 33-byte compressed (02/03 prefix).
     // Nostr uses the 32-byte x-coordinate (schnorr/xonly).
-    const xOnlyPubkey = publicKeyBytes!.slice(1)
+    const xOnlyPubkey = publicKeyBytes.slice(1)
     const derivedPubkeyHex = Buffer.from(xOnlyPubkey).toString('hex')
 
     expect(derivedPubkeyHex).toBe(expectedPubkeyHex)

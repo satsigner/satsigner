@@ -9,6 +9,7 @@ import Svg, {
 } from 'react-native-svg'
 
 import SSDashboardMeta from '@/components/dashboard/SSDashboardMeta'
+import SSDashboardPill from '@/components/dashboard/SSDashboardPill'
 import SSText from '@/components/SSText'
 import {
   DASHBOARD_TEXT_FAINT,
@@ -18,8 +19,12 @@ import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
-import type { ConverterPriceChartData } from '@/types/ui/dashboard'
-import { PRIVACY_MASK, splitBtcPrice } from '@/utils/dashboardData'
+import type {
+  ConverterPriceChartData,
+  ConverterPriceChartInterval
+} from '@/types/ui/dashboard'
+import { getChartPeriodLabel } from '@/utils/converterPriceChart'
+import { formatMaskedBtcPrice, formatPriceChange } from '@/utils/dashboardData'
 
 const CHART_WIDTH = 300
 const CHART_HEIGHT = 76
@@ -31,6 +36,9 @@ type SSDashboardPriceChartProps = {
   chart: ConverterPriceChartData
   fiatCurrency: string
   privacyMode: boolean
+  intervals?: readonly ConverterPriceChartInterval[]
+  selectedInterval?: ConverterPriceChartInterval
+  onSelectInterval?: (interval: ConverterPriceChartInterval) => void
 }
 
 function buildChartPaths(points: ConverterPriceChartData['points']) {
@@ -73,21 +81,37 @@ function buildChartPaths(points: ConverterPriceChartData['points']) {
   return { areaPath, last, linePath }
 }
 
-function formatChangePercent(change: number | null, privacyMode: boolean) {
-  if (privacyMode) {
-    return PRIVACY_MASK
-  }
-  if (change === null) {
-    return ''
-  }
-  const sign = change > 0 ? '+' : ''
-  return `${sign}${change.toFixed(1)}%`
+function IntervalBar({
+  intervals,
+  selectedInterval,
+  onSelectInterval
+}: {
+  intervals: readonly ConverterPriceChartInterval[]
+  selectedInterval?: ConverterPriceChartInterval
+  onSelectInterval: (interval: ConverterPriceChartInterval) => void
+}) {
+  return (
+    <SSHStack gap="xs" style={styles.intervalRow}>
+      {intervals.map((interval) => (
+        <SSDashboardPill
+          key={interval}
+          label={interval}
+          onPress={() => onSelectInterval(interval)}
+          selected={interval === selectedInterval}
+          style={styles.intervalPill}
+        />
+      ))}
+    </SSHStack>
+  )
 }
 
 function SSDashboardPriceChart({
   chart,
   fiatCurrency,
-  privacyMode
+  privacyMode,
+  intervals,
+  selectedInterval,
+  onSelectInterval
 }: SSDashboardPriceChartProps) {
   const hasSeries = chart.source !== 'none' && chart.points.length >= 2
 
@@ -123,19 +147,8 @@ function SSDashboardPriceChart({
   }
 
   const { areaPath, last, linePath } = buildChartPaths(chart.points)
-  const changeLabel = formatChangePercent(
-    chart.periodChangePercent,
-    privacyMode
-  )
+  const changeLabel = formatPriceChange(chart.periodChangePercent, privacyMode)
   const isPositive = (chart.periodChangePercent ?? 0) >= 0
-  const lowFormatted =
-    chart.minPrice !== null && !privacyMode
-      ? splitBtcPrice(chart.minPrice, fiatCurrency).value
-      : PRIVACY_MASK
-  const highFormatted =
-    chart.maxPrice !== null && !privacyMode
-      ? splitBtcPrice(chart.maxPrice, fiatCurrency).value
-      : PRIVACY_MASK
 
   return (
     <SSVStack gap="xs">
@@ -171,11 +184,15 @@ function SSDashboardPriceChart({
       <SSHStack justifyBetween style={styles.footerRow}>
         <SSDashboardMeta mono tone="faint">
           {t('dashboard.converter.chartRange', {
-            high: highFormatted,
-            low: lowFormatted
+            high: formatMaskedBtcPrice(
+              chart.maxPrice,
+              fiatCurrency,
+              privacyMode
+            ),
+            low: formatMaskedBtcPrice(chart.minPrice, fiatCurrency, privacyMode)
           })}
         </SSDashboardMeta>
-        {changeLabel !== '' && (
+        {changeLabel !== null && (
           <SSText
             size="xs"
             type="mono"
@@ -187,11 +204,17 @@ function SSDashboardPriceChart({
                   : Colors.mutedRed
             }}
           >
-            {changeLabel}{' '}
-            {t('dashboard.converter.chartPeriod', { days: chart.periodDays })}
+            {changeLabel} ({getChartPeriodLabel(chart)})
           </SSText>
         )}
       </SSHStack>
+      {intervals && intervals.length > 0 && onSelectInterval && (
+        <IntervalBar
+          intervals={intervals}
+          selectedInterval={selectedInterval ?? chart.interval}
+          onSelectInterval={onSelectInterval}
+        />
+      )}
     </SSVStack>
   )
 }
@@ -213,6 +236,12 @@ const styles = StyleSheet.create({
   },
   footerRow: {
     alignItems: 'baseline'
+  },
+  intervalPill: {
+    flex: 1
+  },
+  intervalRow: {
+    paddingTop: 4
   }
 })
 

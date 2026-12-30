@@ -5,6 +5,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   RefreshControl,
+  ScrollView,
   StyleSheet,
   useWindowDimensions,
   View
@@ -33,6 +34,7 @@ import SSArkBalanceBreakdown from '@/components/SSArkBalanceBreakdown'
 import SSArkBoardingBanner from '@/components/SSArkBoardingBanner'
 import SSArkExitConfirmModal from '@/components/SSArkExitConfirmModal'
 import SSArkMovementCard from '@/components/SSArkMovementCard'
+import SSArkOnchainWalletNotice from '@/components/SSArkOnchainWalletNotice'
 import SSArkRefreshCard from '@/components/SSArkRefreshCard'
 import SSArkVtxoCard from '@/components/SSArkVtxoCard'
 import SSButton from '@/components/SSButton'
@@ -91,6 +93,10 @@ import type { ArkMovement } from '@/types/models/Ark'
 import { getArkBalanceBreakdown } from '@/utils/ark'
 import { countUsedArkAddresses } from '@/utils/arkAddress'
 import {
+  getArkWalletLoadErrorMessage,
+  getArkWalletLoadRetryMessage
+} from '@/utils/arkError'
+import {
   countArkVtxosNearExpiry,
   getArkExitsRoute,
   getArkExitStatusLine,
@@ -120,6 +126,7 @@ const VTXOS_TAB_INDEX = 2
 const SCENE_LOADER_SIZE = 32
 const REFRESH_PROGRESS_VIEW_OFFSET = 9999
 const SELECTION_ICON_SIZE = 15
+const SELECTION_BAR_CLEARANCE = 160
 const STATUS_CHEVRON_SIZE = 8
 
 type ArkTabKey = 'transactions' | 'addresses' | 'vtxos' | 'refreshes'
@@ -132,15 +139,21 @@ export default function ArkAccountDetailPage() {
   const router = useRouter()
   const { id } = useLocalSearchParams<{ id: string }>()
   const { width } = useWindowDimensions()
-  const [accounts, cachedBalance, cachedOnchainBalance, autoBoardDisabled] =
-    useArkStore(
-      useShallow((state) => [
-        state.accounts,
-        state.balances[id],
-        state.onchainBalances[id],
-        state.autoBoardDisabledIds.includes(id)
-      ])
-    )
+  const [
+    accounts,
+    cachedBalance,
+    cachedOnchainBalance,
+    cachedStats,
+    autoBoardDisabled
+  ] = useArkStore(
+    useShallow((state) => [
+      state.accounts,
+      state.balances[id],
+      state.onchainBalances[id],
+      state.stats[id],
+      state.autoBoardDisabledIds.includes(id)
+    ])
+  )
   const account = accounts.find((a) => a.id === id)
 
   const walletQuery = useArkWallet(id)
@@ -193,6 +206,7 @@ export default function ArkAccountDetailPage() {
     accountId: id,
     enabled: !autoBoardDisabled
   })
+  const hasOnchainCoins = autoBoard.confirmedSats + autoBoard.pendingSats > 0
   const totalSize = total > 1_000_000_000 ? '4xl' : '6xl'
   const isLoading =
     (walletQuery.isLoading || balanceQuery.isLoading) && !balance
@@ -248,23 +262,42 @@ export default function ArkAccountDetailPage() {
     count: number
   }[] = [
     {
-      count: transactions.length,
+      count: movementsQuery.data
+        ? transactions.length
+        : (cachedStats?.numberOfTransactions ?? 0),
       key: 'transactions',
       label: t('accounts.totalTransactions')
     },
     {
-      count: countUsedArkAddresses(addresses),
+      count: walletQuery.data
+        ? countUsedArkAddresses(addresses)
+        : (cachedStats?.numberOfAddresses ?? 0),
       key: 'addresses',
       label: t('ark.tab.addresses')
     },
-    { count: vtxos.length, key: 'vtxos', label: t('ark.tab.vtxos') },
     {
-      count: refreshes.length,
+      count: vtxosQuery.data ? vtxos.length : (cachedStats?.numberOfVtxos ?? 0),
+      key: 'vtxos',
+      label: t('ark.tab.vtxos')
+    },
+    {
+      count: movementsQuery.data
+        ? refreshes.length
+        : (cachedStats?.numberOfRefreshes ?? 0),
       key: 'refreshes',
       label: t('ark.tab.refreshes')
     }
   ]
   const routes: ArkTabRoute[] = tabConfig.map((tab) => ({ key: tab.key }))
+
+  function getEmptyLabel(emptyLabel: string) {
+    if (walletQuery.isLoading) {
+      return t('common.loading')
+    }
+    return walletQuery.error
+      ? getArkWalletLoadErrorMessage(walletQuery.error)
+      : emptyLabel
+  }
 
   function syncAccount() {
     syncMutation.mutate()
@@ -560,7 +593,7 @@ export default function ArkAccountDetailPage() {
           ListEmptyComponent={
             movementsQuery.isLoading ? null : (
               <SSVStack style={styles.emptyContainer}>
-                <SSText color="muted">{emptyLabel}</SSText>
+                <SSText color="muted">{getEmptyLabel(emptyLabel)}</SSText>
               </SSVStack>
             )
           }
@@ -639,17 +672,23 @@ export default function ArkAccountDetailPage() {
       return renderListWithLoader(
         <>
           {renderVtxosControls()}
-          <SSPackedBubbleChart
-            data={arkVtxosToBubbleData(
-              vtxos,
-              selectedSpendableIds,
-              privacyMode
-            )}
-            emptyText={t('ark.vtxo.empty')}
-            width={width}
-            height={width * 0.8}
-            onPress={handleVtxoBubblePress}
-          />
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={hasSelection && styles.aboveSelectionBar}
+            refreshControl={renderRefreshControl(refreshing)}
+          >
+            <SSPackedBubbleChart
+              data={arkVtxosToBubbleData(
+                vtxos,
+                selectedSpendableIds,
+                privacyMode
+              )}
+              emptyText={getEmptyLabel(t('ark.vtxo.empty'))}
+              width={width}
+              height={width * 0.8}
+              onPress={handleVtxoBubblePress}
+            />
+          </ScrollView>
         </>,
         refreshing
       )
@@ -663,13 +702,18 @@ export default function ArkAccountDetailPage() {
           keyExtractor={(item) => item.key}
           getItemType={(item) => item.type}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[
+            styles.listContent,
+            hasSelection && styles.aboveSelectionBar
+          ]}
           refreshControl={renderRefreshControl(refreshing)}
           renderItem={renderVtxoItem}
           ListEmptyComponent={
             vtxosQuery.isLoading ? null : (
               <SSVStack style={styles.emptyContainer}>
-                <SSText color="muted">{t('ark.vtxo.empty')}</SSText>
+                <SSText color="muted">
+                  {getEmptyLabel(t('ark.vtxo.empty'))}
+                </SSText>
               </SSVStack>
             )
           }
@@ -703,7 +747,9 @@ export default function ArkAccountDetailPage() {
                     {t('ark.error.addressList')}
                   </SSText>
                 ) : (
-                  <SSText color="muted">{t('ark.address.empty')}</SSText>
+                  <SSText color="muted">
+                    {getEmptyLabel(t('ark.address.empty'))}
+                  </SSText>
                 )}
               </SSVStack>
             )
@@ -813,6 +859,9 @@ export default function ArkAccountDetailPage() {
                 privacyMode={privacyMode}
               />
             )}
+            {hasOnchainCoins && (
+              <SSArkOnchainWalletNotice conflict={autoBoard.conflict} />
+            )}
             {autoBoard.status === 'failed' && (
               <SSText
                 size="xs"
@@ -829,8 +878,13 @@ export default function ArkAccountDetailPage() {
               </SSText>
             )}
             {!!loadError && !isLoading && (
-              <SSText style={{ color: Colors.warning }} size="xs" center>
-                {t('ark.error.walletLoad')}
+              <SSText
+                style={{ color: Colors.warning }}
+                size="xs"
+                center
+                onPress={syncAccount}
+              >
+                {getArkWalletLoadRetryMessage(loadError)}
               </SSText>
             )}
           </SSVStack>
@@ -1041,6 +1095,9 @@ function renderSeparator() {
 }
 
 const styles = StyleSheet.create({
+  aboveSelectionBar: {
+    paddingBottom: SELECTION_BAR_CLEARANCE
+  },
   actionRow: {
     marginBottom: 8,
     paddingVertical: 12,

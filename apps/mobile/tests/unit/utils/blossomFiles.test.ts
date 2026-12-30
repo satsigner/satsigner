@@ -1,8 +1,9 @@
-import { fetchKind10063Servers } from '@/api/blossom'
+import { fetchKind10063Servers, listBlossomFiles } from '@/api/blossom'
 import { NOSTR_BLOSSOM_DEFAULT_SERVER } from '@/constants/nostr'
 import {
   buildBlossomFileDetailItems,
   deduplicateBlossomFilesBySha256,
+  fetchAllBlossomFiles,
   filterBlossomFilesByType,
   findBlossomFileBySha256,
   formatBlossomFileSize,
@@ -16,7 +17,8 @@ import {
 
 jest.mock<typeof import('@/api/blossom')>('@/api/blossom', () => ({
   ...jest.requireActual<typeof import('@/api/blossom')>('@/api/blossom'),
-  fetchKind10063Servers: jest.fn()
+  fetchKind10063Servers: jest.fn(),
+  listBlossomFiles: jest.fn()
 }))
 
 jest.mock<typeof import('@/locales')>('@/locales', () => ({
@@ -212,5 +214,42 @@ describe('resolveBlossomServers', () => {
     await expect(
       resolveBlossomServers(PUBKEY_HEX, [], RELAYS)
     ).resolves.toStrictEqual([NOSTR_BLOSSOM_DEFAULT_SERVER])
+  })
+
+  it('falls back to the default upload server when no relay can be reached', async () => {
+    jest
+      .mocked(fetchKind10063Servers)
+      .mockRejectedValueOnce(new Error('No relay reachable'))
+    await expect(
+      resolveBlossomServers(PUBKEY_HEX, [], RELAYS)
+    ).resolves.toStrictEqual([NOSTR_BLOSSOM_DEFAULT_SERVER])
+  })
+})
+
+describe('fetchAllBlossomFiles', () => {
+  const PUBKEY_HEX = 'a'.repeat(64)
+  const SERVERS = ['https://a.example', 'https://b.example']
+  const file = {
+    sha256: 'hash-a',
+    size: 1,
+    uploaded: 1,
+    url: 'https://a.example/hash-a'
+  }
+
+  it('lists the files of the servers that answered', async () => {
+    jest
+      .mocked(listBlossomFiles)
+      .mockRejectedValueOnce(new Error('Server down'))
+      .mockResolvedValueOnce([file])
+    await expect(
+      fetchAllBlossomFiles(SERVERS, PUBKEY_HEX)
+    ).resolves.toStrictEqual([file])
+  })
+
+  it('fails when no server answered', async () => {
+    jest.mocked(listBlossomFiles).mockRejectedValue(new Error('Server down'))
+    await expect(fetchAllBlossomFiles(SERVERS, PUBKEY_HEX)).rejects.toThrow(
+      'Server down'
+    )
   })
 })

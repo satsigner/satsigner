@@ -4,11 +4,9 @@ import { useMemo } from 'react'
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { GestureDetector } from 'react-native-gesture-handler'
 import Animated from 'react-native-reanimated'
-import { useShallow } from 'zustand/react/shallow'
 
 import {
   BLOCK_WIDTH,
-  LINK_MAX_WIDTH,
   NODE_WIDTH,
   SANKEY_CURRENT_TX_EXTENT_MIN_INNER_HEIGHT_PX,
   SANKEY_CURRENT_TX_EXTENT_ROW_SCALE,
@@ -20,27 +18,31 @@ import {
 import { useGestures } from '@/hooks/useGestures'
 import type { TxNode } from '@/hooks/useNodesAndLinks'
 import { t } from '@/locales'
-import { usePriceStore } from '@/store/price'
 import type { Output } from '@/types/models/Output'
 import type { Utxo } from '@/types/models/Utxo'
+import type { DisplayPreferences } from '@/types/ui/displayPreferences'
 import {
   equalizeSankeyColumnsByDepthH,
   minSankeyStackedColumnInnerHeightPx
 } from '@/utils/equalizeSankeyColumnLayout'
 import { getFeePercentage, isHighMinerFee } from '@/utils/feeWarnings'
+import { satsToFiat } from '@/utils/fiat'
 import { formatAddress, formatNumber, formatTxId } from '@/utils/format'
 import { getSankeyExtentTopPx } from '@/utils/sankeyExtent'
 import { buildSankeyRibbonPlan } from '@/utils/sankeyFlowWidths'
 import { resolveSankeyInputLabel } from '@/utils/sankeyInputLabel'
 import { layoutSankeyGraph } from '@/utils/sankeyLayout'
 import { getSankeyLinkEndId } from '@/utils/sankeyLinkEnd'
+import { getSankeyNodeHitBox } from '@/utils/sankeyNodeHitBox'
 import {
   CHART_REMAINING_BALANCE_LOCAL_ID,
   classifyChartOutputs
 } from '@/utils/stonewall'
 import { estimateTransactionSize } from '@/utils/transaction'
+import type { MultisigSpendPolicy, TransactionSize } from '@/utils/transaction'
 import {
   getOutputMaxAllowedSats,
+  getPaidFeeRate,
   isTransactionUnderfunded
 } from '@/utils/transactionFunding'
 import { getUtxoOutpoint } from '@/utils/utxo'
@@ -51,11 +53,18 @@ import SSSankeyLinks from './SSSankeyLinks'
 import SSSankeyNodes from './SSSankeyNodes'
 import SSText from './SSText'
 
-type SSCurrentTransactionChartProps = {
+type SSCurrentTransactionChartProps = Pick<
+  DisplayPreferences,
+  'btcPrice' | 'fiatCurrency' | 'fiatEnabled'
+> & {
   inputs: Map<string, Utxo>
   outputs: (Omit<Output, 'to'> & { to?: string })[]
   feeRate: number
+  /** Size of the transaction as it will be built, when the caller knows it. */
+  knownSize?: TransactionSize
   effectiveMinerFeeSats?: number
+  /** Sizes the inputs of a multisig account by its policy. */
+  multisig?: MultisigSpendPolicy
   elevatedFeeRateHighlight?: boolean
   suppressUnderfundedWarning?: boolean
   onPressInput?: (outpoint: string) => void
@@ -75,7 +84,9 @@ function SSCurrentTransactionChart({
   inputs: inputMap,
   outputs: outputArray,
   feeRate: feeRateProp,
+  knownSize,
   effectiveMinerFeeSats,
+  multisig,
   elevatedFeeRateHighlight = false,
   suppressUnderfundedWarning = false,
   onPressInput,
@@ -84,12 +95,11 @@ function SSCurrentTransactionChart({
   ownAddresses = NO_OWN_ADDRESSES,
   txLabelsById,
   outpointLabelsByRef,
-  overlayHeaderHeight
+  overlayHeaderHeight,
+  btcPrice,
+  fiatCurrency,
+  fiatEnabled
 }: SSCurrentTransactionChartProps) {
-  const [fiatCurrency, satsToFiat] = usePriceStore(
-    useShallow((state) => [state.fiatCurrency, state.satsToFiat])
-  )
-
   const inputArray = useMemo(() => [...inputMap.values()], [inputMap])
   const totalInputValue = useMemo(
     () => inputArray.reduce((sum, input) => sum + input.value, 0),
@@ -100,20 +110,13 @@ function SSCurrentTransactionChart({
     [outputArray]
   )
 
-  const baseSize = estimateTransactionSize(
-    [...inputMap.values()],
-    outputArray.map((o) => ({ ...o, to: o.to || '' }))
-  )
-
-  const baseFee = Math.round(feeRateProp * baseSize.vsize)
-
-  const hasChange = totalInputValue > totalOutputValue + baseFee
-
-  const { size: txSize, vsize: txVsize } = estimateTransactionSize(
-    [...inputMap.values()],
-    outputArray.map((o) => ({ ...o, to: o.to || '' })),
-    hasChange
-  )
+  const { size: txSize, vsize: txVsize } =
+    knownSize ??
+    estimateTransactionSize(
+      inputArray,
+      outputArray.map((o) => ({ ...o, to: o.to || '' })),
+      { multisig }
+    )
 
   const safeTxSize = Number.isNaN(txSize) ? 0 : txSize
   const safeTxVsize = Number.isNaN(txVsize) ? 0 : txVsize
@@ -237,7 +240,10 @@ function SSCurrentTransactionChart({
       ioData: {
         address: formatTxId(input.txid, 'compact'),
         fiatCurrency,
-        fiatValue: formatNumber(satsToFiat(input.value), 2),
+        fiatValue: formatNumber(
+          satsToFiat(input.value, btcPrice, fiatEnabled),
+          2
+        ),
         isInput: true,
         label: resolveSankeyInputLabel(
           input.txid,
@@ -298,7 +304,10 @@ function SSCurrentTransactionChart({
         ioData: {
           address: output?.to ? formatAddress(output?.to, 'default') : '',
           fiatCurrency,
-          fiatValue: formatNumber(satsToFiat(output.amount), 2),
+          fiatValue: formatNumber(
+            satsToFiat(output.amount, btcPrice, fiatEnabled),
+            2
+          ),
           ...(outputFlags[index] ?? {
             isChange: false,
             isFakeMix: false,
@@ -339,9 +348,16 @@ function SSCurrentTransactionChart({
         ioData: {
           elevatedFeeRate,
           feePercentage: Math.round(feePercentage * 10_000) / 100,
-          feeRate: feeRateProp,
+          feeRate: getPaidFeeRate({
+            chosenFeeRate: feeRateProp,
+            minerFeeSats: minerFee,
+            vsize: safeTxVsize
+          }),
           fiatCurrency,
-          fiatValue: formatNumber(satsToFiat(minerFee), 2),
+          fiatValue: formatNumber(
+            satsToFiat(minerFee, btcPrice, fiatEnabled),
+            2
+          ),
           higherFee,
           text: t('transaction.build.minerFee'),
           value: minerFee // round to 2 decimals
@@ -363,7 +379,8 @@ function SSCurrentTransactionChart({
     minerFee,
     feeRateProp,
     elevatedFeeRateHighlight,
-    satsToFiat,
+    btcPrice,
+    fiatEnabled,
     fiatCurrency,
     ownAddresses,
     suppressUnderfundedWarning,
@@ -433,26 +450,7 @@ function SSCurrentTransactionChart({
 
   const { links, nodes } = layoutResult
 
-  const nodeStyles = nodes.map((node) => {
-    const isBlock = node.type === 'block'
-    const blockNodeHeight =
-      isBlock && node.ioData?.txSize ? (node.ioData?.txSize ?? 0) * 0.1 : 0
-
-    const safeX0 = Number.isNaN(node.x0) ? 0 : (node.x0 ?? 0)
-    const safeY0 = Number.isNaN(node.y0) ? 0 : (node.y0 ?? 0)
-    const safeY1 = Number.isNaN(node.y1) ? 0 : (node.y1 ?? 0)
-    const slotHeight = Math.max(0, safeY1 - safeY0)
-
-    return {
-      height: isBlock
-        ? Math.max(blockNodeHeight, LINK_MAX_WIDTH)
-        : Math.max(slotHeight, 1),
-      localId: node.localId,
-      width: isBlock ? BLOCK_WIDTH : NODE_WIDTH,
-      x: isBlock ? safeX0 + (NODE_WIDTH - BLOCK_WIDTH) / 2 : safeX0,
-      y: safeY0
-    }
-  })
+  const nodeStyles = nodes.map((node) => getSankeyNodeHitBox(node))
 
   const transformedLinks = links.map((link) => ({
     source: getSankeyLinkEndId(link.source),

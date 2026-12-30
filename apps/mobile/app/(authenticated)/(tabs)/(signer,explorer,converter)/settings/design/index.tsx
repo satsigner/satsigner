@@ -44,6 +44,7 @@ function DesignIndexScreen() {
     <>
       <Stack.Screen
         options={{
+          headerRight: undefined,
           headerTitle: () => (
             <SSText uppercase>{t('settings.developer.design')}</SSText>
           )

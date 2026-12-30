@@ -7,6 +7,7 @@ import SSText from '@/components/SSText'
 import SSTransactionDetails from '@/components/SSTransactionDetails'
 import { useNostrMessage } from '@/hooks/useNostrMessage'
 import type { AuthorDisplayInfo } from '@/hooks/useNostrMessage'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
@@ -104,7 +105,8 @@ function AuthorName({ author, isOwn }: AuthorNameProps) {
 }
 
 function AuthorAvatar({ author }: { author: AuthorDisplayInfo }) {
-  if (author.picture) {
+  const isNostrAllowed = useServiceAccess('nostr')
+  if (isNostrAllowed && author.picture) {
     return (
       <Image
         source={{ uri: author.picture }}

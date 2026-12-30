@@ -1,6 +1,8 @@
 import {
   SANKEY_BAND_HEIGHT_MAX_PX,
   SANKEY_BAND_HEIGHT_MIN_PX,
+  SANKEY_BLOCK_TX_STRIP_MAX_PX,
+  SANKEY_BLOCK_TX_STRIP_PX_PER_BYTE,
   SANKEY_RIBBON_DUST_MIN_PX
 } from '@/constants/sankey'
 
@@ -11,13 +13,13 @@ export type SankeyRibbonPlan = {
   linkWidthByKey: ReadonlyMap<string, number>
 }
 
-type RibbonNode = {
+export type RibbonNode = {
   id: string
   type: string
   value?: number
 }
 
-type RibbonLink = {
+export type RibbonLink = {
   source: string
   target: string
   value: number
@@ -35,6 +37,14 @@ export function totalThroughputToBandHeight(totalValue: number): number {
   return Math.min(
     Math.max(raw, SANKEY_BAND_HEIGHT_MIN_PX),
     SANKEY_BAND_HEIGHT_MAX_PX
+  )
+}
+
+export function txSizeToBlockStripHeight(txSize?: number): number {
+  const rawHeight = txSize ? txSize * SANKEY_BLOCK_TX_STRIP_PX_PER_BYTE : 0
+  return Math.min(
+    Math.max(rawHeight, SANKEY_BAND_HEIGHT_MIN_PX),
+    SANKEY_BLOCK_TX_STRIP_MAX_PX
   )
 }
 

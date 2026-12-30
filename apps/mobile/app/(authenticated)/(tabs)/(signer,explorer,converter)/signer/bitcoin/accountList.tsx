@@ -18,6 +18,7 @@ import SSAmountDisplay from '@/components/SSAmountDisplay'
 import SSBlockFeePriceRow from '@/components/SSBlockFeePriceRow'
 import SSButton from '@/components/SSButton'
 import SSConnectionStatusIndicator from '@/components/SSConnectionStatusIndicator'
+import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSPressable from '@/components/SSPressable'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
@@ -39,6 +40,7 @@ import useAccountBuilderFinish from '@/hooks/useAccountBuilderFinish'
 import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import useAccountsFingerprints from '@/hooks/useAccountsFingerprints'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
+import { useFetchBitcoinPrice } from '@/hooks/useFetchBitcoinPrice'
 import { useFiatData } from '@/hooks/useFiatData'
 import { useNetworkInfo } from '@/hooks/useNetworkInfo'
 import useSyncAccountWithAddress from '@/hooks/useSyncAccountWithAddress'
@@ -130,6 +132,7 @@ export default function AccountList() {
     ])
   )
   const { fiatPriceApiUrl, showCurrentFiat } = useFiatData()
+  useFetchBitcoinPrice()
   const [
     clearAccount,
     getAccountData,
@@ -213,7 +216,13 @@ export default function AccountList() {
 
   const [connectionStatus, , serverPrivacy, connectionParts] =
     useVerifyConnection()
-  const { blockHeight, nextBlockFee, blockHeightSource } = useNetworkInfo()
+  const {
+    blockHeight,
+    blockHeightSource,
+    isFetchingNetworkInfo,
+    nextBlockFee,
+    refetchNetworkInfo
+  } = useNetworkInfo()
 
   async function syncAccounts() {
     if (connectionMode !== 'auto') {
@@ -254,15 +263,17 @@ export default function AccountList() {
     await Promise.allSettled(
       eligibleAccounts.map(async (account) => {
         const isImportAddress = account.keys[0].creationType === 'importAddress'
-        const updated = isImportAddress
-          ? await syncAccountWithAddress(account, failures.report)
-          : await syncAccountWithWallet(
-              account,
-              wallets[account.id]!,
-              false,
-              false,
-              failures.report
-            )
+        const wallet = wallets[account.id]
+        const updated =
+          wallet && !isImportAddress
+            ? await syncAccountWithWallet(
+                account,
+                wallet,
+                false,
+                false,
+                failures.report
+              )
+            : await syncAccountWithAddress(account, failures.report)
         if (updated) {
           updateAccount(updated)
         }
@@ -275,12 +286,19 @@ export default function AccountList() {
     syncAccounts()
   }, [network]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    if (!showCurrentFiat) {
+  const [isManualFetching, setIsManualFetching] = useState(false)
+
+  async function fetchNetworkData() {
+    if (isManualFetching) {
       return
     }
-    fetchPrices(fiatPriceApiUrl)
-  }, [fetchPrices, fiatPriceApiUrl, showCurrentFiat])
+    setIsManualFetching(true)
+    await Promise.allSettled([
+      refetchNetworkInfo(),
+      showCurrentFiat ? fetchPrices(fiatPriceApiUrl) : Promise.resolve()
+    ])
+    setIsManualFetching(false)
+  }
 
   function handleOnNavigateToAddAccount() {
     clearAccount()
@@ -543,16 +561,10 @@ export default function AccountList() {
       return
     }
     if (connectionMode === 'auto') {
-      const isWalletType = [
-        'segwit',
-        'legacy',
-        'watchonlyXpub',
-        'multisig'
-      ].includes(type)
-      const updatedAccount = isWalletType
+      const updatedAccount = data.wallet
         ? await syncAccountWithWallet(
             data.accountWithEncryptedSecret,
-            data.wallet!
+            data.wallet
           )
         : await syncAccountWithAddress(data.accountWithEncryptedSecret)
       if (updatedAccount) {
@@ -786,7 +798,17 @@ export default function AccountList() {
               fiatCurrency={fiatCurrency}
               nextBlockFee={nextBlockFee}
               blockHeightSource={blockHeightSource}
-              onPress={() => router.navigate('/explorer/chaintip')}
+              onPress={() =>
+                router.navigate({
+                  params: { network },
+                  pathname: '/explorer/chaintip'
+                })
+              }
+            />
+            <SSManualFetchButton
+              loading={isManualFetching || isFetchingNetworkInfo}
+              onPress={fetchNetworkData}
+              style={{ height: 36, marginVertical: 8 }}
             />
             <SSHStack
               gap="xxs"
@@ -900,6 +922,7 @@ export default function AccountList() {
         visible={passwordPrompt.prompt.visible}
         reason={passwordPrompt.prompt.reason}
         error={passwordPrompt.prompt.error}
+        locked={passwordPrompt.prompt.locked}
         submitting={passwordPrompt.prompt.submitting}
         onSubmit={passwordPrompt.submit}
         onCancel={passwordPrompt.cancel}

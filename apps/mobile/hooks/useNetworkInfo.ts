@@ -6,6 +6,7 @@ import ElectrumClient, { closeElectrumClientQuietly } from '@/api/electrum'
 import Esplora from '@/api/esplora'
 import { fetchBackendNextBlockFee } from '@/api/explorerMempool'
 import BitcoinRpc from '@/api/rpc'
+import { useAutoConnection } from '@/hooks/useAutoConnection'
 import useMempoolOracle from '@/hooks/useMempoolOracle'
 import { useBlockchainStore } from '@/store/blockchain'
 import type {
@@ -144,7 +145,10 @@ export function useNetworkInfo() {
   const mempoolUrl = configsMempool[selectedNetwork]
   const oracle = useMempoolOracle(selectedNetwork)
 
-  const { data } = useQuery({
+  const isAuto = useAutoConnection()
+
+  const { data, isFetching, refetch } = useQuery({
+    enabled: isAuto,
     gcTime: 0,
     queryFn: async () => {
       const result = await fetchNetworkInfo(
@@ -174,6 +178,8 @@ export function useNetworkInfo() {
     blockHeight: data?.blockHeight ?? null,
     blockHeightSource: data?.blockHeightSource ?? 'mempool',
     feeSource: data?.feeSource ?? null,
-    nextBlockFee
+    isFetchingNetworkInfo: isFetching,
+    nextBlockFee,
+    refetchNetworkInfo: refetch
   }
 }

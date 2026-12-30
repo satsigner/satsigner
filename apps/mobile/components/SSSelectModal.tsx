@@ -1,6 +1,5 @@
 import { Modal, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Toaster } from 'sonner-native'
 
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
@@ -8,6 +7,7 @@ import { t } from '@/locales'
 import { Colors } from '@/styles'
 
 import SSButton from './SSButton'
+import SSModalToaster from './SSModalToaster'
 import SSText from './SSText'
 
 type SSSelectModalProps = {
@@ -37,11 +37,9 @@ function SSSelectModal({
         style={{
           backgroundColor: Colors.black,
           flex: 1,
-          paddingBottom: insets.bottom,
           paddingTop: insets.top
         }}
       >
-        <Toaster />
         <SSMainLayout black style={{ paddingBottom: 20 }}>
           <ScrollView>
             <SSVStack gap="lg">
@@ -81,6 +79,7 @@ function SSSelectModal({
             />
           </SSVStack>
         </SSMainLayout>
+        <SSModalToaster />
       </View>
     </Modal>
   )

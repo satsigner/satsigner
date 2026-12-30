@@ -1,3 +1,5 @@
+import * as bitcoinjs from 'bitcoinjs-lib'
+
 import {
   boardArkPsbt,
   fetchArkServerInfo,
@@ -6,11 +8,13 @@ import {
   listArkPendingBoards
 } from '@/api/ark'
 import {
+  ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
   ARK_BOARD_PAYJOIN_NATIVE_MISSING,
   ARK_LEGACY_BOARD_FUNDING_MISMATCH
 } from '@/constants/ark'
 import { t } from '@/locales'
 import {
+  blockMovedPaymentFeeBump,
   cosignArkBoardFunding,
   prepareArkBoardFromAccount
 } from '@/services/arkBoardFunding'
@@ -52,8 +56,14 @@ const ARK_ACCOUNT_ID = 'ark-1'
 const BOARD_ADDRESS = 'tb1pboard'
 const BOARD_LIFETIME_BLOCKS = 432
 const BOARD_TXID = 'b'.repeat(64)
+const BOARD_SESSION_LEFT_MS = 5000
 const SERVER_VTXO_LIFETIME = 4320
 const USER_PUBKEY = `02${'11'.repeat(32)}`
+const BOARD_SESSION = {
+  ephemeralServerPubkey: `03${'22'.repeat(32)}`,
+  expiresAt: Date.now() + ARK_BOARD_COSIGN_SESSION_WINDOW_MS,
+  serverPubNonce: '33'.repeat(66)
+}
 
 const SERVER_INFO = {
   maxVtxoExitDepth: 12,
@@ -106,6 +116,7 @@ function boardIntent(overrides: Partial<ArkBoardIntent> = {}): ArkBoardIntent {
     expiryHeight: 1000 + BOARD_LIFETIME_BLOCKS,
     lifetimeBlocks: BOARD_LIFETIME_BLOCKS,
     serverId: 'second',
+    session: BOARD_SESSION,
     userPubkey: USER_PUBKEY,
     ...overrides
   }
@@ -152,6 +163,7 @@ describe('arkBoardFunding service', () => {
     jest.mocked(getArkBoardFundingAddress).mockResolvedValue({
       address: BOARD_ADDRESS,
       expiryHeight: 1000 + BOARD_LIFETIME_BLOCKS,
+      session: BOARD_SESSION,
       userPubkey: USER_PUBKEY
     })
 
@@ -162,6 +174,7 @@ describe('arkBoardFunding service', () => {
     })
 
     expect(intent.lifetimeBlocks).toBe(BOARD_LIFETIME_BLOCKS)
+    expect(intent.session).toStrictEqual(BOARD_SESSION)
     expect(useArkStore.getState().boardIntents[BOARD_ADDRESS]).toStrictEqual(
       intent
     )
@@ -178,6 +191,54 @@ describe('arkBoardFunding service', () => {
       'cosign-psbt-base64',
       boardIntent()
     )
+  })
+
+  it('refuses to cosign once the server cosign session has closed', async () => {
+    jest.mocked(fetchArkTipHeight).mockResolvedValue(1100)
+    const intent = boardIntent({
+      session: { ...BOARD_SESSION, expiresAt: Date.now() - 1 }
+    })
+
+    await expect(cosign(intent)).rejects.toThrow(
+      t('ark.board.cosign.error.sessionExpired')
+    )
+    expect(boardArkPsbt).not.toHaveBeenCalled()
+  })
+
+  it('refuses to cosign when the session closes while freshness is checked', async () => {
+    const now = Date.now()
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
+    try {
+      jest.mocked(fetchArkTipHeight).mockImplementation(() => {
+        clock.mockReturnValue(now + BOARD_SESSION_LEFT_MS)
+        return Promise.resolve(1100)
+      })
+      const intent = boardIntent({
+        session: { ...BOARD_SESSION, expiresAt: now + BOARD_SESSION_LEFT_MS }
+      })
+
+      await expect(cosign(intent)).rejects.toThrow(
+        t('ark.board.cosign.error.sessionExpired')
+      )
+      expect(boardArkPsbt).not.toHaveBeenCalled()
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
+  it('cosigns a board already registered even after its session closed', async () => {
+    jest.mocked(fetchArkTipHeight).mockResolvedValue(1100)
+    jest
+      .mocked(listArkPendingBoards)
+      .mockResolvedValue([
+        { amountSats: 50_000, txid: BOARD_TXID, vtxoId: 'vtxo-board' }
+      ])
+    const intent = boardIntent({
+      session: { ...BOARD_SESSION, expiresAt: Date.now() - 1 }
+    })
+
+    await expect(cosign(intent)).resolves.toBe(BOARD_TXID)
+    expect(boardArkPsbt).not.toHaveBeenCalled()
   })
 
   it('refuses to cosign once less than half the intent lifetime is left', async () => {
@@ -245,5 +306,43 @@ describe('arkBoardFunding service', () => {
         t('ark.board.error.payjoinNative')
       )
     })
+  })
+})
+
+describe('blockMovedPaymentFeeBump', () => {
+  const { testnet } = bitcoinjs.networks
+
+  function addressFor(fill: number): string {
+    return bitcoinjs.address.toBech32(Buffer.alloc(20, fill), 0, testnet.bech32)
+  }
+
+  function txPaying(address: string) {
+    const tx = new bitcoinjs.Transaction()
+    tx.addInput(Buffer.alloc(32, 0xaa), 0)
+    tx.addOutput(bitcoinjs.address.toOutputScript(address, testnet), 1000n)
+    return tx
+  }
+
+  beforeEach(() => {
+    useArkStore.setState({ boardFundingTxids: [] })
+  })
+
+  it('blocks a transaction whose payment moved to another address', () => {
+    const tx = txPaying(addressFor(0x44))
+    blockMovedPaymentFeeBump({
+      network: 'signet',
+      outputs: [{ to: addressFor(0x22) }],
+      signedTxHex: tx.toHex()
+    })
+    expect(useArkStore.getState().boardFundingTxids).toStrictEqual([tx.getId()])
+  })
+
+  it('leaves a transaction that pays the address the user entered', () => {
+    blockMovedPaymentFeeBump({
+      network: 'signet',
+      outputs: [{ to: addressFor(0x22) }],
+      signedTxHex: txPaying(addressFor(0x22)).toHex()
+    })
+    expect(useArkStore.getState().boardFundingTxids).toHaveLength(0)
   })
 })

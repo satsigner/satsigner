@@ -55,9 +55,9 @@ function createScanThroughputTracker() {
     samples = samples.filter((sample) => now - sample.at <= SAMPLE_WINDOW_MS)
 
     let blocksPerSec: number | null = null
-    if (samples.length >= 2) {
-      const [first] = samples
-      const latest = samples.at(-1)!
+    const [first] = samples
+    const latest = samples.at(-1)
+    if (samples.length >= 2 && latest) {
       const elapsedMs = latest.at - first.at
       const deltaBlocks = latest.height - first.height
       if (elapsedMs >= MIN_SAMPLE_SPAN_MS && deltaBlocks >= 0) {

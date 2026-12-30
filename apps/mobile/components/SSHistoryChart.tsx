@@ -1,14 +1,11 @@
 import { Canvas, Group, Path, rect } from '@shopify/react-native-skia'
-import { format } from 'd3-format'
 import { scaleLinear, scaleTime } from 'd3-scale'
 import { area, curveStepAfter, line } from 'd3-shape'
 import { memo, useMemo, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { GestureDetector } from 'react-native-gesture-handler'
 import { useDerivedValue } from 'react-native-reanimated'
-import { useShallow } from 'zustand/react/shallow'
 
-import { getLocalPriceCloses } from '@/api/localPrices'
 import {
   MemoizedCursorRenderer,
   MemoizedHistoryChartAreaSeries,
@@ -18,22 +15,20 @@ import {
   MemoizedXScaleRenderer,
   MemoizedYScaleRenderer
 } from '@/components/SSHistoryChartRenderers'
-import { useFiatData } from '@/hooks/useFiatData'
 import { useGeistFonts } from '@/hooks/useGeistFonts'
 import {
   useHistoryChartGestures,
   useHistoryChartLabels,
   useHistoryChartViewport
 } from '@/hooks/useHistoryChart'
-import { useChartSettingStore } from '@/store/chartSettings'
-import { usePriceStore } from '@/store/price'
-import { useSettingsStore } from '@/store/settings'
 import { Colors, Typography } from '@/styles'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
 import type { Rectangle } from '@/types/ui/geometry'
-import type { HistoryChartData } from '@/types/ui/historyChart'
-import { isHistoricalFiatAvailable } from '@/utils/fiat'
+import type {
+  HistoryChartData,
+  HistoryChartDisplay
+} from '@/types/ui/historyChart'
 import {
   buildBalanceHistory,
   buildChartData,
@@ -52,8 +47,11 @@ import {
   fiatSeriesColor,
   fiatYDomain,
   formatFiatAxisTick,
+  formatSatsAxisTick,
   historyChartMargin,
   FIAT_AXIS_LABEL_GAP,
+  isHistoryChartFiatLineShown,
+  maskAxisTick,
   maxFiatValue,
   SATS_AXIS_LABEL_X,
   satsYDomain
@@ -69,7 +67,7 @@ const FONT_STYLE = {
   fontSize: 10
 } as const
 
-type SSHistoryChartProps = {
+type SSHistoryChartProps = HistoryChartDisplay & {
   transactions: Transaction[]
   utxos: Utxo[]
   blockchainHeight?: number
@@ -84,45 +82,26 @@ function SSHistoryChart({
   utxos,
   blockchainHeight,
   onOpenUtxo,
-  onOpenTransaction
+  onOpenTransaction,
+  btcPrice,
+  currencyUnit,
+  fiatCurrency,
+  fiatEnabled,
+  historicalFiatEnabled,
+  privacyMode,
+  useZeroPadding,
+  lockZoomToXAxis,
+  showAmount,
+  showFiatAtTxTime,
+  showFiatOnChart,
+  showFiatPercentageChange,
+  showHistoricalFiatLine,
+  showLabel,
+  showOutputField,
+  showTransactionInfo,
+  priceCloses
 }: SSHistoryChartProps) {
-  const [
-    showLabel,
-    showAmount,
-    showTransactionInfo,
-    showOutputField,
-    lockZoomToXAxis,
-    showFiatOnChart,
-    showFiatAtTxTime,
-    showFiatPercentageChange,
-    showHistoricalFiatLine
-  ] = useChartSettingStore(
-    useShallow((state) => [
-      state.showLabel,
-      state.showAmount,
-      state.showTransactionInfo,
-      state.showOutputField,
-      state.lockZoomToXAxis,
-      state.showFiatOnChart,
-      state.showFiatAtTxTime,
-      state.showFiatPercentageChange,
-      state.showHistoricalFiatLine
-    ])
-  )
-
-  const [fiatCurrency, btcPrice, satsToFiat] = usePriceStore(
-    useShallow((state) => [
-      state.fiatCurrency,
-      state.btcPrice,
-      state.satsToFiat
-    ])
-  )
-  const { showCurrentFiat, showHistoricalFiat } = useFiatData()
-  const effectiveBtcPrice = showCurrentFiat ? btcPrice : 0
-
-  const [currencyUnit, useZeroPadding] = useSettingsStore(
-    useShallow((state) => [state.currencyUnit, state.useZeroPadding])
-  )
+  const effectiveBtcPrice = fiatEnabled ? btcPrice : 0
   const zeroPadding = useZeroPadding || currencyUnit === 'btc'
 
   const [mountDate] = useState(() => new Date())
@@ -193,12 +172,11 @@ function SSHistoryChart({
     lockZoomToXAxis
   )
 
-  const showFiatLine =
-    showHistoricalFiatLine &&
-    isHistoricalFiatAvailable({
-      fetchCurrentPrices: showCurrentFiat,
-      fetchHistoricalPrices: showHistoricalFiat
-    })
+  const showFiatLine = isHistoryChartFiatLineShown({
+    fiatEnabled,
+    historicalFiatEnabled,
+    showHistoricalFiatLine
+  })
   const transactionsMap = useMemo(
     () => buildTransactionsMap(transactions),
     [transactions]
@@ -210,11 +188,11 @@ function SSHistoryChart({
     }
     return buildFiatChartPoints({
       chartData,
-      closes: getLocalPriceCloses(fiatCurrency),
+      closes: priceCloses,
       endDate: mountDate,
       startDate: earliestChartDate(chartData)
     })
-  }, [chartData, fiatCurrency, mountDate, showFiatLine])
+  }, [chartData, mountDate, priceCloses, showFiatLine])
   const fiatChartPoints = useMemo(
     () => fiatPointsInWindow(fiatSeries, startDate, endDate),
     [endDate, fiatSeries, startDate]
@@ -334,14 +312,13 @@ function SSHistoryChart({
   const linePath = lineGenerator(geometryChartData)
   const areaPath = areaGenerator(geometryChartData)
 
-  const yAxisFormatter = useMemo(() => format('.3s'), [])
-
   const txXAxisLabels = useMemo(
     () =>
       buildTxXAxisLabels({
         blockchainHeight,
         chartHeight,
         endDate,
+        privacyMode,
         showTransactionInfo,
         startDate,
         transactions,
@@ -358,7 +335,8 @@ function SSHistoryChart({
       showTransactionInfo,
       chartHeight,
       zeroPadding,
-      blockchainHeight
+      blockchainHeight,
+      privacyMode
     ]
   )
 
@@ -369,11 +347,11 @@ function SSHistoryChart({
         chartWidth,
         effectiveBtcPrice,
         fiatCurrency,
-        satsToFiat,
+        privacyMode,
         showAmount,
         showFiatAtTxTime,
         showFiatOnChart,
-        showHistoricalFiat,
+        showHistoricalFiat: historicalFiatEnabled,
         showLabel,
         transactionsMap,
         validChartData,
@@ -381,6 +359,7 @@ function SSHistoryChart({
         yScale
       }),
     [
+      privacyMode,
       showAmount,
       showLabel,
       validChartData,
@@ -390,9 +369,8 @@ function SSHistoryChart({
       chartHeight,
       showFiatOnChart,
       showFiatAtTxTime,
-      showHistoricalFiat,
+      historicalFiatEnabled,
       effectiveBtcPrice,
-      satsToFiat,
       fiatCurrency,
       transactionsMap
     ]
@@ -429,12 +407,10 @@ function SSHistoryChart({
     customFontManager,
     effectiveBtcPrice,
     fiatCurrency,
-    showAmount,
     showFiatAtTxTime,
     showFiatOnChart,
     showFiatPercentageChange,
-    showHistoricalFiat,
-    showLabel,
+    showHistoricalFiat: historicalFiatEnabled,
     transactionsMap,
     txInfoLabels,
     zeroPadding
@@ -470,7 +446,7 @@ function SSHistoryChart({
                 yScale={yScale}
                 chartHeight={chartHeight}
                 chartWidth={chartWidth}
-                yAxisFormatter={yAxisFormatter}
+                yAxisFormatter={privacyMode ? maskAxisTick : formatSatsAxisTick}
                 color={Colors.white}
                 labelX={SATS_AXIS_LABEL_X}
                 showGridLines
@@ -482,7 +458,9 @@ function SSHistoryChart({
                   yScale={fiatYScale}
                   chartHeight={chartHeight}
                   chartWidth={chartWidth}
-                  yAxisFormatter={formatFiatAxisTick}
+                  yAxisFormatter={
+                    privacyMode ? maskAxisTick : formatFiatAxisTick
+                  }
                   color={fiatColor}
                   labelX={chartWidth + FIAT_AXIS_LABEL_GAP}
                   showGridLines={false}
@@ -521,8 +499,6 @@ function SSHistoryChart({
                   fontStyle={FONT_STYLE}
                   txInfoLabels={txInfoLabels}
                   labelParagraphs={labelParagraphs}
-                  showLabel={showLabel}
-                  showAmount={showAmount}
                   zeroPadding={zeroPadding}
                   labelRectRef={labelRectRef}
                 />
@@ -551,6 +527,7 @@ function SSHistoryChart({
                   cursorY={cursorY}
                   xScale={xScale}
                   chartHeight={chartHeight}
+                  privacyMode={privacyMode}
                   zeroPadding={zeroPadding}
                 />
               </Group>
@@ -569,9 +546,4 @@ const styles = StyleSheet.create({
   }
 })
 
-export default memo(
-  SSHistoryChart,
-  (prevProps, nextProps) =>
-    prevProps.transactions === nextProps.transactions &&
-    prevProps.utxos === nextProps.utxos
-)
+export default memo(SSHistoryChart)

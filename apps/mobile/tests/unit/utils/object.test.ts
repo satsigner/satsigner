@@ -1,4 +1,4 @@
-import { isRecord, omitKey } from '@/utils/object'
+import { isRecord, omitKey, pickKeys } from '@/utils/object'
 
 describe('isRecord', () => {
   it('accepts plain objects', () => {
@@ -30,5 +30,22 @@ describe('omitKey', () => {
 
   it('returns an equal copy when the key is missing', () => {
     expect(omitKey({ a: 1 }, 'z')).toStrictEqual({ a: 1 })
+  })
+})
+
+describe('pickKeys', () => {
+  it('keeps only listed keys', () => {
+    expect(pickKeys({ a: 1, b: 2, c: 3 }, ['a', 'c'])).toStrictEqual({
+      a: 1,
+      c: 3
+    })
+  })
+
+  it('skips keys record lacks', () => {
+    expect(pickKeys({ a: 1 }, ['a', 'z'])).toStrictEqual({ a: 1 })
+  })
+
+  it('skips prototype keys', () => {
+    expect(pickKeys({ a: 1 }, ['toString'])).toStrictEqual({})
   })
 })

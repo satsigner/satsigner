@@ -14,12 +14,17 @@ import { SSIconEllipsis } from '@/components/icons'
 import SSIconButton from '@/components/SSIconButton'
 import SSNip46ApprovalModal from '@/components/SSNip46ApprovalModal'
 import SSText from '@/components/SSText'
-import { HEADER_CHROME_HIT_BOX } from '@/constants/headerChrome'
+import {
+  HEADER_CHROME_EDGE_NUDGE,
+  HEADER_CHROME_HIT_BOX
+} from '@/constants/headerChrome'
 import {
   NOSTR_CHAT_DEFAULT_SESSION_ID,
   NOSTR_PRIVACY_MASK
 } from '@/constants/nostr'
 import { MS_PER_SECOND } from '@/constants/time'
+import { useAccountKeyFingerprints } from '@/hooks/useAccountKeyFingerprints'
+import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import {
   useNostrChatProfiles,
   useNostrChatSubscription,
@@ -37,9 +42,9 @@ import { useNow } from '@/hooks/useNow'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
+import { useAccountsStore } from '@/store/accounts'
 import { useNostrStore } from '@/store/nostr'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
-import { useSettingsStore } from '@/store/settings'
 import type { NostrChatProtocol } from '@/types/models/Nostr'
 import { formatNpub } from '@/utils/format'
 import { getPubKeyHexFromNpub, safeNpubEncode } from '@/utils/nostr'
@@ -84,11 +89,20 @@ export default function NostrChatThread() {
   const identity = useNostrIdentityStore((state) =>
     state.identities.find((i) => i.npub === npub)
   )
-  const privacyMode = useSettingsStore((state) => state.privacyMode)
+  const displayPreferences = useDisplayPreferences()
+  const { privacyMode } = displayPreferences
 
   const peerPubkey = isNonEmptyString(peer) ? getPubKeyHexFromNpub(peer) : null
   const peerNpub = peerPubkey !== null ? safeNpubEncode(peerPubkey) : ''
   const peerProfile = useNostrStore((state) => state.profiles[peerNpub])
+  const canShowThread = identity !== undefined && peerPubkey !== null
+
+  const accounts = useAccountsStore((state) => state.accounts)
+  // Key secrets are decrypted only for a route that renders the thread.
+  const { data: keyFingerprintsByAccount = {} } = useAccountKeyFingerprints(
+    accounts,
+    { enabled: canShowThread }
+  )
 
   useNostrChatSubscription(identity)
   // Fetch the peer's kind 0 so the header shows their name/picture.
@@ -103,6 +117,7 @@ export default function NostrChatThread() {
     loadOlder,
     loadingOlder,
     replyParent,
+    resend,
     send,
     sending,
     setInput,
@@ -151,10 +166,23 @@ export default function NostrChatThread() {
     router.push(nostrChatMessageHref(identity.npub, messageId))
   }
 
+  async function resendOrReport(messageId: string) {
+    try {
+      await resend(messageId)
+    } catch (error) {
+      toast.error(getNostrErrorMessage(error))
+    }
+  }
+
+  function handleResend(messageId: string) {
+    void resendOrReport(messageId)
+  }
+
   const messageActions = useNostrChatMessageActions({
     messages: items.map((item) => item.dm),
     onDetails: handleOpenMessage,
-    onReply: setReplyTo
+    onReply: setReplyTo,
+    onResend: handleResend
   })
   const selectedItem = items.find(
     (item) => item.dm.id === messageActions.selectedMessage?.id
@@ -163,8 +191,10 @@ export default function NostrChatThread() {
     canReact &&
     selectedItem !== undefined &&
     isChatThreadItemDelivered(selectedItem)
+  const canResendSelected =
+    selectedItem?.canResend === true && isNonEmptyString(identity?.nsec)
 
-  if (!identity || peerPubkey === null) {
+  if (!canShowThread) {
     return (
       <SSMainLayout>
         <SSVStack itemsCenter gap="lg" style={styles.emptyContainer}>
@@ -271,7 +301,10 @@ export default function NostrChatThread() {
           headerRight: session.canManage
             ? () => (
                 <SSIconButton
-                  style={HEADER_CHROME_HIT_BOX}
+                  style={[
+                    HEADER_CHROME_HIT_BOX,
+                    { marginRight: -HEADER_CHROME_EDGE_NUDGE }
+                  ]}
                   onPress={openSessionMenu}
                   accessibilityLabel={t('nostrIdentity.chat.sessions.menu')}
                 >
@@ -303,6 +336,9 @@ export default function NostrChatThread() {
           ) : undefined
         }
         items={items}
+        accounts={accounts}
+        keyFingerprintsByAccount={keyFingerprintsByAccount}
+        displayPreferences={displayPreferences}
         formattedNpubs={formattedNpubs}
         onSend={handleSend}
         sending={sending}
@@ -348,6 +384,7 @@ export default function NostrChatThread() {
         onDetails={messageActions.handleDetails}
         onClose={messageActions.closeActions}
         onReact={canReactToSelected ? handleReact : undefined}
+        onResend={canResendSelected ? messageActions.handleResend : undefined}
       />
       <SSChatSessionMenu
         visible={sessionMenuVisible}
@@ -371,9 +408,9 @@ export default function NostrChatThread() {
       <SSNip46ApprovalModal
         visible={liveSigner.currentRequest !== null}
         request={liveSigner.currentRequest}
+        session={liveSigner.requestSession}
         onApprove={liveSigner.handleApprove}
         onReject={liveSigner.handleReject}
-        askEveryTime
       />
       {sessionState ? (
         <SSChatSessionStateSheet

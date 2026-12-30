@@ -257,18 +257,18 @@ function SeedWordsContent({
 
               <SSVStack gap="sm" style={{ paddingTop: 32 }}>
                 <SSHStack gap="sm">
-                  <SSButton
-                    label={t('account.seed.seedqr.title')}
-                    variant="outline"
-                    style={{ flex: 0.5 }}
-                    onPress={() => setSeedQRModalVisible(true)}
-                  />
                   <SSClipboardCopy
                     text={normalizedMnemonic}
                     style={{ flex: 0.5 }}
                   >
                     <SSButton label={t('common.copy')} variant="outline" />
                   </SSClipboardCopy>
+                  <SSButton
+                    label={t('account.seed.seedqr.title')}
+                    variant="outline"
+                    style={{ flex: 0.5 }}
+                    onPress={() => setSeedQRModalVisible(true)}
+                  />
                 </SSHStack>
                 <SSButton
                   label={t('common.back')}
@@ -299,6 +299,7 @@ function SeedWordsContent({
       >
         {reveal.status === 'locked' && (
           <SSPinAuth
+            passwordTitle={t('account.enter.password')}
             title={t('account.enter.pin')}
             onSuccess={handleSuccessPin}
             onTriesOver={handlePinTriesOver}
@@ -315,6 +316,7 @@ function SeedWordsContent({
       />
       <SSAccountPasswordPrompt
         error={passwordPrompt.prompt.error}
+        locked={passwordPrompt.prompt.locked}
         onCancel={passwordPrompt.cancel}
         onSubmit={passwordPrompt.submit}
         reason={passwordPrompt.prompt.reason}

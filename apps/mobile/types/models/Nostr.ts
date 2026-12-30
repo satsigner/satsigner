@@ -159,6 +159,8 @@ export const Nip46SessionSchema = z.object({
   id: z.string(),
   lastActiveAt: z.number(),
   origin: Nip46SessionOriginSchema.optional(),
+  /** When the client was told the pairing succeeded, or claimed the offer. */
+  pairedAt: z.number().optional(),
   permissions: z.record(Nip46MethodSchema, Nip46PermissionPolicySchema),
   relays: z.array(z.string()),
   secret: z.string().optional(),
@@ -203,9 +205,6 @@ export const NostrAccountSchema = z.object({
         picture: z.string().optional()
       })
     )
-    .optional(),
-  relayStatuses: z
-    .record(z.string(), z.enum(['connected', 'connecting', 'disconnected']))
     .optional(),
   relays: z.array(z.string()),
   syncStart: z.date(),
@@ -809,6 +808,13 @@ export type NostrChatConversation = Pick<
   unreadCount: number
 }
 
+/** Cached kind 0 name and picture of a peer, keyed by npub in the store. */
+export type NostrProfile = {
+  displayName?: string
+  fetchedAt?: number
+  picture?: string
+}
+
 export type NostrChatConversationItem = NostrChatConversation & {
   peerNpub: string
 }
@@ -850,6 +856,8 @@ export type NostrChatGiftWrap = NostrChatEventRef & {
 export type NostrChatThreadItem = {
   /** What the peer's agent reported for this reply; only on its messages. */
   agent?: NostrChatAgentReply
+  /** Failed, and it can be sent again exactly as it was. */
+  canResend?: boolean
   dm: NostrDM
   failed: boolean
   reactions: NostrChatReaction[]

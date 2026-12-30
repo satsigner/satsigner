@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { ARK_WALLET_QUERY_KEY } from '@/constants/ark'
+import { useArkAccess } from '@/hooks/useArkAccess'
 import { ensureArkWalletOpen } from '@/services/arkWallet'
 
 export function useArkWallet(accountId: string | null | undefined) {
-  return useQuery({
-    enabled: Boolean(accountId),
+  const isAllowed = useArkAccess(accountId)
+  const query = useQuery({
+    enabled: isAllowed && Boolean(accountId),
     gcTime: Infinity,
     queryFn: () => {
       if (!accountId) {
@@ -16,4 +18,7 @@ export function useArkWallet(accountId: string | null | undefined) {
     queryKey: [...ARK_WALLET_QUERY_KEY, accountId],
     staleTime: Infinity
   })
+  // Every Ark query waits for this answer. It stays cached after the access
+  // ends, so it must not let them run again.
+  return { ...query, data: isAllowed ? query.data : undefined }
 }

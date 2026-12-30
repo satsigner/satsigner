@@ -22,7 +22,7 @@ clean-workspace:
 
     @echo ""
     @echo "🔨 Step 3: Running expo prebuild --clean in {{mobile}}..."
-    cd {{mobile}} && pnpm expo prebuild --clean
+    cd {{mobile}} && node scripts/expo.mjs prebuild --clean
     @echo "✅ Expo prebuild complete"
 
     @echo ""

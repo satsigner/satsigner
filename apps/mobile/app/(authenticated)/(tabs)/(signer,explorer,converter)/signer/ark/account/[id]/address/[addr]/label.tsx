@@ -5,11 +5,13 @@ import SSAddressDisplay from '@/components/SSAddressDisplay'
 import SSLabelInput from '@/components/SSLabelInput'
 import SSText from '@/components/SSText'
 import { useArkLabels, useSetArkLabel } from '@/hooks/useArkLabels'
+import { useLabelTags } from '@/hooks/useLabelTags'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 
 export default function ArkAddressLabelPage() {
+  const labelTags = useLabelTags()
   const { id, addr } = useLocalSearchParams<{
     id: string
     addr: string
@@ -35,13 +37,16 @@ export default function ArkAddressLabelPage() {
     <SSScrollView keyboardDismissMode="interactive">
       <Stack.Screen
         options={{
-          headerTitle: () => <SSText>{t('address.label.title')}</SSText>
+          headerTitle: () => (
+            <SSText uppercase>{t('address.label.title')}</SSText>
+          )
         }}
       />
       <SSVStack style={styles.container}>
         <SSAddressDisplay address={addr} />
         {labelsQuery.isSuccess && (
           <SSLabelInput
+            {...labelTags}
             label={currentLabel}
             onUpdateLabel={updateLabel}
             onCancel={() => router.back()}

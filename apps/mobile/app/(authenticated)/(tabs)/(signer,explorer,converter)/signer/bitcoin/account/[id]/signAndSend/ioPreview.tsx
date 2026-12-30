@@ -34,6 +34,7 @@ import SSFeeInput from '@/components/SSFeeInput'
 import SSFeeRateChart from '@/components/SSFeeRateChart'
 import type { SSFeeRateChartProps } from '@/components/SSFeeRateChart'
 import SSFeeReplacementFlags from '@/components/SSFeeReplacementFlags'
+import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSModal from '@/components/SSModal'
 import SSMultipleSankeyDiagram from '@/components/SSMultipleSankeyDiagram'
 import SSOrphanedInputsBanner from '@/components/SSOrphanedInputsBanner'
@@ -51,6 +52,7 @@ import {
 } from '@/constants/ioPreviewLayout'
 import useAccountSendSyncCheck from '@/hooks/useAccountSendSyncCheck'
 import { useArkBoardFundingIntent } from '@/hooks/useArkBoardFundingIntent'
+import { useAutoConnection } from '@/hooks/useAutoConnection'
 import { useBrantaPayeeLookup } from '@/hooks/useBrantaPayeeLookup'
 import { useClipboardPaste } from '@/hooks/useClipboardPaste'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
@@ -58,6 +60,7 @@ import useGetAccountWallet from '@/hooks/useGetAccountWallet'
 import useMempoolOracle from '@/hooks/useMempoolOracle'
 import { useNetworkInfo } from '@/hooks/useNetworkInfo'
 import { usePayjoinInvoice } from '@/hooks/usePayjoinInvoice'
+import { useSignAndSendAccount } from '@/hooks/useSignAndSendAccount'
 import { useTransactionFeeWarnings } from '@/hooks/useTransactionFeeWarnings'
 import { useUriAutoSelectUtxos } from '@/hooks/useUriAutoSelectUtxos'
 import SSHStack from '@/layouts/SSHStack'
@@ -84,10 +87,12 @@ import {
   bitcoinAmountBtcToSats,
   rememberUserSelection,
   resolveUriAutoSelectAlgorithm,
+  shouldApplyUtxoSelection,
   shouldAutoSelectUtxosFromBitcoinUri,
   shouldAutoSelectUtxosFromParsedAmount
 } from '@/utils/autoSelectUtxos'
 import { parseBitcoinPaymentUri } from '@/utils/bip321'
+import { matchAddressNetwork } from '@/utils/bitcoin'
 import { detectContentByContext } from '@/utils/contentDetector'
 import type { DetectedContent } from '@/utils/contentDetector'
 import { processContentForOutput } from '@/utils/contentProcessor'
@@ -125,17 +130,19 @@ import {
 } from '@/utils/stonewall'
 import { lastSyncedLabel, syncProgressLabel } from '@/utils/syncLabels'
 import { time } from '@/utils/time'
-import { estimateTransactionSize } from '@/utils/transaction'
+import { getMultisigSpendPolicy } from '@/utils/transaction'
 import {
+  estimateFundedTransaction,
   getCommittedTransactionOutputSats,
   getFundingMinerFeeSats,
-  getProjectedMinerFeeSats,
+  getMaxSpendableSats,
   getTransactionRemainingBalance,
   isTransactionUnderfunded,
   shouldDeferUnderfundedWarning
 } from '@/utils/transactionFunding'
 import { getUnusedInternalAddresses } from '@/utils/unusedInternalAddresses'
 import {
+  createSelectionFeeFn,
   filterUtxosByExcludedOutpoints,
   getOrphanedInputs,
   getUtxoOutpoint,
@@ -171,9 +178,7 @@ export default function IOPreview() {
   const isFocused = useIsFocused()
   const insets = useSafeAreaInsets()
 
-  const account = useAccountsStore(
-    (state) => state.accounts.find((account) => account.id === id)!
-  )
+  const account = useSignAndSendAccount(id)
   const defaultAutoSelectUtxos = useSettingsStore(
     (state) => state.defaultAutoSelectUtxos
   )
@@ -228,6 +233,13 @@ export default function IOPreview() {
     ])
   )
 
+  const { keyCount, keys, keysRequired, policyType } = account
+  // Kept stable through sync progress updates, which replace the account:
+  // the fee sizes and the draft write below depend on it.
+  const multisig = useMemo(
+    () => getMultisigSpendPolicy({ keyCount, keys, keysRequired, policyType }),
+    [keyCount, keys, keysRequired, policyType]
+  )
   const mempoolOracle = useMempoolOracle(account?.network || 'bitcoin')
   const wallet = useGetAccountWallet(id)
   const { changeAddress, secondChangeAddress, decoyAddress } =
@@ -251,7 +263,14 @@ export default function IOPreview() {
     }, [changeAddress, secondChangeAddress, decoyAddress])
   )
 
-  const { blockHeight, nextBlockFee, blockHeightSource } = useNetworkInfo()
+  const {
+    blockHeight,
+    blockHeightSource,
+    isFetchingNetworkInfo,
+    nextBlockFee,
+    refetchNetworkInfo
+  } = useNetworkInfo()
+  const isAccountAutoConnection = useAutoConnection(account.network)
 
   const [loadHistory, setLoadHistory] = useState(false)
   const [cameraModalVisible, setCameraModalVisible] = useState(false)
@@ -272,7 +291,9 @@ export default function IOPreview() {
   const [loadingOptimizeAlgorithm, setLoadingOptimizeAlgorithm] =
     useState<LoadingAutoSelectUtxosAlgorithm>(false)
 
-  function setAccountUtxos(utxos: Utxo[]) {
+  // Each input added or removed marks the selection as the user's, so the
+  // method that picked them is set after.
+  function setAccountUtxos(utxos: Utxo[], selection: AutoSelectUtxosAlgorithm) {
     for (const utxo of account.utxos) {
       removeInput(utxo)
     }
@@ -280,9 +301,13 @@ export default function IOPreview() {
     for (const utxo of utxos) {
       addInput(utxo)
     }
+    setSelectedAutoSelectUtxos(selection)
   }
 
-  function applyStonewallSelection(excluded: Set<string>): boolean {
+  function applyStonewallSelection(
+    excluded: Set<string>,
+    nextOutputs = outputs
+  ): boolean {
     if (!decoyAddress) {
       toast.error(t('transaction.error.ChangeAddressNotAvailable'))
       return false
@@ -300,7 +325,7 @@ export default function IOPreview() {
       decoyAddress,
       localFeeRate,
       nextBlockFee: useBlockchainStore.getState().nextBlockFee,
-      outputs
+      outputs: nextOutputs
     })
 
     const selectableUtxos = applyUtxoDenylist(
@@ -316,6 +341,7 @@ export default function IOPreview() {
       {
         addresses: account.addresses,
         changeScriptType,
+        multisig,
         outputs: paymentOutputs,
         recipientScriptType
       }
@@ -330,7 +356,7 @@ export default function IOPreview() {
       stonewallResult.outputs
     )
 
-    setAccountUtxos(stonewallResult.inputs)
+    setAccountUtxos(stonewallResult.inputs, 'privacy')
     setStonewallPreview({
       changeValues,
       excludedUtxoOutpoints: [...excluded],
@@ -350,7 +376,7 @@ export default function IOPreview() {
   function handleOnChangeUtxoSelection(
     type: AutoSelectUtxosAlgorithm
   ): boolean {
-    if (type === selectedAutoSelectUtxos) {
+    if (!shouldApplyUtxoSelection(type, selectedAutoSelectUtxos)) {
       return true
     }
 
@@ -392,7 +418,7 @@ export default function IOPreview() {
     switch (type) {
       case 'user': {
         if (previousUserSelectedUtxos) {
-          setAccountUtxos(previousUserSelectedUtxos)
+          setAccountUtxos(previousUserSelectedUtxos, 'user')
         } else {
           router.back()
           return false
@@ -421,21 +447,18 @@ export default function IOPreview() {
           account.excludedUtxoOutpoints ?? []
         )
 
-        const feeFn = (inputCount: number, hasChange: boolean) => {
-          const mockInputs = selectableUtxos.slice(0, inputCount)
-          const { vsize } = estimateTransactionSize(
-            mockInputs,
-            outputs,
-            hasChange
-          )
-          return Math.floor(effectiveFeeRate * vsize)
-        }
+        const feeFn = createSelectionFeeFn(
+          selectableUtxos,
+          outputs,
+          effectiveFeeRate,
+          multisig
+        )
 
         const optimizationResult = selectEfficientUtxos(
           selectableUtxos,
           userPaymentAmount,
           effectiveFeeRate,
-          { feeFn }
+          { feeFn, multisig }
         )
 
         if (optimizationResult.error) {
@@ -444,7 +467,7 @@ export default function IOPreview() {
           break
         }
 
-        setAccountUtxos(optimizationResult.inputs)
+        setAccountUtxos(optimizationResult.inputs, 'efficiency')
 
         if (effectiveFeeRate !== localFeeRate) {
           setLocalFeeRate(effectiveFeeRate)
@@ -458,9 +481,6 @@ export default function IOPreview() {
       }
     }
 
-    if (selectionSucceeded) {
-      setSelectedAutoSelectUtxos(type)
-    }
     setLoadingOptimizeAlgorithm(false)
     return selectionSucceeded
   }
@@ -506,24 +526,10 @@ export default function IOPreview() {
   )
   const utxosSelectedValue = sumUtxoValues([...inputs.values()])
 
-  const baseTransactionSize = useMemo(() => {
-    const { size, vsize } = estimateTransactionSize(
-      [...inputs.values()],
-      outputs
-    )
-    return { size, vsize }
-  }, [inputs, outputs])
-
-  const baseMinerFee = useMemo(
-    () => Math.round(localFeeRate * baseTransactionSize.vsize),
-    [localFeeRate, baseTransactionSize.vsize]
-  )
-
   const totalOutputValue = useMemo(
     () => outputs.reduce((sum, output) => sum + output.amount, 0),
     [outputs]
   )
-  const hasChange = utxosSelectedValue > totalOutputValue + baseMinerFee
 
   const orphanedInputs = getOrphanedInputs(inputs.values(), account.utxos)
   const hasOrphanedInputs = orphanedInputs.length > 0
@@ -536,7 +542,6 @@ export default function IOPreview() {
   const [currentOutputNumber, setCurrentOutputNumber] = useState(1)
   const [outputTo, setOutputTo] = useState('')
   const [outputAmount, setOutputAmount] = useState(DUST_LIMIT)
-  const [originalOutputAmount, setOriginalOutputAmount] = useState(0)
   const [outputLabel, setOutputLabel] = useState('')
   const {
     adopt: adoptBrantaPayee,
@@ -681,20 +686,6 @@ export default function IOPreview() {
     }
   })
 
-  const transactionSize = useMemo(() => {
-    const { size, vsize } = estimateTransactionSize(
-      [...inputs.values()],
-      outputs,
-      hasChange
-    )
-    return { size, vsize }
-  }, [inputs, outputs, hasChange])
-
-  const minerFee = useMemo(
-    () => Math.round(localFeeRate * transactionSize.vsize),
-    [localFeeRate, transactionSize.vsize]
-  )
-
   const stonewallPaymentContext = getStonewallPaymentContext({
     accountAddresses: account.addresses,
     accountScriptVersion: account.keys[0]?.scriptVersion,
@@ -732,14 +723,16 @@ export default function IOPreview() {
     chartStonewallPreviewOutputs.map((output) => output.amount)
   )
 
-  const fundingOutputsForSize = [...outputs, ...chartStonewallPreviewOutputs]
-
-  const projectedMinerFee = getProjectedMinerFeeSats({
-    committedOutputSats,
+  const {
+    hasChange,
+    minerFeeSats: projectedMinerFee,
+    size,
+    vsize
+  } = estimateFundedTransaction({
     feeRate: localFeeRate,
-    fundingOutputs: fundingOutputsForSize,
     inputs: [...inputs.values()],
-    totalInputSats: utxosSelectedValue
+    multisig,
+    outputs: [...outputs, ...chartStonewallPreviewOutputs]
   })
 
   const fundingMinerFee = getFundingMinerFeeSats({
@@ -774,20 +767,28 @@ export default function IOPreview() {
 
   const [selectedPeriod] = useState<SSFeeRateChartProps['timeRange']>('2hours')
 
-  const { data: mempoolStatistics, isError: mempoolStatisticsFailed } =
-    useQuery<MempoolStatistics[]>({
-      enabled: isFocused,
-      queryFn: () =>
-        mempoolOracle.getMempoolStatistics(
-          selectedPeriod === '2hours'
-            ? '2h'
-            : selectedPeriod === 'day'
-              ? '24h'
-              : '1w'
-        ),
-      queryKey: ['statistics', selectedPeriod],
-      staleTime: time.minutes(5)
-    })
+  const {
+    data: mempoolStatistics,
+    isError: mempoolStatisticsFailed,
+    isFetching: isFetchingMempoolStatistics,
+    refetch: refetchMempoolStatistics
+  } = useQuery<MempoolStatistics[]>({
+    enabled: isAccountAutoConnection && isFocused,
+    queryFn: () =>
+      mempoolOracle.getMempoolStatistics(
+        selectedPeriod === '2hours'
+          ? '2h'
+          : selectedPeriod === 'day'
+            ? '24h'
+            : '1w'
+      ),
+    queryKey: ['statistics', selectedPeriod],
+    staleTime: time.minutes(5)
+  })
+
+  async function fetchFeeData() {
+    await Promise.all([refetchNetworkInfo(), refetchMempoolStatistics()])
+  }
 
   const remainingBalance = getTransactionRemainingBalance(
     utxosSelectedValue,
@@ -802,6 +803,16 @@ export default function IOPreview() {
       committedOutputSats,
       fundingMinerFee
     )
+
+  const outputMaxSats = getMaxSpendableSats({
+    feeRate: localFeeRate,
+    inputs: [...inputs.values()],
+    multisig,
+    otherOutputs: outputs.filter(
+      (output) => output.localId !== currentOutputLocalId
+    ),
+    recipientAddress: stripBitcoinPrefix(outputTo).trim() || changeAddress
+  })
 
   const singleTxOutputs = buildSingleTxChartOutputs({
     changeAddress,
@@ -820,13 +831,18 @@ export default function IOPreview() {
     totalInputSats: utxosSelectedValue
   })
 
+  // The selection from a payment link runs in the same commit that adds its
+  // output, so the inputs seen here are still the old ones.
+  const isAutoSelectRunning =
+    uriAutoSelectPending && getUsableFeeRate(nextBlockFee) !== null
+
   useEffect(() => {
-    if (deferUnderfundedWarning || !isUnderfunded) {
+    if (deferUnderfundedWarning || isAutoSelectRunning || !isUnderfunded) {
       return
     }
 
     toast.error(t('transaction.error.insufficientInputs'))
-  }, [deferUnderfundedWarning, isUnderfunded])
+  }, [deferUnderfundedWarning, isAutoSelectRunning, isUnderfunded])
 
   const raiseZeroFeeRateOnMount = useEffectEvent(() => {
     if (feeRate === 0) {
@@ -860,12 +876,14 @@ export default function IOPreview() {
     hasHydratedRecommendedFeeRate.current = true
   }, [feeRate, nextBlockFee, setFeeRate])
 
+  // Behind another screen this one still sees the draft, which can be a fee
+  // bump whose exact fee must not change.
   useEffect(() => {
-    if (selectedAutoSelectUtxos === 'privacy') {
+    if (!isFocused || selectedAutoSelectUtxos === 'privacy') {
       return
     }
-    setFee(Math.round(localFeeRate * transactionSize.vsize))
-  }, [localFeeRate, transactionSize, selectedAutoSelectUtxos, setFee])
+    setFee(projectedMinerFee)
+  }, [isFocused, projectedMinerFee, selectedAutoSelectUtxos, setFee])
 
   function handleContentScanned(content: DetectedContent) {
     if (addingOutputRef.current) {
@@ -887,7 +905,6 @@ export default function IOPreview() {
     setCurrentOutputNumber(outputs.length + 1)
     setOutputTo('')
     setOutputAmount(DUST_LIMIT)
-    setOriginalOutputAmount(0)
     setOutputLabel('')
     adoptBrantaPayee(null)
   }
@@ -901,6 +918,20 @@ export default function IOPreview() {
   async function handleAddOutput() {
     if (outputAmount > 0 && outputAmount < DUST_LIMIT) {
       toast.error(t('transaction.error.dustOutputBelowLimit'))
+      return
+    }
+
+    const recipientAddress = stripBitcoinPrefix(outputTo).trim()
+    const recipientMatch = matchAddressNetwork(
+      recipientAddress,
+      account.network
+    )
+    if (recipientMatch !== 'match') {
+      toast.error(
+        recipientMatch === 'otherNetwork'
+          ? t('transaction.error.recipientOtherNetwork')
+          : t('transaction.error.recipientInvalid')
+      )
       return
     }
 
@@ -946,13 +977,24 @@ export default function IOPreview() {
       branta: resolvedPayee ?? undefined,
       kind: existing?.kind,
       label: outputLabel,
-      to: stripBitcoinPrefix(outputTo)
+      to: recipientAddress
     }
 
     if (outputIndex === -1) {
       addOutput(output)
     } else {
       updateOutput(outputs[outputIndex].localId, output)
+    }
+
+    if (
+      selectedAutoSelectUtxos === 'privacy' &&
+      existing?.amount !== output.amount &&
+      !applyStonewallSelection(
+        excludedUtxoOutpoints,
+        useTransactionBuilderStore.getState().outputs
+      )
+    ) {
+      clearStonewallPreview()
     }
 
     setOutputsCount((prev: number) => prev + 1)
@@ -1079,7 +1121,6 @@ export default function IOPreview() {
     if (outputIndex !== -1) {
       setOutputTo(outputs[outputIndex].to)
       setOutputAmount(outputs[outputIndex].amount)
-      setOriginalOutputAmount(outputs[outputIndex].amount)
       setOutputLabel(outputs[outputIndex].label)
       adoptBrantaPayee(outputs[outputIndex].branta ?? null)
       setCurrentOutputNumber(outputIndex + 1)
@@ -1097,7 +1138,6 @@ export default function IOPreview() {
     const preview = chartStonewallPreviewOutputs[previewIndex]
     setOutputTo(preview.to)
     setOutputAmount(preview.amount)
-    setOriginalOutputAmount(preview.amount)
     setOutputLabel(preview.label)
     setCurrentOutputNumber(outputs.length + previewIndex + 1)
     setAddOutputModalVisible(true)
@@ -1173,13 +1213,13 @@ export default function IOPreview() {
       return
     }
 
-    if (remainingBalance > 0 && remainingBalance < DUST_LIMIT) {
+    if (remainingBalance > 0 && !hasChange) {
       setPendingDustAmount(remainingBalance)
       setDustChangeModalVisible(true)
       return
     }
 
-    if (remainingBalance >= DUST_LIMIT) {
+    if (hasChange) {
       if (!changeAddress) {
         toast.error(t('transaction.error.ChangeAddressNotAvailable'))
         return
@@ -1187,6 +1227,7 @@ export default function IOPreview() {
 
       addOutput({
         amount: remainingBalance,
+        kind: 'change',
         label: t('sign.changeAddressLabelDefault'),
         to: changeAddress
       })
@@ -1269,7 +1310,7 @@ export default function IOPreview() {
 
   function handleDustToFee() {
     setDustChangeModalVisible(false)
-    // Dust absorbed into miner fee — proceed without change output
+    setFee(fundingMinerFee + pendingDustAmount)
     proceedToPreview()
   }
 
@@ -1355,13 +1396,18 @@ export default function IOPreview() {
         >
           {loadHistory ? (
             <SSMultipleSankeyDiagram
+              btcPrice={btcPrice}
+              fiatCurrency={fiatCurrency}
+              fiatEnabled={fiatEnabled}
               onPressInput={chartOnPressInput}
               onPressOutput={handleOnPressOutput}
               currentOutputLocalId={currentOutputLocalId}
               inputs={inputs}
               outputs={singleTxOutputs}
               feeRate={localFeeRate}
+              knownSize={{ size, vsize }}
               minerFeeSats={fundingMinerFee}
+              multisig={multisig}
               elevatedFeeRateHighlight={elevatedFeeRateHighlight}
               ownAddresses={ownAddressesSet}
               txLabelsById={txLabelsById}
@@ -1370,10 +1416,15 @@ export default function IOPreview() {
             />
           ) : (
             <SSCurrentTransactionChart
+              btcPrice={btcPrice}
+              fiatCurrency={fiatCurrency}
+              fiatEnabled={fiatEnabled}
               inputs={inputs}
               outputs={singleTxOutputs}
               feeRate={localFeeRate}
+              knownSize={{ size, vsize }}
               effectiveMinerFeeSats={fundingMinerFee}
+              multisig={multisig}
               elevatedFeeRateHighlight={elevatedFeeRateHighlight}
               suppressUnderfundedWarning={deferUnderfundedWarning}
               onPressInput={chartOnPressInput}
@@ -1416,7 +1467,12 @@ export default function IOPreview() {
               fiatCurrency={fiatCurrency}
               nextBlockFee={nextBlockFee}
               blockHeightSource={blockHeightSource}
-              onPress={() => router.navigate('/explorer/chaintip')}
+              onPress={() =>
+                router.navigate({
+                  params: { network: account.network },
+                  pathname: '/explorer/chaintip'
+                })
+              }
             />
 
             <SSHStack
@@ -1558,60 +1614,76 @@ export default function IOPreview() {
           }}
         >
           <SSVStack>
-            {(!loadHistory || !!payjoinInvoice) && (
-              <SSHStack
-                justifyBetween
-                style={{ marginBottom: Layout.vStack.gap.sm }}
+            <SSHStack
+              justifyBetween
+              style={{ marginBottom: Layout.vStack.gap.sm }}
+            >
+              <SSPressable
+                testID="io-preview-toggle-history"
+                onPress={handleLoadHistory}
               >
-                {!loadHistory ? (
-                  <SSPressable onPress={handleLoadHistory}>
-                    <SSHStack gap="xs">
-                      <SSHStack gap="xxs">
-                        <SSIconChevronLeft
-                          height={6}
-                          width={3}
-                          stroke={Colors.gray[300]}
-                        />
-                        <SSIconChevronLeft
-                          height={6}
-                          width={3}
-                          stroke={Colors.gray[300]}
-                        />
-                      </SSHStack>
-                      <SSText style={{ color: Colors.gray[300], fontSize: 12 }}>
-                        {t('transaction.loadHistory').toUpperCase()}
-                      </SSText>
+                <SSHStack gap="xs">
+                  {!loadHistory ? (
+                    <SSHStack gap="xxs">
+                      <SSIconChevronLeft
+                        height={6}
+                        width={3}
+                        stroke={Colors.gray[300]}
+                      />
+                      <SSIconChevronLeft
+                        height={6}
+                        width={3}
+                        stroke={Colors.gray[300]}
+                      />
                     </SSHStack>
-                  </SSPressable>
-                ) : (
-                  <View />
-                )}
-                {payjoinInvoice ? (
-                  <SSPressable
-                    testID="send-payjoin-data"
-                    onPress={handleOpenPayjoinData}
-                  >
-                    <SSHStack gap="xs">
-                      <SSText style={{ color: Colors.gray[300], fontSize: 12 }}>
-                        {t('transaction.build.payjoin.data.open').toUpperCase()}
-                      </SSText>
-                      <SSHStack gap="xxs">
-                        <SSIconChevronRight
-                          height={6}
-                          width={3}
-                          stroke={Colors.gray[300]}
-                        />
-                        <SSIconChevronRight
-                          height={6}
-                          width={3}
-                          stroke={Colors.gray[300]}
-                        />
-                      </SSHStack>
+                  ) : null}
+                  <SSText style={{ color: Colors.gray[300], fontSize: 12 }}>
+                    {(loadHistory
+                      ? t('transaction.hideHistory')
+                      : t('transaction.loadHistory')
+                    ).toUpperCase()}
+                  </SSText>
+                  {loadHistory ? (
+                    <SSHStack gap="xxs">
+                      <SSIconChevronRight
+                        height={6}
+                        width={3}
+                        stroke={Colors.gray[300]}
+                      />
+                      <SSIconChevronRight
+                        height={6}
+                        width={3}
+                        stroke={Colors.gray[300]}
+                      />
                     </SSHStack>
-                  </SSPressable>
-                ) : null}
-              </SSHStack>
-            )}
+                  ) : null}
+                </SSHStack>
+              </SSPressable>
+              {payjoinInvoice ? (
+                <SSPressable
+                  testID="send-payjoin-data"
+                  onPress={handleOpenPayjoinData}
+                >
+                  <SSHStack gap="xs">
+                    <SSText style={{ color: Colors.gray[300], fontSize: 12 }}>
+                      {t('transaction.build.payjoin.data.open').toUpperCase()}
+                    </SSText>
+                    <SSHStack gap="xxs">
+                      <SSIconChevronRight
+                        height={6}
+                        width={3}
+                        stroke={Colors.gray[300]}
+                      />
+                      <SSIconChevronRight
+                        height={6}
+                        width={3}
+                        stroke={Colors.gray[300]}
+                      />
+                    </SSHStack>
+                  </SSHStack>
+                </SSPressable>
+              ) : null}
+            </SSHStack>
           </SSVStack>
           {hasOrphanedInputs && (
             <SSOrphanedInputsBanner
@@ -1723,20 +1795,9 @@ export default function IOPreview() {
                       privacyMode={privacyMode}
                       key={`amount-input-${outputsCount}`}
                       min={DUST_LIMIT}
-                      max={
-                        currentOutputLocalId
-                          ? Math.max(
-                              remainingSats + originalOutputAmount - minerFee,
-                              DUST_LIMIT
-                            )
-                          : Math.max(remainingSats - minerFee, DUST_LIMIT)
-                      }
-                      value={currentOutputLocalId ? outputAmount : DUST_LIMIT}
-                      remainingSats={
-                        currentOutputLocalId
-                          ? remainingSats + originalOutputAmount - minerFee
-                          : remainingSats - minerFee
-                      }
+                      max={Math.max(outputMaxSats, DUST_LIMIT)}
+                      value={outputAmount}
+                      remainingSats={outputMaxSats}
                       onValueChange={(value) => {
                         if (addingOutputRef.current) {
                           return
@@ -2043,7 +2104,8 @@ export default function IOPreview() {
                 {payjoinInvoice.pj}
               </SSText>
             </SSVStack>
-            {payjoinInvoice.pjos !== undefined ? (
+            {payjoinInvoice.endpointKind === 'bip78' &&
+            payjoinInvoice.pjos !== undefined ? (
               <SSVStack gap="xs">
                 <SSText color="muted" uppercase size="xs">
                   {t('transaction.build.payjoin.data.pjos')}
@@ -2086,15 +2148,24 @@ export default function IOPreview() {
             paddingBottom: 24
           }}
         >
-          <SSFeeRateChart
-            mempoolStatistics={mempoolStatistics}
-            loadFailed={mempoolStatisticsFailed}
-            timeRange="2hours"
+          <SSManualFetchButton
+            loading={isFetchingNetworkInfo || isFetchingMempoolStatistics}
+            network={account.network}
+            onPress={fetchFeeData}
           />
+          {isAccountAutoConnection ||
+          mempoolStatistics ||
+          mempoolStatisticsFailed ? (
+            <SSFeeRateChart
+              mempoolStatistics={mempoolStatistics}
+              loadFailed={mempoolStatisticsFailed}
+              timeRange="2hours"
+            />
+          ) : null}
           <SSFeeInput
             value={sheetFeeRate}
             onValueChange={handleFeeRateChange}
-            vbytes={transactionSize.vsize}
+            vbytes={vsize}
             max={feeRateSliderMax}
             inputMax={feeRateInputMax}
             estimatedBlock={estimatedTargetBlocks}

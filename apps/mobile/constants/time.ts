@@ -1,4 +1,6 @@
 export const MS_PER_SECOND = 1000
+// How often a lockout countdown updates its remaining time.
+export const COUNTDOWN_TICK_MS = MS_PER_SECOND
 export const SECONDS_PER_MINUTE = 60
 export const MS_PER_MINUTE = SECONDS_PER_MINUTE * MS_PER_SECOND
 export const MINUTES_PER_HOUR = 60

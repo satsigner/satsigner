@@ -1,4 +1,4 @@
-import { createHash } from 'crypto'
+import { createHash } from 'node:crypto'
 
 import { t } from '@/locales'
 import { parseDescriptor } from '@/utils/parse'

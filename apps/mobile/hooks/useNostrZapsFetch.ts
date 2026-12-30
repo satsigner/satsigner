@@ -5,6 +5,7 @@ import {
   NOSTR_FEED_STALE_TIME_MS
 } from '@/constants/nostr'
 import { nostrKeys } from '@/db/keys'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import type { NostrFetchResult, ZapReceiptInfo } from '@/types/models/Nostr'
 import { getNostrContactsRelaysKey } from '@/utils/nostrContacts'
 import {
@@ -29,8 +30,10 @@ function useNostrZapsFetch({
   pubkeyHex,
   relays
 }: UseNostrZapsFetchOptions) {
+  const isNostrAllowed = useServiceAccess('nostr')
   const query = useInfiniteQuery({
-    enabled: enabled && relays.length > 0 && pubkeyHex.length > 0,
+    enabled:
+      isNostrAllowed && enabled && relays.length > 0 && pubkeyHex.length > 0,
     getNextPageParam: (
       _lastPage,
       pages: NostrFetchResult<ZapReceiptInfo[]>[],

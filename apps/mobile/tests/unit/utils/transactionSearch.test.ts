@@ -6,8 +6,7 @@ import {
   dayIndexToDate,
   filterTransactions,
   getTransactionDateBounds,
-  getTransactionTags,
-  toggleTag
+  getTransactionTags
 } from '@/utils/transactionSearch'
 
 function makeTx(overrides: Partial<Transaction>): Transaction {
@@ -142,13 +141,6 @@ describe('automatic tags in search', () => {
       automaticTags
     )
     expect(ids(result)).toStrictEqual(['aaa111'])
-  })
-})
-
-describe('toggleTag', () => {
-  it('adds and removes a tag', () => {
-    expect(toggleTag(['food'], 'friends')).toStrictEqual(['food', 'friends'])
-    expect(toggleTag(['food', 'friends'], 'food')).toStrictEqual(['friends'])
   })
 })
 

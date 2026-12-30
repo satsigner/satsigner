@@ -1,5 +1,6 @@
 import { t } from '@/locales'
 import type { Account } from '@/types/models/Account'
+import type { Address } from '@/types/models/Address'
 import type { ScriptVersionType } from '@/types/models/Script'
 import type { Transaction } from '@/types/models/Transaction'
 import { parseLabel } from '@/utils/parse'
@@ -44,6 +45,16 @@ export function isAddressUsed(
 ) {
   return transactions.some((tx) =>
     tx.vout.some((output) => output.address === address)
+  )
+}
+
+export function hasSameAddresses(
+  current: Pick<Address, 'address'>[],
+  next: Pick<Address, 'address'>[]
+) {
+  return (
+    current.length === next.length &&
+    next.every((entry, index) => current[index].address === entry.address)
   )
 }
 

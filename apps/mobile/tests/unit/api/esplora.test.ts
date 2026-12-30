@@ -104,3 +104,42 @@ describe('broadcastTransaction', () => {
     ).rejects.toThrow('Too many requests')
   })
 })
+
+function mockText(body: string) {
+  jest.mocked(global.fetch).mockResolvedValueOnce({
+    headers: { get: () => 'text/plain' },
+    ok: true,
+    text: () => Promise.resolve(body)
+  })
+}
+
+describe('esplora connection test', () => {
+  const TIMEOUT_MS = 1000
+
+  beforeEach(() => {
+    jest.spyOn(global, 'fetch').mockReset()
+    jest.useFakeTimers()
+  })
+
+  afterEach(() => {
+    jest.useRealTimers()
+    jest.restoreAllMocks()
+  })
+
+  it('accepts a block height', async () => {
+    mockText('283122')
+    await expect(Esplora.test('https://esplora', TIMEOUT_MS)).resolves.toBe(
+      true
+    )
+  })
+
+  it.each(['<!doctype html><html></html>', ''])(
+    'rejects an answer that is not a height: %p',
+    async (body) => {
+      mockText(body)
+      await expect(Esplora.test('https://esplora', TIMEOUT_MS)).rejects.toThrow(
+        'did not return a block height'
+      )
+    }
+  )
+})

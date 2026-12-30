@@ -25,6 +25,10 @@ function splitMnemonicWords(mnemonic: string) {
   return mnemonic.replaceAll(',', ' ').trim().split(/\s+/).filter(Boolean)
 }
 
+function normalizeMnemonic(mnemonic: string) {
+  return splitMnemonicWords(mnemonic).map(normalizeSeedWord).join(' ')
+}
+
 function toSeedLayoutCount(wordCount: number) {
   return (
     MNEMONIC_WORD_COUNTS.find((count) => wordCount <= count) ??
@@ -73,6 +77,7 @@ function getConfirmWordCandidates(
 
 export {
   getConfirmWordCandidates,
+  normalizeMnemonic,
   normalizeSeedWord,
   parseKeyIndex,
   splitMnemonicWords,

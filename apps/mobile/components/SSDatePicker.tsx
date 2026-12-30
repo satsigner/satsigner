@@ -12,6 +12,7 @@ import type { DimensionValue, ScrollViewInstance } from 'react-native'
 import { useMountEffect } from '@/hooks/useMountEffect'
 import { t } from '@/locales'
 import { geistRegular } from '@/styles/typography'
+import { clamp } from '@/utils/worklet'
 
 import SSPressable from './SSPressable'
 
@@ -287,14 +288,25 @@ function DateBlock({
   const fadeTransparent: string = hex2rgba(fadeColor || '#ffffff', 0)
 
   const scrollRef = useRef<ScrollViewInstance>(null)
+  // Programmatic scrolls also end in onMomentumScrollEnd, and the one that
+  // shows `value` after mount must not report a date the user never picked.
+  // Only that landing is skipped: a mouse wheel scrolls without any drag.
+  const snapTargetIndexRef = useRef<number | null>(null)
 
   const snapScrollToIndex = (index: number) => {
+    snapTargetIndexRef.current = index
     scrollRef?.current?.scrollTo({ animated: true, y: dHeight * index })
+  }
+
+  const handleScrollBeginDrag = () => {
+    snapTargetIndexRef.current = null
+    onDragStart?.()
   }
 
   const [firstDigit] = digits
   const snapScrollToValue = useEffectEvent(() => {
-    snapScrollToIndex(value - firstDigit)
+    // The scroll stops at the last digit, so a value past it lands there too.
+    snapScrollToIndex(clamp(value - firstDigit, 0, digits.length - 1))
   })
 
   useEffect(() => {
@@ -307,8 +319,12 @@ function DateBlock({
   }: {
     nativeEvent: { contentOffset: { y: number } }
   }) => {
-    const digit = Math.round(nativeEvent.contentOffset.y / dHeight + digits[0])
-    onChange(type, digit)
+    const index = Math.round(nativeEvent.contentOffset.y / dHeight)
+    if (index === snapTargetIndexRef.current) {
+      return
+    }
+    snapTargetIndexRef.current = null
+    onChange(type, firstDigit + index)
   }
 
   return (
@@ -331,7 +347,7 @@ function DateBlock({
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={0}
         nestedScrollEnabled
-        onScrollBeginDrag={onDragStart}
+        onScrollBeginDrag={handleScrollBeginDrag}
         onMomentumScrollEnd={handleMomentumScrollEnd}
       >
         {digits.map((value: number, index: number) => {

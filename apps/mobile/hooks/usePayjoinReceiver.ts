@@ -21,6 +21,7 @@ import { useSettingsStore } from '@/store/settings'
 import type { Account } from '@/types/models/Account'
 import type { Utxo } from '@/types/models/Utxo'
 import type { PayjoinBoardDestination, PayjoinSession } from '@/types/payjoin'
+import type { Network } from '@/types/settings/blockchain'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import { SigningCancelledError } from '@/utils/errors'
 import {
@@ -53,15 +54,15 @@ type UsePayjoinReceiverParams = {
   address?: string
   amountSats?: number
   /**
-   * When set, this receive funds an Ark board: the receiver contributes no
-   * inputs and the finalized proposal is cosigned with the ark server before
-   * posting, so the onchain-wallet gating (singlesig + spendable utxos) does
-   * not apply.
+   * When set, `address` is the Ark boarding wallet and the payjoin moves the
+   * payment to a board: the receiver contributes no inputs and the proposal is
+   * cosigned with the ark server before posting, so the onchain-wallet gating
+   * (singlesig + spendable utxos) does not apply.
    */
   board?: PayjoinBoardDestination
   label?: string
-  /** Mailbox lifetime. Defaults to the user's payjoin session TTL setting. */
-  ttlMs?: number
+  /** Network of `address`. Defaults to the selected network. */
+  network?: Network
   utxos: Utxo[]
   signPsbt?: (psbtBase64: string) => Promise<string> | string
 }
@@ -88,7 +89,7 @@ function shouldReplaceMailbox(message: string): boolean {
  * stays in `error` and the user must start a new receive.
  */
 function isTerminalFinalizeError(message: string): boolean {
-  return /no utxos to contribute|missing proposal state|missing directory post|missing board destination|proposal txid not stable|board cosign failed|board proposal txid changed|missing payment|missing receive script/i.test(
+  return /no utxos to contribute|missing proposal state|missing directory post|missing board destination|missing payment|missing receive script/i.test(
     message
   )
 }
@@ -130,7 +131,7 @@ function usePayjoinReceiver({
   amountSats,
   board,
   label,
-  ttlMs,
+  network,
   utxos,
   signPsbt
 }: UsePayjoinReceiverParams) {
@@ -138,7 +139,8 @@ function usePayjoinReceiver({
   const payjoinCoordinationMode = useSettingsStore(
     (s) => s.payjoinCoordinationMode
   )
-  const networkName = useBlockchainStore((s) => s.selectedNetwork)
+  const selectedNetwork = useBlockchainStore((s) => s.selectedNetwork)
+  const networkName = network ?? selectedNetwork
   const [session, setSession] = useState<PayjoinSession | null>(() => {
     const existing = usePayjoinSessionsStore
       .getState()
@@ -150,6 +152,7 @@ function usePayjoinReceiver({
   })
   const [negotiating, setNegotiating] = useState(false)
   const [starting, setStarting] = useState(false)
+  const [startError, setStartError] = useState<string>()
   const [lastPolledAt, setLastPolledAt] = useState<number | null>(null)
 
   const pollingRef = useRef(false)
@@ -166,7 +169,6 @@ function usePayjoinReceiver({
     label,
     networkName,
     signPsbt,
-    ttlMs,
     utxos
   })
 
@@ -198,7 +200,6 @@ function usePayjoinReceiver({
       label,
       networkName,
       signPsbt,
-      ttlMs,
       utxos
     }
   })
@@ -210,6 +211,7 @@ function usePayjoinReceiver({
 
   function persistSession(base: PayjoinSession) {
     const synced = withReceiverSessionBip21Params(base, {
+      address: paramsRef.current.address,
       amountSats: paramsRef.current.amountSats,
       label: paramsRef.current.label
     })
@@ -266,8 +268,7 @@ function usePayjoinReceiver({
       board: paramsRef.current.board,
       deps,
       label: paramsRef.current.label,
-      network: currentNetwork,
-      ttlMs: paramsRef.current.ttlMs
+      network: currentNetwork
     })
     setReceiverSession(created)
     return created
@@ -281,6 +282,7 @@ function usePayjoinReceiver({
   async function resumeOrCreateSession(id: string) {
     const resolved = await resolveReceiverSessionOnStart({
       accountId: id,
+      address: paramsRef.current.address,
       amountSats: paramsRef.current.amountSats,
       hydrated: sessionRef.current,
       label: paramsRef.current.label
@@ -311,12 +313,14 @@ function usePayjoinReceiver({
     startingRef.current = true
     startingStartedAtRef.current = Date.now()
     setStarting(true)
+    setStartError(undefined)
 
     await resumeOrCreateSession(id)
       .catch((error: unknown) => {
         payjoinWarn('receiver startSession failed', {
           error: compactError(error)
         })
+        setStartError(error instanceof Error ? error.message : String(error))
       })
       .finally(releaseStartLock)
   }
@@ -349,11 +353,13 @@ function usePayjoinReceiver({
     }
     startingRef.current = true
     setStarting(true)
+    setStartError(undefined)
     await createFreshSession()
       .catch((error: unknown) => {
         payjoinWarn('replaceDeadSession create failed', {
           error: compactError(error)
         })
+        setStartError(error instanceof Error ? error.message : String(error))
       })
       .finally(releaseStartLock)
   }
@@ -368,6 +374,7 @@ function usePayjoinReceiver({
     const finalized = target.board
       ? await finalizeBoardReceiverPayjoin({
           deps: getPayjoinDeps(),
+          network: paramsRef.current.networkName,
           session: target
         })
       : await finalizeReceiverPayjoin({
@@ -437,8 +444,8 @@ function usePayjoinReceiver({
       return
     }
     const message = error instanceof Error ? error.message : String(error)
-    // Thrown terminal errors (e.g. a board proposal whose txid is not
-    // stable) can never succeed on retry — surface them instead of looping.
+    // Thrown terminal errors (e.g. a proposal that does not pay this address)
+    // can never succeed on retry — surface them instead of looping.
     if (isTerminalFinalizeError(message)) {
       payjoinWarn('receiver finalize terminal error', {
         error: compactError(message),
@@ -689,6 +696,7 @@ function usePayjoinReceiver({
       return
     }
     const synced = withReceiverSessionBip21Params(current, {
+      address,
       amountSats,
       label
     })
@@ -698,7 +706,7 @@ function usePayjoinReceiver({
     usePayjoinSessionsStore.getState().upsertSession(synced)
     sessionRef.current = synced
     setSession(synced)
-  }, [amountSats, label, session?.id])
+  }, [address, amountSats, label, session?.id])
 
   const pollKey = receiverPollEffectKey(
     resolveReceiverPollMode({
@@ -777,13 +785,15 @@ function usePayjoinReceiver({
                   session?.status === 'negotiating' ||
                   session?.status === 'finalizing'
                 ? 'receive.payjoin.status.contributing'
-                : starting || !livePayjoinUri
-                  ? 'receive.payjoin.status.initializing'
-                  : session?.error
-                    ? 'receive.payjoin.status.polling'
-                    : session?.status === 'waiting'
-                      ? 'receive.payjoin.status.waiting'
-                      : 'receive.payjoin.status.ready'
+                : session && session.address !== address
+                  ? 'receive.payjoin.status.otherAddress'
+                  : starting || !livePayjoinUri
+                    ? 'receive.payjoin.status.initializing'
+                    : session?.error
+                      ? 'receive.payjoin.status.polling'
+                      : session?.status === 'waiting'
+                        ? 'receive.payjoin.status.waiting'
+                        : 'receive.payjoin.status.ready'
 
   return {
     canContribute,
@@ -793,6 +803,7 @@ function usePayjoinReceiver({
     payjoinUri: livePayjoinUri,
     restartSession: startSession,
     session,
+    startError,
     starting,
     statusLabelKey
   }

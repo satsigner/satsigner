@@ -11,12 +11,14 @@ import {
   SANKEY_EQUAL_ROW_MIN_SLOT_PX,
   SAFE_LIMIT_OF_INPUTS_OUTPUTS
 } from '@/constants/sankey'
+import { useAutoConnection } from '@/hooks/useAutoConnection'
 import { useLayout } from '@/hooks/useLayout'
 import type { TxNode } from '@/hooks/useNodesAndLinks'
 import { useTransactionOutspends } from '@/hooks/useTransactionOutspends'
 import { t } from '@/locales'
 import { usePriceStore } from '@/store/price'
 import type { Transaction } from '@/types/models/Transaction'
+import type { Network } from '@/types/settings/blockchain'
 import type { Node } from '@/types/ui/sankey'
 import { isChangeOutputAddress, normalizeAddressSet } from '@/utils/address'
 import { chartMinerFee } from '@/utils/chartMinerFee'
@@ -79,6 +81,13 @@ type SSTransactionChartProps = {
    * counterparty (Payjoin).
    */
   ownedOutpoints?: ReadonlySet<string>
+  /**
+   * Whether to ask the server which outputs were spent. Defaults to on in auto
+   * connection mode only.
+   */
+  loadsOutspends?: boolean
+  /** Network to ask about spent outputs. Defaults to the selected one. */
+  network?: Network
   selectedOutputIndex?: number // Index of the output to highlight (vout)
   dimUnselected?: boolean // Dim non-selected outputs
   scale?: number // Scale factor for the chart (0-1)
@@ -89,6 +98,8 @@ type SSTransactionChartProps = {
    * Use for explorer; wallet screens leave the default.
    */
   walletSpendColors?: boolean
+  /** Hides amounts, labels and addresses. */
+  privacyMode?: boolean
   /** Called with `false` once the chart (including labels) has painted. */
   onLoadingChange?: (loading: boolean) => void
   /** Called with a linked transaction id when its input/output link is pressed. */
@@ -178,6 +189,8 @@ function SSTransactionChart(props: SSTransactionChartProps) {
 }
 
 function SSTransactionChartCanvas({
+  loadsOutspends,
+  network,
   transaction,
   txLabelsById,
   outpointLabelsByRef,
@@ -192,6 +205,7 @@ function SSTransactionChartCanvas({
   scale = 1,
   showUnspentLabel = true,
   walletSpendColors = true,
+  privacyMode = false,
   onLoadingChange,
   onOpenLinkedTx
 }: SSTransactionChartProps) {
@@ -288,8 +302,13 @@ function SSTransactionChartCanvas({
     }
   }
 
+  const isAuto = useAutoConnection(network)
   const { data: networkOutspends } = useTransactionOutspends({
-    enabled: labelsReady && pendingOutspendOutputs.length > 0,
+    enabled:
+      (loadsOutspends ?? isAuto) &&
+      labelsReady &&
+      pendingOutspendOutputs.length > 0,
+    network,
     outputs: pendingOutspendOutputs,
     txid: transaction.id
   })
@@ -690,7 +709,7 @@ function SSTransactionChartCanvas({
   })
 
   return (
-    <View style={{ flex: 1, height: chartCanvasHeight, overflow: 'hidden' }}>
+    <View style={{ height: chartCanvasHeight, overflow: 'hidden' }}>
       <View onLayout={onCanvasLayout} style={styles.chartHost}>
         <Canvas
           style={{ height: chartCanvasHeight, width: GRAPH_WIDTH }}
@@ -726,6 +745,7 @@ function SSTransactionChartCanvas({
               }
               dimUnselected={dimUnselected}
               showUnspentLabel={showUnspentLabel}
+              privacyMode={privacyMode}
               onLabelsReady={setLabelsReady}
             />
           </Group>

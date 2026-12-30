@@ -1,3 +1,4 @@
+import { required } from '@/tests/utils/required'
 import {
   feesFromProjectedBlocks,
   normalizeHistogram,
@@ -84,10 +85,9 @@ describe('feesFromProjectedBlocks', () => {
     expect(blocks[0]?.feeRange[1]).toBe(16_384)
     expect(blocks[0]?.medianFee).toBeLessThan(10)
 
-    const fees = feesFromProjectedBlocks(blocks, 1)
-    expect(fees).not.toBeNull()
-    expect(fees!.high).toBeLessThanOrEqual(10)
-    expect(fees!.high).toBeGreaterThanOrEqual(1)
-    expect(Math.round(fees!.high * 177)).toBeLessThan(10_000)
+    const fees = required(feesFromProjectedBlocks(blocks, 1))
+    expect(fees.high).toBeLessThanOrEqual(10)
+    expect(fees.high).toBeGreaterThanOrEqual(1)
+    expect(Math.round(fees.high * 177)).toBeLessThan(10_000)
   })
 })

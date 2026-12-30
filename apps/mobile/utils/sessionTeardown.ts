@@ -1,6 +1,7 @@
 import { releaseAllArkWalletsAndSubscriptions } from '@/services/arkWallet'
 import { stopAllNip46Sessions } from '@/services/nip46Sessions'
 import { useNip46Store } from '@/store/nip46'
+import { useServiceAccessStore } from '@/store/serviceAccess'
 import { lockAllAccountVaultsFlow } from '@/utils/accountPasswordFlow'
 import { devLog } from '@/utils/devConsole'
 import { clearNostrSecretsCaches } from '@/utils/nostrSecrets'
@@ -13,6 +14,7 @@ import { clearNostrSecretsCaches } from '@/utils/nostrSecrets'
  */
 export async function teardownUnlockedSession(): Promise<void> {
   try {
+    useServiceAccessStore.getState().disconnectAllServices()
     stopAllNip46Sessions()
     clearNostrSecretsCaches()
     useNip46Store.getState().markSessionsDisconnected()

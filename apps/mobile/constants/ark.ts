@@ -1,3 +1,4 @@
+import { MS_PER_SECOND } from '@/constants/time'
 import type { ArkSendKind, ArkServer } from '@/types/models/Ark'
 import type { ScriptVersionType } from '@/types/models/Script'
 import type { Network } from '@/types/settings/blockchain'
@@ -10,6 +11,10 @@ export const ARK_BOARD_PAYJOIN_NATIVE_MISSING =
 /** Thrown when a board funding address saved before bark 0.9 no longer rebuilds to the same address. */
 export const ARK_LEGACY_BOARD_FUNDING_MISMATCH =
   'Saved board funding address no longer matches its key. Create a new board.'
+// captaind drops a board cosign session 10 minutes after it opens
+// (board_cosign_session_timeout), and the funding address stops working. The
+// last 2 minutes are left for the cosign round trip and clock drift.
+export const ARK_BOARD_COSIGN_SESSION_WINDOW_MS = 8 * 60 * MS_PER_SECOND
 export const ARK_ADDRESS_SCAN_BATCH_SIZE = 20
 /** Thrown by an open that finished after its wallet was released. */
 export const ARK_WALLET_RELEASED_WHILE_OPENING =
@@ -25,6 +30,9 @@ export const ARK_DAEMON_STOP_TIMEOUT_MS = 5000
 // A claim paying more than this multiple of the chosen fee rate over its
 // signed size is refused before broadcast.
 export const ARK_EXIT_CLAIM_MAX_FEE_RATE_MULTIPLIER = 1.25
+// Names this app as the holder of the locks it puts on exiting VTXOs. The
+// wallet stores it with each lock, so changing it orphans existing ones.
+export const ARK_EXIT_LOCK_ID = 'satsigner-emergency-exit'
 // Live exits are re-read this often while one is visible; the wallet daemon
 // does the actual work of moving them forward.
 export const ARK_EXIT_POLL_INTERVAL_MS = 30_000
@@ -111,6 +119,8 @@ export const ARK_SAT_PER_KWU_PER_SAT_PER_VB = 250
 export const ARK_ONCHAIN_SWEEP_OVERHEAD_VBYTES = 11
 export const ARK_ONCHAIN_SWEEP_INPUT_VBYTES = 68
 export const ARK_ONCHAIN_SWEEP_OUTPUT_VBYTES = 43
+// The server can take about a minute to finish a request it stopped answering.
+export const ARK_LOST_ANSWER_RECHECK_DELAY_MS = 90_000
 export const ARK_SWAP_POLL_INTERVAL_MS = 15_000
 // A job that keeps throwing is retried with a doubling delay, capped so a
 // recovered server is picked up again within minutes.

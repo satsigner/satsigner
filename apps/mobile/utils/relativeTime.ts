@@ -40,11 +40,11 @@ function formatExpiresRelative(expiresMs: number, nowMs: number): string {
   }
   if (ms < MS_48H) {
     return t('lightning.paymentDetails.relative.inHours', {
-      count: Math.max(1, Math.ceil(ms / MS_HOUR))
+      count: Math.max(1, Math.floor(ms / MS_HOUR))
     })
   }
   return t('lightning.paymentDetails.relative.inDays', {
-    count: Math.max(1, Math.ceil(ms / MS_DAY))
+    count: Math.max(1, Math.floor(ms / MS_DAY))
   })
 }
 

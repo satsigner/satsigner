@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Dimensions, StyleSheet, View } from 'react-native'
 import { SceneMap, TabView } from 'react-native-tab-view'
+import { useShallow } from 'zustand/react/shallow'
 
 import SSNostrConversationList from '@/components/chat/SSNostrConversationList'
 import SSActionButton from '@/components/SSActionButton'
@@ -20,11 +21,13 @@ import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
+import { useNostrStore } from '@/store/nostr'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
 import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
 import type { NostrChatProtocol } from '@/types/models/Nostr'
 import { nostrChatThreadHref } from '@/utils/nostrNavigation'
+import { pickKeys } from '@/utils/object'
 import { isNonEmptyString } from '@/utils/string'
 
 type ChatParams = {
@@ -51,9 +54,12 @@ function ChatConversationsScene({ protocol }: { protocol: NostrChatProtocol }) {
   })
   // Fetch kind 0 (name/picture) for the listed DM peers so conversations
   // render with profiles instead of raw npubs.
-  useNostrChatProfiles(
-    identity?.relays,
-    inbox.visibleConversations.map((conversation) => conversation.peerNpub)
+  const visiblePeerNpubs = inbox.visibleConversations.map(
+    (conversation) => conversation.peerNpub
+  )
+  useNostrChatProfiles(identity?.relays, visiblePeerNpubs)
+  const peerProfiles = useNostrStore(
+    useShallow((state) => pickKeys(state.profiles, visiblePeerNpubs))
   )
 
   function handleOpenPeer(peerNpub: string, sessionId: string) {
@@ -99,6 +105,7 @@ function ChatConversationsScene({ protocol }: { protocol: NostrChatProtocol }) {
       <SSNostrConversationList
         conversations={inbox.visibleConversations}
         onOpenPeer={handleOpenPeer}
+        profiles={peerProfiles}
         privacyMode={privacyMode}
       />
       <SSButton

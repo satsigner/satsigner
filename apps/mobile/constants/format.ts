@@ -7,19 +7,24 @@ export const BYTE_UNIT_DECIMALS = [0, 1, 2, 2]
 export const BYTES_PER_KB = 1000
 export const BYTES_PER_KIB = 1024
 
-// Short-scale threshold: above it, `formatLargeNumber` spells the word out
-// instead of relying on Intl compact notation.
-export const QUADRILLION = 1e15
-
-// Long-scale (European) thresholds for the same fallback.
-export const BILLIARD = 1e15
-export const TRILLION_LONG = 1e18
-export const TRILLIARD = 1e21
-
-export const COMPACT_LONG_OPTS: Intl.NumberFormatOptions = {
-  compactDisplay: 'long',
-  notation: 'compact'
-}
+// Number words from small to large. Spelled out here because Hermes ignores
+// the compact notation of Intl.NumberFormat.
+export const SHORT_SCALE = [
+  { divisor: 1e3, word: 'thousand' },
+  { divisor: 1e6, word: 'million' },
+  { divisor: 1e9, word: 'billion' },
+  { divisor: 1e12, word: 'trillion' },
+  { divisor: 1e15, word: 'quadrillion' }
+] as const
+export const LONG_SCALE = [
+  { divisor: 1e3, word: 'thousand' },
+  { divisor: 1e6, word: 'million' },
+  { divisor: 1e9, word: 'milliard' },
+  { divisor: 1e12, word: 'billion' },
+  { divisor: 1e15, word: 'billiard' },
+  { divisor: 1e18, word: 'trillion' },
+  { divisor: 1e21, word: 'trilliard' }
+] as const
 
 // Head/tail character counts for truncating txids/addresses in the UI, tiered
 // by how much horizontal space the surface has. Passing a single width to

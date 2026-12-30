@@ -23,7 +23,9 @@ import SSShareableQR from '@/components/SSShareableQR'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
 import { NOSTR_FALLBACK_NPUB_COLOR } from '@/constants/nostr'
+import { announceNostrDevice } from '@/hooks/useNostrDeviceAnnouncement'
 import useNostrSync from '@/hooks/useNostrSync'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
@@ -46,6 +48,12 @@ const COMMON_KEYS_LOAD_TIMEOUT_MS = 45_000
 type QrModalContent = {
   type: 'npub' | 'nsec'
   value: string
+}
+
+function findAccount(accountId: string) {
+  return useAccountsStore
+    .getState()
+    .accounts.find((account) => account.id === accountId)
 }
 
 async function readTrimmedClipboardText() {
@@ -73,6 +81,7 @@ function NostrKeys() {
       state.updateAccountNostr
     ])
   )
+  const isNostrAllowed = useServiceAccess('nostr', account?.network)
 
   const { generateCommonNostrKeys } = useNostrSync()
 
@@ -173,7 +182,7 @@ function NostrKeys() {
     setLoadingFetchKind0(true)
     try {
       const api = new NostrAPI(relays)
-      const fetchedProfile = await api.fetchKind0(derivedNpub)
+      const fetchedProfile = await api.refetchKind0(derivedNpub)
       const profile = kind0ProfileWithContent(fetchedProfile)
       if (profile) {
         setKind0Profile(profile)
@@ -209,9 +218,7 @@ function NostrKeys() {
       return
     }
 
-    const acc = useAccountsStore
-      .getState()
-      .accounts.find((a) => a.id === accountId)
+    const acc = findAccount(accountId)
     if (!acc?.nostr) {
       setLoadingCommonKeys(false)
       return
@@ -337,9 +344,7 @@ function NostrKeys() {
       return
     }
 
-    const latest = useAccountsStore
-      .getState()
-      .accounts.find((a) => a.id === accountId)
+    const latest = findAccount(accountId)
     if (!latest?.nostr) {
       return
     }
@@ -377,6 +382,9 @@ function NostrKeys() {
       updates.devicePicture = kind0Profile.picture
     }
     updateAccountNostr(accountId, updates)
+    if (nsecChanged && isNostrAllowed) {
+      void announceNostrDevice(findAccount(accountId))
+    }
     toast.success(t('account.nostrSync.keysSaved'))
     router.back()
   }
@@ -531,7 +539,7 @@ function NostrKeys() {
                   {kind0Profile &&
                     (kind0Profile.displayName || kind0Profile.picture) && (
                       <SSVStack gap="xs" style={styles.kind0Profile}>
-                        {kind0Profile.picture && (
+                        {isNostrAllowed && kind0Profile.picture && (
                           <Image
                             source={{ uri: kind0Profile.picture }}
                             style={styles.kind0Picture}
@@ -724,11 +732,12 @@ function NostrKeys() {
               </SSVStack>
             </SSVStack>
             <SSButton
-              variant="secondary"
+              variant="outline"
               label={t('account.nostrSync.newNsec')}
               onPress={generateNewNsec}
             />
             <SSButton
+              variant="secondary"
               label={t('account.nostrSync.save')}
               onPress={saveChanges}
               disabled={!derivedNpub}

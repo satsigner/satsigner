@@ -42,6 +42,11 @@ type ProfileBatch = Map<string, NostrKind0Profile>
 type BatchCallback = (batch: ProfileBatch) => void
 type ProfileWaiter = (result: ProfileResult) => void
 type ProfileFetchOptions = { onBatch?: BatchCallback; relays?: string[] }
+type ProfileRequestOptions = {
+  onBatch?: BatchCallback
+  skipCache?: boolean
+  waiter?: ProfileWaiter
+}
 
 type ProfileRequest = {
   callbacks: Set<BatchCallback>
@@ -417,11 +422,10 @@ function scheduleFlush(): void {
 function requestProfile(
   hexPubkey: string,
   relays: string[],
-  waiter?: ProfileWaiter,
-  onBatch?: BatchCallback
+  { onBatch, skipCache = false, waiter }: ProfileRequestOptions
 ): void {
   const cached = getCachedProfile(hexPubkey)
-  if (cached && isCacheFresh(cached)) {
+  if (!skipCache && cached && isCacheFresh(cached)) {
     waiter?.({ data: toProfile(cached), source: 'cache' })
     return
   }
@@ -466,7 +470,22 @@ function fetchProfileResult(
     return Promise.resolve({ data: null, source: 'relay' })
   }
   return new Promise((resolve) => {
-    requestProfile(pk, relays, resolve)
+    requestProfile(pk, relays, { waiter: resolve })
+  })
+}
+
+/** The user asked for the current profile: always asks the relays. */
+function refetchProfileResult(
+  hexPubkey: string,
+  relays: string[] = []
+): Promise<ProfileResult> {
+  const pk = hexPubkey.toLowerCase()
+  if (!isValidHex(pk)) {
+    return Promise.resolve({ data: null, source: 'relay' })
+  }
+  allowImmediateLoad(pk)
+  return new Promise((resolve) => {
+    requestProfile(pk, relays, { skipCache: true, waiter: resolve })
   })
 }
 
@@ -505,7 +524,7 @@ function queueProfileFetch(
   if (!isValidHex(pk)) {
     return
   }
-  requestProfile(pk, relays, undefined, onBatch)
+  requestProfile(pk, relays, { onBatch })
 }
 
 function queueProfileFetches(
@@ -517,14 +536,18 @@ function queueProfileFetches(
   }
 }
 
+function allowImmediateLoad(hexPubkey: string): void {
+  backoff.delete(hexPubkey)
+  answeredAt.delete(hexPubkey)
+}
+
 /** The user explicitly opened this pubkey: skip the TTL and backoff once. */
 function forceProfileFetch(
   hexPubkey: string,
   options: ProfileFetchOptions = {}
 ): void {
   const pk = hexPubkey.toLowerCase()
-  backoff.delete(pk)
-  answeredAt.delete(pk)
+  allowImmediateLoad(pk)
   queueProfileFetch(pk, options)
 }
 
@@ -547,6 +570,7 @@ export {
   forceProfileFetch,
   queueProfileFetch,
   queueProfileFetches,
+  refetchProfileResult,
   resetProfileFetcher
 }
 export type { ProfileResult }

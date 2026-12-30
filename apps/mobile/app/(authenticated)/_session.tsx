@@ -16,12 +16,15 @@ import { pruneCache } from '@/db/nostrCache'
 import { useArkExitWatcher } from '@/hooks/useArkExits'
 import { useArkNotifications } from '@/hooks/useArkNotifications'
 import { useArkSwapRunner } from '@/hooks/useArkSwaps'
+import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import { useEcashPendingMintRunner } from '@/hooks/useEcashPendingMintRunner'
 import { useFetchBitcoinPrice } from '@/hooks/useFetchBitcoinPrice'
+import { useNip46SessionResumeRunner } from '@/hooks/useNip46SessionResumeRunner'
 import useSyncAccountWithAddress from '@/hooks/useSyncAccountWithAddress'
 import useSyncAccountWithWallet from '@/hooks/useSyncAccountWithWallet'
 import { useAccountsStore } from '@/store/accounts'
 import { isAccountVaultUnlocked } from '@/store/accountVaultSession'
+import { useArkReceiveOverlayStore } from '@/store/arkReceiveOverlay'
 import { useAuthStore } from '@/store/auth'
 import { useBlockchainStore } from '@/store/blockchain'
 import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
@@ -50,6 +53,32 @@ function toPageRoute(path: string, params: Record<string, unknown>): PageRoute {
     }
   }
   return { params: pageParams, path }
+}
+
+/** Own component so queue and price updates re-render only the overlay. */
+function ArkReceiveOverlayMount() {
+  const [event, pendingCount, dismissReceive] = useArkReceiveOverlayStore(
+    useShallow((state) => [
+      state.queue[0],
+      state.queue.length - 1,
+      state.dismissReceive
+    ])
+  )
+  const { btcPrice, currencyUnit, fiatCurrency, privacyMode, useZeroPadding } =
+    useDisplayPreferences()
+
+  return (
+    <SSArkReceiveOverlay
+      event={event}
+      pendingCount={pendingCount}
+      btcPrice={btcPrice}
+      currencyUnit={currencyUnit}
+      fiatCurrency={fiatCurrency}
+      privacyMode={privacyMode}
+      useZeroPadding={useZeroPadding}
+      onDismiss={dismissReceive}
+    />
+  )
 }
 
 function AuthenticatedSession() {
@@ -82,6 +111,7 @@ function AuthenticatedSession() {
   useArkExitWatcher()
   useArkSwapRunner()
   useEcashPendingMintRunner()
+  useNip46SessionResumeRunner()
   useFetchBitcoinPrice()
 
   useEffect(() => {
@@ -276,7 +306,7 @@ function AuthenticatedSession() {
       >
         <Drawer.Screen name="(tabs)" />
       </Drawer>
-      <SSArkReceiveOverlay />
+      <ArkReceiveOverlayMount />
       <SSPublicServerWarningModal
         visible={restoredPublicServerName !== null}
         serverName={restoredPublicServerName ?? ''}

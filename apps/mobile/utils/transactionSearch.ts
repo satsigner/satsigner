@@ -2,6 +2,10 @@ import { t } from '@/locales'
 import type { Transaction } from '@/types/models/Transaction'
 import { formatDate } from '@/utils/format'
 import { parseLabel } from '@/utils/parse'
+import {
+  describeQueryAndTags,
+  getSortedUniqueTags
+} from '@/utils/searchFilters'
 import { sortTransactions } from '@/utils/sort'
 import { time } from '@/utils/time'
 
@@ -46,8 +50,9 @@ function getTransactionTags(
   transactions: Transaction[],
   automaticTagsByTxid = NO_AUTOMATIC_TAGS
 ) {
-  const tags = transactions.flatMap((tx) => getTagsOf(tx, automaticTagsByTxid))
-  return [...new Set(tags)].toSorted((a, b) => a.localeCompare(b))
+  return getSortedUniqueTags(
+    transactions.flatMap((tx) => getTagsOf(tx, automaticTagsByTxid))
+  )
 }
 
 function matchesQuery(tx: Transaction, query: string) {
@@ -150,19 +155,11 @@ function describeActiveFilters({
   from,
   to
 }: TransactionSearchFilters) {
-  const trimmedQuery = query.trim()
   return [
     direction ? t(DIRECTION_SUMMARY_KEYS[direction]) : undefined,
-    trimmedQuery ? `"${trimmedQuery}"` : undefined,
-    ...tags.map((tag) => `#${tag}`),
+    ...describeQueryAndTags(query, tags),
     describeDateRange(from, to)
   ].filter((part) => part !== undefined)
-}
-
-function toggleTag(tags: string[], tag: string) {
-  return tags.includes(tag)
-    ? tags.filter((selected) => selected !== tag)
-    : [...tags, tag]
 }
 
 export {
@@ -171,8 +168,7 @@ export {
   dayIndexToDate,
   filterTransactions,
   getTransactionDateBounds,
-  getTransactionTags,
-  toggleTag
+  getTransactionTags
 }
 export type {
   TransactionDateBounds,

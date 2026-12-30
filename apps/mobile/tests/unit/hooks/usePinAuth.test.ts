@@ -6,6 +6,7 @@ import type { ReactTestRenderer } from 'react-test-renderer'
 import { toast } from 'sonner-native'
 
 import {
+  AUTH_MODE_KEY,
   DURESS_PIN_KEY,
   PIN_LENGTH_KEY,
   PIN_LOCKOUT_FREE_FAILURES,
@@ -601,6 +602,101 @@ describe('usePinAuth', () => {
     expect(useAuthStore.getState().lockTriggered).toBe(false)
     expect(router.dismissAll).not.toHaveBeenCalled()
     expect(router.replace).toHaveBeenCalledWith('/')
+  })
+
+  it('loads password auth mode and verifies submitted passwords', async () => {
+    mock.getItem.mockImplementation((key: string) => {
+      if (key === AUTH_MODE_KEY) {
+        return Promise.resolve('password')
+      }
+      if (key === SALT_KEY) {
+        return Promise.resolve('salt')
+      }
+      return Promise.resolve(null)
+    })
+    mock.safeEqualHex.mockReturnValue(true)
+    const onSuccess = jest.fn()
+    const hook = await renderPinAuth({ onSuccess })
+
+    expect(hook.current?.authMode).toBe('password')
+
+    act(() => {
+      hook.current?.setPassword('my-secret-pass')
+    })
+    expect(hook.current?.password).toBe('my-secret-pass')
+
+    await act(async () => {
+      hook.current?.handlePasswordSubmit()
+      await new Promise((resolve) => {
+        setTimeout(resolve, 10)
+      })
+    })
+
+    expect(mock.derivePinDigest).toHaveBeenCalledWith(
+      'my-secret-pass',
+      'salt',
+      LEGACY_KDF_CONFIG
+    )
+    expect(mock.finalizePinAuthSuccess).toHaveBeenCalledTimes(1)
+  })
+
+  it('verifies the normalized form of a submitted password', async () => {
+    mock.getItem.mockImplementation((key: string) => {
+      if (key === AUTH_MODE_KEY) {
+        return Promise.resolve('password')
+      }
+      if (key === SALT_KEY) {
+        return Promise.resolve('salt')
+      }
+      return Promise.resolve(null)
+    })
+    mock.safeEqualHex.mockReturnValue(true)
+    const hook = await renderPinAuth({ onSuccess: jest.fn() })
+
+    act(() => {
+      hook.current?.setPassword('Café-2024')
+    })
+    await act(async () => {
+      hook.current?.handlePasswordSubmit()
+      await new Promise((resolve) => {
+        setTimeout(resolve, 10)
+      })
+    })
+
+    expect(mock.derivePinDigest).toHaveBeenCalledWith(
+      'Café-2024',
+      'salt',
+      LEGACY_KDF_CONFIG
+    )
+  })
+
+  it('clears password on a wrong password attempt', async () => {
+    mock.getItem.mockImplementation((key: string) => {
+      if (key === AUTH_MODE_KEY) {
+        return Promise.resolve('password')
+      }
+      if (key === SALT_KEY) {
+        return Promise.resolve('salt')
+      }
+      return Promise.resolve(null)
+    })
+    mock.safeEqualHex.mockReturnValue(false)
+    const onFail = jest.fn()
+    const hook = await renderPinAuth({ onFail, onSuccess: jest.fn() })
+
+    act(() => {
+      hook.current?.setPassword('wrong-pass')
+    })
+    await act(async () => {
+      hook.current?.handlePasswordSubmit()
+      await new Promise((resolve) => {
+        setTimeout(resolve, 10)
+      })
+    })
+
+    expect(onFail).toHaveBeenCalledTimes(1)
+    expect(hook.current?.password).toBe('')
+    expect(useAuthStore.getState().pinTries).toBe(1)
   })
 
   it('clears the screen stack on a duress PIN entered in the app', async () => {

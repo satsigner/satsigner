@@ -11,15 +11,16 @@ import SSClipboardCopy from '@/components/SSClipboardCopy'
 import SSFullscreenImageViewer from '@/components/SSFullscreenImageViewer'
 import SSText from '@/components/SSText'
 import { NOSTR_PRIVACY_MASK } from '@/constants/nostr'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
 import type {
   NostrIdentity,
   NostrRelayConnectionInfo
 } from '@/types/models/Nostr'
+import type { DisplayPreferences } from '@/types/ui/displayPreferences'
 import { formatNpub } from '@/utils/format'
 import { generateColorFromNpub } from '@/utils/nostr'
 import { nostrConnectedDetail } from '@/utils/nostrIdentity'
@@ -78,6 +79,7 @@ type SSNostrHeroCardProps = {
   configuredRelayCount?: number
   connectionInfo?: NostrRelayConnectionInfo
   nip05Valid?: boolean | null
+  privacyMode: DisplayPreferences['privacyMode']
   style?: StyleProp<ViewStyle>
 }
 
@@ -86,11 +88,12 @@ function SSNostrHeroCard({
   configuredRelayCount = 0,
   connectionInfo,
   nip05Valid,
+  privacyMode,
   style
 }: SSNostrHeroCardProps) {
   const { push } = useRouter()
-  const privacyMode = useSettingsStore((state) => state.privacyMode)
   const [profileImageExpanded, setProfileImageExpanded] = useState(false)
+  const isNostrAllowed = useServiceAccess('nostr')
   const nip05Value = identity.nip05?.trim()
   const lud16Value = identity.lud16?.trim()
   const npubColor = generateColorFromNpub(identity.npub)
@@ -98,7 +101,7 @@ function SSNostrHeroCard({
   return (
     <View style={[styles.container, style]}>
       <View style={styles.bannerWrap}>
-        {!privacyMode && identity.banner ? (
+        {isNostrAllowed && !privacyMode && identity.banner ? (
           <Image
             source={{ uri: identity.banner }}
             style={[styles.banner, styles.bannerImage]}
@@ -127,7 +130,7 @@ function SSNostrHeroCard({
       <View style={styles.avatarContainer}>
         {privacyMode ? (
           <View style={[styles.avatar, styles.avatarPlaceholder]} />
-        ) : identity.picture ? (
+        ) : isNostrAllowed && identity.picture ? (
           <Pressable
             accessibilityRole="imagebutton"
             onPress={() => setProfileImageExpanded(true)}

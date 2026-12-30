@@ -12,6 +12,7 @@ import {
   mergeAccountStatusHashCache
 } from '@/storage/electrumStatusCache'
 import { useAccountsStore } from '@/store/accounts'
+import { useBlockchainStore } from '@/store/blockchain'
 import type { Account } from '@/types/models/Account'
 import type { Address } from '@/types/models/Address'
 import {
@@ -191,9 +192,16 @@ function renderWalletSync() {
 }
 
 const wallet = new BdkWallet('', undefined, Network.Signet, '')
+const KNOWN_TX_HEX = '00'
+
+function giveWalletItsHistory() {
+  jest.mocked(wallet.getTx).mockReturnValue(KNOWN_TX_HEX)
+}
 
 describe('useSyncAccountWithWallet quick check', () => {
   beforeEach(() => {
+    useBlockchainStore.setState(useBlockchainStore.getInitialState(), true)
+    giveWalletItsHistory()
     cancelAllAccountSyncs()
     jest.mocked(readAddressActivity).mockReset()
     jest.mocked(syncWallet).mockClear()
@@ -321,6 +329,56 @@ describe('useSyncAccountWithWallet quick check', () => {
     expect(jest.mocked(syncWallet).mock.calls[0][4]).toBe(true)
   })
 
+  it('syncs every known address when the wallet lost the account history', async () => {
+    const account = makeAccount()
+    useAccountsStore.setState({ accounts: [account] })
+    jest.mocked(wallet.getTx).mockReturnValue(undefined)
+    jest.mocked(readAddressActivity).mockResolvedValue(UNCHANGED)
+    const reveal = jest.spyOn(bdkWalletMappers, 'revealKnownAddresses')
+    const hook = renderWalletSync()
+
+    await hook.current?.syncAccountWithWallet(account, wallet)
+
+    expect(readAddressActivity).not.toHaveBeenCalled()
+    expect(reveal).toHaveBeenCalledWith(wallet, account, expect.any(Number))
+    expect(syncWallet).toHaveBeenCalledTimes(1)
+    const [firstCall] = jest.mocked(syncWallet).mock.calls
+    expect(firstCall[0]).toBe(wallet)
+    expect(firstCall[4]).toBe(false)
+    expect(firstCall.at(10)?.partialTarget).toBeUndefined()
+    reveal.mockRestore()
+  })
+
+  it('reveals the known addresses before an RPC scan rebuilds lost history', async () => {
+    const account = makeAccount()
+    useAccountsStore.setState({ accounts: [account] })
+    const { configs } = useBlockchainStore.getState()
+    useBlockchainStore.setState({
+      configs: {
+        ...configs,
+        signet: {
+          ...configs.signet,
+          server: {
+            backend: 'rpc',
+            name: 'node',
+            network: 'signet',
+            url: 'http://127.0.0.1:38332'
+          }
+        }
+      }
+    })
+    jest.mocked(wallet.getTx).mockReturnValue(undefined)
+    const reveal = jest.spyOn(bdkWalletMappers, 'revealKnownAddresses')
+    const hook = renderWalletSync()
+
+    await hook.current?.syncAccountWithWallet(account, wallet)
+
+    expect(reveal).toHaveBeenCalledWith(wallet, account, expect.any(Number))
+    expect(syncWallet).toHaveBeenCalledTimes(1)
+    expect(jest.mocked(syncWallet).mock.calls[0][4]).toBe(true)
+    reveal.mockRestore()
+  })
+
   it('quick-checks an account already synced before lastFullCheckAt existed', async () => {
     const account = makeAccount({ lastFullCheckAt: undefined })
     useAccountsStore.setState({ accounts: [account] })
@@ -380,6 +438,7 @@ describe('useSyncAccountWithWallet status hash cache', () => {
   ]
 
   beforeEach(() => {
+    giveWalletItsHistory()
     cancelAllAccountSyncs()
     clearAccountStatusHashCache('acc')
     jest.mocked(readAddressActivity).mockReset()
@@ -461,6 +520,7 @@ describe('useSyncAccountWithWallet status hash cache', () => {
 
 describe('useSyncAccountWithWallet sync depth', () => {
   beforeEach(() => {
+    giveWalletItsHistory()
     cancelAllAccountSyncs()
     jest.mocked(readAddressActivity).mockReset()
     jest.mocked(syncWallet).mockClear()

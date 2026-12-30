@@ -17,6 +17,7 @@ import { useAccountsStore } from '@/store/accounts'
 import { Colors } from '@/styles'
 import type { NostrRelay } from '@/types/models/Nostr'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
+import { isRelayHost, stripRelayProtocol } from '@/utils/nostrRelayUrl'
 
 type SSNostrRelayProps = {
   relay: NostrRelay
@@ -57,6 +58,10 @@ function SSNostrRelaysSelection() {
     setSelectedRelays(newSelectedRelays)
   }
 
+  function handleCustomRelayChange(value: string) {
+    setCustomRelayUrl(stripRelayProtocol(value))
+  }
+
   function handleAddCustomRelay() {
     if (!customRelayUrl) {
       return
@@ -72,13 +77,16 @@ function SSNostrRelaysSelection() {
   }
 
   return (
-    <SSScrollView>
+    <SSMainLayout style={styles.mainLayout}>
       <Stack.Screen
         options={{
           headerTitle: () => <SSText uppercase>{tl('title')}</SSText>
         }}
       />
-      <SSMainLayout style={styles.mainLayout}>
+      <SSScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         <SSVStack gap="lg">
           <SSVStack gap="sm">
             <SSText uppercase>{tl('public')}</SSText>
@@ -116,15 +124,15 @@ function SSNostrRelaysSelection() {
                     placeholder={tl('inputPlaceholder')}
                     value={customRelayUrl}
                     align="left"
-                    onChangeText={setCustomRelayUrl}
+                    onChangeText={handleCustomRelayChange}
                   />
                 </View>
               </SSHStack>
               <SSButton
                 label={tl('addCustomRelay')}
-                variant="secondary"
+                variant="outline"
                 onPress={handleAddCustomRelay}
-                disabled={!/^[a-z0-9-]+\.[a-z0-9.-]+$/i.test(customRelayUrl)}
+                disabled={!isRelayHost(customRelayUrl)}
               />
             </SSVStack>
           </SSVStack>
@@ -134,8 +142,8 @@ function SSNostrRelaysSelection() {
             onPress={saveChanges}
           />
         </SSVStack>
-      </SSMainLayout>
-    </SSScrollView>
+      </SSScrollView>
+    </SSMainLayout>
   )
 }
 
@@ -155,7 +163,6 @@ function SSNostrRelay({ relay, selected, onPress }: SSNostrRelayProps) {
 
 const styles = StyleSheet.create({
   mainLayout: {
-    paddingBottom: 20,
     paddingTop: 10
   },
   relayInputAddOn: {
@@ -166,6 +173,9 @@ const styles = StyleSheet.create({
   },
   relayInputContainer: {
     flexGrow: 1
+  },
+  scrollContent: {
+    paddingBottom: 20
   }
 })
 

@@ -7,6 +7,7 @@ import {
   getPayjoinDeps,
   usePayjoinSessionsStore
 } from '@/store/payjoinSessions'
+import { required } from '@/tests/utils/required'
 
 const RECEIVE_ADDRESS = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'
 const MAINNET_ADDRESS = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4'
@@ -40,9 +41,9 @@ describe('receiver session receive script', () => {
     ).toString('hex')
 
     expect(session.nativeState).toBeTruthy()
-    expect(nativeStateField(session.nativeState!, 'receiveScriptHex')).toBe(
-      expected
-    )
+    expect(
+      nativeStateField(required(session.nativeState), 'receiveScriptHex')
+    ).toBe(expected)
   })
 
   it('refuses to mint a mailbox for an address of another network', async () => {

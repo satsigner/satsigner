@@ -7,16 +7,13 @@ import {
   ADDRESS_TRUNCATE_CHARS,
   ADDRESS_TRUNCATE_CHARS_COMPACT,
   ADDRESS_TRUNCATE_CHARS_DEFAULT,
-  BILLIARD,
   BYTE_UNIT_DECIMALS,
   BYTES_PER_KB,
-  COMPACT_LONG_OPTS,
   FILE_SIZE_UNITS,
+  LONG_SCALE,
   PUBKEY_SHORT_HEAD_CHARS,
   PUBKEY_SHORT_TAIL_CHARS,
-  QUADRILLION,
-  TRILLIARD,
-  TRILLION_LONG,
+  SHORT_SCALE,
   TXID_TRUNCATE_CHARS,
   TXID_TRUNCATE_CHARS_COMPACT,
   TXID_TRUNCATE_CHARS_TINY,
@@ -45,10 +42,11 @@ import {
   MS_PER_SECOND,
   SECONDS_PER_MINUTE
 } from '@/constants/time'
-import { i18n, t } from '@/locales'
+import { t } from '@/locales'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
 import type { PageParams } from '@/types/navigation/page'
+import type { CurrencyUnit } from '@/types/ui/displayPreferences'
 import type { AddressSize, NpubSize, TxIdSize } from '@/types/ui/format'
 
 const TIME_FORMATTER = new Intl.DateTimeFormat('en-US', {
@@ -63,10 +61,6 @@ const DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
   month: 'short',
   year: 'numeric'
 })
-const compactLongFormattersByLocale = new Map<
-  string,
-  { exact: Intl.NumberFormat; rounded: Intl.NumberFormat }
->()
 
 /**
  * Middle-truncate a string to `headChars` leading and `tailChars` trailing
@@ -118,15 +112,14 @@ function formatNumber(
         minimumFractionDigits: decimals
       })
 
-  const [integerPart, decimalPart] = formatted.split('.')
-  const formattedInteger = integerPart.replaceAll(
+  // Locales such as de-DE group thousands with '.', so there can be many parts.
+  const [firstPart, ...otherParts] = formatted.split('.')
+  const groupedFirstPart = firstPart.replaceAll(
     /(\d)(?=(\d{3})+(?!\d))/g,
     `$1${separator}`
   )
 
-  return decimalPart !== undefined
-    ? `${formattedInteger}.${decimalPart}`
-    : formattedInteger
+  return [groupedFirstPart, ...otherParts].join('.')
 }
 
 // Rounded amount label that hides the value when privacy mode is on.
@@ -134,8 +127,39 @@ function formatMaskedNumber(n: number, privacyMode: boolean) {
   return privacyMode ? PRIVACY_MASK : formatNumber(Math.round(n))
 }
 
-function formatMaskedSats(sats: number, privacyMode: boolean) {
-  return `${formatMaskedNumber(sats, privacyMode)} ${t('bitcoin.sats')}`
+function formatMaskedFiat(fiat: number, privacyMode: boolean) {
+  return privacyMode ? PRIVACY_MASK : formatNumber(fiat, 2)
+}
+
+function getCurrencyUnitLabel(currencyUnit: CurrencyUnit = 'sats') {
+  return currencyUnit === 'btc' ? t('bitcoin.btc') : t('bitcoin.sats')
+}
+
+function formatSpacedSatsAmount(
+  sats: number,
+  decimals = 0,
+  currencyUnit: CurrencyUnit = 'sats',
+  useZeroPadding = false
+) {
+  const zeroPadding = useZeroPadding || currencyUnit === 'btc'
+  return formatNumber(sats, decimals, zeroPadding).replaceAll(
+    /(\d)(?=(\d{3})+(?!\d))/g,
+    '$1 '
+  )
+}
+
+function formatMaskedSats(
+  sats: number,
+  privacyMode: boolean,
+  currencyUnit: CurrencyUnit = 'sats',
+  useZeroPadding = false
+) {
+  const unit = getCurrencyUnitLabel(currencyUnit)
+  if (privacyMode) {
+    return `${PRIVACY_MASK} ${unit}`
+  }
+  const zeroPadding = useZeroPadding || currencyUnit === 'btc'
+  return `${formatNumber(Math.round(sats), 0, zeroPadding)} ${unit}`
 }
 
 /**
@@ -429,67 +453,24 @@ function formatBytes(bytes: number, base: number = BYTES_PER_KB): string {
   return `${rounded} ${FILE_SIZE_UNITS[unitIndex]}`
 }
 
-function formatScaledWord(
-  num: number,
-  divisor: number,
-  wordKey: string
-): string {
-  const isNegative = num < 0
+/** Rounded amount in words ("~2 billion"), empty below one thousand. */
+function formatLargeNumber(num: number, european = false): string {
+  const scale = european ? LONG_SCALE : SHORT_SCALE
   const abs = Math.abs(num)
-  const rounded = Math.round(abs / divisor)
-  const approx = rounded * divisor !== abs ? '~' : ''
-  const word = t(`numbers.${wordKey}`)
-  const plural = rounded > 1 ? 's' : ''
-  return `${isNegative ? '-' : ''}${approx}${rounded} ${word}${plural}`
-}
-
-function formatLargeNumber(
-  num: number,
-  european = false,
-  locale = i18n.locale
-): string {
-  if (!Number.isFinite(num) || num === 0 || Math.abs(num) < 1e3) {
+  if (!Number.isFinite(num) || abs < scale[0].divisor) {
     return ''
   }
 
-  if (european && Math.abs(num) >= BILLIARD) {
-    if (Math.abs(num) >= TRILLIARD) {
-      return formatScaledWord(num, TRILLIARD, 'trilliard')
-    }
-    if (Math.abs(num) >= TRILLION_LONG) {
-      return formatScaledWord(num, TRILLION_LONG, 'trillion')
-    }
-    return formatScaledWord(num, BILLIARD, 'billiard')
-  }
+  const index = scale.findLastIndex(({ divisor }) => abs >= divisor)
+  const roundedValue =
+    Math.round(abs / scale[index].divisor) * scale[index].divisor
+  // 999,999 rounds up to the next word: 1 million, not 1,000 thousand.
+  const { divisor, word } =
+    scale.findLast((step) => roundedValue >= step.divisor) ?? scale[index]
+  const approx = roundedValue === abs ? '' : '~'
+  const sign = num < 0 ? '-' : ''
 
-  if (!european && Math.abs(num) >= QUADRILLION) {
-    return formatScaledWord(num, QUADRILLION, 'quadrillion')
-  }
-
-  const formatters = getCompactLongFormatters(european ? 'fr' : locale)
-  const exact = formatters.exact.format(num)
-  const rounded = formatters.rounded.format(num)
-
-  return (exact !== rounded ? '~' : '') + rounded
-}
-
-function getCompactLongFormatters(locale: string) {
-  const cached = compactLongFormattersByLocale.get(locale)
-  if (cached) {
-    return cached
-  }
-  const formatters = {
-    exact: new Intl.NumberFormat(locale, {
-      ...COMPACT_LONG_OPTS,
-      maximumFractionDigits: 20
-    }),
-    rounded: new Intl.NumberFormat(locale, {
-      ...COMPACT_LONG_OPTS,
-      maximumFractionDigits: 0
-    })
-  }
-  compactLongFormattersByLocale.set(locale, formatters)
-  return formatters
+  return `${approx}${sign}${formatNumber(roundedValue / divisor)} ${t(`numbers.${word}`)}`
 }
 
 function trimOnionAddress(url: string): string {
@@ -578,6 +559,7 @@ export {
   formatFiatPrice,
   formatLargeNumber,
   formatLnKey,
+  formatMaskedFiat,
   formatMaskedNumber,
   formatMaskedSats,
   formatNostrCardDate,
@@ -588,11 +570,13 @@ export {
   formatSatsAsBtc,
   formatShortSats,
   formatShortPubkey,
+  formatSpacedSatsAmount,
   formatTime,
   formatTimeFromNow,
   formatTimestamp,
   formatTxId,
   formatTxOutputToUtxo,
+  getCurrencyUnitLabel,
   trimOnionAddress,
   truncate
 }

@@ -8,6 +8,7 @@ import {
   SSIconDifficult,
   SSIconECash,
   SSIconHalving,
+  SSIconHistoryChart,
   SSIconLightning,
   SSIconMempool,
   SSIconNetwork,
@@ -145,6 +146,13 @@ export const navMenuGroups: NavMenuGroup[] = [
         platform: PLATFORM.HYBRID,
         title: t('navigation.item.currency'),
         url: '/converter/currency'
+      },
+      {
+        icon: SSIconHistoryChart,
+        isSoon: false,
+        platform: PLATFORM.HYBRID,
+        title: t('navigation.item.priceChart'),
+        url: '/converter/priceChart'
       },
       {
         icon: SSIconTime,

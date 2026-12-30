@@ -9,6 +9,7 @@ type UseNostrChatMessageActionsParams = {
   messages: readonly NostrDM[]
   onDetails: (messageId: string) => void
   onReply: (messageId: string) => void
+  onResend?: (messageId: string) => void
 }
 
 async function copyChatMessageText(text: string): Promise<void> {
@@ -23,7 +24,8 @@ async function copyChatMessageText(text: string): Promise<void> {
 function useNostrChatMessageActions({
   messages,
   onDetails,
-  onReply
+  onReply,
+  onResend
 }: UseNostrChatMessageActionsParams) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const selectedMessage =
@@ -60,11 +62,19 @@ function useNostrChatMessageActions({
     closeActions()
   }
 
+  function handleResend() {
+    if (selectedMessage && onResend) {
+      onResend(selectedMessage.id)
+    }
+    closeActions()
+  }
+
   return {
     closeActions,
     handleCopy,
     handleDetails,
     handleReply,
+    handleResend,
     openActions,
     selectedMessage
   }

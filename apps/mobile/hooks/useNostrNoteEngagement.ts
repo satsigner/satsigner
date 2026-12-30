@@ -6,6 +6,7 @@ import { fetchNoteEngagementCoalesced } from '@/api/nostrEngagementFetcher'
 import { NOSTR_FEED_STALE_TIME_MS } from '@/constants/nostr'
 import { MS_PER_SECOND } from '@/constants/time'
 import { nostrKeys } from '@/db/keys'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import { t } from '@/locales'
 import type {
   NostrEngagementEvent,
@@ -86,8 +87,10 @@ function useNostrNoteEngagement({
     ownPubkey
   )
 
+  const isNostrAllowed = useServiceAccess('nostr')
   const engagementQuery = useQuery({
-    enabled: enabled && noteId.length > 0 && relays.length > 0,
+    enabled:
+      isNostrAllowed && enabled && noteId.length > 0 && relays.length > 0,
     queryFn: () => fetchNoteEngagementCoalesced(noteId, relays, ownPubkey),
     queryKey,
     staleTime: NOSTR_FEED_STALE_TIME_MS

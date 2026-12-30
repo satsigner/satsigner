@@ -4,6 +4,7 @@ import { nip19 } from 'nostr-tools'
 import { NostrAPI } from '@/api/nostr'
 import { NOSTR_PROFILE_CACHE_TTL_SECS } from '@/constants/nostr'
 import { MS_PER_SECOND } from '@/constants/time'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import type { AuthorProfile } from '@/utils/nostrAuthorDisplay'
 
 async function fetchAuthorProfiles(
@@ -25,8 +26,9 @@ function useNostrDeviceChatProfilesFetch(
   missingAuthors: string[]
 ) {
   const sortedAuthors = missingAuthors.toSorted()
+  const isNostrAllowed = useServiceAccess('nostr')
   return useQuery({
-    enabled: relays.length > 0 && sortedAuthors.length > 0,
+    enabled: isNostrAllowed && relays.length > 0 && sortedAuthors.length > 0,
     placeholderData: keepPreviousData,
     queryFn: () => fetchAuthorProfiles(relays, sortedAuthors),
     queryKey: ['nostr', 'device-chat-profiles', relays, sortedAuthors],

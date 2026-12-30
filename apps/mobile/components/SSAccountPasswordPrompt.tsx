@@ -10,6 +10,8 @@ import { Colors } from '@/styles'
 
 type SSAccountPasswordPromptProps = {
   error: string
+  /** A lockout is running: unlocking waits until it ends. */
+  locked: boolean
   onCancel: () => void
   onSubmit: (password: string) => void
   reason: string
@@ -19,6 +21,7 @@ type SSAccountPasswordPromptProps = {
 
 function SSAccountPasswordPrompt({
   error,
+  locked,
   onCancel,
   onSubmit,
   reason,
@@ -26,8 +29,12 @@ function SSAccountPasswordPrompt({
   visible
 }: SSAccountPasswordPromptProps) {
   const [password, setPassword] = useState('')
+  const canSubmit = !!password && !submitting && !locked
 
   function handleSubmit() {
+    if (!canSubmit) {
+      return
+    }
     onSubmit(password)
     setPassword('')
   }
@@ -69,7 +76,7 @@ function SSAccountPasswordPrompt({
           </SSText>
         ) : null}
         <SSButton
-          disabled={!password || submitting}
+          disabled={!canSubmit}
           label={
             submitting
               ? t('accountPassword.prompt.checking')

@@ -98,12 +98,13 @@ describe('ecash mint route', () => {
     expect(route.kind).toBe('no_mpp')
   })
 
-  it('includes melt fee reserve when checking a quote', () => {
-    expect(meltSatsNeeded({ amount: 100, fee_reserve: 7 })).toBe(107)
-    expect(mintCoversMeltQuote(106, { amount: 100, fee_reserve: 7 })).toBe(
-      false
-    )
-    expect(mintCoversMeltQuote(107, { amount: 100, fee_reserve: 7 })).toBe(true)
+  it('includes melt fee reserve and input fee when checking a quote', () => {
+    const quote = { amount: 100, fee_reserve: 7 }
+    expect(meltSatsNeeded(quote)).toBe(107)
+    expect(mintCoversMeltQuote(106, quote, 0)).toBe(false)
+    expect(mintCoversMeltQuote(107, quote, 0)).toBe(true)
+    expect(mintCoversMeltQuote(108, quote, 2)).toBe(false)
+    expect(mintCoversMeltQuote(109, quote, 2)).toBe(true)
   })
 
   it('prefers the selected covering mint then other covering mints', () => {

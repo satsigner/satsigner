@@ -92,6 +92,65 @@ describe('buildReceiveQrUri', () => {
 
     expect(uri).toBe('')
   })
+
+  describe('without the bitcoin prefix', () => {
+    it('shows the bare address', () => {
+      const uri = buildReceiveQrUri({
+        includeBitcoinPrefix: false,
+        includeLabel: true,
+        includePayjoin: false,
+        localAddress: 'tb1qabc',
+        localAddressQR: 'bitcoin:tb1qabc',
+        payjoinEnabled: false
+      })
+
+      expect(uri).toBe('tb1qabc')
+    })
+
+    it('drops the amount and label, which need the bitcoin scheme', () => {
+      const uri = buildReceiveQrUri({
+        amountSats: 50_000,
+        includeBitcoinPrefix: false,
+        includeLabel: true,
+        includePayjoin: false,
+        label: 'tip',
+        localAddress: 'tb1qabc',
+        localAddressQR: 'bitcoin:tb1qabc',
+        payjoinEnabled: true
+      })
+
+      expect(uri).toBe('tb1qabc')
+    })
+
+    it('drops the payjoin parameters of a live session', () => {
+      const uri = buildReceiveQrUri({
+        amountSats: 50_000,
+        includeBitcoinPrefix: false,
+        includeLabel: true,
+        includePayjoin: true,
+        label: 'coffee',
+        localAddress: 'tb1qabc',
+        localAddressQR: 'bitcoin:tb1qabc',
+        payjoinEnabled: true,
+        payjoinSessionAddress: 'tb1qabc',
+        payjoinSessionStatus: 'waiting',
+        payjoinSessionUri: 'bitcoin:tb1qabc?pjos=0&pj=https://payjo.in/x'
+      })
+
+      expect(uri).toBe('tb1qabc')
+    })
+
+    it('is empty while there is no address yet', () => {
+      const uri = buildReceiveQrUri({
+        includeBitcoinPrefix: false,
+        includeLabel: false,
+        includePayjoin: false,
+        payjoinEnabled: false
+      })
+
+      expect(uri).toBe('')
+    })
+  })
 })
 
 describe('parseReceiveAmountSats', () => {

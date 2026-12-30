@@ -7,6 +7,8 @@ import {
   requestLndRestJson
 } from '@/api/lndRestRequest'
 import { LND_REST } from '@/constants/lightning'
+import { useAutoConnection } from '@/hooks/useAutoConnection'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import { useLightningStore } from '@/store/lightning'
 import type {
   LNDChanBackupSnapshot,
@@ -37,16 +39,22 @@ import {
 const HEALTH_CHECK_INTERVAL_MS = 30_000
 
 export const useLND = () => {
-  const { channels, isConnected, isConnecting, lastSync, nodeInfo } =
+  const isAuto = useAutoConnection()
+  const isAllowed = useServiceAccess('lightning')
+  const { channels, isConnecting, lastSync, nodeInfo, wasConnected } =
     useLightningStore(
       useShallow((state) => ({
         channels: state.status.channels,
-        isConnected: state.status.isConnected,
         isConnecting: state.status.isConnecting,
         lastSync: state.status.lastSync,
-        nodeInfo: state.status.nodeInfo
+        nodeInfo: state.status.nodeInfo,
+        wasConnected: state.status.isConnected
       }))
     )
+
+  // The stored flag outlives the session. Screens load node data while
+  // connected, so in manual mode it counts only once the user connects.
+  const isConnected = isAllowed && wasConnected
 
   const config = useLightningStore((state) => state.config)
   const setConnecting = useLightningStore((state) => state.setConnecting)
@@ -234,10 +242,10 @@ export const useLND = () => {
   // Checked at once on launch: the stored connected flag is from the last
   // session and says nothing about whether the node is reachable now.
   useQuery({
-    enabled: Boolean(config),
+    enabled: isAllowed && Boolean(config),
     queryFn: verifyConnection,
     queryKey: ['lnd', 'health', config?.url],
-    refetchInterval: HEALTH_CHECK_INTERVAL_MS,
+    refetchInterval: isAuto && HEALTH_CHECK_INTERVAL_MS,
     refetchIntervalInBackground: true,
     staleTime: HEALTH_CHECK_INTERVAL_MS
   })

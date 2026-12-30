@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useRef, useState } from 'react'
 import { ScrollView, View } from 'react-native'
 import type { ViewInstance } from 'react-native'
@@ -128,6 +128,12 @@ export default function PublicKeyPage() {
 
   return (
     <ScrollView style={{ width: '100%' }}>
+      <Stack.Screen
+        options={{
+          headerRight: undefined,
+          headerTitle: () => <SSText uppercase>{t('common.publicKeys')}</SSText>
+        }}
+      />
       <SSVStack style={{ padding: 20 }}>
         <SSText center uppercase color="muted">
           {t('common.publicKeys')}
@@ -143,7 +149,7 @@ export default function PublicKeyPage() {
                   label={t(
                     `account.seed.formatButtons.${getNetworkKeyFormatName(format, network)}`
                   )}
-                  variant={selectedFormat === format ? 'gradient' : 'secondary'}
+                  variant={selectedFormat === format ? 'secondary' : 'default'}
                   onPress={() => setSelectedFormat(format)}
                   style={{ flex: 1 }}
                 />

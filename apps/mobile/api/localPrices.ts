@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { MS_PER_SECOND } from '@/constants/time'
 import { CurrencySchema } from '@/types/models/Blockchain'
 import type { Currency } from '@/types/models/Blockchain'
+import type { BundledClose } from '@/types/ui/historyChart'
 
 const FIAT_CURRENCIES: Currency[] = [
   'AUD',
@@ -24,6 +25,7 @@ const PriceBundleSchema = z.object({
 type PriceBundle = z.infer<typeof PriceBundleSchema>
 
 const bundleCache = new Map<Currency, PriceBundle>()
+const closesCache = new Map<Currency, BundledClose[]>()
 
 const BUNDLE_LOADERS: Record<Currency, () => unknown> = {
   AUD: () => require('@/assets/prices/aud.json'),
@@ -140,11 +142,17 @@ function getLocalPriceCoverage(
 
 /** Every bundled timestamp, including days whose close is missing. */
 function getLocalPriceCloses(currency: Currency) {
+  const cached = closesCache.get(currency)
+  if (cached) {
+    return cached
+  }
   const bundle = loadPriceBundle(currency)
-  return bundle.times.map((time, index) => {
+  const closes = bundle.times.map((time, index) => {
     const price = bundle.prices[index]
     return { price: isUsablePrice(price) ? price : null, time }
   })
+  closesCache.set(currency, closes)
+  return closes
 }
 
 function getLocalLatestPrice(currency: Currency): number | null {

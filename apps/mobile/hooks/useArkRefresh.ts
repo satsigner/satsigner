@@ -7,15 +7,15 @@ import { syncArkAccountAndInvalidate } from '@/utils/arkSync'
 function executeArkRefresh(
   accountId: string,
   vtxoIds: string[]
-): Promise<string> {
+): Promise<void> {
   const account = getArkAccountOrThrow(accountId)
   return refreshArkVtxos(account.serverId, accountId, vtxoIds)
 }
 
 export function useArkRefresh(accountId: string | null | undefined) {
   const queryClient = useQueryClient()
-  return useMutation<string, Error, string[]>({
-    mutationFn: (vtxoIds) => {
+  return useMutation({
+    mutationFn: (vtxoIds: string[]) => {
       if (!accountId) {
         throw new Error('Ark account is required')
       }

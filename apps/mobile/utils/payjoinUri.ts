@@ -202,7 +202,6 @@ function buildPayjoinUri(params: {
   label?: string
   message?: string
   pjos?: 0 | 1
-  includeBitcoinPrefix?: boolean
 }): string {
   const queryParts: string[] = []
 
@@ -225,11 +224,7 @@ function buildPayjoinUri(params: {
   queryParts.push(`pj=${encodePjEndpointForQuery(params.pjEndpoint)}`)
 
   const query = queryParts.join('&')
-  const path = `${params.address}?${query}`
-  if (params.includeBitcoinPrefix === false) {
-    return path
-  }
-  return `bitcoin:${path}`
+  return `bitcoin:${params.address}?${query}`
 }
 
 /**

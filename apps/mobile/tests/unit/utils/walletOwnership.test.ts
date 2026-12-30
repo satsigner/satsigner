@@ -1,3 +1,4 @@
+import { required } from '@/tests/utils/required'
 import type { Account } from '@/types/models/Account'
 import type { Transaction } from '@/types/models/Transaction'
 import {
@@ -117,7 +118,7 @@ describe('annotateTransactionsWithWalletOwnership', () => {
     expect(annotated[0]?.received).toBe(59_000)
     expect(annotated[0]?.sent).toBe(100_000)
     // Card amount = sent - received = payment + fee
-    expect(annotated[0]!.sent - annotated[0]!.received).toBe(41_000)
+    expect(annotated[0].sent - annotated[0].received).toBe(41_000)
   })
 
   it('does not inflate sent for coinjoin-like txs with large external outputs', () => {
@@ -180,8 +181,8 @@ describe('annotateTransactionsWithWalletOwnership', () => {
     expect(pj?.type).toBe('receive')
     expect(pj?.sent).toBe(2500)
     expect(pj?.received).toBe(4500)
-    expect(getWalletTransactionEffect(pj!).amount).toBe(2000)
-    expect(getWalletTransactionEffect(pj!).type).toBe('receive')
+    expect(getWalletTransactionEffect(required(pj)).amount).toBe(2000)
+    expect(getWalletTransactionEffect(required(pj)).type).toBe('receive')
   })
 
   it('classifies receive Payjoin before vin values are hydrated from the network', () => {
@@ -223,8 +224,8 @@ describe('annotateTransactionsWithWalletOwnership', () => {
     expect(pj?.type).toBe('receive')
     expect(pj?.sent).toBe(2500)
     expect(pj?.received).toBe(4500)
-    expect(getWalletTransactionEffect(pj!).amount).toBe(2000)
-    expect(getWalletTransactionEffect(pj!).type).toBe('receive')
+    expect(getWalletTransactionEffect(required(pj)).amount).toBe(2000)
+    expect(getWalletTransactionEffect(required(pj)).type).toBe('receive')
   })
 })
 

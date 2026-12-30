@@ -1,6 +1,7 @@
 import { getWordList } from '@/utils/bip39'
 import {
   getConfirmWordCandidates,
+  normalizeMnemonic,
   normalizeSeedWord,
   parseKeyIndex,
   splitMnemonicWords,
@@ -54,6 +55,14 @@ describe('seed utils', () => {
       const composed = 'nébuleux'
       expect(normalizeSeedWord(composed)).toBe(composed.normalize('NFKD'))
       expect(getWordList('french')).toContain(normalizeSeedWord(composed))
+    })
+  })
+
+  describe('normalizeMnemonic', () => {
+    it('reads differently typed copies of one mnemonic as the same', () => {
+      expect(normalizeMnemonic('  Abandon\tabandon,\nABOUT ')).toBe(
+        'abandon abandon about'
+      )
     })
   })
 

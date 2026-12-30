@@ -4,11 +4,13 @@ import { getPublicKey } from 'nostr-tools'
 import * as nostrKinds from 'nostr-tools/kinds'
 import { z } from 'zod'
 
+import { findNdkForRelays } from '@/api/ndkRegistry'
 import { NostrAPI } from '@/api/nostr'
 import {
   createChatRumor,
   createDerivedGiftWrap,
   createDerivedWrapDeletion,
+  restoreRumor,
   toNdkEvent
 } from '@/api/nostrGiftWrap'
 import type { NostrRumor } from '@/api/nostrGiftWrap'
@@ -50,6 +52,7 @@ import {
   recordMessageWraps,
   tombstoneMessages
 } from '@/db/nostrMessageState'
+import type { NostrMessageWrap } from '@/db/nostrMessageState'
 import {
   chatProcessedScope,
   isNostrEventProcessed,
@@ -140,6 +143,7 @@ import { getNostrContactsRelays } from '@/utils/nostrContacts'
 import { getNostrErrorCode } from '@/utils/nostrErrorMessage'
 import { getNostrTagValue } from '@/utils/nostrEvent'
 import { registerNostrLifecycleHandler } from '@/utils/nostrLifecycle'
+import { meetsPowTarget } from '@/utils/nostrPow'
 import { isNonEmptyString } from '@/utils/string'
 
 const NOSTR_CHAT_RUMOR_KIND = nostrKinds.PrivateDirectMessage
@@ -428,6 +432,9 @@ function nowInSeconds(): number {
 
 type PublishOutcome = { error?: unknown; ok: boolean }
 
+/** `hasPow` is false when mining ran out of time and the message went without. */
+type ChatSendResult = { hasPow: boolean }
+
 async function publishWithOutcome(
   api: NostrAPI,
   event: NDKEvent
@@ -470,6 +477,13 @@ function resolveNip17Delivery(
   return { peerNpub, peerPubkey, senderSecretKey }
 }
 
+function buildNip17RumorTags(
+  peerPubkey: string,
+  extraTags: string[][]
+): string[][] {
+  return [['p', peerPubkey], ...extraTags]
+}
+
 /**
  * NIP-17 seals ONE rumor (p = peer) for every recipient, sender included.
  * The self copy therefore carries the peer and the same rumor id, so the
@@ -487,7 +501,7 @@ function createNip17Rumor(
     content,
     kind,
     senderSecretKey,
-    tags: [['p', peerPubkey], ...extraTags]
+    tags: buildNip17RumorTags(peerPubkey, extraTags)
   })
 }
 
@@ -515,7 +529,11 @@ async function wrapNip17Rumor(
     { recipientPubkey: peerPubkey, wrapId: wrap.id },
     { recipientPubkey: ownPubkey, wrapId: selfWrap.id }
   ])
-  return { selfWrap: toNdkEvent(selfWrap), wrap: toNdkEvent(wrap) }
+  return {
+    hasPow: meetsPowTarget(wrap, sendPowBits),
+    selfWrap: toNdkEvent(selfWrap),
+    wrap: toNdkEvent(wrap)
+  }
 }
 
 /**
@@ -529,8 +547,12 @@ async function publishNip17Rumor(
   identity: ChatIdentity,
   delivery: Nip17Delivery,
   rumor: NostrRumor
-): Promise<PublishOutcome> {
-  const { selfWrap, wrap } = await wrapNip17Rumor(identity, delivery, rumor)
+): Promise<ChatSendResult & PublishOutcome> {
+  const { hasPow, selfWrap, wrap } = await wrapNip17Rumor(
+    identity,
+    delivery,
+    rumor
+  )
   const baseRelays = api.getRelays()
   const wrapRaw = await wrap.toNostrEvent()
   const basePublish = publishWithOutcome(api, wrap)
@@ -544,10 +566,30 @@ async function publishNip17Rumor(
   const delivered = await anySucceeded([isPublished(basePublish), inboxPublish])
   await selfPublish
   if (delivered) {
-    return { ok: true }
+    return { hasPow, ok: true }
   }
   const { error } = await basePublish
-  return { error, ok: false }
+  return { error, hasPow, ok: false }
+}
+
+/** Publishes a message stored as pending and settles its status. */
+async function deliverNip17Chat(
+  api: NostrAPI,
+  identity: ChatIdentity,
+  delivery: Nip17Delivery,
+  rumor: NostrRumor
+): Promise<ChatSendResult> {
+  const outcome = await publishNip17Rumor(api, identity, delivery, rumor).catch(
+    (error: unknown) => ({ error, hasPow: false, ok: false })
+  )
+  if (!outcome.ok) {
+    updateChatMessageStatus(identity.npub, rumor.id, 'failed')
+    throw outcome.error instanceof Error
+      ? outcome.error
+      : new NostrPublishError([])
+  }
+  updateChatMessageStatus(identity.npub, rumor.id, 'sent')
+  return { hasPow: outcome.hasPow }
 }
 
 type Nip17SendOptions = {
@@ -557,37 +599,41 @@ type Nip17SendOptions = {
   sessionId?: string
 }
 
-/**
- * The default session carries no tag, so it stays the thread every other
- * client shows. A session's first message also names it with the NIP-17
- * subject, so clients without sessions still show a title.
- */
+/** The default session carries no tag, so it stays the thread every other client shows. */
 function buildNip17ChatTags(
-  identityNpub: string,
-  peerPubkey: string,
   {
     extraTags = [],
     replyToId,
     sessionId = NOSTR_CHAT_DEFAULT_SESSION_ID
-  }: Nip17SendOptions
+  }: Nip17SendOptions,
+  subject?: string
 ): string[][] {
   const tags = [...(replyToId ? [buildReplyTag(replyToId)] : []), ...extraTags]
   if (sessionId === NOSTR_CHAT_DEFAULT_SESSION_ID) {
     return tags
   }
-  // The title rides along until the peer has one of our messages in the
-  // session: a first send that failed doesn't use it up.
-  const session = getChatSession(identityNpub, peerPubkey, sessionId)
-  const subject =
-    session !== null &&
-    !hasDeliveredChatSessionMessage(identityNpub, peerPubkey, sessionId)
-      ? session.title
-      : undefined
   return [
     ...tags,
     buildSessionTag(sessionId),
     ...(subject ? [buildSubjectTag(subject)] : [])
   ]
+}
+
+/**
+ * A session's first message also names it with the NIP-17 subject, so clients
+ * without sessions still show a title. It rides along until the peer has one
+ * of our messages in the session: a first send that failed doesn't use it up.
+ */
+function getUndeliveredSubject(
+  identityNpub: string,
+  peerPubkey: string,
+  sessionId: string
+): string | undefined {
+  const session = getChatSession(identityNpub, peerPubkey, sessionId)
+  return session !== null &&
+    !hasDeliveredChatSessionMessage(identityNpub, peerPubkey, sessionId)
+    ? session.title
+    : undefined
 }
 
 async function sendNip17Chat(
@@ -596,14 +642,17 @@ async function sendNip17Chat(
   peerNpub: string,
   text: string,
   options: Nip17SendOptions = {}
-): Promise<void> {
+): Promise<ChatSendResult> {
   const { replyToId, sessionId = NOSTR_CHAT_DEFAULT_SESSION_ID } = options
   const delivery = resolveNip17Delivery(identity, peerNpub)
   const rumor = createNip17Rumor(
     delivery,
     NOSTR_CHAT_RUMOR_KIND,
     text,
-    buildNip17ChatTags(identity.npub, delivery.peerPubkey, options)
+    buildNip17ChatTags(
+      options,
+      getUndeliveredSubject(identity.npub, delivery.peerPubkey, sessionId)
+    )
   )
 
   const message: NostrChatMessage = {
@@ -621,25 +670,21 @@ async function sendNip17Chat(
   }
   ingestChatMessage(message)
   flushChatMessages()
+  return await deliverNip17Chat(api, identity, delivery, rumor)
+}
 
-  const outcome = await publishNip17Rumor(api, identity, delivery, rumor).catch(
-    (error: unknown) => ({ error, ok: false })
-  )
-  if (!outcome.ok) {
-    updateChatMessageStatus(identity.npub, message.id, 'failed')
-    throw outcome.error instanceof Error
-      ? outcome.error
-      : new NostrPublishError([])
-  }
-  updateChatMessageStatus(identity.npub, message.id, 'sent')
+type Nip04SendOptions = {
+  /** Failed message this one takes the place of. */
+  replacesId?: string
 }
 
 async function sendNip04Chat(
   api: NostrAPI,
   identity: ChatIdentity,
   peerNpub: string,
-  text: string
-): Promise<void> {
+  text: string,
+  { replacesId }: Nip04SendOptions = {}
+): Promise<ChatSendResult> {
   const peerPubkey = getPubKeyHexFromNpub(peerNpub)
   if (peerPubkey === null) {
     throw new Error('Invalid peer npub')
@@ -665,6 +710,10 @@ async function sendNip04Chat(
     status: 'pending'
   }
   ingestChatMessage(message)
+  if (replacesId) {
+    // Only once its replacement is stored, so the text is never lost.
+    deleteChatMessages(identity.npub, [replacesId])
+  }
   flushChatMessages()
 
   try {
@@ -673,6 +722,99 @@ async function sendNip04Chat(
   } catch (error) {
     updateChatMessageStatus(identity.npub, message.id, 'failed')
     throw error
+  }
+  return {
+    hasPow: meetsPowTarget({ id: event.id, tags: event.tags }, sendPowBits)
+  }
+}
+
+/**
+ * The rumor of a stored message of ours. The row keeps no tags, so they are
+ * built again and trusted only when they give the stored id. A message sent
+ * with extra tags (a signing answer, a lent signer) never matches, and
+ * sending its text alone would not do what the original did.
+ */
+function rebuildNip17Rumor(message: NostrChatMessage): NostrRumor | null {
+  const pubkey = getPubKeyHexFromNpub(message.identityNpub)
+  if (pubkey === null) {
+    return null
+  }
+  const { content, created_at, id, peerPubkey, replyToId, sessionId } = message
+  const title = getChatSession(
+    message.identityNpub,
+    peerPubkey,
+    sessionId
+  )?.title
+  const candidates = [undefined, title].map((subject) =>
+    restoreRumor(
+      {
+        content,
+        created_at,
+        kind: NOSTR_CHAT_RUMOR_KIND,
+        pubkey,
+        tags: buildNip17RumorTags(
+          peerPubkey,
+          buildNip17ChatTags({ replyToId, sessionId }, subject)
+        )
+      },
+      id
+    )
+  )
+  return candidates.find((rumor) => rumor !== null) ?? null
+}
+
+function canResendChatMessage(message: NostrChatMessage): boolean {
+  if (message.direction !== 'out' || message.status !== 'failed') {
+    return false
+  }
+  return message.protocol === 'nip04' || rebuildNip17Rumor(message) !== null
+}
+
+/**
+ * NIP-17 publishes the same rumor again: replies keep pointing at it, and a
+ * peer that got the first copy after all doesn't see it twice. A kind 4 event
+ * is not stored, so NIP-04 needs a new one.
+ */
+async function republishChatMessage(
+  api: NostrAPI,
+  identity: ChatIdentity,
+  message: NostrChatMessage
+): Promise<ChatSendResult> {
+  const peerNpub = safeNpubEncode(message.peerPubkey)
+  if (message.protocol === 'nip04') {
+    return await sendNip04Chat(api, identity, peerNpub, message.content, {
+      replacesId: message.id
+    })
+  }
+  const rumor = rebuildNip17Rumor(message)
+  if (!rumor) {
+    throw new Error('Message cannot be rebuilt')
+  }
+  const delivery = resolveNip17Delivery(identity, peerNpub)
+  return await deliverNip17Chat(api, identity, delivery, rumor)
+}
+
+/** Sends a failed message again. Null when there is nothing to resend. */
+async function resendChatMessage(
+  api: NostrAPI,
+  identity: ChatIdentity,
+  messageId: string
+): Promise<ChatSendResult | null> {
+  const message = getChatMessage(identity.npub, messageId)
+  if (!message || !canResendChatMessage(message)) {
+    return null
+  }
+  // Pending from here on: the thread shows it, a second resend is refused,
+  // and if the app is killed the next start marks it failed again.
+  updateChatMessageStatus(identity.npub, message.id, 'pending')
+  invalidateChatQueries(identity.npub)
+  try {
+    return await republishChatMessage(api, identity, message)
+  } catch (error) {
+    updateChatMessageStatus(identity.npub, message.id, 'failed')
+    throw error
+  } finally {
+    invalidateChatQueries(identity.npub)
   }
 }
 
@@ -724,24 +866,38 @@ async function publishOrThrow(
   }
 }
 
+type SentMessageWrap = NostrMessageWrap & { messageId: string }
+
+/**
+ * Read these before publishing a deletion: our own copy of it can come back
+ * while it is still being sent, and clears the stored wraps.
+ */
+function listSentMessageWraps(
+  identityNpub: string,
+  messageIds: string[]
+): SentMessageWrap[] {
+  const scope = chatScope(identityNpub)
+  return messageIds.flatMap((messageId) =>
+    getMessageWraps(scope, messageId).map((wrap) => ({ ...wrap, messageId }))
+  )
+}
+
 /** NIP-09 for the gift wraps we published, signed by each wrap's own key. */
 async function requestChatWrapDeletion(
   api: NostrAPI,
-  identity: ChatIdentity,
   delivery: Nip17Delivery,
-  messageId: string
+  wraps: SentMessageWrap[]
 ): Promise<void> {
-  const wraps = getMessageWraps(chatScope(identity.npub), messageId)
   await Promise.allSettled(
-    wraps.map((wrap) =>
+    wraps.map(({ messageId, recipientPubkey, wrapId }) =>
       publishWithOutcome(
         api,
         toNdkEvent(
           createDerivedWrapDeletion(
             delivery.senderSecretKey,
             messageId,
-            wrap.recipientPubkey,
-            [wrap.wrapId]
+            recipientPubkey,
+            [wrapId]
           )
         )
       )
@@ -777,8 +933,9 @@ async function deleteChatMessageForEveryone(
     '',
     buildMessageDeletionTags([messageId])
   )
+  const wraps = listSentMessageWraps(identity.npub, [messageId])
   await publishOrThrow(api, identity, delivery, rumor)
-  await requestChatWrapDeletion(api, identity, delivery, messageId)
+  await requestChatWrapDeletion(api, delivery, wraps)
   forgetChatMessages(identity.npub, [{ author: ownHex, messageId }])
 }
 
@@ -806,12 +963,9 @@ async function deleteChatSessionForEveryone(
     return
   }
   const rumor = createNip17Rumor(delivery, nostrKinds.EventDeletion, '', tags)
+  const wraps = listSentMessageWraps(identity.npub, messageIds)
   await publishOrThrow(api, identity, delivery, rumor)
-  await Promise.all(
-    messageIds.map((messageId) =>
-      requestChatWrapDeletion(api, identity, delivery, messageId)
-    )
-  )
+  await requestChatWrapDeletion(api, delivery, wraps)
   if (messageIds.length > 0) {
     forgetChatMessages(
       identity.npub,
@@ -899,6 +1053,7 @@ async function removeChatReactions(
     '',
     buildChatReactionDeletionTags(reactionIds)
   )
+  const wraps = listSentMessageWraps(identity.npub, reactionIds)
   await publishOrThrow(api, identity, delivery, rumor)
   tombstoneMessages(
     scope,
@@ -907,11 +1062,7 @@ async function removeChatReactions(
   )
   deleteChatReactions(identity.npub, ownHex, reactionIds)
   invalidateChatQueries(identity.npub)
-  await Promise.all(
-    reactionIds.map((reactionId) =>
-      requestChatWrapDeletion(api, identity, delivery, reactionId)
-    )
-  )
+  await requestChatWrapDeletion(api, delivery, wraps)
   deleteMessageWraps(scope, reactionIds)
 }
 
@@ -1629,6 +1780,14 @@ function createChatPipeline(identity: ChatIdentity): ChatPipeline {
     },
     onBackground: () => {
       pauseChatPipeline(pipeline)
+    },
+    onRelayReconnect: (ndk) => {
+      if (
+        isActivePipeline(pipeline) &&
+        findNdkForRelays(pipeline.relays) === ndk
+      ) {
+        void startChatPipeline(pipeline)
+      }
     }
   })
   return pipeline
@@ -1816,6 +1975,7 @@ function toChatThreadItem(
       : undefined
   return {
     ...(agent ? { agent } : {}),
+    ...(canResendChatMessage(message) ? { canResend: true } : {}),
     dm,
     failed: message.status === 'failed',
     reactions
@@ -2025,6 +2185,7 @@ export {
   loadOlderChatHistory,
   nostrChatQueryKeys,
   removeChatReactions,
+  resendChatMessage,
   resolveChatSessionId,
   restartChatPipeline,
   sendNip04Chat,
@@ -2038,5 +2199,6 @@ export type {
   ChatIdentity,
   ChatMessageDetail,
   ChatPipelineLease,
+  ChatSendResult,
   Nip17SendOptions
 }

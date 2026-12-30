@@ -17,6 +17,8 @@ type UtxoLabelFilter = 'all' | 'labeled' | 'unlabeled'
 
 type UtxoTagFilter = 'all' | 'tagged' | 'untagged'
 
+type UtxoSpendStatus = 'unspent' | 'excluded' | 'spent'
+
 /** Address-detectable script types (nested P2SH-* appear as P2SH). */
 type UtxoScriptFilter = 'all' | ScriptVersionType
 
@@ -63,6 +65,36 @@ function applyUtxoDenylist(
     return utxos
   }
   return utxos.filter((utxo) => !excluded.has(getUtxoOutpoint(utxo)))
+}
+
+function isUtxoHeld(account: Pick<Account, 'utxos'>, utxo: Utxo): boolean {
+  const outpoint = getUtxoOutpoint(utxo)
+  return account.utxos.some((held) => getUtxoOutpoint(held) === outpoint)
+}
+
+function canSpendUtxo(
+  account: Pick<Account, 'excludedUtxoOutpoints' | 'utxos'>,
+  utxo: Utxo
+): boolean {
+  return (
+    isUtxoHeld(account, utxo) &&
+    !isUtxoExcluded(utxo, account.excludedUtxoOutpoints ?? [])
+  )
+}
+
+/** Undefined for an output the account never owned. */
+function getUtxoSpendStatus(
+  account: Pick<Account, 'excludedUtxoOutpoints' | 'utxos'>,
+  utxo: Utxo,
+  ownedOutpoints: ReadonlySet<string>
+): UtxoSpendStatus | undefined {
+  if (!isUtxoHeld(account, utxo)) {
+    return ownedOutpoints.has(getUtxoOutpoint(utxo)) ? 'spent' : undefined
+  }
+  if (isUtxoExcluded(utxo, account.excludedUtxoOutpoints ?? [])) {
+    return 'excluded'
+  }
+  return 'unspent'
 }
 
 function pruneExcludedOutpoints(
@@ -239,8 +271,10 @@ function prepareUtxoList(options: {
 
 export {
   applyUtxoDenylist,
+  canSpendUtxo,
   DEFAULT_UTXO_LIST_FILTER,
   filterUtxos,
+  getUtxoSpendStatus,
   groupUtxos,
   isUtxoExcluded,
   prepareUtxoList,
@@ -256,5 +290,6 @@ export type {
   UtxoListFilter,
   UtxoScriptFilter,
   UtxoSortField,
+  UtxoSpendStatus,
   UtxoTagFilter
 }

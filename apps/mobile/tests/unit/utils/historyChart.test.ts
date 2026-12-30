@@ -1,11 +1,21 @@
+import { scaleLinear, scaleTime } from 'd3-scale'
+
+import { getLocalPriceCloses } from '@/api/localPrices'
+import { PRIVACY_MASK } from '@/constants/privacy'
 import { Colors } from '@/styles'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
+import type {
+  TxInfoLabelsParams,
+  TxXAxisLabelsParams
+} from '@/types/ui/historyChart'
 import {
   buildBalanceHistory,
   buildChartData,
   buildFiatChartPoints,
   buildFiatLinePath,
+  buildTxInfoLabels,
+  buildTxXAxisLabels,
   buildWalletAddresses,
   computeValidChartData,
   fiatDomainMax,
@@ -16,9 +26,15 @@ import {
   formatTimeAxisTick,
   hexToRgba,
   historyChartMargin,
+  historyChartPriceCloses,
   maxFiatValue,
   satsYDomain
 } from '@/utils/historyChart'
+
+jest.mock<Partial<typeof import('@/api/localPrices')>>(
+  '@/api/localPrices',
+  () => ({ getLocalPriceCloses: jest.fn(() => [{ price: 1, time: 0 }]) })
+)
 
 function makeTx(
   overrides: Partial<Transaction> & Pick<Transaction, 'id'>
@@ -107,9 +123,9 @@ describe('buildBalanceHistory', () => {
       })
     ]
     const history = buildBalanceHistory(txs, addresses)
-    expect(history.get(0)!.size).toBe(1)
-    expect(history.get(0)!.has('a::0')).toBe(true)
-    expect(history.get(1)!.size).toBe(0)
+    expect(history.get(0)?.size).toBe(1)
+    expect(history.get(0)?.has('a::0')).toBe(true)
+    expect(history.get(1)?.size).toBe(0)
   })
 })
 
@@ -144,7 +160,7 @@ describe('computeValidChartData', () => {
     // tx 'a' is before window -> becomes the start balance sentinel
     expect(valid[0].type).toBe('end')
     expect(valid[0].balance).toBe(1000)
-    expect(valid.at(-1)!.type).toBe('end')
+    expect(valid.at(-1)?.type).toBe('end')
     expect(maxBalance).toBe(1500)
   })
 })
@@ -494,5 +510,150 @@ describe('formatTimeAxisTick', () => {
     expect(
       formatTimeAxisTick(new Date(2025, 2, 15, 12), new Date(2025, 2, 15, 6))
     ).toBe('Mar 15 12:00')
+  })
+})
+
+describe('buildTxInfoLabels', () => {
+  const date = new Date('2024-01-02T00:00:00Z')
+  const baseParams: Omit<TxInfoLabelsParams, 'effectiveBtcPrice'> = {
+    chartHeight: 200,
+    chartWidth: 200,
+    fiatCurrency: 'USD',
+    privacyMode: false,
+    showAmount: true,
+    showFiatAtTxTime: false,
+    showFiatOnChart: true,
+    showHistoricalFiat: false,
+    showLabel: false,
+    transactionsMap: new Map<string, Transaction>(),
+    validChartData: [
+      {
+        amount: 50_000_000,
+        balance: 50_000_000,
+        date,
+        id: 'tx1',
+        memo: '',
+        type: 'receive'
+      }
+    ],
+    xScale: scaleTime()
+      .domain([
+        new Date('2024-01-01T00:00:00Z'),
+        new Date('2024-01-03T00:00:00Z')
+      ])
+      .range([0, 200]),
+    yScale: scaleLinear().domain([0, 100_000_000]).range([200, 0])
+  }
+
+  it('converts amount at current price', () => {
+    const [label] = buildTxInfoLabels({
+      ...baseParams,
+      effectiveBtcPrice: 40_000
+    })
+    expect(label.fiatValue).toBe(20_000)
+  })
+
+  it('omits fiat without price', () => {
+    const [label] = buildTxInfoLabels({ ...baseParams, effectiveBtcPrice: 0 })
+    expect(label.fiatValue).toBeUndefined()
+  })
+
+  it('hides amounts, fiat values and memos in privacy mode', () => {
+    const labels = buildTxInfoLabels({
+      ...baseParams,
+      effectiveBtcPrice: 40_000,
+      privacyMode: true,
+      showLabel: true,
+      validChartData: baseParams.validChartData.map((point) => ({
+        ...point,
+        memo: 'rent'
+      }))
+    })
+    expect(labels).toHaveLength(2)
+    for (const label of labels) {
+      expect(label).toMatchObject({
+        amount: undefined,
+        fiatValue: undefined,
+        id: 'tx1',
+        memo: PRIVACY_MASK
+      })
+    }
+  })
+})
+
+describe('buildTxXAxisLabels', () => {
+  const startDate = new Date('2024-01-01T00:00:00Z')
+  const endDate = new Date('2024-01-03T00:00:00Z')
+  const baseParams: TxXAxisLabelsParams = {
+    chartHeight: 200,
+    endDate,
+    privacyMode: false,
+    showTransactionInfo: true,
+    startDate,
+    transactions: [
+      makeTx({
+        fee: 141,
+        id: 'tx1',
+        label: 'rent',
+        received: 1000,
+        sent: 3000,
+        timestamp: new Date('2024-01-02T00:00:00Z'),
+        type: 'send'
+      })
+    ],
+    walletAddresses: new Set<string>(),
+    xScale: scaleTime().domain([startDate, endDate]).range([0, 200]),
+    zeroPadding: false
+  }
+
+  it('shows amount, fee and label', () => {
+    const [label] = buildTxXAxisLabels(baseParams)
+    expect(label).toMatchObject({
+      amountString: '-2,000',
+      fee: 141,
+      label: 'rent'
+    })
+  })
+
+  it('hides amount, fee and label in privacy mode', () => {
+    const [label] = buildTxXAxisLabels({ ...baseParams, privacyMode: true })
+    expect(label).toMatchObject({
+      amountString: PRIVACY_MASK,
+      fee: undefined,
+      label: undefined
+    })
+  })
+})
+
+describe('historyChartPriceCloses', () => {
+  const fiatLineOn = {
+    fiatCurrency: 'USD' as const,
+    fiatEnabled: true,
+    historicalFiatEnabled: true,
+    showHistoricalFiatLine: true
+  }
+
+  beforeEach(() => {
+    jest.mocked(getLocalPriceCloses).mockClear()
+  })
+
+  it('loads closes when fiat line on', () => {
+    expect(historyChartPriceCloses(fiatLineOn)).toHaveLength(1)
+    expect(getLocalPriceCloses).toHaveBeenCalledWith('USD')
+  })
+
+  it.each([
+    'fiatEnabled',
+    'historicalFiatEnabled',
+    'showHistoricalFiatLine'
+  ] as const)('skips load when %s off', (setting) => {
+    const closes = historyChartPriceCloses({ ...fiatLineOn, [setting]: false })
+    expect(closes).toHaveLength(0)
+    expect(getLocalPriceCloses).not.toHaveBeenCalled()
+  })
+
+  it('returns same empty array when off', () => {
+    const off = { ...fiatLineOn, showHistoricalFiatLine: false }
+    expect(historyChartPriceCloses(off)).toBe(historyChartPriceCloses(off))
   })
 })

@@ -1,6 +1,7 @@
 import { Pressable } from 'react-native'
 import Animated from 'react-native-reanimated'
 
+import SSPasswordInput from '@/components/SSPasswordInput'
 import SSPinInput from '@/components/SSPinInput'
 import type { SSPinInputProps } from '@/components/SSPinInput'
 import SSText from '@/components/SSText'
@@ -14,11 +15,14 @@ import { gray } from '@/styles/colors'
 
 type SSPinAuthProps = UsePinAuthProps & {
   onTitlePress?: () => void
+  /** Shown instead of `title` when the app unlocks with a password. */
+  passwordTitle?: string
   title?: string
 } & Pick<SSPinInputProps, 'feedbackBold' | 'feedbackColor' | 'feedbackText'>
 
 function SSPinAuth({
   onTitlePress,
+  passwordTitle,
   title,
   onSuccess,
   onFail,
@@ -27,7 +31,16 @@ function SSPinAuth({
   ...props
 }: SSPinAuthProps) {
   const { shake, shakeStyle } = useAnimatedShake()
-  const { pin, verifying, handleFillEnded, setPin } = usePinAuth({
+  const {
+    authMode,
+    handleFillEnded,
+    handlePasswordSubmit,
+    password,
+    pin,
+    setPassword,
+    setPin,
+    verifying
+  } = usePinAuth({
     maxTries,
     onFail: () => {
       shake()
@@ -38,6 +51,9 @@ function SSPinAuth({
   })
   const triesFeedback = usePinTriesFeedback()
 
+  const resolvedTitle =
+    authMode === 'password' && passwordTitle ? passwordTitle : title
+
   const titleText = (
     <SSText
       uppercase
@@ -46,26 +62,38 @@ function SSPinAuth({
       center
       style={{ color: gray[300] }}
     >
-      {verifying ? t('auth.unlocking') : title}
+      {verifying ? t('auth.unlocking') : resolvedTitle}
     </SSText>
   )
 
   return (
     <SSVStack
       itemsCenter
-      gap={title ? 'lg' : 'none'}
+      gap={resolvedTitle ? 'lg' : 'none'}
       style={{ flex: 1, width: '100%' }}
     >
-      {title && onTitlePress && (
+      {resolvedTitle && onTitlePress && (
         <Pressable onPress={onTitlePress}>{titleText}</Pressable>
       )}
-      {title && !onTitlePress && titleText}
+      {resolvedTitle && !onTitlePress && titleText}
       <Animated.View style={[{ flex: 1, width: '100%' }, shakeStyle]}>
-        {pin !== null && !verifying && (
+        {authMode === 'pin' && pin !== null && !verifying && (
           <SSPinInput
             pin={pin}
             setPin={setPin}
             onFillEnded={handleFillEnded}
+            {...triesFeedback}
+            {...props}
+          />
+        )}
+        {authMode === 'password' && !verifying && (
+          <SSPasswordInput
+            autoFocus
+            onChangeText={setPassword}
+            onSubmit={handlePasswordSubmit}
+            submitDisabled={!password}
+            submitLabel={t('auth.unlock')}
+            value={password}
             {...triesFeedback}
             {...props}
           />

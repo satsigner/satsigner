@@ -5,6 +5,7 @@ import {
   SYNC_STALL_TIMEOUT_TOR_MS
 } from '@/constants/sync'
 import type { Account } from '@/types/models/Account'
+import type { Transaction } from '@/types/models/Transaction'
 import type { Server } from '@/types/settings/blockchain'
 import { isOnionUrl } from '@/utils/serverPrivacy'
 
@@ -53,6 +54,22 @@ function shouldFullScan({
   }
 
   return checkpoint.height < MIN_USABLE_CHECKPOINT_HEIGHT
+}
+
+/**
+ * Whether the wallet knows none of the transactions the account remembers.
+ * Its database was created again (an account lock deletes it), and a quick
+ * check, which only asks whether anything changed, never gives it back the
+ * UTXOs the account still shows, so spending them fails.
+ */
+function hasWalletLostAccountHistory(
+  account: { transactions: readonly Pick<Transaction, 'id'>[] },
+  isTxInWallet: (txid: string) => boolean
+): boolean {
+  if (account.transactions.length === 0) {
+    return false
+  }
+  return !account.transactions.some((tx) => isTxInWallet(tx.id))
 }
 
 type TransactionHistoryLoadingParams = {
@@ -106,6 +123,7 @@ export {
   getSyncStallTimeoutMs,
   isTransactionHistoryLoading,
   hasAccountChainData,
+  hasWalletLostAccountHistory,
   shouldFullScan,
   toRestoredSyncStatus
 }

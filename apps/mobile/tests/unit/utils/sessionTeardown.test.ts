@@ -6,7 +6,9 @@ import {
   registerNip46Session,
   teardownAllNip46Sessions
 } from '@/services/nip46Sessions'
+import { useBlockchainStore } from '@/store/blockchain'
 import { useNip46Store } from '@/store/nip46'
+import { isServiceAllowed, useServiceAccessStore } from '@/store/serviceAccess'
 import {
   loadAccountNostrSecrets,
   setCachedAccountSecrets
@@ -38,6 +40,19 @@ describe('teardownUnlockedSession', () => {
   beforeEach(() => {
     teardownAllNip46Sessions()
     jest.clearAllMocks()
+  })
+
+  it('disconnects services connected by hand', async () => {
+    const { configs, updateConfig } = useBlockchainStore.getState()
+    const { config } = configs.bitcoin
+    updateConfig('bitcoin', { ...config, connectionMode: 'manual' })
+    useServiceAccessStore.getState().connectService('ark')
+    expect(isServiceAllowed('ark', 'bitcoin')).toBe(true)
+
+    await teardownUnlockedSession()
+
+    expect(isServiceAllowed('ark', 'bitcoin')).toBe(false)
+    updateConfig('bitcoin', config)
   })
 
   it('stops every bunker and wipes its signing key', async () => {

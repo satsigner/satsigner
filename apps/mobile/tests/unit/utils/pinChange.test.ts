@@ -5,6 +5,7 @@ import { __store as secureStore } from 'expo-secure-store'
 import QuickCrypto from 'react-native-quick-crypto'
 
 import {
+  AUTH_MODE_KEY,
   DURESS_KDF_KEY,
   DURESS_PIN_KEY,
   PIN_KDF_COMMIT_KEY,
@@ -133,6 +134,85 @@ describe('changePin', () => {
     expect(reEncrypt).toHaveBeenCalledWith(oldDigest, secureStore[sk(PIN_KEY)])
     expect(secureStore[sk(DURESS_PIN_KEY)]).toBe(duressDigest)
     expect(useAuthStore.getState().duressPinEnabled).toBe(true)
+    await expect(useAuthStore.getState().validatePin('1357')).resolves.toBe(
+      true
+    )
+  })
+
+  it('clears the duress PIN when switching from PIN to password mode', async () => {
+    await expect(
+      changePin(
+        {
+          authMode: 'password',
+          currentPin: CURRENT_PIN,
+          newPin: 'my-strong-password'
+        },
+        jest.fn().mockResolvedValue(undefined)
+      )
+    ).resolves.toBe('duressCleared')
+
+    expect(secureStore[sk(AUTH_MODE_KEY)]).toBe('password')
+    expect(useAuthStore.getState().authMode).toBe('password')
+    expect(secureStore[sk(DURESS_PIN_KEY)]).toBeUndefined()
+    expect(useAuthStore.getState().duressPinEnabled).toBe(false)
+    await expect(
+      useAuthStore.getState().validatePin('my-strong-password')
+    ).resolves.toBe(true)
+  })
+
+  it('keeps the duress password when changing password without changing auth mode', async () => {
+    await changePin(
+      {
+        authMode: 'password',
+        currentPin: CURRENT_PIN,
+        newPin: 'initial-password'
+      },
+      jest.fn().mockResolvedValue(undefined)
+    )
+    await useAuthStore.getState().setDuressPin('duress-password')
+
+    await expect(
+      changePin(
+        {
+          authMode: 'password',
+          currentPin: 'initial-password',
+          newPin: 'a-longer-new-password'
+        },
+        jest.fn().mockResolvedValue(undefined)
+      )
+    ).resolves.toBe('changed')
+
+    expect(secureStore[sk(AUTH_MODE_KEY)]).toBe('password')
+    expect(secureStore[sk(DURESS_PIN_KEY)]).toBeDefined()
+    expect(useAuthStore.getState().duressPinEnabled).toBe(true)
+  })
+
+  it('clears the duress password when switching from password back to PIN mode', async () => {
+    await changePin(
+      {
+        authMode: 'password',
+        currentPin: CURRENT_PIN,
+        newPin: 'initial-password'
+      },
+      jest.fn().mockResolvedValue(undefined)
+    )
+    await useAuthStore.getState().setDuressPin('duress-password')
+
+    await expect(
+      changePin(
+        {
+          authMode: 'pin',
+          currentPin: 'initial-password',
+          newPin: '1357'
+        },
+        jest.fn().mockResolvedValue(undefined)
+      )
+    ).resolves.toBe('duressCleared')
+
+    expect(secureStore[sk(AUTH_MODE_KEY)]).toBe('pin')
+    expect(useAuthStore.getState().authMode).toBe('pin')
+    expect(secureStore[sk(DURESS_PIN_KEY)]).toBeUndefined()
+    expect(useAuthStore.getState().duressPinEnabled).toBe(false)
     await expect(useAuthStore.getState().validatePin('1357')).resolves.toBe(
       true
     )

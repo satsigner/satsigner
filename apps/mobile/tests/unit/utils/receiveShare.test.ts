@@ -19,11 +19,15 @@ describe('getReceiveShareDetails', () => {
     })
   })
 
-  it('detects payjoin when the bitcoin: prefix is stripped', () => {
-    const uri = PAYJOIN_URI.replace('bitcoin:', '')
-    expect(getReceiveShareDetails({ includeLabel: false, uri }).payjoin).toBe(
-      true
-    )
+  it('shows only the address for a QR without the bitcoin: prefix', () => {
+    expect(
+      getReceiveShareDetails({
+        amountSats: 50_000,
+        includeLabel: true,
+        label: 'coffee',
+        uri: 'tb1qabc'
+      })
+    ).toStrictEqual({ payjoin: false, uri: 'tb1qabc' })
   })
 
   it('omits the label when it is excluded from the QR', () => {

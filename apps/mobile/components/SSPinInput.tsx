@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient'
 import { useState } from 'react'
 import type { Dispatch, ReactNode, SetStateAction } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet, useWindowDimensions, View } from 'react-native'
 import type { LayoutChangeEvent } from 'react-native'
 import Animated, {
   cancelAnimation,
@@ -15,6 +15,7 @@ import Animated, {
 import { useMountEffect } from '@/hooks/useMountEffect'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
+import { useAuthStore } from '@/store/auth'
 import { Colors, Layout, Sizes } from '@/styles'
 import {
   deletePinDigit,
@@ -24,8 +25,8 @@ import {
   isPinFilled
 } from '@/utils/pin'
 
+import SSAuthFeedbackText from './SSAuthFeedbackText'
 import SSKeyboard from './SSKeyboard'
-import SSText from './SSText'
 
 export type SSPinInputProps = {
   belowInput?: ReactNode
@@ -55,6 +56,10 @@ function SSPinInput({
   withClear = true,
   withDelete = true
 }: SSPinInputProps) {
+  const scramblePinKeyboard = useAuthStore((state) => state.scramblePinKeyboard)
+  const { height: windowHeight } = useWindowDimensions()
+  const compactKeys =
+    belowInput !== undefined && windowHeight < COMPACT_KEYS_MAX_WINDOW_HEIGHT
   const currentIndex = getPinCursorIndex(pin)
 
   // Cells shrink to fit the content width (which matches the keyboard below) so
@@ -180,23 +185,13 @@ function SSPinInput({
         </View>
         {feedbackText !== undefined ? (
           <View style={styles.feedbackSlot}>
-            {feedbackText
-              ? feedbackText.split('\n').map((line, i) => (
-                  <SSText
-                    key={i}
-                    uppercase
-                    center
-                    size="sm"
-                    weight={feedbackBold && i === 0 ? 'bold' : 'regular'}
-                    style={[
-                      styles.feedbackText,
-                      { color: feedbackColor, lineHeight: 16 }
-                    ]}
-                  >
-                    {line}
-                  </SSText>
-                ))
-              : null}
+            {feedbackText ? (
+              <SSAuthFeedbackText
+                bold={feedbackBold}
+                color={feedbackColor}
+                text={feedbackText}
+              />
+            ) : null}
           </View>
         ) : null}
         {feedback ? <View style={styles.feedbackSlot}>{feedback}</View> : null}
@@ -206,9 +201,11 @@ function SSPinInput({
       </SSVStack>
       <SSVStack gap="md" itemsCenter widthFull>
         <SSKeyboard
+          compact={compactKeys}
           onPress={handlePress}
           onClear={handleClear}
           onDelete={handleDelete}
+          random={scramblePinKeyboard}
           withClear={withClear}
           withDelete={withDelete}
         />
@@ -222,6 +219,8 @@ const PIN_OUTER_RADIUS = Sizes.pinInput.borderRadius + PIN_CELL_BORDER
 /** Max square size; smaller than the raw cell so short PINs aren't oversized. */
 const PIN_CELL_MAX_SIZE = 54
 const PIN_CELL_MIN_SIZE = 28
+/** Below this height the keypad and `belowInput` only fit with flatter keys. */
+const COMPACT_KEYS_MAX_WINDOW_HEIGHT = 700
 const PIN_FEEDBACK_SLOT_MIN_HEIGHT = 64 /** Keeps keyboard position stable when tries-left / warning copy appears (2 lines). */
 const PIN_LIGHT_SPREAD = 0.28
 const PIN_LIGHT_X_HALF = 0.072
@@ -365,11 +364,6 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-start',
     minHeight: PIN_FEEDBACK_SLOT_MIN_HEIGHT,
     paddingTop: 30,
-    width: '100%'
-  },
-  feedbackText: {
-    alignSelf: 'stretch',
-    textAlign: 'center',
     width: '100%'
   },
   pinCellGlow: {

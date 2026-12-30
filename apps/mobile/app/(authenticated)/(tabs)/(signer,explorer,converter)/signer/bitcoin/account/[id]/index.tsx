@@ -94,8 +94,10 @@ import useGetAccountAddress from '@/hooks/useGetAccountAddress'
 import useGetAccountWallet, {
   useAccountWalletReload
 } from '@/hooks/useGetAccountWallet'
+import { useHistoryChartDisplay } from '@/hooks/useHistoryChartDisplay'
 import { useNetworkInfo } from '@/hooks/useNetworkInfo'
 import { useNow } from '@/hooks/useNow'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import useSyncAccountWithAddress from '@/hooks/useSyncAccountWithAddress'
 import useSyncAccountWithWallet from '@/hooks/useSyncAccountWithWallet'
 import useVerifyConnection from '@/hooks/useVerifyConnection'
@@ -105,6 +107,7 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import { useAccountVaultSessionStore } from '@/store/accountVaultSession'
+import { useArkStore } from '@/store/ark'
 import { useBlockchainStore } from '@/store/blockchain'
 import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
 import { usePriceStore } from '@/store/price'
@@ -116,14 +119,21 @@ import { addressTableStyles } from '@/styles/addressTable'
 import type { Direction } from '@/types/logic/sort'
 import type { Account } from '@/types/models/Account'
 import type { Address } from '@/types/models/Address'
+import type { FeeReplacementKind } from '@/types/models/FeeReplacement'
+import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import type { PayjoinSession } from '@/types/payjoin'
 import {
   getAccountBalance,
   getAccountSpendableUtxoCount,
+  getAccountTotalBalance,
   isAutoSyncDue
 } from '@/utils/account'
+import {
+  getReceiveAddressCount,
+  withWalletAddresses
+} from '@/utils/accountAddresses'
 import { lockAccountVaultFlow } from '@/utils/accountPasswordFlow'
 import { isTransactionHistoryLoading } from '@/utils/accountSync'
 import {
@@ -145,6 +155,7 @@ import {
 } from '@/utils/draftSelection'
 import type { DraftResumeStep } from '@/utils/draftSelection'
 import { toggleUtxoExcluded } from '@/utils/excludeUtxo'
+import { getFeeReplacementOptions } from '@/utils/feeReplacement'
 import { satsToFiat } from '@/utils/fiat'
 import {
   formatAddress,
@@ -153,10 +164,11 @@ import {
   formatNumber
 } from '@/utils/format'
 import { nostrSyncService } from '@/utils/nostrSyncService'
-import { parseAccountAddressesDetails, parseLabel } from '@/utils/parse'
+import { parseLabel } from '@/utils/parse'
 import { formatPayjoinExpiringLabel } from '@/utils/payjoinExpiry'
 import { isPayjoinSuccess } from '@/utils/payjoinSessionStatus'
 import { parsePayjoinUri } from '@/utils/payjoinUri'
+import { buildOwnedOutpoints } from '@/utils/sankeyInputOwnership'
 import {
   createScanThroughputTracker,
   formatBlocksPerSec,
@@ -198,9 +210,9 @@ import {
 // Render further beyond the viewport so fast scrolls hit fewer blank cells.
 const TX_LIST_DRAW_DISTANCE = 500
 
-// FlashList 2 keeps the first visible row anchored by default, so inserting
-// group headers above the first UTXO would scroll its header out of view.
-const UTXO_LIST_VISIBLE_CONTENT_POSITION = { disabled: true }
+// FlashList 2 keeps the first visible row anchored by default, so sorting the
+// rows or adding group headers above it would scroll the new top out of view.
+const LIST_VISIBLE_CONTENT_POSITION = { disabled: true }
 
 const ACTIVE_PAYJOIN_STATUSES = new Set([
   'ready',
@@ -761,6 +773,7 @@ function TotalTransactions({
   scanFromTimeSec
 }: TotalTransactionsProps) {
   const display = useDisplayPreferences()
+  const historyChartDisplay = useHistoryChartDisplay()
   const automaticTagsByTxid = getAutomaticTagsByTxid(account)
   const { width } = useWindowDimensions()
   const horizontalPaddingPx = width * 0.06
@@ -959,6 +972,7 @@ function TotalTransactions({
           }}
         >
           <SSHistoryChart
+            {...historyChartDisplay}
             transactions={chartTransactions}
             utxos={account.utxos}
             blockchainHeight={blockchainHeight}
@@ -985,6 +999,7 @@ function TotalTransactions({
           <View style={styles.listWithLoader}>
             <FlashList
               data={sortedTransactions}
+              maintainVisibleContentPosition={LIST_VISIBLE_CONTENT_POSITION}
               ListHeaderComponent={
                 hasActivityHeader ? (
                   <SSVStack gap="sm">
@@ -1070,23 +1085,18 @@ type DerivedAddressesProps = {
 function SSAddressTable({
   addresses,
   renderItem,
-  expand,
   isMultiAddressWatchOnly,
   isLoadingAddresses,
   onLoadMore
 }: {
   addresses: Address[]
   renderItem: ({ item }: { item: Address }) => React.ReactElement
-  expand: boolean
   isMultiAddressWatchOnly: boolean
   isLoadingAddresses: boolean
   onLoadMore: () => void
 }) {
-  const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = useWindowDimensions()
+  const { width: SCREEN_WIDTH } = useWindowDimensions()
   const ADDRESS_TABLE_WIDTH = SCREEN_WIDTH * 1.2
-  const TABLE_BODY_MAX_HEIGHT = expand
-    ? SCREEN_HEIGHT * 0.62
-    : SCREEN_HEIGHT * 0.32
   return (
     <ScrollView style={{ marginTop: 10 }} horizontal>
       <SSVStack gap="none" style={{ width: ADDRESS_TABLE_WIDTH }}>
@@ -1144,7 +1154,6 @@ function SSAddressTable({
         </SSHStack>
         <ScrollView
           nestedScrollEnabled
-          style={{ maxHeight: TABLE_BODY_MAX_HEIGHT }}
           contentContainerStyle={{ paddingBottom: 24 }}
         >
           <SSVStack gap="none">
@@ -1252,7 +1261,7 @@ async function syncDerivedAddressPage({
   if (!result) {
     return
   }
-  const minItems = Math.max(1, Math.ceil(result.index / perPage)) * perPage
+  const minItems = Math.ceil((result.index + 1) / perPage) * perPage
 
   // When `addressCount` defaults to `perPage` but `account.addresses` is still
   // empty, `minItems <= addressCount` is true and we must not bail out or the
@@ -1263,23 +1272,11 @@ async function syncDerivedAddressPage({
     return
   }
 
-  if (account.addresses.length >= addressCount) {
-    let newAddresses = await getWalletAddresses(wallet, network, addressCount)
-    newAddresses = parseAccountAddressesDetails({
-      ...account,
-      addresses: newAddresses
-    })
-    updateAccount({ ...account, addresses: newAddresses })
-    return
-  }
-
-  let newAddresses = await getWalletAddresses(wallet, network, minItems)
-  newAddresses = parseAccountAddressesDetails({
-    ...account,
-    addresses: newAddresses
-  })
-  setAddressCount(minItems)
-  updateAccount({ ...account, addresses: newAddresses })
+  const nextCount = Math.max(minItems, addressCount)
+  setAddressCount(nextCount)
+  updateAccount(
+    withWalletAddresses(account, getWalletAddresses(wallet, network, nextCount))
+  )
 }
 
 /**
@@ -1305,7 +1302,7 @@ type RunRefreshAccountSyncParams = {
     forceFullScan?: boolean,
     isPriority?: boolean
   ) => Promise<Account | null>
-  wallet: AccountWallet
+  wallet: AccountWallet | undefined
 }
 
 function runRefreshAccountSync({
@@ -1319,6 +1316,9 @@ function runRefreshAccountSync({
 }: RunRefreshAccountSyncParams): Promise<Account | null> {
   if (isImportAddress) {
     return syncAccountWithAddress(account)
+  }
+  if (!wallet) {
+    throw new Error(t('error.notFound.wallet'))
   }
   if (depth === 'all') {
     return checkAllAccountAddresses(account, wallet)
@@ -1346,8 +1346,9 @@ function DerivedAddresses({
   )
 
   const [addressPath, setAddressPath] = useState('')
+  // How many addresses to read from the wallet for each of receive and change.
   const [addressCount, setAddressCount] = useState(
-    Math.max(1, Math.ceil(account.addresses.length / perPage)) * perPage
+    Math.max(perPage, getReceiveAddressCount(account))
   )
   const [isLoadingAddresses, setIsLoadingAddresses] = useState(false)
   const [addressView, setAddressView] = useState<'table' | 'list'>('table')
@@ -1404,15 +1405,22 @@ function DerivedAddresses({
     return label.length > 14 ? `${label.slice(0, 14)}...` : label
   }
 
-  async function refreshAddresses() {
+  function refreshAddresses() {
     if (isMultiAddressWatchOnly) {
       loadExactAccountAddresses()
       return
     }
 
-    let addresses = await getWalletAddresses(wallet!, network, addressCount)
-    addresses = parseAccountAddressesDetails({ ...account, addresses })
-    updateAccount({ ...account, addresses })
+    if (!wallet) {
+      toast.error(t('error.notFound.wallet'))
+      return
+    }
+    updateAccount(
+      withWalletAddresses(
+        account,
+        getWalletAddresses(wallet, network, addressCount)
+      )
+    )
   }
 
   async function loadMoreAddresses() {
@@ -1421,20 +1429,24 @@ function DerivedAddresses({
       return
     }
 
+    if (!wallet) {
+      toast.error(t('error.notFound.wallet'))
+      return
+    }
     const newAddressCount =
-      account.addresses.length < addressCount
+      getReceiveAddressCount(account) < addressCount
         ? addressCount
         : addressCount + perPage
     setAddressCount(newAddressCount)
     setIsLoadingAddresses(true)
 
-    let addrList = await getWalletAddresses(wallet!, network, newAddressCount)
-    addrList = parseAccountAddressesDetails({
-      ...account,
-      addresses: addrList
-    })
+    const walletAddresses = await getWalletAddresses(
+      wallet,
+      network,
+      newAddressCount
+    )
     setIsLoadingAddresses(false)
-    updateAccount({ ...account, addresses: addrList })
+    updateAccount(withWalletAddresses(account, walletAddresses))
   }
 
   async function updateAddresses() {
@@ -1471,6 +1483,7 @@ function DerivedAddresses({
 
   const renderItem = ({ item }: { item: Address }) => {
     const exposureRisk = exposureSummary.byAddress.get(item.address)?.risk
+    const totalBalance = getAccountTotalBalance(item.summary)
     return (
       <SSPressable
         onPress={() =>
@@ -1488,17 +1501,14 @@ function DerivedAddresses({
           >
             {item.index}
           </SSText>
-          <SSHStack
-            gap="xs"
-            style={[addressTableStyles.columnAddress, { alignItems: 'center' }]}
-          >
+          <SSVStack gap="xs" style={addressTableStyles.columnAddress}>
             <SSText type="mono" style={addressTableStyles.addressText}>
               {formatAddress(item.address, 'default')}
             </SSText>
             {exposureRisk ? (
               <SSExposureBadge risk={exposureRisk} compact />
             ) : null}
-          </SSHStack>
+          </SSVStack>
           <SSText
             style={[
               addressTableStyles.columnLabel,
@@ -1510,13 +1520,13 @@ function DerivedAddresses({
           <SSText
             style={[
               addressTableStyles.columnSats,
-              { color: item.summary.balance === 0 ? '#333' : '#fff' }
+              { color: totalBalance === 0 ? '#333' : '#fff' }
             ]}
           >
             {privacyMode ? (
               PRIVACY_MASK
             ) : (
-              <SSStyledSatText amount={item.summary.balance} textSize="xs" />
+              <SSStyledSatText amount={totalBalance} textSize="xs" />
             )}
           </SSText>
           <SSText
@@ -1566,6 +1576,15 @@ function DerivedAddresses({
         <SSHStack>
           <SSIconButton
             onPress={() =>
+              router.navigate(
+                `/signer/bitcoin/account/${account.id}/addressSearch`
+              )
+            }
+          >
+            <SSIconSearch height={18} width={18} />
+          </SSIconButton>
+          <SSIconButton
+            onPress={() =>
               setAddressView(addressView === 'table' ? 'list' : 'table')
             }
           >
@@ -1610,7 +1629,6 @@ function DerivedAddresses({
         <SSAddressTable
           addresses={visibleAddresses}
           renderItem={renderItem}
-          expand={expand}
           isMultiAddressWatchOnly={isMultiAddressWatchOnly}
           isLoadingAddresses={isLoadingAddresses}
           onLoadMore={loadMoreAddresses}
@@ -1880,7 +1898,7 @@ function SpendableOutputs({
           <FlashList
             data={listRows}
             keyExtractor={(item) => item.key}
-            maintainVisibleContentPosition={UTXO_LIST_VISIBLE_CONTENT_POSITION}
+            maintainVisibleContentPosition={LIST_VISIBLE_CONTENT_POSITION}
             refreshControl={
               <RefreshControl
                 refreshing={refreshing}
@@ -1972,6 +1990,70 @@ function SpendableOutputs({
   )
 }
 
+type MempoolTransactionActionsProps = {
+  account: Account
+  transaction: Transaction
+}
+
+function MempoolTransactionActions({
+  account,
+  transaction
+}: MempoolTransactionActionsProps) {
+  const router = useRouter()
+  const backend = useBlockchainStore(
+    (state) => state.configs[state.selectedNetwork].server.backend
+  )
+  const isArkBoardFunding = useArkStore((state) =>
+    state.boardFundingTxids.includes(transaction.id)
+  )
+  const { actions } = getFeeReplacementOptions({
+    account,
+    backend,
+    isArkBoardFunding,
+    ownedOutpoints: buildOwnedOutpoints(account),
+    tx: transaction
+  })
+
+  function openFeeReplacement(kind: FeeReplacementKind) {
+    router.navigate(
+      `/signer/bitcoin/account/${account.id}/transaction/${transaction.id}/feeReplacement?kind=${kind}`
+    )
+  }
+
+  function handleReplaceByFee() {
+    openFeeReplacement('bump')
+  }
+
+  function handleAccelerate() {
+    openFeeReplacement('cpfp')
+  }
+
+  if (!actions.bump && !actions.cpfp) {
+    return null
+  }
+
+  return (
+    <SSHStack gap="sm">
+      {actions.bump ? (
+        <SSButton
+          label={t('bitcoin.rbf')}
+          variant="outline"
+          style={{ flex: 1 }}
+          onPress={handleReplaceByFee}
+        />
+      ) : null}
+      {actions.cpfp ? (
+        <SSButton
+          label={t('bitcoin.accelerate')}
+          variant="outline"
+          style={{ flex: 1 }}
+          onPress={handleAccelerate}
+        />
+      ) : null}
+    </SSHStack>
+  )
+}
+
 function SatsInMempool({
   account,
   blockchainHeight
@@ -2025,20 +2107,7 @@ function SatsInMempool({
                 router.navigate('/settings/features/fiatData')
               }
             />
-            <SSHStack gap="sm">
-              <SSButton
-                label={t('bitcoin.rbf')}
-                variant="outline"
-                style={{ flex: 1 }}
-                onPress={() => toast.info(t('common.comingSoon'))}
-              />
-              <SSButton
-                label={t('bitcoin.accelerate')}
-                variant="outline"
-                style={{ flex: 1 }}
-                onPress={() => toast.info(t('common.comingSoon'))}
-              />
-            </SSHStack>
+            <MempoolTransactionActions account={account} transaction={item} />
             <SSSeparator />
           </SSVStack>
         )}
@@ -2093,6 +2162,7 @@ function LockedAccountGate({ account }: { account: Account }) {
         visible={passwordPrompt.prompt.visible}
         reason={passwordPrompt.prompt.reason}
         error={passwordPrompt.prompt.error}
+        locked={passwordPrompt.prompt.locked}
         submitting={passwordPrompt.prompt.submitting}
         onSubmit={passwordPrompt.submit}
         onCancel={passwordPrompt.cancel}
@@ -2206,15 +2276,17 @@ function UnlockedAccountView() {
   const {
     blockHeight: networkBlockHeight,
     nextBlockFee,
-    blockHeightSource
+    blockHeightSource,
+    refetchNetworkInfo
   } = useNetworkInfo()
+  const isNostrAllowed = useServiceAccess('nostr', account?.network)
 
   const closePasteModalRef = useRef<() => void>(() => {
     // set after useContentHandler; avoids circular hook order
   })
 
   const bitcoinContentHandler = useBitcoinContentHandler({
-    account: account!,
+    account,
     accountId: id,
     closePasteModal: () => {
       closePasteModalRef.current()
@@ -2267,7 +2339,7 @@ function UnlockedAccountView() {
   // Only id and readiness restart it: the service reads the latest account
   // from the store, so label or DM updates must not resubscribe.
   useEffect(() => {
-    if (hasNostrReady && id) {
+    if (isNostrAllowed && hasNostrReady && id) {
       void nostrSyncService.startSync(id)
     }
 
@@ -2276,7 +2348,7 @@ function UnlockedAccountView() {
         void nostrSyncService.stopSync(id)
       }
     }
-  }, [id, hasNostrReady])
+  }, [id, hasNostrReady, isNostrAllowed])
 
   // Memoize headerRight so React Navigation doesn't receive a new function
   // reference on every DM update, which would interrupt in-progress tap gestures.
@@ -2351,7 +2423,7 @@ function UnlockedAccountView() {
         isImportAddress,
         syncAccountWithAddress,
         syncAccountWithWallet,
-        wallet: wallet!
+        wallet
       })
       if (updatedAccount) {
         updateAccount(updatedAccount)
@@ -2372,7 +2444,11 @@ function UnlockedAccountView() {
 
   async function refreshWithDepth(depth: RefreshDepth) {
     setRefreshing(true)
-    await Promise.all([fetchPrices(fiatPriceApiUrl), refreshAccount(depth)])
+    await Promise.all([
+      fetchPrices(fiatPriceApiUrl),
+      refetchNetworkInfo(),
+      refreshAccount(depth)
+    ])
     refreshAccountLabels()
     setRefreshing(false)
   }
@@ -2399,8 +2475,11 @@ function UnlockedAccountView() {
     animateTransition(state)
   }
 
+  const hasWallet = Boolean(wallet)
+
+  // The wallet can load after the screen opens, and again after a rescan.
   useEffect(() => {
-    if (!wallet || !account || connectionMode !== 'auto') {
+    if (!hasWallet || !account || connectionMode !== 'auto') {
       return
     }
 
@@ -2409,7 +2488,7 @@ function UnlockedAccountView() {
     }
 
     void handleOnRefresh()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hasWallet]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!account) {
     return <Redirect href="/" />
@@ -2696,7 +2775,12 @@ function UnlockedAccountView() {
             fiatCurrency={fiatCurrency}
             nextBlockFee={nextBlockFee}
             blockHeightSource={blockHeightSource}
-            onPress={() => router.navigate('/explorer/chaintip')}
+            onPress={() =>
+              router.navigate({
+                params: { network: account.network },
+                pathname: '/explorer/chaintip'
+              })
+            }
           />
         </SSVStack>
         {!expand && (
@@ -2838,20 +2922,11 @@ function UnlockedAccountView() {
                   ?.requestedAmountSats ?? 0
             })}
           </SSText>
-          <SSHStack gap="sm" justifyBetween>
-            <SSButton
-              label={t('transaction.bitcoin.uri.exceedsBalance.cancel')}
-              style={{ flex: 1 }}
-              variant="outline"
-              onPress={() =>
-                bitcoinContentHandler.resolveUriExceedsBalancePrompt('cancel')
-              }
-            />
+          <SSVStack gap="sm">
             <SSButton
               label={t(
                 'transaction.bitcoin.uri.exceedsBalance.sendWithoutAmount'
               )}
-              style={{ flex: 1 }}
               variant="secondary"
               onPress={() =>
                 bitcoinContentHandler.resolveUriExceedsBalancePrompt(
@@ -2859,7 +2934,14 @@ function UnlockedAccountView() {
                 )
               }
             />
-          </SSHStack>
+            <SSButton
+              label={t('transaction.bitcoin.uri.exceedsBalance.cancel')}
+              variant="ghost"
+              onPress={() =>
+                bitcoinContentHandler.resolveUriExceedsBalancePrompt('cancel')
+              }
+            />
+          </SSVStack>
         </SSVStack>
       </SSModal>
       <SSModal
