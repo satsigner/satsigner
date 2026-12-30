@@ -103,7 +103,6 @@ export default function DeveloperNetwork() {
     setExporting(true)
     try {
       const didSave = await saveFile({
-        dialogTitle: tn('export'),
         fileContent: networkLogToCsv(results),
         filename: getNetworkLogFilename(new Date()),
         mimeType: 'text/csv'

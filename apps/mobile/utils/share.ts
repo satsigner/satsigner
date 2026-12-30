@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
-import { Share } from 'react-native'
+import { Platform, Share } from 'react-native'
 import type { ViewInstance } from 'react-native'
-import { captureRef } from 'react-native-view-shot'
+import { captureRef, releaseCapture } from 'react-native-view-shot'
 
 import { shareExistingFile } from '@/utils/filesystem'
 
@@ -42,6 +42,13 @@ export async function shareImage({
   }
 }
 
+// Android settles once an app is picked, before that app reads the file.
+function releaseSharedCapture(uri: string) {
+  if (Platform.OS === 'ios') {
+    releaseCapture(uri)
+  }
+}
+
 type ShareViewAsImageProps = {
   viewRef: RefObject<ViewInstance | null>
   dialogTitle: string
@@ -55,13 +62,6 @@ export async function shareViewAsImage({
     return
   }
   const uri = await captureRef(viewRef, { format: 'png', result: 'tmpfile' })
-  try {
-    await shareExistingFile({
-      dialogTitle,
-      fileUri: uri,
-      mimeType: 'image/png'
-    })
-  } catch {
-    /* sharing cancelled or unavailable — silently ignored */
-  }
+  await shareImage({ dialogTitle, uri })
+  releaseSharedCapture(uri)
 }

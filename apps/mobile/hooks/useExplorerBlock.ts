@@ -1,15 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
 
 import {
   fetchExplorerBlock,
-  fetchExplorerBlockFromMempool,
-  fetchExplorerTipHeight
+  fetchExplorerBlockFromMempool
 } from '@/api/explorerBlock'
-import { useAutoConnection } from '@/hooks/useAutoConnection'
+import { useExplorerServer } from '@/hooks/useExplorerNetwork'
+import { useExplorerTipHeight } from '@/hooks/useExplorerTipHeight'
 import useMempoolOracle from '@/hooks/useMempoolOracle'
-import { useBlockchainStore } from '@/store/blockchain'
 import {
   retryExplorerQuery,
   withExplorerTimeout
@@ -17,12 +15,9 @@ import {
 import { time } from '@/utils/time'
 
 export function useExplorerBlock(height: number | null) {
-  const [selectedNetwork, configs] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork, state.configs])
-  )
-  const { server } = configs[selectedNetwork]
+  const { network, server } = useExplorerServer()
   const { url: backendUrl, backend, rpcCredentials } = server
-  const oracle = useMempoolOracle(selectedNetwork)
+  const oracle = useMempoolOracle(network)
   const [useMempool, setUseMempool] = useState(false)
   const [mempoolForHeight, setMempoolForHeight] = useState<number | null>(null)
 
@@ -30,18 +25,7 @@ export function useExplorerBlock(height: number | null) {
   const resolvedHeight = ready ? height : null
   const mempoolEnabled = useMempool && mempoolForHeight === resolvedHeight
 
-  const isAuto = useAutoConnection()
-  const tipQuery = useQuery({
-    enabled: isAuto && Boolean(backendUrl) && ready,
-    queryFn: () =>
-      withExplorerTimeout(
-        fetchExplorerTipHeight(backendUrl, backend, rpcCredentials),
-        backendUrl
-      ),
-    queryKey: ['explorer-tip-height', backend, backendUrl, selectedNetwork],
-    retry: retryExplorerQuery,
-    staleTime: time.minutes(1)
-  })
+  const tipQuery = useExplorerTipHeight(ready)
 
   const query = useQuery({
     enabled: resolvedHeight !== null,
@@ -66,7 +50,7 @@ export function useExplorerBlock(height: number | null) {
       backend,
       backendUrl,
       mempoolEnabled,
-      selectedNetwork
+      network
     ],
     retry: retryExplorerQuery,
     staleTime: time.minutes(2)

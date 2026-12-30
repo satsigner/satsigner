@@ -1,5 +1,6 @@
 import { broadcastRawTransaction } from '@/api/broadcast'
 import ElectrumClient from '@/api/electrum'
+import { electrumRefusalText } from '@/api/electrumRefusal'
 import Esplora from '@/api/esplora'
 import { t } from '@/locales'
 import { reserveFreshReceiveAddress } from '@/services/accountReceiveAddress'
@@ -139,19 +140,26 @@ export function discoverSweepUtxos({
   return Promise.reject(new Error(t('account.sweep.error.unsupportedServer')))
 }
 
+function scanErrorMessage(error: unknown): string {
+  const refusal = electrumRefusalText(error)
+  if (refusal) {
+    return refusal
+  }
+  return error instanceof Error
+    ? error.message
+    : t('account.sweep.error.scanFailed')
+}
+
 export async function scanSweepKey(
   params: DiscoverSweepUtxosParams
 ): Promise<SweepKeyScan> {
-  const { compressed, privateKeyHex } = params
+  const { compressed, privateKeyHex, server } = params
+  const source = { compressed, privateKeyHex, serverUrl: server.url }
   try {
     const utxos = await discoverSweepUtxos(params)
-    return { compressed, error: '', privateKeyHex, utxos }
+    return { ...source, error: '', utxos }
   } catch (error) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : t('account.sweep.error.scanFailed')
-    return { compressed, error: message, privateKeyHex, utxos: [] }
+    return { ...source, error: scanErrorMessage(error), utxos: [] }
   }
 }
 

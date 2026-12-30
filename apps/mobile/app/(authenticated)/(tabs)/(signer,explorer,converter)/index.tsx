@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router'
 import type { Href } from 'expo-router'
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { useSharedValue } from 'react-native-reanimated'
 
@@ -32,6 +32,7 @@ import { Colors } from '@/styles'
 import type { NavMenuItem } from '@/types/navigation/navMenu'
 import { DEFAULT_TAB_SEGMENT } from '@/types/navigation/tabs'
 import type { DashboardSection } from '@/types/ui/dashboard'
+import { DEFAULT_CONVERTER_CHART_INTERVAL } from '@/utils/converterPriceChart'
 import {
   getTabSegmentLabel,
   tabSegmentToDashboardSection
@@ -99,7 +100,10 @@ function LiveConverterDashboard({
 }: {
   onNavigate: (route: Href) => void
 }) {
-  const data = useConverterDashboardData()
+  const [chartInterval, setChartInterval] = useState(
+    DEFAULT_CONVERTER_CHART_INTERVAL
+  )
+  const data = useConverterDashboardData(chartInterval)
   const { chainQuery, network, refetchTip } = useChainTip()
   return (
     <SSVStack>
@@ -108,7 +112,12 @@ function LiveConverterDashboard({
         network={network}
         onPress={refetchTip}
       />
-      <SSConverterDashboard data={data} onNavigate={onNavigate} />
+      <SSConverterDashboard
+        chartInterval={chartInterval}
+        data={data}
+        onChartIntervalChange={setChartInterval}
+        onNavigate={onNavigate}
+      />
     </SSVStack>
   )
 }

@@ -23,7 +23,11 @@ export async function parseArkDestination(
   switch (destination.type) {
     case 'ark-address': {
       return {
-        draft: { address: destination.value, kind: 'arkoor' },
+        draft: {
+          address: destination.value,
+          kind: 'arkoor',
+          requestedAmountSats: metadata?.amount
+        },
         ok: true
       }
     }
@@ -52,7 +56,11 @@ export async function parseArkDestination(
     }
     case 'bitcoin-address': {
       return {
-        draft: { address: destination.value, kind: 'onchain' },
+        draft: {
+          address: destination.value,
+          kind: 'onchain',
+          requestedAmountSats: metadata?.amount
+        },
         ok: true
       }
     }

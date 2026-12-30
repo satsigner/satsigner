@@ -209,43 +209,24 @@ function TabBarBackground({ barWidth, position }: TabBarBackgroundProps) {
 }
 
 type TabBarIconProps = {
-  position: MaterialTopTabBarProps['position']
+  isActive: boolean
   segment: TabSegment
 }
 
-function TabBarIcon({ position, segment }: TabBarIconProps) {
-  const segmentIndex = tabSegmentIndex(segment)
+// Follows the open tab instead of the animated position: the native opacity of
+// two stacked icons falls back to its first value when the bar is shown again.
+function TabBarIcon({ isActive, segment }: TabBarIconProps) {
   const { ActiveIcon, InactiveIcon } = TAB_ICONS[segment]
-  const activeOpacity = position.interpolate({
-    extrapolate: 'clamp',
-    inputRange: TAB_POSITION_INPUT_RANGE,
-    outputRange: tabSelectionOutputRange(segmentIndex, 1, 0)
-  })
-  const inactiveOpacity = position.interpolate({
-    extrapolate: 'clamp',
-    inputRange: TAB_POSITION_INPUT_RANGE,
-    outputRange: tabSelectionOutputRange(segmentIndex, 0, 1)
-  })
 
   return (
     <View style={styles.iconContainer}>
-      <Animated.View
-        pointerEvents="none"
-        style={[styles.iconLayer, { opacity: inactiveOpacity }]}
-      >
-        <InactiveIcon />
-      </Animated.View>
-      <Animated.View
-        pointerEvents="none"
-        style={[styles.iconLayer, { opacity: activeOpacity }]}
-      >
-        <ActiveIcon />
-      </Animated.View>
+      {isActive ? <ActiveIcon /> : <InactiveIcon />}
     </View>
   )
 }
 
 type TabBarButtonProps = {
+  isActive: boolean
   label: string
   onPress: () => void
   position: MaterialTopTabBarProps['position']
@@ -253,6 +234,7 @@ type TabBarButtonProps = {
 }
 
 function TabBarButton({
+  isActive,
   label,
   onPress,
   position,
@@ -302,7 +284,7 @@ function TabBarButton({
           style={styles.tabBarItem}
         >
           <View style={styles.tabBarButtonInner}>
-            <TabBarIcon position={position} segment={segment} />
+            <TabBarIcon isActive={isActive} segment={segment} />
             <Text numberOfLines={1} style={styles.tabBarLabel}>
               {label}
             </Text>
@@ -353,7 +335,7 @@ function CustomBottomTabBar({
       ]}
     >
       <TabBarBackground barWidth={barWidth} position={position} />
-      {state.routes.map((route) => {
+      {state.routes.map((route, index) => {
         if (!isTabSegment(route.name)) {
           return null
         }
@@ -383,6 +365,7 @@ function CustomBottomTabBar({
         return (
           <TabBarButton
             key={route.key}
+            isActive={index === state.index}
             label={label}
             onPress={handlePress}
             position={position}
@@ -489,15 +472,6 @@ const styles = StyleSheet.create({
     height: 24,
     justifyContent: 'center',
     width: 14
-  },
-  iconLayer: {
-    alignItems: 'center',
-    bottom: 0,
-    justifyContent: 'center',
-    left: 0,
-    position: 'absolute',
-    right: 0,
-    top: 0
   },
   pager: {
     backgroundColor: Colors.gray[950]

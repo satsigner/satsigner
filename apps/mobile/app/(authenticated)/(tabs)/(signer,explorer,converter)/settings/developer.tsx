@@ -1,10 +1,9 @@
 import { Stack, useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Share, StyleSheet, TextInput } from 'react-native'
+import { Share, StyleSheet } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
-import { resetBrantaLookupPermits } from '@/api/branta'
 import { clearNetworkLog } from '@/api/networkLog/recorder'
 import SSIconWarning from '@/components/icons/SSIconWarning'
 import SSBackupPayloadSummary from '@/components/SSBackupPayloadSummary'
@@ -12,24 +11,16 @@ import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
 import SSModal from '@/components/SSModal'
 import SSPinAuth from '@/components/SSPinAuth'
+import SSSecretTextInput from '@/components/SSSecretTextInput'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
-import {
-  DEFAULT_LOCK_DELTA_TIME_SECONDS,
-  DEFAULT_PIN_MAX_TRIES,
-  DURESS_PIN_KEY,
-  PIN_KDF_COMMIT_KEY,
-  PIN_KEY,
-  SALT_KEY
-} from '@/config/auth'
 import { APP_VERSION, BUILD_NUMBER } from '@/constants/version'
 import { getAccountLockedData } from '@/db/queries/accounts'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { deleteItem, getEcashMnemonic } from '@/storage/encrypted'
-import { clearAllStorage } from '@/storage/mmkv'
+import { getEcashMnemonic } from '@/storage/encrypted'
 import { useAccountsStore } from '@/store/accounts'
 import { useAuthStore } from '@/store/auth'
 import { useBlockchainStore } from '@/store/blockchain'
@@ -41,10 +32,8 @@ import { useNostrIdentityStore } from '@/store/nostrIdentity'
 import { useSettingsStore } from '@/store/settings'
 import { useWalletsStore } from '@/store/wallets'
 import { Colors, Typography } from '@/styles'
-import { DEFAULT_WORD_LIST } from '@/types/bips/39'
-import type { Key } from '@/types/models/Account'
+import type { Account } from '@/types/models/Account'
 import { readRawAccountSecrets } from '@/utils/accountPassword'
-import { cancelAllAccountSyncs } from '@/utils/accountSyncRuns'
 import { collectArkBackup } from '@/utils/arkBackup'
 import { encryptBackup } from '@/utils/backupEncryption'
 import { getBackupFilename } from '@/utils/backupFilename'
@@ -53,17 +42,14 @@ import {
   MIN_BACKUP_PASSPHRASE_LENGTH
 } from '@/utils/backupPassphrase'
 import { collectBlockchainBackup } from '@/utils/blockchainBackup'
-import { resetBrantaLogoConsent } from '@/utils/brantaLogoConsent'
-import { DEFAULT_BRANTA_LOOKUP_MODE } from '@/utils/brantaLookupMode'
 import { decryptAccountKeySecretUsingPin } from '@/utils/decryption'
 import {
   isDevConsoleAvailable,
-  toggleDevConsoleEnabled,
-  wipeDevConsoleLog
+  toggleDevConsoleEnabled
 } from '@/utils/devConsole'
+import { resetToFreshInstall } from '@/utils/factoryReset'
 import { saveFile } from '@/utils/filesystem'
 import { backupKeySecretFields } from '@/utils/keyBackup'
-import type { BackupKeySecret } from '@/utils/keyBackup'
 import { resetInstance as resetNostrSync } from '@/utils/nostrSyncService'
 import { getPin } from '@/utils/pin'
 
@@ -125,9 +111,9 @@ export default function Developer() {
 
   async function buildBackupWithSeeds(): Promise<string> {
     const pin = await getPin()
-    const keysWithSeeds = async (accountId: string, keys: Key[]) => {
+    const keysWithSeeds = async (account: Account) => {
       const result = []
-      for (const key of keys) {
+      for (const key of account.keys) {
         const base = {
           creationType: key.creationType,
           derivationPath: key.derivationPath,
@@ -138,20 +124,18 @@ export default function Developer() {
           name: key.name,
           scriptVersion: key.scriptVersion
         }
-        let secretFields: BackupKeySecret = {}
-        if (pin) {
-          try {
-            const secret = await decryptAccountKeySecretUsingPin(
-              accountId,
-              key.index,
-              pin
-            )
-            secretFields = backupKeySecretFields(secret)
-          } catch {
-            // leave the key without secret fields
-          }
+        const secret = await decryptAccountKeySecretUsingPin(
+          account.id,
+          key.index,
+          pin
+        ).catch(() => null)
+        // A key without its data would make the whole file unrestorable.
+        if (!secret) {
+          throw new Error(
+            t('settings.developer.backupKeyUnreadable', { name: account.name })
+          )
         }
-        result.push({ ...base, ...secretFields })
+        result.push({ ...base, ...backupKeySecretFields(secret) })
       }
       return result
     }
@@ -177,7 +161,8 @@ export default function Developer() {
           birthdayDate: account.birthdayDate,
           excludedUtxoOutpoints: account.excludedUtxoOutpoints ?? [],
           id: account.id,
-          keys: await keysWithSeeds(account.id, account.keys),
+          keys: await keysWithSeeds(account),
+          keysRequired: account.keysRequired,
           // branta_payees stay on the device. The payee name is already in
           // labels when that setting is on.
           labels: account.labels,
@@ -250,13 +235,22 @@ export default function Developer() {
     return JSON.stringify(backupData)
   }
 
+  function showBackupError(error: unknown) {
+    const message = error instanceof Error ? error.message : undefined
+    toast.error(
+      message
+        ? `${t('settings.developer.backupError')}: ${message}`
+        : t('settings.developer.backupError')
+    )
+  }
+
   async function openBackupPreview(returnTo: DeveloperSheet) {
     try {
       const payload = await buildBackupWithSeeds()
       setSheet({ kind: 'backupPreview', payload, returnTo })
-    } catch {
+    } catch (error) {
       setSheet(returnTo)
-      toast.error(t('settings.developer.backupError'))
+      showBackupError(error)
     }
   }
 
@@ -330,7 +324,6 @@ export default function Developer() {
         'file'
       )
       const didSave = await saveFile({
-        dialogTitle: t('settings.developer.backupData'),
         fileContent: encryptedPayload,
         filename,
         mimeType: 'application/json'
@@ -341,12 +334,7 @@ export default function Developer() {
       toast.success(t('settings.developer.backupSuccess'))
       closeBackupPreview()
     } catch (error) {
-      const message = error instanceof Error ? error.message : undefined
-      toast.error(
-        message
-          ? `${t('settings.developer.backupError')}: ${message}`
-          : t('settings.developer.backupError')
-      )
+      showBackupError(error)
     }
   }
 
@@ -361,49 +349,10 @@ export default function Developer() {
 
   async function handleClearStorage() {
     try {
-      cancelAllAccountSyncs()
-      clearAllStorage()
-      wipeDevConsoleLog()
-      clearNetworkLog()
-      await Promise.all([
-        deleteItem(PIN_KEY),
-        deleteItem(PIN_KDF_COMMIT_KEY),
-        deleteItem(SALT_KEY),
-        deleteItem(DURESS_PIN_KEY)
-      ])
-      await resetNostrSync()
-      await deleteAccounts()
-      deleteWallets()
+      await resetToFreshInstall()
 
-      // Again, for requests that were made while the steps above ran.
+      // Again, for requests that were made while the reset ran.
       const isNetworkLogCleared = clearNetworkLog()
-      useAuthStore.setState({
-        duressPinEnabled: false,
-        firstTime: true,
-        justUnlocked: false,
-        lockDeltaTime: DEFAULT_LOCK_DELTA_TIME_SECONDS,
-        lockTriggered: false,
-        pageHistory: [],
-        pinLockedUntil: 0,
-        pinMaxTries: DEFAULT_PIN_MAX_TRIES,
-        pinTries: 0,
-        pinTriesPolicy: 'wipe',
-        requiresAuth: false,
-        skipPin: false
-      })
-      useSettingsStore.setState({
-        brantaClearnetLogoAllowed: false,
-        brantaLabelSyncEnabled: false,
-        brantaLookupMode: DEFAULT_BRANTA_LOOKUP_MODE,
-        brantaLookupWarningDismissed: false,
-        currencyUnit: 'sats',
-        mnemonicWordList: DEFAULT_WORD_LIST,
-        showWarning: true,
-        skipSeedConfirmation: true,
-        useZeroPadding: false
-      })
-      resetBrantaLookupPermits()
-      resetBrantaLogoConsent()
       setSheet({ kind: 'none' })
       if (!isNetworkLogCleared) {
         toast.error(t('settings.developer.network.clearFailed'))
@@ -631,12 +580,11 @@ export default function Developer() {
               <SSText color="muted" size="sm">
                 {t('settings.developer.backupPassphraseLabel')}
               </SSText>
-              <TextInput
+              <SSSecretTextInput
                 placeholder={t(
                   'settings.developer.backupPassphrasePlaceholder'
                 )}
                 placeholderTextColor={Colors.gray[400]}
-                secureTextEntry
                 style={styles.passphraseInput}
                 value={backupPassphrase}
                 onChangeText={setBackupPassphrase}

@@ -21,7 +21,11 @@ import {
   settleCancelledAddressSync,
   startAddressSync
 } from '@/utils/accountSyncRuns'
-import { applyAddressSnapshot } from '@/utils/addressSync'
+import { hasSameAddresses } from '@/utils/address'
+import {
+  applyAddressSnapshot,
+  combineAddressAmounts
+} from '@/utils/addressSync'
 import { decryptAccountKeySecrets } from '@/utils/decryption'
 import { formatTimestamp } from '@/utils/format'
 import { parseAddressDescriptorToAddress } from '@/utils/parse'
@@ -111,6 +115,33 @@ function applyHistoricalPrices(
 
     Object.assign(updatedAccount, newAccount)
   }
+}
+
+function findStoredAccount(id: Account['id']) {
+  return useAccountsStore.getState().accounts.find((entry) => entry.id === id)
+}
+
+async function syncUntilAddressesSettle(
+  account: Account,
+  syncAddresses: (latest: Account) => Promise<Account | null>,
+  saveAccount: (synced: Account) => void
+): Promise<Account | null> {
+  const latest = findStoredAccount(account.id) ?? account
+  const syncedAccount = await syncAddresses(latest)
+  if (!syncedAccount) {
+    return null
+  }
+
+  // Other addresses were saved, or the account was locked, during the sync.
+  const current = findStoredAccount(account.id)
+  if (current && !hasSameAddresses(current.addresses, latest.addresses)) {
+    return current.keys.length > 0
+      ? syncUntilAddressesSettle(current, syncAddresses, saveAccount)
+      : current
+  }
+
+  saveAccount(syncedAccount)
+  return syncedAccount
 }
 
 // Hook required because bdk does not support address descriptor
@@ -229,15 +260,11 @@ function useSyncAccountWithAddress() {
       .filter((descriptor) => descriptor.startsWith('addr'))
   }
 
-  async function syncAccountWithAddress(
-    account: Account,
-    reportError: SyncErrorReporter = reportSyncFailure
+  async function syncAddresses(
+    latest: Account,
+    reportError: SyncErrorReporter,
+    signal: AbortSignal
   ): Promise<Account | null> {
-    const signal = startAddressSync(account.id)
-    const latest =
-      useAccountsStore.getState().accounts.find((a) => a.id === account.id) ??
-      account
-
     const addressDescriptors = await decryptAccountAddressDescriptors(latest)
     const initialSyncProgress = { tasksDone: 0, totalTasks: 0 }
     setSyncProgress(latest.id, initialSyncProgress)
@@ -266,25 +293,36 @@ function useSyncAccountWithAddress() {
       }
       // A failed sync keeps what the account showed before it.
       if (updatedData.syncStatus === 'error') {
-        const current =
-          useAccountsStore
-            .getState()
-            .accounts.find((entry) => entry.id === latest.id) ?? latest
-        const failedAccount: Account = { ...current, syncStatus: 'error' }
-        updateAccount(failedAccount)
-        return failedAccount
+        return {
+          ...(findStoredAccount(latest.id) ?? latest),
+          syncStatus: 'error'
+        }
       }
       updatedAccount = updatedData
     }
 
-    updatedAccount.summary = {
-      ...updatedAccount.summary,
-      numberOfTransactions: updatedAccount.transactions.length,
-      numberOfUtxos: updatedAccount.utxos.length
+    const transactions = combineAddressAmounts(updatedAccount)
+    return {
+      ...updatedAccount,
+      summary: {
+        ...updatedAccount.summary,
+        numberOfTransactions: transactions.length,
+        numberOfUtxos: updatedAccount.utxos.length
+      },
+      transactions
     }
-    updateAccount(updatedAccount)
+  }
 
-    return updatedAccount
+  function syncAccountWithAddress(
+    account: Account,
+    reportError: SyncErrorReporter = reportSyncFailure
+  ) {
+    const signal = startAddressSync(account.id)
+    return syncUntilAddressesSettle(
+      account,
+      (latest) => syncAddresses(latest, reportError, signal),
+      updateAccount
+    )
   }
 
   return {

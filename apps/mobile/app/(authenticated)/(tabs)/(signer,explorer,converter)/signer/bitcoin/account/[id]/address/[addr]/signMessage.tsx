@@ -1,4 +1,4 @@
-import { Redirect, Stack, useLocalSearchParams } from 'expo-router'
+import { Redirect, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { Share } from 'react-native'
 import { toast } from 'sonner-native'
@@ -146,13 +146,6 @@ function AddressSignMessage() {
 
   return (
     <SSScrollView keyboardDismissMode="interactive">
-      <Stack.Screen
-        options={{
-          headerTitle: () => (
-            <SSText uppercase>{t('address.signMessage.title')}</SSText>
-          )
-        }}
-      />
       <SSVStack gap="lg" style={{ padding: 20 }}>
         <SSVStack gap="sm">
           <SSText uppercase weight="bold">

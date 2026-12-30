@@ -111,8 +111,6 @@ export default function EcashAccountMintPage() {
             amount: formatMaskedNumber(result.totalAmount, privacyMode)
           })
         )
-      } else {
-        toast.info(t('ecash.info.noProofsFound'))
       }
     } catch {
       toast.error(t('ecash.recovery.restoreFailed', { error: '' }))

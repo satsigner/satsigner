@@ -61,8 +61,6 @@ type UseHistoryChartLabelsParams = {
   transactionsMap: Map<string, Transaction>
   chartWidth: number
   zeroPadding: boolean
-  showLabel: boolean
-  showAmount: boolean
   showFiatOnChart: boolean
   showFiatAtTxTime: boolean
   showFiatPercentageChange: boolean
@@ -240,8 +238,6 @@ export function useHistoryChartLabels({
   transactionsMap,
   chartWidth,
   zeroPadding,
-  showLabel,
-  showAmount,
   showFiatOnChart,
   showFiatAtTxTime,
   showFiatPercentageChange,
@@ -292,9 +288,9 @@ export function useHistoryChartLabels({
         customFontManager
       )
 
-      if (showLabel && label.memo) {
+      if (label.memo) {
         para.pushStyle(baseStyle).addText(label.memo).pop()
-      } else if (showAmount && label.amount !== undefined) {
+      } else if (label.amount !== undefined) {
         const amountString = `${label.amount >= 0 ? '+' : ''}${formatNumber(
           label.amount,
           0,
@@ -430,8 +426,6 @@ export function useHistoryChartLabels({
   }, [
     txInfoLabels,
     customFontManager,
-    showLabel,
-    showAmount,
     zeroPadding,
     chartWidth,
     showFiatOnChart,

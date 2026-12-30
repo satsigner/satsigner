@@ -11,7 +11,7 @@ import { getNfcErrorKey } from '@/utils/nfcError'
 
 type UsePsbtSignatureImportParams = {
   importSignedDataMatchingPsbt: (cosignerIndex: number, data: string) => boolean
-  signWithMnemonic: (cosignerIndex: number, mnemonic: string) => void
+  signWithMnemonic: (cosignerIndex: number, mnemonic: string) => boolean
   onNotice: (notice: Notice) => void
 }
 

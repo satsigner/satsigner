@@ -1,3 +1,4 @@
+import { ElectrumUtxosRefusedError } from '@/api/electrumRefusal'
 import {
   EXPLORER_REQUEST_TIMEOUT_MS,
   EXPLORER_REQUEST_TOR_TIMEOUT_MS
@@ -63,5 +64,12 @@ describe('retryExplorerQuery', () => {
 
   it('does not wait out the timeout a second time', () => {
     expect(retryExplorerQuery(0, new Error('timeout'))).toBe(false)
+  })
+
+  it('does not ask again after the server refused', () => {
+    const refusal = new ElectrumUtxosRefusedError('electrum.example.com', {
+      code: 1
+    })
+    expect(retryExplorerQuery(0, refusal)).toBe(false)
   })
 })

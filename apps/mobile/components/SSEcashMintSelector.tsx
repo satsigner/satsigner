@@ -5,15 +5,32 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors, Sizes } from '@/styles'
 import type { EcashMint, EcashProof } from '@/types/models/Ecash'
+import { formatMaskedSats } from '@/utils/format'
 
 type Props = {
+  disabled?: boolean
+  hasAutoOption?: boolean
   mints: EcashMint[]
   selectedMint: EcashMint | null
   onSelect: (mint: EcashMint | null) => void
+  privacyMode: boolean
   proofs: EcashProof[]
 }
 
-function SSEcashMintSelector({ mints, selectedMint, onSelect, proofs }: Props) {
+function sumBalance(proofs: EcashProof[], privacyMode: boolean) {
+  const balance = proofs.reduce((sum, proof) => sum + proof.amount, 0)
+  return formatMaskedSats(balance, privacyMode)
+}
+
+function SSEcashMintSelector({
+  disabled = false,
+  hasAutoOption = true,
+  mints,
+  selectedMint,
+  onSelect,
+  privacyMode,
+  proofs
+}: Props) {
   if (mints.length <= 1) {
     return null
   }
@@ -30,39 +47,39 @@ function SSEcashMintSelector({ mints, selectedMint, onSelect, proofs }: Props) {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        <Pressable
-          onPress={() => onSelect(null)}
-          style={[
-            styles.pill,
-            autoSelected ? styles.pillSelected : styles.pillUnselected
-          ]}
-          accessibilityRole="radio"
-          accessibilityState={{ checked: autoSelected }}
-        >
-          <SSText
-            size="xs"
-            numberOfLines={1}
+        {hasAutoOption && (
+          <Pressable
+            onPress={() => onSelect(null)}
+            disabled={disabled}
             style={[
-              styles.pillLabel,
-              { color: autoSelected ? Colors.white : Colors.gray[50] }
+              styles.pill,
+              autoSelected ? styles.pillSelected : styles.pillUnselected
             ]}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: autoSelected, disabled }}
           >
-            {t('ecash.mint.autoSelect')}
-          </SSText>
-          <SSText
-            size="xs"
-            style={{
-              color: autoSelected ? Colors.gray[200] : Colors.gray[500]
-            }}
-          >
-            {proofs.reduce((sum, proof) => sum + proof.amount, 0)}{' '}
-            {t('bitcoin.sats')}
-          </SSText>
-        </Pressable>
+            <SSText
+              size="xs"
+              numberOfLines={1}
+              style={[
+                styles.pillLabel,
+                { color: autoSelected ? Colors.white : Colors.gray[50] }
+              ]}
+            >
+              {t('ecash.mint.autoSelect')}
+            </SSText>
+            <SSText
+              size="xs"
+              style={{
+                color: autoSelected ? Colors.gray[200] : Colors.gray[500]
+              }}
+            >
+              {sumBalance(proofs, privacyMode)}
+            </SSText>
+          </Pressable>
+        )}
         {mints.map((mint) => {
-          const balance = proofs
-            .filter((p) => p.mintUrl === mint.url)
-            .reduce((sum, p) => sum + p.amount, 0)
+          const mintProofs = proofs.filter((p) => p.mintUrl === mint.url)
           const isSelected = selectedMint?.url === mint.url
           const label = mint.name ?? mint.url
 
@@ -70,12 +87,13 @@ function SSEcashMintSelector({ mints, selectedMint, onSelect, proofs }: Props) {
             <Pressable
               key={mint.url}
               onPress={() => onSelect(mint)}
+              disabled={disabled}
               style={[
                 styles.pill,
                 isSelected ? styles.pillSelected : styles.pillUnselected
               ]}
               accessibilityRole="radio"
-              accessibilityState={{ checked: isSelected }}
+              accessibilityState={{ checked: isSelected, disabled }}
             >
               <SSText
                 size="xs"
@@ -94,7 +112,7 @@ function SSEcashMintSelector({ mints, selectedMint, onSelect, proofs }: Props) {
                   color: isSelected ? Colors.gray[200] : Colors.gray[500]
                 }}
               >
-                {balance} {t('bitcoin.sats')}
+                {sumBalance(mintProofs, privacyMode)}
               </SSText>
             </Pressable>
           )

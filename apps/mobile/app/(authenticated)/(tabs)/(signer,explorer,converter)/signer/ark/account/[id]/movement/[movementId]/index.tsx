@@ -9,6 +9,7 @@ import SSArkMovementIcon from '@/components/SSArkMovementIcon'
 import SSDetailRow from '@/components/SSDetailRow'
 import SSLabelDetails from '@/components/SSLabelDetails'
 import SSText from '@/components/SSText'
+import { PRIVACY_MASK } from '@/constants/privacy'
 import { useArkLabels } from '@/hooks/useArkLabels'
 import { useArkMovements } from '@/hooks/useArkMovements'
 import SSHStack from '@/layouts/SSHStack'
@@ -20,6 +21,7 @@ import { useSettingsStore } from '@/store/settings'
 import { Colors, Sizes, Typography } from '@/styles'
 import type { ArkMovement } from '@/types/models/Ark'
 import {
+  formatArkMovementMetadata,
   getArkMovementAmountSats,
   getArkMovementKind,
   getArkMovementKindLabel,
@@ -35,6 +37,7 @@ import { getArkVtxoRoute } from '@/utils/arkVtxoDetail'
 import {
   formatDate,
   formatFiatPrice,
+  formatMaskedNumber,
   formatNumber,
   formatTime
 } from '@/utils/format'
@@ -45,7 +48,10 @@ const ICON_SIZE = getTransactionIconSize(AMOUNT_TEXT_SIZE)
 const CHEVRON_HEIGHT = 11.6
 const CHEVRON_WIDTH = 6
 
-function formatSignedSats(amount: number) {
+function formatSignedSats(amount: number, privacyMode: boolean) {
+  if (privacyMode) {
+    return PRIVACY_MASK
+  }
   if (amount === 0) {
     return formatNumber(0)
   }
@@ -61,18 +67,6 @@ function formatTimestamp(value: string | null | undefined) {
   }
   const date = new Date(value)
   return `${formatDate(date)} ${formatTime(date)}`
-}
-
-function parseMetadata(raw: string) {
-  if (!raw) {
-    return null
-  }
-  try {
-    const parsed = JSON.parse(raw)
-    return JSON.stringify(parsed, null, 2)
-  } catch {
-    return raw
-  }
 }
 
 type AddressListProps = {
@@ -199,7 +193,7 @@ export function MovementSummary({ movement }: { movement: ArkMovement }) {
       {btcPrice > 0 && amountSats > 0 && kind !== 'refresh' && (
         <SSText color="muted" size="sm">
           {privacyMode
-            ? `•••• ${fiatCurrency}`
+            ? `${PRIVACY_MASK} ${fiatCurrency}`
             : `${formatFiatPrice(amountSats, btcPrice)} ${fiatCurrency}`}
         </SSText>
       )}
@@ -283,16 +277,16 @@ export default function ArkMovementDetailPage() {
               />
               <SSDetailRow
                 label={t('ark.movement.detail.effectiveBalance')}
-                value={`${formatSignedSats(movement.effectiveBalanceSats)} ${satsUnit}`}
+                value={`${formatSignedSats(movement.effectiveBalanceSats, privacyMode)} ${satsUnit}`}
               />
               <SSDetailRow
                 label={t('ark.movement.detail.intendedBalance')}
-                value={`${formatSignedSats(movement.intendedBalanceSats)} ${satsUnit}`}
+                value={`${formatSignedSats(movement.intendedBalanceSats, privacyMode)} ${satsUnit}`}
               />
               {movement.offchainFeeSats > 0 && (
                 <SSDetailRow
                   label={t('ark.movement.detail.fee')}
-                  value={`${formatNumber(movement.offchainFeeSats)} ${satsUnit}`}
+                  value={`${formatMaskedNumber(movement.offchainFeeSats, privacyMode)} ${satsUnit}`}
                 />
               )}
               <SSDetailRow
@@ -339,7 +333,7 @@ export default function ArkMovementDetailPage() {
               </SSText>
               <View style={styles.codeBox}>
                 <SSText size="xs" style={styles.monospace}>
-                  {parseMetadata(movement.metadataJson) ??
+                  {formatArkMovementMetadata(movement.metadataJson) ??
                     t('ark.movement.detail.noMetadata')}
                 </SSText>
               </View>

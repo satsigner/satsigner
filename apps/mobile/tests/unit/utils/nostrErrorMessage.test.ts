@@ -2,11 +2,13 @@ import {
   NostrNoRelaysError,
   NostrPartialSendError,
   NostrPublishError,
-  NostrRelayTimeoutError
+  NostrRelayTimeoutError,
+  NostrZapError
 } from '@/utils/errors'
 import {
   getNostrErrorCode,
-  getNostrErrorMessage
+  getNostrErrorMessage,
+  getNostrZapErrorMessage
 } from '@/utils/nostrErrorMessage'
 
 describe('nostrErrorMessage', () => {
@@ -37,5 +39,14 @@ describe('nostrErrorMessage', () => {
 
     expect(message).toContain('1')
     expect(message).toContain('3')
+  })
+
+  it('names the Lightning server when a zap could not be prepared', () => {
+    expect(getNostrZapErrorMessage(new NostrZapError('Zap too small'))).toBe(
+      'Zap too small'
+    )
+    expect(getNostrZapErrorMessage(new Error('HTTP 500'))).toBe(
+      "Could not get a valid invoice from the recipient's Lightning server. Check your connection and try again"
+    )
   })
 })

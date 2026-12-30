@@ -1,4 +1,5 @@
 import { ElectrumUnreachableError } from '@/api/electrumReachability'
+import { ElectrumUtxosRefusedError } from '@/api/electrumRefusal'
 import { SYNC_FAILURE_TOAST_LIMIT } from '@/constants/sync'
 import { MS_PER_MINUTE } from '@/constants/time'
 import { t } from '@/locales'
@@ -10,15 +11,24 @@ export type SyncFailure = {
   error: unknown
 }
 
+type ServerIssue = {
+  kind: 'refused' | 'unreachable'
+  server: string
+}
+
 type FailureCause = {
   key: string
   reason: string
-  server?: string
+  serverIssue?: ServerIssue
 }
 
-export type SyncFailureNotice =
-  | { accountName: string; kind: 'account'; reason: string; server?: string }
-  | { count: number; kind: 'accounts'; reason: string; server?: string }
+export type SyncFailureNotice = {
+  reason: string
+  serverIssue?: ServerIssue
+} & (
+  | { accountName: string; kind: 'account' }
+  | { count: number; kind: 'accounts' }
+)
 
 // Electrum rejects with plain JSON-RPC error objects, not Error instances.
 function errorReason(error: unknown): string {
@@ -39,7 +49,14 @@ function failureCause(error: unknown): FailureCause {
     return {
       key: `unreachable:${error.server}`,
       reason: error.message,
-      server: error.server
+      serverIssue: { kind: 'unreachable', server: error.server }
+    }
+  }
+  if (error instanceof ElectrumUtxosRefusedError) {
+    return {
+      key: `refused:${error.server}`,
+      reason: error.message,
+      serverIssue: { kind: 'refused', server: error.server }
     }
   }
   if (error instanceof SyncTimeoutError) {
@@ -81,7 +98,7 @@ export function summarizeSyncFailures(
             count: accountNames.length,
             kind: 'accounts',
             reason: cause.reason,
-            server: cause.server
+            serverIssue: cause.serverIssue
           }
         ]
       }
@@ -89,7 +106,7 @@ export function summarizeSyncFailures(
         accountName,
         kind: 'account',
         reason: cause.reason,
-        server: cause.server
+        serverIssue: cause.serverIssue
       }))
     }
   )
