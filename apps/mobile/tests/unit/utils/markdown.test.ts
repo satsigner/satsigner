@@ -163,4 +163,106 @@ describe('parseInlineSegments', () => {
       }
     ])
   })
+
+  it('parses bare http(s) URLs into link segments', () => {
+    expect(
+      parseInlineSegments('Read https://satsigner.com/docs for more.')
+    ).toStrictEqual([
+      { type: 'text', value: 'Read ' },
+      {
+        label: 'https://satsigner.com/docs',
+        type: 'link',
+        url: 'https://satsigner.com/docs'
+      },
+      { type: 'text', value: ' for more.' }
+    ])
+  })
+
+  it('keeps bare URLs with underscores intact without splitting emphasis', () => {
+    expect(
+      parseInlineSegments(
+        'See https://example.com/foo_bar_baz and *italic* and `https://example.com/code_url`'
+      )
+    ).toStrictEqual([
+      { type: 'text', value: 'See ' },
+      {
+        label: 'https://example.com/foo_bar_baz',
+        type: 'link',
+        url: 'https://example.com/foo_bar_baz'
+      },
+      { type: 'text', value: ' and ' },
+      { segments: [{ type: 'text', value: 'italic' }], type: 'italic' },
+      { type: 'text', value: ' and ' },
+      { type: 'code', value: 'https://example.com/code_url' }
+    ])
+  })
+
+  it.each(['docs', 'the docs'])(
+    'keeps the "%s" link right after a bare URL',
+    (label) => {
+      expect(
+        parseInlineSegments(
+          `https://example.com/[${label}](https://docs.example.org)`
+        )
+      ).toStrictEqual([
+        {
+          label: 'https://example.com/',
+          type: 'link',
+          url: 'https://example.com/'
+        },
+        { label, type: 'link', url: 'https://docs.example.org' }
+      ])
+    }
+  )
+
+  it.each([
+    'https://example.com/a_b_c',
+    'https://example.com/a_(b)',
+    'https://example.com/x]y_[z]',
+    'https://example.com/[z](b)'
+  ])('keeps the delimiters of %s in one link', (url) => {
+    expect(parseInlineSegments(url)).toStrictEqual([
+      { label: url, type: 'link', url }
+    ])
+  })
+
+  it('parses Markdown inside a URL that does not start at a boundary', () => {
+    expect(
+      parseInlineSegments(
+        'See prefixhttps://example.com/[docs](https://docs.example.org)'
+      )
+    ).toStrictEqual([
+      { type: 'text', value: 'See prefixhttps://example.com/' },
+      { label: 'docs', type: 'link', url: 'https://docs.example.org' }
+    ])
+  })
+
+  it('parses Markdown inside a URL that is not valid', () => {
+    expect(
+      parseInlineSegments(
+        'See https://example.com:99999999/[docs](https://docs.example.org) *now*'
+      )
+    ).toStrictEqual([
+      { type: 'text', value: 'See ' },
+      { type: 'text', value: 'https://example.com:99999999/' },
+      { label: 'docs', type: 'link', url: 'https://docs.example.org' },
+      { type: 'text', value: ' ' },
+      { segments: [{ type: 'text', value: 'now' }], type: 'italic' }
+    ])
+  })
+
+  it('keeps the punctuation after a bare URL as text', () => {
+    expect(
+      parseInlineSegments('(see https://example.com/a_(b)). *Next*')
+    ).toStrictEqual([
+      { type: 'text', value: '(see ' },
+      {
+        label: 'https://example.com/a_(b)',
+        type: 'link',
+        url: 'https://example.com/a_(b)'
+      },
+      { type: 'text', value: '). ' },
+      { segments: [{ type: 'text', value: 'Next' }], type: 'italic' }
+    ])
+  })
 })
