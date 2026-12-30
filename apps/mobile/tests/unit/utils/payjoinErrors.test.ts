@@ -2,7 +2,8 @@ import {
   isAlreadyHasProposalError,
   isMailboxExpiredError,
   isMissingPaymentError,
-  isTerminalFinalizeError
+  isTerminalFinalizeError,
+  withReceiverRefusalReason
 } from '@/utils/payjoinErrors'
 
 describe('isAlreadyHasProposalError', () => {
@@ -65,5 +66,33 @@ describe('isTerminalFinalizeError', () => {
   it('keeps transient errors retryable', () => {
     expect(isTerminalFinalizeError('network timeout')).toBe(false)
     expect(isTerminalFinalizeError('HTTP 503 Service Unavailable')).toBe(false)
+  })
+})
+
+describe('withReceiverRefusalReason', () => {
+  function refusal(reason: string) {
+    return Object.assign(new Error('ReceiverPersistedError.Storage'), {
+      inner: [{ toString: () => reason }]
+    })
+  }
+
+  it('adds the reason the bindings keep apart from the message', () => {
+    const { message } = withReceiverRefusalReason(
+      refusal('Protocol error: Missing payment.')
+    )
+
+    expect(message).toBe(
+      'ReceiverPersistedError.Storage: Protocol error: Missing payment.'
+    )
+    expect(isMissingPaymentError(message)).toBe(true)
+    expect(isTerminalFinalizeError(message)).toBe(true)
+  })
+
+  it.each([
+    new Error('network timeout'),
+    new Error('ReceiverPersistedError.Storage'),
+    Object.assign(new Error('SenderPersistedError.Storage'), { inner: ['x'] })
+  ])('returns $message as it is', (error) => {
+    expect(withReceiverRefusalReason(error)).toBe(error)
   })
 })
