@@ -40,9 +40,11 @@ function SSNostrNoteReactions({
   return (
     <View onLayout={onLayout}>
       <SSVStack gap="sm">
-        <SSText size="xs" color="muted" uppercase>
-          {t('nostrIdentity.note.reactions.title')} ({rows.length})
-        </SSText>
+        {rows.length > 0 ? (
+          <SSText size="xs" color="muted" uppercase>
+            {t('nostrIdentity.note.reactions.title')} ({rows.length})
+          </SSText>
+        ) : null}
         {summary.length > 0 ? (
           <SSHStack gap="xs" style={styles.chips}>
             {summary.map((entry) => (
