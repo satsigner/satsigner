@@ -692,7 +692,6 @@ export default function ArkBoardPage() {
               </SSText>
               {pendingBoards.map((pendingBoard) => {
                 const rowStatus = pendingBoardRowStatus({
-                  hasLinkedAccount: !!linkedAccount,
                   resumeTxid,
                   txid: pendingBoard.txid
                 })

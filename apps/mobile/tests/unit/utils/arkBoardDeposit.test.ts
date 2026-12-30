@@ -100,37 +100,18 @@ describe('matchingUnbroadcastBoardTxid', () => {
 
 describe('pendingBoardRowStatus', () => {
   it('marks only the unbroadcast linked draft row as waiting_broadcast', () => {
+    expect(pendingBoardRowStatus({ resumeTxid: TXID, txid: TXID })).toBe(
+      'waiting_broadcast'
+    )
     expect(
-      pendingBoardRowStatus({
-        hasLinkedAccount: true,
-        resumeTxid: TXID,
-        txid: TXID
-      })
-    ).toBe('waiting_broadcast')
-    expect(
-      pendingBoardRowStatus({
-        hasLinkedAccount: true,
-        resumeTxid: TXID,
-        txid: 'bb'.repeat(32)
-      })
+      pendingBoardRowStatus({ resumeTxid: TXID, txid: 'bb'.repeat(32) })
     ).toBe('confirming')
   })
 
-  it('marks rows as confirming when there is no linked account or resume txid', () => {
-    expect(
-      pendingBoardRowStatus({
-        hasLinkedAccount: false,
-        resumeTxid: TXID,
-        txid: TXID
-      })
-    ).toBe('confirming')
-    expect(
-      pendingBoardRowStatus({
-        hasLinkedAccount: true,
-        resumeTxid: undefined,
-        txid: TXID
-      })
-    ).toBe('confirming')
+  it('marks every row as confirming when there is no draft to broadcast', () => {
+    expect(pendingBoardRowStatus({ resumeTxid: undefined, txid: TXID })).toBe(
+      'confirming'
+    )
   })
 })
 

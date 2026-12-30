@@ -79,16 +79,8 @@ type PendingBoardRowStatus = 'waiting_broadcast' | 'confirming'
 function pendingBoardRowStatus(params: {
   txid: string
   resumeTxid: string | undefined
-  hasLinkedAccount: boolean
 }): PendingBoardRowStatus {
-  if (
-    params.hasLinkedAccount &&
-    params.resumeTxid !== undefined &&
-    params.txid === params.resumeTxid
-  ) {
-    return 'waiting_broadcast'
-  }
-  return 'confirming'
+  return params.txid === params.resumeTxid ? 'waiting_broadcast' : 'confirming'
 }
 
 export {
