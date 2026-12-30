@@ -553,7 +553,12 @@ describe('bitcoinRpc network log', () => {
       await new BitcoinRpc(NODE_URL, USER, PASS, context).getBlockCount()
 
       expect(tags).toStrictEqual([
-        { context, event: 'bitcoinBlockFetch', operation: 'getblockcount' }
+        {
+          context,
+          event: 'bitcoinBlockFetch',
+          operation: 'getblockcount',
+          timeoutMs: RPC_DEFAULT_TIMEOUT_MS
+        }
       ])
     }
   )

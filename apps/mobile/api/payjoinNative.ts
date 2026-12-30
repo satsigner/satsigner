@@ -54,8 +54,8 @@ import type {
 } from 'react-native-payjoin'
 
 import {
-  fetchForEvent,
-  recordNetworkOperation
+  recordNetworkOperation,
+  withNetworkEvent
 } from '@/api/networkLog/recorder'
 import { SEQUENCE_FINAL } from '@/constants/btc'
 import {
@@ -373,12 +373,16 @@ async function httpPost(
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    const response = await fetchForEvent('payjoinRequestPost', url, {
-      body: toArrayBuffer(body),
-      headers: { 'Content-Type': contentType },
-      method: 'POST',
-      signal: controller.signal
-    })
+    const response = await withNetworkEvent(
+      { event: 'payjoinRequestPost', timeoutMs },
+      () =>
+        fetch(url, {
+          body: toArrayBuffer(body),
+          headers: { 'Content-Type': contentType },
+          method: 'POST',
+          signal: controller.signal
+        })
+    )
     const bytes = new Uint8Array(await response.arrayBuffer())
     return { body: bytes, status: response.status }
   } catch (error) {

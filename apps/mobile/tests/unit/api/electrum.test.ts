@@ -107,6 +107,7 @@ describe('electrumClient network log', () => {
         context: 'explorer',
         event: 'bitcoinServerConnect',
         status: 'success',
+        timeoutMs: ELECTRUM_CONNECT_TIMEOUT_MS,
         url: 'tcp://electrum.example.com:50002'
       }
     ])

@@ -75,6 +75,7 @@ import { devLog } from '@/utils/devConsole'
 import type { PartialSyncTarget } from '@/utils/quickCheck'
 import { estimateBirthHeight } from '@/utils/rpcScanStartHeight'
 import { isOnionUrl } from '@/utils/serverPrivacy'
+import { time } from '@/utils/time'
 import { isCombinedDescriptor } from '@/utils/validation'
 import {
   publicDescriptorFromPrivateKey,
@@ -857,14 +858,20 @@ async function connectElectrum(url: string): Promise<BdkElectrumClient> {
   const host = electrumHost(url)
   const startedAt = Date.now()
   devLog('bdk', `electrum connect ${host}`)
+  const timeoutSecs = isOnionUrl(url)
+    ? BDK_ELECTRUM_TOR_TIMEOUT_SECS
+    : BDK_ELECTRUM_TIMEOUT_SECS
   const client = await recordNetworkOperation(
-    { event: 'bitcoinServerConnect', source: 'native', url },
+    {
+      event: 'bitcoinServerConnect',
+      source: 'native',
+      timeoutMs: time.seconds(timeoutSecs),
+      url
+    },
     () =>
       new BdkElectrumClient(url, {
         batchSize: BDK_ELECTRUM_BATCH_SIZE,
-        timeoutSecs: isOnionUrl(url)
-          ? BDK_ELECTRUM_TOR_TIMEOUT_SECS
-          : BDK_ELECTRUM_TIMEOUT_SECS
+        timeoutSecs
       })
   )
   devLog('bdk', `electrum connected ${host} in ${Date.now() - startedAt} ms`)

@@ -27,6 +27,7 @@ const NetworkLogEntrySchema = z.object({
   status: z.enum(NETWORK_STATUSES),
   statusCode: z.number().optional(),
   time: z.number(),
+  timeoutMs: z.number().optional(),
   url: z.string()
 })
 

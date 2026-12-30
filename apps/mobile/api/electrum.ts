@@ -182,7 +182,8 @@ class ModifiedClient extends BlueWalletElectrumClient {
     return this.record(
       {
         context: this.context,
-        event: 'bitcoinServerConnect'
+        event: 'bitcoinServerConnect',
+        timeoutMs: connectTimeout
       },
       connect
     )

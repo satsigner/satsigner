@@ -344,6 +344,7 @@ export function lndRestFetch(
     {
       event: getLndEvent(parsed.pathname.slice(basePath.length)),
       method: init.method ?? 'GET',
+      timeoutMs: LND_REST_TIMEOUT_MS,
       url: parsed.href
     },
     () => sendLndRestRequest(config, parsed, init),

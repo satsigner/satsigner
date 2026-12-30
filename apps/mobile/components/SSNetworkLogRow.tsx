@@ -1,5 +1,6 @@
 import { StyleSheet } from 'react-native'
 
+import SSPressable, { LIST_ITEM_PRESS_DELAY_MS } from '@/components/SSPressable'
 import SSTagChip from '@/components/SSTagChip'
 import SSText from '@/components/SSText'
 import SSHStack from '@/layouts/SSHStack'
@@ -14,6 +15,7 @@ import type {
 
 type SSNetworkLogRowProps = {
   entry: NetworkLogEntry
+  onPress: (entry: NetworkLogEntry) => void
   visibleFields: NetworkLogField[]
 }
 
@@ -23,7 +25,11 @@ const STATUS_COLORS: Record<NetworkStatus, string> = {
   success: Colors.mainGreen
 }
 
-function SSNetworkLogRow({ entry, visibleFields }: SSNetworkLogRowProps) {
+function SSNetworkLogRow({
+  entry,
+  onPress,
+  visibleFields
+}: SSNetworkLogRowProps) {
   const isVisible = (field: NetworkLogField) => visibleFields.includes(field)
   const statusLabel = t(`settings.developer.network.status.${entry.status}`)
   const duration =
@@ -43,40 +49,46 @@ function SSNetworkLogRow({ entry, visibleFields }: SSNetworkLogRowProps) {
   ].filter((tag) => typeof tag === 'string')
 
   return (
-    <SSVStack gap="xs" style={styles.row}>
-      {isVisible('time') || isVisible('status') ? (
-        <SSHStack justifyBetween>
-          <SSText color="muted" size="xs" type="mono">
-            {isVisible('time') ? new Date(entry.time).toLocaleString() : ''}
-          </SSText>
-          {isVisible('status') ? (
-            <SSText size="xs" style={{ color: STATUS_COLORS[entry.status] }}>
-              {entry.statusCode === undefined
-                ? statusLabel
-                : `${statusLabel} ${entry.statusCode}`}
+    <SSPressable
+      accessibilityRole="button"
+      onPress={() => onPress(entry)}
+      unstable_pressDelay={LIST_ITEM_PRESS_DELAY_MS}
+    >
+      <SSVStack gap="xs" style={styles.row}>
+        {isVisible('time') || isVisible('status') ? (
+          <SSHStack justifyBetween>
+            <SSText color="muted" size="xs" type="mono">
+              {isVisible('time') ? new Date(entry.time).toLocaleString() : ''}
             </SSText>
-          ) : null}
-        </SSHStack>
-      ) : null}
-      {title ? <SSText size="sm">{title}</SSText> : null}
-      {isVisible('url') ? (
-        <SSText color="muted" selectable size="xs" type="mono">
-          {entry.url}
-        </SSText>
-      ) : null}
-      {tags.length > 0 ? (
-        <SSHStack gap="xs" style={styles.tags}>
-          {tags.map((tag) => (
-            <SSTagChip key={tag} tag={tag} />
-          ))}
-        </SSHStack>
-      ) : null}
-      {isVisible('error') && entry.error ? (
-        <SSText size="xs" style={styles.error}>
-          {entry.error}
-        </SSText>
-      ) : null}
-    </SSVStack>
+            {isVisible('status') ? (
+              <SSText size="xs" style={{ color: STATUS_COLORS[entry.status] }}>
+                {entry.statusCode === undefined
+                  ? statusLabel
+                  : `${statusLabel} ${entry.statusCode}`}
+              </SSText>
+            ) : null}
+          </SSHStack>
+        ) : null}
+        {title ? <SSText size="sm">{title}</SSText> : null}
+        {isVisible('url') ? (
+          <SSText color="muted" size="xs" type="mono">
+            {entry.url}
+          </SSText>
+        ) : null}
+        {tags.length > 0 ? (
+          <SSHStack gap="xs" style={styles.tags}>
+            {tags.map((tag) => (
+              <SSTagChip key={tag} tag={tag} />
+            ))}
+          </SSHStack>
+        ) : null}
+        {isVisible('error') && entry.error ? (
+          <SSText size="xs" style={styles.error}>
+            {entry.error}
+          </SSText>
+        ) : null}
+      </SSVStack>
+    </SSPressable>
   )
 }
 

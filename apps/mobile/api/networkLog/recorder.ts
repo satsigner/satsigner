@@ -101,6 +101,7 @@ export function startNetworkEntry({
   method,
   operation,
   source = 'js',
+  timeoutMs,
   url
 }: NetworkRequest): FinishNetworkEntry {
   const protocol = getProtocol(url)
@@ -118,6 +119,7 @@ export function startNetworkEntry({
     source,
     status: 'pending',
     time: Date.now(),
+    timeoutMs,
     url: sanitizeNetworkUrl(url, event)
   }
   recorder.nextId += 1

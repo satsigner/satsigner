@@ -156,7 +156,8 @@ async function rpcFetch<T>(
 
   let response: Response
   try {
-    response = await withNetworkEvent(getRpcTag(method, context), () =>
+    const tag = { ...getRpcTag(method, context), timeoutMs }
+    response = await withNetworkEvent(tag, () =>
       fetchWithTimeout(
         url,
         {

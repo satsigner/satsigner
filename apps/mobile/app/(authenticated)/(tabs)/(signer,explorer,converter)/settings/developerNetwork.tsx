@@ -9,6 +9,7 @@ import { clearNetworkLog } from '@/api/networkLog/recorder'
 import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
 import SSModal from '@/components/SSModal'
+import SSNetworkLogDetailsModal from '@/components/SSNetworkLogDetailsModal'
 import SSNetworkLogFieldsModal from '@/components/SSNetworkLogFieldsModal'
 import SSNetworkLogFilterModal from '@/components/SSNetworkLogFilterModal'
 import SSNetworkLogRow from '@/components/SSNetworkLogRow'
@@ -65,9 +66,16 @@ export default function DeveloperNetwork() {
   const [query, setQuery] = useState('')
   const [filters, setFilters] = useState(NETWORK_LOG_NO_FILTERS)
   const [sheet, setSheet] = useState<NetworkLogSheet>('none')
+  const [selected, setSelected] = useState<NetworkLogEntry | null>(null)
   const [exporting, setExporting] = useState(false)
 
   const results = filterNetworkLog(entries, query, filters)
+
+  // An open pending entry shows its result once it settles. Ids can be reused.
+  const openEntry =
+    entries.find(
+      ({ id, time }) => id === selected?.id && time === selected.time
+    ) ?? selected
 
   function closeSheet() {
     setSheet('none')
@@ -118,7 +126,13 @@ export default function DeveloperNetwork() {
   }
 
   function renderEntry({ item }: ListRenderItemInfo<NetworkLogEntry>) {
-    return <SSNetworkLogRow entry={item} visibleFields={visibleFields} />
+    return (
+      <SSNetworkLogRow
+        entry={item}
+        onPress={setSelected}
+        visibleFields={visibleFields}
+      />
+    )
   }
 
   const controls = (
@@ -191,6 +205,10 @@ export default function DeveloperNetwork() {
         onClearAll={handleClearFilters}
         renderItem={renderEntry}
         resultsLabel={tn('results', { count: results.length })}
+      />
+      <SSNetworkLogDetailsModal
+        entry={openEntry}
+        onClose={() => setSelected(null)}
       />
       <SSNetworkLogFilterModal
         filters={filters}

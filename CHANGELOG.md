@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Network log** in Settings > Developer > Network: the requests the app
   makes, with time, URL, protocol, method, status, triggering event, and
-  context. Search, filter, choose visible fields, clear, or export to CSV.
+  context. Tap an entry for an explanation of each value. Search, filter,
+  choose visible fields, clear, or export to CSV.
   The newest 2,000 entries stay encrypted on the device, with secrets in URLs
   redacted. Recording is on by default and can be turned off. Requests made by
   native code (wallet sync, Ark, images) appear as one entry per operation.

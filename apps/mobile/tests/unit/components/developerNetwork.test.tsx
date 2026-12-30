@@ -6,6 +6,7 @@ import { startNetworkEntry } from '@/api/networkLog/recorder'
 import DeveloperNetwork from '@/app/(authenticated)/(tabs)/(signer,explorer,converter)/settings/developerNetwork'
 import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
+import SSNetworkLogDetailsModal from '@/components/SSNetworkLogDetailsModal'
 import SSNetworkLogRow from '@/components/SSNetworkLogRow'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
@@ -94,6 +95,27 @@ describe('developer network page', () => {
       .map(({ props }) => props.children)
     expect(texts).toContain('priceFetch (42 ms)')
     expect(texts).not.toContain('42 ms')
+  })
+
+  it('opens details on entry press, updates them when it settles', async () => {
+    const finish = startNetworkEntry({
+      event: 'bitcoinFeeFetch',
+      url: 'https://fees.example/'
+    })
+    await act(() => Promise.resolve())
+    await act(() => {
+      const [row] = getRoot().findAllByType(SSNetworkLogRow)
+      row.props.onPress(row.props.entry)
+    })
+    const getShownStatus = () =>
+      getRoot().findByType(SSNetworkLogDetailsModal).props.entry.status
+    expect(getShownStatus()).toBe('pending')
+    await act(() => finish({ ok: true }))
+    expect(getShownStatus()).toBe('success')
+    await press('Close')
+    expect(
+      getRoot().findByType(SSNetworkLogDetailsModal).props.entry
+    ).toBeNull()
   })
 
   it('exports only matching entries', async () => {

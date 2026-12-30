@@ -22,6 +22,8 @@ export type NetworkTag = {
   event: NetworkEvent
   /** Electrum or RPC method, or Nostr message type. */
   operation?: string
+  /** Limit the app itself sets on the request or its connect. */
+  timeoutMs?: number
 }
 
 export type NetworkRequest = NetworkTag & {
@@ -52,6 +54,7 @@ export type NetworkLogEntry = {
   status: NetworkStatus
   statusCode?: number
   time: number
+  timeoutMs?: number
   url: string
 }
 
