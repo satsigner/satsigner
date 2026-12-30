@@ -87,6 +87,7 @@ function SSNetworkLogFilterModal({
 }: SSNetworkLogFilterModalProps) {
   return (
     <SSModal
+      compact
       fullOpacity
       label={t('common.close')}
       onClose={onClose}
