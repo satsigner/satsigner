@@ -6,6 +6,7 @@ import SSButton from '@/components/SSButton'
 import SSUtxoFlowNodeDetails from '@/components/SSUtxoFlowNodeDetails'
 import { PRIVACY_MASK } from '@/constants/privacy'
 import { t } from '@/locales'
+import { required } from '@/tests/utils/required'
 import type { Address } from '@/types/models/Address'
 import { buildUtxoFlowGraph } from '@/utils/utxoFlow'
 
@@ -48,10 +49,7 @@ const graph = buildUtxoFlowGraph({
 const mounted: ReactTestRenderer[] = []
 
 function renderDetails(nodeId: string, privacyMode = false) {
-  const node = graph.nodeById.get(nodeId)
-  if (!node) {
-    throw new Error(`missing node ${nodeId}`)
-  }
+  const node = required(graph.nodeById.get(nodeId))
   const onClear = jest.fn()
   const onOpenDetails = jest.fn()
   const rendered: { current?: ReactTestRenderer } = {}
@@ -67,19 +65,19 @@ function renderDetails(nodeId: string, privacyMode = false) {
       })
     )
   })
-  if (!rendered.current) {
-    throw new Error('render failed')
-  }
-  mounted.push(rendered.current)
-  return { onClear, onOpenDetails, renderer: rendered.current }
+  const renderer = required(rendered.current)
+  mounted.push(renderer)
+  return { onClear, onOpenDetails, renderer }
 }
 
 function pressButton(renderer: ReactTestRenderer, label: string) {
-  const button = renderer.root
-    .findAllByType(SSButton)
-    .find((item) => item.props.label === label)
+  const button = required(
+    renderer.root
+      .findAllByType(SSButton)
+      .find((item) => item.props.label === label)
+  )
   act(() => {
-    button?.props.onPress()
+    button.props.onPress()
   })
 }
 

@@ -9,6 +9,7 @@ import SSModal from '@/components/SSModal'
 import SSUtxoFlowChart from '@/components/SSUtxoFlowChart'
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
+import { required } from '@/tests/utils/required'
 import type { Account } from '@/types/models/Account'
 import type { Address } from '@/types/models/Address'
 import type { Transaction } from '@/types/models/Transaction'
@@ -119,11 +120,9 @@ function renderPage(receiveCount: number) {
   act(() => {
     rendered.current = create(createElement(UtxoFlowPage))
   })
-  if (!rendered.current) {
-    throw new Error('render failed')
-  }
-  mounted.push(rendered.current)
-  return rendered.current
+  const renderer = required(rendered.current)
+  mounted.push(renderer)
+  return renderer
 }
 
 function chartProps(renderer: ReactTestRenderer) {
@@ -135,20 +134,24 @@ function isWarningShown(renderer: ReactTestRenderer) {
 }
 
 function toggleLabels(renderer: ReactTestRenderer) {
-  const checkbox = renderer.root
-    .findAllByType(SSCheckbox)
-    .find((item) => item.props.label === t('utxoFlow.filter.showLabels'))
+  const checkbox = required(
+    renderer.root
+      .findAllByType(SSCheckbox)
+      .find((item) => item.props.label === t('utxoFlow.filter.showLabels'))
+  )
   act(() => {
-    checkbox?.props.onPress()
+    checkbox.props.onPress()
   })
 }
 
 function pressButton(renderer: ReactTestRenderer, label: string) {
-  const button = renderer.root
-    .findAllByType(SSButton)
-    .find((item) => item.props.label === label)
+  const button = required(
+    renderer.root
+      .findAllByType(SSButton)
+      .find((item) => item.props.label === label)
+  )
   act(() => {
-    button?.props.onPress()
+    button.props.onPress()
   })
 }
 
