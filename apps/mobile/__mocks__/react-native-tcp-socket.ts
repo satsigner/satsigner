@@ -9,6 +9,7 @@ class FakeSocket {
   destroy = jest.fn()
   end = jest.fn()
   on = jest.fn(() => this)
+  removeListener = jest.fn(() => this)
   setEncoding = jest.fn(() => this)
   setKeepAlive = jest.fn(() => this)
   setNoDelay = jest.fn(() => this)

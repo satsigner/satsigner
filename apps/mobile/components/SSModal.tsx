@@ -10,9 +10,10 @@ import type { SSButtonProps } from './SSButton'
 import SSModalToaster from './SSModalToaster'
 import SSText from './SSText'
 
-type SSModalProps = {
+export type SSModalProps = {
   visible: boolean
   fullOpacity?: boolean
+  compact?: boolean
   closeButtonVariant?: SSButtonProps['variant']
   confirmVariant?: SSButtonProps['variant']
   confirmLoading?: boolean
@@ -30,6 +31,7 @@ type SSModalProps = {
 function SSModal({
   visible,
   fullOpacity = false,
+  compact = false,
   closeButtonVariant = 'ghost',
   confirmVariant = 'gradient',
   confirmLoading = false,
@@ -60,7 +62,7 @@ function SSModal({
           { paddingBottom: insets.bottom, paddingTop: insets.top }
         ]}
       >
-        <View style={styles.container}>
+        <View style={[styles.container, compact && styles.containerCompact]}>
           <SSVStack justifyBetween itemsCenter style={styles.innerContainer}>
             {title ? (
               <SSVStack
@@ -113,6 +115,9 @@ const styles = StyleSheet.create({
   containerBase: {
     backgroundColor: 'rgba(0, 0, 0, 0.85)',
     zIndex: 1000
+  },
+  containerCompact: {
+    paddingHorizontal: Layout.mainContainer.paddingHorizontalCompact
   },
   containerFullOpacity: {
     backgroundColor: Colors.gray[950],

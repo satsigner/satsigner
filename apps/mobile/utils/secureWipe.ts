@@ -1,4 +1,5 @@
 import { deleteAllWalletDbs } from '@/api/bdk'
+import { clearNetworkLog } from '@/api/networkLog/recorder'
 import { DURESS_KDF_KEY, DURESS_PIN_KEY, SALT_KEY_DURESS } from '@/config/auth'
 import { LAST_ROUTE_STORAGE_KEY } from '@/constants/navigation'
 import { deleteAllArkLabels } from '@/db/mutations/arkLabels'
@@ -37,6 +38,7 @@ import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import { useWalletsStore } from '@/store/wallets'
 import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
+import { cancelAllAccountSyncs } from '@/utils/accountSyncRuns'
 import { getStoredKeySlotCount } from '@/utils/accountVaultData'
 import { wipeDevConsoleLog } from '@/utils/devConsole'
 import { deleteCopiedFiles } from '@/utils/filesystem'
@@ -156,6 +158,8 @@ export async function secureWipeAllWalletData(): Promise<void> {
   const { identities } = useNostrIdentityStore.getState()
   let hadWipeFailure = false
 
+  // A sync still running would log addresses after the network log is cleared.
+  cancelAllAccountSyncs()
   stopNostrLifecycle()
   // Ark daemons must stop before their datadirs are deleted below.
   await teardownUnlockedSessionSafe()
@@ -317,6 +321,9 @@ export async function secureWipeAllWalletData(): Promise<void> {
   }
   useLightningStore.getState().clearConfig()
   clearNostrFollowCaches()
+  if (!clearNetworkLog()) {
+    hadWipeFailure = true
+  }
   try {
     wipeDevConsoleLog()
   } catch {

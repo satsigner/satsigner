@@ -1,6 +1,7 @@
 import { bech32 } from 'bech32'
 import { z } from 'zod'
 
+import { fetchForEvent } from '@/api/networkLog/recorder'
 import { MILLISATS_PER_SAT } from '@/constants/btc'
 import { HTTP_STATUS } from '@/constants/http'
 import type {
@@ -180,7 +181,7 @@ export async function fetchLNURLPayDetails(
   url: string
 ): Promise<LNURLPayResponse> {
   assertHttpsUrl(url)
-  let response = await fetch(url)
+  let response = await fetchForEvent('lightningPayDetailsFetch', url)
 
   if (response.status === HTTP_STATUS.NOT_FOUND) {
     const apiUrl = new URL(url)
@@ -196,7 +197,10 @@ export async function fetchLNURLPayDetails(
 
     for (const pattern of apiPatterns) {
       apiUrl.pathname = pattern
-      response = await fetch(apiUrl.toString())
+      response = await fetchForEvent(
+        'lightningPayDetailsFetch',
+        apiUrl.toString()
+      )
 
       if (response.ok) {
         break
@@ -245,7 +249,10 @@ export async function requestLNURLPayInvoice(
     url.searchParams.append('comment', comment)
   }
 
-  const response = await fetch(url.toString())
+  const response = await fetchForEvent(
+    'lightningInvoiceRequest',
+    url.toString()
+  )
 
   if (!response.ok) {
     const errorText = await response.text()
@@ -301,7 +308,7 @@ export async function fetchLNURLWithdrawDetails(
   url: string
 ): Promise<LNURLWithdrawDetails> {
   assertHttpsUrl(url)
-  const response = await fetch(url)
+  const response = await fetchForEvent('lightningWithdrawFetch', url)
   if (!response.ok) {
     throw new Error(`HTTP error! status: ${response.status}`)
   }
@@ -349,7 +356,7 @@ export async function requestLNURLWithdrawInvoice(
     url.searchParams.append('pr', pr)
   }
 
-  const response = await fetch(url.toString())
+  const response = await fetchForEvent('lightningWithdraw', url.toString())
   if (!response.ok) {
     const errorText = await response.text()
 

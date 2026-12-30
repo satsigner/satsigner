@@ -20,7 +20,7 @@ export function useNetworkHashRate(chain: string | undefined) {
   return useQuery({
     enabled: isAuto,
     queryFn: baseUrl
-      ? () => new MempoolOracle(baseUrl).getLatestAverageHashRate()
+      ? () => new MempoolOracle(baseUrl, 'converter').getLatestAverageHashRate()
       : skipToken,
     queryKey: ['converter', 'network-hash-rate', chain],
     refetchInterval: time.minutes(1)

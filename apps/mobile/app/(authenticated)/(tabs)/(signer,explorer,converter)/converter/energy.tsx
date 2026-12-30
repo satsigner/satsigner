@@ -6,6 +6,7 @@ import { Platform, ScrollView, StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
+import { withNetworkEvent } from '@/api/networkLog/recorder'
 import SSButton from '@/components/SSButton'
 import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSText from '@/components/SSText'
@@ -41,6 +42,7 @@ import type {
   EnergyBlockchainInfo,
   EnergyBlockTemplate
 } from '@/utils/energyRpc'
+import { getRpcTag } from '@/utils/networkLog/classify'
 
 const tn = _tn('converter.energy')
 
@@ -532,12 +534,16 @@ export default function Energy() {
       const timeoutId = setTimeout(() => controller.abort(), 10_000)
 
       try {
-        const response = await fetch(adjustedUrl, {
-          body,
-          headers,
-          method,
-          signal: controller.signal
-        })
+        const response = await withNetworkEvent(
+          getRpcTag(String(requestBody.method), 'converter'),
+          () =>
+            fetch(adjustedUrl, {
+              body,
+              headers,
+              method,
+              signal: controller.signal
+            })
+        )
         clearTimeout(timeoutId)
         return response
       } catch (error) {

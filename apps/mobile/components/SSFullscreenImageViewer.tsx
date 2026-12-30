@@ -1,10 +1,4 @@
-import {
-  Image,
-  Modal,
-  StyleSheet,
-  View,
-  useWindowDimensions
-} from 'react-native'
+import { Modal, StyleSheet, View, useWindowDimensions } from 'react-native'
 import {
   Gesture,
   GestureDetector,
@@ -21,6 +15,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { scheduleOnRN } from 'react-native-worklets'
 
+import SSRemoteImage from '@/components/SSRemoteImage'
 import SSText from '@/components/SSText'
 import { Colors } from '@/styles'
 
@@ -136,8 +131,8 @@ function SSFullscreenImageViewerContent({
       <Animated.View style={[styles.fullscreenSheet, sheetStyle]}>
         <GestureDetector gesture={gesture}>
           <Animated.View style={[styles.fullscreenImageWrap, animatedStyle]}>
-            <Image
-              source={{ uri }}
+            <SSRemoteImage
+              uri={uri}
               style={styles.fullscreenImage}
               resizeMode="contain"
             />

@@ -4,6 +4,7 @@ import { Share, StyleSheet } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
+import { clearNetworkLog } from '@/api/networkLog/recorder'
 import SSIconWarning from '@/components/icons/SSIconWarning'
 import SSBackupPayloadSummary from '@/components/SSBackupPayloadSummary'
 import SSButton from '@/components/SSButton'
@@ -349,7 +350,14 @@ export default function Developer() {
   async function handleClearStorage() {
     try {
       await resetToFreshInstall()
+
+      // Again, for requests that were made while the reset ran.
+      const isNetworkLogCleared = clearNetworkLog()
       setSheet({ kind: 'none' })
+      if (!isNetworkLogCleared) {
+        toast.error(t('settings.developer.network.clearFailed'))
+        return
+      }
       toast.success(t('settings.developer.storageCleared'))
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
@@ -431,6 +439,11 @@ export default function Developer() {
               <SSButton
                 label={t('settings.developer.diagnosis.title')}
                 onPress={() => router.navigate('/settings/developerDiagnosis')}
+                variant="outline"
+              />
+              <SSButton
+                label={t('settings.developer.network.title')}
+                onPress={() => router.navigate('/settings/developerNetwork')}
                 variant="outline"
               />
               <SSButton

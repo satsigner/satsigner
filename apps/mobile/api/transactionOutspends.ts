@@ -42,7 +42,7 @@ async function fetchEsploraOutspends(
   txid: string,
   outputs: OutspendOutput[]
 ): Promise<Map<number, TransactionOutspend>> {
-  const client = new Esplora(url)
+  const client = new Esplora(url, 'explorer')
   const outspends = await client.getTxOutspends(txid)
   const result = new Map<number, TransactionOutspend>()
 
@@ -68,7 +68,8 @@ async function fetchRpcOutspends(
   const rpc = new BitcoinRpc(
     server.url,
     server.rpcCredentials?.username ?? '',
-    server.rpcCredentials?.password ?? ''
+    server.rpcCredentials?.password ?? '',
+    'explorer'
   )
   const result = new Map<number, TransactionOutspend>()
 
@@ -89,7 +90,8 @@ async function fetchElectrumOutspends(
 ): Promise<Map<number, TransactionOutspend>> {
   const client = await ElectrumClient.initClientFromUrl(
     server.url,
-    server.network
+    server.network,
+    'explorer'
   )
 
   try {

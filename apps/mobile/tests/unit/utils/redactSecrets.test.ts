@@ -36,7 +36,8 @@ describe('redactSecrets', () => {
     ['privateKey: ', HEX_64],
     ['secret=', HEX_64],
     ['"seed":"', `${HEX_64}"`],
-    ['priv key 0x', HEX_64]
+    ['priv key 0x', HEX_64],
+    [`${'x'.repeat(40)}_wallet_private_key = `, HEX_64]
   ])('masks hex after a %p label', (label, value) => {
     expect(redactSecrets(`${label}${value}`)).not.toContain(HEX_64)
     expect(redactSecrets(`${label}${value}`)).toContain(REDACTED)

@@ -309,4 +309,24 @@ describe('fetchAddressSnapshot with electrum', () => {
       }
     ])
   })
+
+  it('starts no Electrum request after abort', async () => {
+    const controller = new AbortController()
+    mockElectrum.getAddressUtxos.mockImplementation(() => {
+      controller.abort()
+      return Promise.resolve([])
+    })
+    mockElectrum.getAddressTransactions.mockClear()
+
+    await expect(
+      fetchAddressSnapshot(
+        { backend: 'electrum', network: 'bitcoin', url: 'ssl://e.test:1' },
+        ADDRESS,
+        [],
+        jest.fn(),
+        controller.signal
+      )
+    ).rejects.toThrow('sync-cancelled')
+    expect(mockElectrum.getAddressTransactions).not.toHaveBeenCalled()
+  })
 })

@@ -1,8 +1,9 @@
 import { FlashList } from '@shopify/flash-list'
 import type { ReactElement } from 'react'
-import { ActivityIndicator, Image, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import { useShallow } from 'zustand/react/shallow'
 
+import SSRemoteImage from '@/components/SSRemoteImage'
 import SSText from '@/components/SSText'
 import SSZapAmountDisplay from '@/components/SSZapAmountDisplay'
 import {
@@ -84,7 +85,7 @@ function ZapListRow({
           )}
         </View>
       ) : (
-        <Image source={{ uri: avatarUri }} style={styles.zapAvatar} />
+        <SSRemoteImage uri={avatarUri} style={styles.zapAvatar} />
       )}
       <SSVStack gap="xxs" style={styles.zapInfo}>
         {isOutgoing ? (

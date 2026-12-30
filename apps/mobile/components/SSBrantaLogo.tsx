@@ -1,9 +1,9 @@
-import { Image } from 'expo-image'
 import type { ImageStyle } from 'expo-image'
 import { useId, useSyncExternalStore } from 'react'
 import { StyleSheet, View } from 'react-native'
 import type { StyleProp } from 'react-native'
 
+import SSCachedImage from '@/components/SSCachedImage'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useSettingsStore } from '@/store/settings'
@@ -96,7 +96,12 @@ function SSBrantaLogo({ style, uri }: SSBrantaLogoProps) {
 
   if (allowedAlways || consent.session === 'allow') {
     return (
-      <Image contentFit="contain" source={{ uri: logoUrl }} style={style} />
+      <SSCachedImage
+        contentFit="contain"
+        event="brantaLogoFetch"
+        uri={logoUrl}
+        style={style}
+      />
     )
   }
 

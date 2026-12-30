@@ -1,9 +1,10 @@
 import { FlashList } from '@shopify/flash-list'
 import type { ListRenderItemInfo } from '@shopify/flash-list'
 import { createContext, use, useReducer } from 'react'
-import { Image, Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 
 import { SSIconChevronDown, SSIconChevronUp } from '@/components/icons'
+import SSRemoteImage from '@/components/SSRemoteImage'
 import SSText from '@/components/SSText'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useServiceAccess } from '@/hooks/useServiceAccess'
@@ -105,11 +106,7 @@ function PeerAvatar({ label, picture }: { label: string; picture?: string }) {
   const isNostrAllowed = useServiceAccess('nostr')
   if (isNostrAllowed && isNonEmptyString(picture)) {
     return (
-      <Image
-        source={{ uri: picture }}
-        style={styles.avatar}
-        resizeMode="cover"
-      />
+      <SSRemoteImage uri={picture} style={styles.avatar} resizeMode="cover" />
     )
   }
   return (

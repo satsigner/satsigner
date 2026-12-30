@@ -32,7 +32,7 @@ async function fetchBlockEsplora(
   url: string,
   height: number
 ): Promise<ExplorerBlock> {
-  const esplora = new Esplora(url)
+  const esplora = new Esplora(url, 'explorer')
   const blockHash = await esplora.getBlockAtHeight(height)
   return esplora.getBlockInfo(blockHash)
 }
@@ -41,7 +41,11 @@ async function fetchBlockElectrum(
   url: string,
   height: number
 ): Promise<ExplorerBlock> {
-  const electrum = await ElectrumClient.initClientFromUrl(url)
+  const electrum = await ElectrumClient.initClientFromUrl(
+    url,
+    'bitcoin',
+    'explorer'
+  )
   try {
     const block = await electrum.getBlock(height)
     return {
@@ -71,7 +75,8 @@ async function fetchBlockRpc(
   const rpc = new BitcoinRpc(
     url,
     rpcCredentials?.username ?? '',
-    rpcCredentials?.password ?? ''
+    rpcCredentials?.password ?? '',
+    'explorer'
   )
   const hash = await rpc.getBlockHash(height)
   const rpcBlock = await rpc.getBlock(hash)
@@ -119,18 +124,23 @@ export async function fetchExplorerTipHeight(
   rpcCredentials?: RpcCredentials
 ): Promise<number> {
   if (backend === 'esplora') {
-    const esplora = new Esplora(url)
+    const esplora = new Esplora(url, 'explorer')
     return esplora.getLatestBlockHeight()
   }
   if (backend === 'rpc') {
     const rpc = new BitcoinRpc(
       url,
       rpcCredentials?.username ?? '',
-      rpcCredentials?.password ?? ''
+      rpcCredentials?.password ?? '',
+      'explorer'
     )
     return rpc.getBlockCount()
   }
-  const electrum = await ElectrumClient.initClientFromUrl(url)
+  const electrum = await ElectrumClient.initClientFromUrl(
+    url,
+    'bitcoin',
+    'explorer'
+  )
   try {
     const header = await electrum.subscribeToBlockHeaders()
     return header?.height ?? 0
@@ -153,7 +163,7 @@ export async function fetchExplorerBlockRawHex(
   rpcCredentials?: RpcCredentials
 ): Promise<ExplorerBlockRawHex> {
   if (backend === 'esplora') {
-    const esplora = new Esplora(url)
+    const esplora = new Esplora(url, 'explorer')
     const hex = await esplora.getBlockRawHex(blockHash)
     return { hex, source: 'backend' }
   }
@@ -161,7 +171,8 @@ export async function fetchExplorerBlockRawHex(
     const rpc = new BitcoinRpc(
       url,
       rpcCredentials?.username ?? '',
-      rpcCredentials?.password ?? ''
+      rpcCredentials?.password ?? '',
+      'explorer'
     )
     const hex = await rpc.getBlockHex(blockHash)
     return { hex, source: 'backend' }

@@ -6,6 +6,7 @@ import {
   BDK_ELECTRUM_TIMEOUT_SECS,
   BDK_ELECTRUM_TOR_TIMEOUT_SECS
 } from '@/constants/sync'
+import { getNetworkLogEntries, resetNetworkLog } from '@/tests/utils/networkLog'
 import type { PartialSyncTarget } from '@/utils/quickCheck'
 
 // Same module-graph stubs as bdkRpc.test.ts: @/utils/bip39 and @/api/electrum
@@ -301,5 +302,41 @@ describe('syncWallet partial script sync (BDK SDK PR #24)', () => {
 
     expect(syncScriptsWithElectrum).not.toHaveBeenCalled()
     expect(wallet.fullScanWithElectrum).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('native network log', () => {
+  beforeEach(() => {
+    resetNetworkLog()
+  })
+
+  it('logs wallet sync as one native entry', async () => {
+    const wallet = makeWallet()
+    await runSync(wallet, 'esplora', ESPLORA_URL, false)
+    expect(getNetworkLogEntries()).toMatchObject([
+      {
+        event: 'bitcoinWalletSync',
+        source: 'native',
+        status: 'success',
+        url: ESPLORA_URL
+      }
+    ])
+  })
+
+  it('logs failed broadcast, rejects with same error', async () => {
+    const wallet = makeWallet()
+    const error = new Error('rejected')
+    const broadcast = jest.fn(() => Promise.reject(error))
+    Object.defineProperty(wallet, 'broadcastWithEsplora', { value: broadcast })
+    await expect(
+      broadcastTransaction(wallet, new Psbt(''), 'esplora', ESPLORA_URL)
+    ).rejects.toBe(error)
+    expect(getNetworkLogEntries()).toMatchObject([
+      {
+        error: 'rejected',
+        event: 'bitcoinTransactionBroadcast',
+        status: 'failed'
+      }
+    ])
   })
 })

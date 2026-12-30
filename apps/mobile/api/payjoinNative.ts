@@ -53,6 +53,10 @@ import type {
   WithReplyKeyLike
 } from 'react-native-payjoin'
 
+import {
+  recordNetworkOperation,
+  withNetworkEvent
+} from '@/api/networkLog/recorder'
 import { SEQUENCE_FINAL } from '@/constants/btc'
 import {
   PAYJOIN_BOARD_TXID_UNSTABLE_ERROR,
@@ -327,6 +331,14 @@ function isNativeBindingFailure(error: unknown): boolean {
 const NATIVE_FAILURE_PATTERN =
   /native|turbomodule|not a function|undefined is not|uniffi|checksum/i
 
+/** The relay sees the request; the directory only sees the relay. */
+function fetchNativeOhttpKeys(relayUrl: string, directoryUrl: string) {
+  return recordNetworkOperation(
+    { event: 'payjoinKeysFetch', source: 'native', url: relayUrl },
+    () => nativeFetchOhttpKeys(relayUrl, directoryUrl)
+  )
+}
+
 /**
  * Probes relay reachability before a session is created. Callers discard the
  * value; the upstream keys object is not serializable, so a sentinel is
@@ -338,7 +350,7 @@ async function probeOhttpKeys(
   directoryUrl: string
 ): Promise<void> {
   try {
-    await nativeFetchOhttpKeys(relayUrl, directoryUrl)
+    await fetchNativeOhttpKeys(relayUrl, directoryUrl)
   } catch (error) {
     throw toError(error)
   }
@@ -362,12 +374,16 @@ async function httpPost(
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    const response = await fetch(url, {
-      body: toArrayBuffer(body),
-      headers: { 'Content-Type': contentType },
-      method: 'POST',
-      signal: controller.signal
-    })
+    const response = await withNetworkEvent(
+      { event: 'payjoinRequestPost', timeoutMs },
+      () =>
+        fetch(url, {
+          body: toArrayBuffer(body),
+          headers: { 'Content-Type': contentType },
+          method: 'POST',
+          signal: controller.signal
+        })
+    )
     const bytes = new Uint8Array(await response.arrayBuffer())
     return { body: bytes, status: response.status }
   } catch (error) {
@@ -446,7 +462,7 @@ async function createReceiverSession(
     if (!init.receiveScriptHex) {
       throw new Error(PAYJOIN_MISSING_RECEIVE_SCRIPT_ERROR)
     }
-    const ohttpKeys = await nativeFetchOhttpKeys(
+    const ohttpKeys = await fetchNativeOhttpKeys(
       init.ohttpRelayUrl,
       init.directoryUrl
     )

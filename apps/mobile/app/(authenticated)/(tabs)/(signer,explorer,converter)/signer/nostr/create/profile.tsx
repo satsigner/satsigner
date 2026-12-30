@@ -1,10 +1,11 @@
 import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Image, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
 
 import SSButton from '@/components/SSButton'
 import SSNostrKind0FetchWarningModal from '@/components/SSNostrKind0FetchWarningModal'
+import SSRemoteImage from '@/components/SSRemoteImage'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
 import { NOSTR_BLOSSOM_DEFAULT_SERVER } from '@/constants/nostr'
@@ -110,7 +111,7 @@ export default function ProfileSetup() {
           <SSVStack itemsCenter gap="sm">
             <View style={styles.avatarContainer}>
               {pictureUrl ? (
-                <Image source={{ uri: pictureUrl }} style={styles.avatar} />
+                <SSRemoteImage uri={pictureUrl} style={styles.avatar} />
               ) : (
                 <View style={[styles.avatar, styles.avatarPlaceholder]}>
                   <SSText size="3xl" weight="bold">

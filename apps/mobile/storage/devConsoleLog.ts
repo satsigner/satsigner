@@ -1,58 +1,18 @@
-import * as SecureStore from 'expo-secure-store'
-import { createMMKV } from 'react-native-mmkv'
 import type { MMKV } from 'react-native-mmkv'
-import QuickCrypto from 'react-native-quick-crypto'
 
 import { DEV_CONSOLE_PERSISTED_SLOTS } from '@/constants/devConsole'
-import { SECURE_STORE_OPTIONS } from '@/storage/encrypted'
+import { createEncryptedLog } from '@/storage/encryptedLog'
 import type { DevConsoleEntry } from '@/types/models/DevConsole'
 import { isRecord } from '@/utils/object'
 
-const STORAGE_ID = 'mmkv.devconsole'
 export const DEV_CONSOLE_LOG_KEY_STORE_KEY = 'dev_console_log_key'
-// MMKV's AES-256 takes at most 32 key bytes: 16 random bytes as hex.
-const ENCRYPTION_KEY_BYTES = 16
 
-const opened: { storage: MMKV | null } = { storage: null }
-
-function createEncryptionKey(): string {
-  const key = Buffer.from(
-    QuickCrypto.randomBytes(ENCRYPTION_KEY_BYTES)
-  ).toString('hex')
-  SecureStore.setItem(DEV_CONSOLE_LOG_KEY_STORE_KEY, key, SECURE_STORE_OPTIONS)
-  return key
-}
-
-function openLogStorage(encryptionKey: string): MMKV {
-  return createMMKV({
-    encryptionKey,
-    encryptionType: 'AES-256',
-    id: STORAGE_ID
-  })
-}
-
-/**
- * Opened on first use so production builds, which never log, never touch the
- * keychain. The key lives in secure storage, so the log file is unreadable
- * on its own.
- */
-function getStorage(): MMKV | null {
-  if (opened.storage) {
-    return opened.storage
-  }
-  try {
-    const storedKey = SecureStore.getItem(DEV_CONSOLE_LOG_KEY_STORE_KEY)
-    const storage = openLogStorage(storedKey ?? createEncryptionKey())
-    if (!storedKey) {
-      // Whatever is on disk was written without this key: drop it.
-      storage.clearAll()
-    }
-    opened.storage = storage
-    return storage
-  } catch {
-    return null
-  }
-}
+// Opened on first use so production builds, which never log, never touch the
+// keychain.
+const { clear: clearDevConsoleStorage, getStorage } = createEncryptedLog({
+  keyStoreKey: DEV_CONSOLE_LOG_KEY_STORE_KEY,
+  storageId: 'mmkv.devconsole'
+})
 
 const CURRENT_SLOT_PREFIX = 'current:'
 const PREVIOUS_SESSION_KEY = 'previous'
@@ -150,22 +110,4 @@ export function readPreviousDevConsoleSession(): DevConsoleEntry[] {
   }
 }
 
-export function clearDevConsoleStorage(): void {
-  if (opened.storage) {
-    try {
-      opened.storage.clearAll()
-    } catch {
-      /* best-effort */
-    }
-    opened.storage = null
-    return
-  }
-  try {
-    const storedKey = SecureStore.getItem(DEV_CONSOLE_LOG_KEY_STORE_KEY)
-    if (storedKey) {
-      openLogStorage(storedKey).clearAll()
-    }
-  } catch {
-    /* best-effort */
-  }
-}
+export { clearDevConsoleStorage }

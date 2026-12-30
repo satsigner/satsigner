@@ -4,6 +4,7 @@ import * as bitcoinjs from 'bitcoinjs-lib'
 import { MS_PER_SECOND } from '@/constants/time'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Network, Server } from '@/types/settings/blockchain'
+import { throwIfAborted } from '@/utils/abortSignal'
 import { mapEsploraTxToAddressTransaction } from '@/utils/explorerAddressTx'
 
 import ElectrumClient, { closeElectrumClientQuietly } from './electrum'
@@ -86,9 +87,10 @@ async function fetchEsploraSnapshot(
   url: string,
   address: string,
   knownTxs: Transaction[],
-  onProgress: AddressSyncProgress
+  onProgress: AddressSyncProgress,
+  signal?: AbortSignal
 ): Promise<AddressSnapshot> {
-  const esplora = new Esplora(url)
+  const esplora = new Esplora(url, undefined, signal)
   const knownById = new Map(knownTxs.map((tx) => [tx.id, tx]))
 
   onProgress(0, 2)
@@ -173,9 +175,11 @@ async function readElectrumSnapshot(
 ): Promise<AddressSnapshot> {
   onProgress(0, 3)
   const electrumUtxos = await electrum.getAddressUtxos(address)
+  onProgress(1, 0)
   const electrumTxs = await electrum.getAddressTransactions(address)
+  onProgress(1, 0)
   const balance = await electrum.getAddressBalance(address)
-  onProgress(3, 0)
+  onProgress(1, 0)
 
   const knownById = new Map(knownTxs.map((tx) => [tx.id, tx]))
   const newTxs = electrumTxs.filter((tx) => !knownById.has(tx.tx_hash))
@@ -289,15 +293,31 @@ async function fetchElectrumSnapshot(
  * downloaded, and known ones whose block changed come back moved to it.
  * Bitcoin Core RPC has no per-address lookup without a watching wallet, so
  * RPC-backed accounts sync through the BDK wallet path instead.
+ * Fails once `signal` aborts, without starting another request.
  */
 export function fetchAddressSnapshot(
   server: Pick<Server, 'backend' | 'network' | 'url'>,
   address: string,
   knownTxs: Transaction[],
-  onProgress: AddressSyncProgress
+  onProgress: AddressSyncProgress,
+  signal?: AbortSignal
 ): Promise<AddressSnapshot> {
+  throwIfAborted(signal)
+
+  // Both backends report progress after each step, so this stops them there.
+  function reportProgress(done: number, added: number) {
+    throwIfAborted(signal)
+    onProgress(done, added)
+  }
+
   if (server.backend === 'esplora') {
-    return fetchEsploraSnapshot(server.url, address, knownTxs, onProgress)
+    return fetchEsploraSnapshot(
+      server.url,
+      address,
+      knownTxs,
+      reportProgress,
+      signal
+    )
   }
   if (server.backend === 'electrum') {
     return fetchElectrumSnapshot(
@@ -305,7 +325,7 @@ export function fetchAddressSnapshot(
       server.network,
       address,
       knownTxs,
-      onProgress
+      reportProgress
     )
   }
   throw new Error(`Address sync does not support the ${server.backend} backend`)

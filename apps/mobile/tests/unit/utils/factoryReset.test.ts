@@ -18,6 +18,7 @@ import { useChartSettingStore } from '@/store/chartSettings'
 import { useDevConsoleStore } from '@/store/devConsole'
 import { useEcashStore } from '@/store/ecash'
 import { useEnergyStore } from '@/store/energy'
+import { useNetworkLogSettingsStore } from '@/store/networkLogSettings'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
 import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
 import { usePriceStore } from '@/store/price'
@@ -99,6 +100,7 @@ describe('resetToFreshInstall', () => {
     useChartSettingStore.setState({ showOutputField: true })
     useDevConsoleStore.setState({ enabled: true })
     useEnergyStore.setState({ rpcUrl: 'https://node.example' })
+    useNetworkLogSettingsStore.setState({ enabled: false })
     usePriceStore.setState({ fiatCurrency: 'EUR' })
     useSettingsStore.setState({ fiatPriceApiUrl: 'https://prices.example' })
     useWorldClockStore.setState({ homeId: 'lisbon' })
@@ -111,6 +113,7 @@ describe('resetToFreshInstall', () => {
       useChartSettingStore,
       useDevConsoleStore,
       useEnergyStore,
+      useNetworkLogSettingsStore,
       usePriceStore,
       useSettingsStore,
       useWorldClockStore

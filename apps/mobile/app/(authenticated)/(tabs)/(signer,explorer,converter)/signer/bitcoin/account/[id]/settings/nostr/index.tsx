@@ -8,7 +8,6 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
-  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -25,6 +24,7 @@ import SSIconWarning from '@/components/icons/SSIconWarning'
 import SSButton from '@/components/SSButton'
 import SSTextClipboard from '@/components/SSClipboardCopy'
 import SSModal from '@/components/SSModal'
+import SSRemoteImage from '@/components/SSRemoteImage'
 import SSText from '@/components/SSText'
 import {
   NOSTR_FALLBACK_NPUB_COLOR,
@@ -898,8 +898,8 @@ export default function NostrSync() {
                     {showDeviceKind0 && (
                       <SSVStack gap="xs" style={styles.deviceProfileRow}>
                         {isNostrAllowed && deviceKind0Picture && (
-                          <Image
-                            source={{ uri: deviceKind0Picture }}
+                          <SSRemoteImage
+                            uri={deviceKind0Picture}
                             style={styles.deviceProfilePicture}
                             resizeMode="cover"
                           />
@@ -997,12 +997,11 @@ export default function NostrSync() {
                                 {isNostrAllowed &&
                                 account?.nostr?.npubProfiles?.[member.npub]
                                   ?.picture ? (
-                                  <Image
-                                    source={{
-                                      uri: account.nostr.npubProfiles[
-                                        member.npub
-                                      ].picture
-                                    }}
+                                  <SSRemoteImage
+                                    uri={
+                                      account.nostr.npubProfiles[member.npub]
+                                        .picture
+                                    }
                                     style={styles.memberAvatar}
                                     resizeMode="cover"
                                   />

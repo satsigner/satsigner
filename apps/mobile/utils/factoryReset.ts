@@ -7,6 +7,7 @@ import { useBlockchainStore } from '@/store/blockchain'
 import { useChartSettingStore } from '@/store/chartSettings'
 import { useDevConsoleStore } from '@/store/devConsole'
 import { useEnergyStore } from '@/store/energy'
+import { useNetworkLogSettingsStore } from '@/store/networkLogSettings'
 import { usePriceStore } from '@/store/price'
 import { useSettingsStore } from '@/store/settings'
 import { useWorldClockStore } from '@/store/worldClock'
@@ -32,6 +33,7 @@ async function resetToFreshInstall(): Promise<void> {
   resetStore(useChartSettingStore)
   resetStore(useDevConsoleStore)
   resetStore(useEnergyStore)
+  resetStore(useNetworkLogSettingsStore)
   resetStore(usePriceStore)
   resetStore(useSettingsStore)
   resetStore(useWorldClockStore)

@@ -3,7 +3,6 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { nip19 } from 'nostr-tools'
 import {
   ActivityIndicator,
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,6 +15,7 @@ import SSClipboardCopy from '@/components/SSClipboardCopy'
 import SSNostrSourceBanner from '@/components/SSNostrSourceBanner'
 import SSNoteInlineImages from '@/components/SSNoteInlineImages'
 import SSNoteInlineVideos from '@/components/SSNoteInlineVideos'
+import SSRemoteImage from '@/components/SSRemoteImage'
 import SSText from '@/components/SSText'
 import { NOSTR_PRIVACY_MASK } from '@/constants/nostr'
 import { useServiceAccess } from '@/hooks/useServiceAccess'
@@ -249,8 +249,8 @@ export default function NostrZapDetail() {
                           ]}
                         />
                       ) : counterpartyProfile.picture ? (
-                        <Image
-                          source={{ uri: counterpartyProfile.picture }}
+                        <SSRemoteImage
+                          uri={counterpartyProfile.picture}
                           style={styles.profileAvatar}
                         />
                       ) : (

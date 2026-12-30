@@ -12,6 +12,7 @@ import {
   formatLargeNumber,
   formatMaskedFiat,
   formatMaskedSats,
+  formatMilliseconds,
   formatNostrCardDate,
   formatNpub,
   formatNumber,
@@ -393,6 +394,17 @@ describe('formatConfirmationsWithBlock', () => {
 describe('formatBlockWeight', () => {
   it('shows the weight against the block limit in weight units', () => {
     expect(formatBlockWeight(1_039_432)).toBe('1,039,432 / 4,000,000 WU')
+  })
+})
+
+describe('formatMilliseconds', () => {
+  it.each([
+    [0, '0 ms'],
+    [999, '999 ms'],
+    [1000, '1 s'],
+    [12_345, '12.35 s']
+  ])('formats %s', (ms, expected) => {
+    expect(formatMilliseconds(ms)).toBe(expected)
   })
 })
 

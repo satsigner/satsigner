@@ -7,6 +7,7 @@ import {
   disconnectNdkPool,
   ndkRegistry
 } from '@/api/ndkRegistry'
+import { fetchForEvent } from '@/api/networkLog/recorder'
 import { NostrAPI } from '@/api/nostr'
 import {
   connectToFirstRelay,
@@ -116,7 +117,9 @@ type Nip11Info = { authRequired: boolean; name?: string; software?: string }
 async function fetchNip11(url: string): Promise<Nip11Info | null> {
   const httpUrl = url.replace(/^ws(s?):\/\//, 'http$1://')
   const response = await withTimeout(
-    fetch(httpUrl, { headers: { Accept: 'application/nostr+json' } }),
+    fetchForEvent('nostrRelayInfoFetch', httpUrl, {
+      headers: { Accept: 'application/nostr+json' }
+    }),
     DIAGNOSTIC_HTTP_TIMEOUT_MS
   ).catch(() => null)
   if (!response?.ok) {

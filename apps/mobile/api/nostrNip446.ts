@@ -7,6 +7,7 @@ import {
   encrypt as nip44Encrypt
 } from 'nostr-tools/nip44'
 
+import { withNetworkEvent } from '@/api/networkLog/recorder'
 import {
   NOSTR_NIP46_HANDLED_EVENTS_LIMIT,
   NOSTR_NIP46_LIVENESS_INTERVAL_MS,
@@ -158,7 +159,10 @@ type Nip46BunkerServiceOptions = {
 
 function openRelaySocket(url: string): Promise<WebSocket> {
   return new Promise<WebSocket>((resolve, reject) => {
-    const ws = new WebSocket(url)
+    const ws = withNetworkEvent(
+      { event: 'nostrSignerConnect' },
+      () => new WebSocket(url)
+    )
 
     let settled = false
     const timer = setTimeout(() => {
