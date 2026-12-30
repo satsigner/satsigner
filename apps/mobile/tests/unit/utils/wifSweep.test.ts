@@ -2,7 +2,7 @@ import * as bitcoinjs from 'bitcoinjs-lib'
 
 import { t } from '@/locales'
 import type { Account } from '@/types/models/Account'
-import type { SweepUtxo } from '@/types/models/WifSweep'
+import type { SweepKeyScan, SweepUtxo } from '@/types/models/WifSweep'
 import type { Server } from '@/types/settings/blockchain'
 import { InvalidInputError } from '@/utils/errors'
 import { decodeWif } from '@/utils/wif'
@@ -10,6 +10,7 @@ import {
   buildSignedSweepTransaction,
   buildWifSweepRequest,
   computeSweepEstimate,
+  currentSweepScan,
   deriveSweepCandidateAddresses,
   isValidSweepFeeRate,
   sweepOutputVbytes,
@@ -389,5 +390,44 @@ describe('buildSignedSweepTransaction', () => {
     expect(Number(tx.outs[0].value)).toBe(signed.receiveSats)
     expect(signed.receiveSats + signed.feeSats).toBe(total)
     expect(signed.feeSats / tx.virtualSize()).toBeGreaterThanOrEqual(5)
+  })
+})
+
+describe('currentSweepScan', () => {
+  const decoded = decodeWif(COMPRESSED_WIF, 'bitcoin')
+  const scan: SweepKeyScan = {
+    compressed: true,
+    error: 'refused',
+    privateKeyHex: PRIVATE_KEY_HEX,
+    serverUrl: SERVER.url,
+    utxos: []
+  }
+
+  it('keeps the scan of the entered key on the selected server', () => {
+    expect(currentSweepScan(scan, decoded, SERVER.url)).toBe(scan)
+  })
+
+  it('drops the scan once another server is selected', () => {
+    expect(currentSweepScan(scan, decoded, 'test://other')).toBeUndefined()
+  })
+
+  it('drops the scan of another key or compression', () => {
+    expect(
+      currentSweepScan(
+        { ...scan, privateKeyHex: 'ff'.repeat(32) },
+        decoded,
+        SERVER.url
+      )
+    ).toBeUndefined()
+    expect(
+      currentSweepScan({ ...scan, compressed: false }, decoded, SERVER.url)
+    ).toBeUndefined()
+  })
+
+  it('has no scan while the key is invalid or unchecked', () => {
+    expect(
+      currentSweepScan(scan, { ok: false, reason: 'invalid' }, SERVER.url)
+    ).toBeUndefined()
+    expect(currentSweepScan(undefined, decoded, SERVER.url)).toBeUndefined()
   })
 })

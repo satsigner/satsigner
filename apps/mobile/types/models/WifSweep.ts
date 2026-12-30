@@ -28,6 +28,7 @@ export type SweepUtxo = {
 export type SweepKeyScan = {
   privateKeyHex: string
   compressed: boolean
+  serverUrl: string
   utxos: SweepUtxo[]
   error: string
 }

@@ -9,6 +9,7 @@ import {
 } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 
+import { electrumRefusalText } from '@/api/electrumRefusal'
 import { SSIconBubbles, SSIconList } from '@/components/icons'
 import SSAddressDisplay from '@/components/SSAddressDisplay'
 import SSAddressExposureCard from '@/components/SSAddressExposureCard'
@@ -119,6 +120,7 @@ export default function ExplorerAddressDetail() {
     data,
     isLoading,
     isError,
+    error,
     addressNetworkMatch,
     capability,
     loadFromMempool,
@@ -129,6 +131,10 @@ export default function ExplorerAddressDetail() {
     addressNetworkMatch === 'otherNetwork' ? tn('otherNetwork') : tn('invalid')
   const capabilityWhy = capability.whyKey ? t(capability.whyKey) : tn('loadWhy')
   const capabilityFix = capability.fixKey ? t(capability.fixKey) : tn('loadFix')
+
+  const loadErrorMessage = useMempool
+    ? tn('mempoolLoadError')
+    : (electrumRefusalText(error) ?? tn('notFound'))
 
   const displaySourceLabel = useMempool
     ? 'mempool.space'
@@ -231,7 +237,7 @@ export default function ExplorerAddressDetail() {
         {isError && !isLoading ? (
           <SSVStack gap="sm" style={styles.errorContainer} widthFull>
             <SSText color="muted" center>
-              {useMempool ? tn('mempoolLoadError') : tn('notFound')}
+              {loadErrorMessage}
             </SSText>
             {!useMempool ? (
               <>
