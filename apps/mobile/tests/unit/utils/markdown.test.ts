@@ -197,6 +197,35 @@ describe('parseInlineSegments', () => {
     ])
   })
 
+  it.each(['docs', 'the docs'])(
+    'keeps the "%s" link right after a bare URL',
+    (label) => {
+      expect(
+        parseInlineSegments(
+          `https://example.com/[${label}](https://docs.example.org)`
+        )
+      ).toStrictEqual([
+        {
+          label: 'https://example.com/',
+          type: 'link',
+          url: 'https://example.com/'
+        },
+        { label, type: 'link', url: 'https://docs.example.org' }
+      ])
+    }
+  )
+
+  it.each([
+    'https://example.com/a_b_c',
+    'https://example.com/a_(b)',
+    'https://example.com/x]y_[z]',
+    'https://example.com/[z](b)'
+  ])('keeps the delimiters of %s in one link', (url) => {
+    expect(parseInlineSegments(url)).toStrictEqual([
+      { label: url, type: 'link', url }
+    ])
+  })
+
   it('parses Markdown inside a URL that does not start at a boundary', () => {
     expect(
       parseInlineSegments(

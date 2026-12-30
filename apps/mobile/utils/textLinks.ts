@@ -4,8 +4,12 @@ type TextSegment =
   | { type: 'text'; value: string }
   | { type: 'link'; url: string }
 
-/** A bare URL at the start of the text, or after a space, an opening bracket or a dash. */
-const BARE_HTTP_URL_RE = /(?<![^\s([{-])https?:\/\/[^\s<>]+/gi
+/**
+ * A bare URL at the start of the text, or after a space, an opening bracket or
+ * a dash. It ends before a Markdown link, which has a URL of its own.
+ */
+const BARE_HTTP_URL_RE =
+  /(?<![^\s([{-])https?:\/\/(?:[^\s<>[]|\[(?![^[\]]+\]\(https?:\/\/))+/gi
 const TRAILING_PUNCTUATION_CHARS = new Set([
   '.',
   ',',

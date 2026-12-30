@@ -52,6 +52,17 @@ describe('parseTextLinks', () => {
     }
   )
 
+  it('ends a URL where a Markdown link starts', () => {
+    expect(
+      parseTextLinks('https://a.com/[docs](https://b.com) end')
+    ).toStrictEqual([
+      { type: 'link', url: 'https://a.com/' },
+      { type: 'text', value: '[docs](' },
+      { type: 'link', url: 'https://b.com' },
+      { type: 'text', value: ') end' }
+    ])
+  })
+
   it('ignores non-http schemes', () => {
     expect(
       parseTextLinks('Pay bitcoin:bc1qxy or javascript:alert(1)')
