@@ -196,4 +196,44 @@ describe('parseInlineSegments', () => {
       { type: 'code', value: 'https://example.com/code_url' }
     ])
   })
+
+  it('parses Markdown inside a URL that does not start at a boundary', () => {
+    expect(
+      parseInlineSegments(
+        'See prefixhttps://example.com/[docs](https://docs.example.org)'
+      )
+    ).toStrictEqual([
+      { type: 'text', value: 'See prefixhttps://example.com/' },
+      { label: 'docs', type: 'link', url: 'https://docs.example.org' }
+    ])
+  })
+
+  it('parses Markdown inside a URL that is not valid', () => {
+    expect(
+      parseInlineSegments(
+        'See https://example.com:99999999/[docs](https://docs.example.org) *now*'
+      )
+    ).toStrictEqual([
+      { type: 'text', value: 'See ' },
+      { type: 'text', value: 'https://example.com:99999999/' },
+      { label: 'docs', type: 'link', url: 'https://docs.example.org' },
+      { type: 'text', value: ' ' },
+      { segments: [{ type: 'text', value: 'now' }], type: 'italic' }
+    ])
+  })
+
+  it('keeps the punctuation after a bare URL as text', () => {
+    expect(
+      parseInlineSegments('(see https://example.com/a_(b)). *Next*')
+    ).toStrictEqual([
+      { type: 'text', value: '(see ' },
+      {
+        label: 'https://example.com/a_(b)',
+        type: 'link',
+        url: 'https://example.com/a_(b)'
+      },
+      { type: 'text', value: '). ' },
+      { segments: [{ type: 'text', value: 'Next' }], type: 'italic' }
+    ])
+  })
 })

@@ -3,7 +3,7 @@ import type {
   MarkdownInlineSegment,
   VisibleMarkdownBlock
 } from '@/types/models/NostrMarkdown'
-import { isUrlBoundaryBefore, trimTrailingDelimiters } from '@/utils/textLinks'
+import { BARE_HTTP_URL_RE, trimTrailingDelimiters } from '@/utils/textLinks'
 import { isSafeHttpUrl } from '@/utils/url'
 
 const HEADING_RE = /^(#{1,6})\s+(.+)$/
@@ -19,8 +19,12 @@ function trimLineStart(line: string): string {
   return line.trimStart()
 }
 
-const INLINE_RE_SOURCE =
-  '(`[^`\\n]+`|\\[[^\\]]+\\]\\([^)]+\\)|https?:\\/\\/[^\\s<>]+|\\*\\*[^*\\n]+\\*\\*|__[^_\\n]+__|\\*[^*\\n]+\\*|_[^_\\n]+_)'
+const MARKDOWN_RE =
+  /`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|_[^_\n]+_|\[[^\]]+\]\([^)]+\)/g
+const MARKDOWN_OR_URL_RE = new RegExp(
+  `${MARKDOWN_RE.source}|${BARE_HTTP_URL_RE.source}`,
+  'gi'
+)
 const BARE_URL_PREFIX_RE = /^https?:\/\//i
 
 /** The label after an opening fence, kept only when it looks like a language name. */
@@ -127,37 +131,32 @@ export function parseMarkdownBlocks(content: string): MarkdownBlock[] {
 }
 
 export function parseInlineSegments(text: string): MarkdownInlineSegment[] {
+  return parseSegments(text, MARKDOWN_OR_URL_RE)
+}
+
+function parseSegments(text: string, tokenRe: RegExp): MarkdownInlineSegment[] {
   const segments: MarkdownInlineSegment[] = []
-  const inlineRe = new RegExp(INLINE_RE_SOURCE, 'gi')
   let lastIndex = 0
 
-  for (
-    let match = inlineRe.exec(text);
-    match !== null;
-    match = inlineRe.exec(text)
-  ) {
+  for (const match of text.matchAll(tokenRe)) {
     const [token] = match
-    const start = match.index
-
-    if (BARE_URL_PREFIX_RE.test(token)) {
-      if (!isUrlBoundaryBefore(text, start)) {
-        continue
-      }
-      const url = trimTrailingDelimiters(token)
-      if (!url || !isSafeHttpUrl(url)) {
-        continue
-      }
-      if (start > lastIndex) {
-        segments.push({ type: 'text', value: text.slice(lastIndex, start) })
-      }
-      segments.push({ label: url, type: 'link', url })
-      lastIndex = start + url.length
-      inlineRe.lastIndex = lastIndex
-      continue
-    }
+    const start = match.index ?? 0
 
     if (start > lastIndex) {
       segments.push({ type: 'text', value: text.slice(lastIndex, start) })
+    }
+
+    if (BARE_URL_PREFIX_RE.test(token)) {
+      const url = trimTrailingDelimiters(token)
+      if (isSafeHttpUrl(url)) {
+        segments.push({ label: url, type: 'link', url })
+        lastIndex = start + url.length
+        continue
+      }
+      // Matching URLs again in here would rescan the rest of it for each one.
+      segments.push(...parseSegments(token, MARKDOWN_RE))
+      lastIndex = start + token.length
+      continue
     }
 
     if (token.startsWith('`') && token.endsWith('`')) {

@@ -4,7 +4,8 @@ type TextSegment =
   | { type: 'text'; value: string }
   | { type: 'link'; url: string }
 
-const BARE_HTTP_URL_RE = /https?:\/\/[^\s<>]+/gi
+/** A bare URL at the start of the text, or after a space, an opening bracket or a dash. */
+const BARE_HTTP_URL_RE = /(?<![^\s([{-])https?:\/\/[^\s<>]+/gi
 const TRAILING_PUNCTUATION_CHARS = new Set([
   '.',
   ',',
@@ -15,7 +16,6 @@ const TRAILING_PUNCTUATION_CHARS = new Set([
   "'",
   '"'
 ])
-const BOUNDARY_BEFORE_URL_RE = /[\s([{-]/
 
 /** Positions of the closing delimiters that no earlier opening one pairs with. */
 function findUnmatchedClosers(
@@ -36,10 +36,6 @@ function findUnmatchedClosers(
     }
   }
   return unmatched
-}
-
-function isUrlBoundaryBefore(text: string, start: number): boolean {
-  return start === 0 || BOUNDARY_BEFORE_URL_RE.test(text[start - 1])
 }
 
 function trimTrailingDelimiters(raw: string): string {
@@ -67,9 +63,6 @@ function parseTextLinks(text: string): TextSegment[] {
   for (const match of text.matchAll(BARE_HTTP_URL_RE)) {
     const [raw] = match
     const start = match.index ?? 0
-    if (!isUrlBoundaryBefore(text, start)) {
-      continue
-    }
     const url = trimTrailingDelimiters(raw)
 
     if (!url || !isSafeHttpUrl(url)) {
@@ -94,5 +87,5 @@ function parseTextLinks(text: string): TextSegment[] {
   return segments
 }
 
-export { isUrlBoundaryBefore, parseTextLinks, trimTrailingDelimiters }
+export { BARE_HTTP_URL_RE, parseTextLinks, trimTrailingDelimiters }
 export type { TextSegment }
