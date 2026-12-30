@@ -59,6 +59,7 @@ export type UtxoFlowGraph = {
 export type UtxoFlowFilters = {
   showSpent: boolean
   showExternal: boolean
+  showSenderChange: boolean
   onlyLineage: boolean
   showLabels: boolean
 }

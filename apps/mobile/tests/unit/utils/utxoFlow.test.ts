@@ -328,6 +328,15 @@ describe('buildUtxoFlowView', () => {
     expect(view.nodes.some((node) => node.id === 'a:1')).toBe(true)
   })
 
+  it('hides sender change', () => {
+    const view = buildUtxoFlowView(graph, {
+      ...UTXO_FLOW_DEFAULT_FILTERS,
+      showSenderChange: false
+    })
+    expect(view.nodes.some((node) => node.id === 'a:1')).toBe(false)
+    expect(view.nodes.some((node) => node.id === 'c:0')).toBe(true)
+  })
+
   it('keeps only lineage', () => {
     const lineage = getUtxoFlowLineageIds(graph, 'b:0')
     const view = buildUtxoFlowView(

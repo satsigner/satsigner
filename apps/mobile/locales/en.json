@@ -5029,6 +5029,7 @@
     "a11y.labelHidden": "label hidden",
     "filter.showSpent": "Spent outputs",
     "filter.showExternal": "Payments",
+    "filter.showSenderChange": "Sender change",
     "filter.onlyLineage": "Only selected lineage",
     "filter.showLabels": "Show labels",
     "legend.unspent": "Unspent",

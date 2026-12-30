@@ -366,8 +366,8 @@ function isNodeShown(
   if (node.state === 'spent') {
     return filters.showSpent
   }
-  if (node.state === 'external' && !node.isChange) {
-    return filters.showExternal
+  if (node.state === 'external') {
+    return node.isChange ? filters.showSenderChange : filters.showExternal
   }
   return true
 }

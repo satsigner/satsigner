@@ -5,6 +5,7 @@ export const UTXO_FLOW_DEFAULT_FILTERS: UtxoFlowFilters = {
   onlyLineage: false,
   showExternal: true,
   showLabels: true,
+  showSenderChange: true,
   showSpent: true
 }
 

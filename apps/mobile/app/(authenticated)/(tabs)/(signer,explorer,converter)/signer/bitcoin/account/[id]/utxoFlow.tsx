@@ -30,6 +30,7 @@ const FILTER_LABEL_PROPS: SSTextProps = { color: 'white', size: 'sm' }
 const FILTER_OPTIONS: { key: keyof UtxoFlowFilters; labelKey: string }[] = [
   { key: 'showSpent', labelKey: 'utxoFlow.filter.showSpent' },
   { key: 'showExternal', labelKey: 'utxoFlow.filter.showExternal' },
+  { key: 'showSenderChange', labelKey: 'utxoFlow.filter.showSenderChange' },
   { key: 'onlyLineage', labelKey: 'utxoFlow.filter.onlyLineage' },
   { key: 'showLabels', labelKey: 'utxoFlow.filter.showLabels' }
 ]
