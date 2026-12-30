@@ -7,6 +7,7 @@ import {
   UTXO_FLOW_COLUMN_WIDTH_PX,
   UTXO_FLOW_DEFAULT_FILTERS,
   UTXO_FLOW_FILTER_AUTO_OFF_NODE_COUNT,
+  UTXO_FLOW_FILTER_OPTIONS,
   UTXO_FLOW_LINK_WIDTH_MAX_PX,
   UTXO_FLOW_LINK_WIDTH_MIN_PX,
   UTXO_FLOW_NODE_RADIUS_MAX_PX,
@@ -360,13 +361,22 @@ function isUtxoFlowFilterHeavy(key: keyof UtxoFlowFilters, nodeCount: number) {
 }
 
 function getUtxoFlowDefaultFilters(nodeCount: number): UtxoFlowFilters {
-  return {
-    ...UTXO_FLOW_DEFAULT_FILTERS,
-    showExternal: !isUtxoFlowFilterHeavy('showExternal', nodeCount),
-    showLabels: !isUtxoFlowFilterHeavy('showLabels', nodeCount),
-    showSenderChange: !isUtxoFlowFilterHeavy('showSenderChange', nodeCount),
-    showSpent: !isUtxoFlowFilterHeavy('showSpent', nodeCount)
+  const filters = { ...UTXO_FLOW_DEFAULT_FILTERS }
+  for (const { key } of UTXO_FLOW_FILTER_OPTIONS) {
+    if (isUtxoFlowFilterHeavy(key, nodeCount)) {
+      filters[key] = false
+    }
   }
+  return filters
+}
+
+function hasHeavyUtxoFlowFilterOff(
+  filters: UtxoFlowFilters,
+  nodeCount: number
+) {
+  return UTXO_FLOW_FILTER_OPTIONS.some(
+    ({ key }) => !filters[key] && isUtxoFlowFilterHeavy(key, nodeCount)
+  )
 }
 
 /**
@@ -687,6 +697,7 @@ export {
   getUtxoFlowNodeLabel,
   getUtxoFlowNodeLabelText,
   getUtxoFlowNodeTitle,
+  hasHeavyUtxoFlowFilterOff,
   isUtxoFlowFilterHeavy,
   layoutUtxoFlow,
   setUtxoFlowFilterOverride

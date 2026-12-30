@@ -9,6 +9,7 @@ import SSText from '@/components/SSText'
 import SSUtxoFlowChart from '@/components/SSUtxoFlowChart'
 import SSUtxoFlowLegend from '@/components/SSUtxoFlowLegend'
 import SSUtxoFlowNodeDetails from '@/components/SSUtxoFlowNodeDetails'
+import { UTXO_FLOW_FILTER_OPTIONS } from '@/constants/utxoFlow'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
@@ -23,20 +24,13 @@ import {
   buildUtxoFlowView,
   getUtxoFlowDefaultFilters,
   getUtxoFlowLineageIds,
+  hasHeavyUtxoFlowFilterOff,
   isUtxoFlowFilterHeavy,
   layoutUtxoFlow,
   setUtxoFlowFilterOverride
 } from '@/utils/utxoFlow'
 
 const FILTER_LABEL_PROPS: SSTextProps = { color: 'white', size: 'sm' }
-
-const FILTER_OPTIONS: { key: keyof UtxoFlowFilters; labelKey: string }[] = [
-  { key: 'showSpent', labelKey: 'utxoFlow.filter.showSpent' },
-  { key: 'showExternal', labelKey: 'utxoFlow.filter.showExternal' },
-  { key: 'showSenderChange', labelKey: 'utxoFlow.filter.showSenderChange' },
-  { key: 'onlyLineage', labelKey: 'utxoFlow.filter.onlyLineage' },
-  { key: 'showLabels', labelKey: 'utxoFlow.filter.showLabels' }
-]
 
 export default function UtxoFlowPage() {
   const { id } = useLocalSearchParams<AccountSearchParams>()
@@ -62,10 +56,8 @@ export default function UtxoFlowPage() {
     ...getUtxoFlowDefaultFilters(nodeCount),
     ...filterOverrides
   }
-  const hasHeavyFilterOff = FILTER_OPTIONS.some(
-    ({ key }) => !filters[key] && isUtxoFlowFilterHeavy(key, nodeCount)
-  )
-  const heavyFilterOption = FILTER_OPTIONS.find(
+  const hasHeavyFilterOff = hasHeavyUtxoFlowFilterOff(filters, nodeCount)
+  const heavyFilterOption = UTXO_FLOW_FILTER_OPTIONS.find(
     ({ key }) => key === heavyFilterToConfirm
   )
   const selectedNode = selectedId ? graph.nodeById.get(selectedId) : undefined
@@ -134,7 +126,7 @@ export default function UtxoFlowPage() {
           })}
         </SSText>
         <SSHStack gap="sm" style={styles.filters}>
-          {FILTER_OPTIONS.map(({ key, labelKey }) => (
+          {UTXO_FLOW_FILTER_OPTIONS.map(({ key, labelKey }) => (
             <SSCheckbox
               key={key}
               label={t(labelKey)}

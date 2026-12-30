@@ -17,6 +17,7 @@ import {
   getUtxoFlowNodeAccessibilityLabel,
   getUtxoFlowNodeLabelText,
   getUtxoFlowNodeTitle,
+  hasHeavyUtxoFlowFilterOff,
   isUtxoFlowFilterHeavy,
   layoutUtxoFlow,
   setUtxoFlowFilterOverride
@@ -602,6 +603,21 @@ describe('heavy filters', () => {
         10_000
       )
     ).toStrictEqual({ onlyLineage: true, showLabels: true })
+  })
+
+  it('detects heavy filter off', () => {
+    expect(hasHeavyUtxoFlowFilterOff(getUtxoFlowDefaultFilters(201), 201)).toBe(
+      true
+    )
+    expect(hasHeavyUtxoFlowFilterOff(UTXO_FLOW_DEFAULT_FILTERS, 201)).toBe(
+      false
+    )
+    expect(
+      hasHeavyUtxoFlowFilterOff(
+        { ...UTXO_FLOW_DEFAULT_FILTERS, showLabels: false },
+        200
+      )
+    ).toBe(false)
   })
 
   it('skips warning for lineage filter', () => {
