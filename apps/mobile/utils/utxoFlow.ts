@@ -33,7 +33,7 @@ import type {
   UtxoFlowView
 } from '@/types/models/UtxoFlow'
 import { getAccountAddressSets } from '@/utils/address'
-import { formatNumber, formatTxId } from '@/utils/format'
+import { formatNumber, formatTxId, getCurrencyUnitLabel } from '@/utils/format'
 import { buildOwnedOutpoints } from '@/utils/sankeyInputOwnership'
 import { trimNodeLabel } from '@/utils/sankeyNodeText'
 import { sortTransactions } from '@/utils/sort'
@@ -648,7 +648,7 @@ function getUtxoFlowNodeLabelText(
       ? PRIVACY_MASK
       : formatNumber(node.value, 0, isBtcFormat),
     caption: label,
-    unit: currencyUnit === 'btc' ? t('bitcoin.btc') : t('bitcoin.sats')
+    unit: getCurrencyUnitLabel(currencyUnit)
   }
 }
 
