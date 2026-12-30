@@ -10,6 +10,7 @@ import {
   buildUtxoFlowGraph,
   buildUtxoFlowView,
   getUtxoFlowLineageIds,
+  getUtxoFlowNodeAccessibilityLabel,
   getUtxoFlowNodeLabelText,
   layoutUtxoFlow
 } from '@/utils/utxoFlow'
@@ -468,5 +469,46 @@ describe('getUtxoFlowNodeLabelText', () => {
   it('falls back to short txid for unlabeled tx', () => {
     const text = getUtxoFlowNodeLabelText(getTxNode(graph, 'a'), sats)
     expect(text).toStrictEqual({ amount: '', caption: 'a', unit: '' })
+  })
+})
+
+describe('getUtxoFlowNodeAccessibilityLabel', () => {
+  const graph = buildUtxoFlowGraph({
+    ...makeAccount(
+      [receiveA, receiveB, spendA, mergeCB],
+      [makeUtxo('d:0', 2200)]
+    ),
+    labels: { 'd:0': { label: 'savings', ref: 'd:0', type: 'output' } }
+  })
+  const sats = {
+    currencyUnit: 'sats',
+    privacyMode: false,
+    useZeroPadding: false
+  } as const
+  const hidden = { ...sats, privacyMode: true }
+
+  it('reads state + amount + label of output', () => {
+    const label = getUtxoFlowNodeAccessibilityLabel(
+      getOutputNode(graph, 'd:0'),
+      sats
+    )
+    expect(label).toContain(formatNumber(getOutputNode(graph, 'd:0').value))
+    expect(label).toContain('savings')
+  })
+
+  it('reads merge + txid of merge tx', () => {
+    expect(getUtxoFlowNodeAccessibilityLabel(getTxNode(graph, 'd'), sats)).toBe(
+      `${t('utxoFlow.details.tx')}, ${t('utxoFlow.legend.mergeTx')}, d`
+    )
+  })
+
+  it('hides amount + label in privacy mode', () => {
+    const label = getUtxoFlowNodeAccessibilityLabel(
+      getOutputNode(graph, 'd:0'),
+      hidden
+    )
+    expect(label).not.toMatch(/\d|savings/)
+    expect(label).toContain(t('utxoFlow.a11y.amountHidden'))
+    expect(label).toContain(t('utxoFlow.a11y.labelHidden'))
   })
 })

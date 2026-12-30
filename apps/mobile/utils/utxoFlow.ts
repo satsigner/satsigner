@@ -583,6 +583,19 @@ function getUtxoFlowNodeLabel(node: UtxoFlowNode, privacyMode: boolean) {
   return privacyMode && node.label ? PRIVACY_MASK : node.label
 }
 
+function getUtxoFlowNodeTitle(node: UtxoFlowNode) {
+  if (node.kind === 'tx') {
+    return t('utxoFlow.details.tx')
+  }
+  if (!node.isChange) {
+    return t(`utxoFlow.details.output.${node.state}`)
+  }
+  if (node.state === 'external') {
+    return t('utxoFlow.details.output.senderChange')
+  }
+  return t(`utxoFlow.details.output.change.${node.state}`)
+}
+
 function getUtxoFlowNodeLabelText(
   node: UtxoFlowNode,
   { currencyUnit, privacyMode, useZeroPadding }: UtxoFlowAmountPreferences
@@ -605,11 +618,39 @@ function getUtxoFlowNodeLabelText(
   }
 }
 
+function getUtxoFlowNodeAccessibilityLabel(
+  node: UtxoFlowNode,
+  amountPreferences: UtxoFlowAmountPreferences
+) {
+  const { privacyMode } = amountPreferences
+  const { amount, caption, unit } = getUtxoFlowNodeLabelText(
+    node,
+    amountPreferences
+  )
+  const parts = [getUtxoFlowNodeTitle(node)]
+  if (node.kind === 'tx' && node.isMerge) {
+    parts.push(t('utxoFlow.legend.mergeTx'))
+  }
+  if (node.kind === 'output') {
+    parts.push(
+      privacyMode ? t('utxoFlow.a11y.amountHidden') : `${amount} ${unit}`
+    )
+  }
+  if (caption) {
+    parts.push(
+      privacyMode && node.label ? t('utxoFlow.a11y.labelHidden') : caption
+    )
+  }
+  return parts.join(', ')
+}
+
 export {
   buildUtxoFlowGraph,
   buildUtxoFlowView,
   getUtxoFlowLineageIds,
+  getUtxoFlowNodeAccessibilityLabel,
   getUtxoFlowNodeLabel,
   getUtxoFlowNodeLabelText,
+  getUtxoFlowNodeTitle,
   layoutUtxoFlow
 }

@@ -38,7 +38,10 @@ import type {
   UtxoFlowLayoutNode,
   UtxoFlowNode
 } from '@/types/models/UtxoFlow'
-import { getUtxoFlowNodeLabelText } from '@/utils/utxoFlow'
+import {
+  getUtxoFlowNodeAccessibilityLabel,
+  getUtxoFlowNodeLabelText
+} from '@/utils/utxoFlow'
 
 import SSPressable from './SSPressable'
 
@@ -283,6 +286,12 @@ function SSUtxoFlowChart({
             {layout.nodes.map(({ node, radius, x, y }) => (
               <SSPressable
                 key={node.id}
+                accessibilityRole="button"
+                accessibilityLabel={getUtxoFlowNodeAccessibilityLabel(
+                  node,
+                  amountPreferences
+                )}
+                accessibilityState={{ selected: node.id === selectedId }}
                 hitSlop={UTXO_FLOW_HIT_SLOP_PX}
                 onPress={() => onSelectNode(node.id)}
                 style={[

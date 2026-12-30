@@ -10,7 +10,7 @@ import type {
   UtxoFlowNode
 } from '@/types/models/UtxoFlow'
 import { formatTxId } from '@/utils/format'
-import { getUtxoFlowNodeLabel } from '@/utils/utxoFlow'
+import { getUtxoFlowNodeLabel, getUtxoFlowNodeTitle } from '@/utils/utxoFlow'
 
 import SSAmountDisplay from './SSAmountDisplay'
 import SSButton from './SSButton'
@@ -20,19 +20,6 @@ type SSUtxoFlowNodeDetailsProps = UtxoFlowAmountPreferences & {
   node: UtxoFlowNode
   onOpenDetails: () => void
   onClear: () => void
-}
-
-function getNodeTitle(node: UtxoFlowNode) {
-  if (node.kind === 'tx') {
-    return t('utxoFlow.details.tx')
-  }
-  if (!node.isChange) {
-    return t(`utxoFlow.details.output.${node.state}`)
-  }
-  if (node.state === 'external') {
-    return t('utxoFlow.details.output.senderChange')
-  }
-  return t(`utxoFlow.details.output.change.${node.state}`)
 }
 
 function SSUtxoFlowNodeDetails({
@@ -52,7 +39,7 @@ function SSUtxoFlowNodeDetails({
     <SSVStack gap="xs" style={styles.panel}>
       <SSHStack justifyBetween>
         <SSText uppercase size="xs" color="muted">
-          {getNodeTitle(node)}
+          {getUtxoFlowNodeTitle(node)}
         </SSText>
         <SSText size="xs" color="muted">
           {reference}

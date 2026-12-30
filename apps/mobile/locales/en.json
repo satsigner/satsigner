@@ -5025,6 +5025,8 @@
     "manage": "Output flow management",
     "empty": "No transactions yet. The flow of your funds shows here after a sync.",
     "summary": "%{unspent} UTXOs, %{linked} linked to several receives, %{merges} merges",
+    "a11y.amountHidden": "amount hidden",
+    "a11y.labelHidden": "label hidden",
     "filter.showSpent": "Spent outputs",
     "filter.showExternal": "Payments",
     "filter.onlyLineage": "Only selected lineage",
