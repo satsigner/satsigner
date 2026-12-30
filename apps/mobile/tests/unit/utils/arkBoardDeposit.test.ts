@@ -4,6 +4,7 @@ import { t } from '@/locales'
 import {
   isArkBoardPayjoinSend,
   matchingUnbroadcastBoardTxid,
+  pendingBoardRowStatus,
   txidFromSignedDraft
 } from '@/utils/arkBoardDeposit'
 
@@ -94,6 +95,23 @@ describe('matchingUnbroadcastBoardTxid', () => {
         savedDraftTxid: undefined
       })
     ).toBeUndefined()
+  })
+})
+
+describe('pendingBoardRowStatus', () => {
+  it('marks only the unbroadcast linked draft row as waiting_broadcast', () => {
+    expect(pendingBoardRowStatus({ resumeTxid: TXID, txid: TXID })).toBe(
+      'waiting_broadcast'
+    )
+    expect(
+      pendingBoardRowStatus({ resumeTxid: TXID, txid: 'bb'.repeat(32) })
+    ).toBe('confirming')
+  })
+
+  it('marks every row as confirming when there is no draft to broadcast', () => {
+    expect(pendingBoardRowStatus({ resumeTxid: undefined, txid: TXID })).toBe(
+      'confirming'
+    )
   })
 })
 
