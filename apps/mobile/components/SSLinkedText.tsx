@@ -1,4 +1,4 @@
-import { StyleSheet, Text } from 'react-native'
+import { StyleSheet } from 'react-native'
 
 import SSText from '@/components/SSText'
 import type { SSTextProps } from '@/components/SSText'
@@ -12,15 +12,33 @@ type SSLinkedTextProps = Omit<SSTextProps, 'children'> & {
   linksEnabled?: boolean
 }
 
-function LinkedUrlSegment({ url }: { url: string }) {
+/** The parent's typography, since SSText sets its own instead of inheriting it. */
+type LinkedUrlSegmentProps = Pick<
+  SSTextProps,
+  'size' | 'style' | 'type' | 'weight'
+> & { url: string }
+
+function LinkedUrlSegment({
+  size,
+  style,
+  type,
+  url,
+  weight
+}: LinkedUrlSegmentProps) {
   function handlePress() {
     confirmOpenExternalUrl(url)
   }
 
   return (
-    <Text style={styles.link} onPress={handlePress}>
+    <SSText
+      size={size}
+      type={type}
+      weight={weight}
+      style={[style, styles.link]}
+      onPress={handlePress}
+    >
       {url}
-    </Text>
+    </SSText>
   )
 }
 
@@ -44,7 +62,14 @@ function SSLinkedText({
     <SSText {...textProps}>
       {segments.map((segment, index) =>
         segment.type === 'link' ? (
-          <LinkedUrlSegment key={`link-${index}`} url={segment.url} />
+          <LinkedUrlSegment
+            key={`link-${index}`}
+            size={textProps.size}
+            style={textProps.style}
+            type={textProps.type}
+            url={segment.url}
+            weight={textProps.weight}
+          />
         ) : (
           segment.value
         )
