@@ -13,7 +13,6 @@ import SSText from './SSText'
 type SSModalProps = {
   visible: boolean
   fullOpacity?: boolean
-  /** Halves the side padding, for content that needs the width. */
   compact?: boolean
   closeButtonVariant?: SSButtonProps['variant']
   confirmVariant?: SSButtonProps['variant']
@@ -118,7 +117,7 @@ const styles = StyleSheet.create({
     zIndex: 1000
   },
   containerCompact: {
-    paddingHorizontal: '3%'
+    paddingHorizontal: Layout.mainContainer.paddingHorizontalCompact
   },
   containerFullOpacity: {
     backgroundColor: Colors.gray[950],

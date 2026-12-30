@@ -6,6 +6,8 @@ const MAIN_CONTAINER_PADDING_TOP_BASE = 12
 
 const MAIN_CONTAINER_PADDING_HORIZONTAL_PERCENT = 6
 
+const MAIN_CONTAINER_PADDING_HORIZONTAL_COMPACT: DimensionValue = `${MAIN_CONTAINER_PADDING_HORIZONTAL_PERCENT / 2}%`
+
 const MAIN_CONTAINER_PADDING_HORIZONTAL: DimensionValue = `${MAIN_CONTAINER_PADDING_HORIZONTAL_PERCENT}%`
 
 /** `mainContainer.paddingHorizontal` as a share of the window width. */
@@ -15,6 +17,7 @@ export const mainContainerPaddingHorizontalRatio =
 export const mainContainer = {
   paddingBottom: 32,
   paddingHorizontal: MAIN_CONTAINER_PADDING_HORIZONTAL,
+  paddingHorizontalCompact: MAIN_CONTAINER_PADDING_HORIZONTAL_COMPACT,
   /** Paired with `HEADER_HEIGHT_TRIM_PX` on the stack header. */
   paddingTop: MAIN_CONTAINER_PADDING_TOP_BASE + HEADER_HEIGHT_TRIM_PX
 }
