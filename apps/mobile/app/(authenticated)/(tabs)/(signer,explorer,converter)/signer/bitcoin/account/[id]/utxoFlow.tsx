@@ -24,7 +24,8 @@ import {
   getUtxoFlowDefaultFilters,
   getUtxoFlowLineageIds,
   isUtxoFlowFilterHeavy,
-  layoutUtxoFlow
+  layoutUtxoFlow,
+  setUtxoFlowFilterOverride
 } from '@/utils/utxoFlow'
 
 const FILTER_LABEL_PROPS: SSTextProps = { color: 'white', size: 'sm' }
@@ -74,7 +75,9 @@ export default function UtxoFlowPage() {
   const layout = layoutUtxoFlow(buildUtxoFlowView(graph, filters, lineageIds))
 
   function setFilter(key: keyof UtxoFlowFilters, isOn: boolean) {
-    setFilterOverrides((current) => ({ ...current, [key]: isOn }))
+    setFilterOverrides((current) =>
+      setUtxoFlowFilterOverride(current, key, isOn, nodeCount)
+    )
   }
 
   function toggleFilter(key: keyof UtxoFlowFilters) {

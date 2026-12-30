@@ -17,7 +17,8 @@ import {
   getUtxoFlowNodeAccessibilityLabel,
   getUtxoFlowNodeLabelText,
   isUtxoFlowFilterHeavy,
-  layoutUtxoFlow
+  layoutUtxoFlow,
+  setUtxoFlowFilterOverride
 } from '@/utils/utxoFlow'
 
 type TestOutput = { address: string; value: number }
@@ -558,6 +559,25 @@ describe('heavy filters', () => {
       expect(defaults).toContainEqual([key, false])
     }
   )
+
+  it('drops override that matches default', () => {
+    const off = setUtxoFlowFilterOverride({}, 'showLabels', false, 10)
+    expect(off).toStrictEqual({ showLabels: false })
+    expect(
+      setUtxoFlowFilterOverride(off, 'showLabels', true, 10)
+    ).toStrictEqual({})
+  })
+
+  it('keeps confirmed heavy feature on + other overrides', () => {
+    expect(
+      setUtxoFlowFilterOverride(
+        { onlyLineage: true },
+        'showLabels',
+        true,
+        10_000
+      )
+    ).toStrictEqual({ onlyLineage: true, showLabels: true })
+  })
 
   it('skips warning for lineage filter', () => {
     expect(isUtxoFlowFilterHeavy('onlyLineage', 10_000)).toBe(false)

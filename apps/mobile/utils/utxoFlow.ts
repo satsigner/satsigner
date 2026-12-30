@@ -369,6 +369,23 @@ function getUtxoFlowDefaultFilters(nodeCount: number): UtxoFlowFilters {
   }
 }
 
+/**
+ * Keeps only choices that differ from the defaults, so a feature toggled back
+ * on in a small graph still turns off by itself when a sync grows the graph.
+ */
+function setUtxoFlowFilterOverride(
+  overrides: Partial<UtxoFlowFilters>,
+  key: keyof UtxoFlowFilters,
+  isOn: boolean,
+  nodeCount: number
+): Partial<UtxoFlowFilters> {
+  if (getUtxoFlowDefaultFilters(nodeCount)[key] !== isOn) {
+    return { ...overrides, [key]: isOn }
+  }
+  const { [key]: _, ...otherOverrides } = overrides
+  return otherOverrides
+}
+
 function isNodeShown(
   node: UtxoFlowNode,
   filters: UtxoFlowFilters,
@@ -671,5 +688,6 @@ export {
   getUtxoFlowNodeLabelText,
   getUtxoFlowNodeTitle,
   isUtxoFlowFilterHeavy,
-  layoutUtxoFlow
+  layoutUtxoFlow,
+  setUtxoFlowFilterOverride
 }
