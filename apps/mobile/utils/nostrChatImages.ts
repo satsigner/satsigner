@@ -300,10 +300,7 @@ async function fetchCiphertext(url: string): Promise<Uint8Array> {
   try {
     const response = await withNetworkEvent(
       { event: 'nostrImageFetch', timeoutMs: CHAT_ENCRYPTED_IMAGE_TIMEOUT_MS },
-      () =>
-        fetch(url, {
-          signal: controller.signal
-        })
+      () => fetch(url, { signal: controller.signal })
     )
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`)

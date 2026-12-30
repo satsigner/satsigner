@@ -1,78 +1,117 @@
-import { MS_PER_SECOND } from '@/constants/time'
 import { tn as _tn } from '@/locales'
 import type { NetworkLogEntry } from '@/types/models/NetworkLog'
+import { formatMilliseconds } from '@/utils/format'
 
 const tn = _tn('settings.developer.network')
 
+type NetworkLogDetailKey =
+  | 'context'
+  | 'duration'
+  | 'endpoint'
+  | 'error'
+  | 'method'
+  | 'operation'
+  | 'protocol'
+  | 'source'
+  | 'status'
+  | 'statusCode'
+  | 'time'
+  | 'timeout'
+  | 'trigger'
+
 export type NetworkLogDetail = {
-  explanation: string
-  key: string
+  explanation?: string
+  isCopyable?: boolean
+  key: NetworkLogDetailKey
   label: string
   value: string
 }
 
-function formatMilliseconds(ms: number): string {
-  return ms < MS_PER_SECOND
-    ? `${ms} ms`
-    : `${Number((ms / MS_PER_SECOND).toFixed(2))} s`
+type DetailText = Pick<NetworkLogDetail, 'explanation' | 'isCopyable'> & {
+  value: string | undefined
 }
 
-function detail(
-  key: string,
-  value: string | undefined,
-  explanation = tn(`detail.explanation.${key}`)
-): NetworkLogDetail[] {
-  return value
-    ? [{ explanation, key, label: tn(`detail.label.${key}`), value }]
-    : []
+function explain(key: NetworkLogDetailKey): string {
+  return tn(`detail.explanation.${key}`)
 }
 
-/** Everything known about an entry, each value explained in plain words. */
+function describeDuration(durationMs: number | undefined): DetailText {
+  return durationMs === undefined
+    ? {
+        explanation: tn('detail.explanation.durationPending'),
+        value: tn('detail.noResult')
+      }
+    : {
+        explanation: explain('duration'),
+        value: formatMilliseconds(durationMs)
+      }
+}
+
+function describeTimeout(timeoutMs: number | undefined): DetailText {
+  return timeoutMs === undefined
+    ? {
+        explanation: tn('detail.explanation.timeoutUnknown'),
+        value: tn('detail.notRecorded')
+      }
+    : { explanation: explain('timeout'), value: formatMilliseconds(timeoutMs) }
+}
+
+function describeEntry(
+  entry: NetworkLogEntry
+): [NetworkLogDetailKey, DetailText][] {
+  const { context, event, protocol, source, status } = entry
+  return [
+    ['trigger', { explanation: tn(`eventDescription.${event}`), value: event }],
+    [
+      'context',
+      { explanation: tn(`contextDescription.${context}`), value: context }
+    ],
+    [
+      'endpoint',
+      { explanation: explain('endpoint'), isCopyable: true, value: entry.url }
+    ],
+    [
+      'status',
+      {
+        explanation: tn(`detail.statusDescription.${status}`),
+        value: tn(`status.${status}`)
+      }
+    ],
+    [
+      'statusCode',
+      {
+        explanation: explain('statusCode'),
+        value: entry.statusCode?.toString()
+      }
+    ],
+    ['error', { explanation: explain('error'), value: entry.error }],
+    ['time', { value: new Date(entry.time).toLocaleString() }],
+    ['duration', describeDuration(entry.durationMs)],
+    ['timeout', describeTimeout(entry.timeoutMs)],
+    [
+      'protocol',
+      { explanation: tn(`protocolDescription.${protocol}`), value: protocol }
+    ],
+    ['method', { explanation: explain('method'), value: entry.method }],
+    [
+      'operation',
+      { explanation: explain('operation'), value: entry.operation }
+    ],
+    [
+      'source',
+      {
+        explanation: tn(`detail.sourceDescription.${source}`),
+        value: tn(`source.${source}`)
+      }
+    ]
+  ]
+}
+
+/** Values the entry has, each explained in plain words. */
 export function getNetworkLogDetails(
   entry: NetworkLogEntry
 ): NetworkLogDetail[] {
-  const { durationMs, timeoutMs } = entry
-  return [
-    ...detail('trigger', entry.event, tn(`eventDescription.${entry.event}`)),
-    ...detail(
-      'context',
-      entry.context,
-      tn(`contextDescription.${entry.context}`)
-    ),
-    ...detail('endpoint', entry.url),
-    ...detail(
-      'status',
-      tn(`status.${entry.status}`),
-      tn(`detail.statusDescription.${entry.status}`)
-    ),
-    ...detail('statusCode', entry.statusCode?.toString()),
-    ...detail('error', entry.error),
-    ...detail('time', new Date(entry.time).toLocaleString(), ''),
-    ...(durationMs === undefined
-      ? detail(
-          'duration',
-          tn('detail.noResult'),
-          tn('detail.explanation.durationPending')
-        )
-      : detail('duration', formatMilliseconds(durationMs))),
-    ...(timeoutMs === undefined
-      ? detail(
-          'timeout',
-          tn('detail.notRecorded'),
-          tn('detail.explanation.timeoutUnknown')
-        )
-      : detail('timeout', formatMilliseconds(timeoutMs))),
-    ...detail(
-      'protocol',
-      entry.protocol,
-      tn(`protocolDescription.${entry.protocol}`)
-    ),
-    ...detail('method', entry.method),
-    ...detail('operation', entry.operation),
-    ...detail(
-      'source',
-      tn(`source.${entry.source}`),
-      tn(`detail.sourceDescription.${entry.source}`)
-    )
-  ]
+  return describeEntry(entry).flatMap(([key, { value, ...text }]) =>
+    value ? [{ ...text, key, label: tn(`detail.label.${key}`), value }] : []
+  )
 }

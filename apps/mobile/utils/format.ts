@@ -546,6 +546,12 @@ function formatShortSats(amount: number, isLowerBound = false): string {
   return `${formatShortSatsNumber(sats, round)}${plus} ${t('bitcoin.sats')}`
 }
 
+function formatMilliseconds(ms: number): string {
+  return ms < MS_PER_SECOND
+    ? `${ms} ms`
+    : `${Number((ms / MS_PER_SECOND).toFixed(2))} s`
+}
+
 export {
   formatAddress,
   formatBtc,
@@ -562,6 +568,7 @@ export {
   formatMaskedFiat,
   formatMaskedNumber,
   formatMaskedSats,
+  formatMilliseconds,
   formatNostrCardDate,
   formatNpub,
   formatNumber,

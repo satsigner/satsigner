@@ -16,7 +16,7 @@ function SSNetworkLogDetail({
   explanation,
   label,
   value
-}: Omit<NetworkLogDetail, 'key'>) {
+}: Pick<NetworkLogDetail, 'explanation' | 'label' | 'value'>) {
   return (
     <SSVStack gap="xxs">
       <SSText>
@@ -44,8 +44,8 @@ function SSNetworkLogDetailsModal({
       visible={entry !== null}
     >
       <SSVStack>
-        {details.map(({ key, ...detail }) =>
-          key === 'endpoint' ? (
+        {details.map(({ isCopyable, key, ...detail }) =>
+          isCopyable ? (
             <SSClipboardCopy key={key} text={detail.value}>
               <SSNetworkLogDetail {...detail} />
             </SSClipboardCopy>
