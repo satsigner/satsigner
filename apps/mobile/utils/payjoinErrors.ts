@@ -1,3 +1,5 @@
+const RECEIVER_REFUSAL_MESSAGE = 'ReceiverPersistedError.Storage'
+
 function isMailboxExpiredError(message: string): boolean {
   const lower = message.toLowerCase()
   if (lower.includes('session expired')) {
@@ -26,8 +28,36 @@ function isMissingPaymentError(message: string): boolean {
   return message.toLowerCase().includes('missing payment')
 }
 
+/**
+ * The bindings report every refused receiver step with the same message and
+ * keep the reason, such as "Missing payment.", in `inner`.
+ */
+function withReceiverRefusalReason(error: Error): Error {
+  if (
+    error.message !== RECEIVER_REFUSAL_MESSAGE ||
+    !('inner' in error) ||
+    !Array.isArray(error.inner) ||
+    error.inner.length === 0
+  ) {
+    return error
+  }
+  return new Error(`${error.message}: ${String(error.inner[0])}`)
+}
+
+/**
+ * Errors that no amount of re-polling or re-finalizing can fix: the session
+ * stays in `error` and the user must start a new receive.
+ */
+function isTerminalFinalizeError(message: string): boolean {
+  return /no utxos to contribute|missing proposal state|missing directory post|missing board destination|missing payment|missing receive script|input.*seen|seen before|already seen|receiverpersistederror\.storage|storage\(/i.test(
+    message
+  )
+}
+
 export {
   isAlreadyHasProposalError,
   isMailboxExpiredError,
-  isMissingPaymentError
+  isMissingPaymentError,
+  isTerminalFinalizeError,
+  withReceiverRefusalReason
 }
