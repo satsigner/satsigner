@@ -211,15 +211,8 @@ function SSLabelConflict({ conflicts, onResolve }: SSLabelConflictProps) {
     setSolvedStrategy(conflictStrategy)
     setResults(solveConflicts(conflicts, conflictStrategy))
 
-    if (
-      conflictStrategy.length !== conflictStrategyPerLabel.length &&
-      conflictStrategy === 'manual'
-    ) {
-      setConflictStrategyPerLabel(
-        Array.from<ConflictStrategy>({ length: conflicts.length }).fill(
-          'manual'
-        )
-      )
+    if (conflictStrategy === 'manual') {
+      setConflictStrategyPerLabel(conflicts.map(() => 'manual'))
     }
   }
 
