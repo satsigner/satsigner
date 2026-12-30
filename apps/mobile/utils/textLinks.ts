@@ -5,7 +5,16 @@ type TextSegment =
   | { type: 'link'; url: string }
 
 const BARE_HTTP_URL_RE = /https?:\/\/[^\s<>]+/gi
-const TRAILING_PUNCTUATION_RE = /[.,!?;:'"]+$/
+const TRAILING_PUNCTUATION_CHARS = new Set([
+  '.',
+  ',',
+  '!',
+  '?',
+  ';',
+  ':',
+  "'",
+  '"'
+])
 const BOUNDARY_BEFORE_URL_RE = /[\s([{-]/
 
 function countOccurrences(value: string, char: string): number {
@@ -18,32 +27,32 @@ function countOccurrences(value: string, char: string): number {
   return count
 }
 
+function isUrlBoundaryBefore(text: string, start: number): boolean {
+  return start === 0 || BOUNDARY_BEFORE_URL_RE.test(text[start - 1])
+}
+
 function trimTrailingDelimiters(raw: string): string {
-  let trimmed = raw
-  while (trimmed.length > 0) {
-    const afterPunctuation = trimmed.replace(TRAILING_PUNCTUATION_RE, '')
-    if (afterPunctuation !== trimmed) {
-      trimmed = afterPunctuation
-      continue
+  let unmatchedParens = countOccurrences(raw, ')') - countOccurrences(raw, '(')
+  let unmatchedBrackets =
+    countOccurrences(raw, ']') - countOccurrences(raw, '[')
+  let end = raw.length
+
+  while (end > 0) {
+    const lastChar = raw.charAt(end - 1)
+    if (TRAILING_PUNCTUATION_CHARS.has(lastChar)) {
+      end -= 1
+    } else if (lastChar === ')' && unmatchedParens > 0) {
+      unmatchedParens -= 1
+      end -= 1
+    } else if (lastChar === ']' && unmatchedBrackets > 0) {
+      unmatchedBrackets -= 1
+      end -= 1
+    } else {
+      break
     }
-    const lastChar = trimmed.at(-1)
-    if (
-      lastChar === ')' &&
-      countOccurrences(trimmed, ')') > countOccurrences(trimmed, '(')
-    ) {
-      trimmed = trimmed.slice(0, -1)
-      continue
-    }
-    if (
-      lastChar === ']' &&
-      countOccurrences(trimmed, ']') > countOccurrences(trimmed, '[')
-    ) {
-      trimmed = trimmed.slice(0, -1)
-      continue
-    }
-    break
   }
-  return trimmed
+
+  return raw.slice(0, end)
 }
 
 /** Splits plain text into literal text runs and safe http(s) URL runs. */
@@ -54,7 +63,7 @@ function parseTextLinks(text: string): TextSegment[] {
   for (const match of text.matchAll(BARE_HTTP_URL_RE)) {
     const [raw] = match
     const start = match.index ?? 0
-    if (start > 0 && !BOUNDARY_BEFORE_URL_RE.test(text[start - 1])) {
+    if (!isUrlBoundaryBefore(text, start)) {
       continue
     }
     const url = trimTrailingDelimiters(raw)
@@ -81,5 +90,5 @@ function parseTextLinks(text: string): TextSegment[] {
   return segments
 }
 
-export { parseTextLinks }
+export { isUrlBoundaryBefore, parseTextLinks, trimTrailingDelimiters }
 export type { TextSegment }

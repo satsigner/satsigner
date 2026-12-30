@@ -3,7 +3,7 @@ import type {
   MarkdownInlineSegment,
   VisibleMarkdownBlock
 } from '@/types/models/NostrMarkdown'
-import { parseTextLinks } from '@/utils/textLinks'
+import { isUrlBoundaryBefore, trimTrailingDelimiters } from '@/utils/textLinks'
 import { isSafeHttpUrl } from '@/utils/url'
 
 const HEADING_RE = /^(#{1,6})\s+(.+)$/
@@ -19,8 +19,9 @@ function trimLineStart(line: string): string {
   return line.trimStart()
 }
 
-const INLINE_RE =
-  /(`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|_[^_\n]+_|\[[^\]]+\]\([^)]+\))/g
+const INLINE_RE_SOURCE =
+  '(`[^`\\n]+`|\\[[^\\]]+\\]\\([^)]+\\)|https?:\\/\\/[^\\s<>]+|\\*\\*[^*\\n]+\\*\\*|__[^_\\n]+__|\\*[^*\\n]+\\*|_[^_\\n]+_)'
+const BARE_URL_PREFIX_RE = /^https?:\/\//i
 
 /** The label after an opening fence, kept only when it looks like a language name. */
 function parseCodeLanguage(fenceLine: string): string | undefined {
@@ -125,29 +126,38 @@ export function parseMarkdownBlocks(content: string): MarkdownBlock[] {
   return blocks
 }
 
-function pushTextWithBareLinks(
-  segments: MarkdownInlineSegment[],
-  text: string
-) {
-  for (const part of parseTextLinks(text)) {
-    if (part.type === 'link') {
-      segments.push({ label: part.url, type: 'link', url: part.url })
-    } else if (part.value.length > 0) {
-      segments.push({ type: 'text', value: part.value })
-    }
-  }
-}
-
 export function parseInlineSegments(text: string): MarkdownInlineSegment[] {
   const segments: MarkdownInlineSegment[] = []
+  const inlineRe = new RegExp(INLINE_RE_SOURCE, 'gi')
   let lastIndex = 0
 
-  for (const match of text.matchAll(INLINE_RE)) {
+  for (
+    let match = inlineRe.exec(text);
+    match !== null;
+    match = inlineRe.exec(text)
+  ) {
     const [token] = match
-    const start = match.index ?? 0
+    const start = match.index
+
+    if (BARE_URL_PREFIX_RE.test(token)) {
+      if (!isUrlBoundaryBefore(text, start)) {
+        continue
+      }
+      const url = trimTrailingDelimiters(token)
+      if (!url || !isSafeHttpUrl(url)) {
+        continue
+      }
+      if (start > lastIndex) {
+        segments.push({ type: 'text', value: text.slice(lastIndex, start) })
+      }
+      segments.push({ label: url, type: 'link', url })
+      lastIndex = start + url.length
+      inlineRe.lastIndex = lastIndex
+      continue
+    }
 
     if (start > lastIndex) {
-      pushTextWithBareLinks(segments, text.slice(lastIndex, start))
+      segments.push({ type: 'text', value: text.slice(lastIndex, start) })
     }
 
     if (token.startsWith('`') && token.endsWith('`')) {
@@ -183,7 +193,7 @@ export function parseInlineSegments(text: string): MarkdownInlineSegment[] {
   }
 
   if (lastIndex < text.length) {
-    pushTextWithBareLinks(segments, text.slice(lastIndex))
+    segments.push({ type: 'text', value: text.slice(lastIndex) })
   }
 
   if (segments.length === 0) {

@@ -177,4 +177,23 @@ describe('parseInlineSegments', () => {
       { type: 'text', value: ' for more.' }
     ])
   })
+
+  it('keeps bare URLs with underscores intact without splitting emphasis', () => {
+    expect(
+      parseInlineSegments(
+        'See https://example.com/foo_bar_baz and *italic* and `https://example.com/code_url`'
+      )
+    ).toStrictEqual([
+      { type: 'text', value: 'See ' },
+      {
+        label: 'https://example.com/foo_bar_baz',
+        type: 'link',
+        url: 'https://example.com/foo_bar_baz'
+      },
+      { type: 'text', value: ' and ' },
+      { segments: [{ type: 'text', value: 'italic' }], type: 'italic' },
+      { type: 'text', value: ' and ' },
+      { type: 'code', value: 'https://example.com/code_url' }
+    ])
+  })
 })

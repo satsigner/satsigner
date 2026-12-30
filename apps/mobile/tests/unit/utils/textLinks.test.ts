@@ -59,6 +59,16 @@ describe('parseTextLinks', () => {
     ])
   })
 
+  it('trims long runs of trailing delimiters', () => {
+    const trailing = ')'.repeat(2000)
+    expect(parseTextLinks(`https://example.com/path${trailing}`)).toStrictEqual(
+      [
+        { type: 'link', url: 'https://example.com/path' },
+        { type: 'text', value: trailing }
+      ]
+    )
+  })
+
   it('handles empty text', () => {
     expect(parseTextLinks('')).toStrictEqual([{ type: 'text', value: '' }])
   })

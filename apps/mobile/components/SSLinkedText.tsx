@@ -1,4 +1,4 @@
-import { StyleSheet } from 'react-native'
+import { StyleSheet, Text } from 'react-native'
 
 import SSText from '@/components/SSText'
 import type { SSTextProps } from '@/components/SSText'
@@ -18,9 +18,9 @@ function LinkedUrlSegment({ url }: { url: string }) {
   }
 
   return (
-    <SSText style={styles.link} onPress={handlePress}>
+    <Text style={styles.link} onPress={handlePress}>
       {url}
-    </SSText>
+    </Text>
   )
 }
 
