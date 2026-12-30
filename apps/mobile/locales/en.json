@@ -5044,7 +5044,9 @@
     "details.output.change.spent": "Spent change",
     "details.linkedSources": "Linked receives",
     "details.mergeWarning": "Merges coins from separate receives and links them on-chain.",
-    "details.clear": "Clear selection"
+    "details.clear": "Clear",
+    "details.openTx": "View transaction",
+    "details.openOutput": "View output"
   },
   "validation": {
     "invalid": "Invalid input",

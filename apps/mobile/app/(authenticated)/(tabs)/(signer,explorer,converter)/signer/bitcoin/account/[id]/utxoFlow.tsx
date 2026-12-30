@@ -1,4 +1,4 @@
-import { Redirect, Stack, useLocalSearchParams } from 'expo-router'
+import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
 import { StyleSheet } from 'react-native'
 
@@ -36,6 +36,7 @@ const FILTER_OPTIONS: { key: keyof UtxoFlowFilters; labelKey: string }[] = [
 
 export default function UtxoFlowPage() {
   const { id } = useLocalSearchParams<AccountSearchParams>()
+  const router = useRouter()
   const account = useAccountsStore((state) =>
     state.accounts.find((a) => a.id === id)
   )
@@ -60,6 +61,20 @@ export default function UtxoFlowPage() {
 
   function clearSelection() {
     setSelectedId(undefined)
+  }
+
+  function openSelectedNodeDetails() {
+    if (!selectedNode) {
+      return
+    }
+    const { txid } = selectedNode
+    if (selectedNode.kind === 'tx') {
+      router.navigate(`/signer/bitcoin/account/${id}/transaction/${txid}`)
+      return
+    }
+    router.navigate(
+      `/signer/bitcoin/account/${id}/transaction/${txid}/utxo/${selectedNode.vout}`
+    )
   }
 
   return (
@@ -112,6 +127,7 @@ export default function UtxoFlowPage() {
           currencyUnit={currencyUnit}
           privacyMode={privacyMode}
           useZeroPadding={useZeroPadding}
+          onOpenDetails={openSelectedNodeDetails}
           onClear={clearSelection}
         />
       )}

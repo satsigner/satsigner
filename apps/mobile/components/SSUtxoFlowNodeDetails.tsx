@@ -18,6 +18,7 @@ import SSText from './SSText'
 
 type SSUtxoFlowNodeDetailsProps = UtxoFlowAmountPreferences & {
   node: UtxoFlowNode
+  onOpenDetails: () => void
   onClear: () => void
 }
 
@@ -39,6 +40,7 @@ function SSUtxoFlowNodeDetails({
   currencyUnit,
   privacyMode,
   useZeroPadding,
+  onOpenDetails,
   onClear
 }: SSUtxoFlowNodeDetailsProps) {
   const isMerge = node.kind === 'tx' && node.isMerge
@@ -79,16 +81,32 @@ function SSUtxoFlowNodeDetails({
           {t('utxoFlow.details.mergeWarning')}
         </SSText>
       )}
-      <SSButton
-        label={t('utxoFlow.details.clear')}
-        variant="outline"
-        onPress={onClear}
-      />
+      <SSHStack gap="sm">
+        <SSButton
+          label={t('utxoFlow.details.clear')}
+          variant="ghost"
+          style={styles.button}
+          onPress={onClear}
+        />
+        <SSButton
+          label={t(
+            node.kind === 'tx'
+              ? 'utxoFlow.details.openTx'
+              : 'utxoFlow.details.openOutput'
+          )}
+          variant="outline"
+          style={styles.button}
+          onPress={onOpenDetails}
+        />
+      </SSHStack>
     </SSVStack>
   )
 }
 
 const styles = StyleSheet.create({
+  button: {
+    flex: 1
+  },
   panel: {
     borderColor: Colors.gray[700],
     borderRadius: Sizes.panel.borderRadius,
