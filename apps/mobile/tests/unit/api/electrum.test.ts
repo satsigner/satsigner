@@ -2,6 +2,7 @@ import * as bitcoinjs from 'bitcoinjs-lib'
 import TcpSocket from 'react-native-tcp-socket'
 
 import ElectrumClient from '@/api/electrum'
+import { ElectrumUtxosRefusedError } from '@/api/electrumRefusal'
 import {
   ELECTRUM_CONNECT_TIMEOUT_MS,
   ELECTRUM_CONNECT_TOR_TIMEOUT_MS
@@ -124,6 +125,37 @@ describe('electrumClient url validation', () => {
     expect(() =>
       ElectrumClient.fromUrl(`ssl://electrum.example.com:${port}`, 'bitcoin')
     ).toThrow('seems invalid')
+  })
+})
+
+describe('electrumClient refused UTXO requests', () => {
+  it.each([
+    { code: -32_603, message: 'Too many unspent transaction outputs (>0).' },
+    { code: 1, message: 'Too many unspent outputs' }
+  ])('names the server that answered with $message', async (refusal) => {
+    const client = makeClient()
+    stubInner(client).blockchainScripthash_listunspent.mockRejectedValue(
+      refusal
+    )
+
+    const failure = await client
+      .getAddressUtxos(ADDRESS)
+      .catch((error: unknown) => error)
+
+    expect(failure).toBeInstanceOf(ElectrumUtxosRefusedError)
+    expect(failure).toMatchObject({
+      cause: refusal,
+      message: "electrum.example.com can't list the coins of this address",
+      server: 'electrum.example.com'
+    })
+  })
+
+  it('passes a lost connection on unchanged', async () => {
+    const client = makeClient()
+    const lost = new Error('close connect')
+    stubInner(client).blockchainScripthash_listunspent.mockRejectedValue(lost)
+
+    await expect(client.getAddressUtxos(ADDRESS)).rejects.toBe(lost)
   })
 })
 

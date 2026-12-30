@@ -1,6 +1,7 @@
 import { toast } from 'sonner-native'
 
 import { ElectrumUnreachableError } from '@/api/electrumReachability'
+import { ElectrumUtxosRefusedError } from '@/api/electrumRefusal'
 import {
   createSyncFailureBatch,
   reportSyncFailure
@@ -43,5 +44,52 @@ describe('sync failure toasts', () => {
 
     expect(mockToastError).toHaveBeenCalledTimes(1)
     expect(mockToastError.mock.calls[0][0]).toContain('Fafe')
+  })
+
+  it('says that the server refused and suggests another one', () => {
+    reportSyncFailure(
+      'Fafe',
+      new ElectrumUtxosRefusedError('electrum.example.com', { code: 1 })
+    )
+
+    expect(mockToastError).toHaveBeenCalledWith(
+      "electrum.example.com can't list the coins of this address",
+      {
+        description: "Fafe wasn't synced. Choose another server in Settings."
+      }
+    )
+  })
+
+  it('sums up the accounts that one server refused', () => {
+    const batch = createSyncFailureBatch()
+    for (const name of ['Fafe', 'Support', 'Savings']) {
+      batch.report(
+        name,
+        new ElectrumUtxosRefusedError('electrum.example.com', { code: 1 })
+      )
+    }
+    batch.flush()
+
+    expect(mockToastError.mock.calls).toStrictEqual([
+      [
+        "electrum.example.com can't list the coins of this address",
+        {
+          description:
+            "3 accounts weren't synced. Choose another server in Settings."
+        }
+      ]
+    ])
+  })
+
+  it('blames the connection only when the server is unreachable', () => {
+    reportSyncFailure('Fafe', { code: -32_600, message: 'history too large' })
+    reportSyncFailure('Savings', new ElectrumUnreachableError('10.0.0.2:50001'))
+
+    const [refused, unreachable] = mockToastError.mock.calls.map((call) =>
+      JSON.stringify(call)
+    )
+    expect(refused).not.toContain('connection')
+    expect(refused).toContain('history too large')
+    expect(unreachable).toContain('Check your connection')
   })
 })

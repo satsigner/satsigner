@@ -9,6 +9,7 @@ declare module 'electrum-client' {
       options: Record<string, unknown>
     )
     timeout?: NodeJS.Timeout
+    host: string
     timeLastCall: number
     socket?: {
       destroy(): void

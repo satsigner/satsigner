@@ -1,4 +1,5 @@
 import { ElectrumUnreachableError } from '@/api/electrumReachability'
+import { ElectrumUtxosRefusedError } from '@/api/electrumRefusal'
 import { MS_PER_MINUTE } from '@/constants/time'
 import { t } from '@/locales'
 import { SyncTimeoutError } from '@/services/syncQueue'
@@ -22,13 +23,13 @@ describe('summarizeSyncFailures', () => {
         accountName: 'Fafe',
         kind: 'account',
         reason: `Electrum server ${HOME_NODE} is unreachable`,
-        server: HOME_NODE
+        serverIssue: { kind: 'unreachable', server: HOME_NODE }
       },
       {
         accountName: 'Support',
         kind: 'account',
         reason: `Electrum server ${HOME_NODE} is unreachable`,
-        server: HOME_NODE
+        serverIssue: { kind: 'unreachable', server: HOME_NODE }
       }
     ])
   })
@@ -46,7 +47,28 @@ describe('summarizeSyncFailures', () => {
         count: 4,
         kind: 'accounts',
         reason: `Electrum server ${HOME_NODE} is unreachable`,
-        server: HOME_NODE
+        serverIssue: { kind: 'unreachable', server: HOME_NODE }
+      }
+    ])
+  })
+
+  it('names the server that refused and merges its accounts', () => {
+    const notices = summarizeSyncFailures(
+      ['Fafe', 'Support', 'Savings'].map((accountName, index) => ({
+        accountName,
+        error: new ElectrumUtxosRefusedError('electrum.example.com', {
+          code: index,
+          message: `refusal ${index}`
+        })
+      }))
+    )
+
+    expect(notices).toStrictEqual([
+      {
+        count: 3,
+        kind: 'accounts',
+        reason: "electrum.example.com can't list the coins of this address",
+        serverIssue: { kind: 'refused', server: 'electrum.example.com' }
       }
     ])
   })
@@ -60,12 +82,12 @@ describe('summarizeSyncFailures', () => {
     ])
 
     expect(notices).toStrictEqual([
-      { count: 3, kind: 'accounts', reason: 'timeout', server: undefined },
+      { count: 3, kind: 'accounts', reason: 'timeout', serverIssue: undefined },
       {
         accountName: 'D',
         kind: 'account',
         reason: 'bad descriptor',
-        server: undefined
+        serverIssue: undefined
       }
     ])
   })
@@ -88,13 +110,13 @@ describe('summarizeSyncFailures', () => {
         count: 3,
         kind: 'accounts',
         reason: t('account.sync.stalled', { minutes: 2 }),
-        server: undefined
+        serverIssue: undefined
       },
       {
         count: 3,
         kind: 'accounts',
         reason: t('account.sync.stalled', { minutes: 5 }),
-        server: undefined
+        serverIssue: undefined
       }
     ])
   })
@@ -112,7 +134,7 @@ describe('summarizeSyncFailures', () => {
         accountName: 'Watch',
         kind: 'account',
         reason: 'history too large',
-        server: undefined
+        serverIssue: undefined
       }
     ])
   })
