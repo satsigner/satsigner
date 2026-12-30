@@ -1,12 +1,11 @@
 import { StyleSheet } from 'react-native'
 
+import SSNetworkLogModal from '@/components/networkLog/SSNetworkLogModal'
 import SSButton from '@/components/SSButton'
-import SSModal from '@/components/SSModal'
 import SSPressable from '@/components/SSPressable'
 import SSText from '@/components/SSText'
 import { NETWORK_LOG_FILTER_KEYS } from '@/constants/networkLog'
 import SSHStack from '@/layouts/SSHStack'
-import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
@@ -86,33 +85,30 @@ function SSNetworkLogFilterModal({
   visible
 }: SSNetworkLogFilterModalProps) {
   return (
-    <SSModal
+    <SSNetworkLogModal
       compact
       fullOpacity
-      label={t('common.close')}
       onClose={onClose}
       title={t('settings.developer.network.filters')}
       visible={visible}
     >
-      <SSScrollView style={styles.scroll}>
-        <SSVStack gap="lg">
-          {NETWORK_LOG_FILTER_KEYS.map((key) => (
-            <SSNetworkLogFilterGroup
-              filterKey={key}
-              key={key}
-              onToggle={onToggle}
-              options={options[key]}
-              selected={filters[key]}
-            />
-          ))}
-          <SSButton
-            label={t('common.reset')}
-            onPress={onReset}
-            variant="outline"
+      <SSVStack gap="lg">
+        {NETWORK_LOG_FILTER_KEYS.map((key) => (
+          <SSNetworkLogFilterGroup
+            filterKey={key}
+            key={key}
+            onToggle={onToggle}
+            options={options[key]}
+            selected={filters[key]}
           />
-        </SSVStack>
-      </SSScrollView>
-    </SSModal>
+        ))}
+        <SSButton
+          label={t('common.reset')}
+          onPress={onReset}
+          variant="outline"
+        />
+      </SSVStack>
+    </SSNetworkLogModal>
   )
 }
 
@@ -125,8 +121,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8
   },
   chipSelected: { backgroundColor: Colors.gray[700] },
-  options: { flexWrap: 'wrap' },
-  scroll: { alignSelf: 'stretch' }
+  options: { flexWrap: 'wrap' }
 })
 
 export default SSNetworkLogFilterModal

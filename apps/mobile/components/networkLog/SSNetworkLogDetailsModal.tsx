@@ -1,9 +1,6 @@
-import { StyleSheet } from 'react-native'
-
+import SSNetworkLogModal from '@/components/networkLog/SSNetworkLogModal'
 import SSClipboardCopy from '@/components/SSClipboardCopy'
-import SSModal from '@/components/SSModal'
 import SSText from '@/components/SSText'
-import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import type { NetworkLogEntry } from '@/types/models/NetworkLog'
@@ -41,31 +38,24 @@ function SSNetworkLogDetailsModal({
 }: SSNetworkLogDetailsModalProps) {
   const details = entry ? getNetworkLogDetails(entry) : []
   return (
-    <SSModal
-      label={t('common.close')}
+    <SSNetworkLogModal
       onClose={onClose}
       title={t('settings.developer.network.detail.title')}
       visible={entry !== null}
     >
-      <SSScrollView style={styles.scroll}>
-        <SSVStack>
-          {details.map(({ key, ...detail }) =>
-            key === 'endpoint' ? (
-              <SSClipboardCopy key={key} text={detail.value}>
-                <SSNetworkLogDetail {...detail} />
-              </SSClipboardCopy>
-            ) : (
-              <SSNetworkLogDetail key={key} {...detail} />
-            )
-          )}
-        </SSVStack>
-      </SSScrollView>
-    </SSModal>
+      <SSVStack>
+        {details.map(({ key, ...detail }) =>
+          key === 'endpoint' ? (
+            <SSClipboardCopy key={key} text={detail.value}>
+              <SSNetworkLogDetail {...detail} />
+            </SSClipboardCopy>
+          ) : (
+            <SSNetworkLogDetail key={key} {...detail} />
+          )
+        )}
+      </SSVStack>
+    </SSNetworkLogModal>
   )
 }
-
-const styles = StyleSheet.create({
-  scroll: { alignSelf: 'stretch' }
-})
 
 export default SSNetworkLogDetailsModal

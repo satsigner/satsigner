@@ -10,7 +10,7 @@ import type { SSButtonProps } from './SSButton'
 import SSModalToaster from './SSModalToaster'
 import SSText from './SSText'
 
-type SSModalProps = {
+export type SSModalProps = {
   visible: boolean
   fullOpacity?: boolean
   compact?: boolean
