@@ -230,7 +230,6 @@ function buildUtxoFlowGraph(account: UtxoFlowAccount): UtxoFlowGraph {
   const summary = {
     linkedUnspentCount: 0,
     mergeCount: 0,
-    sourceCount: 0,
     unspentCount: 0
   }
 
@@ -283,7 +282,6 @@ function buildUtxoFlowGraph(account: UtxoFlowAccount): UtxoFlowGraph {
     }
     nodes.push(txNode)
     nodeById.set(txid, txNode)
-    summary.sourceCount += isSource ? 1 : 0
     summary.mergeCount += linksNewSources ? 1 : 0
     for (const inputNode of inputNodes) {
       addEdge(inputNode.id, txid, inputNode.value)
@@ -345,18 +343,6 @@ function collectReachableIds(
       }
     }
   }
-}
-
-function getUtxoFlowAncestorIds(graph: UtxoFlowGraph, nodeId: string) {
-  const ancestorIds = new Set<string>()
-  collectReachableIds(nodeId, graph.parentIdsById, ancestorIds)
-  return ancestorIds
-}
-
-function getUtxoFlowDescendantIds(graph: UtxoFlowGraph, nodeId: string) {
-  const descendantIds = new Set<string>()
-  collectReachableIds(nodeId, graph.childIdsById, descendantIds)
-  return descendantIds
 }
 
 function getUtxoFlowLineageIds(graph: UtxoFlowGraph, nodeId: string) {
@@ -622,8 +608,6 @@ function getUtxoFlowNodeLabelText(
 export {
   buildUtxoFlowGraph,
   buildUtxoFlowView,
-  getUtxoFlowAncestorIds,
-  getUtxoFlowDescendantIds,
   getUtxoFlowLineageIds,
   getUtxoFlowNodeLabel,
   getUtxoFlowNodeLabelText,

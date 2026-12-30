@@ -5041,8 +5041,6 @@
     "details.output.senderChange": "Sender change",
     "details.output.change.unspent": "Unspent change",
     "details.output.change.spent": "Spent change",
-    "details.txid": "Transaction ID",
-    "details.outpoint": "Outpoint",
     "details.linkedSources": "Linked receives",
     "details.mergeWarning": "Merges coins from separate receives and links them on-chain.",
     "details.clear": "Clear selection"

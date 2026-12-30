@@ -9,8 +9,6 @@ import { formatNumber } from '@/utils/format'
 import {
   buildUtxoFlowGraph,
   buildUtxoFlowView,
-  getUtxoFlowAncestorIds,
-  getUtxoFlowDescendantIds,
   getUtxoFlowLineageIds,
   getUtxoFlowNodeLabelText,
   layoutUtxoFlow
@@ -190,7 +188,6 @@ describe('buildUtxoFlowGraph', () => {
     expect(graph.summary).toStrictEqual({
       linkedUnspentCount: 1,
       mergeCount: 1,
-      sourceCount: 2,
       unspentCount: 1
     })
   })
@@ -281,15 +278,9 @@ describe('lineage', () => {
     makeAccount([receiveA, receiveB, spendA, mergeCB], [])
   )
 
-  it('returns ancestors', () => {
-    expect(getUtxoFlowAncestorIds(graph, 'c:1')).toStrictEqual(
-      new Set(['c', 'a:0', 'a'])
-    )
-  })
-
-  it('returns descendants', () => {
-    expect(getUtxoFlowDescendantIds(graph, 'b:0')).toStrictEqual(
-      new Set(['d', 'd:0'])
+  it('returns node + ancestors + descendants', () => {
+    expect(getUtxoFlowLineageIds(graph, 'c:1')).toStrictEqual(
+      new Set(['c:1', 'c', 'a:0', 'a', 'd', 'd:0'])
     )
   })
 

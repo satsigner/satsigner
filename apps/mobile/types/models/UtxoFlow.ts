@@ -42,7 +42,6 @@ export type UtxoFlowEdge = {
 }
 
 export type UtxoFlowSummary = {
-  sourceCount: number
   unspentCount: number
   linkedUnspentCount: number
   mergeCount: number
