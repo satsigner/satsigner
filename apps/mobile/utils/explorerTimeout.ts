@@ -1,3 +1,4 @@
+import { ElectrumUtxosRefusedError } from '@/api/electrumRefusal'
 import {
   EXPLORER_QUERY_RETRY,
   EXPLORER_REQUEST_TIMEOUT_MS,
@@ -17,9 +18,12 @@ export function withExplorerTimeout<T>(promise: Promise<T>, url: string) {
 
 /**
  * Retries a failed explorer query once, but not one that already waited the
- * whole timeout: that would only double the wait before the error shows.
+ * whole timeout or that the server refused: that would only delay the error.
  */
 export function retryExplorerQuery(failureCount: number, error: unknown) {
+  if (error instanceof ElectrumUtxosRefusedError) {
+    return false
+  }
   const timedOut =
     error instanceof Error && error.message === EXPLORER_TIMEOUT_MESSAGE
   return !timedOut && failureCount < EXPLORER_QUERY_RETRY
