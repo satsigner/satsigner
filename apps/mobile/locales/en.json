@@ -1502,6 +1502,8 @@
     "label": "Label",
     "less": "Less",
     "feeChartFailed": "Could not load fee data. Check the mempool URL in Network settings.",
+    "externalLinkWarningMessage": "You are about to open an external website:\n\n%{url}",
+    "externalLinkWarningTitle": "Open external website?",
     "feeChartLoading": "Loading chart...",
     "feeChartStale": "Could not refresh fee data. Showing the last loaded chart.",
     "fetchNetworkData": "Fetch network data",

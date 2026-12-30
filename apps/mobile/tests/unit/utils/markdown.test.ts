@@ -163,4 +163,18 @@ describe('parseInlineSegments', () => {
       }
     ])
   })
+
+  it('parses bare http(s) URLs into link segments', () => {
+    expect(
+      parseInlineSegments('Read https://satsigner.com/docs for more.')
+    ).toStrictEqual([
+      { type: 'text', value: 'Read ' },
+      {
+        label: 'https://satsigner.com/docs',
+        type: 'link',
+        url: 'https://satsigner.com/docs'
+      },
+      { type: 'text', value: ' for more.' }
+    ])
+  })
 })

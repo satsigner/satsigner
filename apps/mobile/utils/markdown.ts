@@ -3,6 +3,7 @@ import type {
   MarkdownInlineSegment,
   VisibleMarkdownBlock
 } from '@/types/models/NostrMarkdown'
+import { parseTextLinks } from '@/utils/textLinks'
 import { isSafeHttpUrl } from '@/utils/url'
 
 const HEADING_RE = /^(#{1,6})\s+(.+)$/
@@ -124,6 +125,19 @@ export function parseMarkdownBlocks(content: string): MarkdownBlock[] {
   return blocks
 }
 
+function pushTextWithBareLinks(
+  segments: MarkdownInlineSegment[],
+  text: string
+) {
+  for (const part of parseTextLinks(text)) {
+    if (part.type === 'link') {
+      segments.push({ label: part.url, type: 'link', url: part.url })
+    } else if (part.value.length > 0) {
+      segments.push({ type: 'text', value: part.value })
+    }
+  }
+}
+
 export function parseInlineSegments(text: string): MarkdownInlineSegment[] {
   const segments: MarkdownInlineSegment[] = []
   let lastIndex = 0
@@ -133,7 +147,7 @@ export function parseInlineSegments(text: string): MarkdownInlineSegment[] {
     const start = match.index ?? 0
 
     if (start > lastIndex) {
-      segments.push({ type: 'text', value: text.slice(lastIndex, start) })
+      pushTextWithBareLinks(segments, text.slice(lastIndex, start))
     }
 
     if (token.startsWith('`') && token.endsWith('`')) {
@@ -169,7 +183,7 @@ export function parseInlineSegments(text: string): MarkdownInlineSegment[] {
   }
 
   if (lastIndex < text.length) {
-    segments.push({ type: 'text', value: text.slice(lastIndex) })
+    pushTextWithBareLinks(segments, text.slice(lastIndex))
   }
 
   if (segments.length === 0) {
