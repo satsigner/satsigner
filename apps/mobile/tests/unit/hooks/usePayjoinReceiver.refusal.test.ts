@@ -36,6 +36,7 @@ const utxo: Utxo = {
 const account: Account = {
   addresses: [],
   createdAt: new Date(0),
+  displayIndex: 0,
   id: 'account1',
   keyCount: 1,
   keys: [],
