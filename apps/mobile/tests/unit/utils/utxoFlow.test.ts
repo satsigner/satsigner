@@ -7,7 +7,10 @@ import { t } from '@/locales'
 import type { Address } from '@/types/models/Address'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
-import type { UtxoFlowAccount } from '@/types/models/UtxoFlow'
+import type {
+  UtxoFlowAccount,
+  UtxoFlowAmountPreferences
+} from '@/types/models/UtxoFlow'
 import { formatNumber } from '@/utils/format'
 import {
   buildUtxoFlowGraph,
@@ -130,6 +133,13 @@ const mergeCB = makeTx(
   [{ address: 'change2', value: 2200 }],
   4
 )
+
+const sats: UtxoFlowAmountPreferences = {
+  currencyUnit: 'sats',
+  privacyMode: false,
+  useZeroPadding: false
+}
+const hidden: UtxoFlowAmountPreferences = { ...sats, privacyMode: true }
 
 describe('buildUtxoFlowGraph', () => {
   it('returns no nodes for empty wallet', () => {
@@ -413,11 +423,6 @@ describe('getUtxoFlowNodeLabelText', () => {
   const graph = buildUtxoFlowGraph(
     makeAccount([receiveA], [makeUtxo('a:0', 1000)])
   )
-  const sats = {
-    currencyUnit: 'sats',
-    privacyMode: false,
-    useZeroPadding: false
-  } as const
 
   it('formats output amount in sats', () => {
     expect(
@@ -439,10 +444,7 @@ describe('getUtxoFlowNodeLabelText', () => {
   })
 
   it('masks amount in privacy mode', () => {
-    const text = getUtxoFlowNodeLabelText(getOutputNode(graph, 'a:0'), {
-      ...sats,
-      privacyMode: true
-    })
+    const text = getUtxoFlowNodeLabelText(getOutputNode(graph, 'a:0'), hidden)
     expect(text.amount).toBe(PRIVACY_MASK)
   })
 
@@ -464,7 +466,6 @@ describe('getUtxoFlowNodeLabelText', () => {
         'a:0': { label: 'salary', ref: 'a:0', type: 'output' }
       }
     })
-    const hidden = { ...sats, privacyMode: true }
     expect(
       getUtxoFlowNodeLabelText(getOutputNode(labeled, 'a:0'), hidden).caption
     ).toBe(PRIVACY_MASK)
@@ -474,7 +475,6 @@ describe('getUtxoFlowNodeLabelText', () => {
   })
 
   it('keeps unlabeled nodes unmasked in privacy mode', () => {
-    const hidden = { ...sats, privacyMode: true }
     expect(
       getUtxoFlowNodeLabelText(getOutputNode(graph, 'a:0'), hidden).caption
     ).toBe('')
@@ -521,12 +521,6 @@ describe('getUtxoFlowNodeAccessibilityLabel', () => {
     ),
     labels: { 'd:0': { label: 'savings', ref: 'd:0', type: 'output' } }
   })
-  const sats = {
-    currencyUnit: 'sats',
-    privacyMode: false,
-    useZeroPadding: false
-  } as const
-  const hidden = { ...sats, privacyMode: true }
 
   it('reads state + amount + label of output', () => {
     const label = getUtxoFlowNodeAccessibilityLabel(
