@@ -7,7 +7,9 @@ import DeveloperNetwork from '@/app/(authenticated)/(tabs)/(signer,explorer,conv
 import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
 import SSNetworkLogRow from '@/components/SSNetworkLogRow'
+import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
+import { useNetworkLogStore } from '@/store/networkLog'
 import { useNetworkLogSettingsStore } from '@/store/networkLogSettings'
 import { resetNetworkLog } from '@/tests/utils/networkLog'
 import { required } from '@/tests/utils/required'
@@ -80,6 +82,18 @@ describe('developer network page', () => {
       getRoot().findByType(SSTextInput).props.onChangeText('price')
     )
     expect(getRowUrls()).toStrictEqual(['https://a.b/price'])
+  })
+
+  it('shows duration beside event name', async () => {
+    const [entry] = useNetworkLogStore.getState().entries
+    await act(() =>
+      useNetworkLogStore.getState().setEntries([{ ...entry, durationMs: 42 }])
+    )
+    const texts = getRoot()
+      .findAllByType(SSText)
+      .map(({ props }) => props.children)
+    expect(texts).toContain('priceFetch (42 ms)')
+    expect(texts).not.toContain('42 ms')
   })
 
   it('exports only matching entries', async () => {

@@ -26,16 +26,20 @@ const STATUS_COLORS: Record<NetworkStatus, string> = {
 function SSNetworkLogRow({ entry, visibleFields }: SSNetworkLogRowProps) {
   const isVisible = (field: NetworkLogField) => visibleFields.includes(field)
   const statusLabel = t(`settings.developer.network.status.${entry.status}`)
+  const duration =
+    isVisible('duration') && entry.durationMs !== undefined
+      ? `(${entry.durationMs} ms)`
+      : ''
+  const title = [isVisible('event') ? entry.event : '', duration]
+    .filter(Boolean)
+    .join(' ')
   const tags = [
     isVisible('protocol') && entry.protocol,
     isVisible('method') && entry.method,
     isVisible('method') && entry.operation,
     isVisible('context') && entry.context,
     isVisible('source') &&
-      t(`settings.developer.network.source.${entry.source}`),
-    isVisible('duration') &&
-      entry.durationMs !== undefined &&
-      `${entry.durationMs} ms`
+      t(`settings.developer.network.source.${entry.source}`)
   ].filter((tag) => typeof tag === 'string')
 
   return (
@@ -54,7 +58,7 @@ function SSNetworkLogRow({ entry, visibleFields }: SSNetworkLogRowProps) {
           ) : null}
         </SSHStack>
       ) : null}
-      {isVisible('event') ? <SSText size="sm">{entry.event}</SSText> : null}
+      {title ? <SSText size="sm">{title}</SSText> : null}
       {isVisible('url') ? (
         <SSText color="muted" selectable size="xs" type="mono">
           {entry.url}
