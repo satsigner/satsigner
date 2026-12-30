@@ -26,7 +26,8 @@ import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import { SigningCancelledError } from '@/utils/errors'
 import {
   isAlreadyHasProposalError,
-  isMailboxExpiredError
+  isMailboxExpiredError,
+  isTerminalFinalizeError
 } from '@/utils/payjoinErrors'
 import {
   compactError,
@@ -82,16 +83,6 @@ function isNativeSessionMissingError(message: string): boolean {
 
 function shouldReplaceMailbox(message: string): boolean {
   return isMailboxExpiredError(message)
-}
-
-/**
- * Errors that no amount of re-polling or re-finalizing can fix: the session
- * stays in `error` and the user must start a new receive.
- */
-function isTerminalFinalizeError(message: string): boolean {
-  return /no utxos to contribute|missing proposal state|missing directory post|missing board destination|missing payment|missing receive script/i.test(
-    message
-  )
 }
 
 /**

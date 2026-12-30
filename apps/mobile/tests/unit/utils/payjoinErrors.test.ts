@@ -1,7 +1,8 @@
 import {
   isAlreadyHasProposalError,
   isMailboxExpiredError,
-  isMissingPaymentError
+  isMissingPaymentError,
+  isTerminalFinalizeError
 } from '@/utils/payjoinErrors'
 
 describe('isAlreadyHasProposalError', () => {
@@ -48,5 +49,21 @@ describe('isMissingPaymentError', () => {
   it('matches only a proposal that does not pay the receiver', () => {
     expect(isMissingPaymentError('Protocol error: Missing payment.')).toBe(true)
     expect(isMissingPaymentError('server rejected board')).toBe(false)
+  })
+})
+
+describe('isTerminalFinalizeError', () => {
+  it('treats seen-input and persisted storage rejections as terminal', () => {
+    expect(isTerminalFinalizeError('ReceiverPersistedError.Storage')).toBe(true)
+    expect(
+      isTerminalFinalizeError('ReceiverPersistedError: Storage(InputSeen)')
+    ).toBe(true)
+    expect(isTerminalFinalizeError('Input was already seen before')).toBe(true)
+    expect(isTerminalFinalizeError('missing receive script')).toBe(true)
+  })
+
+  it('keeps transient errors retryable', () => {
+    expect(isTerminalFinalizeError('network timeout')).toBe(false)
+    expect(isTerminalFinalizeError('HTTP 503 Service Unavailable')).toBe(false)
   })
 })

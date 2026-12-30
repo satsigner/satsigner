@@ -26,8 +26,19 @@ function isMissingPaymentError(message: string): boolean {
   return message.toLowerCase().includes('missing payment')
 }
 
+/**
+ * Errors that no amount of re-polling or re-finalizing can fix: the session
+ * stays in `error` and the user must start a new receive.
+ */
+function isTerminalFinalizeError(message: string): boolean {
+  return /no utxos to contribute|missing proposal state|missing directory post|missing board destination|missing payment|missing receive script|input.*seen|seen before|already seen|receiverpersistederror\.storage|storage\(/i.test(
+    message
+  )
+}
+
 export {
   isAlreadyHasProposalError,
   isMailboxExpiredError,
-  isMissingPaymentError
+  isMissingPaymentError,
+  isTerminalFinalizeError
 }

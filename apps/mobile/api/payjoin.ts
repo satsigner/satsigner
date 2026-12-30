@@ -48,7 +48,10 @@ import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import { SigningCancelledError } from '@/utils/errors'
 import { isSuccessfulHttpStatus } from '@/utils/http'
 import { isLegacyPayjoinBoard } from '@/utils/payjoinBoard'
-import { isMissingPaymentError } from '@/utils/payjoinErrors'
+import {
+  isMissingPaymentError,
+  isTerminalFinalizeError
+} from '@/utils/payjoinErrors'
 import {
   compactError,
   mailboxFromEndpoint,
@@ -1851,8 +1854,9 @@ async function fallBackToBoardingWallet(
 ): Promise<BoardProposalOutcome> {
   const { session } = params
   const reason = compactError(error)
-  // The sender's transaction pays someone else, so nothing falls back.
-  if (isMissingPaymentError(reason)) {
+  // The sender's transaction pays someone else or failed a terminal check
+  // (such as a rejected previously seen input), so do not retry or fall back.
+  if (isMissingPaymentError(reason) || isTerminalFinalizeError(reason)) {
     throw error
   }
   payjoinWarn('board payjoin falls back to the original payment', {
