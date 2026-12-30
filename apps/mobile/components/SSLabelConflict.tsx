@@ -54,7 +54,7 @@ export function detectConflcits(
       continue
     }
     const current = currentLabelsDict[incoming.ref]
-    if (current.label === incoming.label) {
+    if (current.label === '' || current.label === incoming.label) {
       continue
     }
     conflicts.push([current, incoming])
@@ -298,7 +298,11 @@ function SSLabelConflict({ conflicts, onResolve }: SSLabelConflictProps) {
             <SSButton
               label={t('common.confirm')}
               variant="secondary"
-              disabled={results.some((label) => label.label === '')}
+              disabled={results.some((label, index) => {
+                const effectiveStrategy =
+                  conflictStrategyPerLabel[index] ?? conflictStrategy
+                return effectiveStrategy === 'manual' && label.label === ''
+              })}
               onPress={() => onResolve(results)}
               style={styles.button}
             />

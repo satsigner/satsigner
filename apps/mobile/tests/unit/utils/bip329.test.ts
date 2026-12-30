@@ -330,4 +330,18 @@ describe('csv to labels', () => {
     ]
     expect(bip329parser.CSV(bip329export.CSV(labels))).toStrictEqual(labels)
   })
+
+  it('omits empty labels from CSV, JSON, and JSONL exports', () => {
+    const labels = [
+      { label: '', ref: TXID, type: 'tx' as const },
+      { label: 'kept', ref: TXID, type: 'tx' as const }
+    ]
+    expect(bip329export.JSON(labels)).toBe(
+      JSON.stringify([{ label: 'kept', ref: TXID, type: 'tx' }])
+    )
+    expect(bip329export.JSONL(labels)).toBe(
+      JSON.stringify({ label: 'kept', ref: TXID, type: 'tx' })
+    )
+    expect(bip329export.CSV(labels)).toBe(`type,ref,spendable,label\ntx,${TXID},,kept`)
+  })
 })
