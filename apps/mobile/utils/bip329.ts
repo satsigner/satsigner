@@ -279,6 +279,18 @@ export function nonEmptyLabels(labels: Label[]): Label[] {
   return labels.filter((label) => label.label !== '')
 }
 
+/** Keeps the stored fields, such as `spendable`, that an import leaves out. */
+export function withStoredFields(
+  incomingLabels: Label[],
+  storedLabels: Label[]
+): Label[] {
+  const storedByRef = new Map(storedLabels.map((label) => [label.ref, label]))
+  return incomingLabels.map((label) => ({
+    ...storedByRef.get(label.ref),
+    ...label
+  }))
+}
+
 function labelsToCSV(labels: Label[]) {
   const CsvHeaderItems = ['type', 'ref', 'spendable', 'label'] as const
   const CsvHeader = CsvHeaderItems.join(',')
