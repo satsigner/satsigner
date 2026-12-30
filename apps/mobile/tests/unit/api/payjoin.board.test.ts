@@ -420,26 +420,25 @@ describe('payjoin ark boarding', () => {
     nativeFinalize.mockRestore()
   })
 
-  it('still falls back when finalize reports ReceiverPersistedError.Storage', async () => {
+  it('falls back without an answer when the library refuses the proposal', async () => {
     const session = await createBoardSessionWithOriginal()
+    const refusal =
+      'ReceiverPersistedError.Storage: Protocol error: The receiver rejected the original PSBT.'
     const nativeFinalize = jest
       .spyOn(payjoinNative, 'receiverFinalizeWithoutInputs')
-      .mockRejectedValue(new Error('ReceiverPersistedError.Storage'))
+      .mockRejectedValue(new Error(refusal))
     const posts: string[] = []
 
-    try {
-      const finalized = await finalize(session, recordingFetch(posts))
+    const finalized = await finalize(session, recordingFetch(posts))
 
-      expect(finalized).toMatchObject({
-        error: 'ReceiverPersistedError.Storage',
-        nativeState: undefined,
-        status: 'fallback'
-      })
-      expect(posts).toStrictEqual([buildOriginalPsbt()])
-      expect(boardArkPsbtMock).not.toHaveBeenCalled()
-    } finally {
-      nativeFinalize.mockRestore()
-    }
+    expect(finalized).toMatchObject({
+      error: refusal,
+      nativeState: undefined,
+      status: 'fallback'
+    })
+    expect(posts).toHaveLength(0)
+    expect(boardArkPsbtMock).not.toHaveBeenCalled()
+    nativeFinalize.mockRestore()
   })
 
   it('repeats a failed post with the same board and no second cosign', async () => {
