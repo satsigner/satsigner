@@ -21,7 +21,11 @@ import { Colors } from '@/styles'
 import type { Bip329FileType, Label } from '@/types/bips/329'
 import { bip329FileTypes } from '@/types/bips/329'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
-import { bip329importMimes, bip329parser } from '@/utils/bip329'
+import {
+  bip329importMimes,
+  bip329parser,
+  withStoredFields
+} from '@/utils/bip329'
 import { pickFile } from '@/utils/filesystem'
 
 export default function ImportLabels() {
@@ -62,8 +66,11 @@ export default function ImportLabels() {
   }
 
   function tryImportLabels(content: string) {
-    const labels = bip329parser[importType](content)
     const currentLabels = Object.values(account?.labels || [])
+    const labels = withStoredFields(
+      bip329parser[importType](content),
+      currentLabels
+    )
     const conflicts = detectConflcits(currentLabels, labels)
     if (conflicts.length > 0) {
       setPendingLabels(labels)
