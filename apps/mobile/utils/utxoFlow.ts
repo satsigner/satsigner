@@ -593,14 +593,19 @@ function layoutUtxoFlow(view: UtxoFlowView): UtxoFlowLayout {
   }
 }
 
+function getUtxoFlowNodeLabel(node: UtxoFlowNode, privacyMode: boolean) {
+  return privacyMode && node.label ? PRIVACY_MASK : node.label
+}
+
 function getUtxoFlowNodeLabelText(
   node: UtxoFlowNode,
   { currencyUnit, privacyMode, useZeroPadding }: UtxoFlowAmountPreferences
 ): UtxoFlowNodeLabelText {
+  const label = trimNodeLabel(getUtxoFlowNodeLabel(node, privacyMode))
   if (node.kind === 'tx') {
     return {
       amount: '',
-      caption: trimNodeLabel(node.label) || formatTxId(node.txid, 'compact'),
+      caption: label || formatTxId(node.txid, 'compact'),
       unit: ''
     }
   }
@@ -609,7 +614,7 @@ function getUtxoFlowNodeLabelText(
     amount: privacyMode
       ? PRIVACY_MASK
       : formatNumber(node.value, 0, isBtcFormat),
-    caption: trimNodeLabel(node.label),
+    caption: label,
     unit: currencyUnit === 'btc' ? t('bitcoin.btc') : t('bitcoin.sats')
   }
 }
@@ -620,6 +625,7 @@ export {
   getUtxoFlowAncestorIds,
   getUtxoFlowDescendantIds,
   getUtxoFlowLineageIds,
+  getUtxoFlowNodeLabel,
   getUtxoFlowNodeLabelText,
   layoutUtxoFlow
 }

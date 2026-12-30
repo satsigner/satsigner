@@ -447,6 +447,33 @@ describe('getUtxoFlowNodeLabelText', () => {
     ).toBe('salary')
   })
 
+  it('masks output + tx labels in privacy mode', () => {
+    const labeled = buildUtxoFlowGraph({
+      ...makeAccount([receiveA], []),
+      labels: {
+        a: { label: 'employer', ref: 'a', type: 'tx' },
+        'a:0': { label: 'salary', ref: 'a:0', type: 'output' }
+      }
+    })
+    const hidden = { ...sats, privacyMode: true }
+    expect(
+      getUtxoFlowNodeLabelText(getOutputNode(labeled, 'a:0'), hidden).caption
+    ).toBe(PRIVACY_MASK)
+    expect(
+      getUtxoFlowNodeLabelText(getTxNode(labeled, 'a'), hidden).caption
+    ).toBe(PRIVACY_MASK)
+  })
+
+  it('keeps unlabeled nodes unmasked in privacy mode', () => {
+    const hidden = { ...sats, privacyMode: true }
+    expect(
+      getUtxoFlowNodeLabelText(getOutputNode(graph, 'a:0'), hidden).caption
+    ).toBe('')
+    expect(
+      getUtxoFlowNodeLabelText(getTxNode(graph, 'a'), hidden).caption
+    ).toBe('a')
+  })
+
   it('falls back to short txid for unlabeled tx', () => {
     const text = getUtxoFlowNodeLabelText(getTxNode(graph, 'a'), sats)
     expect(text).toStrictEqual({ amount: '', caption: 'a', unit: '' })

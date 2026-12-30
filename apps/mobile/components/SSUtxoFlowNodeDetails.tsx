@@ -10,6 +10,7 @@ import type {
   UtxoFlowNode
 } from '@/types/models/UtxoFlow'
 import { formatTxId } from '@/utils/format'
+import { getUtxoFlowNodeLabel } from '@/utils/utxoFlow'
 
 import SSAmountDisplay from './SSAmountDisplay'
 import SSButton from './SSButton'
@@ -67,7 +68,9 @@ function SSUtxoFlowNodeDetails({
           noColor
         />
       </SSHStack>
-      <SSText size="sm">{node.label || t('utxo.noLabel')}</SSText>
+      <SSText size="sm">
+        {getUtxoFlowNodeLabel(node, privacyMode) || t('utxo.noLabel')}
+      </SSText>
       <SSText size="xs" color="muted">
         {`${t('utxoFlow.details.linkedSources')}: ${node.sourceTxids.size}`}
       </SSText>
