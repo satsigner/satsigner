@@ -6,6 +6,12 @@ import {
   withReceiverRefusalReason
 } from '@/utils/payjoinErrors'
 
+function refusal(reason: string) {
+  return Object.assign(new Error('ReceiverPersistedError.Storage'), {
+    inner: [{ toString: () => reason }]
+  })
+}
+
 describe('isAlreadyHasProposalError', () => {
   it('matches extract and processResponse proposal-already-present errors', () => {
     expect(
@@ -70,12 +76,6 @@ describe('isTerminalFinalizeError', () => {
 })
 
 describe('withReceiverRefusalReason', () => {
-  function refusal(reason: string) {
-    return Object.assign(new Error('ReceiverPersistedError.Storage'), {
-      inner: [{ toString: () => reason }]
-    })
-  }
-
   it('adds the reason the bindings keep apart from the message', () => {
     const { message } = withReceiverRefusalReason(
       refusal('Protocol error: Missing payment.')

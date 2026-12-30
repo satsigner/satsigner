@@ -114,13 +114,11 @@ describe('usePayjoinReceiver', () => {
       .mocked(finalizeReceiverPayjoin)
       .mockRejectedValueOnce(new Error(REFUSAL))
       .mockReturnValue(Promise.race([]))
-    jest
-      .mocked(pollReceiverSession)
-      .mockImplementation(({ session }) =>
-        Promise.resolve({
-          session: { ...session, status: 'proposal_received' }
-        })
-      )
+    jest.mocked(pollReceiverSession).mockImplementation(({ session }) =>
+      Promise.resolve({
+        session: { ...session, status: 'proposal_received' }
+      })
+    )
     const receiver: { current: Receiver | null } = { current: null }
     function Harness() {
       receiver.current = usePayjoinReceiver({
