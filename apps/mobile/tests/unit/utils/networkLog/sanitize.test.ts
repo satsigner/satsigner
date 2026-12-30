@@ -120,6 +120,15 @@ describe('sanitizeNetworkUrl', () => {
     expect(Math.min(...durations)).toBeLessThan(MAX_SANITIZE_MS)
   })
 
+  it.each([
+    ['label + hex', `${'nsec'.repeat(1000)}${'a'.repeat(4000)}z`],
+    ['label + spaces', `${'seed'.repeat(500)}${' '.repeat(6000)}z`]
+  ])('masks %s without stalling', (_name, text) => {
+    const start = performance.now()
+    sanitizeNetworkUrl(`https://a.b/${text}.png`, 'nostrImageFetch')
+    expect(performance.now() - start).toBeLessThan(MAX_SANITIZE_MS)
+  })
+
   it('caps length', () => {
     const url = `https://a.b/${'x/'.repeat(5000)}`
     expect(sanitizeNetworkUrl(url, 'unknownRequest').length).toBeLessThan(2100)

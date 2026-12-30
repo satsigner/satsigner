@@ -7,8 +7,10 @@ const EXTENDED_PRIVATE_KEY = new RegExp(`\\b[a-zA-Z]prv[${BASE58}]{100,}`, 'g')
 const NOSTR_SECRET_KEY = new RegExp(`\\bnsec1[${BECH32}]{20,}`, 'gi')
 // Mainnet (5, K, L) and testnet (9, c) WIF private keys.
 const WIF_PRIVATE_KEY = new RegExp(`\\b[5KLc9][${BASE58}]{50,51}\\b`, 'g')
+// Repeats are bounded: strangers choose some of this text, and open ones
+// backtrack for seconds on a crafted image URL.
 const LABELLED_HEX_SECRET =
-  /(\b\w*(?:priv|secret|seed|nsec|macaroon)\w*(?:\s+key)?["']?\s*[:=]?\s*["']?)(?:0x)?[0-9a-fA-F]{64,128}\b/gi
+  /((?:priv|secret|seed|nsec|macaroon)\w{0,32}(?:\s{1,8}key)?["']?\s{0,8}[:=]?\s{0,8}["']?)(?:0x)?[0-9a-f]{64,128}\b/gi
 const CASHU_TOKEN = /\bcashu[AB][A-Za-z0-9+/=_-]+/g
 const LND_MACAROON_HEX = /\b0201036c6e64[0-9a-fA-F]+/gi
 const LND_MACAROON_B64 = /\bAgEDbG5k[A-Za-z0-9+/=_-]+/g
