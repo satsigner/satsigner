@@ -494,6 +494,18 @@ export default function AccountSettings() {
           />
         </SSVStack>
         <SSVStack>
+          <SSButton
+            style={styles.button}
+            label={t('utxoFlow.manage')}
+            variant="subtle"
+            onPress={() =>
+              router.navigate(
+                `/signer/bitcoin/account/${currentAccountId}/utxoFlow`
+              )
+            }
+          />
+        </SSVStack>
+        <SSVStack>
           <SSHStack>
             <SSButton
               style={styles.button}
