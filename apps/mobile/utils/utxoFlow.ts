@@ -5,6 +5,8 @@ import {
   UTXO_FLOW_BARYCENTER_MAX_NODES,
   UTXO_FLOW_BARYCENTER_SWEEPS,
   UTXO_FLOW_COLUMN_WIDTH_PX,
+  UTXO_FLOW_DEFAULT_FILTERS,
+  UTXO_FLOW_FILTER_AUTO_OFF_NODE_COUNT,
   UTXO_FLOW_LINK_WIDTH_MAX_PX,
   UTXO_FLOW_LINK_WIDTH_MIN_PX,
   UTXO_FLOW_NODE_RADIUS_MAX_PX,
@@ -352,6 +354,21 @@ function getUtxoFlowLineageIds(graph: UtxoFlowGraph, nodeId: string) {
   return lineageIds
 }
 
+function isUtxoFlowFilterHeavy(key: keyof UtxoFlowFilters, nodeCount: number) {
+  const autoOffNodeCount = UTXO_FLOW_FILTER_AUTO_OFF_NODE_COUNT[key]
+  return autoOffNodeCount !== undefined && nodeCount > autoOffNodeCount
+}
+
+function getUtxoFlowDefaultFilters(nodeCount: number): UtxoFlowFilters {
+  return {
+    ...UTXO_FLOW_DEFAULT_FILTERS,
+    showExternal: !isUtxoFlowFilterHeavy('showExternal', nodeCount),
+    showLabels: !isUtxoFlowFilterHeavy('showLabels', nodeCount),
+    showSenderChange: !isUtxoFlowFilterHeavy('showSenderChange', nodeCount),
+    showSpent: !isUtxoFlowFilterHeavy('showSpent', nodeCount)
+  }
+}
+
 function isNodeShown(
   node: UtxoFlowNode,
   filters: UtxoFlowFilters,
@@ -647,10 +664,12 @@ function getUtxoFlowNodeAccessibilityLabel(
 export {
   buildUtxoFlowGraph,
   buildUtxoFlowView,
+  getUtxoFlowDefaultFilters,
   getUtxoFlowLineageIds,
   getUtxoFlowNodeAccessibilityLabel,
   getUtxoFlowNodeLabel,
   getUtxoFlowNodeLabelText,
   getUtxoFlowNodeTitle,
+  isUtxoFlowFilterHeavy,
   layoutUtxoFlow
 }

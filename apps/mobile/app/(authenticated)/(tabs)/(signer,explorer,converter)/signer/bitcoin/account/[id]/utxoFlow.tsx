@@ -3,12 +3,12 @@ import { useState } from 'react'
 import { StyleSheet } from 'react-native'
 
 import SSCheckbox from '@/components/SSCheckbox'
+import SSModal from '@/components/SSModal'
 import type { SSTextProps } from '@/components/SSText'
 import SSText from '@/components/SSText'
 import SSUtxoFlowChart from '@/components/SSUtxoFlowChart'
 import SSUtxoFlowLegend from '@/components/SSUtxoFlowLegend'
 import SSUtxoFlowNodeDetails from '@/components/SSUtxoFlowNodeDetails'
-import { UTXO_FLOW_DEFAULT_FILTERS } from '@/constants/utxoFlow'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
@@ -21,7 +21,9 @@ import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import {
   buildUtxoFlowGraph,
   buildUtxoFlowView,
+  getUtxoFlowDefaultFilters,
   getUtxoFlowLineageIds,
+  isUtxoFlowFilterHeavy,
   layoutUtxoFlow
 } from '@/utils/utxoFlow'
 
@@ -42,22 +44,57 @@ export default function UtxoFlowPage() {
     state.accounts.find((a) => a.id === id)
   )
   const { currencyUnit, privacyMode, useZeroPadding } = useDisplayPreferences()
-  const [filters, setFilters] = useState(UTXO_FLOW_DEFAULT_FILTERS)
+  const [filterOverrides, setFilterOverrides] = useState<
+    Partial<UtxoFlowFilters>
+  >({})
   const [selectedId, setSelectedId] = useState<string>()
+  const [heavyFilterToConfirm, setHeavyFilterToConfirm] =
+    useState<keyof UtxoFlowFilters>()
 
   if (!account) {
     return <Redirect href="/" />
   }
 
   const graph = buildUtxoFlowGraph(account)
+  const nodeCount = graph.nodes.length
+  const filters = {
+    ...getUtxoFlowDefaultFilters(nodeCount),
+    ...filterOverrides
+  }
+  const hasHeavyFilterOff = FILTER_OPTIONS.some(
+    ({ key }) => !filters[key] && isUtxoFlowFilterHeavy(key, nodeCount)
+  )
+  const heavyFilterOption = FILTER_OPTIONS.find(
+    ({ key }) => key === heavyFilterToConfirm
+  )
   const selectedNode = selectedId ? graph.nodeById.get(selectedId) : undefined
   const lineageIds = selectedNode
     ? getUtxoFlowLineageIds(graph, selectedNode.id)
     : undefined
   const layout = layoutUtxoFlow(buildUtxoFlowView(graph, filters, lineageIds))
 
+  function setFilter(key: keyof UtxoFlowFilters, isOn: boolean) {
+    setFilterOverrides((current) => ({ ...current, [key]: isOn }))
+  }
+
   function toggleFilter(key: keyof UtxoFlowFilters) {
-    setFilters((current) => ({ ...current, [key]: !current[key] }))
+    const isTurningOn = !filters[key]
+    if (isTurningOn && isUtxoFlowFilterHeavy(key, nodeCount)) {
+      setHeavyFilterToConfirm(key)
+      return
+    }
+    setFilter(key, isTurningOn)
+  }
+
+  function closeHeavyFilterWarning() {
+    setHeavyFilterToConfirm(undefined)
+  }
+
+  function confirmHeavyFilter() {
+    if (heavyFilterToConfirm) {
+      setFilter(heavyFilterToConfirm, true)
+    }
+    closeHeavyFilterWarning()
   }
 
   function clearSelection() {
@@ -104,9 +141,14 @@ export default function UtxoFlowPage() {
             />
           ))}
         </SSHStack>
+        {hasHeavyFilterOff && (
+          <SSText size="xs" color="muted">
+            {t('utxoFlow.heavy.notice')}
+          </SSText>
+        )}
         <SSUtxoFlowLegend />
       </SSVStack>
-      {graph.nodes.length === 0 ? (
+      {nodeCount === 0 ? (
         <SSText color="muted" center style={styles.empty}>
           {t('utxoFlow.empty')}
         </SSText>
@@ -132,6 +174,22 @@ export default function UtxoFlowPage() {
           onClear={clearSelection}
         />
       )}
+      <SSModal
+        visible={heavyFilterOption !== undefined}
+        title={t('utxoFlow.heavy.title')}
+        confirmLabel={t('utxoFlow.heavy.confirm')}
+        confirmVariant="secondary"
+        onConfirm={confirmHeavyFilter}
+        onClose={closeHeavyFilterWarning}
+      >
+        {heavyFilterOption && (
+          <SSText color="muted" center>
+            {t('utxoFlow.heavy.description', {
+              feature: t(heavyFilterOption.labelKey)
+            })}
+          </SSText>
+        )}
+      </SSModal>
     </SSMainLayout>
   )
 }

@@ -1,5 +1,8 @@
 import { PRIVACY_MASK } from '@/constants/privacy'
-import { UTXO_FLOW_DEFAULT_FILTERS } from '@/constants/utxoFlow'
+import {
+  UTXO_FLOW_DEFAULT_FILTERS,
+  UTXO_FLOW_FILTER_AUTO_OFF_NODE_COUNT
+} from '@/constants/utxoFlow'
 import { t } from '@/locales'
 import type { Address } from '@/types/models/Address'
 import type { Transaction } from '@/types/models/Transaction'
@@ -9,9 +12,11 @@ import { formatNumber } from '@/utils/format'
 import {
   buildUtxoFlowGraph,
   buildUtxoFlowView,
+  getUtxoFlowDefaultFilters,
   getUtxoFlowLineageIds,
   getUtxoFlowNodeAccessibilityLabel,
   getUtxoFlowNodeLabelText,
+  isUtxoFlowFilterHeavy,
   layoutUtxoFlow
 } from '@/utils/utxoFlow'
 
@@ -519,5 +524,42 @@ describe('getUtxoFlowNodeAccessibilityLabel', () => {
     expect(label).not.toMatch(/\d|savings/)
     expect(label).toContain(t('utxoFlow.a11y.amountHidden'))
     expect(label).toContain(t('utxoFlow.a11y.labelHidden'))
+  })
+})
+
+describe('heavy filters', () => {
+  it('keeps every feature on for small graph', () => {
+    expect(getUtxoFlowDefaultFilters(0)).toStrictEqual(
+      UTXO_FLOW_DEFAULT_FILTERS
+    )
+    expect(getUtxoFlowDefaultFilters(200)).toStrictEqual(
+      UTXO_FLOW_DEFAULT_FILTERS
+    )
+  })
+
+  it('turns features off one by one as graph grows', () => {
+    expect(getUtxoFlowDefaultFilters(201)).toStrictEqual({
+      ...UTXO_FLOW_DEFAULT_FILTERS,
+      showLabels: false
+    })
+    expect(getUtxoFlowDefaultFilters(501)).toStrictEqual({
+      ...UTXO_FLOW_DEFAULT_FILTERS,
+      showExternal: false,
+      showLabels: false,
+      showSenderChange: false
+    })
+    expect(getUtxoFlowDefaultFilters(1001).showSpent).toBe(false)
+  })
+
+  it.each(Object.entries(UTXO_FLOW_FILTER_AUTO_OFF_NODE_COUNT))(
+    'turns %s off by default past its limit',
+    (key, limit) => {
+      const defaults = Object.entries(getUtxoFlowDefaultFilters(limit + 1))
+      expect(defaults).toContainEqual([key, false])
+    }
+  )
+
+  it('skips warning for lineage filter', () => {
+    expect(isUtxoFlowFilterHeavy('onlyLineage', 10_000)).toBe(false)
   })
 })

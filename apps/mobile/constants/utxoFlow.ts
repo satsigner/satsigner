@@ -9,6 +9,15 @@ export const UTXO_FLOW_DEFAULT_FILTERS: UtxoFlowFilters = {
   showSpent: true
 }
 
+export const UTXO_FLOW_FILTER_AUTO_OFF_NODE_COUNT: Partial<
+  Record<keyof UtxoFlowFilters, number>
+> = {
+  showExternal: 500,
+  showLabels: 200,
+  showSenderChange: 500,
+  showSpent: 1000
+}
+
 export const UTXO_FLOW_COLUMN_WIDTH_PX = 110
 export const UTXO_FLOW_ROW_HEIGHT_PX = 72
 export const UTXO_FLOW_PADDING_PX = 40
