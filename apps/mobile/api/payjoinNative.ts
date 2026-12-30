@@ -73,6 +73,7 @@ import type {
 } from '@/types/payjoin'
 import { isStringArray } from '@/utils/array'
 import { isRecord } from '@/utils/object'
+import { withReceiverRefusalReason } from '@/utils/payjoinErrors'
 import { payjoinWarn } from '@/utils/payjoinLog'
 import { extractPayjoinOriginalPsbt } from '@/utils/payjoinOriginalPsbt'
 import {
@@ -281,7 +282,7 @@ const EMPTY_REQUEST: PayjoinNativeRequest = {
 /** UniFFI throws structured error objects; surface their message as an Error. */
 function toError(error: unknown): Error {
   if (error instanceof Error) {
-    return error
+    return withReceiverRefusalReason(error)
   }
   if (error && typeof error === 'object' && 'inner' in error) {
     const { inner } = error
