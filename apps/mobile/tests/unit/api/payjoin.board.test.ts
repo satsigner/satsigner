@@ -420,6 +420,28 @@ describe('payjoin ark boarding', () => {
     nativeFinalize.mockRestore()
   })
 
+  it('still falls back when finalize reports ReceiverPersistedError.Storage', async () => {
+    const session = await createBoardSessionWithOriginal()
+    const nativeFinalize = jest
+      .spyOn(payjoinNative, 'receiverFinalizeWithoutInputs')
+      .mockRejectedValue(new Error('ReceiverPersistedError.Storage'))
+    const posts: string[] = []
+
+    try {
+      const finalized = await finalize(session, recordingFetch(posts))
+
+      expect(finalized).toMatchObject({
+        error: 'ReceiverPersistedError.Storage',
+        nativeState: undefined,
+        status: 'fallback'
+      })
+      expect(posts).toStrictEqual([buildOriginalPsbt()])
+      expect(boardArkPsbtMock).not.toHaveBeenCalled()
+    } finally {
+      nativeFinalize.mockRestore()
+    }
+  })
+
   it('repeats a failed post with the same board and no second cosign', async () => {
     const session = await createBoardSessionWithOriginal()
     const posts: string[] = []
