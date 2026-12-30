@@ -16,6 +16,7 @@ import {
   getUtxoFlowLineageIds,
   getUtxoFlowNodeAccessibilityLabel,
   getUtxoFlowNodeLabelText,
+  getUtxoFlowNodeTitle,
   isUtxoFlowFilterHeavy,
   layoutUtxoFlow,
   setUtxoFlowFilterOverride
@@ -484,6 +485,30 @@ describe('getUtxoFlowNodeLabelText', () => {
   it('falls back to short txid for unlabeled tx', () => {
     const text = getUtxoFlowNodeLabelText(getTxNode(graph, 'a'), sats)
     expect(text).toStrictEqual({ amount: '', caption: 'a', unit: '' })
+  })
+})
+
+describe('getUtxoFlowNodeTitle', () => {
+  const graph = buildUtxoFlowGraph(
+    makeAccount(
+      [receiveA, receiveB, spendA],
+      [makeUtxo('b:0', 2000), makeUtxo('c:1', 300)]
+    )
+  )
+  const spentGraph = buildUtxoFlowGraph(
+    makeAccount([receiveA, spendA, mergeCB], [])
+  )
+
+  it.each([
+    ['unspent', getOutputNode(graph, 'b:0'), 'output.unspent'],
+    ['spent', getOutputNode(spentGraph, 'a:0'), 'output.spent'],
+    ['payment', getOutputNode(graph, 'c:0'), 'output.external'],
+    ['sender change', getOutputNode(graph, 'a:1'), 'output.senderChange'],
+    ['unspent change', getOutputNode(graph, 'c:1'), 'output.change.unspent'],
+    ['spent change', getOutputNode(spentGraph, 'c:1'), 'output.change.spent'],
+    ['tx', getTxNode(graph, 'a'), 'tx']
+  ])('titles %s node', (_, node, key) => {
+    expect(getUtxoFlowNodeTitle(node)).toBe(t(`utxoFlow.details.${key}`))
   })
 })
 
