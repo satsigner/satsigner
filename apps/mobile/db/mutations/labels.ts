@@ -4,6 +4,7 @@ import type {
 } from 'react-native-nitro-sqlite'
 
 import type { Label } from '@/types/bips/329'
+import { formatChangeLabel } from '@/utils/autoLabel'
 
 import { bulkInsert } from '../bulkInsert'
 import { runTransaction } from '../connection'
@@ -208,6 +209,9 @@ function cascadeAddrLabel(accountId: string, addr: string, label: string) {
 }
 
 function cascadeTxLabel(accountId: string, txid: string, label: string) {
+  const hasLabel = Boolean(label.trim())
+  const changeLabel = hasLabel ? formatChangeLabel(label) : label
+
   runTransaction((tx) => {
     // 1. Set/update the tx label
     tx.execute(
@@ -220,55 +224,111 @@ function cascadeTxLabel(accountId: string, txid: string, label: string) {
       [label, txid, accountId]
     )
 
-    // 2. Cascade to unlabeled outputs (vout)
+    // 2. Cascade to unlabeled outputs (vout), formatting internal outputs as change
     tx.execute(
       `INSERT OR IGNORE INTO labels (ref, account_id, type, label)
-       SELECT (o.tx_id || ':' || o.output_index), ?, 'output', ?
+       SELECT (o.tx_id || ':' || o.output_index), ?, 'output',
+         CASE
+           WHEN a.keychain = 'internal' OR u.keychain = 'internal' THEN ?
+           ELSE ?
+         END
        FROM tx_outputs o
+       LEFT JOIN addresses a ON a.address = o.address AND a.account_id = o.account_id
+       LEFT JOIN utxos u ON u.txid = o.tx_id AND u.vout = o.output_index AND u.account_id = o.account_id
        WHERE o.tx_id = ? AND o.account_id = ?
          AND NOT EXISTS (
            SELECT 1 FROM labels l
            WHERE l.ref = (o.tx_id || ':' || o.output_index) AND l.account_id = ?
          )`,
-      [accountId, label, txid, accountId, accountId]
+      [accountId, changeLabel, label, txid, accountId, accountId]
     )
+
+    if (hasLabel) {
+      // Upgrade bare "[change]" / "[decoy]" output labels on internal outputs
+      tx.execute(
+        `UPDATE labels SET label = ?
+         WHERE account_id = ? AND type = 'output'
+           AND LOWER(TRIM(label)) IN ('[change]', '[decoy]')
+           AND ref IN (
+             SELECT (o.tx_id || ':' || o.output_index)
+             FROM tx_outputs o
+             LEFT JOIN addresses a ON a.address = o.address AND a.account_id = o.account_id
+             LEFT JOIN utxos u ON u.txid = o.tx_id AND u.vout = o.output_index AND u.account_id = o.account_id
+             WHERE o.tx_id = ? AND o.account_id = ?
+               AND (a.keychain = 'internal' OR u.keychain = 'internal')
+           )`,
+        [changeLabel, accountId, txid, accountId]
+      )
+    }
+
     tx.execute(
-      `UPDATE utxos SET label = ?
+      `UPDATE utxos SET label = CASE WHEN keychain = 'internal' THEN ? ELSE ? END
        WHERE account_id = ? AND txid = ?
          AND NOT EXISTS (
            SELECT 1 FROM labels l
            WHERE l.ref = (utxos.txid || ':' || utxos.vout)
              AND l.account_id = ? AND l.type = 'output'
-             AND l.label != ?
+             AND l.label != CASE WHEN utxos.keychain = 'internal' THEN ? ELSE ? END
          )`,
-      [label, accountId, txid, accountId, label]
+      [changeLabel, label, accountId, txid, accountId, changeLabel, label]
     )
     tx.execute(
-      `UPDATE tx_outputs SET label = ?
+      `UPDATE tx_outputs SET label = CASE
+         WHEN EXISTS (
+           SELECT 1 FROM addresses a
+           WHERE a.address = tx_outputs.address AND a.account_id = tx_outputs.account_id
+             AND a.keychain = 'internal'
+         ) THEN ?
+         ELSE ?
+       END
        WHERE tx_id = ? AND account_id = ?
          AND NOT EXISTS (
            SELECT 1 FROM labels l
            WHERE l.ref = (tx_outputs.tx_id || ':' || tx_outputs.output_index)
              AND l.account_id = ?
-             AND l.label != ?
+             AND l.label != CASE
+               WHEN EXISTS (
+                 SELECT 1 FROM addresses a
+                 WHERE a.address = tx_outputs.address AND a.account_id = tx_outputs.account_id
+                   AND a.keychain = 'internal'
+               ) THEN ?
+               ELSE ?
+             END
          )`,
-      [label, txid, accountId, accountId, label]
+      [changeLabel, label, txid, accountId, accountId, changeLabel, label]
     )
 
-    // 3. Cascade to unlabeled addresses from outputs
+    // 3. Cascade to unlabeled addresses from outputs, formatting internal addresses as change
     tx.execute(
       `INSERT OR IGNORE INTO labels (ref, account_id, type, label)
-       SELECT o.address, ?, 'addr', ?
+       SELECT o.address, ?, 'addr',
+         CASE WHEN a.keychain = 'internal' THEN ? ELSE ? END
        FROM tx_outputs o
+       LEFT JOIN addresses a ON a.address = o.address AND a.account_id = o.account_id
        WHERE o.tx_id = ? AND o.account_id = ?
          AND o.address IS NOT NULL AND o.address != ''
          AND NOT EXISTS (
            SELECT 1 FROM labels l WHERE l.ref = o.address AND l.account_id = ?
          )`,
-      [accountId, label, txid, accountId, accountId]
+      [accountId, changeLabel, label, txid, accountId, accountId]
     )
+
+    if (hasLabel) {
+      tx.execute(
+        `UPDATE labels SET label = ?
+         WHERE account_id = ? AND type = 'addr'
+           AND LOWER(TRIM(label)) IN ('[change]', '[decoy]')
+           AND ref IN (
+             SELECT o.address FROM tx_outputs o
+             JOIN addresses a ON a.address = o.address AND a.account_id = o.account_id
+             WHERE o.tx_id = ? AND o.account_id = ? AND a.keychain = 'internal'
+           )`,
+        [changeLabel, accountId, txid, accountId]
+      )
+    }
+
     tx.execute(
-      `UPDATE addresses SET label = ?
+      `UPDATE addresses SET label = CASE WHEN keychain = 'internal' THEN ? ELSE ? END
        WHERE account_id = ?
          AND address IN (
            SELECT o.address FROM tx_outputs o
@@ -277,66 +337,18 @@ function cascadeTxLabel(accountId: string, txid: string, label: string) {
          AND NOT EXISTS (
            SELECT 1 FROM labels l
            WHERE l.ref = addresses.address AND l.account_id = ?
-             AND l.label != ?
+             AND l.label != CASE WHEN addresses.keychain = 'internal' THEN ? ELSE ? END
          )`,
-      [label, accountId, txid, accountId, accountId, label]
-    )
-
-    // 4. Cascade to unlabeled inputs (previous outputs)
-    tx.execute(
-      `INSERT OR IGNORE INTO labels (ref, account_id, type, label)
-       SELECT (i.prev_txid || ':' || i.prev_vout), ?, 'output', ?
-       FROM tx_inputs i
-       WHERE i.tx_id = ? AND i.account_id = ?
-         AND NOT EXISTS (
-           SELECT 1 FROM labels l
-           WHERE l.ref = (i.prev_txid || ':' || i.prev_vout) AND l.account_id = ?
-         )`,
-      [accountId, label, txid, accountId, accountId]
-    )
-    tx.execute(
-      `UPDATE tx_outputs SET label = ?
-       WHERE account_id = ?
-         AND (tx_id, output_index) IN (
-           SELECT i.prev_txid, i.prev_vout FROM tx_inputs i
-           WHERE i.tx_id = ? AND i.account_id = ?
-         )
-         AND NOT EXISTS (
-           SELECT 1 FROM labels l
-           WHERE l.ref = (tx_outputs.tx_id || ':' || tx_outputs.output_index)
-             AND l.account_id = ?
-             AND l.label != ?
-         )`,
-      [label, accountId, txid, accountId, accountId, label]
-    )
-
-    // 5. Cascade to addresses of inputs via referenced tx_outputs
-    tx.execute(
-      `INSERT OR IGNORE INTO labels (ref, account_id, type, label)
-       SELECT o.address, ?, 'addr', ?
-       FROM tx_inputs i
-       JOIN tx_outputs o ON o.tx_id = i.prev_txid AND o.output_index = i.prev_vout AND o.account_id = ?
-       WHERE i.tx_id = ? AND i.account_id = ?
-         AND o.address IS NOT NULL AND o.address != ''
-         AND NOT EXISTS (
-           SELECT 1 FROM labels l WHERE l.ref = o.address AND l.account_id = ?
-         )`,
-      [accountId, label, accountId, txid, accountId, accountId]
-    )
-    tx.execute(
-      `UPDATE addresses SET label = ?
-       WHERE account_id = ?
-         AND address IN (
-           SELECT o.address FROM tx_inputs i
-           JOIN tx_outputs o ON o.tx_id = i.prev_txid AND o.output_index = i.prev_vout AND o.account_id = ?
-           WHERE i.tx_id = ? AND i.account_id = ?
-         )
-         AND NOT EXISTS (
-           SELECT 1 FROM labels l
-           WHERE l.ref = addresses.address AND l.account_id = ?
-             AND l.label != ?
-         )`,
-      [label, accountId, accountId, txid, accountId, accountId, label]
+      [
+        changeLabel,
+        label,
+        accountId,
+        txid,
+        accountId,
+        accountId,
+        changeLabel,
+        label
+      ]
     )
   })
 }

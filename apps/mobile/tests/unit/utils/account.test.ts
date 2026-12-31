@@ -668,6 +668,131 @@ describe('updateAccountObjectLabels', () => {
     expect(result.transactions[0].vin[0].label).toBe('payment (input 0)')
     expect(result.transactions[0].vout[0].label).toBe('payment (output 0)')
   })
+
+  it('does not turn multiple bare [change] outputs into "[change], [change], [change]"', () => {
+    const account = makeAccount({
+      addresses: [
+        {
+          address: 'bc1qchg1',
+          keychain: 'internal',
+          label: '',
+          summary: { balance: 0, satsInMempool: 0, transactions: 1, utxos: 1 },
+          transactions: ['tx-sw'],
+          utxos: []
+        },
+        {
+          address: 'bc1qchg2',
+          keychain: 'internal',
+          label: '',
+          summary: { balance: 0, satsInMempool: 0, transactions: 1, utxos: 1 },
+          transactions: ['tx-sw'],
+          utxos: []
+        },
+        {
+          address: 'bc1qchg3',
+          keychain: 'internal',
+          label: '',
+          summary: { balance: 0, satsInMempool: 0, transactions: 1, utxos: 1 },
+          transactions: ['tx-sw'],
+          utxos: []
+        }
+      ],
+      labels: {
+        bc1qchg1: { label: '[change]', ref: 'bc1qchg1', type: 'addr' },
+        bc1qchg2: { label: '[change]', ref: 'bc1qchg2', type: 'addr' },
+        bc1qchg3: { label: '[change]', ref: 'bc1qchg3', type: 'addr' }
+      },
+      transactions: [
+        {
+          id: 'tx-sw',
+          label: '',
+          lockTimeEnabled: false,
+          prices: {},
+          received: 30_000,
+          sent: 50_000,
+          type: 'send',
+          vin: [],
+          vout: [
+            { address: 'bc1qpayee', script: '', value: 19_000 },
+            { address: 'bc1qchg1', script: '', value: 10_000 },
+            { address: 'bc1qchg2', script: '', value: 10_000 },
+            { address: 'bc1qchg3', script: '', value: 10_000 }
+          ]
+        }
+      ]
+    })
+    const result = updateAccountObjectLabels(account)
+    expect(result.transactions[0].label).toBe('')
+    expect(result.labels['tx-sw']).toBeUndefined()
+  })
+
+  it('heals legacy repeated [change] labels and derives change label from tx label', () => {
+    const account = makeAccount({
+      addresses: [
+        {
+          address: 'bc1qchg',
+          keychain: 'internal',
+          label: '',
+          summary: { balance: 0, satsInMempool: 0, transactions: 1, utxos: 1 },
+          transactions: ['tx-1'],
+          utxos: []
+        }
+      ],
+      labels: {
+        'tx-1': { label: 'Rent', ref: 'tx-1', type: 'tx' },
+        'tx-1:1': {
+          label: '[change], [change], [change]',
+          ref: 'tx-1:1',
+          type: 'output'
+        },
+        'tx-old': {
+          label: '[change], [change], [change]',
+          ref: 'tx-old',
+          type: 'tx'
+        }
+      },
+      transactions: [
+        {
+          id: 'tx-1',
+          label: '',
+          lockTimeEnabled: false,
+          prices: {},
+          received: 10_000,
+          sent: 50_000,
+          type: 'send',
+          vin: [],
+          vout: [
+            { address: 'bc1qpayee', script: '', value: 39_000 },
+            { address: 'bc1qchg', script: '', value: 10_000 }
+          ]
+        },
+        {
+          id: 'tx-old',
+          label: '',
+          lockTimeEnabled: false,
+          prices: {},
+          received: 10_000,
+          sent: 50_000,
+          type: 'send',
+          vin: [],
+          vout: [{ address: 'bc1qpayee', script: '', value: 39_000 }]
+        }
+      ],
+      utxos: [
+        {
+          addressTo: 'bc1qchg',
+          keychain: 'internal',
+          label: '',
+          txid: 'tx-1',
+          value: 10_000,
+          vout: 1
+        }
+      ]
+    })
+    const result = updateAccountObjectLabels(account)
+    expect(result.transactions[1].label).toBe('')
+    expect(result.utxos[0].label).toBe('[change] Rent')
+  })
 })
 
 describe('hasStoredMnemonic', () => {

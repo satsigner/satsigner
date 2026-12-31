@@ -107,6 +107,35 @@ describe('accountLabelMemory', () => {
     expect(updated.addresses[0]?.label).toBe('Payroll')
   })
 
+  it('formats internal change UTXOs and addresses and upgrades bare [change]', () => {
+    const base = makeAccount()
+    const internalAccount = {
+      ...base,
+      addresses: [{ ...base.addresses[0], keychain: 'internal' as const }],
+      labels: {
+        tb1qaddr1: {
+          label: '[change]',
+          ref: 'tb1qaddr1',
+          type: 'addr' as const
+        },
+        'tx1:0': {
+          label: '[change]',
+          ref: 'tx1:0',
+          type: 'output' as const
+        }
+      },
+      utxos: [
+        { ...base.utxos[0], keychain: 'internal' as const, label: '[change]' }
+      ]
+    }
+
+    const updated = applyTxLabelToAccount(internalAccount, 'tx1', 'Rent')
+
+    expect(updated.transactions[0]?.label).toBe('Rent')
+    expect(updated.utxos[0]?.label).toBe('[change] Rent')
+    expect(updated.addresses[0]?.label).toBe('[change] Rent')
+  })
+
   it('cascades a utxo label to unlabeled tx and address', () => {
     const updated = applyUtxoLabelToAccount(makeAccount(), 'tx1', 0, 'Savings')
 

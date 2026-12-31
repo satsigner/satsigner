@@ -10,6 +10,11 @@ import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
 import type { Network } from '@/types/settings/blockchain'
 import { getAccountTotalBalance } from '@/utils/account'
+import {
+  extractInheritedInputTags,
+  formatChangeLabel,
+  resolveChangeContext
+} from '@/utils/autoLabel'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import {
   labelWithPayeeName,
@@ -136,18 +141,33 @@ function getSentOutputVouts(
   )
 }
 
+const STONEWALL_DECOY_LOCAL_ID_PREFIX = 'stonewallFakeMix'
+
 function isDefaultChangeOutput(output: Pick<Output, 'label'>) {
   return output.label === t('sign.changeAddressLabelDefault')
 }
 
+function isStonewallDecoyOutput(output: Pick<Output, 'kind' | 'localId'>) {
+  return (
+    output.kind === 'fakeMix' ||
+    Boolean(output.localId?.startsWith(STONEWALL_DECOY_LOCAL_ID_PREFIX))
+  )
+}
+
 /**
  * The label an output keeps once sent: the default change label becomes the
- * change label that names the transaction, as the BIP329 labels do.
+ * change (or Stonewall decoy) label with context and inherited input tags.
  */
-function sentOutputLabel(output: Pick<Output, 'label'>, txLabel: string) {
-  return isDefaultChangeOutput(output)
-    ? t('sign.changeAddressLabelFinal', { txlabel: txLabel })
-    : output.label
+function sentOutputLabel(
+  output: Pick<Output, 'kind' | 'label' | 'localId'>,
+  changeContext: string,
+  inheritedTags: string[] = []
+) {
+  if (!isDefaultChangeOutput(output)) {
+    return output.label
+  }
+  const role = isStonewallDecoyOutput(output) ? 'decoy' : 'change'
+  return formatChangeLabel(changeContext, inheritedTags, role)
 }
 
 function isReturnedBuilderOutput(
@@ -224,23 +244,40 @@ function outputLabels(
  * BIP329 labels for a sent transaction. They are kept in the account labels
  * and applied when the wallet data is fetched.
  */
-function buildSentTransactionLabels({
-  includePayeeName,
-  outputs,
-  txid,
-  vouts
-}: Pick<
-  SentTransaction,
-  'includePayeeName' | 'outputs' | 'txid' | 'vouts'
->): Label[] {
+function buildSentTransactionLabels(
+  {
+    includePayeeName,
+    inputs = [],
+    outputs,
+    replacesTxid,
+    txid,
+    vouts
+  }: Pick<
+    SentTransaction,
+    'includePayeeName' | 'outputs' | 'replacesTxid' | 'txid' | 'vouts'
+  > &
+    Partial<Pick<SentTransaction, 'inputs'>>,
+  ownAddresses?: Set<string>
+): Label[] {
   const txLabel = getSentTransactionLabel(outputs, includePayeeName)
+  const changeContext = resolveChangeContext({
+    inputs,
+    outputs,
+    ownAddresses,
+    replacesTxid,
+    txLabel
+  })
+  const inheritedTags = extractInheritedInputTags(inputs)
   const labels: Label[] = []
 
   for (const [index, output] of outputs.entries()) {
     if (isDefaultChangeOutput(output)) {
       continue
     }
-    const label = payeeOutputLabel(output, includePayeeName)
+    const label = payeeOutputLabel(output, includePayeeName).trim()
+    if (!label) {
+      continue
+    }
     labels.push(...outputLabels(txid, vouts[index], label), {
       label,
       ref: output.to,
@@ -248,14 +285,16 @@ function buildSentTransactionLabels({
     })
   }
 
-  labels.push({ label: txLabel, ref: txid, type: 'tx' })
+  if (txLabel) {
+    labels.push({ label: txLabel, ref: txid, type: 'tx' })
+  }
 
-  // A Stonewall send has more than one change output: each gets the label.
+  // A Stonewall send has more than one change output: each gets its role label.
   for (const [index, output] of outputs.entries()) {
     if (!isDefaultChangeOutput(output)) {
       continue
     }
-    const changeLabel = sentOutputLabel(output, txLabel)
+    const changeLabel = sentOutputLabel(output, changeContext, inheritedTags)
     labels.push(...outputLabels(txid, vouts[index], changeLabel), {
       label: changeLabel,
       ref: output.to,
@@ -340,6 +379,14 @@ function addSentTransactionToAccount(
     .filter((output) => isReturnedBuilderOutput(output, ownAddresses))
     .reduce((sum, output) => sum + output.amount, 0)
   const txLabel = getSentTransactionLabel(outputs, includePayeeName)
+  const changeContext = resolveChangeContext({
+    inputs,
+    outputs,
+    ownAddresses,
+    replacesTxid,
+    txLabel
+  })
+  const inheritedTags = extractInheritedInputTags(inputs)
 
   const optimisticTx: Transaction = {
     blockHeight: undefined,
@@ -365,8 +412,13 @@ function addSentTransactionToAccount(
       address: output.to,
       kind: output.kind,
       label: sentOutputLabel(
-        { label: payeeOutputLabel(output, includePayeeName) },
-        txLabel
+        {
+          kind: output.kind,
+          label: payeeOutputLabel(output, includePayeeName),
+          localId: output.localId
+        },
+        changeContext,
+        inheritedTags
       ),
       script: addressScriptBytes(output.to, account.network),
       value: output.amount
@@ -402,7 +454,7 @@ function addSentTransactionToAccount(
       returnedUtxos.push({
         addressTo: output.to,
         keychain,
-        label: sentOutputLabel(output, txLabel) || '',
+        label: sentOutputLabel(output, changeContext, inheritedTags) || '',
         timestamp: new Date(),
         txid,
         value: output.amount,
