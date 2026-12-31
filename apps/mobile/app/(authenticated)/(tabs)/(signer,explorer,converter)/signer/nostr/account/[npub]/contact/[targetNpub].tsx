@@ -4,11 +4,12 @@ import { nip19 } from 'nostr-tools'
 import { useState } from 'react'
 import { ActivityIndicator, StyleSheet } from 'react-native'
 
-import { SSIconQR } from '@/components/icons'
+import { SSIconChatBubble, SSIconQR } from '@/components/icons'
 import SSButton from '@/components/SSButton'
 import SSContactProfileQrOverlay from '@/components/SSContactProfileQrOverlay'
 import SSIconButton from '@/components/SSIconButton'
 import SSNostrFeedTabs from '@/components/SSNostrFeedTabs'
+import SSNostrFollowButton from '@/components/SSNostrFollowButton'
 import SSNostrHeroCard from '@/components/SSNostrHeroCard'
 import SSNostrKeyQRModal from '@/components/SSNostrKeyQRModal'
 import SSNostrZapSheets from '@/components/SSNostrZapSheets'
@@ -20,6 +21,7 @@ import {
 } from '@/constants/headerChrome'
 import { NOSTR_PRIVACY_MASK } from '@/constants/nostr'
 import { useNostrContactProfile } from '@/hooks/useNostrContactProfile'
+import { useNostrFollowToggle } from '@/hooks/useNostrFollowToggle'
 import { useNostrZapFlow } from '@/hooks/useNostrZapFlow'
 import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
@@ -40,6 +42,7 @@ import {
 import { getNostrIdentityRelays } from '@/utils/nostrContacts'
 import {
   nostrAuthorProfileHref,
+  nostrChatThreadHref,
   nostrZapDetailHref
 } from '@/utils/nostrNavigation'
 
@@ -92,8 +95,16 @@ export default function NostrContactProfile() {
     npub,
     relays: effectiveRelays
   })
+  const followToggle = useNostrFollowToggle({
+    owner,
+    relays: effectiveRelays,
+    targetPubkeyHex
+  })
   const { paymentMethods } = zapFlow.sheets
   const showZapButton = Boolean(targetIdentity.lud16 && zapFlow.canZap)
+  const canMessage = Boolean(
+    owner?.nsec && !owner.isWatchOnly && !followToggle.isSelf
+  )
 
   const contactNprofile = targetPubkeyHex
     ? encodeContactNprofile(targetPubkeyHex, effectiveRelays)
@@ -157,6 +168,13 @@ export default function NostrContactProfile() {
     router.navigate(nostrAuthorProfileHref(npub, authorNpub))
   }
 
+  function handleMessagePress() {
+    if (!npub || !targetNpub) {
+      return
+    }
+    router.navigate(nostrChatThreadHref(npub, targetNpub, 'nip17'))
+  }
+
   if (!targetPubkeyHex) {
     return (
       <SSMainLayout>
@@ -189,17 +207,32 @@ export default function NostrContactProfile() {
       <Stack.Screen
         options={{
           headerRight: () => (
-            <SSIconButton
-              accessibilityLabel={t('common.showQR')}
-              style={styles.headerQrButton}
-              onPress={handleShowNpubQr}
-            >
-              <SSIconQR
-                color={Colors.gray[200]}
-                height={HEADER_INLINE_ICON_SIZE}
-                width={HEADER_INLINE_ICON_SIZE}
-              />
-            </SSIconButton>
+            <SSHStack gap="none" style={styles.headerActions}>
+              {canMessage ? (
+                <SSIconButton
+                  accessibilityLabel={t('nostrIdentity.contact.message')}
+                  style={HEADER_CHROME_HIT_BOX}
+                  onPress={handleMessagePress}
+                >
+                  <SSIconChatBubble
+                    color={Colors.gray[200]}
+                    height={HEADER_INLINE_ICON_SIZE}
+                    width={HEADER_INLINE_ICON_SIZE}
+                  />
+                </SSIconButton>
+              ) : null}
+              <SSIconButton
+                accessibilityLabel={t('common.showQR')}
+                style={HEADER_CHROME_HIT_BOX}
+                onPress={handleShowNpubQr}
+              >
+                <SSIconQR
+                  color={Colors.gray[200]}
+                  height={HEADER_INLINE_ICON_SIZE}
+                  width={HEADER_INLINE_ICON_SIZE}
+                />
+              </SSIconButton>
+            </SSHStack>
           ),
           headerTitle: () => (
             <SSText uppercase>{t('nostrIdentity.contact.title')}</SSText>
@@ -216,11 +249,30 @@ export default function NostrContactProfile() {
           header={
             <SSVStack gap="md">
               <SSNostrHeroCard
+                about={contactProfile?.about}
                 identity={targetIdentity}
                 nip05Valid={nip05Valid ?? null}
                 privacyMode={privacyMode}
               />
-              <SSVStack gap="md" style={styles.content}>
+              <SSVStack gap="sm" style={styles.content}>
+                {!followToggle.isSelf && !owner.isWatchOnly ? (
+                  <SSHStack gap="sm" style={styles.actionRow}>
+                    <SSNostrFollowButton
+                      disabled={!followToggle.canFollow}
+                      isFollowing={followToggle.isFollowing}
+                      loading={followToggle.isPending}
+                      onPress={followToggle.toggleFollow}
+                    />
+                    {canMessage ? (
+                      <SSButton
+                        label={t('nostrIdentity.contact.message')}
+                        onPress={handleMessagePress}
+                        style={styles.halfButton}
+                        variant="outline"
+                      />
+                    ) : null}
+                  </SSHStack>
+                ) : null}
                 <SSHStack gap="sm" style={styles.actionRow}>
                   {showZapButton ? (
                     <SSButton
@@ -322,8 +374,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0
   },
-  headerQrButton: {
-    ...HEADER_CHROME_HIT_BOX,
+  headerActions: {
     marginRight: -HEADER_CHROME_EDGE_NUDGE
   }
 })

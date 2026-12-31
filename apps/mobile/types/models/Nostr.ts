@@ -243,6 +243,7 @@ export const NostrKeysSchema = z.object({
 })
 
 export const NostrKind0ProfileSchema = z.object({
+  about: z.string().optional(),
   banner: z.string().optional(),
   displayName: z.string().optional(),
   lud16: z.string().optional(),

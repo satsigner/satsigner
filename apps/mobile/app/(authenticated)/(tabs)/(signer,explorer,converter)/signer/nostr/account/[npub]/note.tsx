@@ -33,6 +33,7 @@ import {
 } from '@/components/SSNostrFeedNoteRow'
 import SSNostrNoteActions from '@/components/SSNostrNoteActions'
 import SSNostrNoteReactions from '@/components/SSNostrNoteReactions'
+import SSNostrNoteRepliesSection from '@/components/SSNostrNoteRepliesSection'
 import SSNostrPollOptions from '@/components/SSNostrPollOptions'
 import SSNostrSourceBanner from '@/components/SSNostrSourceBanner'
 import SSNostrZapSheets from '@/components/SSNostrZapSheets'
@@ -56,6 +57,10 @@ import {
   useNostrNoteLookupFetch
 } from '@/hooks/useNostrNoteFetch'
 import { useNostrNoteReactionsFetch } from '@/hooks/useNostrNoteReactionsFetch'
+import {
+  useNostrNoteReplies,
+  useNostrNoteReplyPublish
+} from '@/hooks/useNostrNoteReplies'
 import { useNostrNoteZapsFetch } from '@/hooks/useNostrNoteZapsFetch'
 import { useNostrPollVote } from '@/hooks/useNostrPollVote'
 import { useNostrProfilesFetch } from '@/hooks/useNostrProfilesFetch'
@@ -234,11 +239,32 @@ export default function NostrNotePage() {
     eventId: noteEventId,
     relays: effectiveRelays
   })
+  const repliesQuery = useNostrNoteReplies({
+    enabled: Boolean(noteEvent) && noteEventId.length > 0 && !privacyMode,
+    eventId: noteEventId,
+    ownPubkeys,
+    relays: effectiveRelays
+  })
+  const replyPublish = useNostrNoteReplyPublish({
+    eventId: noteEventId,
+    nsec: identity?.nsec,
+    ownPubkeys,
+    parentNote:
+      noteEvent && noteEventId
+        ? { id: noteEventId, pubkey: noteEvent.pubkey, tags: noteEvent.tags }
+        : null,
+    relays: effectiveRelays
+  })
   const scrollViewRef = useRef<KeyboardAwareScrollViewRef>(null)
   const reactionsSectionY = useRef(0)
+  const repliesSectionY = useRef(0)
 
   function handleReactionsLayout(event: LayoutChangeEvent) {
     reactionsSectionY.current = event.nativeEvent.layout.y
+  }
+
+  function handleRepliesLayout(event: LayoutChangeEvent) {
+    repliesSectionY.current = event.nativeEvent.layout.y
   }
 
   function handleLikeCountPress() {
@@ -246,6 +272,33 @@ export default function NostrNotePage() {
       animated: true,
       y: reactionsSectionY.current
     })
+  }
+
+  function handleReplyPress() {
+    scrollViewRef.current?.scrollTo({
+      animated: true,
+      y: repliesSectionY.current
+    })
+  }
+
+  function handleReplyNotePress(payload: {
+    id: string
+    kind: number
+    pubkey: string
+  }) {
+    if (!npub) {
+      return
+    }
+    const nevent = nip19.neventEncode({
+      author: payload.pubkey,
+      id: payload.id,
+      kind: payload.kind
+    })
+    router.push(nostrNoteHref(npub, nevent))
+  }
+
+  async function handlePublishReply(text: string) {
+    await replyPublish.mutateAsync(text)
   }
 
   function handleLoadMoreReactions() {
@@ -956,7 +1009,9 @@ export default function NostrNotePage() {
                 likedByMe={engagement.likedByMe}
                 onLikeCountPress={handleLikeCountPress}
                 onLikePress={engagement.handleLikePress}
+                onReplyPress={handleReplyPress}
                 onRepostPress={engagement.handleRepostPress}
+                replyCount={repliesQuery.replies.length}
                 repostCount={engagement.repostCount}
                 repostedByMe={engagement.repostedByMe}
                 showCounts={!privacyMode}
@@ -1664,6 +1719,22 @@ export default function NostrNotePage() {
                   </SSPressable>
                 ) : null}
               </SSVStack>
+            ) : null}
+
+            {fetched && noteEventId && !privacyMode ? (
+              <View onLayout={handleRepliesLayout}>
+                <SSNostrNoteRepliesSection
+                  canReply={Boolean(identity?.nsec && !identity.isWatchOnly)}
+                  isLoading={repliesQuery.isLoading}
+                  isPublishing={replyPublish.isPending}
+                  onAuthorPress={navigateToNostrProfile}
+                  onNotePress={handleReplyNotePress}
+                  onPublishReply={handlePublishReply}
+                  privacyMode={privacyMode}
+                  profiles={storeProfiles}
+                  replies={repliesQuery.replies}
+                />
+              </View>
             ) : null}
           </SSVStack>
         </SSScrollView>

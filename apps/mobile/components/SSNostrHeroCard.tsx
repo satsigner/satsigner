@@ -76,6 +76,7 @@ function buildConnectedLabel(
 }
 
 type SSNostrHeroCardProps = {
+  about?: string
   identity: NostrIdentity
   configuredRelayCount?: number
   connectionInfo?: NostrRelayConnectionInfo
@@ -85,6 +86,7 @@ type SSNostrHeroCardProps = {
 }
 
 function SSNostrHeroCard({
+  about,
   identity,
   configuredRelayCount = 0,
   connectionInfo,
@@ -93,21 +95,31 @@ function SSNostrHeroCard({
   style
 }: SSNostrHeroCardProps) {
   const { push } = useRouter()
-  const [profileImageExpanded, setProfileImageExpanded] = useState(false)
+  const [expandedImageUri, setExpandedImageUri] = useState<string | null>(null)
   const isNostrAllowed = useServiceAccess('nostr')
   const nip05Value = identity.nip05?.trim()
   const lud16Value = identity.lud16?.trim()
+  const aboutValue = about?.trim()
   const npubColor = generateColorFromNpub(identity.npub)
+  const profileImages = [
+    ...(identity.picture ? [identity.picture] : []),
+    ...(identity.banner ? [identity.banner] : [])
+  ]
 
   return (
     <View style={[styles.container, style]}>
       <View style={styles.bannerWrap}>
         {isNostrAllowed && !privacyMode && identity.banner ? (
-          <SSRemoteImage
-            uri={identity.banner}
-            style={[styles.banner, styles.bannerImage]}
-            resizeMode="cover"
-          />
+          <Pressable
+            accessibilityRole="imagebutton"
+            onPress={() => setExpandedImageUri(identity.banner ?? null)}
+          >
+            <SSRemoteImage
+              uri={identity.banner}
+              style={[styles.banner, styles.bannerImage]}
+              resizeMode="cover"
+            />
+          </Pressable>
         ) : (
           <View style={styles.bannerPlaceholder} />
         )}
@@ -134,7 +146,7 @@ function SSNostrHeroCard({
         ) : isNostrAllowed && identity.picture ? (
           <Pressable
             accessibilityRole="imagebutton"
-            onPress={() => setProfileImageExpanded(true)}
+            onPress={() => setExpandedImageUri(identity.picture ?? null)}
           >
             <SSRemoteImage uri={identity.picture} style={styles.avatar} />
           </Pressable>
@@ -240,6 +252,17 @@ function SSNostrHeroCard({
             </SSText>
           </Pressable>
         ) : null}
+        {!privacyMode && aboutValue ? (
+          <SSText
+            center
+            color="muted"
+            numberOfLines={3}
+            size="sm"
+            style={styles.aboutText}
+          >
+            {aboutValue}
+          </SSText>
+        ) : null}
         {identity.isWatchOnly && (
           <SSText size="xs" color="muted" uppercase>
             watch only
@@ -247,15 +270,21 @@ function SSNostrHeroCard({
         )}
       </SSVStack>
       <SSFullscreenImageViewer
-        uri={identity.picture ?? null}
-        visible={profileImageExpanded}
-        onClose={() => setProfileImageExpanded(false)}
+        uri={expandedImageUri}
+        uris={profileImages}
+        visible={expandedImageUri !== null}
+        onClose={() => setExpandedImageUri(null)}
       />
     </View>
   )
 }
 
 const styles = StyleSheet.create({
+  aboutText: {
+    lineHeight: 19,
+    marginTop: 4,
+    paddingHorizontal: 8
+  },
   avatar: {
     borderColor: 'rgba(255, 255, 255, 0.15)',
     borderRadius: 40,

@@ -1,7 +1,9 @@
 import { FlashList } from '@shopify/flash-list'
+import * as Haptics from 'expo-haptics'
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 import { StyleSheet, View } from 'react-native'
+import Animated, { FadeInDown, FadeOutUp } from 'react-native-reanimated'
 
 import SSActionButton from '@/components/SSActionButton'
 import SSButton from '@/components/SSButton'
@@ -173,11 +175,19 @@ function NewNotesPrompt({ count, onPress }: NewNotesPromptProps) {
     return null
   }
   return (
-    <SSButton
-      label={t('nostrIdentity.feed.newNotes', { count })}
-      onPress={onPress}
-      variant="subtle"
-    />
+    <Animated.View
+      entering={FadeInDown.duration(200)}
+      exiting={FadeOutUp.duration(160)}
+    >
+      <SSButton
+        label={t('nostrIdentity.feed.newNotes', { count })}
+        onPress={() => {
+          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+          onPress()
+        }}
+        variant="subtle"
+      />
+    </Animated.View>
   )
 }
 
@@ -577,14 +587,17 @@ function SSNostrFeedTabs({
   const [activeTab, setActiveTab] = useState<FeedTab>('zaps')
 
   function showZaps() {
+    void Haptics.selectionAsync()
     setActiveTab('zaps')
   }
 
   function showNotes() {
+    void Haptics.selectionAsync()
     setActiveTab('notes')
   }
 
   function showFeed() {
+    void Haptics.selectionAsync()
     setActiveTab('feed')
   }
 
