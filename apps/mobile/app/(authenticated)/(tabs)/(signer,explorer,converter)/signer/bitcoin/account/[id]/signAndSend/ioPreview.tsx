@@ -984,6 +984,10 @@ export default function IOPreview() {
       toast.error(t('settings.branta.mismatch'))
       return
     }
+    // The modal closes below, and the notice inside it goes with it.
+    if (notice === 'tampered') {
+      toast.warning(t('settings.branta.tampered'))
+    }
 
     const output = {
       amount: outputAmount,
