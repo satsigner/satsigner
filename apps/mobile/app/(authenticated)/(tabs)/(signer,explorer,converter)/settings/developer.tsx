@@ -514,6 +514,8 @@ export default function Developer() {
       </SSMainLayout>
       <SSModal
         visible={sheet.kind === 'confirmDelete'}
+        dismissible={!isErasing}
+        showLabel={!isErasing}
         onClose={() => setSheet({ kind: 'none' })}
         label={t('common.cancel')}
         closeButtonVariant="ghost"

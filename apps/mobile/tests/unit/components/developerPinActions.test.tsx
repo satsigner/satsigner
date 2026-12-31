@@ -176,6 +176,36 @@ describe('developer page', () => {
     expect(deleteAccounts).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['clearing', CLEAR, CLEAR_CONFIRM, jest.mocked(resetToFreshInstall)],
+    ['deleting', DELETE, DELETE_CONFIRM, deleteAccounts]
+  ])(
+    'offers no way to cancel while %s without a PIN',
+    async (_name, open, confirm, erase) => {
+      const erasing = { finish: () => {} }
+      erase.mockReturnValueOnce(
+        new Promise((resolve) => {
+          erasing.finish = resolve
+        })
+      )
+      await act(() => {
+        useAuthStore.setState({ skipPin: true })
+      })
+      await press(open)
+      expect(findButtons('Cancel')).toHaveLength(1)
+
+      const [confirmButton] = findButtons(confirm)
+      await act(() => {
+        confirmButton.props.onPress()
+      })
+      expect(erase).toHaveBeenCalledTimes(1)
+      expect(findButtons('Cancel')).toHaveLength(0)
+
+      await act(() => erasing.finish())
+      expect(findButtons(confirm)).toHaveLength(0)
+    }
+  )
+
   it('needs no PIN in the dev-only skip-PIN mode', async () => {
     await act(() => {
       useAuthStore.setState({ skipPin: true })
