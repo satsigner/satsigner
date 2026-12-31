@@ -3,7 +3,7 @@ import { KeychainKind } from 'react-native-bdk-sdk'
 import { useShallow } from 'zustand/react/shallow'
 
 import { getWalletData } from '@/api/bdk'
-import { useAccountsStore } from '@/store/accounts'
+import { useAccount } from '@/hooks/useAccount'
 import { useBlockchainStore } from '@/store/blockchain'
 import { useWalletsStore } from '@/store/wallets'
 import type { Account } from '@/types/models/Account'
@@ -44,9 +44,7 @@ const useGetAccountAddress = (id: Account['id']) => {
     useShallow((state) => [state.addresses[id], state.addAccountAddress])
   )
 
-  const account = useAccountsStore((state) =>
-    state.accounts.find((a) => a.id === id)
-  )
+  const account = useAccount(id)
 
   const network = useBlockchainStore((state) => state.selectedNetwork)
 

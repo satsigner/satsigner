@@ -7,10 +7,10 @@ import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
 import SSClipboardCopy from '@/components/SSClipboardCopy'
 import SSText from '@/components/SSText'
+import { useAccount } from '@/hooks/useAccount'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import { Colors } from '@/styles'
 import type { Bip329FileType } from '@/types/bips/329'
 import { bip329FileTypes } from '@/types/bips/329'
@@ -21,9 +21,7 @@ import { shareFile } from '@/utils/filesystem'
 export default function ExportLabels() {
   const { id: accountId } = useLocalSearchParams<AccountSearchParams>()
 
-  const account = useAccountsStore((state) =>
-    state.accounts.find((_account) => _account.id === accountId)
-  )
+  const account = useAccount(accountId)
 
   const [exportType, setExportType] = useState<Bip329FileType>('JSONL')
   const labels = nonEmptyLabels(Object.values(account?.labels || {}))

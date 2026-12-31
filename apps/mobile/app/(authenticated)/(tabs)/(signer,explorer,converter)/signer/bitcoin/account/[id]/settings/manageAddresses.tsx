@@ -14,10 +14,10 @@ import SSModal from '@/components/SSModal'
 import SSPressable from '@/components/SSPressable'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
+import { useAccount } from '@/hooks/useAccount'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
 import type { Account } from '@/types/models/Account'
@@ -42,9 +42,7 @@ const tl = tn('account.settings.manageAddresses')
 export default function ManageAccountAddressesPage() {
   const { id: accountId } = useLocalSearchParams<AccountSearchParams>()
 
-  const account = useAccountsStore((state) =>
-    state.accounts.find((_account) => _account.id === accountId)
-  )
+  const account = useAccount(accountId)
 
   const isMultiAddressWatchOnly = useMemo(
     () =>

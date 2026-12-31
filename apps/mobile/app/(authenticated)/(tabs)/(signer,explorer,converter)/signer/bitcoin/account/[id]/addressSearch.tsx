@@ -11,11 +11,11 @@ import SSSearchTagFilter from '@/components/SSSearchTagFilter'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
+import { useAccount } from '@/hooks/useAccount'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import { useSettingsStore } from '@/store/settings'
 import type { Address } from '@/types/models/Address'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
@@ -77,9 +77,7 @@ function AddressSeparator() {
 export default function AccountAddressSearchPage() {
   const router = useRouter()
   const { id } = useLocalSearchParams<AccountSearchParams>()
-  const account = useAccountsStore((state) =>
-    state.accounts.find((a) => a.id === id)
-  )
+  const account = useAccount(id)
   const [privacyMode, flagTaprootExposure] = useSettingsStore(
     useShallow((state) => [state.privacyMode, state.flagTaprootExposure])
   )

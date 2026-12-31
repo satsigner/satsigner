@@ -1,6 +1,7 @@
 import { KeychainKind } from 'react-native-bdk-sdk'
 import type { Network as BDKNetwork } from 'react-native-bdk-sdk'
 
+import { t } from '@/locales'
 import type { Account, DecryptedKey, Key, Secret } from '@/types/models/Account'
 import type { Address, AddressKeyPair } from '@/types/models/Address'
 import {
@@ -41,7 +42,15 @@ export function isSeedDropped(
   return false
 }
 
-function extractPublicKeyFromObjectSecret(secret: {
+/** The name the user gave a key, or its number in the account. */
+export function getKeyDisplayName(
+  key: Pick<Key, 'name'> | undefined,
+  keyIndex: number
+) {
+  return key?.name || `${t('common.key')} ${keyIndex + 1}`
+}
+
+export function extractPublicKeyFromObjectSecret(secret: {
   extendedPublicKey?: string
   externalDescriptor?: string
 }): string {

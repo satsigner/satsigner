@@ -24,6 +24,7 @@ import { MS_PER_SECOND } from '@/constants/time'
 import type { Nip46IncomingRequest } from '@/types/models/Nostr'
 import { parseNip46Request } from '@/utils/nip46'
 import { parseNostrEvent } from '@/utils/nostrEvent'
+import { nowInSeconds } from '@/utils/time'
 
 type OnRequestCallback = (request: Nip46IncomingRequest) => void
 
@@ -209,10 +210,6 @@ function reconnectDelayMs(attempt: number) {
   )
 }
 
-function nowSeconds() {
-  return Math.floor(Date.now() / MS_PER_SECOND)
-}
-
 /**
  * Answers a paired client's requests on its relays. A relay that drops, that
  * stops answering, or that could not be reached at the start is tried again
@@ -237,7 +234,7 @@ export class Nip46BunkerService {
   }
 
   async connect(relays: string[]): Promise<void> {
-    const startedAt = nowSeconds()
+    const startedAt = nowInSeconds()
     const results = await Promise.allSettled(relays.map(openRelaySocket))
 
     // A relay can open and drop again before the slowest one settles.
@@ -408,7 +405,7 @@ export class Nip46BunkerService {
       '#p': [signerPubkeyHex],
       authors: [clientPubkey],
       kinds: [nostrKinds.NostrConnect],
-      since: nowSeconds() - NOSTR_NIP46_SUBSCRIPTION_LOOKBACK_SECONDS
+      since: nowInSeconds() - NOSTR_NIP46_SUBSCRIPTION_LOOKBACK_SECONDS
     }
     function onEvent(event: NostrEvent) {
       if (handledEventIds.has(event.id)) {
@@ -445,7 +442,7 @@ export class Nip46BunkerService {
     const filter = {
       '#p': [signerPubkeyHex],
       kinds: [nostrKinds.NostrConnect],
-      since: nowSeconds() - NOSTR_NIP46_SUBSCRIPTION_LOOKBACK_SECONDS
+      since: nowInSeconds() - NOSTR_NIP46_SUBSCRIPTION_LOOKBACK_SECONDS
     }
     const onEvent = (event: NostrEvent) => {
       if (handledEventIds.has(event.id)) {
@@ -493,7 +490,7 @@ export class Nip46BunkerService {
     const event = finalizeEvent(
       {
         content: encrypted,
-        created_at: Math.floor(Date.now() / MS_PER_SECOND),
+        created_at: nowInSeconds(),
         kind: nostrKinds.NostrConnect,
         tags: [['p', clientPubkey]]
       },

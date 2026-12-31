@@ -33,6 +33,7 @@ import SSTransactionChart from '@/components/SSTransactionChart'
 import SSTransactionDecoded from '@/components/SSTransactionDecoded'
 import SSTransactionIdFormatted from '@/components/SSTransactionIdFormatted'
 import { PAYJOIN_DEFAULT_PJOS } from '@/constants/payjoin'
+import { useAccount } from '@/hooks/useAccount'
 import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import { useArkBoardFundingIntent } from '@/hooks/useArkBoardFundingIntent'
 import useGetAccountWallet from '@/hooks/useGetAccountWallet'
@@ -49,7 +50,6 @@ import {
 } from '@/services/arkBoardFunding'
 import { fetchRawTransactions } from '@/services/rawTransactions'
 import { recordSentTransaction } from '@/services/sentTransaction'
-import { useAccountsStore } from '@/store/accounts'
 import { useArkStore } from '@/store/ark'
 import { useBlockchainStore } from '@/store/blockchain'
 import {
@@ -328,9 +328,7 @@ export default function SignTransaction() {
   const [manualBusy, setManualBusy] = useState(false)
   const payjoinBusyRef = useRef(false)
   const payjoinSkippedRef = useRef(false)
-  const account = useAccountsStore(
-    useShallow((state) => state.accounts.find((account) => account.id === id))
-  )
+  const account = useAccount(id)
   const ownAddresses = new Set(account?.addresses?.map((a) => a.address))
   const txLabelsById = useMemo(
     () => buildTxLabelsById(account?.transactions),

@@ -14,6 +14,7 @@ import { formatAccountLabels, labelsToJSONL } from '@/utils/bip329'
 import { sha256 } from '@/utils/crypto'
 import { NostrPartialSendError } from '@/utils/errors'
 import { getNostrErrorMessage } from '@/utils/nostrErrorMessage'
+import { nowInSeconds } from '@/utils/time'
 
 // Bitcoin Safe v1.7.1 imports labels with Label.from_dump(), which asserts
 // __class__ == "Label" and requires VERSION and a timestamp.
@@ -77,7 +78,7 @@ function buildLabelChunks(labels: Label[], singleLabel?: Label): string[] {
 
 function buildLabelMessage(jsonl: string): string {
   return JSON.stringify({
-    created_at: Math.floor(Date.now() / MS_PER_SECOND),
+    created_at: nowInSeconds(),
     data: { data: jsonl, data_type: 'LabelsBip329' },
     description: '',
     label: 1

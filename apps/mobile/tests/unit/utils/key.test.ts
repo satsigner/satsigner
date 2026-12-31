@@ -2,6 +2,7 @@ import type { Key } from '@/types/models/Account'
 import { createResetKey } from '@/utils/account'
 import {
   extractPublicKeyFromKey,
+  getKeyDisplayName,
   hasEncryptedSecret,
   isSeedDropped
 } from '@/utils/key'
@@ -21,6 +22,19 @@ const makeKey = (secret: Key['secret'], overrides?: Partial<Key>): Key => ({
   iv: '',
   secret,
   ...overrides
+})
+
+describe('getKeyDisplayName', () => {
+  it('prefers the name the user gave the key', () => {
+    expect(getKeyDisplayName({ name: 'Cold card' }, 1)).toBe('Cold card')
+  })
+
+  it.each([undefined, {}, { name: '' }])(
+    'numbers a key without a name from one',
+    (key) => {
+      expect(getKeyDisplayName(key, 1)).toBe('Key 2')
+    }
+  )
 })
 
 describe('isSeedDropped', () => {

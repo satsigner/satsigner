@@ -50,7 +50,6 @@ import {
   NOSTR_GROUP_CHAT_MESSAGE_MAX_LENGTH,
   NOSTR_KEY_LINE_BREAK_EVERY
 } from '@/constants/nostr'
-import { MS_PER_SECOND } from '@/constants/time'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import { useLocalDayStart } from '@/hooks/useLocalDayStart'
 import { getAuthorLabel } from '@/hooks/useNostrMessage'
@@ -81,6 +80,7 @@ import {
 } from '@/utils/nostrChatRows'
 import { getDmText } from '@/utils/nostrDms'
 import { buildMessageDetailRows } from '@/utils/nostrMessageDetail'
+import { nowInSeconds } from '@/utils/time'
 
 const tn = _tn('settings.developer.designSystem.features')
 
@@ -113,10 +113,6 @@ function NOOP() {
 
 function identityDm(item: NostrDM): NostrDM {
   return item
-}
-
-function nowSeconds() {
-  return Math.floor(Date.now() / MS_PER_SECOND)
 }
 
 function NostrChatPreview({ setIndex }: SetPreviewProps) {
@@ -318,7 +314,7 @@ function NostrChatPreview({ setIndex }: SetPreviewProps) {
                   {tn(card.labelKey)}
                 </SSText>
                 <SSChatSignRequestCard
-                  view={buildSignBatchView(card.batch, nowSeconds())}
+                  view={buildSignBatchView(card.batch, nowInSeconds())}
                   signerLabel={DESIGN_NOSTR_SIGNER_LABEL}
                   busy={false}
                   canSign={card.canSign}
@@ -479,7 +475,7 @@ function NostrMessageDetailPreview({ setIndex }: SetPreviewProps) {
   const sample = DESIGN_NOSTR_MESSAGE_DETAIL_SETS[setIndex].data
   const rows = buildMessageDetailRows({
     authorNpub: DESIGN_NOSTR_ME_NPUB,
-    createdAt: nowSeconds(),
+    createdAt: nowInSeconds(),
     id: sample.message.id,
     kind: nostrKinds.PrivateDirectMessage,
     protocol: 'nip17',

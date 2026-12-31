@@ -1,20 +1,17 @@
 import * as nostrKinds from 'nostr-tools/kinds'
 
-import {
-  MS_PER_SECOND,
-  SECONDS_PER_DAY,
-  SECONDS_PER_HOUR
-} from '@/constants/time'
+import { SECONDS_PER_DAY, SECONDS_PER_HOUR } from '@/constants/time'
 import type {
   NostrCalendarData,
   NostrCalendarEvent,
   NostrCalendarRsvpSummary
 } from '@/types/models/NostrCalendar'
 import { getCalendarCoordinate } from '@/utils/nostrCalendar'
+import { nowInSeconds } from '@/utils/time'
 
 import type { DesignSampleSet } from './designSampleVariations'
 
-const NOW = Math.floor(Date.now() / MS_PER_SECOND)
+const NOW = nowInSeconds()
 const TODAY_START = Math.floor(NOW / SECONDS_PER_DAY) * SECONDS_PER_DAY
 
 const ME_HEX =

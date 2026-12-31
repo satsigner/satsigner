@@ -8,7 +8,6 @@ import {
 } from '@/api/nostrGiftWrap'
 import type { NostrRumor } from '@/api/nostrGiftWrap'
 import { NOSTR_EVENT_ID_RE } from '@/constants/nostr'
-import { MS_PER_SECOND } from '@/constants/time'
 import {
   deleteMessageWraps,
   getMessageWraps,
@@ -35,6 +34,7 @@ import {
   getDeletionTargetIds
 } from '@/utils/nostrChatTags'
 import { isOptimisticDmId, samePubkey } from '@/utils/nostrDms'
+import { nowInSeconds } from '@/utils/time'
 
 type DeviceChatSendOutcome = {
   /** Devices that did not get the message; empty when all were reached. */
@@ -152,10 +152,6 @@ async function retryDeviceChatMessage(
         })
   )
   return { ...result, messageId: message.id }
-}
-
-function nowInSeconds(): number {
-  return Math.floor(Date.now() / MS_PER_SECOND)
 }
 
 function forgetDeviceMessages(

@@ -2,7 +2,6 @@ import { useState } from 'react'
 
 import { createArkBolt11Invoice, newArkAddress } from '@/api/ark'
 import { createMintQuote } from '@/api/ecash'
-import { MS_PER_SECOND } from '@/constants/time'
 import { useLND } from '@/hooks/useLND'
 import { reserveFreshReceiveAddress } from '@/services/accountReceiveAddress'
 import { ensureArkWalletOpen } from '@/services/arkWallet'
@@ -23,6 +22,7 @@ import {
   validateChatPsbt
 } from '@/utils/chatRequestBuilder'
 import { randomUuid } from '@/utils/crypto'
+import { nowInSeconds } from '@/utils/time'
 
 type BitcoinRequestInput = {
   kind: 'bitcoin'
@@ -180,7 +180,7 @@ async function generateChatRequest(
   return buildNostrSignRequestMessage({
     content: input.content,
     label: input.label,
-    nowSeconds: Math.floor(Date.now() / MS_PER_SECOND),
+    nowSeconds: nowInSeconds(),
     peerPubkey: input.peerPubkey,
     requestId: randomUuid()
   })

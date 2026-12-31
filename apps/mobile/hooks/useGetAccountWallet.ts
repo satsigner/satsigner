@@ -4,7 +4,7 @@ import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
 import { getWalletData } from '@/api/bdk'
-import { useAccountsStore } from '@/store/accounts'
+import { useAccount } from '@/hooks/useAccount'
 import { useWalletsStore } from '@/store/wallets'
 import type { Account } from '@/types/models/Account'
 import { appNetworkToBdkNetwork } from '@/utils/bitcoin'
@@ -61,9 +61,7 @@ function useAccountWalletLoad(id: Account['id']) {
   const queryClient = useQueryClient()
   const [wallet] = useWalletsStore(useShallow((state) => [state.wallets[id]]))
 
-  const account = useAccountsStore((state) =>
-    state.accounts.find((a) => a.id === id)
-  )
+  const account = useAccount(id)
 
   const canLoad = canLoadAccountWallet(account)
   const { data: loaded, isFetching } = useQuery({

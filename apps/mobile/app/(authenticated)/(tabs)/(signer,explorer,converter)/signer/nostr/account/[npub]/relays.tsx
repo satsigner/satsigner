@@ -33,7 +33,14 @@ import {
   relayEditorSelection,
   relayStatusNote
 } from '@/utils/nostrIdentity'
-import { isRelayHost, stripRelayProtocol } from '@/utils/nostrRelayUrl'
+import {
+  customRelays,
+  isRelayHost,
+  relayFromUrl,
+  searchRelays,
+  stripRelayProtocol,
+  toggleRelayUrl
+} from '@/utils/nostrRelayUrl'
 
 type RelaysParams = {
   npub: string
@@ -46,15 +53,6 @@ type RelayRowProps = {
   relay: NostrRelay
   selected: boolean
   onPress: () => void
-}
-
-function relayFromUrl(url: string): NostrRelay {
-  return (
-    NOSTR_RELAYS.find((relay) => relay.url === url) ?? {
-      name: url.replace(NOSTR_RELAY_PROTOCOL_PREFIX, ''),
-      url
-    }
-  )
 }
 
 function RelayRow({
@@ -145,11 +143,7 @@ export default function NostrIdentityRelays() {
   const [searchQuery, setSearchQuery] = useState('')
 
   function handleRelayToggle(relayUrl: string) {
-    setRelayOverride(
-      selectedRelays.includes(relayUrl)
-        ? selectedRelays.filter((url) => url !== relayUrl)
-        : [...selectedRelays, relayUrl]
-    )
+    setRelayOverride(toggleRelayUrl(selectedRelays, relayUrl))
   }
 
   function handleCustomRelayChange(value: string) {
@@ -245,20 +239,16 @@ export default function NostrIdentityRelays() {
             <SSText size="sm" color="muted" uppercase>
               {t('nostrIdentity.relays.custom')}
             </SSText>
-            {selectedRelays
-              .filter(
-                (url) =>
-                  !sectionUrls.includes(url) &&
-                  !NOSTR_RELAYS.some((relay) => relay.url === url)
-              )
-              .map((url) => (
+            {customRelays(selectedRelays)
+              .filter((relay) => !sectionUrls.includes(relay.url))
+              .map((relay) => (
                 <RelayRow
-                  key={url}
+                  key={relay.url}
                   connectionInfo={connectionQuery.data}
                   connectionPending={connectionQuery.isFetching}
                   inUse
-                  onPress={() => handleRelayToggle(url)}
-                  relay={relayFromUrl(url)}
+                  onPress={() => handleRelayToggle(relay.url)}
+                  relay={relay}
                   selected
                 />
               ))}
@@ -291,22 +281,19 @@ export default function NostrIdentityRelays() {
               align="left"
               onChangeText={setSearchQuery}
             />
-            {NOSTR_RELAYS.filter(
-              (relay) =>
-                !sectionUrls.includes(relay.url) &&
-                (relay.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                  relay.url.toLowerCase().includes(searchQuery.toLowerCase()))
-            ).map((relay) => (
-              <RelayRow
-                key={relay.url}
-                connectionInfo={connectionQuery.data}
-                connectionPending={connectionQuery.isFetching}
-                inUse={effectiveRelays.includes(relay.url)}
-                relay={relay}
-                selected={selectedRelays.includes(relay.url)}
-                onPress={() => handleRelayToggle(relay.url)}
-              />
-            ))}
+            {searchRelays(NOSTR_RELAYS, searchQuery)
+              .filter((relay) => !sectionUrls.includes(relay.url))
+              .map((relay) => (
+                <RelayRow
+                  key={relay.url}
+                  connectionInfo={connectionQuery.data}
+                  connectionPending={connectionQuery.isFetching}
+                  inUse={effectiveRelays.includes(relay.url)}
+                  relay={relay}
+                  selected={selectedRelays.includes(relay.url)}
+                  onPress={() => handleRelayToggle(relay.url)}
+                />
+              ))}
           </SSVStack>
         </SSVStack>
       </SSScrollView>

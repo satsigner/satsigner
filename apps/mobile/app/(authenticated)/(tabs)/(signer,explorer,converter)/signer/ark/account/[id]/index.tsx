@@ -57,6 +57,7 @@ import {
   HEADER_CHROME_SETTINGS_ICON_SIZE
 } from '@/constants/headerChrome'
 import { PRIVACY_MASK } from '@/constants/privacy'
+import { useArkAccount } from '@/hooks/useArkAccount'
 import { useArkAddresses } from '@/hooks/useArkAddresses'
 import { useArkBalance } from '@/hooks/useArkBalance'
 import {
@@ -141,22 +142,16 @@ export default function ArkAccountDetailPage() {
   const router = useRouter()
   const { id } = useLocalSearchParams<{ id: string }>()
   const { width } = useWindowDimensions()
-  const [
-    accounts,
-    cachedBalance,
-    cachedOnchainBalance,
-    cachedStats,
-    autoBoardDisabled
-  ] = useArkStore(
-    useShallow((state) => [
-      state.accounts,
-      state.balances[id],
-      state.onchainBalances[id],
-      state.stats[id],
-      state.autoBoardDisabledIds.includes(id)
-    ])
-  )
-  const account = accounts.find((a) => a.id === id)
+  const account = useArkAccount(id)
+  const [cachedBalance, cachedOnchainBalance, cachedStats, autoBoardDisabled] =
+    useArkStore(
+      useShallow((state) => [
+        state.balances[id],
+        state.onchainBalances[id],
+        state.stats[id],
+        state.autoBoardDisabledIds.includes(id)
+      ])
+    )
 
   const walletQuery = useArkWallet(id)
   const balanceQuery = useArkBalance(id)

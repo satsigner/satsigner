@@ -6,6 +6,7 @@ import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
+import { useAccount } from '@/hooks/useAccount'
 import {
   getAccountPasswordSettingsError,
   useAccountPasswordSettings
@@ -15,7 +16,6 @@ import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn as _tn } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import { Colors } from '@/styles'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import { canHaveAccountPassword } from '@/utils/accountPasswordEligibility'
@@ -74,9 +74,7 @@ function RuleList({ failures }: { failures: AccountPasswordRule[] }) {
 
 export default function AccountPasswordSettings() {
   const { id: accountId } = useLocalSearchParams<AccountSearchParams>()
-  const account = useAccountsStore((state) =>
-    state.accounts.find((a) => a.id === accountId)
-  )
+  const account = useAccount(accountId)
   const form = useAccountPasswordSettings(account)
 
   if (!account || !canHaveAccountPassword(account)) {

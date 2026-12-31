@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router'
 import type { Href } from 'expo-router'
 
-import { useAccountsStore } from '@/store/accounts'
+import { useAccount } from '@/hooks/useAccount'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import type { ArkAccount } from '@/types/models/Ark'
 
@@ -15,11 +15,7 @@ function linkedSignTransactionHref(accountId: string): Href {
  */
 export function useArkBoardDeposit(arkAccount: ArkAccount | undefined) {
   const router = useRouter()
-  const linkedAccount = useAccountsStore((state) =>
-    state.accounts.find(
-      (account) => account.id === arkAccount?.bitcoinAccountId
-    )
-  )
+  const linkedAccount = useAccount(arkAccount?.bitcoinAccountId)
 
   function resumeLinkedBroadcast() {
     if (!linkedAccount) {

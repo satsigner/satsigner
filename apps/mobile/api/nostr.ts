@@ -46,7 +46,6 @@ import {
   NOSTR_TEMP_NDK_CONNECT_TIMEOUT_MS,
   NOSTR_UI_FLUSH_INTERVAL_MS
 } from '@/constants/nostr'
-import { MS_PER_SECOND } from '@/constants/time'
 import {
   cacheEvents,
   deleteCachedEventsByAuthor,
@@ -120,6 +119,7 @@ import { extractResponseOptionIds } from '@/utils/nostrPoll'
 import { getCommittedPow, mineEventWithinDeadline } from '@/utils/nostrPow'
 import { buildReactionsPage } from '@/utils/nostrReactions'
 import { isRecord } from '@/utils/object'
+import { nowInSeconds } from '@/utils/time'
 
 import {
   createEphemeralNdk,
@@ -515,7 +515,7 @@ export class NostrAPI {
       return Promise.resolve()
     }
 
-    const now = Math.floor(Date.now() / MS_PER_SECOND)
+    const now = nowInSeconds()
     const missing: string[] = []
     const cachedBatch = new Map<string, NostrKind0Profile>()
 
@@ -1199,7 +1199,7 @@ export class NostrAPI {
     const signed = finalizeEvent(
       {
         content: '',
-        created_at: Math.floor(Date.now() / MS_PER_SECOND),
+        created_at: nowInSeconds(),
         kind: nostrKinds.DirectMessageRelaysList,
         tags: relayUrls.map((url) => ['relay', url])
       },
@@ -1600,7 +1600,7 @@ export class NostrAPI {
     const mined = await mineEventWithinDeadline(
       {
         content: encrypted,
-        created_at: Math.floor(Date.now() / MS_PER_SECOND),
+        created_at: nowInSeconds(),
         kind: nostrKinds.EncryptedDirectMessage,
         pubkey: getPublicKey(secretNostrKey),
         tags: [['p', recipientPubKeyHex]]
@@ -1894,7 +1894,7 @@ export class NostrAPI {
         ? latest.content
         : buildKind0Content(undefined, localProfile)
     const content = buildKind0Content(baseContent, changes)
-    const nowSec = Math.floor(Date.now() / MS_PER_SECOND)
+    const nowSec = nowInSeconds()
     const event = new NDKEvent(ndk, {
       content,
       // A relay copy dated ahead of this clock would otherwise stay newest.

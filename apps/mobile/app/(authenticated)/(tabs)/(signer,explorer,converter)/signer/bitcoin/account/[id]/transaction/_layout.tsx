@@ -2,24 +2,16 @@ import { Slot, Stack, useLocalSearchParams } from 'expo-router'
 
 import { SSIconEyeOn } from '@/components/icons'
 import SSText from '@/components/SSText'
+import { useAccount } from '@/hooks/useAccount'
 import SSHStack from '@/layouts/SSHStack'
-import { useAccountsStore } from '@/store/accounts'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
-
-function resolveParamId(id: string | string[] | undefined): string | undefined {
-  if (Array.isArray(id)) {
-    return id[0]
-  }
-  return id
-}
+import { firstParam } from '@/utils/searchParams'
 
 export default function TransactionLayout() {
   const params = useLocalSearchParams<AccountSearchParams>()
-  const id = resolveParamId(params.id)
+  const id = firstParam(params.id)
 
-  const account = useAccountsStore((state) =>
-    id ? state.accounts.find((entry) => entry.id === id) : undefined
-  )
+  const account = useAccount(id)
 
   if (!account) {
     return <Slot />

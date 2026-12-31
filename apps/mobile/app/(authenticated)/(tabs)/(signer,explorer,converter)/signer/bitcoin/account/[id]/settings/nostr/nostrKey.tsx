@@ -3,7 +3,6 @@ import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
-import { useShallow } from 'zustand/react/shallow'
 
 import { NostrAPI } from '@/api/nostr'
 import SSIconEyeOff from '@/components/icons/SSIconEyeOff'
@@ -18,6 +17,7 @@ import SSShareableQR from '@/components/SSShareableQR'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
 import { NOSTR_FALLBACK_NPUB_COLOR } from '@/constants/nostr'
+import { useAccount } from '@/hooks/useAccount'
 import { announceNostrDevice } from '@/hooks/useNostrDeviceAnnouncement'
 import useNostrSync from '@/hooks/useNostrSync'
 import { useServiceAccess } from '@/hooks/useServiceAccess'
@@ -70,11 +70,9 @@ function withCommonKeysLoadTimeout<T>(generation: Promise<T>) {
 function NostrKeys() {
   const { id: accountId } = useLocalSearchParams<AccountSearchParams>()
 
-  const [account, updateAccountNostr] = useAccountsStore(
-    useShallow((state) => [
-      state.accounts.find((_account) => _account.id === accountId),
-      state.updateAccountNostr
-    ])
+  const account = useAccount(accountId)
+  const updateAccountNostr = useAccountsStore(
+    (state) => state.updateAccountNostr
   )
   const isNostrAllowed = useServiceAccess('nostr', account?.network)
 

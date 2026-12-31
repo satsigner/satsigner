@@ -5,8 +5,13 @@ import {
   normalizeSeedWord,
   parseKeyIndex,
   splitMnemonicWords,
+  toMnemonicColumns,
   toSeedLayoutCount
 } from '@/utils/seed'
+
+function makeWords(count: number) {
+  return Array.from({ length: count }, (_, index) => `word${index + 1}`)
+}
 
 describe('seed utils', () => {
   describe('getConfirmWordCandidates', () => {
@@ -76,6 +81,34 @@ describe('seed utils', () => {
     it('returns no words for an empty mnemonic', () => {
       expect(splitMnemonicWords('')).toStrictEqual([])
       expect(splitMnemonicWords(' , ')).toStrictEqual([])
+    })
+  })
+
+  describe('toMnemonicColumns', () => {
+    it.each([
+      [12, [4, 4, 4]],
+      [20, [7, 7, 6]],
+      [22, [8, 8, 6]],
+      [24, [8, 8, 8]]
+    ])('splits %i words into columns', (count, columnLengths) => {
+      const columns = toMnemonicColumns(makeWords(count))
+
+      expect(columns.map((column) => column.length)).toStrictEqual(
+        columnLengths
+      )
+      expect(columns.flat().map(({ word }) => word)).toStrictEqual(
+        makeWords(count)
+      )
+    })
+
+    it('numbers the words from one, top to bottom', () => {
+      const [, secondColumn] = toMnemonicColumns(makeWords(12))
+
+      expect(secondColumn[0]).toStrictEqual({ position: 5, word: 'word5' })
+    })
+
+    it('returns empty columns without words', () => {
+      expect(toMnemonicColumns([])).toStrictEqual([[], [], []])
     })
   })
 

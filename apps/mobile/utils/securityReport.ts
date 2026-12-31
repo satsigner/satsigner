@@ -4,12 +4,12 @@ import {
   NOSTR_CHAT_DEFAULT_SESSION_ID,
   NOSTR_SECURITY_REPORT_NPUB
 } from '@/constants/nostr'
-import { MS_PER_SECOND } from '@/constants/time'
 import type { NostrChatMessage } from '@/types/models/Nostr'
 import { generateMnemonic } from '@/utils/bip39'
 import { getPubKeyHexFromNpub } from '@/utils/nostr'
 import { ingestChatMessage, resolveRecipientRelays } from '@/utils/nostrChat'
 import { deriveNostrKeysFromMnemonic } from '@/utils/nostrIdentity'
+import { nowInSeconds } from '@/utils/time'
 
 export type ThrowawayIdentity = {
   mnemonic: string
@@ -76,7 +76,7 @@ export async function sendSecurityReport({
     if (peerPubkey) {
       const stored: NostrChatMessage = {
         content: text,
-        created_at: Math.floor(Date.now() / MS_PER_SECOND),
+        created_at: nowInSeconds(),
         direction: 'out',
         id: wrap.id ?? `report-${Date.now()}`,
         identityNpub: senderIdentity.npub,

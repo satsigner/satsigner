@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { toast } from 'sonner-native'
 
+import { useAccount } from '@/hooks/useAccount'
 import { t } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import {
   hasUnfinishedDraft,
   useTransactionBuilderStore
@@ -19,9 +19,7 @@ type PendingExposureSweep = ExposureSweepConfirmation & {
 }
 
 export function useAddressExposureSweep(accountId: string) {
-  const account = useAccountsStore((state) =>
-    state.accounts.find((entry) => entry.id === accountId)
-  )
+  const account = useAccount(accountId)
   const draftInProgress = useTransactionBuilderStore((state) =>
     hasUnfinishedDraft(state, accountId)
   )

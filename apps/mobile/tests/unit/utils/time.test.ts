@@ -1,6 +1,18 @@
-import { withTimeout } from '@/utils/time'
+import { nowInSeconds, withTimeout } from '@/utils/time'
 
 const TIMEOUT_MS = 1000
+
+describe('nowInSeconds', () => {
+  afterEach(() => {
+    jest.useRealTimers()
+  })
+
+  it('drops the started second', () => {
+    jest.useFakeTimers({ now: 1_700_000_000_999 })
+
+    expect(nowInSeconds()).toBe(1_700_000_000)
+  })
+})
 
 describe('withTimeout', () => {
   beforeEach(() => {
