@@ -1,11 +1,12 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import type { ViewInstance } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
+import SSIconChevronRight from '@/components/icons/SSIconChevronRight'
 import SSAmountInput from '@/components/SSAmountInput'
 import SSArkBoardTimeNotice from '@/components/SSArkBoardTimeNotice'
 import SSArkOnchainWalletNotice from '@/components/SSArkOnchainWalletNotice'
@@ -68,6 +69,9 @@ import { formatPayjoinExpiringLabel } from '@/utils/payjoinExpiry'
 
 const DEPOSIT_QR_SIZE = 200
 const PAYJOIN_LOADER_SIZE = 18
+const CHEVRON_WIDTH = 6
+const CHEVRON_HEIGHT = 12
+const TX_ROW_HIT_SLOP = 8
 
 type BoardTab = 'wallet' | 'address' | 'payjoin'
 
@@ -136,6 +140,82 @@ function BoardPayjoinExpiry({ expiresAt }: BoardPayjoinExpiryProps) {
     <SSText color="muted" size="xs" center>
       {label}
     </SSText>
+  )
+}
+
+type PendingBoardRowProps = {
+  amountSats: number
+  confirmationsTimeLabel?: string
+  isWaitingBroadcast: boolean
+  linkedAccountName?: string
+  onOpenTx: (txid: string) => void
+  onResumeBroadcast: () => void
+  privacyMode: boolean
+  txid: string
+}
+
+function PendingBoardRow({
+  amountSats,
+  confirmationsTimeLabel,
+  isWaitingBroadcast,
+  linkedAccountName,
+  onOpenTx,
+  onResumeBroadcast,
+  privacyMode,
+  txid
+}: PendingBoardRowProps) {
+  function handlePress() {
+    onOpenTx(txid)
+  }
+
+  return (
+    <SSVStack gap="xxs" style={styles.pendingRow}>
+      <Pressable
+        accessibilityRole="button"
+        hitSlop={TX_ROW_HIT_SLOP}
+        onPress={handlePress}
+      >
+        <SSVStack gap="xxs">
+          <SSHStack justifyBetween style={styles.txRowHeader}>
+            <SSText size="sm">
+              {formatMaskedNumber(amountSats, privacyMode)} {t('bitcoin.sats')}
+            </SSText>
+            <SSHStack gap="xs" style={styles.txLinkRow}>
+              <SSText color="muted" size="xs" style={styles.monospace}>
+                {formatTxId(txid, 'wide')}
+              </SSText>
+              <SSIconChevronRight
+                height={CHEVRON_HEIGHT}
+                stroke={Colors.gray[400]}
+                width={CHEVRON_WIDTH}
+              />
+            </SSHStack>
+          </SSHStack>
+          {isWaitingBroadcast && linkedAccountName ? (
+            <SSText color="muted" size="xs">
+              {t('ark.board.pendingWaitingBroadcast', {
+                name: linkedAccountName
+              })}
+            </SSText>
+          ) : confirmationsTimeLabel ? (
+            <SSText size="xs" style={{ color: Colors.warning }}>
+              {t('ark.board.pendingConfirmationsWithTime', {
+                time: confirmationsTimeLabel
+              })}
+            </SSText>
+          ) : null}
+        </SSVStack>
+      </Pressable>
+      {isWaitingBroadcast && linkedAccountName && (
+        <SSButton
+          label={t('ark.board.broadcastFromLinked', {
+            name: linkedAccountName
+          })}
+          onPress={onResumeBroadcast}
+          variant="secondary"
+        />
+      )}
+    </SSVStack>
   )
 }
 
@@ -281,6 +361,20 @@ export default function ArkBoardPage() {
 
   function handleRestartPayjoin() {
     boardPayjoin.restart()
+  }
+
+  function handleOpenTxInExplorer(txid: string) {
+    router.navigate({
+      params: account ? { network: account.network, txid } : { txid },
+      pathname: '/explorer/transaction/[txid]'
+    })
+  }
+
+  function handleOpenPayjoinTx() {
+    if (!boardPayjoin.txid) {
+      return
+    }
+    handleOpenTxInExplorer(boardPayjoin.txid)
   }
 
   function handleCancel() {
@@ -636,9 +730,26 @@ export default function ArkBoardPage() {
                   title={t('ark.board.payjoinWaitingBroadcast')}
                 >
                   {boardPayjoin.txid ? (
-                    <SSText color="muted" size="xs" style={styles.monospace}>
-                      {formatTxId(boardPayjoin.txid, 'wide')}
-                    </SSText>
+                    <Pressable
+                      accessibilityRole="button"
+                      hitSlop={TX_ROW_HIT_SLOP}
+                      onPress={handleOpenPayjoinTx}
+                    >
+                      <SSHStack gap="xs" style={styles.txLinkRow}>
+                        <SSText
+                          color="muted"
+                          size="xs"
+                          style={styles.monospace}
+                        >
+                          {formatTxId(boardPayjoin.txid, 'wide')}
+                        </SSText>
+                        <SSIconChevronRight
+                          height={CHEVRON_HEIGHT}
+                          stroke={Colors.gray[400]}
+                          width={CHEVRON_WIDTH}
+                        />
+                      </SSHStack>
+                    </Pressable>
                   ) : null}
                 </BoardPayjoinNotice>
               ) : (
@@ -697,46 +808,17 @@ export default function ArkBoardPage() {
                 const isWaitingBroadcast =
                   rowStatus === 'waiting_broadcast' && !!linkedAccount
                 return (
-                  <SSVStack
+                  <PendingBoardRow
                     key={pendingBoard.vtxoId}
-                    gap="xxs"
-                    style={styles.pendingRow}
-                  >
-                    <SSHStack justifyBetween>
-                      <SSText size="sm">
-                        {formatMaskedNumber(
-                          pendingBoard.amountSats,
-                          privacyMode
-                        )}{' '}
-                        {t('bitcoin.sats')}
-                      </SSText>
-                      <SSText color="muted" size="xs" style={styles.monospace}>
-                        {formatTxId(pendingBoard.txid, 'wide')}
-                      </SSText>
-                    </SSHStack>
-                    {isWaitingBroadcast ? (
-                      <SSText color="muted" size="xs">
-                        {t('ark.board.pendingWaitingBroadcast', {
-                          name: linkedAccount.name
-                        })}
-                      </SSText>
-                    ) : confirmationsTimeLabel ? (
-                      <SSText size="xs" style={{ color: Colors.warning }}>
-                        {t('ark.board.pendingConfirmationsWithTime', {
-                          time: confirmationsTimeLabel
-                        })}
-                      </SSText>
-                    ) : null}
-                    {isWaitingBroadcast && (
-                      <SSButton
-                        label={t('ark.board.broadcastFromLinked', {
-                          name: linkedAccount.name
-                        })}
-                        onPress={resumeLinkedBroadcast}
-                        variant="secondary"
-                      />
-                    )}
-                  </SSVStack>
+                    amountSats={pendingBoard.amountSats}
+                    confirmationsTimeLabel={confirmationsTimeLabel}
+                    isWaitingBroadcast={isWaitingBroadcast}
+                    linkedAccountName={linkedAccount?.name}
+                    onOpenTx={handleOpenTxInExplorer}
+                    onResumeBroadcast={resumeLinkedBroadcast}
+                    privacyMode={privacyMode}
+                    txid={pendingBoard.txid}
+                  />
                 )
               })}
             </SSVStack>
@@ -810,5 +892,12 @@ const styles = StyleSheet.create({
   statusRow: {
     alignItems: 'center',
     justifyContent: 'center'
+  },
+  txLinkRow: {
+    alignItems: 'center',
+    width: 'auto'
+  },
+  txRowHeader: {
+    alignItems: 'center'
   }
 })
