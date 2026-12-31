@@ -1,9 +1,19 @@
-import type { NostrChatFilter } from '@/store/nostrChatSettings'
+import type {
+  NostrChatFilter,
+  NostrChatSenderTrust
+} from '@/store/nostrChatSettings'
 import type {
   NostrChatConversationItem,
   NostrFetchResult,
   NostrFollowList
 } from '@/types/models/Nostr'
+
+type SenderTrustMap = Readonly<Record<string, NostrChatSenderTrust>>
+
+type SenderRelationship = {
+  isFollowed: boolean | null
+  trust: NostrChatSenderTrust | null
+}
 
 type InboundMessageCheck = {
   /** Peer we already wrote to, so the thread is a conversation, not spam. */
@@ -12,26 +22,31 @@ type InboundMessageCheck = {
   isOwn: boolean
   minPowBits: number
   pow: number
+  /** Local manual override for this sender, if set. */
+  senderTrust?: NostrChatSenderTrust
 }
 
 /**
- * Proof of work is only demanded from strangers: our own copies, people we
- * follow and peers we already talk to always get through.
+ * Proof of work is only demanded from strangers: our own copies, locally
+ * trusted senders, people we follow and peers we already talk to always get
+ * through. Marking a sender untrusted requires PoW even if followed or
+ * previously contacted.
  */
 function isInboundMessageAllowed({
   hasConversation,
   isFollowed,
   isOwn,
   minPowBits,
-  pow
+  pow,
+  senderTrust
 }: InboundMessageCheck): boolean {
-  return (
-    isOwn ||
-    isFollowed ||
-    hasConversation ||
-    minPowBits <= 0 ||
-    pow >= minPowBits
-  )
+  if (isOwn || senderTrust === 'trusted' || minPowBits <= 0) {
+    return true
+  }
+  if (senderTrust === 'untrusted') {
+    return pow >= minPowBits
+  }
+  return isFollowed || hasConversation || pow >= minPowBits
 }
 
 type ConversationBuckets = {
@@ -39,28 +54,72 @@ type ConversationBuckets = {
   others: NostrChatConversationItem[]
 }
 
+function getSenderRelationship(
+  peerPubkey: string,
+  followedPubkeys: ReadonlySet<string> | null,
+  senderTrustByPeer: SenderTrustMap = {}
+): SenderRelationship {
+  return {
+    isFollowed:
+      followedPubkeys === null ? null : followedPubkeys.has(peerPubkey),
+    trust: senderTrustByPeer[peerPubkey] ?? null
+  }
+}
+
+function isConversationInPrimaryInbox(
+  peerPubkey: string,
+  followedPubkeys: ReadonlySet<string> | null,
+  ownPubkey: string | null,
+  peersWrittenTo: ReadonlySet<string>,
+  senderTrustByPeer: SenderTrustMap
+): boolean {
+  if (peerPubkey === ownPubkey) {
+    return true
+  }
+  const trust = senderTrustByPeer[peerPubkey]
+  if (trust === 'trusted') {
+    return true
+  }
+  if (trust === 'untrusted') {
+    return false
+  }
+  if (followedPubkeys === null) {
+    return true
+  }
+  return followedPubkeys.has(peerPubkey) || peersWrittenTo.has(peerPubkey)
+}
+
 /**
- * Splits the inbox into people we follow (or wrote to, or ourselves) and
- * message requests from everyone else. Without a follow list every
- * conversation stays visible, so an outage never hides messages.
+ * Splits the inbox into trusted / followed (or written-to, or self) senders
+ * and message requests / untrusted senders. Local trust overrides always take
+ * precedence over follow status; without a follow list, non-untrusted
+ * conversations stay visible so an outage never hides messages.
  */
 function splitConversationsByFollows(
   conversations: NostrChatConversationItem[],
   followedPubkeys: ReadonlySet<string> | null,
   ownPubkey: string | null,
-  peersWrittenTo: ReadonlySet<string>
+  peersWrittenTo: ReadonlySet<string>,
+  senderTrustByPeer: SenderTrustMap = {}
 ): ConversationBuckets {
-  if (followedPubkeys === null) {
-    return { following: conversations, others: [] }
+  const following: NostrChatConversationItem[] = []
+  const others: NostrChatConversationItem[] = []
+  for (const item of conversations) {
+    if (
+      isConversationInPrimaryInbox(
+        item.peerPubkey,
+        followedPubkeys,
+        ownPubkey,
+        peersWrittenTo,
+        senderTrustByPeer
+      )
+    ) {
+      following.push(item)
+    } else {
+      others.push(item)
+    }
   }
-  const isKnown = (peerPubkey: string) =>
-    peerPubkey === ownPubkey ||
-    followedPubkeys.has(peerPubkey) ||
-    peersWrittenTo.has(peerPubkey)
-  return {
-    following: conversations.filter((item) => isKnown(item.peerPubkey)),
-    others: conversations.filter((item) => !isKnown(item.peerPubkey))
-  }
+  return { following, others }
 }
 
 /**
@@ -85,6 +144,7 @@ type InboxSelectionInput = {
   followedPubkeys: ReadonlySet<string> | null
   ownPubkey: string | null
   peersWrittenTo: ReadonlySet<string>
+  senderTrustByPeer?: SenderTrustMap
 }
 
 type InboxSelection = {
@@ -97,26 +157,30 @@ function selectInboxConversations({
   filter,
   followedPubkeys,
   ownPubkey,
-  peersWrittenTo
+  peersWrittenTo,
+  senderTrustByPeer = {}
 }: InboxSelectionInput): InboxSelection {
   const { following, others } = splitConversationsByFollows(
     conversations,
     followedPubkeys,
     ownPubkey,
-    peersWrittenTo
+    peersWrittenTo,
+    senderTrustByPeer
   )
   // The list shows one card per peer, however many sessions it has.
+  const othersCount = new Set(others.map((item) => item.peerPubkey)).size
+  const canSplit = followedPubkeys !== null || othersCount > 0
   return {
-    othersCount: new Set(others.map((item) => item.peerPubkey)).size,
-    visibleConversations:
-      followedPubkeys !== null && filter === 'others' ? others : following
+    othersCount,
+    visibleConversations: canSplit && filter === 'others' ? others : following
   }
 }
 
 export {
   getFollowedPubkeySet,
+  getSenderRelationship,
   isInboundMessageAllowed,
   selectInboxConversations,
   splitConversationsByFollows
 }
-export type { ConversationBuckets }
+export type { ConversationBuckets, SenderRelationship, SenderTrustMap }

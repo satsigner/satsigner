@@ -1,6 +1,7 @@
 import type { NostrChatConversationItem } from '@/types/models/Nostr'
 import {
   getFollowedPubkeySet,
+  getSenderRelationship,
   isInboundMessageAllowed,
   selectInboxConversations,
   splitConversationsByFollows
@@ -33,8 +34,41 @@ describe('isInboundMessageAllowed', () => {
     expect(isInboundMessageAllowed({ ...STRANGER, isOwn: true })).toBe(true)
   })
 
+  it('accepts a locally trusted stranger without proof of work', () => {
+    expect(
+      isInboundMessageAllowed({ ...STRANGER, senderTrust: 'trusted' })
+    ).toBe(true)
+  })
+
+  it('requires proof of work from a locally untrusted followed or known sender', () => {
+    expect(
+      isInboundMessageAllowed({
+        ...STRANGER,
+        hasConversation: true,
+        isFollowed: true,
+        pow: 15,
+        senderTrust: 'untrusted'
+      })
+    ).toBe(false)
+    expect(
+      isInboundMessageAllowed({
+        ...STRANGER,
+        isFollowed: true,
+        pow: 16,
+        senderTrust: 'untrusted'
+      })
+    ).toBe(true)
+  })
+
   it('accepts everyone when the filter is off', () => {
     expect(isInboundMessageAllowed({ ...STRANGER, minPowBits: 0 })).toBe(true)
+    expect(
+      isInboundMessageAllowed({
+        ...STRANGER,
+        minPowBits: 0,
+        senderTrust: 'untrusted'
+      })
+    ).toBe(true)
   })
 })
 
@@ -88,6 +122,63 @@ describe('splitConversationsByFollows', () => {
     )
 
     expect(others).toHaveLength(4)
+  })
+
+  it('promotes locally trusted strangers and demotes locally untrusted follows', () => {
+    const { following, others } = splitConversationsByFollows(
+      conversations,
+      new Set(['followed']),
+      'self',
+      new Set(['written']),
+      {
+        followed: 'untrusted',
+        stranger: 'trusted',
+        written: 'untrusted'
+      }
+    )
+
+    expect(following.map((item) => item.peerPubkey)).toStrictEqual([
+      'stranger',
+      'self'
+    ])
+    expect(others.map((item) => item.peerPubkey)).toStrictEqual([
+      'followed',
+      'written'
+    ])
+  })
+
+  it('still separates locally untrusted senders when the follow list is unknown', () => {
+    const { following, others } = splitConversationsByFollows(
+      conversations,
+      null,
+      'self',
+      new Set(),
+      { stranger: 'untrusted' }
+    )
+
+    expect(following.map((item) => item.peerPubkey)).toStrictEqual([
+      'followed',
+      'self',
+      'written'
+    ])
+    expect(others.map((item) => item.peerPubkey)).toStrictEqual(['stranger'])
+  })
+})
+
+describe('getSenderRelationship', () => {
+  it('distinguishes follow status and local trust independently', () => {
+    expect(
+      getSenderRelationship('alice', new Set(['alice']), { alice: 'untrusted' })
+    ).toStrictEqual({ isFollowed: true, trust: 'untrusted' })
+
+    expect(
+      getSenderRelationship('bob', new Set(['alice']), { bob: 'trusted' })
+    ).toStrictEqual({ isFollowed: false, trust: 'trusted' })
+
+    expect(getSenderRelationship('carol', null, {})).toStrictEqual({
+      isFollowed: null,
+      trust: null
+    })
   })
 })
 
@@ -176,6 +267,20 @@ describe('selectInboxConversations', () => {
 
     expect(visibleConversations).toStrictEqual(conversations)
     expect(othersCount).toBe(0)
+  })
+
+  it('shows locally untrusted senders on the others tab even when follows are unknown', () => {
+    const { othersCount, visibleConversations } = selectInboxConversations({
+      ...base,
+      filter: 'others',
+      followedPubkeys: null,
+      senderTrustByPeer: { 'stranger-1': 'untrusted' }
+    })
+
+    expect(visibleConversations.map((item) => item.peerPubkey)).toStrictEqual([
+      'stranger-1'
+    ])
+    expect(othersCount).toBe(1)
   })
 
   it('counts a stranger with several sessions once, like the list card', () => {
