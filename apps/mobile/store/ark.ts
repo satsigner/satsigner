@@ -9,7 +9,8 @@ import type {
   ArkBoardIntent,
   ArkOnchainBalance,
   ArkPendingBoard,
-  ArkRecoveryIssue
+  ArkRecoveryIssue,
+  ArkRecoveryNotice
 } from '@/types/models/Ark'
 
 type BalanceMap = Record<string, ArkBalance | undefined>
@@ -40,9 +41,9 @@ type ArkState = {
   // whatever happened to the draft in between.
   boardIntents: Record<string, ArkBoardIntent>
   autoBoardDisabledIds: string[]
-  // The Ark wallet does not report these again once its recovery is over, so
-  // they are kept until the user dismisses them.
-  recoveryIssues: Record<string, ArkRecoveryIssue | undefined>
+  // The wallet reports some of these only once and others on every check, so
+  // they are saved, and stay saved when the user dismisses them.
+  recoveryNotices: Record<string, ArkRecoveryNotice | undefined>
 }
 
 type ArkAction = {
@@ -50,6 +51,7 @@ type ArkAction = {
   addBoardFundingTxid: (txid: string) => void
   addBoardIntent: (intent: ArkBoardIntent) => void
   clearRecoveryIssue: (accountId: string) => void
+  dismissRecoveryIssue: (accountId: string) => void
   markBoardIntentCosigned: (address: string, board: ArkPendingBoard) => void
   removeAccount: (accountId: string) => void
   setAutoBoardEnabled: (accountId: string, enabled: boolean) => void
@@ -91,13 +93,26 @@ export const useArkStore = create<ArkState & ArkAction>()(
           boardFundingTxids: [],
           boardIntents: {},
           onchainBalances: {},
-          recoveryIssues: {},
+          recoveryNotices: {},
           stats: {}
         }),
       clearRecoveryIssue: (accountId) =>
         set((state) => {
-          const { [accountId]: _r, ...recoveryIssues } = state.recoveryIssues
-          return { recoveryIssues }
+          const { [accountId]: _r, ...recoveryNotices } = state.recoveryNotices
+          return { recoveryNotices }
+        }),
+      dismissRecoveryIssue: (accountId) =>
+        set((state) => {
+          const notice = state.recoveryNotices[accountId]
+          if (!notice) {
+            return state
+          }
+          return {
+            recoveryNotices: {
+              ...state.recoveryNotices,
+              [accountId]: { ...notice, isDismissed: true }
+            }
+          }
         }),
       markBoardIntentCosigned: (address, board) =>
         set((state) => {
@@ -113,15 +128,15 @@ export const useArkStore = create<ArkState & ArkAction>()(
           }
         }),
       onchainBalances: {},
-      recoveryIssues: {},
+      recoveryNotices: {},
       removeAccount: (accountId) =>
         set((state) => {
           const { [accountId]: _b, ...remainingBalances } = state.balances
           const { [accountId]: _s, ...remainingStats } = state.stats
           const { [accountId]: _o, ...remainingOnchainBalances } =
             state.onchainBalances
-          const { [accountId]: _r, ...remainingRecoveryIssues } =
-            state.recoveryIssues
+          const { [accountId]: _r, ...remainingRecoveryNotices } =
+            state.recoveryNotices
           // boardFundingTxids stay: replacing a funding tx would still orphan
           // the board, and its funds outlive the account.
           return {
@@ -136,7 +151,7 @@ export const useArkStore = create<ArkState & ArkAction>()(
               )
             ),
             onchainBalances: remainingOnchainBalances,
-            recoveryIssues: remainingRecoveryIssues,
+            recoveryNotices: remainingRecoveryNotices,
             stats: remainingStats
           }
         }),
@@ -150,9 +165,17 @@ export const useArkStore = create<ArkState & ArkAction>()(
           }
         }),
       setRecoveryIssue: (accountId, issue) =>
-        set((state) => ({
-          recoveryIssues: { ...state.recoveryIssues, [accountId]: issue }
-        })),
+        set((state) => {
+          if (state.recoveryNotices[accountId]?.issue === issue) {
+            return state
+          }
+          return {
+            recoveryNotices: {
+              ...state.recoveryNotices,
+              [accountId]: { isDismissed: false, issue }
+            }
+          }
+        }),
       stats: {},
       updateBalance: (accountId, balance) =>
         set((state) => ({
@@ -183,7 +206,7 @@ export const useArkStore = create<ArkState & ArkAction>()(
         boardFundingTxids: state.boardFundingTxids,
         boardIntents: state.boardIntents,
         onchainBalances: state.onchainBalances,
-        recoveryIssues: state.recoveryIssues,
+        recoveryNotices: state.recoveryNotices,
         stats: state.stats
       }),
       storage: createJSONStorage(() => mmkvStorage),

@@ -3,22 +3,18 @@ import { createElement } from 'react'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
 
-import { isArkRecoveryPending } from '@/api/ark'
 import { ARK_RECOVERY_POLL_INTERVAL_MS } from '@/constants/ark'
 import { useArkRecovery } from '@/hooks/useArkRecovery'
+import { checkArkRecovery } from '@/services/arkWallet'
 import { useArkStore } from '@/store/ark'
 import { required } from '@/tests/utils/required'
 import { invalidateArkAccountQueries } from '@/utils/arkSync'
-
-jest.mock<Partial<typeof import('@/api/ark')>>('@/api/ark', () => ({
-  __esModule: true,
-  isArkRecoveryPending: jest.fn()
-}))
 
 jest.mock<Partial<typeof import('@/services/arkWallet')>>(
   '@/services/arkWallet',
   () => ({
     __esModule: true,
+    checkArkRecovery: jest.fn(),
     ensureArkWalletOpen: jest.fn(() => Promise.resolve<true>(true))
   })
 )
@@ -92,7 +88,7 @@ describe('useArkRecovery', () => {
 
   it('checks a pending recovery until it ends and reloads what came back', async () => {
     jest
-      .mocked(isArkRecoveryPending)
+      .mocked(checkArkRecovery)
       .mockResolvedValueOnce(true)
       .mockResolvedValueOnce(false)
     const getRecovery = await renderRecovery()
@@ -104,26 +100,43 @@ describe('useArkRecovery', () => {
     expect(invalidateArkAccountQueries).toHaveBeenCalledTimes(1)
 
     await advance(ARK_RECOVERY_POLL_INTERVAL_MS)
-    expect(isArkRecoveryPending).toHaveBeenCalledTimes(2)
+    expect(checkArkRecovery).toHaveBeenCalledTimes(2)
   })
 
   it('checks a wallet with no recovery only once', async () => {
-    jest.mocked(isArkRecoveryPending).mockResolvedValue(false)
+    jest.mocked(checkArkRecovery).mockResolvedValue(false)
     const getRecovery = await renderRecovery()
     await advance(ARK_RECOVERY_POLL_INTERVAL_MS)
     expect(getRecovery().isPending).toBe(false)
-    expect(isArkRecoveryPending).toHaveBeenCalledTimes(1)
+    expect(checkArkRecovery).toHaveBeenCalledTimes(1)
     expect(invalidateArkAccountQueries).not.toHaveBeenCalled()
   })
 
+  it('checks again after a check that failed', async () => {
+    jest
+      .mocked(checkArkRecovery)
+      .mockRejectedValueOnce(new Error('released'))
+      .mockResolvedValueOnce(true)
+    const getRecovery = await renderRecovery()
+    expect(getRecovery().isPending).toBe(false)
+
+    await advance(ARK_RECOVERY_POLL_INTERVAL_MS)
+    await advance(1)
+    expect(getRecovery().isPending).toBe(true)
+  })
+
   it('shows a saved issue until the user dismisses it', async () => {
-    jest.mocked(isArkRecoveryPending).mockResolvedValue(false)
+    jest.mocked(checkArkRecovery).mockResolvedValue(false)
     useArkStore.getState().setRecoveryIssue(ACCOUNT_ID, 'incomplete')
     const getRecovery = await renderRecovery()
     expect(getRecovery().issue).toBe('incomplete')
 
     await act(() => getRecovery().dismissIssue())
     expect(getRecovery().issue).toBeUndefined()
-    expect(useArkStore.getState().recoveryIssues).toStrictEqual({})
+
+    await act(() =>
+      useArkStore.getState().setRecoveryIssue(ACCOUNT_ID, 'incomplete')
+    )
+    expect(getRecovery().issue).toBeUndefined()
   })
 })

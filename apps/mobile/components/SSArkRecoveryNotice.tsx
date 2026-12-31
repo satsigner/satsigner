@@ -1,6 +1,8 @@
 import { StyleSheet } from 'react-native'
 
+import SSPressable from '@/components/SSPressable'
 import SSText from '@/components/SSText'
+import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
 import type { ArkRecoveryIssue } from '@/types/models/Ark'
@@ -9,6 +11,8 @@ const ISSUE_KEYS: Record<ArkRecoveryIssue, string> = {
   failed: 'ark.recovery.failed',
   incomplete: 'ark.recovery.incomplete'
 }
+
+const DISMISS_HIT_SLOP = 12
 
 type SSArkRecoveryNoticeProps = {
   isPending: boolean
@@ -29,9 +33,16 @@ function SSArkRecoveryNotice({
         </SSText>
       )}
       {issue && (
-        <SSText center size="xs" style={styles.issue} onPress={onDismissIssue}>
-          {t(ISSUE_KEYS[issue])}
-        </SSText>
+        <SSVStack gap="xs" itemsCenter>
+          <SSText center size="xs" style={styles.issue}>
+            {t(ISSUE_KEYS[issue])}
+          </SSText>
+          <SSPressable hitSlop={DISMISS_HIT_SLOP} onPress={onDismissIssue}>
+            <SSText color="muted" size="xs" uppercase>
+              {t('common.dismiss')}
+            </SSText>
+          </SSPressable>
+        </SSVStack>
       )}
     </>
   )

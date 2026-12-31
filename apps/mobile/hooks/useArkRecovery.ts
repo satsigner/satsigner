@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useShallow } from 'zustand/react/shallow'
 
-import { isArkRecoveryPending } from '@/api/ark'
 import { ARK_RECOVERY_POLL_INTERVAL_MS } from '@/constants/ark'
-import { getArkAccountOrThrow, useArkStore } from '@/store/ark'
+import { checkArkRecovery } from '@/services/arkWallet'
+import { useArkStore } from '@/store/ark'
 import { invalidateArkAccountQueries } from '@/utils/arkSync'
 
 import { useArkWallet } from './useArkWallet'
@@ -12,19 +12,19 @@ import { useArkWallet } from './useArkWallet'
 export function useArkRecovery(accountId: string) {
   const queryClient = useQueryClient()
   const { data: walletReady } = useArkWallet(accountId)
-  const [issue, clearRecoveryIssue] = useArkStore(
+  const [notice, dismissRecoveryIssue] = useArkStore(
     useShallow((state) => [
-      state.recoveryIssues[accountId],
-      state.clearRecoveryIssue
+      state.recoveryNotices[accountId],
+      state.dismissRecoveryIssue
     ])
   )
+  const issue = notice?.isDismissed ? undefined : notice?.issue
   const queryKey = ['ark', 'recovery', accountId]
   const { data: isPending = false } = useQuery({
     enabled: Boolean(walletReady),
     queryFn: async () => {
       const wasPending = queryClient.getQueryData<boolean>(queryKey)
-      const { serverId } = getArkAccountOrThrow(accountId)
-      const pending = await isArkRecoveryPending(serverId, accountId)
+      const pending = await checkArkRecovery(accountId)
       // Funds may have come back since the last check.
       if (wasPending) {
         void invalidateArkAccountQueries(queryClient, accountId)
@@ -33,11 +33,13 @@ export function useArkRecovery(accountId: string) {
     },
     queryKey,
     refetchInterval: ({ state }) =>
-      state.data ? ARK_RECOVERY_POLL_INTERVAL_MS : false
+      state.data || state.status === 'error'
+        ? ARK_RECOVERY_POLL_INTERVAL_MS
+        : false
   })
 
   function dismissIssue() {
-    clearRecoveryIssue(accountId)
+    dismissRecoveryIssue(accountId)
   }
 
   return { dismissIssue, isPending, issue }

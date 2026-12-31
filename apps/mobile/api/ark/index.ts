@@ -20,6 +20,7 @@ import type {
   ArkOnchainFeeRates,
   ArkOnchainUtxo,
   ArkPendingBoard,
+  ArkRecoveryState,
   ArkServerId,
   ArkServerInfo,
   ArkVtxo,
@@ -42,12 +43,11 @@ export function isArkWalletOpen(
   return getArkProvider(serverId).isWalletOpen(accountId)
 }
 
-/** Whether the wallet still brings back funds it had before a restore. */
-export function isArkRecoveryPending(
+export function fetchArkRecoveryState(
   serverId: ArkServerId,
   accountId: string
-): Promise<boolean> {
-  return getArkProvider(serverId).isRecoveryPending(accountId)
+): Promise<ArkRecoveryState> {
+  return getArkProvider(serverId).fetchRecoveryState(accountId)
 }
 
 export async function syncArkWallet(

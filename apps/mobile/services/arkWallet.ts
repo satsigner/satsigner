@@ -1,6 +1,7 @@
 import {
   createArkWallet,
   fetchArkOnchainFeeRates,
+  fetchArkRecoveryState,
   isArkWalletOpen,
   openArkWallet,
   releaseAllArkWallets
@@ -104,6 +105,19 @@ function saveRecoveryIssue(accountId: string, issue: ArkRecoveryIssue): void {
   if (accounts.some(({ id }) => id === accountId)) {
     setRecoveryIssue(accountId, issue)
   }
+}
+
+/**
+ * Saves what the wallet says about funds it could not bring back from its
+ * seed, and returns whether it still brings some back.
+ */
+export async function checkArkRecovery(accountId: string): Promise<boolean> {
+  const { serverId } = getArkAccountOrThrow(accountId)
+  const { isPending, issue } = await fetchArkRecoveryState(serverId, accountId)
+  if (issue) {
+    saveRecoveryIssue(accountId, issue)
+  }
+  return isPending
 }
 
 export async function ensureArkWalletOpen(accountId: string): Promise<true> {

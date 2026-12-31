@@ -297,6 +297,17 @@ export type ArkMovement = {
  */
 export type ArkRecoveryIssue = 'failed' | 'incomplete'
 
+export type ArkRecoveryNotice = {
+  isDismissed: boolean
+  issue: ArkRecoveryIssue
+}
+
+export type ArkRecoveryState = {
+  /** Whether the wallet still brings back funds it had before a restore. */
+  isPending: boolean
+  issue: ArkRecoveryIssue | null
+}
+
 export type ArkWalletArgs = {
   accountId: string
   mnemonic: string
@@ -340,7 +351,7 @@ export type ArkWalletProvider = {
   readonly serverId: ArkServerId
   createWallet: (args: ArkWalletArgs) => Promise<void>
   openWallet: (args: ArkWalletArgs) => Promise<void>
-  isRecoveryPending: (accountId: string) => Promise<boolean>
+  fetchRecoveryState: (accountId: string) => Promise<ArkRecoveryState>
   isWalletOpen: (accountId: string) => boolean
   syncWallet: (accountId: string) => Promise<void>
   releaseAllWallets: () => Promise<void>

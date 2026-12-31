@@ -326,7 +326,7 @@ describe('bark provider', () => {
         'gave up on a VTXO',
         {
           inner: { report: buildRecoveryReport({ abandoned: ['v1'] }) },
-          tag: 'Completed'
+          tag: 'InProgress'
         }
       ],
       [
@@ -334,7 +334,7 @@ describe('bark provider', () => {
         'found a VTXO it has no key for',
         {
           inner: { report: buildRecoveryReport({ foreign: ['v1'] }) },
-          tag: 'InProgress'
+          tag: 'Completed'
         }
       ]
     ])('reports %s when it %s', async (issue, _reason, status) => {
@@ -420,18 +420,50 @@ describe('bark provider', () => {
       expect(provider.isWalletOpen('recoveryUnreadable')).toBe(true)
     })
 
-    it('is pending until the wallet has no recovery left to finish', async () => {
-      const pendingRecovery = jest
-        .fn()
-        .mockResolvedValueOnce(buildRecoveryReport({ failed: ['v1'] }))
-        .mockResolvedValueOnce(undefined)
-      await openWallet('recoveryPending', buildFakeWallet({ pendingRecovery }))
-      await expect(provider.isRecoveryPending('recoveryPending')).resolves.toBe(
-        true
+    it.each([
+      ['still retries a VTXO', { failed: ['v1'] }, null],
+      ['gave up on a VTXO', { abandoned: ['v1'] }, 'incomplete'],
+      ['has no key for a VTXO', { foreign: ['v1'] }, 'incomplete']
+    ])('is pending while it %s', async (reason, buckets, issue) => {
+      const accountId = `recovery-pending-${reason}`
+      await openWallet(
+        accountId,
+        buildFakeWallet({
+          pendingRecovery: jest
+            .fn()
+            .mockResolvedValue(buildRecoveryReport(buckets))
+        })
       )
-      await expect(provider.isRecoveryPending('recoveryPending')).resolves.toBe(
-        false
+      await expect(
+        provider.fetchRecoveryState(accountId)
+      ).resolves.toStrictEqual({ isPending: true, issue })
+    })
+
+    it.each([
+      [
+        'left no VTXO locked',
+        [{ id: 'v1', state: { tag: 'Spendable' } }],
+        null
+      ],
+      [
+        'left only VTXOs locked by others',
+        [{ id: 'v1', state: lockedBy(ARK_EXIT_LOCK_ID) }],
+        null
+      ],
+      [
+        'gave up on a VTXO and kept it locked',
+        [{ id: 'v1', state: lockedBy('recovery') }],
+        'incomplete'
+      ]
+    ])('is over once it %s', async (reason, vtxos, issue) => {
+      const accountId = `recovery-over-${reason}`
+      await openWallet(
+        accountId,
+        buildFakeWallet({ vtxos: jest.fn().mockResolvedValue(vtxos) })
       )
+      await expect(
+        provider.fetchRecoveryState(accountId)
+      ).resolves.toStrictEqual({ isPending: false, issue })
     })
   })
 
