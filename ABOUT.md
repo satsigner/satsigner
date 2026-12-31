@@ -1,33 +1,21 @@
 # About
 
-## Ethos/priorities/design philosophy
+## Principles
 
-- **Bitcoin On Chain First**: Full vertical support of all things sats with on chain as the safe layer of last resort
-- **Sat denomination supremacy**: Sats as the primary unit
-- **Complete UTXO control**: Full control over coin selection and spending
-- **Privacy first**: Emphasis on privacy-enhancing features and no tracking
-- **Visual-native UI**: Comprehensive visualization tools for all Bitcoin data
-- **Bitcoin-native terminology**: Using Bitcoin's true language (UTXOs, transactions, signers)
-- **Security focused**: PIN-protected encryption, seed dropping, multi-signature support
-- **Open source**: Fully auditable codebase with open-source dependencies only
-- **User sovereignty**: Complete control over keys, data, and privacy
-- **Educational**: Learn Bitcoin while using it with visual tools and explanations
-- **Design inspiration**: Builds upon powerful features from Sparrow, FullyNoded, and other brilliant open-source projects
+- **Bitcoin on-chain first:** Full vertical support for sats, with on-chain Bitcoin as the safe layer of last resort.
+- **Sat denomination:** Sats are the primary unit.
+- **Complete UTXO control:** Every coin is visible, labeled, and selectable before signing.
+- **Privacy by default:** No accounts, no analytics, no tracking, and support for your own node.
+- **Visual-native UI:** Bubble charts, Sankey diagrams, and network charts make transaction mechanics legible.
+- **Bitcoin-native terminology:** Use Bitcoin's real concepts (UTXOs, PSBTs, descriptors, signers).
+- **Security focused:** Encrypted storage at rest, PIN and per-account passwords, duress PIN, seed dropping, and multisig.
+- **User sovereignty:** You hold your keys, choose your servers, and export your data in open formats.
+- **Open source:** MIT licensed and built on open-source dependencies.
 
-## UI
+## Interface
 
-<img width="1521" alt="image" src="https://user-images.githubusercontent.com/807505/186901157-c43ffea1-f38a-443a-b219-8886f67923a9.png">
+| Offline signing                                                              | Address management                                                        | Connect your own node                                                   | Encrypted Nostr messages                                                |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| ![Air-gapped signing](apps/mobile/zapstore/screenshots/05-sign-off-line.jpg) | ![Receive address](apps/mobile/zapstore/screenshots/06-a-new-address.jpg) | ![Your own node](apps/mobile/zapstore/screenshots/07-your-own-node.jpg) | ![Nostr messages](apps/mobile/zapstore/screenshots/08-messages-too.jpg) |
 
-## Concepts
-
-![image](https://user-images.githubusercontent.com/807505/186901328-429c31e4-ad73-4d76-bdaa-3eb4fa201725.png)
-UTXO selection
-
-![image](https://user-images.githubusercontent.com/807505/186901348-0e566668-d056-441b-a692-25677b6da770.png)
-Security
-
-![image](https://user-images.githubusercontent.com/807505/186901366-01739b32-dea9-451a-800f-ab90e77cb1d1.png)
-Verification
-
-![image](https://user-images.githubusercontent.com/807505/186901387-7611d337-79a1-4a93-9ac5-61f60aae0518.png)
-UTXO consumption
+See [FEATURES.md](FEATURES.md) for the complete feature list.
