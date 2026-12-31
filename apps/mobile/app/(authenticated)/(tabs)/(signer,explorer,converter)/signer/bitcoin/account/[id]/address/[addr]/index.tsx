@@ -1,6 +1,6 @@
 import { address as bjsAddress, script as bscript } from 'bitcoinjs-lib'
 import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { ScrollView, useWindowDimensions } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { toast } from 'sonner-native'
@@ -78,7 +78,6 @@ function AddressDetails() {
   )
   const allAccountUtxos = account?.utxos || []
 
-  const addressUtxoInputs = useMemo(() => addressUtxos || [], [addressUtxos])
   const blockchainHeight = useBlockchainStore(
     (state) => state.lastKnownBlockHeight
   )
@@ -308,7 +307,7 @@ function AddressDetails() {
                           height: GRAPH_HEIGHT,
                           width: GRAPH_WIDTH
                         }}
-                        inputs={addressUtxoInputs}
+                        inputs={addressUtxos}
                         dimUnselected
                         privacyMode={display.privacyMode}
                         onPress={({ txid, vout }: Utxo) =>
