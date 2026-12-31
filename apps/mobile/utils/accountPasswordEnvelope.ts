@@ -19,14 +19,6 @@ const ENVELOPE_VERSION = 1
 
 type PasswordKey = { key: string; kdf: string; salt: string }
 
-function hasPrivateMaterial(secret: UnlockedSecret): boolean {
-  return (
-    secret.mnemonic !== undefined ||
-    secret.passphrase !== undefined ||
-    secret.privateKey !== undefined
-  )
-}
-
 /** A fresh salt and the strongest available KDF, once per password set. */
 async function derivePasswordKey(password: string): Promise<PasswordKey> {
   const salt = await randomKey(ACCOUNT_PASSWORD_SALT_BYTES)
@@ -135,7 +127,6 @@ export {
   derivePasswordKey,
   derivePasswordKeyFromEnvelope,
   getLockedEnvelope,
-  hasPrivateMaterial,
   isSecretLocked,
   openEnvelope,
   openEnvelopeString,

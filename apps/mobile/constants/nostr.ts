@@ -82,7 +82,6 @@ export const NOSTR_VIDEO_MAX_PLAYERS = 3
 export const NOSTR_VIDEO_ACTIVE_SETTLE_MS = 120
 export const NOSTR_VIDEO_FAILURE_COOLDOWN_MS = 30 * MS_PER_SECOND
 export const NOSTR_VIDEO_DEFAULT_ASPECT_RATIO = 16 / 9
-export const NOSTR_VIDEO_VIEWABILITY_THRESHOLD_PERCENT = 50
 // Device sync queue: at most this many relay events per processor flush.
 export const NOSTR_QUEUE_BATCH_SIZE = 100
 export const NOSTR_MAX_FAILED_WRAP_IDS = 2000
@@ -413,7 +412,6 @@ export const NOSTR_NOTE_FILTER_OPTIONS: NostrNoteKindFilterOption[] = [
 ]
 
 // BOOKMARKS
-export const NOSTR_BOOKMARKS_PAGE_SIZE = 10
 export const NOSTR_BOOKMARKS_MAX_FETCH = 100
 export const NOSTR_BOOKMARKS_FILTER_IDS = new Set([
   'bookmarks',
@@ -492,7 +490,6 @@ export const NOSTR_DELETION_FETCH_LIMIT = 100
 // CHAT MESSAGES
 export const NOSTR_CHAT_GROUP_WINDOW_SEC = 5 * SECONDS_PER_MINUTE
 export const NOSTR_CHAT_REPLY_PREVIEW_MAX_LENGTH = 120
-export const NOSTR_CHAT_REPLY_SEARCH_MAX_PAGES = 10
 export const NOSTR_REPLY_MARKER = 'reply'
 // Parallel conversations with one peer (e.g. separate agent contexts). The tag
 // lives in the NIP-17 rumor, so relays never see it; no tag is the default

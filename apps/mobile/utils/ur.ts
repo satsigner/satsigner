@@ -7,9 +7,6 @@ import {
   looksLikeCryptoOutputCbor
 } from '@/utils/cryptoOutput'
 
-// Number of UR fragments processed per batch when decoding a multi-part UR.
-const UR_DECODE_BATCH_SIZE = 10
-
 /**
  * Manually create CBOR-encoded crypto-psbt UR data
  * This avoids issues with the @ngraveio/bc-ur library's automatic CBOR encoding
@@ -425,97 +422,6 @@ export function createURStreamDecoder(): URStreamDecoder {
       return urType
     }
   }
-}
-
-export async function decodeMultiPartURToPSBT(
-  urFragments: string[]
-): Promise<string> {
-  const decoder = new URDecoder()
-
-  // Sort fragments by sequence number first (following Java implementation pattern)
-  // Use a more memory-efficient sorting approach
-  const sortedFragments = urFragments.toSorted((a, b) => {
-    // Extract sequence number from fragments like "UR:CRYPTO-PSBT/881-13/..."
-    const aMatch = a.match(/ur:crypto-psbt\/(\d+)-(\d+)\//i)
-    const bMatch = b.match(/ur:crypto-psbt\/(\d+)-(\d+)\//i)
-
-    if (aMatch && bMatch) {
-      const aSeq = Number.parseInt(aMatch[1], 10)
-      const bSeq = Number.parseInt(bMatch[1], 10)
-      return aSeq - bSeq
-    }
-
-    return 0
-  })
-
-  // Feed all fragments to the decoder in sequence order
-  // Process in smaller batches to reduce memory pressure
-  const batchSize = UR_DECODE_BATCH_SIZE
-  for (let i = 0; i < sortedFragments.length; i += batchSize) {
-    const batch = sortedFragments.slice(i, i + batchSize)
-
-    for (const fragment of batch) {
-      const success = decoder.receivePart(fragment)
-
-      if (!success) {
-        continue
-      }
-    }
-    if (i + batchSize < sortedFragments.length) {
-      await new Promise((resolve) => {
-        setTimeout(resolve, 1)
-      })
-    }
-  }
-
-  // For fountain encoding, check if decoder is actually complete, not just the expected fragment count
-  const isDecoderComplete = decoder.isComplete()
-  const progress = decoder.estimatedPercentComplete()
-
-  // Try to get result even if isComplete() returns undefined or false
-  // Some UR implementations complete at different thresholds
-  const shouldTryDecoding =
-    isDecoderComplete === true ||
-    (isDecoderComplete === undefined && progress > 0.9) ||
-    progress >= 1
-
-  if (shouldTryDecoding) {
-    const result = decoder.resultUR()
-    if (result && result.cbor) {
-      const cborData = result.cbor
-      const psbtBytes = parseCBORByteString(new Uint8Array(cborData))
-      const psbtHex = Buffer.from([...psbtBytes]).toString('hex')
-
-      // For UR format, return the PSBT hex directly instead of trying to extract final transaction
-      // This ensures we preserve all the witness data and signatures
-      if (psbtHex.toLowerCase().startsWith('70736274')) {
-        return psbtHex
-      }
-      return psbtHex
-    }
-  }
-
-  // If we get here, the decoder isn't ready yet
-  if (progress < 0.8) {
-    throw new Error(
-      `UR decoder needs more fragments: ${Math.round(progress * 100)}% complete`
-    )
-  }
-
-  // Try to force extraction even if not 100% complete
-  const result = decoder.resultUR()
-  if (result && result.cbor) {
-    const cborData = result.cbor
-    const psbtBytes = parseCBORByteString(new Uint8Array(cborData))
-    const psbtHex = Buffer.from([...psbtBytes]).toString('hex')
-
-    if (psbtHex.toLowerCase().startsWith('70736274')) {
-      return psbtHex
-    }
-    return psbtHex
-  }
-
-  throw new Error('UR decoder failed')
 }
 
 function decodeURBytesText(cborData: Uint8Array) {
