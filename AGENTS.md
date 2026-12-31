@@ -48,14 +48,13 @@ Security is very important for Satsigner. Audit the code you write for possible 
 9. Use `i18n` strings. Add them in `locales` folder if not already present in `*.json` files;
 10. Expected to write tests when coding a new feature;
 11. Components should be responsible for receiving data through props and rendering it. Business logic should be kept separate and not placed within components;
-12. We are using react-compiler, so only use `useMemo`, `memo`, and `useCallback` when strictly necessary;
-13. Name hooks with `use` + domain + action (e.g., `useAccountSync`, `useTransactionBroadcast`);
-14. Never leave `console.log` or `console.warn` in production code;
-15. Avoid using IIFEs;
-16. No magic numbers or magic strings. Extract to named constants in `/constants` folder or on the same file if it makes sense;
-17. Prefer early returns over nested `if/else`. Guard clauses at top of function, happy path at bottom;
-18. For asynchronous state management and server state, prefer using `TanStack Query`;
-19. Don't pass locally-defined functions as JSX props. New reference each render causes child re-renders. Hoist outside component or use stable handler.
+12. Name hooks with `use` + domain + action (e.g., `useAccountSync`, `useTransactionBroadcast`);
+13. Never leave `console.log` or `console.warn` in production code;
+14. Avoid using IIFEs;
+15. No magic numbers or magic strings. Extract to named constants in `/constants` folder or on the same file if it makes sense;
+16. Prefer early returns over nested `if/else`. Guard clauses at top of function, happy path at bottom;
+17. For asynchronous state management and server state, prefer using `TanStack Query`;
+18. Don't pass locally-defined functions as JSX props. New reference each render causes child re-renders. Hoist outside component or use stable handler.
 
 ### For mobile app
 

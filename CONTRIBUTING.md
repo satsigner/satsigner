@@ -1,18 +1,36 @@
 # Contributing
 
-**Why contribute?**
+Contributions are welcome. Check open [GitHub issues](https://github.com/satsigner/satsigner/issues) or discuss larger changes first so work does not overlap.
 
-- Help build a powerful native mobile Bitcoin signer management application
-- Contribute towards the integration, development and enhancement of Bitcoin UX design
-- Unlock coin insights via integrated onchain (privacy/provenance/economic) analyses and corresponding data visualization to help inform, encourage and automate better Bitcoin usage best-practices
-- Advance Bitcoin understanding through visual tools and Bitcoin-native terminology
-- Test market demand for bitcoin centric applications
-- Propagate open-source ethos
-- Build and support Bitcoin and related FOSS projects
-- Participate in Bitcoin history
+## Setup
 
-Git collaboration also works over [ngit](https://ngit.dev/). A pull request is a branch whose name starts with `pr/`. Push that branch from the release page (`pnpm --dir tools/release dev`). See the [README](README.md#clone-with-ngit).
+Follow [DEVELOPMENT.md](DEVELOPMENT.md) to install dependencies and run the app. Read [AGENTS.md](AGENTS.md) for code style, architecture rules, and security constraints.
 
-If you're serious about contributing, reach out via Twitter [@satsigner](https://twitter.com/satsigner) to get looped in.
+## Workflow
 
-We are on [Matrix](https://matrix.to/#/%23satsigner-contributors%3Amatrix.org)!
+1. Branch from `master`.
+2. Keep changes focused on one task. Add unit tests for new behavior or bug fixes.
+3. Run checks before committing:
+
+   ```bash
+   pnpm run check
+   pnpm --filter @satsigner/mobile typecheck
+   pnpm --filter @satsigner/mobile test:unit
+   ```
+
+4. Write clear, conventional commit messages in plain language (for example, `fix: skip re-encryption when PIN is unchanged`).
+5. Open a pull request against `master`. Explain the problem in a sentence or two, then how you fixed it.
+
+### Contributing over ngit
+
+The repository is also mirrored over [ngit](https://ngit.dev/). To submit a pull request over ngit, push a branch named `pr/<name>` using `ngit` or the local release console (`pnpm --dir tools/release dev`, see [tools/release/README.md](tools/release/README.md)).
+
+## Security issues
+
+Do not open a public issue for security vulnerabilities. Follow [SECURITY.md](SECURITY.md).
+
+## Community
+
+- [GitHub Issues](https://github.com/satsigner/satsigner/issues)
+- [Nostr](https://njump.me/npub1dhfmwt3jtknnswe8tmh3cesnrwjxvsexu93tcps9yagfkn3n4epsa3d8yn)
+- [Matrix](https://matrix.to/#/%23satsigner-contributors%3Amatrix.org)
