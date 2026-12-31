@@ -1,77 +1,61 @@
-![Satsigner Banner](https://github.com/user-attachments/assets/5690172b-17db-4d51-8033-9b7ed07bef50)
+# Satsigner
 
-<div align="center">
-  <h1>Satsigner</h1>
-  <p>Privacy-first bitcoin signer with complete UTXO control</p>
-  <a href="https://satsigner.com"><img alt="badge" src="https://shieldcn.dev/badge/satsigner.com.svg?logo=false"></a>
-  <a href="https://satsigner.com/apk">
-    <img alt="badge" src="https://shieldcn.dev/badge/Download%20latest%20APK.svg?variant=secondary&logo=lu%3ADownload">
-  </a>
-</div>
+Privacy-first Bitcoin signer with complete UTXO control.
 
-<br />
-
-<div align="center">
+Built on the [Bitcoin Development Kit (BDK)](https://bitcoindevkit.org/), Satsigner supports single-signature, multi-signature, and watch-only accounts across mainnet, testnet, and signet, plus optional Lightning, Cashu eCash, Ark, and Nostr tools.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![CI](https://github.com/satsigner/satsigner/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/satsigner/satsigner/actions/workflows/ci.yml)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/satsigner/satsigner/pulls)
 
-</div>
+## Screenshots
 
-<br />
+| See every sat                                                               | Build the transaction                                                                 | Sign together                                                              | One balance, every account                                                             |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| ![UTXO bubble chart](apps/mobile/zapstore/screenshots/01-see-every-sat.jpg) | ![Transaction builder](apps/mobile/zapstore/screenshots/02-build-the-transaction.jpg) | ![Multisig signing](apps/mobile/zapstore/screenshots/03-sign-together.jpg) | ![Account overview](apps/mobile/zapstore/screenshots/04-one-balance-every-account.jpg) |
 
-Satsigner is a comprehensive Bitcoin wallet application built for users who demand complete control over their Bitcoin. Built on the Bitcoin Development Kit (BDK), Satsigner provides native support for single-signature, multi-signature, and watch-only accounts across mainnet, testnet, and signet networks. Focused on user experience for everyday use. It also allows easy movements between Bitcoin layers, enhancing the utility of your sats.
+## Download
 
-Read more about Satsigner [here](ABOUT.md) and check out the [features](FEATURES.md).
+Android pre-releases are published on [Zapstore](https://zapstore.dev/apps/com.satsigner.satsigner.dev) and attested by Satsigner's Nostr identity (`npub1dhfmwt3jtknnswe8tmh3cesnrwjxvsexu93tcps9yagfkn3n4epsa3d8yn`). See [SECURITY.md](SECURITY.md) for verification details.
+
+## Main features
+
+- Full UTXO control with bubble charts, Sankey previews, and manual input selection
+- Single-signature, M-of-N multisig, and watch-only accounts across all standard script types
+- Electrum, Esplora, and Bitcoin Core RPC backends
+- Payjoin (BIP77 and BIP78), RBF/cancel/CPFP fee bumping, message signing, and WIF/BIP38 sweep
+- Air-gapped PSBT signing over QR codes and NFC, plus BIP329 labels and encrypted Nostr label sync
+- PIN encryption, per-account passwords, duress PIN, seed dropping, and an on-device network log
+- Experimental support for Ark, Cashu eCash, and LND Lightning, plus Nostr chat, feed, and calendar
+
+See [FEATURES.md](FEATURES.md) for the full list and [ABOUT.md](ABOUT.md) for design principles.
 
 ## Stack
 
-- [Expo](https://expo.dev/)
-- [TypeScript](https://www.typescriptlang.org/)
+- [Expo](https://expo.dev/) and [React Native](https://reactnative.dev/) with TypeScript
 - [Bitcoin Development Kit](https://bitcoindevkit.org/) via [react-native-bdk-sdk](https://npmx.dev/package/react-native-bdk-sdk)
-- [Nostr Development Kit](https://nostr-dev-kit.github.io/ndk/)
+- [Payjoin](https://payjoin.org/) via [react-native-payjoin](https://www.npmjs.com/package/react-native-payjoin)
+- [Cashu](https://cashu.space/) via [@cashu/cashu-ts](https://www.npmjs.com/package/@cashu/cashu-ts)
+- [Ark](https://ark-protocol.org/) via [@secondts/bark-react-native](https://www.npmjs.com/package/@secondts/bark-react-native)
+- [Nostr Development Kit](https://nostr-dev-kit.github.io/ndk/) and [nostr-tools](https://github.com/nbd-wtf/nostr-tools)
 
 ## Inspiration
 
-- [Sparrow](https://github.com/sparrowwallet/sparrow) - very powerful and clean native Bitcoin signer management desktop app
-- [FullyNoded](https://github.com/Fonta1n3/FullyNoded) - very powerful iOS app focused on remote full node management
-- [BitFeed](https://github.com/bitfeed-project/bitfeed) - beautiful, psychedelic block/transaction/timechain visualization
-- [Mempool.space](https://github.com/mempool/mempool) - beautiful block explorer and Bitcoin data visualizations
-- [Zeus](https://github.com/ZeusLN/zeus) - pretty, increasingly powerful remote LN node management app
+- [Sparrow](https://github.com/sparrowwallet/sparrow) — native Bitcoin wallet and UTXO management
+- [FullyNoded](https://github.com/Fonta1n3/FullyNoded) — iOS Bitcoin full node management
+- [BitFeed](https://github.com/bitfeed-project/bitfeed) — Bitcoin block and transaction visualization
+- [Mempool.space](https://github.com/mempool/mempool) — block explorer and mempool analytics
+- [Zeus](https://github.com/ZeusLN/zeus) — mobile Lightning node management
 
-## Clone with ngit
+## Links
 
-Pushes, pull requests, and Zapstore releases go through the local release page. It listens on `127.0.0.1`. The Nostr key stays in a NIP-07 browser extension.
-
-```bash
-pnpm --dir tools/release install
-pnpm --dir tools/release dev
-```
-
-Open http://127.0.0.1:4717 and sign in (Alby or nos2x). The signer relay uses port `4718`.
-
-**Sync with ngit** publishes the repository when `origin` is not a `nostr://` remote yet, then pushes the current branch. After the first publish the page prints the clone URL. The repository identifier is `satsigner`.
-
-```bash
-git clone nostr://<npub>/satsigner
-```
-
-A pull request is a branch whose name starts with `pr/`. Push that branch from the same page.
-
-**Build and publish** sends the current Android release APK to Zapstore. **Build APK** saves a copy under `apps/mobile/dist/apks`. Details, including the tools each action expects, are in [tools/release/README.md](tools/release/README.md).
-
-## Contributing
-
-Thinking about contributing to Satsigner? Read more about it [here](CONTRIBUTING.md).
-
-## Questions or issues
-
-If you run into any issues at all, let us know:
-
-- [X](https://x.com/satsigner)
-- [Issue Tracker](https://github.com/satsigner/satsigner/issues)
+- [Development guide](DEVELOPMENT.md)
+- [Contributing](CONTRIBUTING.md) (also mirrored over [ngit](https://ngit.dev/); release tooling lives in [tools/release/README.md](tools/release/README.md))
+- [Security policy](SECURITY.md)
+- [Website](https://satsigner.com)
+- [Issue tracker](https://github.com/satsigner/satsigner/issues)
+- [Nostr](https://njump.me/npub1dhfmwt3jtknnswe8tmh3cesnrwjxvsexu93tcps9yagfkn3n4epsa3d8yn)
+- [Matrix](https://matrix.to/#/%23satsigner-contributors%3Amatrix.org)
 
 ## License
 
-Released under the **MIT** license — see the [LICENSE](LICENSE) file for details.
+MIT — see [LICENSE](LICENSE).
