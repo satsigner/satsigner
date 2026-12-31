@@ -1,5 +1,5 @@
+import { useAccount } from '@/hooks/useAccount'
 import { t } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 
 /**
  * Account of a send screen. The signAndSend layout can still render its
@@ -7,9 +7,7 @@ import { useAccountsStore } from '@/store/accounts'
  * returning undefined.
  */
 export function useSignAndSendAccount(id: string | undefined) {
-  const account = useAccountsStore((state) =>
-    state.accounts.find((entry) => entry.id === id)
-  )
+  const account = useAccount(id)
   if (!account) {
     throw new Error(t('error.notFound.account'))
   }

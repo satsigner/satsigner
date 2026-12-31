@@ -4,9 +4,9 @@ import { toast } from 'sonner-native'
 
 import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
 import SSSeedWordsExport from '@/components/SSSeedWordsExport'
+import { useAccount } from '@/hooks/useAccount'
 import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import { t } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import type { Account, Key, UnlockedSecret } from '@/types/models/Account'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import type { SecretReveal } from '@/types/ui/secretReveal'
@@ -33,9 +33,7 @@ export default function SeedWordsPage() {
     AccountSearchParams & { keyIndex?: string | string[] }
   >()
 
-  const account = useAccountsStore((state) =>
-    state.accounts.find((_account) => _account.id === accountId)
-  )
+  const account = useAccount(accountId)
 
   const keyIndexNum = parseKeyIndex(keyIndex)
   const key = keyIndexNum !== null ? account?.keys[keyIndexNum] : undefined

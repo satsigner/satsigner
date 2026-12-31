@@ -85,6 +85,7 @@ import {
 } from '@/constants/headerChrome'
 import { PRIVACY_MASK } from '@/constants/privacy'
 import { MS_PER_SECOND } from '@/constants/time'
+import { useAccount } from '@/hooks/useAccount'
 import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import { useBitcoinContentHandler } from '@/hooks/useBitcoinContentHandler'
 import { useContentHandler } from '@/hooks/useContentHandler'
@@ -2173,9 +2174,7 @@ function LockedAccountGate({ account }: { account: Account }) {
 
 export default function AccountView() {
   const { id } = useLocalSearchParams<AccountSearchParams>()
-  const account = useAccountsStore((state) =>
-    state.accounts.find((a) => a.id === id)
-  )
+  const account = useAccount(id)
   const isVaultUnlocked = useAccountVaultSessionStore(
     (state) => state.unlockedVaults[id] !== undefined
   )
@@ -2194,12 +2193,8 @@ function UnlockedAccountView() {
   const { id } = useLocalSearchParams<AccountSearchParams>()
   const { width } = useWindowDimensions()
 
-  const [updateAccount, account] = useAccountsStore(
-    useShallow((state) => [
-      state.updateAccount,
-      state.accounts.find((a) => a.id === id)
-    ])
-  )
+  const account = useAccount(id)
+  const updateAccount = useAccountsStore((state) => state.updateAccount)
   const syncStatus = account?.syncStatus
   const {
     tasksDone,

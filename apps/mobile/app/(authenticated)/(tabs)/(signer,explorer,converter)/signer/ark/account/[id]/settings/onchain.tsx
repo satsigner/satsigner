@@ -11,6 +11,7 @@ import SSCheckbox from '@/components/SSCheckbox'
 import SSText from '@/components/SSText'
 import SSWalletSourceRow from '@/components/SSWalletSourceRow'
 import { PRIVACY_MASK } from '@/constants/privacy'
+import { useArkAccount } from '@/hooks/useArkAccount'
 import { useArkBalance } from '@/hooks/useArkBalance'
 import {
   useArkOnchainBalance,
@@ -59,19 +60,15 @@ function formatSats(amountSats: number, privacyMode: boolean): string {
 export default function ArkOnchainWalletPage() {
   const { privacyMode } = useDisplayPreferences()
   const { id } = useLocalSearchParams<{ id: string }>()
-  const [
-    account,
-    cachedOnchainBalance,
-    autoBoardDisabled,
-    setAutoBoardEnabled
-  ] = useArkStore(
-    useShallow((state) => [
-      state.accounts.find((arkAccount) => arkAccount.id === id),
-      state.onchainBalances[id],
-      state.autoBoardDisabledIds.includes(id),
-      state.setAutoBoardEnabled
-    ])
-  )
+  const account = useArkAccount(id)
+  const [cachedOnchainBalance, autoBoardDisabled, setAutoBoardEnabled] =
+    useArkStore(
+      useShallow((state) => [
+        state.onchainBalances[id],
+        state.autoBoardDisabledIds.includes(id),
+        state.setAutoBoardEnabled
+      ])
+    )
   const bitcoinAccounts = useAccountsStore((state) => state.accounts)
 
   const walletQuery = useArkWallet(id)

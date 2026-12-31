@@ -11,12 +11,12 @@ import SSSearchTagFilter from '@/components/SSSearchTagFilter'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
 import SSTransactionCard from '@/components/SSTransactionCard'
+import { useAccount } from '@/hooks/useAccount'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import { Colors, Sizes } from '@/styles'
 import type { Transaction } from '@/types/models/Transaction'
@@ -57,9 +57,7 @@ function getTransactionKey(transaction: Transaction) {
 export default function AccountTransactionSearchPage() {
   const router = useRouter()
   const { id } = useLocalSearchParams<AccountSearchParams>()
-  const account = useAccountsStore((state) =>
-    state.accounts.find((a) => a.id === id)
-  )
+  const account = useAccount(id)
   const blockHeight = useBlockchainStore((state) => state.lastKnownBlockHeight)
   const display = useDisplayPreferences()
 

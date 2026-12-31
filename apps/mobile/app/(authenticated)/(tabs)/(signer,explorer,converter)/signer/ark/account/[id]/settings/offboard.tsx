@@ -13,6 +13,7 @@ import SSPaste from '@/components/SSPaste'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
 import { VTXO_ID_TRUNCATE_CHARS } from '@/constants/format'
+import { useArkAccount } from '@/hooks/useArkAccount'
 import { useArkFeeEstimate } from '@/hooks/useArkFeeEstimate'
 import { useArkOffboard } from '@/hooks/useArkOffboard'
 import { useArkSpendableVtxos } from '@/hooks/useArkSpendableVtxos'
@@ -21,7 +22,6 @@ import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useArkStore } from '@/store/ark'
 import { usePriceStore } from '@/store/price'
 import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
@@ -53,8 +53,7 @@ export default function ArkSendOffboardPage() {
     vtxoIds?: string
     selectAll?: string
   }>()
-  const [accounts] = useArkStore(useShallow((state) => [state.accounts]))
-  const account = accounts.find((a) => a.id === id)
+  const account = useArkAccount(id)
   const network = account?.network
   const [btcPrice, fiatCurrency] = usePriceStore(
     useShallow((state) => [state.btcPrice, state.fiatCurrency])

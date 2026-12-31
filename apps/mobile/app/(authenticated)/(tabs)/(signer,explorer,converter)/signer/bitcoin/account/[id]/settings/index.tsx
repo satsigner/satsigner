@@ -32,6 +32,7 @@ import {
   HEADER_CHROME_SETTINGS_ICON_SIZE
 } from '@/constants/headerChrome'
 import { SUPERSEDED_SYNC_WAIT_TIMEOUT_MS } from '@/constants/sync'
+import { useAccount } from '@/hooks/useAccount'
 import useAccountNameValidation from '@/hooks/useAccountNameValidation'
 import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import { useDecryptedKeys } from '@/hooks/useDecryptedKeys'
@@ -100,14 +101,10 @@ export default function AccountSettings() {
   const { id: currentAccountId } = useLocalSearchParams<AccountSearchParams>()
   const insets = useSafeAreaInsets()
 
-  const [accounts, updateAccount, updateAccountName] = useAccountsStore(
-    useShallow((state) => [
-      state.accounts,
-      state.updateAccount,
-      state.updateAccountName
-    ])
+  const account = useAccount(currentAccountId)
+  const [updateAccount, updateAccountName] = useAccountsStore(
+    useShallow((state) => [state.updateAccount, state.updateAccountName])
   )
-  const account = accounts.find((_account) => _account.id === currentAccountId)
   const [removeAccountWallet, dbPaths] = useWalletsStore(
     useShallow((state) => [state.removeAccountWallet, state.dbPaths])
   )

@@ -3,7 +3,6 @@ import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
-import { useShallow } from 'zustand/react/shallow'
 
 import { SSIconEyeOn } from '@/components/icons'
 import SSButton from '@/components/SSButton'
@@ -12,6 +11,7 @@ import SSLabelConflict, { detectConflcits } from '@/components/SSLabelConflict'
 import type { Conflict } from '@/components/SSLabelConflict'
 import SSModal from '@/components/SSModal'
 import SSText from '@/components/SSText'
+import { useAccount } from '@/hooks/useAccount'
 import useNostrSync from '@/hooks/useNostrSync'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
@@ -31,12 +31,8 @@ import { pickFile } from '@/utils/filesystem'
 export default function ImportLabels() {
   const { id: accountId } = useLocalSearchParams<AccountSearchParams>()
 
-  const [account, importLabelsToAccount] = useAccountsStore(
-    useShallow((state) => [
-      state.accounts.find((_account) => _account.id === accountId),
-      state.importLabels
-    ])
-  )
+  const account = useAccount(accountId)
+  const importLabelsToAccount = useAccountsStore((state) => state.importLabels)
 
   const { sendLabelsToNostr } = useNostrSync()
 

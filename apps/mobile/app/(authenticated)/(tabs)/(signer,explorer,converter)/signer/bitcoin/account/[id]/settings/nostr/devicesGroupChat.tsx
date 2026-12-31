@@ -33,6 +33,7 @@ import {
   NOSTR_GROUP_CHAT_MESSAGE_MAX_LENGTH,
   NOSTR_GROUP_CHAT_PAGE_SIZE
 } from '@/constants/nostr'
+import { useAccount } from '@/hooks/useAccount'
 import { useAccountKeyFingerprints } from '@/hooks/useAccountKeyFingerprints'
 import { useLocalDayStart } from '@/hooks/useLocalDayStart'
 import { useNostrChatMessageActions } from '@/hooks/useNostrChatMessageActions'
@@ -174,9 +175,7 @@ export default function DevicesGroupChat() {
   const { sendPSBT } = useNostrPublish()
   const { openLinkedTransaction, openMessageSignFlow } = useNostrSignFlow()
 
-  const account = useAccountsStore((state) =>
-    state.accounts.find((acc) => acc.id === accountId)
-  )
+  const account = useAccount(accountId)
   const markDmsAsRead = useAccountsStore((state) => state.markDmsAsRead)
   // The group chat belongs to this account; its PSBTs are matched against it.
   const chatAccounts = account ? [account] : []

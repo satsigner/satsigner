@@ -3,8 +3,8 @@ import { useState } from 'react'
 import { toast } from 'sonner-native'
 
 import SSDescriptorExport from '@/components/SSDescriptorExport'
+import { useAccount } from '@/hooks/useAccount'
 import { useAsyncEffect } from '@/hooks/useAsyncEffect'
-import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import { decryptAccountKeySecret } from '@/utils/decryption'
@@ -18,9 +18,7 @@ export default function DescriptorPage() {
   >()
   const router = useRouter()
 
-  const account = useAccountsStore((state) =>
-    state.accounts.find((_account) => _account.id === accountId)
-  )
+  const account = useAccount(accountId)
   const network = useBlockchainStore((state) => state.selectedNetwork)
 
   const [descriptor, setDescriptor] = useState('')

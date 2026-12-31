@@ -17,6 +17,7 @@ import SSShareButton from '@/components/SSShareButton'
 import SSText from '@/components/SSText'
 import SSWalletSourceRow from '@/components/SSWalletSourceRow'
 import { DUST_LIMIT } from '@/constants/btc'
+import { useArkAccount } from '@/hooks/useArkAccount'
 import {
   useArkBoardMutation,
   useArkOnchainAddress,
@@ -143,9 +144,7 @@ export default function ArkBoardPage() {
     useDisplayPreferences()
   const router = useRouter()
   const { id } = useLocalSearchParams<{ id: string }>()
-  const account = useArkStore(
-    useShallow((state) => state.accounts.find((a) => a.id === id))
-  )
+  const account = useArkAccount(id)
   const autoBoardDisabled = useArkStore((state) =>
     state.autoBoardDisabledIds.includes(id)
   )

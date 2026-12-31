@@ -15,6 +15,7 @@ import {
   NOSTR_FALLBACK_NPUB_COLOR,
   NOSTR_TRUST_SYNC_RESTART_DELAY_MS
 } from '@/constants/nostr'
+import { useAccount } from '@/hooks/useAccount'
 import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
@@ -30,11 +31,9 @@ export default function DeviceAliasPage() {
   const { id: accountId, npub } =
     useLocalSearchParams<DeviceAliasSearchParams>()
 
-  const [account, updateAccountNostr] = useAccountsStore(
-    useShallow((state) => [
-      state.accounts.find((account) => account.id === accountId),
-      state.updateAccountNostr
-    ])
+  const account = useAccount(accountId)
+  const updateAccountNostr = useAccountsStore(
+    (state) => state.updateAccountNostr
   )
   const isNostrAllowed = useServiceAccess('nostr', account?.network)
 

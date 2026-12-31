@@ -2,7 +2,6 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
 import { ScrollView, StyleSheet } from 'react-native'
 import { toast } from 'sonner-native'
-import { useShallow } from 'zustand/react/shallow'
 
 import {
   SSIconArrowsClockwise,
@@ -18,6 +17,7 @@ import SSButton from '@/components/SSButton'
 import SSModal from '@/components/SSModal'
 import SSSettingsCards from '@/components/SSSettingsCard'
 import SSText from '@/components/SSText'
+import { useArkAccount } from '@/hooks/useArkAccount'
 import { useArkDeleteAccount } from '@/hooks/useArkDeleteAccount'
 import { useArkExit } from '@/hooks/useArkExit'
 import {
@@ -34,7 +34,6 @@ import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useArkStore } from '@/store/ark'
 import { Colors, Layout } from '@/styles'
 import { countArkVtxosNearExpiry, getArkExitsRoute } from '@/utils/arkExit'
 import { formatNumber } from '@/utils/format'
@@ -45,9 +44,7 @@ export default function ArkAccountSettingsPage() {
   const router = useRouter()
   const { privacyMode } = useDisplayPreferences()
   const { id } = useLocalSearchParams<{ id: string }>()
-  const account = useArkStore(
-    useShallow((state) => state.accounts.find((a) => a.id === id))
-  )
+  const account = useArkAccount(id)
   const { deleteAccount } = useArkDeleteAccount()
   const { exportDb, isExporting } = useArkExportDatadir()
 

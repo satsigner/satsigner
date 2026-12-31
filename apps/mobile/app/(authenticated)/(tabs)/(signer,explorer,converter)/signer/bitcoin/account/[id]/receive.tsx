@@ -8,7 +8,6 @@ import type { ViewInstance } from 'react-native'
 import { KeychainKind, Psbt } from 'react-native-bdk-sdk'
 import type { BdkWallet } from 'react-native-bdk-sdk'
 import { toast } from 'sonner-native'
-import { useShallow } from 'zustand/react/shallow'
 
 import { processManualOriginalPsbt } from '@/api/payjoin'
 import { SSIconSuccess } from '@/components/icons'
@@ -33,6 +32,7 @@ import {
   PAYJOIN_MIN_RECEIVE_SATS
 } from '@/constants/payjoin'
 import { FIAT_DATA_SETTINGS_ROUTE } from '@/constants/routes'
+import { useAccount } from '@/hooks/useAccount'
 import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import { useAccountWalletLoad } from '@/hooks/useGetAccountWallet'
@@ -186,12 +186,8 @@ export default function Receive() {
   const { id } = useLocalSearchParams<AccountSearchParams>()
   const router = useRouter()
 
-  const [account, setAddrLabel] = useAccountsStore(
-    useShallow((state) => [
-      state.accounts.find((account) => account.id === id),
-      state.setAddrLabel
-    ])
-  )
+  const account = useAccount(id)
+  const setAddrLabel = useAccountsStore((state) => state.setAddrLabel)
   const {
     hasFailed: hasWalletLoadFailed,
     reload: reloadWallet,

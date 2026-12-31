@@ -4,7 +4,6 @@ import { useMemo, useState } from 'react'
 import { ScrollView, useWindowDimensions } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { toast } from 'sonner-native'
-import { useShallow } from 'zustand/react/shallow'
 
 import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
 import SSAddressDisplay from '@/components/SSAddressDisplay'
@@ -19,13 +18,13 @@ import SSPinAuth from '@/components/SSPinAuth'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
 import SSTransactionCard from '@/components/SSTransactionCard'
+import { useAccount } from '@/hooks/useAccount'
 import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import { useAddressExposureSweep } from '@/hooks/useAddressExposureSweep'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
@@ -64,14 +63,8 @@ function AddressDetails() {
   const passwordPrompt = useAccountPasswordPrompt()
   const { id: accountId, addr } = useLocalSearchParams<AddrSearchParams>()
 
-  const [account, address] = useAccountsStore(
-    useShallow((state) => [
-      state.accounts.find((account) => account.id === accountId),
-      state.accounts
-        .find((account) => account.id === accountId)
-        ?.addresses.find((address) => address.address === addr)
-    ])
-  )
+  const account = useAccount(accountId)
+  const address = account?.addresses.find(({ address }) => address === addr)
   const script = address ? getAddressScriptAsm(address) : ''
 
   const derivationPath =

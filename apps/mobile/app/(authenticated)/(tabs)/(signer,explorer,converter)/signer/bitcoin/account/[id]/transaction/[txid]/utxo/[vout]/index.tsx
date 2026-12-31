@@ -15,13 +15,13 @@ import SSScriptDecoded from '@/components/SSScriptDecoded'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
 import SSTransactionChart from '@/components/SSTransactionChart'
+import { useAccount } from '@/hooks/useAccount'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import useGetAccountTransactionOutput from '@/hooks/useGetAccountTransactionOutput'
 import { useUtxoSpend } from '@/hooks/useUtxoSpend'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import { useChartSettingStore } from '@/store/chartSettings'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
@@ -280,9 +280,7 @@ function UtxoDetails({
 function UtxoDetailsPage() {
   const { id: accountId, txid, vout } = useLocalSearchParams<UtxoSearchParams>()
 
-  const account = useAccountsStore((state) =>
-    state.accounts.find((account) => account.id === accountId)
-  )
+  const account = useAccount(accountId)
 
   const tx = account?.transactions.find((tx) => tx.id === txid)
 

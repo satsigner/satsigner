@@ -22,6 +22,7 @@ import SSTransactionTypeIcon from '@/components/SSTransactionTypeIcon'
 import SSTransactionVinList from '@/components/SSTransactionVinList'
 import SSTransactionVoutList from '@/components/SSTransactionVoutList'
 import { PRIVACY_MASK } from '@/constants/privacy'
+import { useAccount } from '@/hooks/useAccount'
 import { useAutoConnection } from '@/hooks/useAutoConnection'
 import { useFiatData } from '@/hooks/useFiatData'
 import SSHStack from '@/layouts/SSHStack'
@@ -68,12 +69,9 @@ import {
 export default function TxDetails() {
   const { id: accountId, txid } = useLocalSearchParams<TxSearchParams>()
 
-  const [account, tx, loadTx] = useAccountsStore(
-    useShallow((state) => {
-      const acc = state.accounts.find((a) => a.id === accountId)
-      return [acc, acc?.transactions.find((t) => t.id === txid), state.loadTx]
-    })
-  )
+  const account = useAccount(accountId)
+  const tx = account?.transactions.find(({ id }) => id === txid)
+  const loadTx = useAccountsStore((state) => state.loadTx)
   const { ownAddresses, internalAddresses } = useMemo(
     () => getAccountAddressSets(account?.addresses ?? []),
     [account?.addresses]

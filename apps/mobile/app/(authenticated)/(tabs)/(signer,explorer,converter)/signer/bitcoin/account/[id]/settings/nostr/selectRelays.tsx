@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useShallow } from 'zustand/react/shallow'
 
 import SSNostrRelayPicker from '@/components/SSNostrRelayPicker'
+import { useAccount } from '@/hooks/useAccount'
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
@@ -9,11 +9,9 @@ import type { AccountSearchParams } from '@/types/navigation/searchParams'
 export default function SelectRelays() {
   const { id: accountId } = useLocalSearchParams<AccountSearchParams>()
   const router = useRouter()
-  const [account, updateAccountNostr] = useAccountsStore(
-    useShallow((state) => [
-      state.accounts.find((_account) => _account.id === accountId),
-      state.updateAccountNostr
-    ])
+  const account = useAccount(accountId)
+  const updateAccountNostr = useAccountsStore(
+    (state) => state.updateAccountNostr
   )
 
   function handleSave(relays: string[]) {

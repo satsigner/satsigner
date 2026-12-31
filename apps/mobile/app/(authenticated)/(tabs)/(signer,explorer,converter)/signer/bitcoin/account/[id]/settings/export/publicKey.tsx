@@ -3,8 +3,8 @@ import { useState } from 'react'
 import { toast } from 'sonner-native'
 
 import SSPublicKeyExport from '@/components/SSPublicKeyExport'
+import { useAccount } from '@/hooks/useAccount'
 import { useAsyncEffect } from '@/hooks/useAsyncEffect'
-import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import { getPubkeyExportFormats } from '@/utils/bitcoin'
@@ -19,9 +19,7 @@ export default function PublicKeyPage() {
   >()
   const router = useRouter()
 
-  const account = useAccountsStore((state) =>
-    state.accounts.find((_account) => _account.id === accountId)
-  )
+  const account = useAccount(accountId)
   const network = useBlockchainStore((state) => state.selectedNetwork)
 
   const [isLoading, setIsLoading] = useState(true)
