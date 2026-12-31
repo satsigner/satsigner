@@ -41,6 +41,8 @@ type SettingsState = {
   mnemonicWordList: WordListName
   useZeroPadding: boolean
   currencyUnit: CurrencyUnit
+  /** Explicit opt-in to show Settings → Developer in production builds. */
+  developerModeEnabled: boolean
   showWarning: boolean
   skipSeedConfirmation: boolean
   privacyMode: boolean
@@ -79,6 +81,9 @@ type SettingsAction = {
     brantaLookupWarningDismissed: SettingsState['brantaLookupWarningDismissed']
   ) => void
   setCurrencyUnit: (currencyUnit: SettingsState['currencyUnit']) => void
+  setDeveloperModeEnabled: (
+    developerModeEnabled: SettingsState['developerModeEnabled']
+  ) => void
   setUseZeroPadding: (useZeroPadding: SettingsState['useZeroPadding']) => void
   setShowWarning: (showWarning: SettingsState['showWarning']) => void
   setSkipSeedConfirmation: (skip: SettingsState['skipSeedConfirmation']) => void
@@ -165,6 +170,7 @@ const useSettingsStore = create<SettingsState & SettingsAction>()(
       brantaLookupWarningDismissed: false,
       currencyUnit: 'sats',
       defaultAutoSelectUtxos: 'privacy',
+      developerModeEnabled: false,
       explorerNetwork: 'bitcoin',
       fetchCurrentPrices: true,
       fetchHistoricalPrices: false,
@@ -196,6 +202,9 @@ const useSettingsStore = create<SettingsState & SettingsAction>()(
       },
       setDefaultAutoSelectUtxos: (defaultAutoSelectUtxos) => {
         set({ defaultAutoSelectUtxos })
+      },
+      setDeveloperModeEnabled: (developerModeEnabled) => {
+        set({ developerModeEnabled })
       },
       setExplorerNetwork: (explorerNetwork) => {
         set({ explorerNetwork })
@@ -294,6 +303,7 @@ const useSettingsStore = create<SettingsState & SettingsAction>()(
         merged.explorerNetwork = normalizeExplorerNetwork(
           merged.explorerNetwork
         )
+        merged.developerModeEnabled = merged.developerModeEnabled === true
         return merged
       },
       name: 'settings-store',

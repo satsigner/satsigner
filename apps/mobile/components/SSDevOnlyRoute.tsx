@@ -3,15 +3,13 @@ import type { ReactNode } from 'react'
 
 import { isDevConsoleAvailable } from '@/utils/devConsole'
 
-const DEV_TOOLS_AVAILABLE = isDevConsoleAvailable()
-
 type SSDevOnlyRouteProps = {
   children: ReactNode
 }
 
 function SSDevOnlyRoute({ children }: SSDevOnlyRouteProps) {
-  if (!DEV_TOOLS_AVAILABLE) {
-    return <Redirect href="/settings/developer" />
+  if (!isDevConsoleAvailable()) {
+    return <Redirect href="/settings" />
   }
   return children
 }

@@ -9,6 +9,7 @@ import SSIconWarning from '@/components/icons/SSIconWarning'
 import SSBackupPayloadSummary from '@/components/SSBackupPayloadSummary'
 import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
+import SSDeveloperRoute from '@/components/SSDeveloperRoute'
 import SSModal from '@/components/SSModal'
 import SSPinAuth from '@/components/SSPinAuth'
 import SSSecretTextInput from '@/components/SSSecretTextInput'
@@ -53,8 +54,6 @@ import { backupKeySecretFields } from '@/utils/keyBackup'
 import { resetInstance as resetNostrSync } from '@/utils/nostrSyncService'
 import { getPin } from '@/utils/pin'
 
-const DEV_CONSOLE_AVAILABLE = isDevConsoleAvailable()
-
 const PIN_ACTION_MAX_TRIES = 3
 
 type PinAction = 'backup' | 'clearStorage' | 'deleteAccounts'
@@ -79,7 +78,8 @@ function getReturnSheet(sheet: DeveloperSheet): DeveloperSheet {
   return sheet
 }
 
-export default function Developer() {
+function DeveloperScreen() {
+  const devConsoleAvailable = isDevConsoleAvailable()
   const devConsoleEnabled = useDevConsoleStore((state) => state.enabled)
   const router = useRouter()
   const accounts = useAccountsStore((state) => state.accounts)
@@ -92,8 +92,18 @@ export default function Developer() {
       state.enableDevSkipPin
     ])
   )
-  const [currencyUnit, useZeroPadding, mnemonicWordList] = useSettingsStore(
-    useShallow((s) => [s.currencyUnit, s.useZeroPadding, s.mnemonicWordList])
+  const [
+    currencyUnit,
+    useZeroPadding,
+    mnemonicWordList,
+    setDeveloperModeEnabled
+  ] = useSettingsStore(
+    useShallow((s) => [
+      s.currencyUnit,
+      s.useZeroPadding,
+      s.mnemonicWordList,
+      s.setDeveloperModeEnabled
+    ])
   )
 
   // One sheet at a time: the PIN and backup flows replace a confirm sheet and
@@ -403,6 +413,11 @@ export default function Developer() {
     }
   }
 
+  function handleHideDeveloperSettings() {
+    setDeveloperModeEnabled(false)
+    toast(t('settings.developer.modeDisabled'))
+  }
+
   return (
     <>
       <Stack.Screen
@@ -439,7 +454,7 @@ export default function Developer() {
                 onPress={() => setSheet({ kind: 'confirmClear' })}
               />
             </SSVStack>
-            {DEV_CONSOLE_AVAILABLE ? (
+            {devConsoleAvailable ? (
               <>
                 <SSSeparator color="gradient" />
                 <SSVStack gap="xs">
@@ -501,7 +516,7 @@ export default function Developer() {
                 onPress={() => router.navigate('/settings/developerQr')}
                 variant="outline"
               />
-              {DEV_CONSOLE_AVAILABLE ? (
+              {devConsoleAvailable ? (
                 <SSButton
                   label={t('settings.developer.design')}
                   onPress={() => router.navigate('/settings/design')}
@@ -509,6 +524,18 @@ export default function Developer() {
                 />
               ) : null}
             </SSVStack>
+            {devConsoleAvailable ? null : (
+              <>
+                <SSSeparator color="gradient" />
+                <SSVStack>
+                  <SSButton
+                    label={t('settings.developer.hideDeveloperSettings')}
+                    onPress={handleHideDeveloperSettings}
+                    variant="ghost"
+                  />
+                </SSVStack>
+              </>
+            )}
           </SSVStack>
         </SSScrollView>
       </SSMainLayout>
@@ -660,6 +687,14 @@ export default function Developer() {
         </SSScrollView>
       </SSModal>
     </>
+  )
+}
+
+export default function Developer() {
+  return (
+    <SSDeveloperRoute>
+      <DeveloperScreen />
+    </SSDeveloperRoute>
   )
 }
 

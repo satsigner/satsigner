@@ -8,6 +8,7 @@ import { useShallow } from 'zustand/react/shallow'
 import SSBackupPayloadSummary from '@/components/SSBackupPayloadSummary'
 import SSButton from '@/components/SSButton'
 import SSCameraModal from '@/components/SSCameraModal'
+import SSDeveloperRoute from '@/components/SSDeveloperRoute'
 import SSSecretTextInput from '@/components/SSSecretTextInput'
 import SSText from '@/components/SSText'
 import SSHStack from '@/layouts/SSHStack'
@@ -36,7 +37,7 @@ const RECOVER_DECRYPT_ERROR_KEYS = {
   wrongPassphrase: 'settings.developer.recoverWrongPassphrase'
 } as const
 
-export default function DeveloperRecover() {
+function DeveloperRecoverScreen() {
   const router = useRouter()
   const [skipPin, setLockTriggered, setPendingRecoverData, setRequiresAuth] =
     useAuthStore(
@@ -267,6 +268,14 @@ export default function DeveloperRecover() {
         title={t('settings.developer.recoverScanModalTitle')}
       />
     </SSMainLayout>
+  )
+}
+
+export default function DeveloperRecover() {
+  return (
+    <SSDeveloperRoute>
+      <DeveloperRecoverScreen />
+    </SSDeveloperRoute>
   )
 }
 
