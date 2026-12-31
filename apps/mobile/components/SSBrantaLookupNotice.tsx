@@ -3,6 +3,8 @@ import { t } from '@/locales'
 import { Colors } from '@/styles'
 import type { BrantaLookupNotice } from '@/types/models/Branta'
 
+const DANGER_NOTICES = new Set<BrantaLookupNotice>(['mismatch', 'tampered'])
+
 type SSBrantaLookupNoticeProps = {
   notice: BrantaLookupNotice | null
 }
@@ -14,6 +16,7 @@ function SSBrantaLookupNotice({ notice }: SSBrantaLookupNoticeProps) {
 
   const message = {
     incomplete: t('settings.branta.incomplete'),
+    mismatch: t('settings.branta.mismatch'),
     tampered: t('settings.branta.tampered'),
     unavailable: t('settings.branta.unavailable')
   }[notice]
@@ -21,7 +24,9 @@ function SSBrantaLookupNotice({ notice }: SSBrantaLookupNoticeProps) {
   return (
     <SSText
       size="xs"
-      style={{ color: notice === 'tampered' ? Colors.error : Colors.warning }}
+      style={{
+        color: DANGER_NOTICES.has(notice) ? Colors.error : Colors.warning
+      }}
     >
       {message}
     </SSText>

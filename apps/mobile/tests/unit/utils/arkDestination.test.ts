@@ -1,6 +1,10 @@
 import { decode } from 'bitcoin-decoder'
 
-import { parseArkDestination } from '@/utils/arkDestination'
+import {
+  arkBrantaDestination,
+  parseArkDestination
+} from '@/utils/arkDestination'
+import { bindBrantaResult } from '@/utils/brantaBinding'
 
 jest.mock<typeof import('bitcoin-decoder')>('bitcoin-decoder', () => ({
   decode: jest.fn()
@@ -20,6 +24,52 @@ function mockDecoded(
     valid: true
   } as Awaited<ReturnType<typeof decode>>)
 }
+
+describe('arkBrantaDestination', () => {
+  it('names the destination each payment kind sends to', () => {
+    expect(
+      arkBrantaDestination({ address: 'ark1qxyz', kind: 'arkoor' })
+    ).toStrictEqual({ type: 'ark_address', value: 'ark1qxyz' })
+    expect(
+      arkBrantaDestination({ invoice: 'lnbc1invoice', kind: 'bolt11' })
+    ).toStrictEqual({ type: 'bolt11', value: 'lnbc1invoice' })
+    expect(
+      arkBrantaDestination({ address: 'bc1qaddress', kind: 'onchain' })
+    ).toStrictEqual({ type: 'bitcoin_address', value: 'bc1qaddress' })
+  })
+
+  it('has nothing to verify for a Lightning address or LNURL', () => {
+    expect(
+      arkBrantaDestination({ address: 'shop@example.com', kind: 'lnaddress' })
+    ).toBeNull()
+    expect(
+      arkBrantaDestination({ kind: 'lnurl', lnurl: 'lnurl1example' })
+    ).toBeNull()
+  })
+
+  it('hides a payee verified on-chain when the invoice is what gets paid', async () => {
+    mockDecoded('bolt11', 'lnbc1other')
+    const parsed = await parseArkDestination('bitcoin:bc1qverified')
+    const result = {
+      match: {
+        destinations: [
+          { type: 'bitcoin_address' as const, value: 'bc1qverified' }
+        ],
+        payee: {
+          description: '',
+          logoUrl: '',
+          name: 'Acme',
+          verifyUrl: 'https://api.branta.pro/v2/verify/abc'
+        }
+      },
+      notice: null
+    }
+
+    expect(
+      parsed.ok && bindBrantaResult(result, arkBrantaDestination(parsed.draft))
+    ).toStrictEqual({ notice: 'mismatch', payee: null })
+  })
+})
 
 describe('parseArkDestination', () => {
   beforeEach(() => {

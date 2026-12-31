@@ -37,7 +37,10 @@ import type {
   ArkDestinationDraft
 } from '@/types/models/Ark'
 import { arkSendFeeRequest } from '@/utils/ark'
-import { parseArkDestination } from '@/utils/arkDestination'
+import {
+  arkBrantaDestination,
+  parseArkDestination
+} from '@/utils/arkDestination'
 import {
   getArkSendErrorMessage,
   isArkOutcomeUnknownError
@@ -69,15 +72,6 @@ export default function ArkSendConfirmPage() {
     destination: string
     id: string
   }>()
-  const {
-    lookup: lookupBrantaDestination,
-    mode: brantaLookupMode,
-    notice: brantaNotice,
-    payee: brantaPayee,
-    verifyLatest: verifyBrantaDestination
-  } = useBrantaPayeeLookup()
-  const automaticLookup = brantaLookupMode === 'always'
-
   const parsedQuery = useQuery<ArkDestinationDraft>({
     enabled: Boolean(destination),
     queryFn: async () => {
@@ -90,6 +84,17 @@ export default function ArkSendConfirmPage() {
     queryKey: ['ark', 'send', 'parse', destination],
     staleTime: Infinity
   })
+  const draft = parsedQuery.data
+
+  const {
+    isMismatch: isBrantaMismatch,
+    lookup: lookupBrantaDestination,
+    mode: brantaLookupMode,
+    notice: brantaNotice,
+    payee: brantaPayee,
+    verifyLatest: verifyBrantaDestination
+  } = useBrantaPayeeLookup(draft ? arkBrantaDestination(draft) : null)
+  const automaticLookup = brantaLookupMode === 'always'
 
   // The payee lives in the lookup hook, so a cached result would leave a
   // revisited screen without one. Drop the query once the screen unmounts.
@@ -114,7 +119,6 @@ export default function ArkSendConfirmPage() {
   const { btcPrice, currencyUnit, fiatCurrency, privacyMode, useZeroPadding } =
     useDisplayPreferences()
 
-  const draft = parsedQuery.data
   const lnurlPayDetailsQuery = useArkLnurlPayDetails(
     draft?.kind === 'lnurl' ? draft.lnurl : undefined
   )
@@ -207,6 +211,10 @@ export default function ArkSendConfirmPage() {
       return
     }
     const input = buildSendInput(draft, amountSats, comment)
+    if (isBrantaMismatch(arkBrantaDestination(input))) {
+      toast.error(t('settings.branta.mismatch'))
+      return
+    }
     sendMutation.mutate(input, {
       onError: (error) => {
         toast.error(getArkSendErrorMessage(error))

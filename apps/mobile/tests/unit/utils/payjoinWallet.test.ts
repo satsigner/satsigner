@@ -83,8 +83,23 @@ describe('buildPayjoinWalletCallbacks payeeVerified', () => {
   }
 
   it('is true only when a recipient was verified by its address', () => {
-    expect(payeeVerifiedFor([{ ...payment, branta }])).toBe(true)
+    expect(
+      payeeVerifiedFor([{ ...payment, branta, brantaAddress: payment.to }])
+    ).toBe(true)
     expect(payeeVerifiedFor([payment])).toBe(false)
+  })
+
+  it('is false when the payee was verified at another address', () => {
+    expect(
+      payeeVerifiedFor([
+        {
+          ...payment,
+          branta,
+          brantaAddress:
+            'tb1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3q0sl5k7'
+        }
+      ])
+    ).toBe(false)
   })
 })
 

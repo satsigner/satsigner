@@ -17,6 +17,7 @@ import type { PsbtBuildStatus } from '@/types/models/Psbt'
 import type { Utxo } from '@/types/models/Utxo'
 import type { Message, Notice } from '@/types/ui/notice'
 import { isAccountSyncing } from '@/utils/accountSyncRuns'
+import { psbtPaysVerifiedPayees } from '@/utils/brantaBinding'
 import {
   createMockPsbt,
   createPlaceholderTransactionId,
@@ -341,6 +342,7 @@ export function useTransactionPsbt({
         onNotice({ ...message, type: 'error' })
         return
       }
+      const payingNetwork = account?.network ?? network
 
       try {
         const inputArray = [...inputs.values()]
@@ -364,6 +366,19 @@ export function useTransactionPsbt({
         )
 
         if (buildRun.isCancelled) {
+          return
+        }
+
+        if (
+          !psbtPaysVerifiedPayees(
+            transaction.toBase64(),
+            outputArray,
+            payingNetwork
+          )
+        ) {
+          const message = { key: 'settings.branta.mismatch' }
+          failBuild(message)
+          onNotice({ ...message, type: 'error' })
           return
         }
 
