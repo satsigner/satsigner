@@ -18,6 +18,9 @@ const payee: BrantaPayee = {
   verifyUrl: 'https://guardrail.branta.pro/v2/verify/abc'
 }
 
+const ADDRESS = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4'
+const OTHER_ADDRESS = 'bc1qgw3dzmhnyvcswc9r0v0z0ajtp8ulm4nuyeahwr'
+
 describe('toBrantaPayee', () => {
   it('maps the first payment and trims display fields', () => {
     expect(
@@ -119,15 +122,27 @@ describe('toBrantaPayee', () => {
 })
 
 describe('payment history payees', () => {
+  const verified = { branta: payee, brantaAddress: ADDRESS, to: ADDRESS }
   const outputs = [
-    { branta: payee, label: 'Rent' },
-    { branta: payee, kind: 'change' as const, label: 'Change' },
-    { label: '' }
+    { ...verified, label: 'Rent' },
+    { ...verified, kind: 'change' as const, label: 'Change' },
+    { label: '', to: ADDRESS }
   ]
 
   it('keeps recipient payees and drops change outputs', () => {
     expect(payeesFromOutputs(outputs)).toStrictEqual([payee])
     expect(selectTransactionPayee(outputs)).toStrictEqual(payee)
+  })
+
+  it('drops a payee that was not matched at the address being paid', () => {
+    const unbound = [
+      { ...verified, label: 'Rent', to: OTHER_ADDRESS },
+      { branta: payee, label: 'Older draft', to: ADDRESS }
+    ]
+    expect(payeesFromOutputs(unbound)).toStrictEqual([])
+    expect(paymentHistoryLabel(unbound, 'Change', true)).toBe(
+      'Rent, Older draft'
+    )
   })
 
   it('leaves labels unchanged unless payee names are enabled', () => {
@@ -138,14 +153,14 @@ describe('payment history payees', () => {
   it('adds the payee name to the transaction label without duplicating it', () => {
     expect(paymentHistoryLabel(outputs, 'Change', true)).toBe('Rent, Acme')
     expect(
-      paymentHistoryLabel([{ branta: payee, label: 'Acme' }], 'Change', true)
+      paymentHistoryLabel([{ ...verified, label: 'Acme' }], 'Change', true)
     ).toBe('Acme')
     expect(labelWithPayeeName('Acme', 'Acme')).toBe('Acme')
   })
 
   it('uses the payee name when the output has no label', () => {
     expect(
-      paymentHistoryLabel([{ branta: payee, label: '' }], 'Change', true)
+      paymentHistoryLabel([{ ...verified, label: '' }], 'Change', true)
     ).toBe('Acme')
     expect(labelWithPayeeName('', 'Acme')).toBe('Acme')
   })

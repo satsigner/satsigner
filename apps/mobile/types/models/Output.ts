@@ -9,4 +9,6 @@ export type Output = {
   label: string
   kind?: OutputKind
   branta?: BrantaPayee
+  /** The address Branta matched for `branta`. Drafts of older versions lack it. */
+  brantaAddress?: string
 }

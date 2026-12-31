@@ -39,10 +39,12 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useZapFlowStore } from '@/store/zapFlow'
 import { Colors, Typography } from '@/styles'
+import type { BrantaDestination } from '@/types/models/Branta'
 import type {
   LNDDecodedInvoice,
   LNURLPayResponse
 } from '@/types/models/Lightning'
+import { bitcoinDestination } from '@/utils/brantaBinding'
 import type { DetectedContent } from '@/utils/contentDetector'
 import { HttpStatusError } from '@/utils/errors'
 import { satsToFiat } from '@/utils/fiat'
@@ -153,14 +155,22 @@ export default function PayPage() {
     useState<LNDDecodedInvoice | null>(null)
   const [activeTab, setActiveTab] = useState<PayTab>('lightning')
   const [onchainAddress, setOnchainAddress] = useState('')
+  const lightningDestination: BrantaDestination | null = isLNURLMode
+    ? null
+    : { type: 'bolt11', value: paymentRequest }
   const {
-    adopt: adoptBrantaPayee,
+    adopt: adoptBrantaMatch,
+    isMismatch: isBrantaMismatch,
     lookup: lookupBrantaDestination,
     mode: brantaLookupMode,
     notice: brantaNotice,
     payee: brantaPayee,
     verifyLatest: verifyBrantaDestination
-  } = useBrantaPayeeLookup()
+  } = useBrantaPayeeLookup(
+    activeTab === 'onchain'
+      ? bitcoinDestination(parseBitcoinUriAddress(onchainAddress) ?? '')
+      : lightningDestination
+  )
   const [onchainAmountSat, setOnchainAmountSat] = useState(0)
   const [satPerVbyteText, setSatPerVbyteText] = useState('')
 
@@ -225,7 +235,7 @@ export default function PayPage() {
     if (lookupPayee) {
       void lookupBrantaDestination(text)
     } else {
-      adoptBrantaPayee(null)
+      adoptBrantaMatch(null)
     }
     const isLNURLInput = isLNURL(text)
     setIsLNURLMode(isLNURLInput)
@@ -312,6 +322,11 @@ export default function PayPage() {
 
     if (!isLNURLMode && !decodedInvoice) {
       toast.error(t('lightning.pay.tryAgain'))
+      return
+    }
+
+    if (isBrantaMismatch(lightningDestination)) {
+      toast.error(t('settings.branta.mismatch'))
       return
     }
 
@@ -418,11 +433,11 @@ export default function PayPage() {
 
   function handleOnchainAddressChange(text: string) {
     setOnchainAddress(text)
-    adoptBrantaPayee(null)
+    adoptBrantaMatch(null)
   }
 
   function handleTabChange(tab: PayTab) {
-    adoptBrantaPayee(null)
+    adoptBrantaMatch(null)
     setActiveTab(tab)
   }
 
@@ -452,6 +467,10 @@ export default function PayPage() {
     const addr = parseBitcoinUriAddress(onchainAddress)
     if (!addr) {
       toast.error(t('lightning.pay.invalidAddress'))
+      return
+    }
+    if (isBrantaMismatch(bitcoinDestination(addr))) {
+      toast.error(t('settings.branta.mismatch'))
       return
     }
     if (!sendPayEvent({ rail: 'onchain', type: 'send' })) {

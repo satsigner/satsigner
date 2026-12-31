@@ -24,9 +24,17 @@ const payment = {
   platformLogoUrl: 'https://guardrail.branta.pro/logo.png'
 }
 
-const missed = { notice: null, payee: null }
+const destination = { type: 'bitcoin_address', value: 'bc1qexample' }
+
+const matched = {
+  match: { destinations: [destination], payee },
+  notice: null
+}
+
+const missed = { match: null, notice: null }
 
 function clientWith(result: {
+  matchedDestinations?: unknown[]
   payments?: unknown[]
   status: string
   verifyUrl: string
@@ -57,6 +65,7 @@ describe('lookupBrantaPayee', () => {
   it('does not contact Branta without a confirmed lookup', async () => {
     resetBrantaLookupPermits()
     const client = clientWith({
+      matchedDestinations: [destination],
       payments: [payment],
       status: 'match',
       verifyUrl: payee.verifyUrl
@@ -71,6 +80,7 @@ describe('lookupBrantaPayee', () => {
   it('does not contact Branta while lookup is off', async () => {
     useSettingsStore.setState({ brantaLookupMode: 'off' })
     const client = clientWith({
+      matchedDestinations: [destination],
       payments: [payment],
       status: 'match',
       verifyUrl: payee.verifyUrl
@@ -86,6 +96,7 @@ describe('lookupBrantaPayee', () => {
   it('spends the confirmed lookup even while lookup is off', async () => {
     useSettingsStore.setState({ brantaLookupMode: 'off' })
     const client = clientWith({
+      matchedDestinations: [destination],
       payments: [payment],
       status: 'match',
       verifyUrl: payee.verifyUrl
@@ -113,15 +124,13 @@ describe('lookupBrantaPayee', () => {
   it('verifies a scanned QR with the full payload', async () => {
     const qr = 'bitcoin:bc1qexample?branta_id=1&branta_secret=2'
     const client = clientWith({
+      matchedDestinations: [destination],
       payments: [payment],
       status: 'match',
       verifyUrl: payee.verifyUrl
     })
 
-    await expect(lookupBrantaPayee(qr, client)).resolves.toStrictEqual({
-      notice: null,
-      payee
-    })
+    await expect(lookupBrantaPayee(qr, client)).resolves.toStrictEqual(matched)
 
     expect(client.verify).toHaveBeenCalledWith(
       qr,
@@ -133,15 +142,13 @@ describe('lookupBrantaPayee', () => {
   it('verifies a pasted bitcoin URI with the full payload', async () => {
     const uri = 'bitcoin:bc1qexample?branta_id=1&branta_secret=2'
     const client = clientWith({
+      matchedDestinations: [destination],
       payments: [payment],
       status: 'match',
       verifyUrl: payee.verifyUrl
     })
 
-    await expect(lookupBrantaPayee(uri, client)).resolves.toStrictEqual({
-      notice: null,
-      payee
-    })
+    await expect(lookupBrantaPayee(uri, client)).resolves.toStrictEqual(matched)
 
     expect(client.verify).toHaveBeenCalledWith(
       uri,
@@ -153,21 +160,44 @@ describe('lookupBrantaPayee', () => {
   it('verifies pasted text with the same call', async () => {
     const pasted = 'lnbc1example'
     const client = clientWith({
+      matchedDestinations: [destination],
       payments: [payment],
       status: 'match',
       verifyUrl: payee.verifyUrl
     })
 
-    await expect(lookupBrantaPayee(pasted, client)).resolves.toStrictEqual({
-      notice: null,
-      payee
-    })
+    await expect(lookupBrantaPayee(pasted, client)).resolves.toStrictEqual(
+      matched
+    )
 
     expect(client.verify).toHaveBeenCalledWith(
       pasted,
       undefined,
       expect.any(AbortSignal)
     )
+  })
+
+  it('keeps only the matched destinations this app can pay', async () => {
+    const invoice = { type: 'bolt11', value: 'lnbc1example' }
+    const client = clientWith({
+      matchedDestinations: [
+        { ...destination, isEncrypted: false },
+        invoice,
+        { type: 'usdt_tron', value: 'TExample' },
+        { value: 'untyped' },
+        { type: 'ark_address', value: '' }
+      ],
+      payments: [payment],
+      status: 'match',
+      verifyUrl: payee.verifyUrl
+    })
+
+    await expect(
+      lookupBrantaPayee('bc1qexample', client)
+    ).resolves.toStrictEqual({
+      match: { destinations: [destination, invoice], payee },
+      notice: null
+    })
   })
 
   it('returns no payee when the destination is unknown', async () => {
@@ -187,8 +217,8 @@ describe('lookupBrantaPayee', () => {
     await expect(
       lookupBrantaPayee('bc1qexample', client)
     ).resolves.toStrictEqual({
-      notice: 'tampered',
-      payee: null
+      match: null,
+      notice: 'tampered'
     })
   })
 
@@ -201,8 +231,8 @@ describe('lookupBrantaPayee', () => {
     await expect(
       lookupBrantaPayee('bc1qexample', client)
     ).resolves.toStrictEqual({
-      notice: 'incomplete',
-      payee: null
+      match: null,
+      notice: 'incomplete'
     })
   })
 
@@ -216,8 +246,8 @@ describe('lookupBrantaPayee', () => {
     await expect(
       lookupBrantaPayee('bc1qexample', client)
     ).resolves.toStrictEqual({
-      notice: 'incomplete',
-      payee: null
+      match: null,
+      notice: 'incomplete'
     })
   })
 
@@ -234,8 +264,8 @@ describe('lookupBrantaPayee', () => {
     await expect(
       lookupBrantaPayee('bc1qexample', client)
     ).resolves.toStrictEqual({
-      notice: 'unavailable',
-      payee: null
+      match: null,
+      notice: 'unavailable'
     })
   })
 })
