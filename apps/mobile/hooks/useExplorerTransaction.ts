@@ -1,171 +1,23 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 
-import type { MempoolOracle } from '@/api/blockchain'
-import ElectrumClient from '@/api/electrum'
-import Esplora from '@/api/esplora'
-import BitcoinRpc from '@/api/rpc'
+import {
+  fetchExplorerTransaction,
+  fetchExplorerTransactionFromMempool
+} from '@/api/explorerTransaction'
+import type { ExplorerLoadingPhase } from '@/api/explorerTransaction'
 import { useExplorerServer } from '@/hooks/useExplorerNetwork'
 import useMempoolOracle from '@/hooks/useMempoolOracle'
-import type {
-  ExplorerTransaction,
-  ExplorerTxInput,
-  ExplorerTxOutput
-} from '@/types/models/ExplorerTransaction'
-import type {
-  Backend,
-  Network,
-  RpcCredentials
-} from '@/types/settings/blockchain'
+import type { ExplorerTransaction } from '@/types/models/ExplorerTransaction'
 import {
   retryExplorerQuery,
   withExplorerTimeout
 } from '@/utils/explorerTimeout'
-import { explorerTxFromHex } from '@/utils/explorerTxFromHex'
 import { time } from '@/utils/time'
-import { weightToVsize } from '@/utils/transaction'
 
-export type ExplorerLoadingPhase = string | null
+export type { ExplorerLoadingPhase }
 
 const TXID_LENGTH = 64
-
-async function fetchFromElectrum(
-  txid: string,
-  url: string,
-  network: Network,
-  onPhase: (phase: ExplorerLoadingPhase) => void
-): Promise<ExplorerTransaction> {
-  const shortUrl =
-    url.length > 40 ? `${url.slice(0, 20)}...${url.slice(-12)}` : url
-  onPhase(`Connecting to ${shortUrl}`)
-  const client = await ElectrumClient.initClientFromUrl(
-    url,
-    'bitcoin',
-    'explorer'
-  )
-  try {
-    onPhase(`Loading ${txid.slice(0, 8)}...${txid.slice(-8)}`)
-    const hex = await client.getTransactionRaw(txid)
-    return explorerTxFromHex(hex, network)
-  } finally {
-    client.close()
-  }
-}
-
-async function fetchFromEsplora(
-  txid: string,
-  url: string,
-  onPhase: (phase: ExplorerLoadingPhase) => void
-): Promise<ExplorerTransaction> {
-  const shortUrl =
-    url.length > 40 ? `${url.slice(0, 20)}...${url.slice(-12)}` : url
-  onPhase(`Loading ${txid.slice(0, 8)}...${txid.slice(-8)} from ${shortUrl}`)
-  const esplora = new Esplora(url, 'explorer')
-  const [tx, hexResult] = await Promise.all([
-    esplora.getTxInfo(txid),
-    esplora.getTxHex(txid).catch(() => null)
-  ])
-
-  const inputs: ExplorerTxInput[] = tx.vin.map((inp) => ({
-    address: inp.prevout?.scriptpubkey_address,
-    isCoinbase: inp.is_coinbase,
-    prevTxid: inp.txid,
-    prevVout: inp.vout,
-    scriptSig: inp.scriptsig ?? '',
-    sequence: inp.sequence,
-    value: inp.prevout?.value,
-    witness: inp.witness ?? []
-  }))
-
-  const outputs: ExplorerTxOutput[] = tx.vout.map((out, i) => ({
-    address: out.scriptpubkey_address,
-    index: i,
-    script: out.scriptpubkey ?? '',
-    value: out.value
-  }))
-
-  return {
-    hex: hexResult?.trim() || undefined,
-    inputs,
-    isCoinbase: tx.vin[0]?.is_coinbase ?? false,
-    isSegwit: tx.vin.some((inp) => inp.witness && inp.witness.length > 0),
-    locktime: tx.locktime,
-    outputs,
-    size: tx.size,
-    txid: tx.txid,
-    version: tx.version,
-    vsize: weightToVsize(tx.weight),
-    weight: tx.weight
-  }
-}
-
-async function fetchFromRpc(
-  txid: string,
-  url: string,
-  network: Network,
-  rpcCredentials: RpcCredentials | undefined,
-  onPhase: (phase: ExplorerLoadingPhase) => void
-): Promise<ExplorerTransaction> {
-  const shortUrl =
-    url.length > 40 ? `${url.slice(0, 20)}...${url.slice(-12)}` : url
-  onPhase(`Loading ${txid.slice(0, 8)}...${txid.slice(-8)} from ${shortUrl}`)
-  const rpc = new BitcoinRpc(
-    url,
-    rpcCredentials?.username ?? '',
-    rpcCredentials?.password ?? '',
-    'explorer'
-  )
-  const hex = await rpc.getRawTransactionHex(txid)
-  return explorerTxFromHex(hex, network)
-}
-
-async function fetchFromMempool(
-  txid: string,
-  oracle: Pick<MempoolOracle, 'baseUrl' | 'getTransactionHex'>,
-  network: Network,
-  onPhase: (phase: ExplorerLoadingPhase) => void
-): Promise<ExplorerTransaction> {
-  onPhase(`Loading ${txid.slice(0, 8)}...${txid.slice(-8)} from mempool.space`)
-
-  // Prefer JSON (confirmed txs) so we avoid hex decode when possible.
-  try {
-    return await fetchFromEsplora(txid, oracle.baseUrl, onPhase)
-  } catch {
-    // Unconfirmed / schema mismatch: fall back to raw hex.
-  }
-
-  try {
-    const hex = await oracle.getTransactionHex(txid)
-    return explorerTxFromHex(hex, network)
-  } catch {
-    const esplora = new Esplora(oracle.baseUrl, 'explorer')
-    const hex = await esplora.getTxHex(txid)
-    return explorerTxFromHex(hex, network)
-  }
-}
-
-function fetchTransaction(
-  txid: string,
-  url: string,
-  backend: Backend,
-  network: Network,
-  onPhase: (phase: ExplorerLoadingPhase) => void,
-  rpcCredentials?: RpcCredentials
-): Promise<ExplorerTransaction> {
-  if (backend === 'electrum') {
-    return withExplorerTimeout(
-      fetchFromElectrum(txid, url, network, onPhase),
-      url
-    )
-  }
-  if (backend === 'rpc') {
-    return withExplorerTimeout(
-      fetchFromRpc(txid, url, network, rpcCredentials, onPhase),
-      url
-    )
-  }
-  return withExplorerTimeout(fetchFromEsplora(txid, url, onPhase), url)
-}
 
 export function useExplorerTransaction(txid: string | null) {
   const [loadingPhase, setLoadingPhase] = useState<ExplorerLoadingPhase>(null)
@@ -195,7 +47,7 @@ export function useExplorerTransaction(txid: string | null) {
       if (!normalizedTxid) {
         return Promise.reject(new Error('missing_txid'))
       }
-      return fetchTransaction(
+      return fetchExplorerTransaction(
         normalizedTxid,
         server.url,
         server.backend,
@@ -229,7 +81,12 @@ export function useExplorerTransaction(txid: string | null) {
 
     try {
       const result = await withExplorerTimeout(
-        fetchFromMempool(normalizedTxid, oracle, network, setLoadingPhase),
+        fetchExplorerTransactionFromMempool(
+          normalizedTxid,
+          oracle,
+          network,
+          setLoadingPhase
+        ),
         oracle.baseUrl
       )
       setMempoolTx(result)
@@ -247,14 +104,23 @@ export function useExplorerTransaction(txid: string | null) {
   const isError =
     mempoolError || (!useMempool && !mempoolLoading && backendQuery.isError)
 
+  function refetch() {
+    if (useMempool) {
+      return loadFromMempool()
+    }
+    return backendQuery.refetch()
+  }
+
   return {
     data: mempoolTx ?? backendQuery.data,
     error: backendQuery.error,
     isError,
     isLoading,
+    isRefetching: useMempool ? mempoolLoading : backendQuery.isRefetching,
     loadFromMempool,
     loadingPhase: isLoading ? loadingPhase : null,
     mempoolError,
+    refetch,
     useMempool
   }
 }

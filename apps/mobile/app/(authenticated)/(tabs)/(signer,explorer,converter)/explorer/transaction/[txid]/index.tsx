@@ -1,9 +1,10 @@
 import { Stack, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useShallow } from 'zustand/react/shallow'
 
+import { resolveExplorerTxStatus } from '@/api/explorerTransaction'
 import SSAddressDisplay from '@/components/SSAddressDisplay'
 import SSBackendSourceLabel from '@/components/SSBackendSourceLabel'
 import SSButton from '@/components/SSButton'
@@ -15,12 +16,14 @@ import SSMultipleSankeyDiagram from '@/components/SSMultipleSankeyDiagram'
 import SSSeparator from '@/components/SSSeparator'
 import SSStyledSatText from '@/components/SSStyledSatText'
 import SSText from '@/components/SSText'
+import SSTimeAgoText from '@/components/SSTimeAgoText'
 import SSTransactionChart from '@/components/SSTransactionChart'
 import SSTransactionDecoded from '@/components/SSTransactionDecoded'
 import { getExplorerExampleTransaction } from '@/constants/explorerExamples'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import { useExplorerServer } from '@/hooks/useExplorerNetwork'
+import { useExplorerTipHeight } from '@/hooks/useExplorerTipHeight'
 import { useExplorerTransaction } from '@/hooks/useExplorerTransaction'
 import { useExplorerTransactionEnrich } from '@/hooks/useExplorerTransactionEnrich'
 import { useFiatData } from '@/hooks/useFiatData'
@@ -29,12 +32,17 @@ import SSVStack from '@/layouts/SSVStack'
 import { t, tn as _tn } from '@/locales'
 import { usePriceStore } from '@/store/price'
 import { Colors } from '@/styles'
-import type { ExplorerTransaction } from '@/types/models/ExplorerTransaction'
+import type {
+  ExplorerTransaction,
+  ExplorerTxStatus
+} from '@/types/models/ExplorerTransaction'
 import type { Output } from '@/types/models/Output'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
+import { getConfirmationsColorStyle } from '@/utils/confirmations'
 import { getExplorerCapability } from '@/utils/explorerCapabilities'
 import {
+  formatConfirmations,
   formatDate,
   formatFiatPrice,
   formatNumber,
@@ -151,6 +159,38 @@ function explorerHistoryFee(tx: ExplorerTransaction): {
   return { feeRate, minerFeeSats }
 }
 
+function buildStatusItems(
+  status: ExplorerTxStatus,
+  spentOutputsCount: number | undefined
+): [string, string][] {
+  const confirmationText = status.confirmed
+    ? status.confirmations !== undefined
+      ? formatNumber(status.confirmations)
+      : '--'
+    : '0'
+  const items: [string, string][] = [
+    [
+      tn('status'),
+      status.confirmed
+        ? t('bitcoin.confirmations.confirmed')
+        : t('bitcoin.confirmations.unconfirmed')
+    ],
+    [tn('confirmations'), confirmationText],
+    [
+      tn('blockHeight'),
+      status.blockHeight !== undefined ? formatNumber(status.blockHeight) : '--'
+    ],
+    [
+      tn('blockTime'),
+      status.blockTime ? formatDate(status.blockTime * MS_PER_SECOND) : '--'
+    ]
+  ]
+  if (spentOutputsCount !== undefined) {
+    items.push([tn('spentOutputs'), spentOutputsCount.toString()])
+  }
+  return items
+}
+
 function buildChartTransaction(tx: ExplorerTransaction): Transaction {
   const totalOutputValue = tx.outputs.reduce((sum, o) => sum + o.value, 0)
 
@@ -203,9 +243,11 @@ export default function ExplorerTransactionDetail() {
     data: tx,
     isLoading,
     isError,
+    isRefetching,
     loadingPhase,
     loadFromMempool,
     mempoolError,
+    refetch,
     useMempool
   } = useExplorerTransaction(resolvedTxid)
   const {
@@ -216,7 +258,25 @@ export default function ExplorerTransactionDetail() {
     loaded: enrichLoaded
   } = useExplorerTransactionEnrich(resolvedTxid)
 
+  const needsTipForConfirmations = Boolean(
+    (tx?.status?.confirmed && tx.status.confirmations === undefined) ||
+    (enrichment?.status.confirmed && tx?.status?.confirmations === undefined)
+  )
+  const { data: tipHeight } = useExplorerTipHeight(needsTipForConfirmations)
+
+  const effectiveStatus = resolveExplorerTxStatus(
+    tx?.status,
+    enrichment?.status,
+    tipHeight
+  )
+  const headerConfirmations = effectiveStatus
+    ? effectiveStatus.confirmed
+      ? (effectiveStatus.confirmations ?? null)
+      : 0
+    : undefined
+
   const displaySourceLabel = useMempool ? 'mempool.space' : sourceLabel
+  const statusFromExternal = useMempool || (!tx?.status && Boolean(enrichment))
 
   const inputsMap = tx ? buildInputsMap(tx) : new Map<string, Utxo>()
   const outputsList = tx ? buildOutputsList(tx) : []
@@ -235,6 +295,10 @@ export default function ExplorerTransactionDetail() {
   function loadTxFromMempool() {
     loadFromMempool()
     loadEnrichment()
+  }
+
+  function handleRefresh() {
+    void refetch()
   }
 
   const stackScreen = (
@@ -294,7 +358,15 @@ export default function ExplorerTransactionDetail() {
   }
 
   return (
-    <ScrollView>
+    <ScrollView
+      refreshControl={
+        <RefreshControl
+          refreshing={isRefetching}
+          onRefresh={handleRefresh}
+          tintColor={Colors.white}
+        />
+      }
+    >
       {stackScreen}
       <SSVStack style={styles.container}>
         {isLoading && (
@@ -347,6 +419,11 @@ export default function ExplorerTransactionDetail() {
           <>
             {/* Header — matches SSTxDetailsHeader layout */}
             <SSVStack gap="none" style={styles.header}>
+              {effectiveStatus?.blockTime ? (
+                <SSTimeAgoText
+                  date={new Date(effectiveStatus.blockTime * MS_PER_SECOND)}
+                />
+              ) : null}
               <SSVStack gap="xs" style={styles.headerAmount}>
                 <SSHStack gap="xs" style={styles.headerAmountRow}>
                   <SSStyledSatText
@@ -362,21 +439,33 @@ export default function ExplorerTransactionDetail() {
                   </SSText>
                 </SSHStack>
               </SSVStack>
-              <SSHStack gap="xs">
-                <SSText color="muted">{t('common.from').toLowerCase()}</SSText>
-                <SSText>
-                  {tx.inputs.length}{' '}
-                  {tx.inputs.length === 1
-                    ? t('transaction.input.singular').toLowerCase()
-                    : t('transaction.input.plural').toLowerCase()}
-                </SSText>
-                <SSText color="muted">{t('common.to').toLowerCase()}</SSText>
-                <SSText>
-                  {tx.outputs.length}{' '}
-                  {tx.outputs.length === 1
-                    ? t('transaction.output.singular').toLowerCase()
-                    : t('transaction.output.plural').toLowerCase()}
-                </SSText>
+              <SSHStack gap="sm" style={styles.headerMetaRow}>
+                {headerConfirmations !== undefined ? (
+                  <SSText
+                    weight="light"
+                    style={getConfirmationsColorStyle(headerConfirmations)}
+                  >
+                    {formatConfirmations(headerConfirmations)}
+                  </SSText>
+                ) : null}
+                <SSHStack gap="xs">
+                  <SSText color="muted">
+                    {t('common.from').toLowerCase()}
+                  </SSText>
+                  <SSText>
+                    {tx.inputs.length}{' '}
+                    {tx.inputs.length === 1
+                      ? t('transaction.input.singular').toLowerCase()
+                      : t('transaction.input.plural').toLowerCase()}
+                  </SSText>
+                  <SSText color="muted">{t('common.to').toLowerCase()}</SSText>
+                  <SSText>
+                    {tx.outputs.length}{' '}
+                    {tx.outputs.length === 1
+                      ? t('transaction.output.singular').toLowerCase()
+                      : t('transaction.output.plural').toLowerCase()}
+                  </SSText>
+                </SSHStack>
               </SSHStack>
             </SSVStack>
 
@@ -395,10 +484,32 @@ export default function ExplorerTransactionDetail() {
               />
             )}
 
+            {effectiveStatus ? (
+              <SSVStack gap="xs">
+                <SSDetailsList
+                  columns={2}
+                  headerSize="sm"
+                  textSize="md"
+                  uppercase={false}
+                  items={buildStatusItems(
+                    effectiveStatus,
+                    enrichment
+                      ? enrichment.outspends.filter((o) => o.spent).length
+                      : undefined
+                  )}
+                />
+                {statusFromExternal || enrichment ? (
+                  <SSText size="xxs" style={styles.externalSource}>
+                    mempool.space
+                  </SSText>
+                ) : null}
+              </SSVStack>
+            ) : null}
+
             {!enrichLoaded ? (
               <SSExplorerCapabilityBanner
-                why={tn('enrichWhy')}
-                fix={tn('enrichFix')}
+                why={tx.status ? tn('enrichOutspendsWhy') : tn('enrichWhy')}
+                fix={tx.status ? tn('enrichOutspendsFix') : tn('enrichFix')}
                 onLoad={loadEnrichment}
                 loading={isEnriching}
               />
@@ -414,44 +525,6 @@ export default function ExplorerTransactionDetail() {
               <SSText size="sm" color="muted" center>
                 {tn('enrichError')}
               </SSText>
-            ) : null}
-
-            {enrichment ? (
-              <SSVStack gap="xs">
-                <SSText size="xxs" style={styles.externalSource}>
-                  mempool.space
-                </SSText>
-                <SSDetailsList
-                  columns={2}
-                  headerSize="sm"
-                  textSize="md"
-                  uppercase={false}
-                  items={[
-                    [
-                      tn('confirmed'),
-                      enrichment.status.confirmed ? tn('yes') : tn('no')
-                    ],
-                    [
-                      tn('blockHeight'),
-                      enrichment.status.block_height?.toString() ?? '--'
-                    ],
-                    [
-                      tn('blockTime'),
-                      enrichment.status.block_time
-                        ? formatDate(
-                            enrichment.status.block_time * MS_PER_SECOND
-                          )
-                        : '--'
-                    ],
-                    [
-                      tn('spentOutputs'),
-                      enrichment.outspends
-                        .filter((o) => o.spent)
-                        .length.toString()
-                    ]
-                  ]}
-                />
-              </SSVStack>
             ) : null}
 
             <SSSeparator color="gradient" />
@@ -662,6 +735,11 @@ const styles = StyleSheet.create({
   header: { alignItems: 'center' },
   headerAmount: { alignItems: 'center', marginTop: 16 },
   headerAmountRow: { alignItems: 'baseline', width: 'auto' },
+  headerMetaRow: {
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    justifyContent: 'center'
+  },
   headerTitle: { alignItems: 'center' },
   loadingContainer: { alignItems: 'center', gap: 16, paddingVertical: 60 },
   loadingPhase: { opacity: 0.6 },

@@ -19,6 +19,16 @@ export type ExplorerTxOutput = {
   address?: string
 }
 
+export type ExplorerTxStatus = {
+  confirmed: boolean
+  /** Confirmation count (0 when unconfirmed, >= 1 when confirmed if known). */
+  confirmations?: number
+  blockHeight?: number
+  blockHash?: string
+  /** Unix timestamp in seconds when confirmed. */
+  blockTime?: number
+}
+
 export type ExplorerTransaction = {
   txid: string
   version: number
@@ -32,4 +42,6 @@ export type ExplorerTransaction = {
   outputs: ExplorerTxOutput[]
   /** Raw transaction hex when available (for colored decode view). */
   hex?: string
+  /** Confirmation status when reported by the backend server. */
+  status?: ExplorerTxStatus
 }
