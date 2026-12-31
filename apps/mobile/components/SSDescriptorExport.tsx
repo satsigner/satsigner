@@ -39,10 +39,12 @@ function SSDescriptorExport({
           {keyName}
         </SSText>
         <SSText center color="muted" size="sm">
-          {t('account.descriptor.creationType', { type: creationType })}
+          {t('account.descriptor.creationType', { type: creationType ?? '' })}
         </SSText>
         <SSText center color="muted" size="sm">
-          {t('account.descriptor.scriptVersion', { version: scriptVersion })}
+          {t('account.descriptor.scriptVersion', {
+            version: scriptVersion ?? ''
+          })}
         </SSText>
       </SSVStack>
     </SSKeyExport>
