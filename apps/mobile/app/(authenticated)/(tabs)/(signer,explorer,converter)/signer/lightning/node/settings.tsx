@@ -161,8 +161,14 @@ export default function NodeSettingsPage() {
       return
     }
     setIsLoading(true)
-    await getInfo()
-    await Promise.all([peersQuery.refetch(), pendingQuery.refetch()])
+    try {
+      await getInfo()
+      await Promise.all([peersQuery.refetch(), pendingQuery.refetch()])
+    } catch (error) {
+      toast.error(
+        `${t('lightning.nodeSettings.loadFailed')}: ${getLndErrorMessage(error)}`
+      )
+    }
     setIsLoading(false)
   }
 
