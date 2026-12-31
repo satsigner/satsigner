@@ -184,6 +184,142 @@ describe('buildSentTransactionLabels', () => {
       TXID
     ])
   })
+
+  it('inherits input provenance and tags when the payment is unlabeled', () => {
+    const labels = buildSentTransactionLabels(
+      makeSent({
+        inputs: [makeUtxo({ label: 'Exchange #kyc #selfsend' })],
+        outputs: [
+          makeOutput({ amount: 1000, label: '', localId: 'pay' }),
+          makeOutput({
+            amount: 8800,
+            kind: 'change',
+            label: 'Change',
+            localId: 'change',
+            to: CHANGE
+          })
+        ]
+      })
+    )
+    expect(labels).toStrictEqual([
+      {
+        label: '[change] from Exchange #kyc',
+        ref: `${TXID}:1`,
+        type: 'output'
+      },
+      { label: '[change] from Exchange #kyc', ref: CHANGE, type: 'addr' }
+    ])
+  })
+
+  it('falls back to compact recipient address when payment and inputs are unlabeled', () => {
+    const recipient = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'
+    const labels = buildSentTransactionLabels(
+      makeSent({
+        inputs: [makeUtxo({ label: '' })],
+        outputs: [
+          makeOutput({
+            amount: 1000,
+            label: '',
+            localId: 'pay',
+            to: recipient
+          }),
+          makeOutput({
+            amount: 8800,
+            kind: 'change',
+            label: 'Change',
+            localId: 'change',
+            to: CHANGE
+          })
+        ]
+      })
+    )
+    expect(labels).toStrictEqual([
+      { label: '[change] to tb1q...jzsx', ref: `${TXID}:1`, type: 'output' },
+      { label: '[change] to tb1q...jzsx', ref: CHANGE, type: 'addr' }
+    ])
+  })
+
+  it('inherits input tags onto change even when the payment has a label', () => {
+    const labels = buildSentTransactionLabels(
+      makeSent({
+        inputs: [makeUtxo({ label: 'Exchange #kyc' })]
+      })
+    )
+    expect(labels.find((label) => label.ref === `${TXID}:1`)?.label).toBe(
+      '[change] rent #kyc'
+    )
+  })
+
+  it('labels Stonewall decoy outputs distinctly from change outputs', () => {
+    const decoy = 'tb1qdecoy'
+    const labels = buildSentTransactionLabels(
+      makeSent({
+        outputs: [
+          ...makeSent().outputs,
+          makeOutput({
+            kind: 'change',
+            label: 'Change',
+            localId: 'stonewallFakeMix0',
+            to: decoy
+          })
+        ],
+        vouts: [0, 1, 2]
+      })
+    )
+    expect(labels.find((label) => label.ref === `${TXID}:1`)?.label).toBe(
+      '[change] rent'
+    )
+    expect(labels.find((label) => label.ref === `${TXID}:2`)?.label).toBe(
+      '[decoy] rent'
+    )
+  })
+
+  it('labels unlabeled self-send and RBF change with transaction context', () => {
+    const selfSendLabels = buildSentTransactionLabels(
+      makeSent({
+        inputs: [makeUtxo({ label: '' })],
+        outputs: [
+          makeOutput({
+            amount: 1000,
+            label: '',
+            localId: 'pay',
+            to: OWN_RECEIVE
+          }),
+          makeOutput({
+            amount: 8800,
+            kind: 'change',
+            label: 'Change',
+            localId: 'change',
+            to: CHANGE
+          })
+        ]
+      }),
+      new Set([OWN_RECEIVE, CHANGE])
+    )
+    expect(
+      selfSendLabels.find((label) => label.ref === `${TXID}:1`)?.label
+    ).toBe('[change] Self-send')
+
+    const rbfLabels = buildSentTransactionLabels(
+      makeSent({
+        inputs: [makeUtxo({ label: '' })],
+        outputs: [
+          makeOutput({ amount: 1000, label: '', localId: 'pay' }),
+          makeOutput({
+            amount: 8800,
+            kind: 'change',
+            label: 'Change',
+            localId: 'change',
+            to: CHANGE
+          })
+        ],
+        replacesTxid: 'c'.repeat(64)
+      })
+    )
+    expect(rbfLabels.find((label) => label.ref === `${TXID}:1`)?.label).toBe(
+      '[change] RBF'
+    )
+  })
 })
 
 describe('addSentTransactionToAccount', () => {

@@ -249,6 +249,15 @@ describe('parse utils', () => {
       expect(normalizeUtxoLabelForDisplay('#alpha #beta')).toBe('#alpha #beta')
     })
 
+    it('collapses legacy repeated [change] labels while keeping tags', () => {
+      expect(normalizeUtxoLabelForDisplay('[change], [change], [change]')).toBe(
+        '[change]'
+      )
+      expect(normalizeUtxoLabelForDisplay('[change], [change] #kyc')).toBe(
+        '[change] #kyc'
+      )
+    })
+
     it('shows label text with tags', () => {
       expect(normalizeUtxoLabelForDisplay('payjoin #alpha')).toBe(
         'payjoin #alpha'
