@@ -354,6 +354,31 @@ describe('usePinAuth', () => {
     expect(duressHook.current?.verifying).toBe(true)
   })
 
+  it('does nothing with a correct PIN once the prompt is closed', async () => {
+    mock.safeEqualHex.mockReturnValue(true)
+    mock.finalizePinAuthSuccess.mockImplementation(
+      async (_pin, _salt, _digest, onSuccess) => {
+        await onSuccess()
+      }
+    )
+    const digest = { resolve: (_digest: string) => {} }
+    mock.derivePinDigest.mockReturnValue(
+      new Promise((resolve) => {
+        digest.resolve = resolve
+      })
+    )
+    const onSuccess = jest.fn()
+    const hook = await renderPinAuth({ onSuccess })
+    const { current } = hook
+    const checked = current?.handleFillEnded('1234')
+    act(() => mounted.pop()?.unmount())
+    digest.resolve('hashed-input')
+    await checked
+
+    expect(mock.finalizePinAuthSuccess).toHaveBeenCalledTimes(1)
+    expect(onSuccess).not.toHaveBeenCalled()
+  })
+
   it('keeps showing the unlock in progress while a duress unlock runs', async () => {
     useAuthStore.setState({ duressPinEnabled: true })
     mock.pinMatchesDuressDigest.mockResolvedValue(true)
