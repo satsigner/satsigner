@@ -2,9 +2,9 @@ import { router } from 'expo-router'
 import { useState } from 'react'
 import { toast } from 'sonner-native'
 
+import { useAccount } from '@/hooks/useAccount'
 import { t } from '@/locales'
 import { startUtxoSpend } from '@/services/transactionBuilderPrefill'
-import { useAccountsStore } from '@/store/accounts'
 import {
   useTransactionBuilderStore,
   utxoSpendDiscardsDraft
@@ -17,9 +17,7 @@ type PendingUtxoSpend = {
 }
 
 export function useUtxoSpend(accountId: string) {
-  const account = useAccountsStore((state) =>
-    state.accounts.find((entry) => entry.id === accountId)
-  )
+  const account = useAccount(accountId)
   const [pendingSpend, setPendingSpend] = useState<PendingUtxoSpend>()
 
   function spend(utxo: Utxo) {

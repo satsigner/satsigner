@@ -4,10 +4,10 @@ import { useState } from 'react'
 import { toast } from 'sonner-native'
 
 import { getMessageWraps } from '@/db/nostrMessageState'
+import { useAccount } from '@/hooks/useAccount'
 import { copyChatMessageText } from '@/hooks/useNostrChatMessageActions'
 import { getAuthorLabel } from '@/hooks/useNostrMessage'
 import { t } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import { useNostrStore } from '@/store/nostr'
 import { deviceChatKey, useNostrChatReplyStore } from '@/store/nostrChatReply'
 import { useNostrDeviceChatSendsStore } from '@/store/nostrDeviceChatSends'
@@ -128,9 +128,7 @@ export function useNostrDeviceMessageDetail(
   messageId: string | undefined
 ) {
   const router = useRouter()
-  const account = useAccountsStore((state) =>
-    state.accounts.find((a) => a.id === accountId)
-  )
+  const account = useAccount(accountId)
   const setReplyTo = useNostrChatReplyStore((state) => state.setReplyTo)
   const profiles = useNostrStore((state) => state.profiles)
   const [deleting, setDeleting] = useState(false)

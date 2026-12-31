@@ -51,7 +51,7 @@ import { getNostrIdentityRelays } from '@/utils/nostrContacts'
 import { getNostrLifecycleDiagnostics } from '@/utils/nostrLifecycle'
 import { getNostrSyncDiagnostics } from '@/utils/nostrSyncService'
 import { isRecord } from '@/utils/object'
-import { sleep, withTimeout } from '@/utils/time'
+import { nowInSeconds, sleep, withTimeout } from '@/utils/time'
 
 import {
   checkNip17LiveRoundtrip,
@@ -75,10 +75,6 @@ const ACCOUNT_KEYED_NOSTR_STATE = [
 
 function fromLegacy(result: LegacyDiagnosticResult): DiagnosticOutcome {
   return { lines: result.lines, status: result.ok ? 'ok' : 'fail' }
-}
-
-function nowSeconds(): number {
-  return Math.floor(Date.now() / MS_PER_SECOND)
 }
 
 function collectRelayUrls(ctx: DiagnosticsContext): string[] {
@@ -401,7 +397,7 @@ const nostrCacheCheck: DiagnosticCheck = {
   run() {
     const ownHex = activeIdentityHex() ?? ''
     const counts = getCacheCounts(ownHex)
-    const staleBefore = nowSeconds() - NOSTR_PROFILE_CACHE_TTL_SECS
+    const staleBefore = nowInSeconds() - NOSTR_PROFILE_CACHE_TTL_SECS
     const staleProfiles =
       getDb()
         .execute<{ n: number }>(

@@ -1,5 +1,6 @@
 import { TARGET_BLOCK_TIME_SECONDS } from '@/constants/consensus'
 import { MS_PER_SECOND } from '@/constants/time'
+import { nowInSeconds } from '@/utils/time'
 
 /** ~2 weeks of blocks — safety buffer around birthday/checkpoint estimates. */
 const RPC_SCAN_BUFFER_BLOCKS = 2016
@@ -28,7 +29,7 @@ function estimateBirthHeight(birthday: Date, currentTip: number): number {
 function estimateDateFromHeight(
   height: number,
   currentTip: number,
-  tipMediantimeSec = Math.floor(Date.now() / MS_PER_SECOND)
+  tipMediantimeSec = nowInSeconds()
 ): Date {
   const unix =
     tipMediantimeSec -

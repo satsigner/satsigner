@@ -1,7 +1,7 @@
-import { MS_PER_SECOND } from '@/constants/time'
 import { tn as _tn } from '@/locales'
 import type { ConnectionTestSuccess } from '@/types/models/ConnectionTest'
 import { formatDate } from '@/utils/date'
+import { nowInSeconds } from '@/utils/time'
 
 const tnServer = _tn('settings.network.server')
 
@@ -24,8 +24,7 @@ export function formatBannerForToast(banner: string): string {
 }
 
 export function successProbeDescription(result: ConnectionTestSuccess): string {
-  const dateSec =
-    result.tipTimestampSec ?? Math.floor(Date.now() / MS_PER_SECOND)
+  const dateSec = result.tipTimestampSec ?? nowInSeconds()
   const dateStr = formatDate(dateSec)
   if (
     result.blockHeight !== null &&

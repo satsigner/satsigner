@@ -4,7 +4,6 @@ import { toast } from 'sonner-native'
 import { NostrAPI } from '@/api/nostr'
 import { fetchNoteEngagementCoalesced } from '@/api/nostrEngagementFetcher'
 import { NOSTR_FEED_STALE_TIME_MS } from '@/constants/nostr'
-import { MS_PER_SECOND } from '@/constants/time'
 import { nostrKeys } from '@/db/keys'
 import { useServiceAccess } from '@/hooks/useServiceAccess'
 import { t } from '@/locales'
@@ -24,6 +23,7 @@ import type {
   EngagementTarget
 } from '@/utils/nostrEngagement'
 import { getNostrErrorMessage } from '@/utils/nostrErrorMessage'
+import { nowInSeconds } from '@/utils/time'
 
 const NO_EVENTS: NostrEngagementEvent[] = []
 
@@ -126,7 +126,7 @@ function useNostrNoteEngagement({
       queryClient.setQueryData(
         queryKey,
         applyEngagementToggle(events, action, ownIds, {
-          createdAt: Math.floor(Date.now() / MS_PER_SECOND),
+          createdAt: nowInSeconds(),
           noteId,
           ownPubkey
         })

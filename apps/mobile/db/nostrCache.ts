@@ -11,9 +11,9 @@ import {
   NOSTR_PROCESSED_EVENTS_QUERY_CHUNK,
   NOSTR_PROFILE_CACHE_MAX_AGE_SECS
 } from '@/constants/nostr'
-import { MS_PER_SECOND } from '@/constants/time'
 import type { NostrKind0Profile } from '@/types/models/Nostr'
 import { chunk, isStringArray } from '@/utils/array'
+import { nowInSeconds } from '@/utils/time'
 
 import { getDb, runTransaction } from './connection'
 
@@ -97,10 +97,6 @@ type CountRow = { cnt: number }
 
 type NewestTimestampRow = { max_ts: number | null }
 
-function nowUnix(): number {
-  return Math.floor(Date.now() / MS_PER_SECOND)
-}
-
 function parseTagsJson(raw: unknown): string[][] {
   if (typeof raw !== 'string') {
     return []
@@ -155,7 +151,7 @@ export function cacheEvents(
     return
   }
   const ownSet = new Set(ownPubkeys.map((pk) => pk.toLowerCase()))
-  const now = nowUnix()
+  const now = nowInSeconds()
 
   try {
     runTransaction(() => {
@@ -418,7 +414,7 @@ export function cacheProfile(
     return
   }
   try {
-    const now = nowUnix()
+    const now = nowInSeconds()
     db.execute(
       `INSERT INTO nostr_profile_cache
        (pubkey, display_name, picture, banner, nip05, lud16, event_id, created_at, cached_at)
@@ -487,7 +483,7 @@ export function pruneCache(): void {
     return
   }
   try {
-    const now = nowUnix()
+    const now = nowInSeconds()
 
     db.execute(
       'DELETE FROM nostr_event_cache WHERE is_own = 0 AND cached_at < ?',

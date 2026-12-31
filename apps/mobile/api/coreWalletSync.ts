@@ -24,7 +24,7 @@ import type {
 import { peekDerivedAddress } from '@/utils/derivedAddress'
 import { RpcError } from '@/utils/errors'
 import { computeRpcScanStartHeight } from '@/utils/rpcScanStartHeight'
-import { sleep } from '@/utils/time'
+import { nowInSeconds, sleep } from '@/utils/time'
 import { sumUtxoValues, withAddressKeychain } from '@/utils/utxo'
 import {
   annotateTransactionsWithWalletOwnership,
@@ -413,7 +413,7 @@ async function rescanWallet(
   const tipMediantime = await coreWallet
     .getBlockchainInfo()
     .then((info) => info.mediantime)
-    .catch(() => Math.floor(Date.now() / MS_PER_SECOND))
+    .catch(() => nowInSeconds())
 
   const estimateBlockTimeSec = (height: number) =>
     tipMediantime - Math.max(0, tipHeight - height) * BDK_SECONDS_PER_BLOCK

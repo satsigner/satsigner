@@ -13,6 +13,7 @@ import SSTextInput from '@/components/SSTextInput'
 import SSWalletSourceRow from '@/components/SSWalletSourceRow'
 import { DUST_LIMIT } from '@/constants/btc'
 import { PRIVACY_MASK } from '@/constants/privacy'
+import { useArkAccount } from '@/hooks/useArkAccount'
 import { useArkBalance } from '@/hooks/useArkBalance'
 import { useArkServerInfo } from '@/hooks/useArkBoard'
 import {
@@ -30,7 +31,6 @@ import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
-import { useArkStore } from '@/store/ark'
 import { useArkSwapsStore } from '@/store/arkSwaps'
 import { Colors, Sizes, Typography } from '@/styles'
 import type {
@@ -141,9 +141,7 @@ export default function ArkSwapPage() {
   const { btcPrice, fiatCurrency, fiatEnabled, privacyMode } =
     useDisplayPreferences()
   const { id } = useLocalSearchParams<{ id: string }>()
-  const account = useArkStore((state) =>
-    state.accounts.find((arkAccount) => arkAccount.id === id)
-  )
+  const account = useArkAccount(id)
   const bitcoinAccounts = useAccountsStore((state) => state.accounts)
   const removeJob = useArkSwapsStore((state) => state.removeJob)
 

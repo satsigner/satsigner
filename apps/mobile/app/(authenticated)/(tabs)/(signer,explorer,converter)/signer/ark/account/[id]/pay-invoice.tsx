@@ -8,6 +8,7 @@ import SSButton from '@/components/SSButton'
 import SSClipboardCopy from '@/components/SSClipboardCopy'
 import SSText from '@/components/SSText'
 import { PRIVACY_MASK } from '@/constants/privacy'
+import { useArkAccount } from '@/hooks/useArkAccount'
 import { useArkFeeEstimate } from '@/hooks/useArkFeeEstimate'
 import { useArkSpendableBalance } from '@/hooks/useArkSpendableBalance'
 import { useArkWallet } from '@/hooks/useArkWallet'
@@ -18,7 +19,6 @@ import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useArkStore } from '@/store/ark'
 import { useZapFlowStore } from '@/store/zapFlow'
 import { Colors, Sizes, Typography } from '@/styles'
 import {
@@ -49,9 +49,7 @@ export default function ArkPayInvoicePage() {
 
   const amountSats = Number.parseInt(amountSatsParam ?? '0', 10) || 0
 
-  const account = useArkStore((state) =>
-    state.accounts.find((a) => a.id === id)
-  )
+  const account = useArkAccount(id)
   const walletQuery = useArkWallet(id)
   const {
     isError: isBalanceError,

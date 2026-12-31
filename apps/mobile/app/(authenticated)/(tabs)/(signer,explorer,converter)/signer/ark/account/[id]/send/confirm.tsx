@@ -17,6 +17,7 @@ import {
   ARK_CONFIRM_COUNTERPARTY_TRUNCATE_CHARS,
   ARK_KIND_LABEL_KEYS
 } from '@/constants/ark'
+import { useArkAccount } from '@/hooks/useArkAccount'
 import { useArkFeeEstimate } from '@/hooks/useArkFeeEstimate'
 import { useArkLnurlPayDetails } from '@/hooks/useArkLnurlPay'
 import { useArkSend } from '@/hooks/useArkSend'
@@ -29,7 +30,6 @@ import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useArkStore } from '@/store/ark'
 import { Colors, Typography } from '@/styles'
 import type {
   ArkSendInput,
@@ -109,9 +109,7 @@ export default function ArkSendConfirmPage() {
     retry: retryBalance,
     spendableSats
   } = useArkSpendableBalance(id)
-  const account = useArkStore((state) =>
-    state.accounts.find((a) => a.id === id)
-  )
+  const account = useArkAccount(id)
 
   const { btcPrice, currencyUnit, fiatCurrency, privacyMode, useZeroPadding } =
     useDisplayPreferences()

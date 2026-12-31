@@ -7,7 +7,6 @@ import {
   toNdkEvent
 } from '@/api/nostrGiftWrap'
 import type { NostrRumor } from '@/api/nostrGiftWrap'
-import { MS_PER_SECOND } from '@/constants/time'
 import { recordMessageWraps } from '@/db/nostrMessageState'
 import type { NostrMessageWrap } from '@/db/nostrMessageState'
 import type { Account } from '@/types/models/Account'
@@ -18,6 +17,7 @@ import {
   getSecretFromNsec
 } from '@/utils/nostr'
 import { buildReplyTag } from '@/utils/nostrChatTags'
+import { nowInSeconds } from '@/utils/time'
 
 type NostrDeviceSendResult = { delivered: string[]; failed: string[] }
 
@@ -183,10 +183,6 @@ function sendPayloadToDevices(
     return Promise.resolve(EMPTY_SEND_RESULT)
   }
   return sendRumorToDevices(account, rumor, options.onlyDevices)
-}
-
-function nowInSeconds(): number {
-  return Math.floor(Date.now() / MS_PER_SECOND)
 }
 
 function buildDmPayload(message: string): Record<string, unknown> {

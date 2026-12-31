@@ -16,7 +16,6 @@ import {
   View
 } from 'react-native'
 import { toast } from 'sonner-native'
-import { useShallow } from 'zustand/react/shallow'
 
 import { NostrAPI } from '@/api/nostr'
 import SSIconEyeOn from '@/components/icons/SSIconEyeOn'
@@ -31,6 +30,7 @@ import {
   NOSTR_SYNCING_MESSAGE_ROTATE_MS,
   NOSTR_TRUST_SYNC_RESTART_DELAY_MS
 } from '@/constants/nostr'
+import { useAccount } from '@/hooks/useAccount'
 import { useNostrRelayStatuses } from '@/hooks/useNostrRelayStatuses'
 import useNostrSync from '@/hooks/useNostrSync'
 import { useServiceAccess } from '@/hooks/useServiceAccess'
@@ -138,11 +138,9 @@ function isShareConfirmed(action: string) {
 
 export default function NostrSync() {
   const { id: accountId } = useLocalSearchParams<AccountSearchParams>()
-  const [account, updateAccountNostr] = useAccountsStore(
-    useShallow((state) => [
-      state.accounts.find((_account) => _account.id === accountId),
-      state.updateAccountNostr
-    ])
+  const account = useAccount(accountId)
+  const updateAccountNostr = useAccountsStore(
+    (state) => state.updateAccountNostr
   )
 
   const [isGeneratingKeys, setIsGeneratingKeys] = useState(false)

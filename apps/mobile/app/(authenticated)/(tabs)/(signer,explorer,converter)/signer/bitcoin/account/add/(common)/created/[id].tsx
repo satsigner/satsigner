@@ -4,20 +4,18 @@ import SSButton from '@/components/SSButton'
 import SSFingerprint from '@/components/SSFingerprint'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
+import { useAccount } from '@/hooks/useAccount'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import { Colors } from '@/styles'
 import type { Account } from '@/types/models/Account'
 import { getScriptVersionDisplayName } from '@/utils/scripts'
 
 export default function WalletCreated() {
   const { id } = useLocalSearchParams<{ id: Account['id'] }>()
-  const account = useAccountsStore((state) =>
-    state.accounts.find((_account) => _account.id === id)
-  )
+  const account = useAccount(id)
   const key = account?.keys[0]
 
   function handleDissmisAccountAdded() {

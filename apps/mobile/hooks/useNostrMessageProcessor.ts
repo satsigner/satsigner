@@ -6,7 +6,6 @@ import {
   NOSTR_EVENT_MAX_HANDLER_ATTEMPTS,
   NOSTR_PROCESSOR_CHUNK_SIZE
 } from '@/constants/nostr'
-import { MS_PER_SECOND } from '@/constants/time'
 import {
   getProcessedNostrEventIds,
   markNostrEventsProcessed
@@ -27,6 +26,7 @@ import type {
 import { decompressMessage } from '@/utils/nostr'
 import { applyDeviceDeletionRumor } from '@/utils/nostrDeviceChat'
 import { isRecord } from '@/utils/object'
+import { nowInSeconds } from '@/utils/time'
 
 import { deviceAnnouncementHandler } from './useNostrDeviceAnnouncementHandler'
 import { dmHandler } from './useNostrDMHandler'
@@ -125,15 +125,11 @@ function yieldToJS(): Promise<void> {
   })
 }
 
-function nowSeconds(): number {
-  return Math.floor(Date.now() / MS_PER_SECOND)
-}
-
 function toProcessedEvent(message: NostrBatchMessage): NostrProcessedEvent {
   return {
     createdAt: Math.min(
       message.created_at,
-      nowSeconds() + NOSTR_EVENT_FUTURE_TOLERANCE_SEC
+      nowInSeconds() + NOSTR_EVENT_FUTURE_TOLERANCE_SEC
     ),
     id: message.id
   }
@@ -212,7 +208,7 @@ async function handleBatchMessage(
   if (!isUnwrappedEvent(content)) {
     return 'ignored'
   }
-  if (message.created_at > nowSeconds() + NOSTR_EVENT_FUTURE_TOLERANCE_SEC) {
+  if (message.created_at > nowInSeconds() + NOSTR_EVENT_FUTURE_TOLERANCE_SEC) {
     return 'deferred'
   }
   if (content.kind === nostrKinds.EventDeletion) {

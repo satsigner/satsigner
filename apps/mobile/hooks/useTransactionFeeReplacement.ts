@@ -5,6 +5,7 @@ import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
 import { buildReplacementPsbt, isUtxoInWallet } from '@/api/bdk'
+import { useAccount } from '@/hooks/useAccount'
 import useGetAccountWallet from '@/hooks/useGetAccountWallet'
 import { useNetworkInfo } from '@/hooks/useNetworkInfo'
 import useSyncAccountWithWallet from '@/hooks/useSyncAccountWithWallet'
@@ -241,9 +242,7 @@ export function useTransactionFeeReplacement({
   kind,
   txid
 }: UseTransactionFeeReplacementParams) {
-  const account = useAccountsStore((state) =>
-    state.accounts.find((entry) => entry.id === accountId)
-  )
+  const account = useAccount(accountId)
   const tx = account?.transactions.find((entry) => entry.id === txid)
   const wallet = useGetAccountWallet(accountId)
   const updateAccount = useAccountsStore((state) => state.updateAccount)

@@ -1,6 +1,5 @@
 import { useState } from 'react'
 
-import { MS_PER_SECOND } from '@/constants/time'
 import type {
   NostrCalendarData,
   NostrCalendarEvent,
@@ -21,6 +20,7 @@ import {
   isCalendarEventPast,
   shiftMonth
 } from '@/utils/nostrCalendar'
+import { nowInSeconds } from '@/utils/time'
 
 type NostrCalendarViewMode = 'agenda' | 'month'
 
@@ -33,10 +33,6 @@ type CalendarRowItem = {
   timeLabel: string
 }
 
-function nowSeconds() {
-  return Math.floor(Date.now() / MS_PER_SECOND)
-}
-
 function buildRows(
   events: NostrCalendarEvent[],
   data: NostrCalendarData,
@@ -44,7 +40,7 @@ function buildRows(
   timezone: string,
   withDate: boolean
 ): CalendarRowItem[] {
-  const now = nowSeconds()
+  const now = nowInSeconds()
   // Other clients give each answer a new `d` tag; the newest one must win,
   // so it goes last into the map.
   const rsvpByEvent = new Map(
@@ -71,7 +67,7 @@ function buildRows(
 /** Month grid, selected day, agenda and calendar filter for the screen. */
 function useNostrCalendarView(data: NostrCalendarData, ownPubkey: string) {
   const [timezone] = useState(getDeviceTimezone)
-  const [todayKey] = useState(() => getDateKey(nowSeconds(), timezone))
+  const [todayKey] = useState(() => getDateKey(nowInSeconds(), timezone))
   const [selectedKey, setSelectedKey] = useState(todayKey)
   const [month, setMonth] = useState(() => getMonthOfDateKey(todayKey))
   const [mode, setMode] = useState<NostrCalendarViewMode>('month')
@@ -99,7 +95,7 @@ function useNostrCalendarView(data: NostrCalendarData, ownPubkey: string) {
     selectedKey !== todayKey ||
     month.month !== todayMonth.month ||
     month.year !== todayMonth.year
-  const now = nowSeconds()
+  const now = nowInSeconds()
   const upcoming = visible.filter((event) => !isCalendarEventPast(event, now))
   const past = visible
     .filter((event) => isCalendarEventPast(event, now))

@@ -9,11 +9,11 @@ import SSClipboardCopy from '@/components/SSClipboardCopy'
 import SSShareableQR from '@/components/SSShareableQR'
 import SSShareButton from '@/components/SSShareButton'
 import SSText from '@/components/SSText'
+import { useAccount } from '@/hooks/useAccount'
 import { useAccountPublicKeys } from '@/hooks/useAccountPublicKeys'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import { Colors } from '@/styles'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
@@ -29,9 +29,7 @@ import { shareFile } from '@/utils/filesystem'
 export default function ExportPubkeys() {
   const { id: accountId } = useLocalSearchParams<AccountSearchParams>()
 
-  const account = useAccountsStore((state) =>
-    state.accounts.find((_account) => _account.id === accountId)
-  )
+  const account = useAccount(accountId)
   const network = useBlockchainStore((state) => state.selectedNetwork)
 
   const qrRef = useRef<ViewInstance>(null)

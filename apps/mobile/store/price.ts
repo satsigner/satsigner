@@ -3,11 +3,11 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 
 import { MempoolOracle } from '@/api/blockchain'
 import { getLocalLatestPrices } from '@/api/localPrices'
-import { MS_PER_SECOND } from '@/constants/time'
 import { mmkvStorage } from '@/storage/mmkv'
 import { getFiatPriceApiUrl, useSettingsStore } from '@/store/settings'
 import type { Currency, Prices } from '@/types/models/Blockchain'
 import { satsToFiat } from '@/utils/fiat'
+import { nowInSeconds } from '@/utils/time'
 
 const EMPTY_PRICES: Prices = {
   AUD: 0,
@@ -55,7 +55,7 @@ const usePriceStore = create<PriceState & PriceAction>()(
           const btcPrice = prices[fiatCurrency] ?? 0
           set({
             btcPrice,
-            priceFetchedAtSec: Math.floor(Date.now() / MS_PER_SECOND),
+            priceFetchedAtSec: nowInSeconds(),
             priceProviderUrl: mempoolUrl,
             priceSource: btcPrice > 0 ? 'remote' : 'none',
             prices,

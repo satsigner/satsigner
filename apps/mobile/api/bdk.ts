@@ -149,26 +149,6 @@ type WalletData = {
 }
 
 /**
- * The receive and change descriptors a singlesig wallet opens with, which
- * name its database file. Undefined for keys that have no singlesig wallet.
- */
-async function getWalletDescriptorsForDb(
-  account: Account,
-  network: Network
-): Promise<[string, string] | undefined> {
-  const [key] = account.keys
-  if (
-    account.policyType !== 'singlesig' ||
-    !key ||
-    typeof key.secret === 'string'
-  ) {
-    return
-  }
-  const descriptors = await getSigningDescriptors(key, network)
-  return descriptors ? [descriptors.receive, descriptors.change] : undefined
-}
-
-/**
  * Private receive and change descriptors of a singlesig key, the same ones
  * its unlocked wallet opens with. Only for signing; drop them right after.
  */
@@ -1633,7 +1613,6 @@ export {
   getPublicDescriptorsForAccount,
   getTransactionInputValues,
   getWalletDbPath,
-  getWalletDescriptorsForDb,
   getWalletData,
   getWalletFromDescriptor,
   hasInputsMissingFromWallet,

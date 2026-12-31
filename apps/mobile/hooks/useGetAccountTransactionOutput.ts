@@ -1,4 +1,4 @@
-import { useAccountsStore } from '@/store/accounts'
+import { useAccount } from '@/hooks/useAccount'
 import type { Account } from '@/types/models/Account'
 import type { Transaction } from '@/types/models/Transaction'
 import { formatTxOutputToUtxo } from '@/utils/format'
@@ -8,9 +8,7 @@ function useGetAccountTransactionOutput(
   txid: Transaction['id'],
   vout: number
 ) {
-  const account = useAccountsStore((state) =>
-    state.accounts.find((account) => account.id === accountId)
-  )
+  const account = useAccount(accountId)
 
   const outputRef = `${txid}:${vout}`
   const tx = account?.transactions.find((tx) => tx.id === txid)

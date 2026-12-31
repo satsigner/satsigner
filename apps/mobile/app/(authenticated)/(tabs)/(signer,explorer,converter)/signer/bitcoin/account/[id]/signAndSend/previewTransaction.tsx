@@ -24,6 +24,7 @@ import SSTransactionChart from '@/components/SSTransactionChart'
 import SSTransactionDecoded from '@/components/SSTransactionDecoded'
 import SSTransactionIdFormatted from '@/components/SSTransactionIdFormatted'
 import { WATCH_ONLY_COSIGNER_INDEX } from '@/constants/account'
+import { useAccount } from '@/hooks/useAccount'
 import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import { useCosignerSignatures } from '@/hooks/useCosignerSignatures'
 import { useDecryptedKeys } from '@/hooks/useDecryptedKeys'
@@ -38,7 +39,6 @@ import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn as _tn } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import { Colors, Typography } from '@/styles'
@@ -189,9 +189,7 @@ function PreviewTransaction() {
 
   const { payjoinInvoice, payjoinExpiryLabel } = usePayjoinInvoice()
 
-  const account = useAccountsStore((state) =>
-    state.accounts.find((account) => account.id === id)
-  )
+  const account = useAccount(id)
   const ownAddresses = new Set(account?.addresses?.map((a) => a.address))
   const txLabelsById = buildTxLabelsById(account?.transactions)
   const knownTxIds = buildKnownTxIds(account?.transactions)

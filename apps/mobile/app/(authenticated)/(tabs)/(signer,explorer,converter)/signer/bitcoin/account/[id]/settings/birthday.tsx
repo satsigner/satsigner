@@ -7,6 +7,7 @@ import SSDatePicker from '@/components/SSDatePicker'
 import SSRadioButton from '@/components/SSRadioButton'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
+import { useAccount } from '@/hooks/useAccount'
 import { useApplyAccountBirthday } from '@/hooks/useApplyAccountBirthday'
 import { useNow } from '@/hooks/useNow'
 import SSHStack from '@/layouts/SSHStack'
@@ -14,7 +15,6 @@ import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import { Colors, Sizes } from '@/styles'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
@@ -35,9 +35,7 @@ export default function AccountBirthdayPage() {
   const { id } = useLocalSearchParams<AccountSearchParams>()
   const { applyBirthday } = useApplyAccountBirthday()
 
-  const account = useAccountsStore((state) =>
-    state.accounts.find((a) => a.id === id)
-  )
+  const account = useAccount(id)
   const tip = useBlockchainStore((state) => state.lastKnownBlockHeight)
   const nowMs = useNow()
 

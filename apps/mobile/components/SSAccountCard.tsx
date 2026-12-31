@@ -19,6 +19,7 @@ import type { Account } from '@/types/models/Account'
 import type { DisplayPreferences } from '@/types/ui/displayPreferences'
 import { satsToFiat } from '@/utils/fiat'
 import { formatNumber } from '@/utils/format'
+import { nowInSeconds } from '@/utils/time'
 
 import { SSIconChevronRight, SSIconEyeOn, SSIconLock } from './icons'
 import SSIconSync from './icons/SSIconSync'
@@ -111,7 +112,7 @@ function SSAccountCard({
     transform: [{ rotate: `${rotation.value}deg` }]
   }))
 
-  const [nowSeconds] = useState(() => Math.floor(Date.now() / MS_PER_SECOND))
+  const [nowSeconds] = useState(() => nowInSeconds())
 
   function renderSyncStatus(
     status: Account['syncStatus'],

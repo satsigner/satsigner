@@ -4,11 +4,12 @@ import { useState } from 'react'
 
 import { SSIconEyeOn } from '@/components/icons'
 import SSText from '@/components/SSText'
+import { useAccount } from '@/hooks/useAccount'
 import SSHStack from '@/layouts/SSHStack'
 import { t } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
+import { firstParam } from '@/utils/searchParams'
 
 // The children render inside this layout's Slot, so their own Stack.Screen
 // options never reach the header: the layout picks the title for them.
@@ -18,13 +19,6 @@ const SCREEN_TITLE_KEYS = new Map([
   ['importOutputs', 'transaction.build.options.extraSecurity'],
   ['timeLock', 'transaction.build.options.extraSecurity']
 ])
-
-function resolveParamId(id: string | string[] | undefined): string | undefined {
-  if (Array.isArray(id)) {
-    return id[0]
-  }
-  return id
-}
 
 function getScreenTitleKey(segments: readonly string[]) {
   const screen = segments.at(-1)
@@ -36,12 +30,10 @@ function getScreenTitleKey(segments: readonly string[]) {
 
 export default function SignAndSendLayout() {
   const params = useLocalSearchParams<AccountSearchParams>()
-  const id = resolveParamId(params.id)
+  const id = firstParam(params.id)
   const screenTitleKey = getScreenTitleKey(useSegments())
 
-  const account = useAccountsStore((state) =>
-    id ? state.accounts.find((entry) => entry.id === id) : undefined
-  )
+  const account = useAccount(id)
 
   const setAccountId = useTransactionBuilderStore((state) => state.setAccountId)
   // Screens mount only once the builder holds this account's draft: their

@@ -34,10 +34,6 @@ function isOptimisticDmId(id: string): boolean {
   return id.startsWith(NOSTR_PENDING_DM_ID_PREFIX)
 }
 
-function createOptimisticDmId(now = Date.now()): string {
-  return `${NOSTR_PENDING_DM_ID_PREFIX}${now}`
-}
-
 function samePubkey(a: string, b: string): boolean {
   return a.toLowerCase() === b.toLowerCase()
 }
@@ -63,7 +59,6 @@ function findOptimisticEcho(
 
 export {
   getDmText,
-  createOptimisticDmId,
   findOptimisticEcho,
   isOptimisticDmId,
   samePubkey,

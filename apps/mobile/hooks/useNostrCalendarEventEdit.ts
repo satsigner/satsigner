@@ -4,7 +4,6 @@ import {
   NOSTR_CALENDAR_DEFAULT_END_TIME,
   NOSTR_CALENDAR_DEFAULT_START_TIME
 } from '@/constants/nostrCalendar'
-import { MS_PER_SECOND } from '@/constants/time'
 import { t } from '@/locales'
 import type { NostrCalendarEventDraft } from '@/types/models/NostrCalendar'
 import { randomUuid } from '@/utils/crypto'
@@ -16,6 +15,7 @@ import {
   getDateKey,
   getDeviceTimezone
 } from '@/utils/nostrCalendar'
+import { nowInSeconds } from '@/utils/time'
 
 import { useNostrCalendarFetch } from './useNostrCalendarFetch'
 import { useNostrCalendarPublish } from './useNostrCalendarPublish'
@@ -24,8 +24,7 @@ function newDraft(startDate: string | undefined): NostrCalendarEventDraft {
   const timezone = getDeviceTimezone()
   return emptyCalendarEventDraft({
     dTag: randomUuid(),
-    startDate:
-      startDate ?? getDateKey(Math.floor(Date.now() / MS_PER_SECOND), timezone),
+    startDate: startDate ?? getDateKey(nowInSeconds(), timezone),
     timezone
   })
 }
@@ -63,7 +62,7 @@ function useNostrCalendarEventEdit(
   const canSave = !isEdit || Boolean(existing)
   const [submitted, setSubmitted] = useState(false)
   const [todayKey] = useState(() =>
-    getDateKey(Math.floor(Date.now() / MS_PER_SECOND), getDeviceTimezone())
+    getDateKey(nowInSeconds(), getDeviceTimezone())
   )
 
   const validation = buildCalendarEventTemplate(draft)

@@ -10,11 +10,11 @@ import SSModal from '@/components/SSModal'
 import SSSuccessCheckAnimation from '@/components/SSSuccessCheckAnimation'
 import SSText from '@/components/SSText'
 import { TXID_HEX_PATTERN } from '@/constants/btc'
+import { useAccount } from '@/hooks/useAccount'
 import { useArkServerInfo } from '@/hooks/useArkBoard'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import type { TransactionConfirmationSearchParams } from '@/types/navigation/searchParams'
 import { formatArkBoardConfirmationsTime } from '@/utils/arkBoard'
@@ -32,9 +32,7 @@ export default function TransactionConfirmation() {
   const [externalWarningModalVisible, setExternalWarningModalVisible] =
     useState(false)
 
-  const account = useAccountsStore((state) =>
-    state.accounts.find((entry) => entry.id === id)
-  )
+  const account = useAccount(id)
   const mempoolConfig = useBlockchainStore((state) => state.configsMempool)
 
   const isArkBoardFunding = Boolean(arkAccountId)
