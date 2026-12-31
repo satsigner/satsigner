@@ -1203,7 +1203,7 @@ registerScreen('account-nostr-relays', {
   render: () => {
     const st = bsState()
     const draft = st.relayDraft || (st.relayDraft = [...st.nostr.relays])
-    const tl = (k) => t('account.nostrSync.relays.' + k)
+    const tl = (k) => t('nostrIdentity.relays.' + k)
     const relayRow = (name, url, selected) =>
       ss.hstack({ gap: 'sm', className: 'bs-relay' },
         ss.checkbox({ selected, data: { relay: url } }),
@@ -1218,7 +1218,7 @@ registerScreen('account-nostr-relays', {
           ss.hstack({ gap: 'xs' },
             ss.text({ color: 'muted', size: 'lg', className: 'bs-addon' }, 'wss://'),
             `<div class="bs-grow">${ss.textInput({ placeholder: tl('inputPlaceholder'), align: 'left', className: 'bs-relay-input', value: st.relayInput || '' })}</div>`),
-          ss.button({ label: tl('addCustomRelay'), variant: 'secondary', disabled: !/^[a-z0-9-]+\.[a-z0-9.-]+$/i.test(st.relayInput || ''), id: 'bs-add-relay' }))),
+          ss.button({ label: tl('addCustom'), variant: 'secondary', disabled: !/^[a-z0-9-]+\.[a-z0-9.-]+$/i.test(st.relayInput || ''), id: 'bs-add-relay' }))),
       ss.button({ label: t('common.save'), variant: 'secondary', id: 'bs-save-relays' }))}</div>`
   },
   bind: (body) => {
