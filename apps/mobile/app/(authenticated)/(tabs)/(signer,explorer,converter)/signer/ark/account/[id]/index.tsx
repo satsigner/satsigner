@@ -35,6 +35,7 @@ import SSArkBoardingBanner from '@/components/SSArkBoardingBanner'
 import SSArkExitConfirmModal from '@/components/SSArkExitConfirmModal'
 import SSArkMovementCard from '@/components/SSArkMovementCard'
 import SSArkOnchainWalletNotice from '@/components/SSArkOnchainWalletNotice'
+import SSArkRecoveryNotice from '@/components/SSArkRecoveryNotice'
 import SSArkRefreshCard from '@/components/SSArkRefreshCard'
 import SSArkVtxoCard from '@/components/SSArkVtxoCard'
 import SSButton from '@/components/SSButton'
@@ -72,6 +73,7 @@ import { useArkExits } from '@/hooks/useArkExits'
 import { useArkFeeEstimate } from '@/hooks/useArkFeeEstimate'
 import { useArkLabels } from '@/hooks/useArkLabels'
 import { useArkMovements } from '@/hooks/useArkMovements'
+import { useArkRecovery } from '@/hooks/useArkRecovery'
 import { useArkRefresh } from '@/hooks/useArkRefresh'
 import { useArkSendNavigation } from '@/hooks/useArkSendNavigation'
 import { useArkSwapActiveCount } from '@/hooks/useArkSwaps'
@@ -188,6 +190,7 @@ export default function ArkAccountDetailPage() {
   const refreshMutation = useArkRefresh(id)
   const exitMutation = useArkExit(id)
   const syncMutation = useArkSync(id)
+  const recovery = useArkRecovery(id)
   const activeSwapCount = useArkSwapActiveCount(id)
   const exitsQuery = useArkExits(id)
   const tipHeightQuery = useArkTipHeight(id)
@@ -872,6 +875,11 @@ export default function ArkAccountDetailPage() {
                 {t('ark.autoBoard.failed')}
               </SSText>
             )}
+            <SSArkRecoveryNotice
+              isPending={recovery.isPending}
+              issue={recovery.issue}
+              onDismissIssue={recovery.dismissIssue}
+            />
             {isLoading && (
               <SSText color="muted" size="xs">
                 {t('common.loading')}

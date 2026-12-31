@@ -164,6 +164,7 @@ describe('restoreArkStoreFromBackup', () => {
   const addBoardFundingTxid = jest.fn()
   const clearAllData = jest.fn()
   const setAutoBoardEnabled = jest.fn()
+  const setRecoveryIssue = jest.fn()
   const updateBalance = jest.fn()
   const updateStats = jest.fn()
 
@@ -176,7 +177,9 @@ describe('restoreArkStoreFromBackup', () => {
       addAccount,
       addBoardFundingTxid,
       clearAllData,
+      recoveryIssues: { 'ark-1': 'incomplete', 'ark-gone': 'failed' },
       setAutoBoardEnabled,
+      setRecoveryIssue,
       updateBalance,
       updateStats
     })
@@ -206,6 +209,11 @@ describe('restoreArkStoreFromBackup', () => {
     expect(addAccount).toHaveBeenCalledWith(ACCOUNT)
     expect(updateBalance).toHaveBeenCalledWith('ark-1', balance)
     expect(updateStats).toHaveBeenCalledWith('ark-1', stats)
+  })
+
+  it('keeps the recovery issue of a wallet that stays on the device', () => {
+    restoreArkStoreFromBackup({ accounts: [ACCOUNT] })
+    expect(setRecoveryIssue.mock.calls).toStrictEqual([['ark-1', 'incomplete']])
   })
 
   it('restores the board funding guards and auto-board preferences', () => {

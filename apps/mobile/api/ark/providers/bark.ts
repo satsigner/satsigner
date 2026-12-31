@@ -11,6 +11,7 @@ import {
   Network as BarkNetwork,
   OnchainUtxo_Tags,
   OnchainWallet,
+  RecoveryStatus_Tags,
   RoundFlowKind,
   setLogger,
   VtxoLockHolder,
@@ -83,6 +84,7 @@ import type {
   ArkOnchainFeeRates,
   ArkOnchainUtxo,
   ArkPendingBoard,
+  ArkRecoveryIssue,
   ArkServer,
   ArkServerInfo,
   ArkVtxo,
@@ -240,6 +242,45 @@ function throwIfReleasedSince(accountId: string, generation: number): void {
   }
 }
 
+function getRecoveryIssue(wallet: WalletLike): ArkRecoveryIssue | null {
+  const status = wallet.recoveryStatus()
+  if (status.tag === RecoveryStatus_Tags.Failed) {
+    return 'failed'
+  }
+  if (status.tag === RecoveryStatus_Tags.NotRun) {
+    return null
+  }
+  const { abandoned, foreign } = status.inner.report
+  return abandoned.vtxoIds.length + foreign.vtxoIds.length > 0
+    ? 'incomplete'
+    : null
+}
+
+// bark tells how the recovery from seed ended only on the open that creates
+// the wallet, so it is read before anything that can still fail that open.
+function reportRecoveryIssue(
+  wallet: WalletLike,
+  onRecoveryIssue: ArkWalletArgs['onRecoveryIssue']
+): void {
+  try {
+    const issue = getRecoveryIssue(wallet)
+    if (issue) {
+      onRecoveryIssue?.(issue)
+    }
+  } catch (error) {
+    devLog(
+      'ark',
+      `reading the recovery status failed: ${formatConsoleArgs([error])}`,
+      'warn'
+    )
+  }
+}
+
+async function isRecoveryPending(accountId: string): Promise<boolean> {
+  const recovery = await getCachedWallet(accountId).pendingRecovery()
+  return recovery !== undefined
+}
+
 // Since bark 0.12, boarding, exits and the daemon use the onchain wallet
 // supplied at open time (`WalletOpenArgs.onchain`), so it must be created
 // upfront instead of lazily. The generation is read before waiting on a
@@ -270,6 +311,7 @@ async function openNativeWallets(args: ArkWalletArgs): Promise<void> {
         skipRecovery: false
       }
     )
+    reportRecoveryIssue(wallet, args.onRecoveryIssue)
     if (getWalletGeneration(args.accountId) !== generation) {
       await stopAndDestroyWallet({ onchainWallet: undefined, wallet })
       throw new Error(ARK_WALLET_RELEASED_WHILE_OPENING)
@@ -1616,6 +1658,7 @@ const barkProvider: ArkWalletProvider = {
   fetchTipHeight: logged('arkTipHeightFetch', 'esploraUrl', fetchTipHeight),
   fetchVtxoEncoded,
   fetchVtxoState,
+  isRecoveryPending,
   isWalletOpen,
   listAllVtxos,
   listExits,

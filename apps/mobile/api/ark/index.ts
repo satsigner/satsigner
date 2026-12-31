@@ -42,6 +42,14 @@ export function isArkWalletOpen(
   return getArkProvider(serverId).isWalletOpen(accountId)
 }
 
+/** Whether the wallet still brings back funds it had before a restore. */
+export function isArkRecoveryPending(
+  serverId: ArkServerId,
+  accountId: string
+): Promise<boolean> {
+  return getArkProvider(serverId).isRecoveryPending(accountId)
+}
+
 export async function syncArkWallet(
   serverId: ArkServerId,
   accountId: string

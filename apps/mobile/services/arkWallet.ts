@@ -13,7 +13,11 @@ import { ensureArkDatadir } from '@/storage/arkDatadir'
 import { getArkMnemonic } from '@/storage/encrypted'
 import { getArkAccountOrThrow, useArkStore } from '@/store/ark'
 import { useAuthStore } from '@/store/auth'
-import type { ArkAccount, ArkWalletArgs } from '@/types/models/Ark'
+import type {
+  ArkAccount,
+  ArkRecoveryIssue,
+  ArkWalletArgs
+} from '@/types/models/Ark'
 import { isAppLocked } from '@/utils/appLifecycle'
 import { getArkServer } from '@/utils/ark'
 import { ArkSeedInUseError } from '@/utils/arkError'
@@ -94,6 +98,14 @@ export async function fetchArkOnchainWalletIdentity(
   return getArkOnchainWalletIdentity(mnemonic, network)
 }
 
+// The account may have been deleted or wiped while its wallet was opening.
+function saveRecoveryIssue(accountId: string, issue: ArkRecoveryIssue): void {
+  const { accounts, setRecoveryIssue } = useArkStore.getState()
+  if (accounts.some(({ id }) => id === accountId)) {
+    setRecoveryIssue(accountId, issue)
+  }
+}
+
 export async function ensureArkWalletOpen(accountId: string): Promise<true> {
   const account = getArkAccountOrThrow(accountId)
 
@@ -115,6 +127,7 @@ export async function ensureArkWalletOpen(accountId: string): Promise<true> {
     accountId,
     datadir,
     mnemonic,
+    onRecoveryIssue: (issue) => saveRecoveryIssue(accountId, issue),
     server
   })
   devLog('ark', `wallet open ${account.name}`)
@@ -143,7 +156,16 @@ export async function createArkWalletWhileUnlocked(
   args: ArkWalletArgs
 ): Promise<void> {
   throwIfAppLocked()
-  await createArkWallet(args)
+  const { clearRecoveryIssue, setRecoveryIssue } = useArkStore.getState()
+  try {
+    await createArkWallet({
+      ...args,
+      onRecoveryIssue: (issue) => setRecoveryIssue(args.accountId, issue)
+    })
+  } catch (error) {
+    clearRecoveryIssue(args.accountId)
+    throw error
+  }
 }
 
 /**

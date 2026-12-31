@@ -47,6 +47,31 @@ describe('useArkStore', () => {
     expect(state.balances.a1).toBeUndefined()
   })
 
+  it('keeps a recovery issue until it is dismissed or its account is removed', () => {
+    const { addAccount, clearRecoveryIssue, removeAccount, setRecoveryIssue } =
+      useArkStore.getState()
+    addAccount(buildAccount('a1'))
+    addAccount(buildAccount('a2'))
+    setRecoveryIssue('a1', 'failed')
+    setRecoveryIssue('a2', 'incomplete')
+
+    clearRecoveryIssue('a1')
+    expect(useArkStore.getState().recoveryIssues).toStrictEqual({
+      a2: 'incomplete'
+    })
+
+    removeAccount('a2')
+    expect(useArkStore.getState().recoveryIssues).toStrictEqual({})
+  })
+
+  it('saves recovery issues across restarts', () => {
+    useArkStore.getState().setRecoveryIssue('a1', 'failed')
+    const { partialize } = useArkStore.persist.getOptions()
+    expect(partialize?.(useArkStore.getState())).toMatchObject({
+      recoveryIssues: { a1: 'failed' }
+    })
+  })
+
   it('updateBalance stores the balance for the account', () => {
     useArkStore.getState().addAccount(buildAccount('a1'))
     useArkStore.getState().updateBalance('a1', buildBalance(1500))

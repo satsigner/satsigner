@@ -290,11 +290,20 @@ export type ArkMovement = {
   updatedAt: string
   completedAt: string | null
 }
+
+/**
+ * Why funds an Ark wallet had before it was restored from its seed may be
+ * missing: they were never looked up, or some could not be brought back.
+ */
+export type ArkRecoveryIssue = 'failed' | 'incomplete'
+
 export type ArkWalletArgs = {
   accountId: string
   mnemonic: string
   server: ArkServer
   datadir: string
+  /** Called as soon as the wallet is open, before its first sync. */
+  onRecoveryIssue?: (issue: ArkRecoveryIssue) => void
 }
 
 export type ArkBolt11Invoice = {
@@ -331,6 +340,7 @@ export type ArkWalletProvider = {
   readonly serverId: ArkServerId
   createWallet: (args: ArkWalletArgs) => Promise<void>
   openWallet: (args: ArkWalletArgs) => Promise<void>
+  isRecoveryPending: (accountId: string) => Promise<boolean>
   isWalletOpen: (accountId: string) => boolean
   syncWallet: (accountId: string) => Promise<void>
   releaseAllWallets: () => Promise<void>
