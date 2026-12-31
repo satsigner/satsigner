@@ -1,4 +1,18 @@
 import {
+  SSIconBackArrow,
+  SSIconBookmark,
+  SSIconComponents,
+  SSIconDashboards,
+  SSIconDashboardGrid,
+  SSIconFeatures,
+  SSIconHome,
+  SSIconListRectangles,
+  SSIconShapes,
+  SSIconStatusDot,
+  SSIconSync,
+  SSIconTor,
+  SSIconTypography,
+  SSIconWarningSharp,
   SSIconAbout,
   SSIconAdd,
   SSIconArrowsClockwise,
@@ -118,6 +132,10 @@ export type DesignIconEntry = {
   Component: React.ComponentType<{ width: number; height: number }>
 }
 
+function StatusDotIcon(props: { width: number; height: number }) {
+  return <SSIconStatusDot {...props} color="#fff" />
+}
+
 function CircleIcon({ width }: { width: number; height: number }) {
   return <SSIconCircle size={width} />
 }
@@ -125,6 +143,8 @@ function CircleIcon({ width }: { width: number; height: number }) {
 export const DESIGN_ICON_GROUPS: { key: string; icons: DesignIconEntry[] }[] = [
   {
     icons: [
+      { Component: SSIconBackArrow, name: 'BackArrow' },
+      { Component: SSIconHome, name: 'Home' },
       { Component: SSIconAbout, name: 'About' },
       { Component: SSIconChevronDown, name: 'ChevronDown' },
       { Component: SSIconChevronLeft, name: 'ChevronLeft' },
@@ -166,6 +186,7 @@ export const DESIGN_ICON_GROUPS: { key: string; icons: DesignIconEntry[] }[] = [
       { Component: SSIconPencil, name: 'Pencil' },
       { Component: SSIconPlus, name: 'Plus' },
       { Component: SSIconQR, name: 'QR' },
+      { Component: SSIconSync, name: 'Sync' },
       { Component: SSIconRefresh, name: 'Refresh' },
       { Component: SSIconRemove, name: 'Remove' },
       { Component: SSIconScan, name: 'Scan' },
@@ -204,6 +225,7 @@ export const DESIGN_ICON_GROUPS: { key: string; icons: DesignIconEntry[] }[] = [
       { Component: SSIconDifficult, name: 'Difficult' },
       { Component: SSIconHalving, name: 'Halving' },
       { Component: SSIconMempool, name: 'Mempool' },
+      { Component: SSIconTor, name: 'Tor' },
       { Component: SSIconNetwork, name: 'Network' },
       { Component: SSIconServer, name: 'Server' },
       { Component: SSIconServerOptions, name: 'ServerOptions' },
@@ -228,6 +250,7 @@ export const DESIGN_ICON_GROUPS: { key: string; icons: DesignIconEntry[] }[] = [
   },
   {
     icons: [
+      { Component: SSIconBookmark, name: 'Bookmark' },
       { Component: SSIconChatBubble, name: 'ChatBubble' },
       { Component: SSIconContacts, name: 'Contacts' },
       { Component: SSIconFiles, name: 'Files' },
@@ -239,6 +262,13 @@ export const DESIGN_ICON_GROUPS: { key: string; icons: DesignIconEntry[] }[] = [
   },
   {
     icons: [
+      { Component: SSIconComponents, name: 'Components' },
+      { Component: SSIconDashboards, name: 'Dashboards' },
+      { Component: SSIconDashboardGrid, name: 'DashboardGrid' },
+      { Component: SSIconFeatures, name: 'Features' },
+      { Component: SSIconListRectangles, name: 'ListRectangles' },
+      { Component: SSIconShapes, name: 'Shapes' },
+      { Component: SSIconTypography, name: 'Typography' },
       { Component: SSIconBubbles, name: 'Bubbles' },
       { Component: SSIconChartSettings, name: 'ChartSettings' },
       { Component: SSIconHistoryChart, name: 'HistoryChart' },
@@ -264,6 +294,8 @@ export const DESIGN_ICON_GROUPS: { key: string; icons: DesignIconEntry[] }[] = [
       { Component: SSIconMutedRedIndicator, name: 'MutedRedIndicator' },
       { Component: SSIconSuccess, name: 'Success' },
       { Component: SSIconTriangle, name: 'Triangle' },
+      { Component: StatusDotIcon, name: 'StatusDot' },
+      { Component: SSIconWarningSharp, name: 'WarningSharp' },
       { Component: SSIconWarning, name: 'Warning' },
       { Component: SSIconYellowIndicator, name: 'YellowIndicator' }
     ],

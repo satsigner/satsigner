@@ -71,7 +71,7 @@ function DesignFeatureScreen() {
           )
         }}
       />
-      <SSMainLayout>
+      <SSMainLayout fullWidth>
         <SSDesignFeaturePreview
           key={setIndex}
           feature={feature}

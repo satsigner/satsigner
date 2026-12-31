@@ -301,7 +301,7 @@ function DesignComponentsScreen() {
           headerTitle: () => <SSText uppercase>{tn('title')}</SSText>
         }}
       />
-      <SSMainLayout>
+      <SSMainLayout fullWidth>
         <SSScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scroll}
