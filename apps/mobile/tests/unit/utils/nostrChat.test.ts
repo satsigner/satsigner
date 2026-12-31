@@ -983,10 +983,33 @@ describe('nostrChat', () => {
 
     afterEach(() => {
       clearNostrFollowCache(senderNpub)
+      useNostrChatSettingsStore.getState().clearAll()
     })
 
     it('drops a message without it from someone we do not follow', async () => {
       setNostrFollowCache(senderNpub, [])
+
+      await receiveFromPeer()
+
+      expect(storedMessages()).toHaveLength(0)
+    })
+
+    it('keeps a message from a non-followed sender marked locally trusted', async () => {
+      setNostrFollowCache(senderNpub, [])
+      useNostrChatSettingsStore
+        .getState()
+        .setSenderTrust(senderNpub, peerPubkey, 'trusted')
+
+      await receiveFromPeer()
+
+      expect(storedMessages()).toHaveLength(1)
+    })
+
+    it('drops a message without PoW from a followed sender marked locally untrusted', async () => {
+      setNostrFollowCache(senderNpub, [peerPubkey])
+      useNostrChatSettingsStore
+        .getState()
+        .setSenderTrust(senderNpub, peerPubkey, 'untrusted')
 
       await receiveFromPeer()
 

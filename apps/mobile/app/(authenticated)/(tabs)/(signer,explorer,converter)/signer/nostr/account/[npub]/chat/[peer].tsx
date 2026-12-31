@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { StyleSheet } from 'react-native'
 import { toast } from 'sonner-native'
 
+import SSChatSenderTrustBanner from '@/components/chat/SSChatSenderTrustBanner'
 import SSChatSessionMenu from '@/components/chat/SSChatSessionMenu'
 import {
   SSChatSessionStateLine,
@@ -34,6 +35,7 @@ import { useNostrChatLendSigner } from '@/hooks/useNostrChatLendSigner'
 import { useNostrChatLiveSigner } from '@/hooks/useNostrChatLiveSigner'
 import { useNostrChatMessageActions } from '@/hooks/useNostrChatMessageActions'
 import { useNostrChatReactions } from '@/hooks/useNostrChatReactions'
+import { useNostrChatSenderTrust } from '@/hooks/useNostrChatSenderTrust'
 import { useNostrChatSession } from '@/hooks/useNostrChatSession'
 import { useNostrChatSessionState } from '@/hooks/useNostrChatSessionState'
 import { useNostrChatSignRequests } from '@/hooks/useNostrChatSignRequests'
@@ -141,6 +143,11 @@ export default function NostrChatThread() {
     peerPubkey,
     protocol,
     sessionId
+  })
+  const senderTrust = useNostrChatSenderTrust({
+    identityNpub: identity?.npub ?? '',
+    identityRelays: identity?.relays,
+    peerPubkey
   })
   const signRequests = useNostrChatSignRequests(identity)
   const lendSigner = useNostrChatLendSigner({
@@ -294,8 +301,16 @@ export default function NostrChatThread() {
     ? session.title
     : (session.title ?? t('nostrIdentity.chat.sessions.untitled'))
 
+  const showSenderTrustBanner =
+    senderTrust.canSetTrust &&
+    (senderTrust.trust !== null || senderTrust.isFollowed !== null)
+
   return (
-    <SSMainLayout style={sessionState ? { paddingTop: 0 } : undefined}>
+    <SSMainLayout
+      style={
+        sessionState || showSenderTrustBanner ? { paddingTop: 0 } : undefined
+      }
+    >
       <Stack.Screen
         options={{
           headerRight: session.canManage
@@ -328,11 +343,22 @@ export default function NostrChatThread() {
       />
       <SSChatThread
         header={
-          sessionState ? (
-            <SSChatSessionStateLine
-              summary={sessionState.summary}
-              onPress={openSessionState}
-            />
+          showSenderTrustBanner || sessionState ? (
+            <SSVStack gap="none">
+              {showSenderTrustBanner ? (
+                <SSChatSenderTrustBanner
+                  isFollowed={senderTrust.isFollowed}
+                  trust={senderTrust.trust}
+                  onSetTrust={senderTrust.setTrust}
+                />
+              ) : null}
+              {sessionState ? (
+                <SSChatSessionStateLine
+                  summary={sessionState.summary}
+                  onPress={openSessionState}
+                />
+              ) : null}
+            </SSVStack>
           ) : undefined
         }
         items={items}

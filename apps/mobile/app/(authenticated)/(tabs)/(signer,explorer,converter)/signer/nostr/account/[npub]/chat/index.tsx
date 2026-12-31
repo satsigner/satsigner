@@ -26,6 +26,7 @@ import { useNostrIdentityStore } from '@/store/nostrIdentity'
 import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
 import type { NostrChatProtocol } from '@/types/models/Nostr'
+import { getPubKeyHexFromNpub } from '@/utils/nostr'
 import { nostrChatThreadHref } from '@/utils/nostrNavigation'
 import { pickKeys } from '@/utils/object'
 import { isNonEmptyString } from '@/utils/string'
@@ -79,9 +80,11 @@ function ChatConversationsScene({ protocol }: { protocol: NostrChatProtocol }) {
     })
   }
 
+  const ownPubkey = isNonEmptyString(npub) ? getPubKeyHexFromNpub(npub) : null
+
   return (
     <SSVStack gap="sm" style={styles.chatScene}>
-      {inbox.followsLoaded ? (
+      {inbox.showTabs ? (
         <SSPairedTabs
           activeTab={inbox.filter}
           primary={{
@@ -104,9 +107,12 @@ function ChatConversationsScene({ protocol }: { protocol: NostrChatProtocol }) {
       ) : null}
       <SSNostrConversationList
         conversations={inbox.visibleConversations}
+        followedPubkeys={inbox.followedPubkeys}
         onOpenPeer={handleOpenPeer}
+        ownPubkey={ownPubkey}
         profiles={peerProfiles}
         privacyMode={privacyMode}
+        senderTrustByPeer={inbox.senderTrustByPeer}
       />
       <SSButton
         label={t('nostrIdentity.chat.newMessage')}
