@@ -99,6 +99,8 @@ export default function Developer() {
   // One sheet at a time: the PIN and backup flows replace a confirm sheet and
   // hand back to it, instead of stacking a second native modal on top.
   const [sheet, setSheet] = useState<DeveloperSheet>({ kind: 'none' })
+  const [isErasing, setIsErasing] = useState(false)
+  const [isResetUnfinished, setIsResetUnfinished] = useState(false)
   const [backupPassphrase, setBackupPassphrase] = useState('')
   const [encryptingBackupFor, setEncryptingBackupFor] =
     useState<BackupExportTarget | null>(null)
@@ -261,18 +263,19 @@ export default function Developer() {
       await openBackupPreview()
       return
     }
-    if (action === 'clearStorage') {
-      await clearStorage()
-      return
-    }
-    await deleteBitcoinAccounts()
+    setIsErasing(true)
+    await (action === 'clearStorage' ? clearStorage() : deleteBitcoinAccounts())
+    setIsErasing(false)
   }
 
   // The backup decrypts every seed and the other two erase them, so they ask
   // for the PIN like seed export. The dev-only skip-PIN mode has no PIN the
   // user knows.
   async function requestPinAction(action: PinAction) {
-    if (skipPin) {
+    // A failed reset may have erased part of the PIN already, which would make
+    // the PIN check of its retry fail forever.
+    const isRetryingReset = action === 'clearStorage' && isResetUnfinished
+    if (skipPin || isRetryingReset) {
       await runPinAction(action)
       return
     }
@@ -393,6 +396,7 @@ export default function Developer() {
       }
       toast.success(t('settings.developer.storageCleared'))
     } catch (error) {
+      setIsResetUnfinished(true)
       setSheet(returnTo)
       const message = error instanceof Error ? error.message : String(error)
       toast.error(`${t('settings.developer.storageClearFailed')}: ${message}`)
@@ -543,6 +547,8 @@ export default function Developer() {
       </SSModal>
       <SSModal
         visible={sheet.kind === 'confirmClear'}
+        dismissible={!isErasing}
+        showLabel={!isErasing}
         onClose={() => setSheet({ kind: 'none' })}
         label={t('common.cancel')}
         closeButtonVariant="ghost"
@@ -576,7 +582,9 @@ export default function Developer() {
       </SSModal>
       <SSModal
         visible={sheet.kind === 'pin'}
+        dismissible={!isErasing}
         fullOpacity
+        showLabel={!isErasing}
         onClose={handleClosePin}
       >
         {sheet.kind === 'pin' && (

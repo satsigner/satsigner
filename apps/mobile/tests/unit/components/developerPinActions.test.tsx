@@ -106,6 +106,27 @@ describe('developer page', () => {
     expect(findButtons(confirm)).toHaveLength(0)
   })
 
+  it('offers no way to cancel once the erasing started', async () => {
+    const erasing = { finish: () => {} }
+    jest.mocked(resetToFreshInstall).mockReturnValueOnce(
+      new Promise((resolve) => {
+        erasing.finish = resolve
+      })
+    )
+    await press(CLEAR)
+    await press(CLEAR_CONFIRM)
+    expect(findButtons('Cancel')).toHaveLength(1)
+
+    const pinPad = getRoot().findByType(SSPinAuth)
+    await act(() => {
+      void pinPad.props.onSuccess()
+    })
+    expect(findButtons('Cancel')).toHaveLength(0)
+
+    await act(() => erasing.finish())
+    expect(getRoot().findAllByType(SSPinAuth)).toHaveLength(0)
+  })
+
   it('erases nothing once the PIN tries are over', async () => {
     await press(CLEAR)
     await press(CLEAR_CONFIRM)
@@ -137,6 +158,23 @@ describe('developer page', () => {
       jest.mocked(resetToFreshInstall).mockReset().mockResolvedValue(undefined)
     }
   )
+
+  it('asks for no PIN again to finish a reset that failed', async () => {
+    jest
+      .mocked(resetToFreshInstall)
+      .mockRejectedValueOnce(new Error('keychain busy'))
+    await press(CLEAR)
+    await press(CLEAR_CONFIRM)
+    await enterCorrectPin()
+
+    await press(CLEAR_CONFIRM)
+    expect(resetToFreshInstall).toHaveBeenCalledTimes(2)
+    expect(findButtons(CLEAR_CONFIRM)).toHaveLength(0)
+
+    await press(DELETE)
+    await press(DELETE_CONFIRM)
+    expect(deleteAccounts).not.toHaveBeenCalled()
+  })
 
   it('needs no PIN in the dev-only skip-PIN mode', async () => {
     await act(() => {
