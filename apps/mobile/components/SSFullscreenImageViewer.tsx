@@ -1,3 +1,5 @@
+import * as Haptics from 'expo-haptics'
+import { useState } from 'react'
 import { Modal, StyleSheet, View, useWindowDimensions } from 'react-native'
 import {
   Gesture,
@@ -10,6 +12,7 @@ import Animated, {
   useAnimatedStyle,
   useDerivedValue,
   useSharedValue,
+  withSpring,
   withTiming
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -21,93 +24,297 @@ import { Colors } from '@/styles'
 
 import SSPressable from './SSPressable'
 
+const MIN_SCALE = 1
+const MAX_SCALE = 5
+const DOUBLE_TAP_SCALE = 2.5
+const ZOOM_EPSILON = 1.02
 const DISMISS_DRAG_THRESHOLD = 100
-const DISMISS_VELOCITY_Y = -500
+const DISMISS_VELOCITY_Y = 500
+const SWIPE_DISTANCE_THRESHOLD = 60
+const SWIPE_VELOCITY_X = 450
+
+const SPRING_CONFIG = {
+  damping: 22,
+  mass: 0.8,
+  stiffness: 260
+}
+
+function clampWorklet(value: number, min: number, max: number) {
+  'worklet'
+  return Math.min(Math.max(value, min), max)
+}
 
 type SSFullscreenImageViewerContentProps = {
+  initialIndex: number
   onClose: () => void
-  uri: string
+  uris: string[]
 }
 
 function SSFullscreenImageViewerContent({
+  initialIndex,
   onClose,
-  uri
+  uris
 }: SSFullscreenImageViewerContentProps) {
   const insets = useSafeAreaInsets()
-  const { height: windowHeight } = useWindowDimensions()
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions()
   const windowHeightSV = useDerivedValue(() => windowHeight)
+  const windowWidthSV = useDerivedValue(() => windowWidth)
 
-  const scale = useSharedValue(1)
-  const savedScale = useSharedValue(1)
+  const [currentIndex, setCurrentIndex] = useState(
+    Math.min(Math.max(initialIndex, 0), Math.max(uris.length - 1, 0))
+  )
+  const [chromeVisible, setChromeVisible] = useState(true)
+  const [zoomed, setZoomed] = useState(false)
+
+  const uriCount = uris.length
+  const hasMultiple = uriCount > 1
+  const currentUri = uris[currentIndex] ?? uris[0] ?? ''
+
+  const scale = useSharedValue(MIN_SCALE)
+  const savedScale = useSharedValue(MIN_SCALE)
   const translateX = useSharedValue(0)
   const translateY = useSharedValue(0)
   const savedTranslateX = useSharedValue(0)
   const savedTranslateY = useSharedValue(0)
+  const pinchFocalX = useSharedValue(0)
+  const pinchFocalY = useSharedValue(0)
   const dismissY = useSharedValue(0)
-  const dismissPanOrigin = useSharedValue(0)
-  const panStartedZoomed = useSharedValue(false)
+  const swipeX = useSharedValue(0)
+  const panMode = useSharedValue<'none' | 'zoom' | 'dismiss' | 'swipe'>('none')
+  const chromeOpacity = useSharedValue(1)
+
+  const currentIndexSV = useDerivedValue(() => currentIndex)
+  const uriCountSV = useDerivedValue(() => uriCount)
+
+  function syncZoomed(isZoomed: boolean) {
+    setZoomed(isZoomed)
+  }
+
+  function triggerZoomHaptic() {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+  }
+
+  function toggleChrome() {
+    setChromeVisible((prev) => {
+      const next = !prev
+      chromeOpacity.value = withTiming(next ? 1 : 0, { duration: 180 })
+      return next
+    })
+  }
+
+  function goToIndex(nextIndex: number) {
+    const clamped = Math.min(Math.max(nextIndex, 0), uriCount - 1)
+    if (clamped === currentIndex) {
+      return
+    }
+    void Haptics.selectionAsync()
+    setCurrentIndex(clamped)
+    setZoomed(false)
+    scale.value = MIN_SCALE
+    savedScale.value = MIN_SCALE
+    translateX.value = 0
+    translateY.value = 0
+    savedTranslateX.value = 0
+    savedTranslateY.value = 0
+    swipeX.value = 0
+  }
+
+  function resetTransformWorklet() {
+    'worklet'
+    scale.value = withSpring(MIN_SCALE, SPRING_CONFIG)
+    savedScale.value = MIN_SCALE
+    translateX.value = withSpring(0, SPRING_CONFIG)
+    translateY.value = withSpring(0, SPRING_CONFIG)
+    savedTranslateX.value = 0
+    savedTranslateY.value = 0
+    scheduleOnRN(syncZoomed, false)
+  }
+
+  function clampTranslationWorklet(
+    nextX: number,
+    nextY: number,
+    forScale: number
+  ) {
+    'worklet'
+    const maxX = Math.max(0, (windowWidthSV.value * (forScale - 1)) / 2)
+    const maxY = Math.max(0, (windowHeightSV.value * (forScale - 1)) / 2)
+    return {
+      x: clampWorklet(nextX, -maxX, maxX),
+      y: clampWorklet(nextY, -maxY, maxY)
+    }
+  }
 
   const pinch = Gesture.Pinch()
+    .onStart((e) => {
+      pinchFocalX.value = e.focalX - windowWidthSV.value / 2
+      pinchFocalY.value = e.focalY - windowHeightSV.value / 2
+    })
     .onUpdate((e) => {
-      scale.value = Math.max(1, savedScale.value * e.scale)
+      const nextScale = clampWorklet(
+        savedScale.value * e.scale,
+        0.75,
+        MAX_SCALE * 1.15
+      )
+      const scaleRatio = nextScale / savedScale.value
+      const focalDeltaX = pinchFocalX.value * (1 - scaleRatio)
+      const focalDeltaY = pinchFocalY.value * (1 - scaleRatio)
+      scale.value = nextScale
+      translateX.value = savedTranslateX.value * scaleRatio + focalDeltaX
+      translateY.value = savedTranslateY.value * scaleRatio + focalDeltaY
     })
     .onEnd(() => {
-      savedScale.value = scale.value
+      if (scale.value <= ZOOM_EPSILON) {
+        resetTransformWorklet()
+        return
+      }
+      const clampedScale = clampWorklet(scale.value, MIN_SCALE, MAX_SCALE)
+      const clamped = clampTranslationWorklet(
+        translateX.value,
+        translateY.value,
+        clampedScale
+      )
+      scale.value = withSpring(clampedScale, SPRING_CONFIG)
+      savedScale.value = clampedScale
+      translateX.value = withSpring(clamped.x, SPRING_CONFIG)
+      translateY.value = withSpring(clamped.y, SPRING_CONFIG)
+      savedTranslateX.value = clamped.x
+      savedTranslateY.value = clamped.y
+      scheduleOnRN(syncZoomed, clampedScale > ZOOM_EPSILON)
     })
 
   const pan = Gesture.Pan()
     .maxPointers(1)
-    .minDistance(0)
+    .minDistance(4)
     .onStart(() => {
-      panStartedZoomed.value = savedScale.value > 1.01
-      dismissPanOrigin.value = dismissY.value
+      panMode.value = savedScale.value > ZOOM_EPSILON ? 'zoom' : 'none'
     })
     .onUpdate((e) => {
-      if (panStartedZoomed.value) {
-        translateX.value = savedTranslateX.value + e.translationX
-        translateY.value = savedTranslateY.value + e.translationY
-      } else {
-        dismissY.value = Math.min(0, dismissPanOrigin.value + e.translationY)
+      if (panMode.value === 'zoom') {
+        const clamped = clampTranslationWorklet(
+          savedTranslateX.value + e.translationX,
+          savedTranslateY.value + e.translationY,
+          savedScale.value
+        )
+        translateX.value = clamped.x
+        translateY.value = clamped.y
+        return
+      }
+
+      if (panMode.value === 'none') {
+        const absX = Math.abs(e.translationX)
+        const absY = Math.abs(e.translationY)
+        if (uriCountSV.value > 1 && absX > absY && absX > 8) {
+          panMode.value = 'swipe'
+        } else if (absY > 8) {
+          panMode.value = 'dismiss'
+        }
+      }
+
+      if (panMode.value === 'swipe') {
+        swipeX.value = e.translationX
+      } else if (panMode.value === 'dismiss') {
+        dismissY.value = e.translationY
       }
     })
     .onEnd((e) => {
-      if (panStartedZoomed.value) {
-        savedTranslateX.value = translateX.value
-        savedTranslateY.value = translateY.value
-      } else {
+      if (panMode.value === 'zoom') {
+        const clamped = clampTranslationWorklet(
+          translateX.value,
+          translateY.value,
+          savedScale.value
+        )
+        translateX.value = withSpring(clamped.x, SPRING_CONFIG)
+        translateY.value = withSpring(clamped.y, SPRING_CONFIG)
+        savedTranslateX.value = clamped.x
+        savedTranslateY.value = clamped.y
+        return
+      }
+
+      if (panMode.value === 'swipe') {
+        const idx = currentIndexSV.value
+        const count = uriCountSV.value
+        const goNext =
+          (e.translationX < -SWIPE_DISTANCE_THRESHOLD ||
+            e.velocityX < -SWIPE_VELOCITY_X) &&
+          idx < count - 1
+        const goPrev =
+          (e.translationX > SWIPE_DISTANCE_THRESHOLD ||
+            e.velocityX > SWIPE_VELOCITY_X) &&
+          idx > 0
+        if (goNext) {
+          scheduleOnRN(goToIndex, idx + 1)
+          return
+        }
+        if (goPrev) {
+          scheduleOnRN(goToIndex, idx - 1)
+          return
+        }
+        swipeX.value = withSpring(0, SPRING_CONFIG)
+        return
+      }
+
+      if (panMode.value === 'dismiss') {
         const shouldDismiss =
-          dismissY.value < -DISMISS_DRAG_THRESHOLD ||
-          e.velocityY < DISMISS_VELOCITY_Y
+          Math.abs(dismissY.value) > DISMISS_DRAG_THRESHOLD ||
+          Math.abs(e.velocityY) > DISMISS_VELOCITY_Y
         if (shouldDismiss) {
+          const direction = dismissY.value >= 0 ? 1 : -1
           const h = windowHeightSV.value
-          dismissY.value = withTiming(-h, { duration: 220 }, (finished) => {
-            if (finished) {
-              scheduleOnRN(onClose)
+          dismissY.value = withTiming(
+            direction * h,
+            { duration: 200 },
+            (finished) => {
+              if (finished) {
+                scheduleOnRN(onClose)
+              }
             }
-          })
+          )
         } else {
-          dismissY.value = withTiming(0, { duration: 200 })
+          dismissY.value = withSpring(0, SPRING_CONFIG)
         }
       }
     })
 
   const doubleTap = Gesture.Tap()
     .numberOfTaps(2)
-    .maxDistance(10)
-    .onEnd(() => {
-      scale.value = withTiming(1)
-      savedScale.value = 1
-      translateX.value = withTiming(0)
-      translateY.value = withTiming(0)
-      savedTranslateX.value = 0
-      savedTranslateY.value = 0
+    .maxDistance(16)
+    .onEnd((e) => {
+      scheduleOnRN(triggerZoomHaptic)
+      if (savedScale.value > ZOOM_EPSILON) {
+        resetTransformWorklet()
+        return
+      }
+      const tapOffsetX = e.x - windowWidthSV.value / 2
+      const tapOffsetY = e.y - windowHeightSV.value / 2
+      const targetX = -tapOffsetX * (DOUBLE_TAP_SCALE - 1)
+      const targetY = -tapOffsetY * (DOUBLE_TAP_SCALE - 1)
+      const clamped = clampTranslationWorklet(
+        targetX,
+        targetY,
+        DOUBLE_TAP_SCALE
+      )
+      scale.value = withSpring(DOUBLE_TAP_SCALE, SPRING_CONFIG)
+      savedScale.value = DOUBLE_TAP_SCALE
+      translateX.value = withSpring(clamped.x, SPRING_CONFIG)
+      translateY.value = withSpring(clamped.y, SPRING_CONFIG)
+      savedTranslateX.value = clamped.x
+      savedTranslateY.value = clamped.y
+      scheduleOnRN(syncZoomed, true)
     })
 
-  const gesture = Gesture.Exclusive(doubleTap, Gesture.Simultaneous(pinch, pan))
+  const singleTap = Gesture.Tap()
+    .numberOfTaps(1)
+    .maxDistance(12)
+    .onEnd(() => {
+      scheduleOnRN(toggleChrome)
+    })
 
-  const animatedStyle = useAnimatedStyle(() => ({
+  const tapGesture = Gesture.Exclusive(doubleTap, singleTap)
+  const gesture = Gesture.Race(Gesture.Simultaneous(pinch, pan), tapGesture)
+
+  const animatedImageStyle = useAnimatedStyle(() => ({
     transform: [
-      { translateX: translateX.value },
+      { translateX: translateX.value + swipeX.value },
       { translateY: translateY.value },
       { scale: scale.value }
     ]
@@ -115,39 +322,79 @@ function SSFullscreenImageViewerContent({
 
   const sheetStyle = useAnimatedStyle(() => {
     const h = windowHeightSV.value
+    const dragDistance = Math.abs(dismissY.value)
     return {
       opacity: interpolate(
-        dismissY.value,
-        [-h * 0.35, 0],
-        [0.35, 1],
+        dragDistance,
+        [0, h * 0.4],
+        [1, 0.25],
         Extrapolation.CLAMP
       ),
       transform: [{ translateY: dismissY.value }]
     }
   })
 
+  const chromeStyle = useAnimatedStyle(() => ({
+    opacity: chromeOpacity.value
+  }))
+
   return (
     <GestureHandlerRootView style={styles.fullscreenRoot}>
       <Animated.View style={[styles.fullscreenSheet, sheetStyle]}>
         <GestureDetector gesture={gesture}>
-          <Animated.View style={[styles.fullscreenImageWrap, animatedStyle]}>
-            <SSRemoteImage
-              uri={uri}
-              style={styles.fullscreenImage}
-              resizeMode="contain"
-            />
-          </Animated.View>
+          <View style={styles.gestureStage}>
+            <Animated.View
+              style={[styles.fullscreenImageWrap, animatedImageStyle]}
+            >
+              <SSRemoteImage
+                key={currentUri}
+                uri={currentUri}
+                style={styles.fullscreenImage}
+                resizeMode="contain"
+              />
+            </Animated.View>
+          </View>
         </GestureDetector>
-        <View
+        <Animated.View
           style={[
             styles.fullscreenHeader,
+            chromeStyle,
             {
+              paddingLeft: insets.left + 16,
               paddingRight: insets.right + 12,
               paddingTop: insets.top + 8
             }
           ]}
-          pointerEvents="box-none"
+          pointerEvents={chromeVisible ? 'box-none' : 'none'}
         >
+          <View style={styles.headerMeta}>
+            {hasMultiple ? (
+              <View style={styles.counterPill}>
+                <SSText size="xs" weight="medium">
+                  {currentIndex + 1} / {uriCount}
+                </SSText>
+              </View>
+            ) : null}
+            {zoomed ? (
+              <SSPressable
+                style={styles.counterPill}
+                onPress={() => {
+                  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+                  scale.value = withSpring(MIN_SCALE, SPRING_CONFIG)
+                  savedScale.value = MIN_SCALE
+                  translateX.value = withSpring(0, SPRING_CONFIG)
+                  translateY.value = withSpring(0, SPRING_CONFIG)
+                  savedTranslateX.value = 0
+                  savedTranslateY.value = 0
+                  setZoomed(false)
+                }}
+              >
+                <SSText size="xs" color="muted">
+                  1x
+                </SSText>
+              </SSPressable>
+            ) : null}
+          </View>
           <SSPressable
             style={styles.closeButton}
             onPress={onClose}
@@ -157,33 +404,66 @@ function SSFullscreenImageViewerContent({
               ✕
             </SSText>
           </SSPressable>
-        </View>
+        </Animated.View>
+        {hasMultiple ? (
+          <Animated.View
+            style={[
+              styles.dotsBar,
+              chromeStyle,
+              { paddingBottom: insets.bottom + 16 }
+            ]}
+            pointerEvents={chromeVisible ? 'box-none' : 'none'}
+          >
+            {uris.map((itemUri, index) => (
+              <SSPressable
+                key={`${itemUri}-${index}`}
+                hitSlop={8}
+                onPress={() => goToIndex(index)}
+                style={[styles.dot, index === currentIndex && styles.dotActive]}
+              />
+            ))}
+          </Animated.View>
+        ) : null}
       </Animated.View>
     </GestureHandlerRootView>
   )
 }
 
 type SSFullscreenImageViewerProps = {
+  initialIndex?: number
   onClose: () => void
   uri: string | null
+  uris?: string[]
   visible: boolean
 }
 
 export default function SSFullscreenImageViewer({
+  initialIndex = 0,
   onClose,
   uri,
+  uris,
   visible
 }: SSFullscreenImageViewerProps) {
+  const galleryUris = uris && uris.length > 0 ? uris : uri ? [uri] : []
+  const resolvedIndex =
+    uris && uris.length > 0 && uri
+      ? Math.max(uris.indexOf(uri), 0)
+      : initialIndex
+
   return (
     <Modal
       visible={visible}
-      transparent={false}
+      transparent
       animationType="fade"
       onRequestClose={onClose}
       statusBarTranslucent
     >
-      {uri ? (
-        <SSFullscreenImageViewerContent onClose={onClose} uri={uri} />
+      {galleryUris.length > 0 ? (
+        <SSFullscreenImageViewerContent
+          initialIndex={resolvedIndex}
+          onClose={onClose}
+          uris={galleryUris}
+        />
       ) : null}
     </Modal>
   )
@@ -192,14 +472,46 @@ export default function SSFullscreenImageViewer({
 const styles = StyleSheet.create({
   closeButton: {
     alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.55)',
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    borderColor: 'rgba(255,255,255,0.16)',
     borderRadius: 20,
+    borderWidth: 1,
     height: 40,
     justifyContent: 'center',
     width: 40
   },
+  counterPill: {
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    borderColor: 'rgba(255,255,255,0.16)',
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 5
+  },
+  dot: {
+    backgroundColor: 'rgba(255,255,255,0.35)',
+    borderRadius: 4,
+    height: 6,
+    width: 6
+  },
+  dotActive: {
+    backgroundColor: Colors.white,
+    width: 16
+  },
+  dotsBar: {
+    alignItems: 'center',
+    bottom: 0,
+    flexDirection: 'row',
+    gap: 6,
+    justifyContent: 'center',
+    left: 0,
+    position: 'absolute',
+    right: 0
+  },
   fullscreenHeader: {
-    alignItems: 'flex-end',
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     left: 0,
     position: 'absolute',
     right: 0,
@@ -210,7 +522,8 @@ const styles = StyleSheet.create({
     width: '100%'
   },
   fullscreenImageWrap: {
-    flex: 1
+    flex: 1,
+    width: '100%'
   },
   fullscreenRoot: {
     backgroundColor: Colors.black,
@@ -219,5 +532,14 @@ const styles = StyleSheet.create({
   fullscreenSheet: {
     backgroundColor: Colors.black,
     flex: 1
+  },
+  gestureStage: {
+    flex: 1,
+    overflow: 'hidden'
+  },
+  headerMeta: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 8
   }
 })

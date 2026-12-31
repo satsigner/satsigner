@@ -215,6 +215,7 @@ function NoteListRow({
               likeCount={engagement.likeCount}
               likedByMe={engagement.likedByMe}
               onLikePress={engagement.handleLikePress}
+              onReplyPress={onNotePress ? handlePress : undefined}
               onRepostPress={engagement.handleRepostPress}
               repostCount={engagement.repostCount}
               repostedByMe={engagement.repostedByMe}

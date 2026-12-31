@@ -115,6 +115,11 @@ import {
   isNostrRelayUnavailableError,
   mergeNotesNewestFirst
 } from '@/utils/nostrFeed'
+import { applyFollowUpdate } from '@/utils/nostrFollows'
+import type {
+  ExistingKind3Event,
+  FollowUpdateAction
+} from '@/utils/nostrFollows'
 import { extractResponseOptionIds } from '@/utils/nostrPoll'
 import { getCommittedPow, mineEventWithinDeadline } from '@/utils/nostrPow'
 import { buildReactionsPage } from '@/utils/nostrReactions'
@@ -639,6 +644,144 @@ export class NostrAPI {
 
     await event.sign(signer)
     await this.publishEvent(event)
+  }
+
+  /**
+   * Fetches the raw latest kind 3 (NIP-02) event (tags + content) for this npub
+   * so follow/unfollow mutations preserve existing relay hints, petnames,
+   * non-`p` tags, and legacy relay JSON content.
+   */
+  private async fetchRawKind3Event(
+    hexPubkey: string
+  ): Promise<ExistingKind3Event | null> {
+    const queryRelays = async (ndk: NDK): Promise<NDKEvent | null> => {
+      const events = await NostrAPI.fetchManyWithTimeout(
+        ndk,
+        { authors: [hexPubkey], kinds: [nostrKinds.Contacts], limit: 1 },
+        NOSTR_DEFAULT_FETCH_TIMEOUT_MS
+      )
+      const [latest] = [...events].toSorted(
+        (a, b) => (b.created_at ?? 0) - (a.created_at ?? 0)
+      )
+      return latest ?? null
+    }
+
+    await this.connectForPublish()
+    const primary = this.ndk
+      ? await queryRelays(this.ndk).catch(() => null)
+      : null
+    if (primary) {
+      return { content: primary.content ?? '', tags: primary.tags }
+    }
+
+    const extra = indexingRelaysBeyond(this.relays)
+    if (extra.length === 0) {
+      return null
+    }
+    const fallbackApi = new NostrAPI(extra)
+    try {
+      await fallbackApi.connect()
+      const fallback = fallbackApi.ndk
+        ? await queryRelays(fallbackApi.ndk).catch(() => null)
+        : null
+      if (!fallback) {
+        return null
+      }
+      return { content: fallback.content ?? '', tags: fallback.tags }
+    } finally {
+      fallbackApi.disconnect()
+    }
+  }
+
+  /**
+   * Follows or unfollows a pubkey by fetching the latest kind 3 event,
+   * applying the update without clobbering existing metadata, and publishing
+   * the replacement event to relays.
+   */
+  async publishFollowUpdate(
+    npub: string,
+    nsec: string,
+    action: FollowUpdateAction,
+    fallbackPubkeys?: string[]
+  ): Promise<string[]> {
+    const secretKey = getSecretFromNsec(nsec)
+    if (!secretKey) {
+      throw new Error('Invalid nsec')
+    }
+    const hexPubkey = getPubKeyHexFromNpub(npub)
+    if (!hexPubkey) {
+      throw new Error('Invalid npub')
+    }
+
+    await this.connectForPublish()
+    const ndk = this.requireNdk()
+
+    const remoteExisting = await this.fetchRawKind3Event(hexPubkey)
+    const cachedExisting: ExistingKind3Event | null =
+      !remoteExisting && fallbackPubkeys && fallbackPubkeys.length > 0
+        ? {
+            content: '',
+            tags: fallbackPubkeys.map((pk) => ['p', pk])
+          }
+        : null
+
+    const { content, tags } = applyFollowUpdate(
+      remoteExisting ?? cachedExisting,
+      action,
+      hexPubkey
+    )
+
+    const signer = new NDKPrivateKeySigner(secretKey)
+    ndk.signer = signer
+
+    const event = new NDKEvent(ndk, {
+      content,
+      kind: nostrKinds.Contacts,
+      tags
+    })
+    await event.sign(signer)
+    await this.publishEvent(event)
+
+    const updatedPubkeys = getFollowedPubkeysFromTags(tags, hexPubkey)
+    setNostrFollowCache(npub, updatedPubkeys)
+    return updatedPubkeys
+  }
+
+  /**
+   * Fetches kind 1 replies referencing `eventIdHex` via NIP-10 `e` tags.
+   */
+  async fetchNoteReplies(
+    eventIdHex: string,
+    limit = NOSTR_NOTES_FETCH_DEFAULT_LIMIT
+  ): Promise<NostrFetchResult<NostrFeedNoteLike[]>> {
+    if (!NOSTR_EVENT_ID_RE.test(eventIdHex)) {
+      return { data: [], source: 'relay' }
+    }
+    try {
+      await this.connect()
+      const ndk = this.requireNdk()
+      const events = await NostrAPI.fetchManyWithTimeout(
+        ndk,
+        {
+          '#e': [eventIdHex],
+          kinds: [nostrKinds.ShortTextNote],
+          limit
+        },
+        NOSTR_DEFAULT_FETCH_TIMEOUT_MS
+      )
+      const replies = [...events]
+        .filter((e) => Boolean(e.id) && e.id !== eventIdHex)
+        .map((e) => ({ id: e.id, ...NostrAPI.formatNdkEvent(e) }))
+        .toSorted((a, b) => a.created_at - b.created_at)
+      cacheEvents(replies, this.ownPubkeys)
+      return { data: replies, source: 'relay' }
+    } catch (error) {
+      return {
+        data: [],
+        error: getNostrErrorCode(error),
+        source: 'cache'
+      }
+    }
   }
 
   /**
