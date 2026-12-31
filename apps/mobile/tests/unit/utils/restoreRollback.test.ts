@@ -285,6 +285,11 @@ describe('restoreRollback', () => {
     expect(jest.mocked(storeAccountPasswordJournal).mock.calls).toStrictEqual([
       ['acc-1', 'journal', 'journal-iv']
     ])
+    // Deleting the accounts deletes their journals too.
+    const [deletedAt] = deleteAccounts.mock.invocationCallOrder
+    const [storedAt] = jest.mocked(storeAccountPasswordJournal).mock
+      .invocationCallOrder
+    expect(deletedAt).toBeLessThan(storedAt)
   })
 
   it('keeps a locked account, its sealed data and every key slot', async () => {
