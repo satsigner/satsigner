@@ -5,6 +5,15 @@ import {
 } from '@/utils/brantaUrl'
 
 describe('brantaHttpsUrl', () => {
+  it.each([
+    'https://api.branta.pro/v2/verify/abc',
+    'https://api.staging.branta.pro/v2/verify/abc',
+    'https://guardrail.branta.pro/v2/verify/abc',
+    'https://staging.guardrail.branta.pro/v2/verify/abc'
+  ])('accepts the current and the previous Branta host: %s', (url) => {
+    expect(brantaHttpsUrl(url)).toBe(url)
+  })
+
   it('keeps https on Branta hosts, including the verify fragment', () => {
     expect(
       brantaHttpsUrl(' https://guardrail.branta.pro/v2/verify/abc#k-1=secret ')

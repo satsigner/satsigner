@@ -18,6 +18,7 @@ describe('classifyUrl', () => {
     ['wss://mint.example/v1/ws', 'ecashMintSubscribe'],
     ['wss://relay.example', 'nostrRelayConnect'],
     ['https://guardrail.branta.pro/v2/payments/x', 'brantaPayeeLookup'],
+    ['https://api.branta.pro/v2/payments/x', 'brantaPayeeLookup'],
     ['https://branta.pro.evil.example/', 'unknownRequest'],
     ['https://example.com/', 'unknownRequest']
   ])('%s -> %s', (url, event) => {
