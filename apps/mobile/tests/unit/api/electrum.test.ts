@@ -468,3 +468,85 @@ describe('electrumClient address transactions', () => {
     expect(spending.sent).toBe(100_000)
   })
 })
+
+describe('electrumClient verbose transaction lookup', () => {
+  it('parses confirmed verbose transaction metadata and verifies txid', async () => {
+    const client = makeClient()
+    const inner = stubInner(client)
+    const tx = buildFundingTx(50_000)
+    const txid = tx.getId()
+    const blockHash = '00'.repeat(32)
+
+    inner.blockchainTransaction_get.mockResolvedValue({
+      blockhash: blockHash,
+      blocktime: 1_700_000_000,
+      confirmations: 6,
+      hex: tx.toHex()
+    })
+
+    const result = await client.getTransactionVerbose(txid)
+
+    expect(inner.blockchainTransaction_get).toHaveBeenCalledWith(txid, true)
+    expect(result).toStrictEqual({
+      blockHash,
+      blockHeight: undefined,
+      blockTime: 1_700_000_000,
+      confirmations: 6,
+      confirmed: true,
+      hex: tx.toHex()
+    })
+  })
+
+  it('marks verbose transaction without confirmations as unconfirmed', async () => {
+    const client = makeClient()
+    const inner = stubInner(client)
+    const tx = buildFundingTx(50_000)
+    const txid = tx.getId()
+
+    inner.blockchainTransaction_get.mockResolvedValue({
+      hex: tx.toHex()
+    })
+
+    const result = await client.getTransactionVerbose(txid)
+
+    expect(result).toStrictEqual({
+      blockHash: undefined,
+      blockHeight: undefined,
+      blockTime: undefined,
+      confirmations: 0,
+      confirmed: false,
+      hex: tx.toHex()
+    })
+  })
+
+  it('rejects verbose transaction when hex does not match requested txid', async () => {
+    const client = makeClient()
+    const inner = stubInner(client)
+    const tx = buildFundingTx(50_000)
+
+    inner.blockchainTransaction_get.mockResolvedValue({
+      confirmations: 3,
+      hex: tx.toHex()
+    })
+
+    await expect(client.getTransactionVerbose('11'.repeat(32))).rejects.toThrow(
+      /does not match the requested txid/
+    )
+  })
+
+  it('queries scripthash history by raw output script hex', async () => {
+    const client = makeClient()
+    const tx = buildFundingTx(50_000)
+    const expectedScriptHash = client.addressToScriptHash(ADDRESS)
+    const historySpy = jest
+      .spyOn(client.client, 'blockchainScripthash_getHistory')
+      .mockResolvedValue([{ height: 850_000, tx_hash: tx.getId() }])
+
+    const history = await client.getScriptHashHistory(
+      Buffer.from(SCRIPT).toString('hex')
+    )
+
+    expect(historySpy).toHaveBeenCalledWith(expectedScriptHash)
+    expect(history).toStrictEqual([{ height: 850_000, tx_hash: tx.getId() }])
+  })
+})
