@@ -139,7 +139,9 @@ describe('developer page', () => {
   )
 
   it('needs no PIN in the dev-only skip-PIN mode', async () => {
-    await act(() => useAuthStore.setState({ skipPin: true }))
+    await act(() => {
+      useAuthStore.setState({ skipPin: true })
+    })
     await press(CLEAR)
     await press(CLEAR_CONFIRM)
     expect(resetToFreshInstall).toHaveBeenCalledTimes(1)
