@@ -55,7 +55,9 @@ import { getPin } from '@/utils/pin'
 
 const DEV_CONSOLE_AVAILABLE = isDevConsoleAvailable()
 
-const BACKUP_PIN_MAX_TRIES = 3
+const PIN_ACTION_MAX_TRIES = 3
+
+type PinAction = 'backup' | 'clearStorage' | 'deleteAccounts'
 
 type DeveloperConfirmSheet =
   | { kind: 'confirmDelete' }
@@ -64,14 +66,14 @@ type DeveloperConfirmSheet =
 type DeveloperSheet =
   | { kind: 'none' }
   | DeveloperConfirmSheet
-  | { kind: 'backupPin'; returnTo: DeveloperSheet }
+  | { kind: 'pin'; action: PinAction; returnTo: DeveloperSheet }
   | { kind: 'backupPreview'; payload: string; returnTo: DeveloperSheet }
 
 type BackupExportTarget = 'share' | 'file'
 
-/** The sheet to show once the backup flow started from `sheet` is done. */
-function getBackupReturnSheet(sheet: DeveloperSheet): DeveloperSheet {
-  if (sheet.kind === 'backupPin' || sheet.kind === 'backupPreview') {
+/** The sheet to show once the PIN or backup flow started from `sheet` ends. */
+function getReturnSheet(sheet: DeveloperSheet): DeveloperSheet {
+  if (sheet.kind === 'pin' || sheet.kind === 'backupPreview') {
     return sheet.returnTo
   }
   return sheet
@@ -94,18 +96,18 @@ export default function Developer() {
     useShallow((s) => [s.currencyUnit, s.useZeroPadding, s.mnemonicWordList])
   )
 
-  // One sheet at a time: the backup flow replaces a confirm sheet and hands
-  // back to it when done, instead of stacking a second native modal on top.
+  // One sheet at a time: the PIN and backup flows replace a confirm sheet and
+  // hand back to it, instead of stacking a second native modal on top.
   const [sheet, setSheet] = useState<DeveloperSheet>({ kind: 'none' })
   const [backupPassphrase, setBackupPassphrase] = useState('')
   const [encryptingBackupFor, setEncryptingBackupFor] =
     useState<BackupExportTarget | null>(null)
   const backupPreviewPayload =
     sheet.kind === 'backupPreview' ? sheet.payload : null
-  const backupReturnTo = getBackupReturnSheet(sheet)
+  const returnTo = getReturnSheet(sheet)
 
   function closeBackupPreview() {
-    setSheet(backupReturnTo)
+    setSheet(returnTo)
     setBackupPassphrase('')
   }
 
@@ -244,7 +246,7 @@ export default function Developer() {
     )
   }
 
-  async function openBackupPreview(returnTo: DeveloperSheet) {
+  async function openBackupPreview() {
     try {
       const payload = await buildBackupWithSeeds()
       setSheet({ kind: 'backupPreview', payload, returnTo })
@@ -254,18 +256,43 @@ export default function Developer() {
     }
   }
 
-  // The backup decrypts every seed, so it asks for the PIN like seed export.
-  // The dev-only skip-PIN mode has no PIN the user knows.
-  async function handleBackupData() {
-    if (skipPin) {
-      await openBackupPreview(backupReturnTo)
+  async function runPinAction(action: PinAction) {
+    if (action === 'backup') {
+      await openBackupPreview()
       return
     }
-    setSheet({ kind: 'backupPin', returnTo: backupReturnTo })
+    if (action === 'clearStorage') {
+      await clearStorage()
+      return
+    }
+    await deleteBitcoinAccounts()
   }
 
-  async function handleBackupPinSuccess() {
-    await openBackupPreview(backupReturnTo)
+  // The backup decrypts every seed and the other two erase them, so they ask
+  // for the PIN like seed export. The dev-only skip-PIN mode has no PIN the
+  // user knows.
+  async function requestPinAction(action: PinAction) {
+    if (skipPin) {
+      await runPinAction(action)
+      return
+    }
+    setSheet({ action, kind: 'pin', returnTo })
+  }
+
+  function handleBackupData() {
+    void requestPinAction('backup')
+  }
+
+  function handleDeleteAccounts() {
+    void requestPinAction('deleteAccounts')
+  }
+
+  function handleClearStorage() {
+    void requestPinAction('clearStorage')
+  }
+
+  function handleClosePin() {
+    setSheet(returnTo)
   }
 
   function showBackupPassphraseError() {
@@ -338,16 +365,22 @@ export default function Developer() {
     }
   }
 
-  async function handleDeleteAccounts() {
-    await resetNostrSync()
-    useNostrStore.getState().clearAllNostrState()
-    await deleteAccounts()
-    deleteWallets()
-    setSheet({ kind: 'none' })
-    toast.success(t('settings.developer.accountsDeleted'))
+  async function deleteBitcoinAccounts() {
+    try {
+      await resetNostrSync()
+      useNostrStore.getState().clearAllNostrState()
+      await deleteAccounts()
+      deleteWallets()
+      setSheet({ kind: 'none' })
+      toast.success(t('settings.developer.accountsDeleted'))
+    } catch (error) {
+      setSheet(returnTo)
+      const message = error instanceof Error ? error.message : String(error)
+      toast.error(`${t('settings.developer.deleteAccountsFailed')}: ${message}`)
+    }
   }
 
-  async function handleClearStorage() {
+  async function clearStorage() {
     try {
       await resetToFreshInstall()
 
@@ -360,6 +393,7 @@ export default function Developer() {
       }
       toast.success(t('settings.developer.storageCleared'))
     } catch (error) {
+      setSheet(returnTo)
       const message = error instanceof Error ? error.message : String(error)
       toast.error(`${t('settings.developer.storageClearFailed')}: ${message}`)
     }
@@ -541,17 +575,17 @@ export default function Developer() {
         </SSVStack>
       </SSModal>
       <SSModal
-        visible={sheet.kind === 'backupPin'}
+        visible={sheet.kind === 'pin'}
         fullOpacity
-        onClose={() => setSheet(backupReturnTo)}
+        onClose={handleClosePin}
       >
-        {sheet.kind === 'backupPin' && (
+        {sheet.kind === 'pin' && (
           <SSPinAuth
             passwordTitle={t('account.enter.password')}
             title={t('account.enter.pin')}
-            onSuccess={handleBackupPinSuccess}
-            onTriesOver={() => setSheet(backupReturnTo)}
-            maxTries={BACKUP_PIN_MAX_TRIES}
+            onSuccess={() => runPinAction(sheet.action)}
+            onTriesOver={handleClosePin}
+            maxTries={PIN_ACTION_MAX_TRIES}
           />
         )}
       </SSModal>
