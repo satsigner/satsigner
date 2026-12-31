@@ -5,6 +5,7 @@ import SSVStack from '@/layouts/SSVStack'
 import { Colors, Sizes, Typography } from '@/styles'
 import { isAutoDimension } from '@/utils/buttonLayout'
 
+import SSInputOutline from './SSInputOutline'
 import SSSecretTextInput from './SSSecretTextInput'
 import SSText from './SSText'
 
@@ -45,6 +46,7 @@ function SSTextInput({
         ? styles.statusInvalid
         : {}
 
+  const outlined = variant === 'outline' || Boolean(status)
   const textInputStyle = [
     styles.textInputBase,
     variantStyle,
@@ -77,11 +79,12 @@ function SSTextInput({
             autoCorrect={false}
             spellCheck={false}
             value={value}
-            style={textInputStyle}
+            style={[textInputStyle, outlined && styles.transparentBorder]}
             scrollEnabled={!growsWithContent}
             lineBreakModeIOS={props.multiline ? undefined : 'tail'}
             {...props}
           />
+          {outlined && <SSInputOutline style={textInputStyle} />}
           <View style={styles.actionRightBase}>{actionRight}</View>
         </View>
         {error && (
@@ -141,6 +144,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     width: '100%'
   },
+  transparentBorder: { borderColor: 'transparent' },
   variantDefault: {
     backgroundColor: Colors.gray[850]
   },

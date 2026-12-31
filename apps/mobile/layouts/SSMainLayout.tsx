@@ -6,12 +6,14 @@ import { Colors, Layout } from '@/styles'
 type SSMainLayoutProps = {
   backgroundColor?: string
   black?: boolean
+  fullWidth?: boolean
   children: React.ReactNode
 } & React.ComponentPropsWithoutRef<typeof View>
 
 export default function SSMainLayout({
   backgroundColor,
   black,
+  fullWidth,
   style,
   children
 }: SSMainLayoutProps) {
@@ -23,7 +25,9 @@ export default function SSMainLayout({
       style={[styles.safeArea, { backgroundColor: resolvedBackground }]}
       edges={['bottom']}
     >
-      <View style={[styles.container, style]}>{children}</View>
+      <View style={[styles.container, fullWidth && styles.fullWidth, style]}>
+        {children}
+      </View>
     </SafeAreaView>
   )
 }
@@ -34,6 +38,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Layout.mainContainer.paddingHorizontal,
     paddingTop: Layout.mainContainer.paddingTop
   },
+  fullWidth: { paddingHorizontal: 0 },
   safeArea: {
     flex: 1
   }

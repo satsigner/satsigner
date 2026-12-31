@@ -29,7 +29,6 @@ import SSBrantaPayee from '@/components/SSBrantaPayee'
 import SSButton from '@/components/SSButton'
 import SSCameraModal from '@/components/SSCameraModal'
 import SSCurrentTransactionChart from '@/components/SSCurrentTransactionChart'
-import SSDustWarningBanner from '@/components/SSDustWarningBanner'
 import SSFeeInput from '@/components/SSFeeInput'
 import SSFeeRateChart from '@/components/SSFeeRateChart'
 import type { SSFeeRateChartProps } from '@/components/SSFeeRateChart'
@@ -37,6 +36,7 @@ import SSFeeReplacementFlags from '@/components/SSFeeReplacementFlags'
 import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSModal from '@/components/SSModal'
 import SSMultipleSankeyDiagram from '@/components/SSMultipleSankeyDiagram'
+import SSNotice from '@/components/SSNotice'
 import SSOrphanedInputsBanner from '@/components/SSOrphanedInputsBanner'
 import SSPressable from '@/components/SSPressable'
 import SSRadioButton from '@/components/SSRadioButton'
@@ -1710,9 +1710,7 @@ export default function IOPreview() {
               onRemove={() => removeOrphanedInputs(account.utxos)}
             />
           )}
-          {dustErrorMessage !== '' && (
-            <SSDustWarningBanner message={dustErrorMessage} />
-          )}
+          {dustErrorMessage !== '' && <SSNotice message={dustErrorMessage} />}
           <SSVStack gap="xs">
             <SSFeeReplacementFlags
               rbf={rbf}
