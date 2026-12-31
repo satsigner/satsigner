@@ -6,7 +6,7 @@ import { fetchMempoolBasicData } from '@/api/explorerMempool'
 import type { MempoolBasicData } from '@/api/explorerMempool'
 import { getLocalPriceSeries, isUsablePrice } from '@/api/localPrices'
 import BitcoinRpc from '@/api/rpc'
-import { MS_PER_SECOND, SECONDS_PER_DAY } from '@/constants/time'
+import { SECONDS_PER_DAY } from '@/constants/time'
 import { useAutoConnection } from '@/hooks/useAutoConnection'
 import {
   useExplorerNetwork,
@@ -26,7 +26,7 @@ import {
   withExplorerTimeout
 } from '@/utils/explorerTimeout'
 import { PRICE_CHART_DAYS } from '@/utils/priceChart'
-import { time } from '@/utils/time'
+import { nowInSeconds, time } from '@/utils/time'
 
 export { PRICE_CHART_DAYS }
 
@@ -227,8 +227,7 @@ export function useChainTipMempoolStats(
 }
 
 function windowPriceHistory(series: { price: number; time: number }[]) {
-  const cutoff =
-    Math.floor(Date.now() / MS_PER_SECOND) - PRICE_CHART_DAYS * SECONDS_PER_DAY
+  const cutoff = nowInSeconds() - PRICE_CHART_DAYS * SECONDS_PER_DAY
   const window = series.filter(
     (point) => point.time >= cutoff && isUsablePrice(point.price)
   )

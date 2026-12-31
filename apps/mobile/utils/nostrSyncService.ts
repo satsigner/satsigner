@@ -8,7 +8,6 @@ import {
   NOSTR_PROTOCOL_SUBSCRIPTION_LIMIT,
   NOSTR_PROTOCOL_SUBSCRIPTION_LIMIT_FULL_SCAN
 } from '@/constants/nostr'
-import { MS_PER_SECOND } from '@/constants/time'
 import { getNewestProcessedCreatedAt } from '@/db/nostrProcessedEvents'
 import { processNostrEventBatch } from '@/hooks/useNostrMessageProcessor'
 import type { NostrBatchResult } from '@/hooks/useNostrMessageProcessor'
@@ -24,6 +23,7 @@ import type {
 import { NostrRelayTimeoutError } from '@/utils/errors'
 import { getNostrErrorCode } from '@/utils/nostrErrorMessage'
 import { calculateRetryDelay } from '@/utils/nostrRetryManager'
+import { nowInSeconds } from '@/utils/time'
 
 type NostrSyncPurpose = 'dataExchange' | 'protocol'
 
@@ -88,10 +88,6 @@ emitter.setMaxListeners(NOSTR_SYNC_EMITTER_MAX_LISTENERS)
 
 function subscriptionKey(purpose: NostrSyncPurpose, accountId: string) {
   return `${purpose}:${accountId}`
-}
-
-function nowSeconds(): number {
-  return Math.floor(Date.now() / MS_PER_SECOND)
 }
 
 function emitStatus(
@@ -180,7 +176,7 @@ function computeEoseCursor(
 
 /** A rumor's created_at is sender-controlled; never let it pass "now". */
 function clampToNow(createdAt: number): number {
-  return Math.min(createdAt, nowSeconds() + NOSTR_EVENT_FUTURE_TOLERANCE_SEC)
+  return Math.min(createdAt, nowInSeconds() + NOSTR_EVENT_FUTURE_TOLERANCE_SEC)
 }
 
 function recordBatchProgress(
@@ -660,7 +656,7 @@ function getNostrSyncDiagnostics(): NostrSyncDiagnostics[] {
     ...Object.keys(syncStatus),
     ...getSyncedAccountIds()
   ])
-  const now = nowSeconds()
+  const now = nowInSeconds()
   return [...accountIds].map((accountId) => {
     const status = useNostrStore.getState().getSyncStatus(accountId)
     const apis = getLiveApis(accountId)

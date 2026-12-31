@@ -4,8 +4,7 @@ import {
   PIN_LOCKOUT_FREE_FAILURES,
   PIN_LOCKOUT_MAX_SECONDS
 } from '@/config/auth'
-
-const MS_PER_SECOND = 1000
+import { MS_PER_SECOND } from '@/constants/time'
 
 type PinTriesPolicy = 'wipe' | 'unlimited'
 

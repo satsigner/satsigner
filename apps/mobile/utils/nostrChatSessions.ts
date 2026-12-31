@@ -6,7 +6,6 @@ import {
   NOSTR_CHAT_SESSION_ID_BYTES,
   NOSTR_PRIVACY_MASK
 } from '@/constants/nostr'
-import { MS_PER_SECOND } from '@/constants/time'
 import {
   deleteChatSession,
   insertChatSession,
@@ -24,6 +23,7 @@ import type {
 } from '@/types/models/Nostr'
 import { isLentInChatSession } from '@/utils/nip46Bunker'
 import { normalizeSessionTitle } from '@/utils/nostrChatTags'
+import { nowInSeconds } from '@/utils/time'
 
 function createChatSessionId(): string {
   return bytesToHex(
@@ -42,7 +42,7 @@ function startChatSession(
 ): NostrChatSession {
   const session: NostrChatSession = {
     archived: false,
-    createdAt: Math.floor(Date.now() / MS_PER_SECOND),
+    createdAt: nowInSeconds(),
     identityNpub,
     peerPubkey,
     sessionId: createChatSessionId(),
@@ -62,7 +62,7 @@ function ensureChatSessionRow(session: ChatSessionKey): void {
   insertChatSession({
     ...session,
     archived: false,
-    createdAt: Math.floor(Date.now() / MS_PER_SECOND)
+    createdAt: nowInSeconds()
   })
 }
 

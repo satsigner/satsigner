@@ -30,7 +30,6 @@ import {
   NOSTR_PROFILE_CACHE_TTL_SECS,
   NOSTR_UI_FLUSH_INTERVAL_MS
 } from '@/constants/nostr'
-import { MS_PER_SECOND } from '@/constants/time'
 import {
   adoptChatSessionSubject,
   deleteChatMessages,
@@ -145,6 +144,7 @@ import { getNostrTagValue } from '@/utils/nostrEvent'
 import { registerNostrLifecycleHandler } from '@/utils/nostrLifecycle'
 import { meetsPowTarget } from '@/utils/nostrPow'
 import { isNonEmptyString } from '@/utils/string'
+import { nowInSeconds } from '@/utils/time'
 
 const NOSTR_CHAT_RUMOR_KIND = nostrKinds.PrivateDirectMessage
 const NOSTR_CHAT_FILE_RUMOR_KIND = nostrKinds.FileMessage
@@ -424,10 +424,6 @@ async function anySucceeded(tasks: Promise<boolean>[]): Promise<boolean> {
   } catch {
     return false
   }
-}
-
-function nowInSeconds(): number {
-  return Math.floor(Date.now() / MS_PER_SECOND)
 }
 
 type PublishOutcome = { error?: unknown; ok: boolean }

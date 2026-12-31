@@ -67,8 +67,7 @@ import {
   willInvoiceOutlastBoard
 } from '@/utils/arkSwap'
 import type { ArkSwapInvoice, ArkSwapJobFailures } from '@/utils/arkSwap'
-
-const MS_PER_SECOND = 1000
+import { nowInSeconds } from '@/utils/time'
 
 // Jobs advanced right now in this JS context. Persisted statuses guard
 // against repeats across restarts; this guards against overlapping ticks.
@@ -77,10 +76,6 @@ const runningJobIds = new Set<string>()
 // Consecutive failures per job in this JS context, for retry backoff. A
 // restart retries every job straight away.
 const jobFailures = new Map<string, ArkSwapJobFailures>()
-
-function nowSeconds(): number {
-  return Math.floor(Date.now() / MS_PER_SECOND)
-}
 
 function createJobId(): string {
   return `swap_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`
@@ -132,12 +127,12 @@ function requirePayableInvoice(
   const parsed = parseArkSwapInvoice(
     rawInvoice,
     arkAccount.network,
-    nowSeconds()
+    nowInSeconds()
   )
   if (!parsed.ok) {
     throw new ArkSwapError(t(`ark.swap.error.invoice.${parsed.reason}`))
   }
-  if (!hasInvoiceTimeToPay(parsed.invoice.expiresAt, nowSeconds())) {
+  if (!hasInvoiceTimeToPay(parsed.invoice.expiresAt, nowInSeconds())) {
     throw new ArkSwapError(t('ark.swap.error.invoice.expired'))
   }
   return parsed.invoice
@@ -220,7 +215,11 @@ async function startLightningToOnchain(
     arkAccountId,
     amountSats
   )
-  const parsed = parseArkSwapInvoice(invoice, arkAccount.network, nowSeconds())
+  const parsed = parseArkSwapInvoice(
+    invoice,
+    arkAccount.network,
+    nowInSeconds()
+  )
   if (!parsed.ok) {
     throw new ArkSwapError(t(`ark.swap.error.invoice.${parsed.reason}`))
   }
@@ -344,7 +343,7 @@ async function canHoldInvoiceForBoard(
   )
   return willInvoiceOutlastBoard({
     expiresAt: invoice.expiresAt,
-    nowSeconds: nowSeconds(),
+    nowSeconds: nowInSeconds(),
     requiredConfirmations: serverInfo?.requiredBoardConfirmations ?? 0
   })
 }
@@ -692,7 +691,7 @@ async function advanceBoardingJob(job: ArkOnchainToLightningJob) {
     })
     return
   }
-  const nextStatus = getBoardedSwapStatus(job.invoiceExpiresAt, nowSeconds())
+  const nextStatus = getBoardedSwapStatus(job.invoiceExpiresAt, nowInSeconds())
   if (nextStatus === 'awaitingInvoice') {
     askForInvoice(
       job,
@@ -851,7 +850,7 @@ async function advanceAwaitingPayment(job: ArkLightningToOnchainJob) {
     job.paymentHash
   )
   if (receive.state === ARK_LIGHTNING_RECEIVE_AWAITING_STATE) {
-    if (isArkSwapInvoiceAbandoned(job.invoiceExpiresAt, nowSeconds())) {
+    if (isArkSwapInvoiceAbandoned(job.invoiceExpiresAt, nowInSeconds())) {
       updateJob({
         ...job,
         error: t('ark.swap.error.invoiceUnpaid'),

@@ -16,12 +16,12 @@ import {
   NOSTR_BLOSSOM_AUTH_KIND,
   NOSTR_FILES_FETCH_TIMEOUT_MS
 } from '@/constants/nostr'
-import { MS_PER_SECOND } from '@/constants/time'
 import { NostrNoRelaysError } from '@/utils/errors'
 import { isSuccessfulHttpStatus } from '@/utils/http'
 import { getSecretFromNsec } from '@/utils/nostr'
 import { isRecord } from '@/utils/object'
 import { optionalLenient, withFallback } from '@/utils/schema'
+import { nowInSeconds } from '@/utils/time'
 import { isSafeHttpUrl } from '@/utils/url'
 
 /**
@@ -192,7 +192,7 @@ export async function readImageFile(fileUri: string): Promise<Uint8Array> {
 }
 
 function buildListAuthHeader(secretKey: Uint8Array, serverUrl: string): string {
-  const now = Math.floor(Date.now() / MS_PER_SECOND)
+  const now = nowInSeconds()
   const authEvent = finalizeEvent(
     {
       content: 'List blobs',
@@ -210,7 +210,7 @@ function buildListAuthHeader(secretKey: Uint8Array, serverUrl: string): string {
 }
 
 function buildAuthHeader(payloadHash: string, secretKey: Uint8Array): string {
-  const now = Math.floor(Date.now() / MS_PER_SECOND)
+  const now = nowInSeconds()
   const authEvent = finalizeEvent(
     {
       content: 'Upload image',

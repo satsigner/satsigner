@@ -9,13 +9,14 @@ import {
 } from '@/constants/time'
 import { t } from '@/locales'
 import { formatDate as formatDateUtil } from '@/utils/format'
+import { nowInSeconds } from '@/utils/time'
 
 export const formatRelativeTime = (timestamp: number | undefined): string => {
   if (!timestamp) {
     return ''
   }
 
-  const now = Math.floor(Date.now() / MS_PER_SECOND)
+  const now = nowInSeconds()
   const diff = now - timestamp
 
   const minutes = Math.floor(diff / SECONDS_PER_MINUTE)

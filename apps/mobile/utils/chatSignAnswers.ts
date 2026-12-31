@@ -1,5 +1,4 @@
 import type { NostrAPI } from '@/api/nostr'
-import { MS_PER_SECOND } from '@/constants/time'
 import {
   decideSignRequestBatch,
   listSignRequestBatch,
@@ -19,6 +18,7 @@ import {
   buildSignResponse,
   rejectSignRequestBatch
 } from '@/utils/signingQueue'
+import { nowInSeconds } from '@/utils/time'
 
 type SignAnswerOutcome =
   | 'answered'
@@ -27,10 +27,6 @@ type SignAnswerOutcome =
   | 'skipped'
 
 const SKIPPED: Promise<SignAnswerOutcome> = Promise.resolve('skipped')
-
-function nowSeconds(): number {
-  return Math.floor(Date.now() / MS_PER_SECOND)
-}
 
 function toStoredDecision(request: NostrSignRequest): SignRequestDecision {
   return {
@@ -105,7 +101,7 @@ function approveChatSignRequests(
     batch,
     ownHex,
     secretKey,
-    nowSeconds()
+    nowInSeconds()
   )
   secretKey.fill(0)
   if (!decideSignRequestBatch(identity.npub, messageId, decisions)) {

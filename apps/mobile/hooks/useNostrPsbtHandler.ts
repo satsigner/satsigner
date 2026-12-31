@@ -1,8 +1,8 @@
 import { toast } from 'sonner-native'
 
-import { MS_PER_SECOND } from '@/constants/time'
 import { t } from '@/locales'
 import type { NostrMsgHandler } from '@/types/models/Nostr'
+import { nowInSeconds } from '@/utils/time'
 
 import { isSenderAllowedForAccount } from './useNostrDMStorage'
 import {
@@ -44,7 +44,7 @@ const psbtHandler: NostrMsgHandler = {
       !Number.isNaN(coercedCreatedAt) &&
       coercedCreatedAt > 0
         ? Math.floor(coercedCreatedAt)
-        : Math.floor(Date.now() / MS_PER_SECOND)
+        : nowInSeconds()
 
     // Stored whole: a cut PSBT can no longer be read or signed.
     const description = String(data.data ?? '').trim()

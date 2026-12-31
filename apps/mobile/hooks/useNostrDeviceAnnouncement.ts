@@ -1,11 +1,11 @@
 import { toast } from 'sonner-native'
 
 import { NostrAPI } from '@/api/nostr'
-import { MS_PER_SECOND } from '@/constants/time'
 import { t } from '@/locales'
 import type { Account } from '@/types/models/Account'
 import { compressMessage } from '@/utils/nostr'
 import { getNostrErrorMessage } from '@/utils/nostrErrorMessage'
+import { nowInSeconds } from '@/utils/time'
 
 /** Publishes this device's npub to the shared (descriptor) key. */
 async function announceNostrDevice(
@@ -25,7 +25,7 @@ async function announceNostrDevice(
   }
 
   const compressedMessage = compressMessage({
-    created_at: Math.floor(Date.now() / MS_PER_SECOND),
+    created_at: nowInSeconds(),
     public_key_bech32: deviceNpub
   })
   const nostrApi = new NostrAPI(relays)

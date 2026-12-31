@@ -37,6 +37,11 @@ export const time = {
   zero: 0
 }
 
+/** The current unix time, as Nostr events and invoices store it. */
+export function nowInSeconds() {
+  return Math.floor(Date.now() / MS_PER_SECOND)
+}
+
 export function sleep(ms: number) {
   return new Promise<void>((resolve) => {
     setTimeout(resolve, ms)
