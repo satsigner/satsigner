@@ -27,7 +27,7 @@ export default function DescriptorPage() {
   const accountName = account?.name ?? ''
   const keyIndexNum = Number.parseInt(keyIndex, 10)
   const key = account?.keys[keyIndexNum]
-  const keyName = getKeyDisplayName(key, keyIndexNum)
+  const keyName = key ? getKeyDisplayName(key, keyIndexNum) : ''
 
   async function getDescriptor() {
     if (!account || !keyIndex) {
