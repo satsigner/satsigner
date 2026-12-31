@@ -465,6 +465,30 @@ describe('bark provider', () => {
         provider.fetchRecoveryState(accountId)
       ).resolves.toStrictEqual({ isPending: false, issue })
     })
+
+    it.each([
+      [true, true],
+      [false, undefined]
+    ])(
+      'skips the recovery: %s, for a new seed: %s',
+      async (skips, isNewSeed) => {
+        const accountId = `recovery-new-seed-${skips}`
+        Wallet.open.mockResolvedValue(buildFakeWallet())
+        await provider.createWallet({
+          accountId,
+          datadir: `/tmp/${accountId}`,
+          isNewSeed,
+          mnemonic: mnemonicFor(accountId),
+          server: SERVER
+        })
+        expect(Wallet.open).toHaveBeenLastCalledWith(
+          expect.anything(),
+          expect.anything(),
+          expect.anything(),
+          expect.objectContaining({ skipRecovery: skips })
+        )
+      }
+    )
   })
 
   it('openWallet refuses a second wallet on a seed another one has open', async () => {

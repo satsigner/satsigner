@@ -313,6 +313,8 @@ export type ArkWalletArgs = {
   mnemonic: string
   server: ArkServer
   datadir: string
+  /** The seed was just generated, so it has no earlier funds to look for. */
+  isNewSeed?: boolean
   /** Called as soon as the wallet is open, before its first sync. */
   onRecoveryIssue?: (issue: ArkRecoveryIssue) => void
 }

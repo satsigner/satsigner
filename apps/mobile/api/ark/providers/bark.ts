@@ -327,7 +327,7 @@ async function openNativeWallets(args: ArkWalletArgs): Promise<void> {
         datadir: args.datadir,
         onchain: onchainWallet,
         runDaemon: true,
-        skipRecovery: false
+        skipRecovery: args.isNewSeed ?? false
       }
     )
     reportRecoveryIssue(wallet, args.onRecoveryIssue)
