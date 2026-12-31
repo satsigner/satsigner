@@ -6,11 +6,13 @@ import {
   deleteKeySecret,
   deleteNostrAccountSecret,
   deleteNostrIdentitySecret,
+  getAccountPasswordJournal,
   getArkMnemonic,
   getEcashMnemonic,
   getKeySecret,
   getNostrAccountSecret,
   getNostrIdentitySecret,
+  storeAccountPasswordJournal,
   storeArkMnemonic,
   storeEcashMnemonic,
   storeKeySecret,
@@ -38,7 +40,7 @@ type StoredMnemonic = {
   mnemonic: string
 }
 
-type StoredNostrAccountSecret = EncryptedKeySecret & { accountId: string }
+type StoredAccountSecret = EncryptedKeySecret & { accountId: string }
 
 type StoredNostrIdentitySecret = EncryptedKeySecret & { npub: string }
 
@@ -56,8 +58,9 @@ export type PersistedSnapshot = {
   ecashMnemonics: StoredMnemonic[]
   keySecrets: StoredKeySecret[]
   lockedData: StoredLockedData[]
-  nostrAccountSecrets: StoredNostrAccountSecret[]
+  nostrAccountSecrets: StoredAccountSecret[]
   nostrIdentitySecrets: StoredNostrIdentitySecret[]
+  passwordJournals: StoredAccountSecret[]
 }
 
 export type RestoredAccountSlots = {
@@ -113,12 +116,13 @@ function readLockedData(accounts: Account[]): StoredLockedData[] {
   })
 }
 
-async function readNostrAccountSecrets(
-  accountIds: string[]
-): Promise<StoredNostrAccountSecret[]> {
+async function readAccountSecrets(
+  accountIds: string[],
+  read: (accountId: string) => Promise<EncryptedKeySecret | null>
+): Promise<StoredAccountSecret[]> {
   const secrets = await Promise.all(
     accountIds.map(async (accountId) => {
-      const stored = await getNostrAccountSecret(accountId)
+      const stored = await read(accountId)
       return stored ? { accountId, ...stored } : null
     })
   )
@@ -146,6 +150,7 @@ export async function snapshotPersistedState({
 }): Promise<PersistedSnapshot> {
   const { accounts } = useAccountsStore.getState()
   const { identities } = useNostrIdentityStore.getState()
+  const accountIds = accounts.map((account) => account.id)
   const keySecrets = await Promise.all(accounts.map(readKeySecrets))
   return {
     accounts,
@@ -153,11 +158,16 @@ export async function snapshotPersistedState({
     ecashMnemonics: await readMnemonics(ecashAccountIds, getEcashMnemonic),
     keySecrets: keySecrets.flat(),
     lockedData: readLockedData(accounts),
-    nostrAccountSecrets: await readNostrAccountSecrets(
-      accounts.map((account) => account.id)
+    nostrAccountSecrets: await readAccountSecrets(
+      accountIds,
+      getNostrAccountSecret
     ),
     nostrIdentitySecrets: await readNostrIdentitySecrets(
       identities.map((identity) => identity.npub)
+    ),
+    passwordJournals: await readAccountSecrets(
+      accountIds,
+      getAccountPasswordJournal
     )
   }
 }
@@ -196,6 +206,11 @@ export async function rollbackPersistedState(
   }
   for (const { accountId, index, iv, secret } of snapshot.keySecrets) {
     await storeKeySecret(accountId, index, secret, iv)
+  }
+  // Without it, a password change cut short by a crash could no longer be
+  // finished, leaving keys of one account under different passwords.
+  for (const { accountId, iv, secret } of snapshot.passwordJournals) {
+    await storeAccountPasswordJournal(accountId, secret, iv)
   }
   const snapshotNpubs = snapshot.nostrIdentitySecrets.map(({ npub }) => npub)
   const snapshotKeySecretKeys = new Set(

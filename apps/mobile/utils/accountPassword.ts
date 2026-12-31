@@ -1,14 +1,11 @@
 import { z } from 'zod'
 
+import { MAX_ACCOUNT_KEY_SLOTS } from '@/config/auth'
 import {
-  ACCOUNT_PASSWORD_JOURNAL_PREFIX,
-  MAX_ACCOUNT_KEY_SLOTS
-} from '@/config/auth'
-import {
-  deleteItem,
-  getItem,
+  deleteAccountPasswordJournal,
+  getAccountPasswordJournal,
   getKeySecret,
-  setItem,
+  storeAccountPasswordJournal,
   storeKeySecret
 } from '@/storage/encrypted'
 import type {
@@ -53,10 +50,6 @@ const AccountPasswordJournalSchema = z.object({
 
 type AccountPasswordJournal = z.infer<typeof AccountPasswordJournalSchema>
 
-function journalKey(accountId: string) {
-  return `${ACCOUNT_PASSWORD_JOURNAL_PREFIX}.${accountId}`
-}
-
 async function readStoredSecret(
   accountId: string,
   keyIndex: number,
@@ -85,15 +78,12 @@ async function readJournal(
   accountId: string,
   pin: string
 ): Promise<AccountPasswordJournal | null> {
-  const raw = await getItem(journalKey(accountId))
-  if (!raw) {
+  const stored = await getAccountPasswordJournal(accountId)
+  if (!stored) {
     return null
   }
   try {
-    const { iv, secret } = z
-      .object({ iv: z.string(), secret: z.string() })
-      .parse(JSON.parse(raw))
-    const plaintext = await aesDecrypt(secret, pin, iv)
+    const plaintext = await aesDecrypt(stored.secret, pin, stored.iv)
     const parsed = AccountPasswordJournalSchema.safeParse(JSON.parse(plaintext))
     return parsed.success ? parsed.data : null
   } catch {
@@ -108,7 +98,7 @@ async function writeJournal(
 ) {
   const iv = randomIv()
   const secret = await aesEncrypt(JSON.stringify(journal), pin, iv)
-  await setItem(journalKey(accountId), JSON.stringify({ iv, secret }))
+  await storeAccountPasswordJournal(accountId, secret, iv)
 }
 
 /**
@@ -124,7 +114,7 @@ async function replaceAccountSecrets(
   for (const [keyIndex, plaintext] of next.entries()) {
     await writeStoredSecret(account.id, keyIndex, plaintext, pin)
   }
-  await deleteItem(journalKey(account.id))
+  await deleteAccountPasswordJournal(account.id)
 }
 
 /**
@@ -142,7 +132,7 @@ async function applyPendingAccountPasswordChange(
   for (const [keyIndex, plaintext] of journal.next.entries()) {
     await writeStoredSecret(account.id, keyIndex, plaintext, pin)
   }
-  await deleteItem(journalKey(account.id))
+  await deleteAccountPasswordJournal(account.id)
 }
 
 /**
@@ -318,14 +308,9 @@ async function removeAccountPassword(
   return unlocked
 }
 
-function clearAccountPasswordJournal(accountId: string): Promise<void> {
-  return deleteItem(journalKey(accountId))
-}
-
 export {
   applyPendingAccountPasswordChange,
   changeAccountPassword,
-  clearAccountPasswordJournal,
   isAccountPasswordProtected,
   readRawAccountSecrets,
   removeAccountPassword,

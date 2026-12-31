@@ -3,7 +3,9 @@ import * as SecureStore from 'expo-secure-store'
 import {
   deleteAllKeySecrets,
   deleteKeySecret,
+  getAccountPasswordJournal,
   getKeySecret,
+  storeAccountPasswordJournal,
   storeKeySecret
 } from '@/storage/encrypted'
 
@@ -157,9 +159,36 @@ describe('encrypted storage', () => {
       expect(result2).toBeNull()
     })
 
-    it('handles keyCount of 0', async () => {
+    it('deletes no key slot for a keyCount of 0', async () => {
+      await storeKeySecret('acc-1', 0, 'secret-0', 'iv-0')
+
       await deleteAllKeySecrets('acc-1', 0)
-      expect(SecureStore.deleteItemAsync).not.toHaveBeenCalled()
+
+      await expect(getKeySecret('acc-1', 0)).resolves.not.toBeNull()
+    })
+
+    it('deletes the copy an interrupted password change left behind', async () => {
+      await storeAccountPasswordJournal('acc-1', 'journal-1', 'iv-1')
+      await storeAccountPasswordJournal('acc-2', 'journal-2', 'iv-2')
+
+      await deleteAllKeySecrets('acc-1', 1)
+
+      await expect(getAccountPasswordJournal('acc-1')).resolves.toBeNull()
+      await expect(getAccountPasswordJournal('acc-2')).resolves.toStrictEqual({
+        iv: 'iv-2',
+        secret: 'journal-2'
+      })
+    })
+
+    it('rejects when that copy cannot be deleted, so a wipe tries again', async () => {
+      await storeAccountPasswordJournal('acc-1', 'journal-1', 'iv-1')
+      jest
+        .mocked(SecureStore.deleteItemAsync)
+        .mockRejectedValueOnce(new Error('keychain error'))
+
+      await expect(deleteAllKeySecrets('acc-1', 0)).rejects.toThrow(
+        'keychain error'
+      )
     })
 
     it('does not affect other accounts', async () => {

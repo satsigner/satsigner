@@ -6,11 +6,13 @@ import {
   deleteKeySecret,
   deleteNostrAccountSecret,
   deleteNostrIdentitySecret,
+  getAccountPasswordJournal,
   getArkMnemonic,
   getEcashMnemonic,
   getKeySecret,
   getNostrAccountSecret,
   getNostrIdentitySecret,
+  storeAccountPasswordJournal,
   storeArkMnemonic,
   storeEcashMnemonic,
   storeKeySecret,
@@ -31,11 +33,13 @@ jest.mock<typeof import('@/storage/encrypted')>('@/storage/encrypted', () => ({
   deleteKeySecret: jest.fn().mockResolvedValue(undefined),
   deleteNostrAccountSecret: jest.fn().mockResolvedValue(undefined),
   deleteNostrIdentitySecret: jest.fn().mockResolvedValue(undefined),
+  getAccountPasswordJournal: jest.fn().mockResolvedValue(null),
   getArkMnemonic: jest.fn(),
   getEcashMnemonic: jest.fn(),
   getKeySecret: jest.fn(),
   getNostrAccountSecret: jest.fn().mockResolvedValue(null),
   getNostrIdentitySecret: jest.fn().mockResolvedValue(null),
+  storeAccountPasswordJournal: jest.fn().mockResolvedValue(undefined),
   storeArkMnemonic: jest.fn().mockResolvedValue(undefined),
   storeEcashMnemonic: jest.fn().mockResolvedValue(undefined),
   storeKeySecret: jest.fn().mockResolvedValue(undefined),
@@ -154,7 +158,8 @@ describe('restoreRollback', () => {
         ],
         lockedData: [],
         nostrAccountSecrets: [],
-        nostrIdentitySecrets: []
+        nostrIdentitySecrets: [],
+        passwordJournals: []
       },
       {
         arkAccountIds: ['new-ark'],
@@ -195,7 +200,8 @@ describe('restoreRollback', () => {
         ],
         nostrIdentitySecrets: [
           { iv: 'id-iv', npub: 'npub1shared', secret: 'id-secret' }
-        ]
+        ],
+        passwordJournals: []
       },
       {
         arkAccountIds: [],
@@ -234,7 +240,8 @@ describe('restoreRollback', () => {
         ],
         lockedData: [],
         nostrAccountSecrets: [],
-        nostrIdentitySecrets: []
+        nostrIdentitySecrets: [],
+        passwordJournals: []
       },
       {
         arkAccountIds: [],
@@ -252,6 +259,32 @@ describe('restoreRollback', () => {
     expect(deleteKeySecret).not.toHaveBeenCalledWith('old-account', 0)
     expect(deleteNostrAccountSecret).toHaveBeenCalledWith('old-account')
     expect(deleteNostrAccountSecret).toHaveBeenCalledWith('new-account')
+  })
+
+  it('keeps a password change that a crash cut short', async () => {
+    mockGetState.mockReturnValue({
+      accounts: [account('acc-1', 0), account('acc-2', 0)],
+      addAccount,
+      deleteAccounts
+    } as unknown as ReturnType<typeof useAccountsStore.getState>)
+    jest
+      .mocked(getAccountPasswordJournal)
+      .mockResolvedValueOnce({ iv: 'journal-iv', secret: 'journal' })
+      .mockResolvedValueOnce(null)
+
+    const snapshot = await snapshotPersistedState({
+      arkAccountIds: [],
+      ecashAccountIds: []
+    })
+    await rollbackPersistedState(snapshot, {
+      arkAccountIds: [],
+      ecashAccountIds: [],
+      nostrIdentityNpubs: []
+    })
+
+    expect(jest.mocked(storeAccountPasswordJournal).mock.calls).toStrictEqual([
+      ['acc-1', 'journal', 'journal-iv']
+    ])
   })
 
   it('keeps a locked account, its sealed data and every key slot', async () => {

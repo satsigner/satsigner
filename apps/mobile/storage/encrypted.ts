@@ -1,5 +1,6 @@
 import * as SecureStore from 'expo-secure-store'
 
+import { ACCOUNT_PASSWORD_JOURNAL_PREFIX } from '@/config/auth'
 import type { EncryptedKeySecret } from '@/types/models/Account'
 import { isRecord } from '@/utils/object'
 
@@ -146,12 +147,43 @@ async function deleteKeySecret(accountId: string, keyIndex: number) {
   )
 }
 
+function getStoreKeyForPasswordJournal(accountId: string) {
+  return `${ACCOUNT_PASSWORD_JOURNAL_PREFIX}.${accountId}`
+}
+
+async function storeAccountPasswordJournal(
+  accountId: string,
+  secret: string,
+  iv: string
+): Promise<void> {
+  await setItem(
+    getStoreKeyForPasswordJournal(accountId),
+    JSON.stringify({ iv, secret })
+  )
+}
+
+async function getAccountPasswordJournal(
+  accountId: string
+): Promise<EncryptedKeySecret | null> {
+  const raw = await getItem(getStoreKeyForPasswordJournal(accountId))
+  return raw === null ? null : parseEncryptedPair(raw)
+}
+
+function deleteAccountPasswordJournal(accountId: string): Promise<void> {
+  return deleteItem(getStoreKeyForPasswordJournal(accountId))
+}
+
+/**
+ * Deletes every key secret of the account, and the copy of them that a
+ * password change cut short by a crash leaves behind.
+ */
 async function deleteAllKeySecrets(accountId: string, keyCount: number) {
-  const results = await Promise.allSettled(
-    Array.from({ length: Math.max(0, keyCount) }, (_, index) =>
+  const results = await Promise.allSettled([
+    deleteAccountPasswordJournal(accountId),
+    ...Array.from({ length: Math.max(0, keyCount) }, (_, index) =>
       deleteKeySecret(accountId, index)
     )
-  )
+  ])
   const rejected = results.find((result) => result.status === 'rejected')
   if (rejected?.status === 'rejected') {
     throw rejected.reason
@@ -288,6 +320,7 @@ function deleteRpcCredentialsSecret(network: string): Promise<void> {
 }
 
 export {
+  deleteAccountPasswordJournal,
   deleteAllKeySecrets,
   deleteArkMnemonic,
   deleteEcashMnemonic,
@@ -297,6 +330,7 @@ export {
   deleteNostrAccountSecret,
   deleteNostrIdentitySecret,
   deleteRpcCredentialsSecret,
+  getAccountPasswordJournal,
   getArkMnemonic,
   getEcashMnemonic,
   getItem,
@@ -307,6 +341,7 @@ export {
   getRpcCredentialsSecret,
   SECURE_STORE_OPTIONS,
   setItem,
+  storeAccountPasswordJournal,
   storeArkMnemonic,
   storeEcashMnemonic,
   storeKeySecret,
