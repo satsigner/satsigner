@@ -5,6 +5,8 @@ import type { ReactTestRenderer } from 'react-test-renderer'
 import SSButton from '@/components/SSButton'
 import SSMnemonicGrid from '@/components/SSMnemonicGrid'
 import SSPinAuth from '@/components/SSPinAuth'
+import SSScreenCaptureGuard from '@/components/SSScreenCaptureGuard'
+import SSSeedQR from '@/components/SSSeedQR'
 import SSSeedWordsExport from '@/components/SSSeedWordsExport'
 import { t } from '@/locales'
 import type { SecretReveal } from '@/types/ui/secretReveal'
@@ -69,7 +71,19 @@ const HIDDEN_REVEALS: SecretReveal[] = [
   { status: 'empty' }
 ]
 
+const REVEALS: SecretReveal[] = [
+  ...HIDDEN_REVEALS,
+  { mnemonic: MNEMONIC, status: 'mnemonic' },
+  { status: 'wif', wif: WIF }
+]
+
 describe('seed words export', () => {
+  it.each(REVEALS)('blocks screen capture while $status', (reveal) => {
+    const { renderer } = renderExport(reveal)
+
+    expect(renderer.root.findAllByType(SSScreenCaptureGuard)).toHaveLength(1)
+  })
+
   it.each(HIDDEN_REVEALS)('shows no secret while $status', (reveal) => {
     const { renderer } = renderExport(reveal)
 
@@ -104,6 +118,19 @@ describe('seed words export', () => {
     expect(renderer.root.findByType(SSMnemonicGrid).props.words).toStrictEqual(
       MNEMONIC.split(' ')
     )
+  })
+
+  it('passes the revealed mnemonic and its word list to the SeedQR', () => {
+    const { renderer } = renderExport({
+      mnemonic: MNEMONIC,
+      status: 'mnemonic'
+    })
+
+    expect(renderer.root.findByType(SSSeedQR).props).toMatchObject({
+      mnemonic: MNEMONIC,
+      mnemonicWordList: 'english',
+      visible: false
+    })
   })
 
   it('shows a revealed private key without a mnemonic', () => {
