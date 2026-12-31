@@ -71,6 +71,7 @@ import {
   txidFromSignedDraft
 } from '@/utils/arkBoardDeposit'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
+import { psbtPaysVerifiedPayees } from '@/utils/brantaBinding'
 import { payeesFromOutputs } from '@/utils/brantaPayee'
 import { BROADCAST_IDLE, transitionBroadcast } from '@/utils/broadcastMachine'
 import { SigningCancelledError } from '@/utils/errors'
@@ -679,6 +680,13 @@ export default function SignTransaction() {
 
   async function signOriginalTransaction() {
     if (!wallet || !psbt || !account) {
+      return
+    }
+    if (!psbtPaysVerifiedPayees(psbt.toBase64(), outputs, accountNetwork)) {
+      setWaitingForReceiver(false)
+      setPayjoinStatus(null)
+      setSigningStopped(true)
+      toast.error(t('settings.branta.mismatch'))
       return
     }
     setSigningStopped(false)

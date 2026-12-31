@@ -1,3 +1,5 @@
+import { hex } from '@scure/base'
+
 import { BrantaDestinationSchema } from '@/types/models/Branta'
 import type {
   BrantaDestination,
@@ -7,6 +9,8 @@ import type {
   BrantaPayee
 } from '@/types/models/Branta'
 import type { Output } from '@/types/models/Output'
+import type { Network } from '@/types/settings/blockchain'
+import { outputScriptFor, parsePsbt } from '@/utils/psbtInspection'
 
 type VerifiedOutput = Pick<Output, 'branta' | 'brantaAddress' | 'to'>
 
@@ -91,11 +95,33 @@ function verifiedOutputPayee(output: VerifiedOutput): BrantaPayee | null {
   ).payee
 }
 
+/** Whether a PSBT pays the address of every payee saved as verified. */
+function psbtPaysVerifiedPayees(
+  psbtBase64: string,
+  outputs: Pick<Output, 'branta' | 'brantaAddress'>[],
+  network: Network
+): boolean {
+  const verifiedAddresses = outputs.flatMap(({ branta, brantaAddress }) =>
+    branta && brantaAddress ? [brantaAddress] : []
+  )
+  if (verifiedAddresses.length === 0) {
+    return true
+  }
+  const paidScripts = new Set(
+    parsePsbt(psbtBase64)?.txOutputs.map(({ script }) => hex.encode(script))
+  )
+  return verifiedAddresses.every((address) => {
+    const script = outputScriptFor(address, network)
+    return script !== null && paidScripts.has(hex.encode(script))
+  })
+}
+
 export {
   bindBrantaResult,
   bitcoinDestination,
   NO_BRANTA_RESULT,
   outputBrantaMatch,
   payableDestinations,
+  psbtPaysVerifiedPayees,
   verifiedOutputPayee
 }
