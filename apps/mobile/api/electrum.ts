@@ -91,6 +91,30 @@ const ElectrumBatchResponseSchema = z.array(
 // address.
 const ElectrumStatusHashSchema = z.string().nullable()
 
+const ElectrumVerboseTxSchema = z.object({
+  blockhash: z.string().optional(),
+  blocktime: z.number().optional(),
+  confirmations: z.number().int().nonnegative().optional(),
+  height: z.number().int().optional(),
+  hex: z.string(),
+  time: z.number().optional()
+})
+
+export type ElectrumVerboseTransaction = {
+  blockHash?: string
+  blockHeight?: number
+  blockTime?: number
+  confirmations?: number
+  confirmed: boolean
+  hex: string
+}
+
+function scriptBytesToScriptHash(script: Uint8Array): string {
+  const hash = bitcoinjs.crypto.sha256(script)
+  // eslint-disable-next-line unicorn/no-array-reverse -- Hermes lacks TypedArray#toReversed
+  return Buffer.from(hash).reverse().toString('hex')
+}
+
 type ScriptHashBatchRequest<T> = {
   addresses: readonly string[]
   missingMessage: string
@@ -380,11 +404,7 @@ class BaseElectrumClient {
   addressToScriptHash(address: string) {
     const { network } = this
     const script = bitcoinjs.address.toOutputScript(address, network)
-    const hash = bitcoinjs.crypto.sha256(script)
-    // eslint-disable-next-line unicorn/no-array-reverse -- Hermes lacks TypedArray#toReversed
-    const reversedHash = Buffer.from(hash).reverse()
-    const scriptHash = reversedHash.toString('hex')
-    return scriptHash
+    return scriptBytesToScriptHash(script)
   }
 
   async getAddressBalance(address: string) {
@@ -523,6 +543,12 @@ class BaseElectrumClient {
     return ElectrumClientSchema.shape.addressUnconfirmed.parse(data)
   }
 
+  async getScriptHashHistory(scriptHex: string) {
+    const scriptHash = scriptBytesToScriptHash(hex.decode(scriptHex))
+    const data = await this.client.blockchainScripthash_getHistory(scriptHash)
+    return ElectrumClientSchema.shape.addressTxs.parse(data)
+  }
+
   async getTransactionRaw(txid: string, verbose = false) {
     const cached = this.txCache.get(txid.toLowerCase())
     if (cached !== undefined && !verbose) {
@@ -537,6 +563,33 @@ class BaseElectrumClient {
       this.cacheTransaction(txid, raw)
     }
     return raw
+  }
+
+  async getTransactionVerbose(
+    txid: string
+  ): Promise<ElectrumVerboseTransaction> {
+    const response = await this.client.blockchainTransaction_get(txid, true)
+    const parsed = ElectrumVerboseTxSchema.parse(response)
+    assertRawTxMatchesTxid(parsed.hex, txid)
+    this.cacheTransaction(txid, parsed.hex)
+
+    const confirmed =
+      (parsed.confirmations !== undefined && parsed.confirmations > 0) ||
+      Boolean(parsed.blockhash)
+    const confirmations = confirmed ? parsed.confirmations : 0
+    const blockHeight =
+      confirmed && parsed.height !== undefined && parsed.height > 0
+        ? parsed.height
+        : undefined
+
+    return {
+      blockHash: confirmed ? parsed.blockhash : undefined,
+      blockHeight,
+      blockTime: confirmed ? (parsed.blocktime ?? parsed.time) : undefined,
+      confirmations,
+      confirmed,
+      hex: parsed.hex
+    }
   }
 
   async getTransactions(txIds: string[]) {
