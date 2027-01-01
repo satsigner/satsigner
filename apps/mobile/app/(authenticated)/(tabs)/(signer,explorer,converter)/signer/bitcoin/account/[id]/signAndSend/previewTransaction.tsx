@@ -11,9 +11,9 @@ import { useShallow } from 'zustand/react/shallow'
 import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
 import SSButton from '@/components/SSButton'
 import SSCameraModal from '@/components/SSCameraModal'
-import SSDustWarningBanner from '@/components/SSDustWarningBanner'
 import SSMnemonicWordCountSelectModal from '@/components/SSMnemonicWordCountSelectModal'
 import SSModal from '@/components/SSModal'
+import SSNotice from '@/components/SSNotice'
 import SSPsbtQRExportModal from '@/components/SSPsbtQRExportModal'
 import SSScreenCaptureGuard from '@/components/SSScreenCaptureGuard'
 import SSSeedWordsEntry from '@/components/SSSeedWordsEntry'
@@ -627,7 +627,7 @@ function TransactionIdSection({
         </SSText>
       )}
       {showBuildError && isDustError && (
-        <SSDustWarningBanner message={psbtBuildErrorMessage} />
+        <SSNotice message={psbtBuildErrorMessage} />
       )}
       {showBuildError && !isDustError && (
         <SSText color="muted" size="sm" style={styles.statusText}>

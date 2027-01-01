@@ -1,4 +1,18 @@
 import {
+  SSIconBackArrow,
+  SSIconBookmark,
+  SSIconComponents,
+  SSIconDashboards,
+  SSIconDashboardGrid,
+  SSIconFeatures,
+  SSIconHome,
+  SSIconListRectangles,
+  SSIconShapes,
+  SSIconStatusDot,
+  SSIconSync,
+  SSIconTor,
+  SSIconTypography,
+  SSIconWarningSharp,
   SSIconAbout,
   SSIconAdd,
   SSIconArrowsClockwise,
@@ -118,6 +132,10 @@ export type DesignIconEntry = {
   Component: React.ComponentType<{ width: number; height: number }>
 }
 
+function StatusDotIcon(props: { width: number; height: number }) {
+  return <SSIconStatusDot {...props} color="#fff" />
+}
+
 function CircleIcon({ width }: { width: number; height: number }) {
   return <SSIconCircle size={width} />
 }
@@ -125,7 +143,7 @@ function CircleIcon({ width }: { width: number; height: number }) {
 export const DESIGN_ICON_GROUPS: { key: string; icons: DesignIconEntry[] }[] = [
   {
     icons: [
-      { Component: SSIconAbout, name: 'About' },
+      { Component: SSIconBackArrow, name: 'BackArrow' },
       { Component: SSIconChevronDown, name: 'ChevronDown' },
       { Component: SSIconChevronLeft, name: 'ChevronLeft' },
       { Component: SSIconChevronRight, name: 'ChevronRight' },
@@ -133,19 +151,112 @@ export const DESIGN_ICON_GROUPS: { key: string; icons: DesignIconEntry[] }[] = [
       { Component: SSIconCollapse, name: 'Collapse' },
       { Component: SSIconConverter, name: 'Converter' },
       { Component: SSIconConverterActive, name: 'ConverterActive' },
-      { Component: SSIconDev, name: 'Dev' },
+      { Component: SSIconDashboardGrid, name: 'DashboardGrid' },
       { Component: SSIconExpand, name: 'Expand' },
       { Component: SSIconExplorer, name: 'Explorer' },
       { Component: SSIconExplorerActive, name: 'ExplorerActive' },
-      { Component: SSIconFeature, name: 'Feature' },
       { Component: SSIconHamburger, name: 'Hamburger' },
+      { Component: SSIconList, name: 'List' },
+      { Component: SSIconListRectangles, name: 'ListRectangles' },
       { Component: SSIconMenu, name: 'Menu' },
       { Component: SSIconSettings, name: 'Settings' },
       { Component: SSIconSigner, name: 'Signer' },
       { Component: SSIconSignerActive, name: 'SignerActive' },
-      { Component: SSIconSignOut, name: 'SignOut' }
+      { Component: SSIconTable, name: 'Table' }
     ],
     key: 'navigation'
+  },
+  {
+    icons: [
+      { Component: SSIconBitcoin, name: 'Bitcoin' },
+      { Component: SSIconDiceOne, name: 'Dice1' },
+      { Component: SSIconDiceTwo, name: 'Dice2' },
+      { Component: SSIconDiceThree, name: 'Dice3' },
+      { Component: SSIconDiceFour, name: 'Dice4' },
+      { Component: SSIconDiceFive, name: 'Dice5' },
+      { Component: SSIconDiceSix, name: 'Dice6' },
+      { Component: SSIconExclude, name: 'Exclude' },
+      { Component: SSIconIncoming, name: 'Incoming' },
+      { Component: SSIconKeys, name: 'Keys' },
+      { Component: SSIconMultiSignature, name: 'MultiSignature' },
+      { Component: SSIconOutgoing, name: 'Outgoing' },
+      { Component: SSIconScriptsP2pkh, name: 'ScriptsP2pkh' },
+      { Component: SSIconSeed, name: 'Seed' },
+      { Component: SSIconSingleSignature, name: 'SingleSignature' },
+      { Component: SSIconWalletEye, name: 'WalletEye' }
+    ],
+    key: 'signerBitcoin'
+  },
+  {
+    icons: [
+      { Component: SSIconBoardCircle, name: 'BoardCircle' },
+      { Component: SSIconECash, name: 'ECash' },
+      { Component: SSIconIncomingLightning, name: 'IncomingLightning' },
+      { Component: SSIconLightning, name: 'Lightning' },
+      { Component: SSIconLiquid, name: 'Liquid' },
+      { Component: SSIconLNSettings, name: 'LNSettings' },
+      { Component: SSIconOffboardCircle, name: 'OffboardCircle' },
+      { Component: SSIconOutgoingLightning, name: 'OutgoingLightning' },
+      { Component: SSIconSignOut, name: 'SignOut' },
+      { Component: SSIconTriangle, name: 'Triangle' }
+    ],
+    key: 'signerLayers'
+  },
+  {
+    icons: [
+      { Component: SSIconBookmark, name: 'Bookmark' },
+      { Component: SSIconCalendar, name: 'Calendar' },
+      { Component: SSIconChatBubble, name: 'ChatBubble' },
+      { Component: SSIconContacts, name: 'Contacts' },
+      { Component: SSIconFiles, name: 'Files' },
+      { Component: SSIconHeart, name: 'Heart' },
+      { Component: SSIconNostr, name: 'Nostr' },
+      { Component: SSIconRepost, name: 'Repost' }
+    ],
+    key: 'signerNostr'
+  },
+  {
+    icons: [
+      { Component: SSIconBlock, name: 'Block' },
+      { Component: SSIconBubbles, name: 'Bubbles' },
+      { Component: SSIconChain, name: 'Chain' },
+      { Component: SSIconChainTip, name: 'ChainTip' },
+      { Component: SSIconDifficult, name: 'Difficult' },
+      { Component: SSIconHalving, name: 'Halving' },
+      { Component: SSIconMempool, name: 'Mempool' },
+      { Component: SSIconNetwork, name: 'Network' },
+      { Component: SSIconServer, name: 'Server' },
+      { Component: SSIconTor, name: 'Tor' },
+      { Component: SSIconTransaction, name: 'Transaction' }
+    ],
+    key: 'explorer'
+  },
+  {
+    icons: [
+      { Component: SSIconCurrency, name: 'Currency' },
+      { Component: SSIconFiat, name: 'Fiat' },
+      { Component: SSIconHistoryChart, name: 'HistoryChart' },
+      { Component: SSIconHome, name: 'Home' },
+      { Component: SSIconTime, name: 'Time' }
+    ],
+    key: 'converter'
+  },
+  {
+    icons: [
+      { Component: SSIconAbout, name: 'About' },
+      { Component: SSIconChartSettings, name: 'ChartSettings' },
+      { Component: SSIconComponents, name: 'Components' },
+      { Component: SSIconDashboards, name: 'Dashboards' },
+      { Component: SSIconDev, name: 'Dev' },
+      { Component: SSIconFeature, name: 'Feature' },
+      { Component: SSIconFeatures, name: 'Features' },
+      { Component: SSIconLock, name: 'Lock' },
+      { Component: SSIconServerOptions, name: 'ServerOptions' },
+      { Component: SSIconShapes, name: 'Shapes' },
+      { Component: SSIconTypography, name: 'Typography' },
+      { Component: SSIconZero, name: 'Zero' }
+    ],
+    key: 'settings'
   },
   {
     icons: [
@@ -158,7 +269,6 @@ export const DESIGN_ICON_GROUPS: { key: string; icons: DesignIconEntry[] }[] = [
       { Component: SSIconEdit, name: 'Edit' },
       { Component: SSIconEditPencil, name: 'EditPencil' },
       { Component: SSIconEllipsis, name: 'Ellipsis' },
-      { Component: SSIconExclude, name: 'Exclude' },
       { Component: SSIconEyeOff, name: 'EyeOff' },
       { Component: SSIconEyeOn, name: 'EyeOn' },
       { Component: SSIconFilter, name: 'Filter' },
@@ -172,80 +282,11 @@ export const DESIGN_ICON_GROUPS: { key: string; icons: DesignIconEntry[] }[] = [
       { Component: SSIconScanNFC, name: 'ScanNFC' },
       { Component: SSIconSearch, name: 'Search' },
       { Component: SSIconShare, name: 'Share' },
+      { Component: SSIconSync, name: 'Sync' },
       { Component: SSIconTrash, name: 'Trash' },
       { Component: SSIconX, name: 'X' }
     ],
     key: 'actions'
-  },
-  {
-    icons: [
-      { Component: SSIconBitcoin, name: 'Bitcoin' },
-      { Component: SSIconCurrency, name: 'Currency' },
-      { Component: SSIconFiat, name: 'Fiat' },
-      { Component: SSIconIncoming, name: 'Incoming' },
-      { Component: SSIconKeys, name: 'Keys' },
-      { Component: SSIconMultiSignature, name: 'MultiSignature' },
-      { Component: SSIconOutgoing, name: 'Outgoing' },
-      { Component: SSIconScriptsP2pkh, name: 'ScriptsP2pkh' },
-      { Component: SSIconSeed, name: 'Seed' },
-      { Component: SSIconSingleSignature, name: 'SingleSignature' },
-      { Component: SSIconTransaction, name: 'Transaction' },
-      { Component: SSIconWalletEye, name: 'WalletEye' },
-      { Component: SSIconZero, name: 'Zero' }
-    ],
-    key: 'bitcoin'
-  },
-  {
-    icons: [
-      { Component: SSIconBlock, name: 'Block' },
-      { Component: SSIconCalendar, name: 'Calendar' },
-      { Component: SSIconChain, name: 'Chain' },
-      { Component: SSIconChainTip, name: 'ChainTip' },
-      { Component: SSIconDifficult, name: 'Difficult' },
-      { Component: SSIconHalving, name: 'Halving' },
-      { Component: SSIconMempool, name: 'Mempool' },
-      { Component: SSIconNetwork, name: 'Network' },
-      { Component: SSIconServer, name: 'Server' },
-      { Component: SSIconServerOptions, name: 'ServerOptions' },
-      { Component: SSIconTime, name: 'Time' }
-    ],
-    key: 'chain'
-  },
-  {
-    icons: [
-      { Component: SSIconBoardCircle, name: 'BoardCircle' },
-      { Component: SSIconECash, name: 'ECash' },
-      { Component: SSIconGreen, name: 'Green' },
-      { Component: SSIconGreenNoSecret, name: 'GreenNoSecret' },
-      { Component: SSIconIncomingLightning, name: 'IncomingLightning' },
-      { Component: SSIconLightning, name: 'Lightning' },
-      { Component: SSIconLiquid, name: 'Liquid' },
-      { Component: SSIconLNSettings, name: 'LNSettings' },
-      { Component: SSIconOffboardCircle, name: 'OffboardCircle' },
-      { Component: SSIconOutgoingLightning, name: 'OutgoingLightning' }
-    ],
-    key: 'layers'
-  },
-  {
-    icons: [
-      { Component: SSIconChatBubble, name: 'ChatBubble' },
-      { Component: SSIconContacts, name: 'Contacts' },
-      { Component: SSIconFiles, name: 'Files' },
-      { Component: SSIconHeart, name: 'Heart' },
-      { Component: SSIconNostr, name: 'Nostr' },
-      { Component: SSIconRepost, name: 'Repost' }
-    ],
-    key: 'social'
-  },
-  {
-    icons: [
-      { Component: SSIconBubbles, name: 'Bubbles' },
-      { Component: SSIconChartSettings, name: 'ChartSettings' },
-      { Component: SSIconHistoryChart, name: 'HistoryChart' },
-      { Component: SSIconList, name: 'List' },
-      { Component: SSIconTable, name: 'Table' }
-    ],
-    key: 'views'
   },
   {
     icons: [
@@ -255,30 +296,21 @@ export const DESIGN_ICON_GROUPS: { key: string; icons: DesignIconEntry[] }[] = [
       { Component: CircleIcon, name: 'Circle' },
       { Component: SSIconCircleX, name: 'CircleX' },
       { Component: SSIconCircleXThin, name: 'CircleXThin' },
+      { Component: SSIconGreen, name: 'Green' },
       { Component: SSIconGreenIndicator, name: 'GreenIndicator' },
+      { Component: SSIconGreenNoSecret, name: 'GreenNoSecret' },
       { Component: SSIconGreyIndicator, name: 'GreyIndicator' },
       { Component: SSIconHideWarning, name: 'HideWarning' },
       { Component: SSIconInfo, name: 'Info' },
       { Component: SSIconInformation, name: 'Information' },
-      { Component: SSIconLock, name: 'Lock' },
       { Component: SSIconMutedRedIndicator, name: 'MutedRedIndicator' },
+      { Component: StatusDotIcon, name: 'StatusDot' },
       { Component: SSIconSuccess, name: 'Success' },
-      { Component: SSIconTriangle, name: 'Triangle' },
       { Component: SSIconWarning, name: 'Warning' },
+      { Component: SSIconWarningSharp, name: 'WarningSharp' },
       { Component: SSIconYellowIndicator, name: 'YellowIndicator' }
     ],
     key: 'status'
-  },
-  {
-    icons: [
-      { Component: SSIconDiceOne, name: 'Dice1' },
-      { Component: SSIconDiceTwo, name: 'Dice2' },
-      { Component: SSIconDiceThree, name: 'Dice3' },
-      { Component: SSIconDiceFour, name: 'Dice4' },
-      { Component: SSIconDiceFive, name: 'Dice5' },
-      { Component: SSIconDiceSix, name: 'Dice6' }
-    ],
-    key: 'entropy'
   }
 ]
 

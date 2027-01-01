@@ -94,7 +94,7 @@ function DesignFeaturesScreen() {
           headerTitle: () => <SSText uppercase>{tn('title')}</SSText>
         }}
       />
-      <SSMainLayout>
+      <SSMainLayout fullWidth>
         <SSScrollView showsVerticalScrollIndicator={false}>
           <SSVStack gap="none">
             {DESIGN_FEATURE_IDS.map((feature) => (

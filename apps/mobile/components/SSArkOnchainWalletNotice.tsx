@@ -1,8 +1,5 @@
-import { StyleSheet } from 'react-native'
-
-import SSText from '@/components/SSText'
+import SSNotice from '@/components/SSNotice'
 import { t } from '@/locales'
-import { Colors } from '@/styles'
 import type { ArkOnchainWalletConflict } from '@/utils/arkOnchainWallet'
 
 const NOTICE_KEYS = {
@@ -14,21 +11,15 @@ type SSArkOnchainWalletNoticeProps = {
   conflict: ArkOnchainWalletConflict | undefined
 }
 
-function SSArkOnchainWalletNotice({ conflict }: SSArkOnchainWalletNoticeProps) {
+export default function SSArkOnchainWalletNotice({
+  conflict
+}: SSArkOnchainWalletNoticeProps) {
   if (!conflict) {
     return null
   }
   return (
-    <SSText size="xs" style={styles.notice}>
-      {t(NOTICE_KEYS[conflict.reason], { name: conflict.accountName })}
-    </SSText>
+    <SSNotice
+      message={t(NOTICE_KEYS[conflict.reason], { name: conflict.accountName })}
+    />
   )
 }
-
-const styles = StyleSheet.create({
-  notice: {
-    color: Colors.warning
-  }
-})
-
-export default SSArkOnchainWalletNotice
