@@ -71,6 +71,7 @@ export function nostrAccountHref(
     | 'pow'
     | 'profile'
     | 'relays'
+    | 'search'
     | 'send'
     | 'settings'
     | 'zapSettings'
@@ -78,6 +79,13 @@ export function nostrAccountHref(
   return {
     params: { npub },
     pathname: `/signer/nostr/account/[npub]/${segment}`
+  }
+}
+
+export function nostrSearchHref(npub: string, q?: string): Href {
+  return {
+    params: q ? { npub, q } : { npub },
+    pathname: '/signer/nostr/account/[npub]/search'
   }
 }
 

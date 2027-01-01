@@ -464,20 +464,56 @@ export function getCachedProfile(pubkey: string): CachedProfile | null {
     if (!r) {
       return null
     }
-    return {
-      about: r.about ?? undefined,
-      banner: r.banner ?? undefined,
-      cached_at: r.cached_at,
-      created_at: r.created_at,
-      displayName: r.display_name ?? undefined,
-      event_id: r.event_id ?? undefined,
-      lud16: r.lud16 ?? undefined,
-      nip05: r.nip05 ?? undefined,
-      picture: r.picture ?? undefined,
-      pubkey: r.pubkey
-    }
+    return rowToCachedProfile(r)
   } catch {
     return null
+  }
+}
+
+function rowToCachedProfile(r: CachedProfileRow): CachedProfile {
+  return {
+    about: r.about ?? undefined,
+    banner: r.banner ?? undefined,
+    cached_at: r.cached_at,
+    created_at: r.created_at,
+    displayName: r.display_name ?? undefined,
+    event_id: r.event_id ?? undefined,
+    lud16: r.lud16 ?? undefined,
+    nip05: r.nip05 ?? undefined,
+    picture: r.picture ?? undefined,
+    pubkey: r.pubkey
+  }
+}
+
+function escapeSqlLike(value: string): string {
+  return value
+    .replaceAll('\\', '\\\\')
+    .replaceAll('%', '\\%')
+    .replaceAll('_', '\\_')
+}
+
+export function searchCachedProfiles(
+  query: string,
+  limit: number
+): CachedProfile[] {
+  const db = safeGetDb()
+  const trimmed = query.trim().toLowerCase()
+  if (!db || !trimmed || limit <= 0) {
+    return []
+  }
+  try {
+    const pattern = `%${escapeSqlLike(trimmed)}%`
+    const { rows } = db.execute<CachedProfileRow>(
+      `SELECT * FROM nostr_profile_cache
+       WHERE LOWER(COALESCE(display_name, '')) LIKE ? ESCAPE '\\'
+          OR LOWER(COALESCE(nip05, '')) LIKE ? ESCAPE '\\'
+       ORDER BY cached_at DESC
+       LIMIT ?`,
+      [pattern, pattern, limit]
+    )
+    return rows._array.map(rowToCachedProfile)
+  } catch {
+    return []
   }
 }
 

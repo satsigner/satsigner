@@ -6,7 +6,12 @@ import { StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
 
 import { NostrAPI, probeIdentityRelays } from '@/api/nostr'
-import { SSIconChatBubble, SSIconNostr, SSIconQR } from '@/components/icons'
+import {
+  SSIconChatBubble,
+  SSIconNostr,
+  SSIconQR,
+  SSIconSearch
+} from '@/components/icons'
 import SSButton from '@/components/SSButton'
 import SSButtonActionsGroup from '@/components/SSButtonActionsGroup'
 import SSCameraModal from '@/components/SSCameraModal'
@@ -224,6 +229,19 @@ export default function NostrAccountLanding() {
               gap="none"
               style={{ marginRight: -HEADER_CHROME_EDGE_NUDGE }}
             >
+              <SSIconButton
+                accessibilityLabel={t('nostrIdentity.search.title')}
+                style={HEADER_CHROME_HIT_BOX}
+                onPress={() =>
+                  router.navigate(nostrAccountHref(npub, 'search'))
+                }
+              >
+                <SSIconSearch
+                  stroke={Colors.gray[200]}
+                  height={HEADER_INLINE_ICON_SIZE}
+                  width={HEADER_INLINE_ICON_SIZE}
+                />
+              </SSIconButton>
               <SSIconButton
                 accessibilityLabel={t('common.showQR')}
                 style={HEADER_CHROME_HIT_BOX}
