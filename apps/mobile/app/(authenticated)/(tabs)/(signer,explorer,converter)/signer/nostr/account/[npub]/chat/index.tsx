@@ -36,7 +36,7 @@ type ChatParams = {
 }
 
 type ChatRoute = {
-  key: 'nip4' | 'nip17' | 'marmot' | 'mesh'
+  key: 'nip17' | 'nip4' | 'marmot' | 'mesh'
   title: string
 }
 
@@ -179,8 +179,8 @@ export default function NostrIdentityChat() {
   }
 
   const routes: ChatRoute[] = [
-    { key: 'nip4', title: t('nostrIdentity.chat.tabNip4') },
     { key: 'nip17', title: t('nostrIdentity.chat.tabNip17') },
+    { key: 'nip4', title: t('nostrIdentity.chat.tabNip4') },
     { key: 'marmot', title: t('nostrIdentity.chat.tabMarmot') },
     { key: 'mesh', title: t('nostrIdentity.chat.tabMesh') }
   ]
