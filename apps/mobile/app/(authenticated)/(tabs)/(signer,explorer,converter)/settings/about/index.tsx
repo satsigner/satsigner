@@ -1,5 +1,6 @@
 import { Stack, useRouter } from 'expo-router'
 import { StyleSheet } from 'react-native'
+import { toast } from 'sonner-native'
 
 import { SSIconChevronRight, SSIconNostr, SSIconX } from '@/components/icons'
 import SSButton from '@/components/SSButton'
@@ -12,15 +13,37 @@ import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useIntroStore } from '@/store/intro'
+import { isDevConsoleAvailable } from '@/utils/devConsole'
+import { registerDeveloperModeTap } from '@/utils/developerMode'
 import { openUrl } from '@/utils/url'
 
 const NOSTR_PROFILE_URL =
   'https://njump.me/npub1dhfmwt3jtknnswe8tmh3cesnrwjxvsexu93tcps9yagfkn3n4epsa3d8yn'
 const X_PROFILE_URL = 'https://x.com/satsigner'
 
+function handleVersionPress() {
+  const enabled = registerDeveloperModeTap()
+  if (enabled === null) {
+    return
+  }
+  toast(
+    enabled
+      ? t('settings.developer.modeEnabled')
+      : t('settings.developer.modeDisabled')
+  )
+}
+
 export default function About() {
   const router = useRouter()
   const showIntro = useIntroStore((state) => state.showIntro)
+  const allowDeveloperModeOptIn = !isDevConsoleAvailable()
+
+  const versionRow = (
+    <SSHStack justifyBetween>
+      <SSText uppercase>{t('common.version')}</SSText>
+      <SSText>{`${APP_VERSION} (${BUILD_NUMBER})`}</SSText>
+    </SSHStack>
+  )
 
   return (
     <>
@@ -35,10 +58,13 @@ export default function About() {
       <SSMainLayout style={{ paddingBottom: 40 }}>
         <SSVStack gap="md" justifyBetween>
           <SSVStack gap="md">
-            <SSHStack justifyBetween>
-              <SSText uppercase>{t('common.version')}</SSText>
-              <SSText>{`${APP_VERSION} (${BUILD_NUMBER})`}</SSText>
-            </SSHStack>
+            {allowDeveloperModeOptIn ? (
+              <SSPressable activeOpacity={1} onPress={handleVersionPress}>
+                {versionRow}
+              </SSPressable>
+            ) : (
+              versionRow
+            )}
             <SSHStack justifyBetween>
               <SSText uppercase>{t('settings.about.license')}</SSText>
               <SSText>{APP_LICENSE}</SSText>

@@ -23,6 +23,12 @@ export const ARK_WALLET_RELEASED_WHILE_OPENING =
 export const ARK_WALLET_LOCKED =
   'Ark wallets stay closed while the app is locked'
 export const ARK_WALLET_QUERY_KEY = ['ark', 'wallet']
+// The wallet daemon resumes an unfinished recovery on its own; this is how
+// often its progress is read while an account is on screen.
+export const ARK_RECOVERY_POLL_INTERVAL_MS = 30_000
+// Set by the wallet library: the holder of the locks its recovery from seed
+// puts on VTXOs it has not decided on, or gave up on.
+export const ARK_RECOVERY_LOCK_ID = 'recovery'
 export const ARK_CONFIRM_COUNTERPARTY_TRUNCATE_CHARS = 14
 // Bounds a lock or wipe waiting on a daemon busy in a round, or on an open it
 // cancelled.

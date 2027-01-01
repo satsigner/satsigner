@@ -11,6 +11,7 @@ import {
   Network as BarkNetwork,
   OnchainUtxo_Tags,
   OnchainWallet,
+  RecoveryStatus_Tags,
   RoundFlowKind,
   setLogger,
   VtxoLockHolder,
@@ -34,6 +35,7 @@ import type {
   OnchainUtxo,
   OnchainWalletLike,
   PendingBoard,
+  RecoveryReport,
   Vtxo,
   WalletLike,
   WalletNotification
@@ -47,6 +49,7 @@ import {
   ARK_BOARD_PAYJOIN_NATIVE_MISSING,
   ARK_DAEMON_STOP_TIMEOUT_MS,
   ARK_EXIT_LOCK_ID,
+  ARK_RECOVERY_LOCK_ID,
   ARK_LEGACY_BOARD_FUNDING_MISMATCH,
   ARK_LIGHTNING_INVOICE_EXPIRY_SECS,
   ARK_LIGHTNING_INVOICE_TOKEN,
@@ -83,6 +86,8 @@ import type {
   ArkOnchainFeeRates,
   ArkOnchainUtxo,
   ArkPendingBoard,
+  ArkRecoveryIssue,
+  ArkRecoveryState,
   ArkServer,
   ArkServerInfo,
   ArkVtxo,
@@ -240,6 +245,61 @@ function throwIfReleasedSince(accountId: string, generation: number): void {
   }
 }
 
+function hasLostVtxos({ abandoned, foreign }: RecoveryReport): boolean {
+  return abandoned.vtxoIds.length + foreign.vtxoIds.length > 0
+}
+
+function getRecoveryIssue(wallet: WalletLike): ArkRecoveryIssue | null {
+  const status = wallet.recoveryStatus()
+  if (status.tag === RecoveryStatus_Tags.Failed) {
+    return 'failed'
+  }
+  if (status.tag === RecoveryStatus_Tags.NotRun) {
+    return null
+  }
+  return hasLostVtxos(status.inner.report) ? 'incomplete' : null
+}
+
+// bark tells how the recovery from seed ended only on the open that creates
+// the wallet, so it is read before anything that can still fail that open.
+function reportRecoveryIssue(
+  wallet: WalletLike,
+  onRecoveryIssue: ArkWalletArgs['onRecoveryIssue']
+): void {
+  try {
+    const issue = getRecoveryIssue(wallet)
+    if (issue) {
+      onRecoveryIssue?.(issue)
+    }
+  } catch (error) {
+    devLog(
+      'ark',
+      `reading the recovery status failed: ${formatConsoleArgs([error])}`,
+      'warn'
+    )
+  }
+}
+
+// Once a recovery is over its report is gone, but the VTXOs it gave up on stay
+// locked by it.
+async function fetchRecoveryState(
+  accountId: string
+): Promise<ArkRecoveryState> {
+  const wallet = getCachedWallet(accountId)
+  const report = await wallet.pendingRecovery()
+  if (report) {
+    return {
+      isPending: true,
+      issue: hasLostVtxos(report) ? 'incomplete' : null
+    }
+  }
+  const vtxos = await wallet.vtxos()
+  const gaveUp = vtxos.some((vtxo) =>
+    isVtxoLockedBy(vtxo, ARK_RECOVERY_LOCK_ID)
+  )
+  return { isPending: false, issue: gaveUp ? 'incomplete' : null }
+}
+
 // Since bark 0.12, boarding, exits and the daemon use the onchain wallet
 // supplied at open time (`WalletOpenArgs.onchain`), so it must be created
 // upfront instead of lazily. The generation is read before waiting on a
@@ -267,9 +327,10 @@ async function openNativeWallets(args: ArkWalletArgs): Promise<void> {
         datadir: args.datadir,
         onchain: onchainWallet,
         runDaemon: true,
-        skipRecovery: false
+        skipRecovery: args.isNewSeed ?? false
       }
     )
+    reportRecoveryIssue(wallet, args.onRecoveryIssue)
     if (getWalletGeneration(args.accountId) !== generation) {
       await stopAndDestroyWallet({ onchainWallet: undefined, wallet })
       throw new Error(ARK_WALLET_RELEASED_WHILE_OPENING)
@@ -840,14 +901,13 @@ async function listAllVtxos(accountId: string): Promise<ArkVtxo[]> {
   )
 }
 
-function isVtxoLockedForExit({ state }: Vtxo): boolean {
+function isVtxoLockedBy({ state }: Vtxo, lockId: string): boolean {
   if (state.tag !== VtxoState_Tags.Locked) {
     return false
   }
   const { holder } = state.inner
   return (
-    holder?.tag === VtxoLockHolder_Tags.Action &&
-    holder.inner.id === ARK_EXIT_LOCK_ID
+    holder?.tag === VtxoLockHolder_Tags.Action && holder.inner.id === lockId
   )
 }
 
@@ -869,7 +929,7 @@ async function syncExitLocks(wallet: WalletLike): Promise<void> {
       vtxo.state.tag === VtxoState_Tags.Spendable && exitingIds.has(vtxo.id)
   )
   const leftLocked = vtxos.filter(
-    (vtxo) => isVtxoLockedForExit(vtxo) && !exitingIds.has(vtxo.id)
+    (vtxo) => isVtxoLockedBy(vtxo, ARK_EXIT_LOCK_ID) && !exitingIds.has(vtxo.id)
   )
   const changes = await Promise.allSettled([
     ...unlocked.map((vtxo) => wallet.lockVtxos([vtxo.id], EXIT_LOCK_HOLDER)),
@@ -1422,7 +1482,7 @@ async function fetchBalance(accountId: string): Promise<ArkBalance> {
   // bark counts a locked VTXO only for the holders it knows, so the ones
   // locked here would be missing from every part of the balance.
   const lockedForExitSats = unspent
-    .filter(isVtxoLockedForExit)
+    .filter((vtxo) => isVtxoLockedBy(vtxo, ARK_EXIT_LOCK_ID))
     .reduce((total, vtxo) => total + Number(vtxo.amountSats), 0)
   const barkBalance = {
     claimableLightningReceiveSats: Number(
@@ -1612,6 +1672,7 @@ const barkProvider: ArkWalletProvider = {
     'esploraUrl',
     fetchOnchainFeeRates
   ),
+  fetchRecoveryState,
   fetchServerInfo: logged('arkServerInfoFetch', 'arkUrl', fetchServerInfo),
   fetchTipHeight: logged('arkTipHeightFetch', 'esploraUrl', fetchTipHeight),
   fetchVtxoEncoded,

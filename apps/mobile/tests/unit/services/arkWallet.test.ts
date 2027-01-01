@@ -11,6 +11,7 @@ import {
 } from '@/services/arkNotificationSubscriptions'
 import {
   assertArkSeedUnused,
+  checkArkRecovery,
   createArkWalletWhileUnlocked,
   ensureArkWalletOpen,
   releaseAllArkWalletsAndSubscriptions
@@ -74,6 +75,33 @@ describe('ensureArkWalletOpen', () => {
         mnemonic: MNEMONIC
       })
     )
+  })
+
+  it('saves a recovery issue the wallet reports', async () => {
+    jest.spyOn(encrypted, 'getArkMnemonic').mockResolvedValue(MNEMONIC)
+    jest.spyOn(arkApi, 'openArkWallet').mockImplementation((args) => {
+      args.onRecoveryIssue?.('incomplete')
+      return Promise.resolve()
+    })
+
+    await ensureArkWalletOpen(ARK_ACCOUNT.id)
+
+    expect(useArkStore.getState().recoveryNotices).toStrictEqual({
+      [ARK_ACCOUNT.id]: { isDismissed: false, issue: 'incomplete' }
+    })
+  })
+
+  it('saves no recovery issue for an account deleted while it opened', async () => {
+    jest.spyOn(encrypted, 'getArkMnemonic').mockResolvedValue(MNEMONIC)
+    jest.spyOn(arkApi, 'openArkWallet').mockImplementation((args) => {
+      useArkStore.getState().removeAccount(ARK_ACCOUNT.id)
+      args.onRecoveryIssue?.('failed')
+      return Promise.resolve()
+    })
+
+    await ensureArkWalletOpen(ARK_ACCOUNT.id)
+
+    expect(useArkStore.getState().recoveryNotices).toStrictEqual({})
   })
 
   it('does not open the wallet when the app locks while it is loading', async () => {
@@ -170,9 +198,37 @@ describe('ensureArkWalletOpen', () => {
   })
 })
 
+describe('checkArkRecovery', () => {
+  beforeEach(() => {
+    jest.restoreAllMocks()
+    useArkStore.getState().clearAllData()
+    useArkStore.getState().addAccount(ARK_ACCOUNT)
+  })
+
+  it('saves what a recovery lost once it is over', async () => {
+    const fetchState = jest
+      .spyOn(arkApi, 'fetchArkRecoveryState')
+      .mockResolvedValueOnce({ isPending: true, issue: null })
+      .mockResolvedValueOnce({ isPending: false, issue: 'incomplete' })
+
+    await expect(checkArkRecovery(ARK_ACCOUNT.id)).resolves.toBe(true)
+    expect(useArkStore.getState().recoveryNotices).toStrictEqual({})
+
+    await expect(checkArkRecovery(ARK_ACCOUNT.id)).resolves.toBe(false)
+    expect(useArkStore.getState().recoveryNotices).toStrictEqual({
+      [ARK_ACCOUNT.id]: { isDismissed: false, issue: 'incomplete' }
+    })
+    expect(fetchState).toHaveBeenCalledWith(
+      ARK_ACCOUNT.serverId,
+      ARK_ACCOUNT.id
+    )
+  })
+})
+
 describe('createArkWalletWhileUnlocked', () => {
   beforeEach(() => {
     jest.restoreAllMocks()
+    useArkStore.getState().clearAllData()
     useAuthStore.setState({
       lockTriggered: false,
       requiresAuth: true,
@@ -185,7 +241,29 @@ describe('createArkWalletWhileUnlocked', () => {
 
     await createArkWalletWhileUnlocked(WALLET_ARGS)
 
-    expect(create).toHaveBeenCalledWith(WALLET_ARGS)
+    expect(create).toHaveBeenCalledWith(expect.objectContaining(WALLET_ARGS))
+  })
+
+  it('keeps a recovery issue only when the wallet gets created', async () => {
+    const create = jest
+      .spyOn(arkApi, 'createArkWallet')
+      .mockImplementation((args) => {
+        args.onRecoveryIssue?.('failed')
+        return Promise.resolve()
+      })
+    await createArkWalletWhileUnlocked(WALLET_ARGS)
+    expect(useArkStore.getState().recoveryNotices).toStrictEqual({
+      [ARK_ACCOUNT.id]: { isDismissed: false, issue: 'failed' }
+    })
+
+    create.mockImplementation((args) => {
+      args.onRecoveryIssue?.('failed')
+      return Promise.reject(new Error('released'))
+    })
+    await expect(createArkWalletWhileUnlocked(WALLET_ARGS)).rejects.toThrow(
+      'released'
+    )
+    expect(useArkStore.getState().recoveryNotices).toStrictEqual({})
   })
 
   it('does not create the wallet once the app has locked', async () => {

@@ -81,6 +81,13 @@ export const LogLevel = {
 
 export const setLogger = jest.fn()
 
+export const RecoveryStatus_Tags = {
+  Completed: 'Completed',
+  Failed: 'Failed',
+  InProgress: 'InProgress',
+  NotRun: 'NotRun'
+} as const
+
 export const RoundFlowKind = {
   AwaitingConfirmations: 3,
   Canceled: 5,

@@ -23,8 +23,12 @@ jest.mock<typeof import('react-native-quick-crypto')>(
 
 import { __store as secureStore } from 'expo-secure-store'
 
-import { ACCOUNT_PASSWORD_JOURNAL_PREFIX } from '@/config/auth'
-import { getKeySecret, setItem, storeKeySecret } from '@/storage/encrypted'
+import {
+  deleteAllKeySecrets,
+  getKeySecret,
+  storeAccountPasswordJournal,
+  storeKeySecret
+} from '@/storage/encrypted'
 import type { Key, Secret } from '@/types/models/Account'
 import { SecretSchema } from '@/types/models/Account'
 import {
@@ -221,20 +225,32 @@ describe('account password', () => {
     await expect(isAccountPasswordProtected(account())).resolves.toBe(false)
   })
 
-  it('finishes a change cut short by a crash before reading', async () => {
-    await storeSecret(0, { mnemonic: MNEMONIC })
-    await storeSecret(1, { mnemonic: MNEMONIC })
+  async function crashDuringPasswordChange(keyCount: number) {
     const next = JSON.stringify({ extendedPublicKey: 'after-crash' })
     const iv = randomIv()
     const journal = await aesEncrypt(
-      JSON.stringify({ next: [next, next] }),
+      JSON.stringify({ next: Array.from({ length: keyCount }, () => next) }),
       PIN,
       iv
     )
-    await setItem(
-      `${ACCOUNT_PASSWORD_JOURNAL_PREFIX}.${ACCOUNT_ID}`,
-      JSON.stringify({ iv, secret: journal })
-    )
+    await storeAccountPasswordJournal(ACCOUNT_ID, journal, iv)
+  }
+
+  it('does not apply an old change to an account restored after its deletion', async () => {
+    await storeSecret(0, { mnemonic: MNEMONIC })
+    await crashDuringPasswordChange(1)
+    await deleteAllKeySecrets(ACCOUNT_ID, 1)
+    await storeSecret(0, { mnemonic: MNEMONIC })
+
+    await applyPendingAccountPasswordChange(account(), PIN)
+
+    await expect(readSecret(0)).resolves.toStrictEqual({ mnemonic: MNEMONIC })
+  })
+
+  it('finishes a change cut short by a crash before reading', async () => {
+    await storeSecret(0, { mnemonic: MNEMONIC })
+    await storeSecret(1, { mnemonic: MNEMONIC })
+    await crashDuringPasswordChange(2)
 
     await applyPendingAccountPasswordChange(account(2), PIN)
 

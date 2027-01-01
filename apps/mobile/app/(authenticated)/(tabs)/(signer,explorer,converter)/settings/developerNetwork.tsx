@@ -12,6 +12,7 @@ import SSNetworkLogFilterModal from '@/components/networkLog/SSNetworkLogFilterM
 import SSNetworkLogRow from '@/components/networkLog/SSNetworkLogRow'
 import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
+import SSDeveloperRoute from '@/components/SSDeveloperRoute'
 import SSModal from '@/components/SSModal'
 import SSSearchResultsList from '@/components/SSSearchResultsList'
 import SSText from '@/components/SSText'
@@ -49,7 +50,7 @@ function getEntryKey(entry: NetworkLogEntry) {
   return String(entry.id)
 }
 
-export default function DeveloperNetwork() {
+function DeveloperNetworkScreen() {
   const liveEntries = useNetworkLogStore((state) => state.entries)
   const [enabled, setEnabled, setVisibleFields, visibleFields] =
     useNetworkLogSettingsStore(
@@ -249,6 +250,14 @@ export default function DeveloperNetwork() {
         </SSText>
       </SSModal>
     </SSMainLayout>
+  )
+}
+
+export default function DeveloperNetwork() {
+  return (
+    <SSDeveloperRoute>
+      <DeveloperNetworkScreen />
+    </SSDeveloperRoute>
   )
 }
 

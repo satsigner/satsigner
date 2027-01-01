@@ -15,6 +15,7 @@ import { toast } from 'sonner-native'
 
 import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
+import SSDeveloperRoute from '@/components/SSDeveloperRoute'
 import SSQRCode from '@/components/SSQRCode'
 import type { QRErrorCorrectionLevel } from '@/components/SSQRCode'
 import SSQrScanner from '@/components/SSQrScanner'
@@ -93,7 +94,7 @@ function formatThroughput(bytesPerSec: number): string {
   return `${formatBytes(bytesPerSec, BYTES_PER_KIB)}/s`
 }
 
-export default function DeveloperQr() {
+function DeveloperQrScreen() {
   const { width: screenWidth } = useWindowDimensions()
   const [permission, requestPermission] = useCameraPermissions()
 
@@ -689,6 +690,14 @@ export default function DeveloperQr() {
         </ScrollView>
       </SSMainLayout>
     </>
+  )
+}
+
+export default function DeveloperQr() {
+  return (
+    <SSDeveloperRoute>
+      <DeveloperQrScreen />
+    </SSDeveloperRoute>
   )
 }
 

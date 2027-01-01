@@ -109,6 +109,7 @@ export function useArkAccountBuilder() {
       await createArkWalletWhileUnlocked({
         accountId: persistedAccount.id,
         datadir,
+        isNewSeed: createBitcoinAccount,
         mnemonic,
         server
       })

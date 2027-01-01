@@ -20,6 +20,7 @@ import type {
   ArkOnchainFeeRates,
   ArkOnchainUtxo,
   ArkPendingBoard,
+  ArkRecoveryState,
   ArkServerId,
   ArkServerInfo,
   ArkVtxo,
@@ -40,6 +41,13 @@ export function isArkWalletOpen(
   accountId: string
 ): boolean {
   return getArkProvider(serverId).isWalletOpen(accountId)
+}
+
+export function fetchArkRecoveryState(
+  serverId: ArkServerId,
+  accountId: string
+): Promise<ArkRecoveryState> {
+  return getArkProvider(serverId).fetchRecoveryState(accountId)
 }
 
 export async function syncArkWallet(

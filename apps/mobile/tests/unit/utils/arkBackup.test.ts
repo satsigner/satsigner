@@ -163,7 +163,9 @@ describe('restoreArkStoreFromBackup', () => {
   const addAccount = jest.fn()
   const addBoardFundingTxid = jest.fn()
   const clearAllData = jest.fn()
+  const dismissRecoveryIssue = jest.fn()
   const setAutoBoardEnabled = jest.fn()
+  const setRecoveryIssue = jest.fn()
   const updateBalance = jest.fn()
   const updateStats = jest.fn()
 
@@ -176,7 +178,14 @@ describe('restoreArkStoreFromBackup', () => {
       addAccount,
       addBoardFundingTxid,
       clearAllData,
+      dismissRecoveryIssue,
+      recoveryNotices: {
+        'ark-1': { isDismissed: false, issue: 'incomplete' },
+        'ark-2': { isDismissed: true, issue: 'failed' },
+        'ark-gone': { isDismissed: false, issue: 'failed' }
+      },
       setAutoBoardEnabled,
+      setRecoveryIssue,
       updateBalance,
       updateStats
     })
@@ -206,6 +215,17 @@ describe('restoreArkStoreFromBackup', () => {
     expect(addAccount).toHaveBeenCalledWith(ACCOUNT)
     expect(updateBalance).toHaveBeenCalledWith('ark-1', balance)
     expect(updateStats).toHaveBeenCalledWith('ark-1', stats)
+  })
+
+  it('keeps the recovery issues of wallets that stay on the device', () => {
+    restoreArkStoreFromBackup({
+      accounts: [ACCOUNT, { ...ACCOUNT, id: 'ark-2' }]
+    })
+    expect(setRecoveryIssue.mock.calls).toStrictEqual([
+      ['ark-1', 'incomplete'],
+      ['ark-2', 'failed']
+    ])
+    expect(dismissRecoveryIssue.mock.calls).toStrictEqual([['ark-2']])
   })
 
   it('restores the board funding guards and auto-board preferences', () => {

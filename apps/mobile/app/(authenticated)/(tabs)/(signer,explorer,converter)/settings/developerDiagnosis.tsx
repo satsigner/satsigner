@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet } from 'react-native'
 import { toast } from 'sonner-native'
 
 import SSButton from '@/components/SSButton'
+import SSDeveloperRoute from '@/components/SSDeveloperRoute'
 import SSDiagnosticsCheckRow from '@/components/SSDiagnosticsCheckRow'
 import SSDiagnosticsSection from '@/components/SSDiagnosticsSection'
 import SSModal from '@/components/SSModal'
@@ -93,7 +94,7 @@ function diagnosisStatusLabel(status: DiagnosisStatus): string {
   })
 }
 
-export default function DeveloperDiagnosis() {
+function DeveloperDiagnosisScreen() {
   const router = useRouter()
   const selectedNetwork = useBlockchainStore((state) => state.selectedNetwork)
   const identityRelays = useNostrIdentityStore((state) => state.relays)
@@ -436,6 +437,14 @@ export default function DeveloperDiagnosis() {
 }
 
 const REPORT_PREVIEW_MAX_HEIGHT = 240
+
+export default function DeveloperDiagnosis() {
+  return (
+    <SSDeveloperRoute>
+      <DeveloperDiagnosisScreen />
+    </SSDeveloperRoute>
+  )
+}
 
 const styles = StyleSheet.create({
   reportBody: {

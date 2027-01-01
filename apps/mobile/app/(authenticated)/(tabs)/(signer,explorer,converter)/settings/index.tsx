@@ -16,6 +16,8 @@ import SSText from '@/components/SSText'
 import { useFiatData } from '@/hooks/useFiatData'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
+import { useSettingsStore } from '@/store/settings'
+import { isDeveloperModeAvailable } from '@/utils/developerMode'
 
 const SETTINGS_ICON_STROKE_WIDTH = 1.2
 
@@ -23,6 +25,10 @@ export default function Settings() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const { showCurrentFiat } = useFiatData()
+  const developerModeEnabled = useSettingsStore(
+    (state) => state.developerModeEnabled
+  )
+  const showDeveloper = isDeveloperModeAvailable(developerModeEnabled)
 
   return (
     <>
@@ -108,18 +114,20 @@ export default function Settings() {
             }
             onPress={() => router.navigate('/settings/about')}
           />
-          <SSSettingsCards
-            title={t('settings.developer.title')}
-            description={t('settings.developer.description')}
-            icon={
-              <SSIconDev
-                height={24}
-                width={24}
-                screenStrokeWidth={SETTINGS_ICON_STROKE_WIDTH}
-              />
-            }
-            onPress={() => router.navigate('/settings/developer')}
-          />
+          {showDeveloper ? (
+            <SSSettingsCards
+              title={t('settings.developer.title')}
+              description={t('settings.developer.description')}
+              icon={
+                <SSIconDev
+                  height={24}
+                  width={24}
+                  screenStrokeWidth={SETTINGS_ICON_STROKE_WIDTH}
+                />
+              }
+              onPress={() => router.navigate('/settings/developer')}
+            />
+          ) : null}
         </SSVStack>
       </ScrollView>
     </>

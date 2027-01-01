@@ -47,6 +47,49 @@ describe('useArkStore', () => {
     expect(state.balances.a1).toBeUndefined()
   })
 
+  it('drops a recovery issue when it is cleared or its account is removed', () => {
+    const { addAccount, clearRecoveryIssue, removeAccount, setRecoveryIssue } =
+      useArkStore.getState()
+    addAccount(buildAccount('a1'))
+    addAccount(buildAccount('a2'))
+    setRecoveryIssue('a1', 'failed')
+    setRecoveryIssue('a2', 'incomplete')
+
+    clearRecoveryIssue('a1')
+    expect(useArkStore.getState().recoveryNotices).toStrictEqual({
+      a2: { isDismissed: false, issue: 'incomplete' }
+    })
+
+    removeAccount('a2')
+    expect(useArkStore.getState().recoveryNotices).toStrictEqual({})
+  })
+
+  it('shows a dismissed recovery issue again only when it is another one', () => {
+    const { dismissRecoveryIssue, setRecoveryIssue } = useArkStore.getState()
+    dismissRecoveryIssue('a1')
+    expect(useArkStore.getState().recoveryNotices).toStrictEqual({})
+
+    setRecoveryIssue('a1', 'failed')
+    dismissRecoveryIssue('a1')
+    setRecoveryIssue('a1', 'failed')
+    expect(useArkStore.getState().recoveryNotices).toStrictEqual({
+      a1: { isDismissed: true, issue: 'failed' }
+    })
+
+    setRecoveryIssue('a1', 'incomplete')
+    expect(useArkStore.getState().recoveryNotices).toStrictEqual({
+      a1: { isDismissed: false, issue: 'incomplete' }
+    })
+  })
+
+  it('saves recovery issues across restarts', () => {
+    useArkStore.getState().setRecoveryIssue('a1', 'failed')
+    const { partialize } = useArkStore.persist.getOptions()
+    expect(partialize?.(useArkStore.getState())).toMatchObject({
+      recoveryNotices: { a1: { isDismissed: false, issue: 'failed' } }
+    })
+  })
+
   it('updateBalance stores the balance for the account', () => {
     useArkStore.getState().addAccount(buildAccount('a1'))
     useArkStore.getState().updateBalance('a1', buildBalance(1500))

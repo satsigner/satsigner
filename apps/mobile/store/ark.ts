@@ -8,7 +8,9 @@ import type {
   ArkBalance,
   ArkBoardIntent,
   ArkOnchainBalance,
-  ArkPendingBoard
+  ArkPendingBoard,
+  ArkRecoveryIssue,
+  ArkRecoveryNotice
 } from '@/types/models/Ark'
 
 type BalanceMap = Record<string, ArkBalance | undefined>
@@ -39,15 +41,21 @@ type ArkState = {
   // whatever happened to the draft in between.
   boardIntents: Record<string, ArkBoardIntent>
   autoBoardDisabledIds: string[]
+  // The wallet reports some of these only once and others on every check, so
+  // they are saved, and stay saved when the user dismisses them.
+  recoveryNotices: Record<string, ArkRecoveryNotice | undefined>
 }
 
 type ArkAction = {
   addAccount: (account: ArkAccount) => void
   addBoardFundingTxid: (txid: string) => void
   addBoardIntent: (intent: ArkBoardIntent) => void
+  clearRecoveryIssue: (accountId: string) => void
+  dismissRecoveryIssue: (accountId: string) => void
   markBoardIntentCosigned: (address: string, board: ArkPendingBoard) => void
   removeAccount: (accountId: string) => void
   setAutoBoardEnabled: (accountId: string, enabled: boolean) => void
+  setRecoveryIssue: (accountId: string, issue: ArkRecoveryIssue) => void
   updateBalance: (accountId: string, balance: ArkBalance) => void
   updateOnchainBalance: (accountId: string, balance: ArkOnchainBalance) => void
   updateStats: (accountId: string, stats: Partial<ArkAccountStats>) => void
@@ -85,7 +93,26 @@ export const useArkStore = create<ArkState & ArkAction>()(
           boardFundingTxids: [],
           boardIntents: {},
           onchainBalances: {},
+          recoveryNotices: {},
           stats: {}
+        }),
+      clearRecoveryIssue: (accountId) =>
+        set((state) => {
+          const { [accountId]: _r, ...recoveryNotices } = state.recoveryNotices
+          return { recoveryNotices }
+        }),
+      dismissRecoveryIssue: (accountId) =>
+        set((state) => {
+          const notice = state.recoveryNotices[accountId]
+          if (!notice) {
+            return state
+          }
+          return {
+            recoveryNotices: {
+              ...state.recoveryNotices,
+              [accountId]: { ...notice, isDismissed: true }
+            }
+          }
         }),
       markBoardIntentCosigned: (address, board) =>
         set((state) => {
@@ -101,12 +128,15 @@ export const useArkStore = create<ArkState & ArkAction>()(
           }
         }),
       onchainBalances: {},
+      recoveryNotices: {},
       removeAccount: (accountId) =>
         set((state) => {
           const { [accountId]: _b, ...remainingBalances } = state.balances
           const { [accountId]: _s, ...remainingStats } = state.stats
           const { [accountId]: _o, ...remainingOnchainBalances } =
             state.onchainBalances
+          const { [accountId]: _r, ...remainingRecoveryNotices } =
+            state.recoveryNotices
           // boardFundingTxids stay: replacing a funding tx would still orphan
           // the board, and its funds outlive the account.
           return {
@@ -121,6 +151,7 @@ export const useArkStore = create<ArkState & ArkAction>()(
               )
             ),
             onchainBalances: remainingOnchainBalances,
+            recoveryNotices: remainingRecoveryNotices,
             stats: remainingStats
           }
         }),
@@ -131,6 +162,18 @@ export const useArkStore = create<ArkState & ArkAction>()(
           )
           return {
             autoBoardDisabledIds: enabled ? others : [...others, accountId]
+          }
+        }),
+      setRecoveryIssue: (accountId, issue) =>
+        set((state) => {
+          if (state.recoveryNotices[accountId]?.issue === issue) {
+            return state
+          }
+          return {
+            recoveryNotices: {
+              ...state.recoveryNotices,
+              [accountId]: { isDismissed: false, issue }
+            }
           }
         }),
       stats: {},
@@ -163,6 +206,7 @@ export const useArkStore = create<ArkState & ArkAction>()(
         boardFundingTxids: state.boardFundingTxids,
         boardIntents: state.boardIntents,
         onchainBalances: state.onchainBalances,
+        recoveryNotices: state.recoveryNotices,
         stats: state.stats
       }),
       storage: createJSONStorage(() => mmkvStorage),

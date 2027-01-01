@@ -56,6 +56,7 @@ export function restoreArkStoreFromBackup(
   data: ArkBackupSection | undefined
 ): void {
   const store = useArkStore.getState()
+  const { recoveryNotices } = store
   store.clearAllData()
   useArkSwapsStore.getState().clearAllData()
   useArkExitClaimsStore.getState().clearAllData()
@@ -67,6 +68,15 @@ export function restoreArkStoreFromBackup(
   }
   for (const account of data.accounts ?? []) {
     store.addAccount(account)
+    // An account already on this device keeps its Ark wallet, which may not
+    // report the issue again.
+    const notice = recoveryNotices[account.id]
+    if (notice) {
+      store.setRecoveryIssue(account.id, notice.issue)
+    }
+    if (notice?.isDismissed) {
+      store.dismissRecoveryIssue(account.id)
+    }
   }
   if (data.balances) {
     for (const [accountId, balance] of Object.entries(data.balances)) {

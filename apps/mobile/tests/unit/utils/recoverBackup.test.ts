@@ -52,7 +52,8 @@ jest.mock<typeof import('@/utils/restoreRollback')>(
       keySecrets: [],
       lockedData: [],
       nostrAccountSecrets: [],
-      nostrIdentitySecrets: []
+      nostrIdentitySecrets: [],
+      passwordJournals: []
     })
   })
 )

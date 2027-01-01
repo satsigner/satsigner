@@ -8,6 +8,7 @@ import { toast } from 'sonner-native'
 import { SSIconScanNFC } from '@/components/icons'
 import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
+import SSDeveloperRoute from '@/components/SSDeveloperRoute'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
 import {
@@ -96,7 +97,7 @@ function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-export default function DeveloperNfc() {
+function DeveloperNfcScreen() {
   const router = useRouter()
   const emitter = useNFCEmitter()
   const reader = useNFCReader()
@@ -594,6 +595,14 @@ export default function DeveloperNfc() {
         </SSScrollView>
       </SSMainLayout>
     </>
+  )
+}
+
+export default function DeveloperNfc() {
+  return (
+    <SSDeveloperRoute>
+      <DeveloperNfcScreen />
+    </SSDeveloperRoute>
   )
 }
 

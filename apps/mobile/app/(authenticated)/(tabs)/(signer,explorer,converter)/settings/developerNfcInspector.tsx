@@ -7,6 +7,7 @@ import { toast } from 'sonner-native'
 
 import { SSIconScanNFC } from '@/components/icons'
 import SSButton from '@/components/SSButton'
+import SSDeveloperRoute from '@/components/SSDeveloperRoute'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
 import { useNfcPulseStyle } from '@/hooks/useNfcPulseStyle'
@@ -50,7 +51,7 @@ function extractInspectedPayload(result: NFCReadResult): InspectedPayload {
   }
 }
 
-export default function DeveloperNfcInspector() {
+function DeveloperNfcInspectorScreen() {
   const router = useRouter()
   const reader = useNFCReader()
 
@@ -284,6 +285,14 @@ export default function DeveloperNfcInspector() {
         </SSScrollView>
       </SSMainLayout>
     </>
+  )
+}
+
+export default function DeveloperNfcInspector() {
+  return (
+    <SSDeveloperRoute>
+      <DeveloperNfcInspectorScreen />
+    </SSDeveloperRoute>
   )
 }
 

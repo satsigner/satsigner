@@ -1,5 +1,5 @@
 import { router } from 'expo-router'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { SetStateAction } from 'react'
 import { toast } from 'sonner-native'
 
@@ -139,6 +139,14 @@ function usePinAuth({
   const [tries, setTries] = useState(0)
   const [verifying, setVerifying] = useState(false)
   const verifyingRef = useRef(false)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   const pin =
     enteredPin ?? (pinLength === undefined ? null : emptyPin(pinLength))
@@ -223,7 +231,12 @@ function usePinAuth({
 
     // checkPin resets the persisted tries as soon as the PIN matches.
     const { duressPinEnabled } = useAuthStore.getState()
+    // The check takes a moment, and closing the prompt meanwhile cancels what
+    // it was for.
     const result = await verifyPin(inputPin, duressPinEnabled, async () => {
+      if (!mountedRef.current) {
+        return
+      }
       setTries(0)
       await onSuccess()
     })
