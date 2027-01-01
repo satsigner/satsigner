@@ -2,7 +2,7 @@ import * as FileSystem from 'expo-file-system/legacy'
 import * as Sharing from 'expo-sharing'
 import { Platform, Share } from 'react-native'
 
-import { saveDocument } from '@/modules/saf-save'
+import { copyDocument, saveDocument } from '@/modules/saf-save'
 import {
   deleteCopiedFiles,
   saveExistingFile,
@@ -13,6 +13,7 @@ import {
 } from '@/utils/filesystem'
 
 jest.mock<typeof import('@/modules/saf-save')>('@/modules/saf-save', () => ({
+  copyDocument: jest.fn(),
   saveDocument: jest.fn()
 }))
 
@@ -57,6 +58,7 @@ const mockReadAsString = jest.mocked(FileSystem.readAsStringAsync)
 const mockWriteAsString = jest.mocked(FileSystem.writeAsStringAsync)
 const mockDelete = jest.mocked(FileSystem.deleteAsync)
 const mockSaveDocument = jest.mocked(saveDocument)
+const mockCopyDocument = jest.mocked(copyDocument)
 
 const SRC_URI = 'file:///doc/ark/acc-1/bark.db'
 const DIALOG = 'Export wallet database'
@@ -244,9 +246,8 @@ describe('saveExistingFile', () => {
       Platform.OS = 'android'
     })
 
-    it('writes the file through the native save-as picker', async () => {
-      mockReadAsString.mockResolvedValueOnce('base64data')
-      mockSaveDocument.mockResolvedValueOnce(true)
+    it('copies the file natively through the save-as picker without base64', async () => {
+      mockCopyDocument.mockResolvedValueOnce(true)
 
       const didSave = await saveExistingFile({
         dialogTitle: DIALOG,
@@ -256,19 +257,15 @@ describe('saveExistingFile', () => {
       })
 
       expect(didSave).toBe(true)
-      expect(mockSaveDocument).toHaveBeenCalledWith(
-        FILENAME,
-        MIME,
-        'base64data',
-        'base64'
-      )
+      expect(mockCopyDocument).toHaveBeenCalledWith(SRC_URI, FILENAME, MIME)
+      expect(mockReadAsString).not.toHaveBeenCalled()
+      expect(mockSaveDocument).not.toHaveBeenCalled()
       expect(mockWriteAsString).not.toHaveBeenCalled()
       expect(mockShare).not.toHaveBeenCalled()
     })
 
     it('does not share when the save-as picker is cancelled', async () => {
-      mockReadAsString.mockResolvedValueOnce('base64data')
-      mockSaveDocument.mockResolvedValueOnce(false)
+      mockCopyDocument.mockResolvedValueOnce(false)
 
       const didSave = await saveExistingFile({
         dialogTitle: DIALOG,
@@ -278,6 +275,7 @@ describe('saveExistingFile', () => {
       })
 
       expect(didSave).toBe(false)
+      expect(mockReadAsString).not.toHaveBeenCalled()
       expect(mockShare).not.toHaveBeenCalled()
     })
   })
