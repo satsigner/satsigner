@@ -17,6 +17,12 @@ type CollectOptions = {
    * when missing a slow relay's newer event would lose data.
    */
   waitForEveryRelay?: boolean
+  /**
+   * Throw NostrRelayTimeoutError instead of returning what arrived so far when
+   * a connected relay stays silent until the deadline. Use it when the result
+   * is published back as a replacement.
+   */
+  rejectIncomplete?: boolean
 }
 
 /**
@@ -27,7 +33,7 @@ type CollectOptions = {
 function subscribeAndCollect(
   ndk: NDK,
   filter: NDKFilter,
-  { waitForEveryRelay = false }: CollectOptions
+  { rejectIncomplete = false, waitForEveryRelay = false }: CollectOptions
 ): Promise<Set<NDKEvent>> {
   return new Promise((resolve, reject) => {
     const state = { settled: false }
@@ -35,14 +41,18 @@ function subscribeAndCollect(
     const closedRelayUrls = new Set<string>()
     const sub = ndk.subscribe(filter, { closeOnEose: false })
 
-    function finish(answered: boolean) {
-      if (state.settled) {
-        return
-      }
+    function settle() {
       state.settled = true
       clearTimeout(timer)
       clearInterval(answerCheck)
       sub.stop()
+    }
+
+    function finish(answered: boolean) {
+      if (state.settled) {
+        return
+      }
+      settle()
       if (!answered && collected.size === 0) {
         reject(new NostrRelayTimeoutError('No relay answered the REQ'))
         return
@@ -62,10 +72,19 @@ function subscribeAndCollect(
       )
     }
 
-    const timer = setTimeout(
-      () => finish(sub.eosesSeen.size > 0),
-      NOSTR_COLLECT_TIMEOUT_MS
-    )
+    function handleDeadline() {
+      if (state.settled) {
+        return
+      }
+      if (rejectIncomplete && !haveConnectedRelaysAnswered()) {
+        settle()
+        reject(new NostrRelayTimeoutError('A relay did not answer the REQ'))
+        return
+      }
+      finish(sub.eosesSeen.size > 0)
+    }
+
+    const timer = setTimeout(handleDeadline, NOSTR_COLLECT_TIMEOUT_MS)
 
     sub.on('event', (event: NDKEvent) => {
       collected.add(event)

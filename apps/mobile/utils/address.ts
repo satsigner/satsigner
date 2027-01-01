@@ -66,6 +66,7 @@ export function isChangeOutputLabel(label: string): boolean {
   return (
     lower === defaultChange ||
     lower.startsWith('[change]') ||
+    lower.startsWith('[decoy]') ||
     lower.includes('[change for]')
   )
 }

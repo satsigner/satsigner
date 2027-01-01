@@ -177,7 +177,12 @@ describe('nostr cache db', () => {
 
   describe('cacheProfile', () => {
     it('only replaces a cached profile with a newer one', () => {
-      cacheProfile('PUBKEY', { displayName: 'Alice' }, 'ev-1', 200)
+      cacheProfile(
+        'PUBKEY',
+        { about: 'Bio text', displayName: 'Alice' },
+        'ev-1',
+        200
+      )
 
       const [[sql, params]] = execute.mock.calls
       expect(sql).toMatch(/ON CONFLICT\(pubkey\) DO UPDATE/)
@@ -185,7 +190,8 @@ describe('nostr cache db', () => {
         /WHERE excluded\.created_at >= nostr_profile_cache\.created_at/
       )
       expect(params?.[0]).toBe('pubkey')
-      expect(params?.[7]).toBe(200)
+      expect(params?.[2]).toBe('Bio text')
+      expect(params?.[8]).toBe(200)
     })
   })
 
@@ -220,6 +226,7 @@ describe('nostr cache db', () => {
       execute.mockReturnValue(
         mockQueryResult([
           {
+            about: null,
             banner: null,
             cached_at: 1_700_000_100,
             created_at: 1_700_000_000,
@@ -234,6 +241,7 @@ describe('nostr cache db', () => {
       )
 
       expect(getCachedProfile('PUBKEY-1')).toStrictEqual({
+        about: undefined,
         banner: undefined,
         cached_at: 1_700_000_100,
         created_at: 1_700_000_000,

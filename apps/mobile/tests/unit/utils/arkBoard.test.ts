@@ -1,6 +1,7 @@
 import {
   formatArkBoardConfirmationsTime,
   formatArkBoardEta,
+  formatPendingBoardMessage,
   getArkAutoBoardStatus,
   getArkBoardEta,
   getArkMinBoardAmount,
@@ -175,6 +176,20 @@ describe('getArkAutoBoardStatus', () => {
   it('reports waitingForFunds when there is no balance', () => {
     const status = getArkAutoBoardStatus(baseState)
     expect(status).toBe('waitingForFunds')
+  })
+})
+
+describe('formatPendingBoardMessage', () => {
+  it('keeps the pending status when the server has no confirmation estimate', () => {
+    expect(formatPendingBoardMessage(undefined)).toBe(
+      'Pending sats are not yet included in your Ark balance.'
+    )
+  })
+
+  it('states the requirement from broadcast rather than a countdown', () => {
+    expect(formatPendingBoardMessage(formatArkBoardConfirmationsTime(6))).toBe(
+      'Sats enter your Ark balance after 6 confirmations (~1h) from broadcast.'
+    )
   })
 })
 

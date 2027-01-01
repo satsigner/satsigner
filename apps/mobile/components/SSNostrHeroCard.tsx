@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
 
 import SSIconCheckCircleThin from '@/components/icons/SSIconCheckCircleThin'
@@ -9,6 +9,7 @@ import SSIconCircleXThin from '@/components/icons/SSIconCircleXThin'
 import SSIconLightning from '@/components/icons/SSIconLightning'
 import SSClipboardCopy from '@/components/SSClipboardCopy'
 import SSFullscreenImageViewer from '@/components/SSFullscreenImageViewer'
+import SSPressable from '@/components/SSPressable'
 import SSRemoteImage from '@/components/SSRemoteImage'
 import SSText from '@/components/SSText'
 import { NOSTR_PRIVACY_MASK } from '@/constants/nostr'
@@ -76,6 +77,7 @@ function buildConnectedLabel(
 }
 
 type SSNostrHeroCardProps = {
+  about?: string
   identity: NostrIdentity
   configuredRelayCount?: number
   connectionInfo?: NostrRelayConnectionInfo
@@ -85,6 +87,7 @@ type SSNostrHeroCardProps = {
 }
 
 function SSNostrHeroCard({
+  about,
   identity,
   configuredRelayCount = 0,
   connectionInfo,
@@ -93,21 +96,31 @@ function SSNostrHeroCard({
   style
 }: SSNostrHeroCardProps) {
   const { push } = useRouter()
-  const [profileImageExpanded, setProfileImageExpanded] = useState(false)
+  const [expandedImageUri, setExpandedImageUri] = useState<string | null>(null)
   const isNostrAllowed = useServiceAccess('nostr')
   const nip05Value = identity.nip05?.trim()
   const lud16Value = identity.lud16?.trim()
+  const aboutValue = about?.trim()
   const npubColor = generateColorFromNpub(identity.npub)
+  const profileImages = [
+    ...(identity.picture ? [identity.picture] : []),
+    ...(identity.banner ? [identity.banner] : [])
+  ]
 
   return (
     <View style={[styles.container, style]}>
       <View style={styles.bannerWrap}>
         {isNostrAllowed && !privacyMode && identity.banner ? (
-          <SSRemoteImage
-            uri={identity.banner}
-            style={[styles.banner, styles.bannerImage]}
-            resizeMode="cover"
-          />
+          <SSPressable
+            accessibilityRole="imagebutton"
+            onPress={() => setExpandedImageUri(identity.banner ?? null)}
+          >
+            <SSRemoteImage
+              uri={identity.banner}
+              style={[styles.banner, styles.bannerImage]}
+              resizeMode="cover"
+            />
+          </SSPressable>
         ) : (
           <View style={styles.bannerPlaceholder} />
         )}
@@ -132,12 +145,12 @@ function SSNostrHeroCard({
         {privacyMode ? (
           <View style={[styles.avatar, styles.avatarPlaceholder]} />
         ) : isNostrAllowed && identity.picture ? (
-          <Pressable
+          <SSPressable
             accessibilityRole="imagebutton"
-            onPress={() => setProfileImageExpanded(true)}
+            onPress={() => setExpandedImageUri(identity.picture ?? null)}
           >
             <SSRemoteImage uri={identity.picture} style={styles.avatar} />
-          </Pressable>
+          </SSPressable>
         ) : (
           <View style={[styles.avatar, styles.avatarPlaceholder]}>
             <SSText size="4xl" weight="bold">
@@ -216,7 +229,7 @@ function SSNostrHeroCard({
           </SSText>
         )}
         {connectionInfo ? (
-          <Pressable
+          <SSPressable
             accessibilityRole="link"
             onPress={() => push(nostrAccountHref(identity.npub, 'relays'))}
           >
@@ -238,7 +251,18 @@ function SSNostrHeroCard({
                   ? buildConnectedLabel(connectionInfo, configuredRelayCount)
                   : buildDisconnectLabel(connectionInfo)}
             </SSText>
-          </Pressable>
+          </SSPressable>
+        ) : null}
+        {!privacyMode && aboutValue ? (
+          <SSText
+            center
+            color="muted"
+            numberOfLines={3}
+            size="sm"
+            style={styles.aboutText}
+          >
+            {aboutValue}
+          </SSText>
         ) : null}
         {identity.isWatchOnly && (
           <SSText size="xs" color="muted" uppercase>
@@ -247,15 +271,21 @@ function SSNostrHeroCard({
         )}
       </SSVStack>
       <SSFullscreenImageViewer
-        uri={identity.picture ?? null}
-        visible={profileImageExpanded}
-        onClose={() => setProfileImageExpanded(false)}
+        uri={expandedImageUri}
+        uris={profileImages}
+        visible={expandedImageUri !== null}
+        onClose={() => setExpandedImageUri(null)}
       />
     </View>
   )
 }
 
 const styles = StyleSheet.create({
+  aboutText: {
+    lineHeight: 19,
+    marginTop: 4,
+    paddingHorizontal: 8
+  },
   avatar: {
     borderColor: 'rgba(255, 255, 255, 0.15)',
     borderRadius: 40,

@@ -291,9 +291,14 @@ describe('getProfileFromKind0Content', () => {
   it('reads the profile fields of kind 0 content', () => {
     expect(
       getProfileFromKind0Content(
-        JSON.stringify({ lud16: 'me@example.com', name: 'Satoshi' })
+        JSON.stringify({
+          about: 'Bitcoin builder',
+          lud16: 'me@example.com',
+          name: 'Satoshi'
+        })
       )
     ).toStrictEqual({
+      about: 'Bitcoin builder',
       banner: undefined,
       displayName: 'Satoshi',
       lud16: 'me@example.com',
@@ -319,6 +324,7 @@ describe('getProfileFromKind0Content', () => {
         })
       )
     ).toStrictEqual({
+      about: undefined,
       banner: undefined,
       displayName: 'Satoshi',
       lud16: undefined,
