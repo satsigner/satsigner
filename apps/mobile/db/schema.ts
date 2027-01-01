@@ -473,6 +473,10 @@ ALTER TABLE accounts ADD COLUMN password_protected INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE accounts ADD COLUMN locked_data TEXT
 `
 
+const SCHEMA_V20 = `
+ALTER TABLE nostr_profile_cache ADD COLUMN about TEXT
+`
+
 const SCHEMAS = [
   SCHEMA_V1,
   SCHEMA_V2,
@@ -492,7 +496,8 @@ const SCHEMAS = [
   SCHEMA_V16,
   SCHEMA_V17,
   SCHEMA_V18,
-  SCHEMA_V19
+  SCHEMA_V19,
+  SCHEMA_V20
 ]
 const CURRENT_VERSION = SCHEMAS.length
 

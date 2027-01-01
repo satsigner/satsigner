@@ -1,6 +1,8 @@
 import {
+  buildNip10ReplyTags,
   getRelayHintForEventId,
   getReplyParentEventIdHex,
+  getThreadRootEventIdHex,
   noteLooksLikeReply
 } from '@/utils/nostrNoteThread'
 
@@ -98,6 +100,58 @@ describe('nostrNoteThread', () => {
     it('returns undefined when no ws hint', () => {
       const tags: string[][] = [['e', PARENT, '', 'reply']]
       expect(getRelayHintForEventId(tags, PARENT)).toBeUndefined()
+    })
+  })
+
+  describe('getThreadRootEventIdHex', () => {
+    it('returns explicit root marker when present', () => {
+      const tags: string[][] = [
+        ['e', ROOT, 'wss://a.example', 'root'],
+        ['e', PARENT, 'wss://b.example', 'reply']
+      ]
+      expect(getThreadRootEventIdHex(tags)).toBe(ROOT)
+    })
+
+    it('ignores mention-only e tags', () => {
+      const tags: string[][] = [['e', ROOT, '', 'mention']]
+      expect(getThreadRootEventIdHex(tags)).toBeNull()
+    })
+  })
+
+  describe('buildNip10ReplyTags', () => {
+    const AUTHOR_A = '1'.repeat(64)
+    const AUTHOR_B = '2'.repeat(64)
+
+    it('marks a reply to a root note with a single root e tag and p tag', () => {
+      const tags = buildNip10ReplyTags(
+        { id: ROOT, pubkey: AUTHOR_A, tags: [] },
+        'wss://relay.damus.io'
+      )
+      expect(tags).toStrictEqual([
+        ['e', ROOT, 'wss://relay.damus.io', 'root'],
+        ['p', AUTHOR_A]
+      ])
+    })
+
+    it('preserves root and adds reply marker when replying inside a thread', () => {
+      const tags = buildNip10ReplyTags(
+        {
+          id: PARENT,
+          pubkey: AUTHOR_B,
+          tags: [
+            ['e', ROOT, 'wss://a.example', 'root'],
+            ['p', AUTHOR_A],
+            ['p', AUTHOR_B]
+          ]
+        },
+        'wss://b.example'
+      )
+      expect(tags).toStrictEqual([
+        ['e', ROOT, 'wss://a.example', 'root'],
+        ['e', PARENT, 'wss://b.example', 'reply'],
+        ['p', AUTHOR_B],
+        ['p', AUTHOR_A]
+      ])
     })
   })
 })

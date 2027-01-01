@@ -316,6 +316,7 @@ function optionalString(value: unknown): string | undefined {
 }
 
 const KIND0_KEYS_BY_FIELD: Record<keyof NostrKind0Profile, string[]> = {
+  about: ['about'],
   banner: ['banner'],
   displayName: ['name', 'display_name'],
   lud16: ['lud16'],
@@ -331,6 +332,7 @@ const KIND0_FALLBACK_KEYS_BY_FIELD: Partial<
 }
 
 const KIND0_PROFILE_FIELDS: (keyof NostrKind0Profile)[] = [
+  'about',
   'banner',
   'displayName',
   'lud16',
@@ -404,12 +406,13 @@ export function getProfileFromKind0Content(
     optionalString(content.name) ??
     optionalString(content.display_name) ??
     optionalString(content.username)
+  const about = optionalString(content.about)
   const picture = optionalSafeHttpUrl(content.picture)
   const banner = optionalSafeHttpUrl(content.banner)
   const nip05 = optionalString(content.nip05)
   const lud16 = optionalString(content.lud16)
-  if (!displayName && !picture && !banner && !nip05 && !lud16) {
+  if (!displayName && !about && !picture && !banner && !nip05 && !lud16) {
     return null
   }
-  return { banner, displayName, lud16, nip05, picture }
+  return { about, banner, displayName, lud16, nip05, picture }
 }

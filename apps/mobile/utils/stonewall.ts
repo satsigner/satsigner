@@ -12,7 +12,7 @@ export const CHART_REMAINING_BALANCE_LOCAL_ID = 'remainingBalance'
 
 const DEFAULT_SCRIPT_TYPE: ScriptVersionType = 'P2WPKH'
 const MIN_HYDRATED_FEE_RATE = 1
-const STONEWALL_FAKE_MIX_LOCAL_ID_PREFIX = 'stonewallFakeMix'
+export const STONEWALL_FAKE_MIX_LOCAL_ID_PREFIX = 'stonewallFakeMix'
 const STONEWALL_CHANGE_LOCAL_ID_PREFIX = 'stonewallChange'
 
 export type StonewallPaymentContext = {

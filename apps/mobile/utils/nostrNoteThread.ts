@@ -83,3 +83,68 @@ export function getRelayHintForEventId(
   }
   return undefined
 }
+
+/**
+ * Extracts the NIP-10 root event id of a note, if it is already part of a
+ * thread. Returns null when the note itself is a root note.
+ */
+export function getThreadRootEventIdHex(tags: string[][]): string | null {
+  const eTags = listValidETags(tags)
+  if (eTags.length === 0) {
+    return null
+  }
+  const rootMarked = eTags.find((t) => eMarkerNorm(t) === 'root')
+  if (rootMarked) {
+    return rootMarked[1]
+  }
+  const nonMention = eTags.filter((t) => eMarkerNorm(t) !== 'mention')
+  if (nonMention.length === 0) {
+    return null
+  }
+  return nonMention[0][1]
+}
+
+/**
+ * Builds NIP-10 compliant `e` and `p` tags for a kind 1 reply to `parent`.
+ * Preserves the thread `root` marker when replying inside an existing thread,
+ * and copies parent `p` tags (deduped) so everyone in the thread is notified.
+ */
+export function buildNip10ReplyTags(
+  parent: {
+    id: string
+    pubkey: string
+    tags: string[][]
+  },
+  relayHint = ''
+): string[][] {
+  const tags: string[][] = []
+  const existingRootId = getThreadRootEventIdHex(parent.tags)
+
+  if (existingRootId && existingRootId !== parent.id) {
+    const existingRootRelay =
+      getRelayHintForEventId(parent.tags, existingRootId) ?? relayHint
+    tags.push(['e', existingRootId, existingRootRelay, 'root'])
+    tags.push(['e', parent.id, relayHint, 'reply'])
+  } else {
+    tags.push(['e', parent.id, relayHint, 'root'])
+  }
+
+  const seenPubkeys = new Set<string>()
+  const addPTag = (pubkey: string) => {
+    const normalized = pubkey.trim().toLowerCase()
+    if (!normalized || seenPubkeys.has(normalized)) {
+      return
+    }
+    seenPubkeys.add(normalized)
+    tags.push(['p', normalized])
+  }
+
+  addPTag(parent.pubkey)
+  for (const tag of parent.tags) {
+    if (tag[0] === 'p' && typeof tag[1] === 'string') {
+      addPTag(tag[1])
+    }
+  }
+
+  return tags
+}

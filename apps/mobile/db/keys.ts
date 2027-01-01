@@ -85,6 +85,8 @@ const nostrKeys = {
     ['nostr', 'identity', 'note-reactions', eventId, relaysKey] as const,
   identityNoteReactionsOnAnyRelays: (eventId: string) =>
     ['nostr', 'identity', 'note-reactions', eventId] as const,
+  identityNoteReplies: (eventId: string, relaysKey: string) =>
+    ['nostr', 'identity', 'note-replies', eventId, relaysKey] as const,
   identityNoteZaps: (eventId: string, relaysKey: string) =>
     ['nostr', 'identity', 'note-zaps', eventId, relaysKey] as const,
   identityNotes: (npub: string, relaysKey: string, kindFilterId: string) =>
