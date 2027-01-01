@@ -58,6 +58,7 @@ See [FEATURES.md](FEATURES.md) for the full list and [ABOUT.md](ABOUT.md) for de
 ## Inspiration
 
 - [Sparrow](https://github.com/sparrowwallet/sparrow) — native Bitcoin wallet and UTXO management
+- [Bitcoin Safe](https://bitcoin-safe.org/en/) — desktop Bitcoin savings wallet with multisig and Nostr sync
 - [FullyNoded](https://github.com/Fonta1n3/FullyNoded) — iOS Bitcoin full node management
 - [BitFeed](https://github.com/bitfeed-project/bitfeed) — Bitcoin block and transaction visualization
 - [Mempool.space](https://github.com/mempool/mempool) — block explorer and mempool analytics
@@ -71,6 +72,7 @@ See [FEATURES.md](FEATURES.md) for the full list and [ABOUT.md](ABOUT.md) for de
 - [Website](https://satsigner.com)
 - [Issue tracker](https://github.com/satsigner/satsigner/issues)
 - [Nostr](https://njump.me/npub1dhfmwt3jtknnswe8tmh3cesnrwjxvsexu93tcps9yagfkn3n4epsa3d8yn)
+- [X](https://x.com/satsigner)
 - [Matrix](https://matrix.to/#/%23satsigner-contributors%3Amatrix.org)
 
 ## License
