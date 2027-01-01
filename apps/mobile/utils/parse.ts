@@ -5,6 +5,7 @@ import type { Account, Key } from '@/types/models/Account'
 import type { Address } from '@/types/models/Address'
 import type { Output } from '@/types/models/Output'
 
+import { dedupeIgnoringCase } from './array'
 import { getUtxoOutpoint } from './outpoint'
 
 type AccountAddressesSource = Pick<
@@ -165,30 +166,15 @@ function normalizeUtxoLabelForDisplay(rawLabel: string): string {
   if (label.includes('[missing') && label.includes('txlabel')) {
     return t('sign.changeAddressLabelDefault')
   }
-  const trimmed = label.trim()
-  if (trimmed.includes(',')) {
-    const parts = trimmed
-      .split(',')
-      .map((part) => part.trim())
-      .filter(Boolean)
-    if (
-      parts.length > 1 &&
-      parts.every((part) => CHANGE_OR_DECOY_PREFIX.test(part))
-    ) {
-      const seen = new Set<string>()
-      const unique: string[] = []
-      for (const part of parts) {
-        const key = part.toLowerCase()
-        if (!seen.has(key)) {
-          seen.add(key)
-          unique.push(part)
-        }
-      }
-      return parseLabelTags(unique.join(', '), tags)
-    }
-  }
+  const parts = label
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)
+  const isRepeatedChange =
+    parts.length > 1 && parts.every((part) => CHANGE_OR_DECOY_PREFIX.test(part))
+  const text = isRepeatedChange ? dedupeIgnoringCase(parts).join(', ') : label
   // Include tags so tag-only labels (e.g. "#alpha") are visible, not "No label".
-  return parseLabelTags(trimmed, tags)
+  return parseLabelTags(text, tags)
 }
 
 // Appends to the raw text: parseLabel drops everything after the first "#",

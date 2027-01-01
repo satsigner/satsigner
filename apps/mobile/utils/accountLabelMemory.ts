@@ -66,6 +66,26 @@ function applyAddrLabelToAccount(
   return { ...account, addresses, labels, transactions, utxos }
 }
 
+/**
+ * The label a labelled transaction gives one of its outputs or addresses, or
+ * undefined when the label already there has to stay.
+ */
+function labelFromTransaction(
+  existing: Label | undefined,
+  txLabel: string,
+  isInternal: boolean
+): string | undefined {
+  if (!isInternal || !txLabel.trim()) {
+    return existing ? undefined : txLabel
+  }
+  if (!existing) {
+    return formatChangeLabel(txLabel)
+  }
+  return isBareChangeLabel(existing.label)
+    ? upgradeBareChangeLabel(existing.label, txLabel)
+    : undefined
+}
+
 function applyTxLabelToAccount(
   account: Account,
   txid: string,
@@ -90,61 +110,38 @@ function applyTxLabelToAccount(
     tx.id === txid ? { ...tx, label } : tx
   )
 
-  const changeLabel = label.trim() ? formatChangeLabel(label) : label
-
   const utxos = account.utxos.map((utxo) => {
     if (utxo.txid !== txid) {
       return utxo
     }
     const ref = `${utxo.txid}:${utxo.vout}`
-    const existing = labels[ref]
-    const isInternal = utxo.keychain === 'internal'
-    const canReplaceBareChange =
-      isInternal &&
-      Boolean(label.trim()) &&
-      isBareChangeLabel(existing?.label ?? '')
-    if (!existing || canReplaceBareChange) {
-      const nextLabel = canReplaceBareChange
-        ? upgradeBareChangeLabel(existing?.label ?? '', label)
-        : isInternal
-          ? changeLabel
-          : label
-      labels[ref] = {
-        ...(existing ?? { ref, type: 'output' }),
-        label: nextLabel,
-        ref,
-        type: 'output'
-      }
-      return { ...utxo, label: nextLabel }
+    const nextLabel = labelFromTransaction(
+      labels[ref],
+      label,
+      utxo.keychain === 'internal'
+    )
+    if (nextLabel === undefined) {
+      return utxo
     }
-    return utxo
+    labels[ref] = { ...labels[ref], label: nextLabel, ref, type: 'output' }
+    return { ...utxo, label: nextLabel }
   })
 
   const addresses = account.addresses.map((entry) => {
-    if (!outputAddresses.has(entry.address)) {
+    const ref = entry.address
+    if (!outputAddresses.has(ref)) {
       return entry
     }
-    const existing = labels[entry.address]
-    const isInternal = entry.keychain === 'internal'
-    const canReplaceBareChange =
-      isInternal &&
-      Boolean(label.trim()) &&
-      isBareChangeLabel(existing?.label ?? '')
-    if (!existing || canReplaceBareChange) {
-      const nextLabel = canReplaceBareChange
-        ? upgradeBareChangeLabel(existing?.label ?? '', label)
-        : isInternal
-          ? changeLabel
-          : label
-      labels[entry.address] = {
-        ...(existing ?? { ref: entry.address, type: 'addr' }),
-        label: nextLabel,
-        ref: entry.address,
-        type: 'addr'
-      }
-      return { ...entry, label: nextLabel }
+    const nextLabel = labelFromTransaction(
+      labels[ref],
+      label,
+      entry.keychain === 'internal'
+    )
+    if (nextLabel === undefined) {
+      return entry
     }
-    return entry
+    labels[ref] = { ...labels[ref], label: nextLabel, ref, type: 'addr' }
+    return { ...entry, label: nextLabel }
   })
 
   return { ...account, addresses, labels, transactions, utxos }

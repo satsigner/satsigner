@@ -5,6 +5,7 @@ import type { Output } from '@/types/models/Output'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
 import { isChangeOutputLabel } from '@/utils/address'
+import { dedupeIgnoringCase } from '@/utils/array'
 import { formatAddress } from '@/utils/format'
 import { parseLabel, parseLabelTags } from '@/utils/parse'
 
@@ -32,24 +33,6 @@ function extractLabelParts(rawLabel: string): {
 function getChangeOutputRole(rawLabel: string): ChangeOutputRole {
   const { text } = extractLabelParts(rawLabel)
   return DECOY_PREFIX_PATTERN.test(text) ? 'decoy' : 'change'
-}
-
-function dedupeStrings(values: string[]): string[] {
-  const seen = new Set<string>()
-  const unique: string[] = []
-  for (const value of values) {
-    const trimmed = value.trim()
-    if (!trimmed) {
-      continue
-    }
-    const key = trimmed.toLowerCase()
-    if (seen.has(key)) {
-      continue
-    }
-    seen.add(key)
-    unique.push(trimmed)
-  }
-  return unique
 }
 
 function stripChangePrefix(text: string): string {
@@ -102,7 +85,7 @@ function dedupeRepeatedChangeLabel(rawLabel: string): string {
   if (parts.length < 2 || !parts.every(isChangeOutputLabel)) {
     return trimmedRaw
   }
-  const unique = dedupeStrings(parts)
+  const unique = dedupeIgnoringCase(parts)
   if (unique.length === parts.length) {
     return trimmedRaw
   }
@@ -116,7 +99,7 @@ function formatChangeLabel(
 ): string {
   const { tags: contextTags, text: contextText } = extractLabelParts(context)
   const cleanContext = stripChangePrefix(contextText)
-  const mergedTags = dedupeStrings([...contextTags, ...inheritedTags])
+  const mergedTags = dedupeIgnoringCase([...contextTags, ...inheritedTags])
 
   const bareKey =
     role === 'decoy'
@@ -156,7 +139,7 @@ function extractInheritedInputTags(inputs: Pick<Utxo, 'label'>[]): string[] {
       }
     }
   }
-  return dedupeStrings(tags)
+  return dedupeIgnoringCase(tags)
 }
 
 function extractInputProvenance(inputs: Pick<Utxo, 'label'>[]): string {
@@ -168,12 +151,12 @@ function extractInputProvenance(inputs: Pick<Utxo, 'label'>[]): string {
       sources.push(cleaned)
     }
   }
-  return dedupeStrings(sources)
+  return dedupeIgnoringCase(sources)
     .slice(0, MAX_PROVENANCE_SOURCES)
     .join(LABEL_SEPARATOR)
 }
 
-function isDefaultChange(output: Pick<Output, 'label'>): boolean {
+function isDefaultChangeOutput(output: Pick<Output, 'label'>): boolean {
   return output.label === t('sign.changeAddressLabelDefault')
 }
 
@@ -197,7 +180,7 @@ function resolveChangeContext(params: {
     (output) =>
       output.kind !== 'change' &&
       output.kind !== 'fakeMix' &&
-      !isDefaultChange(output)
+      !isDefaultChangeOutput(output)
   )
 
   if (
@@ -257,10 +240,10 @@ function deriveTxFallbackLabel(
   }
 
   if (recipientLabels.length > 0) {
-    return dedupeStrings(recipientLabels).join(LABEL_SEPARATOR)
+    return dedupeIgnoringCase(recipientLabels).join(LABEL_SEPARATOR)
   }
 
-  return dedupeStrings(changeContexts).join(LABEL_SEPARATOR)
+  return dedupeIgnoringCase(changeContexts).join(LABEL_SEPARATOR)
 }
 
 export {
@@ -271,6 +254,7 @@ export {
   formatChangeLabel,
   getChangeOutputRole,
   isBareChangeLabel,
+  isDefaultChangeOutput,
   resolveChangeContext,
   stripChangePrefix,
   upgradeBareChangeLabel

@@ -13,6 +13,7 @@ import { getAccountTotalBalance } from '@/utils/account'
 import {
   extractInheritedInputTags,
   formatChangeLabel,
+  isDefaultChangeOutput,
   resolveChangeContext
 } from '@/utils/autoLabel'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
@@ -22,6 +23,7 @@ import {
   selectTransactionPayee
 } from '@/utils/brantaPayee'
 import { removeReplacedTransaction } from '@/utils/feeReplacement'
+import { STONEWALL_FAKE_MIX_LOCAL_ID_PREFIX } from '@/utils/stonewall'
 import { getRawTransactionSizes } from '@/utils/transaction'
 import { sumUtxoValues } from '@/utils/utxo'
 import { annotateTransactionsWithWalletOwnership } from '@/utils/walletOwnership'
@@ -141,16 +143,10 @@ function getSentOutputVouts(
   )
 }
 
-const STONEWALL_DECOY_LOCAL_ID_PREFIX = 'stonewallFakeMix'
-
-function isDefaultChangeOutput(output: Pick<Output, 'label'>) {
-  return output.label === t('sign.changeAddressLabelDefault')
-}
-
 function isStonewallDecoyOutput(output: Pick<Output, 'kind' | 'localId'>) {
   return (
     output.kind === 'fakeMix' ||
-    Boolean(output.localId?.startsWith(STONEWALL_DECOY_LOCAL_ID_PREFIX))
+    Boolean(output.localId?.startsWith(STONEWALL_FAKE_MIX_LOCAL_ID_PREFIX))
   )
 }
 
