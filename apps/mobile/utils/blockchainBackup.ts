@@ -101,9 +101,12 @@ export function restoreBlockchainFromBackup(
       ...current.server,
       ...incoming.server
     })
+    // Always restore in manual (offline) mode so the app does not contact a
+    // restored server automatically before the user reviews it.
     store.updateConfig(network, {
       ...current.config,
-      ...incoming.config
+      ...incoming.config,
+      connectionMode: 'manual'
     })
   }
   restoreCustomServers(backup.customServers, store)
