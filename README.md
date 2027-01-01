@@ -9,9 +9,20 @@ Built on the [Bitcoin Development Kit (BDK)](https://bitcoindevkit.org/), Satsig
 
 ## Screenshots
 
-| See every sat                                                               | Build the transaction                                                                 | Sign together                                                              | One balance, every account                                                             |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| ![UTXO bubble chart](apps/mobile/zapstore/screenshots/01-see-every-sat.jpg) | ![Transaction builder](apps/mobile/zapstore/screenshots/02-build-the-transaction.jpg) | ![Multisig signing](apps/mobile/zapstore/screenshots/03-sign-together.jpg) | ![Account overview](apps/mobile/zapstore/screenshots/04-one-balance-every-account.jpg) |
+<table>
+  <tr>
+    <td><img src="apps/mobile/zapstore/screenshots/01-your-signer-dashboard.jpg" alt="Your signer dashboard" /></td>
+    <td><img src="apps/mobile/zapstore/screenshots/02-one-account-full-control.jpg" alt="One account, full control" /></td>
+    <td><img src="apps/mobile/zapstore/screenshots/03-see-every-sat.jpg" alt="See every sat" /></td>
+    <td><img src="apps/mobile/zapstore/screenshots/04-pick-your-inputs.jpg" alt="Pick your inputs" /></td>
+  </tr>
+  <tr>
+    <td><img src="apps/mobile/zapstore/screenshots/05-build-the-transaction.jpg" alt="Build the transaction" /></td>
+    <td><img src="apps/mobile/zapstore/screenshots/06-sign-together.jpg" alt="Sign together" /></td>
+    <td><img src="apps/mobile/zapstore/screenshots/07-sign-off-line.jpg" alt="Sign off-line" /></td>
+    <td><img src="apps/mobile/zapstore/screenshots/08-your-own-node.jpg" alt="Your own node" /></td>
+  </tr>
+</table>
 
 ## Download
 

@@ -14,8 +14,13 @@
 
 ## Interface
 
-| Offline signing                                                              | Address management                                                        | Connect your own node                                                   | Encrypted Nostr messages                                                |
-| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| ![Air-gapped signing](apps/mobile/zapstore/screenshots/05-sign-off-line.jpg) | ![Receive address](apps/mobile/zapstore/screenshots/06-a-new-address.jpg) | ![Your own node](apps/mobile/zapstore/screenshots/07-your-own-node.jpg) | ![Nostr messages](apps/mobile/zapstore/screenshots/08-messages-too.jpg) |
+<table>
+  <tr>
+    <td><img src="apps/mobile/zapstore/screenshots/05-build-the-transaction.jpg" alt="Build the transaction" /></td>
+    <td><img src="apps/mobile/zapstore/screenshots/06-sign-together.jpg" alt="Sign together" /></td>
+    <td><img src="apps/mobile/zapstore/screenshots/07-sign-off-line.jpg" alt="Sign off-line" /></td>
+    <td><img src="apps/mobile/zapstore/screenshots/08-your-own-node.jpg" alt="Your own node" /></td>
+  </tr>
+</table>
 
 See [FEATURES.md](FEATURES.md) for the complete feature list.
