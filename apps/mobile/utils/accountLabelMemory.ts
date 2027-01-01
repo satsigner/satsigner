@@ -1,6 +1,10 @@
 import type { Label } from '@/types/bips/329'
 import type { Account } from '@/types/models/Account'
-import { formatChangeLabel, isBareChangeLabel } from '@/utils/autoLabel'
+import {
+  formatChangeLabel,
+  isBareChangeLabel,
+  upgradeBareChangeLabel
+} from '@/utils/autoLabel'
 
 function applyAddrLabelToAccount(
   account: Account,
@@ -95,12 +99,16 @@ function applyTxLabelToAccount(
     const ref = `${utxo.txid}:${utxo.vout}`
     const existing = labels[ref]
     const isInternal = utxo.keychain === 'internal'
-    const nextLabel = isInternal ? changeLabel : label
     const canReplaceBareChange =
       isInternal &&
       Boolean(label.trim()) &&
       isBareChangeLabel(existing?.label ?? '')
     if (!existing || canReplaceBareChange) {
+      const nextLabel = canReplaceBareChange
+        ? upgradeBareChangeLabel(existing?.label ?? '', label)
+        : isInternal
+          ? changeLabel
+          : label
       labels[ref] = {
         ...(existing ?? { ref, type: 'output' }),
         label: nextLabel,
@@ -118,12 +126,16 @@ function applyTxLabelToAccount(
     }
     const existing = labels[entry.address]
     const isInternal = entry.keychain === 'internal'
-    const nextLabel = isInternal ? changeLabel : label
     const canReplaceBareChange =
       isInternal &&
       Boolean(label.trim()) &&
       isBareChangeLabel(existing?.label ?? '')
     if (!existing || canReplaceBareChange) {
+      const nextLabel = canReplaceBareChange
+        ? upgradeBareChangeLabel(existing?.label ?? '', label)
+        : isInternal
+          ? changeLabel
+          : label
       labels[entry.address] = {
         ...(existing ?? { ref: entry.address, type: 'addr' }),
         label: nextLabel,

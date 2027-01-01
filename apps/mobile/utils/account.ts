@@ -20,7 +20,8 @@ import {
   dedupeRepeatedChangeLabel,
   deriveTxFallbackLabel,
   formatChangeLabel,
-  isBareChangeLabel
+  isBareChangeLabel,
+  upgradeBareChangeLabel
 } from '@/utils/autoLabel'
 import { aesDecrypt, aesEncrypt, randomIv } from '@/utils/crypto'
 import { decryptKeySecret } from '@/utils/decryption'
@@ -215,7 +216,9 @@ export function updateAccountObjectLabels(account: Account) {
     if (!txLabel || isBareChangeLabel(txLabel)) {
       continue
     }
-    const derivedLabel = formatChangeLabel(txLabel)
+    const derivedLabel = utxo.label
+      ? upgradeBareChangeLabel(utxo.label, txLabel)
+      : formatChangeLabel(txLabel)
     const utxoRef = getUtxoOutpoint(utxo)
     labels[utxoRef] = {
       ...labels[utxoRef],

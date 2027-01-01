@@ -4,7 +4,11 @@ import type {
 } from 'react-native-nitro-sqlite'
 
 import type { Label } from '@/types/bips/329'
-import { formatChangeLabel } from '@/utils/autoLabel'
+import {
+  formatChangeLabel,
+  isBareChangeLabel,
+  upgradeBareChangeLabel
+} from '@/utils/autoLabel'
 
 import { bulkInsert } from '../bulkInsert'
 import { runTransaction } from '../connection'
@@ -244,21 +248,46 @@ function cascadeTxLabel(accountId: string, txid: string, label: string) {
     )
 
     if (hasLabel) {
-      // Upgrade bare "[change]" / "[decoy]" output labels on internal outputs
-      tx.execute(
-        `UPDATE labels SET label = ?
-         WHERE account_id = ? AND type = 'output'
-           AND LOWER(TRIM(label)) IN ('[change]', '[decoy]')
-           AND ref IN (
-             SELECT (o.tx_id || ':' || o.output_index)
-             FROM tx_outputs o
-             LEFT JOIN addresses a ON a.address = o.address AND a.account_id = o.account_id
-             LEFT JOIN utxos u ON u.txid = o.tx_id AND u.vout = o.output_index AND u.account_id = o.account_id
-             WHERE o.tx_id = ? AND o.account_id = ?
-               AND (a.keychain = 'internal' OR u.keychain = 'internal')
-           )`,
-        [changeLabel, accountId, txid, accountId]
+      // Upgrade bare "[change]" / "[decoy]" output labels on internal outputs,
+      // including tagged or repeated legacy forms, preserving each row's role and tags.
+      const internalOutputRows = tx.execute<{
+        label: string
+        output_index: number
+        ref: string
+      }>(
+        `SELECT l.ref, l.label, o.output_index
+         FROM labels l
+         JOIN tx_outputs o
+           ON l.ref = (o.tx_id || ':' || o.output_index)
+          AND l.account_id = o.account_id
+         LEFT JOIN addresses a ON a.address = o.address AND a.account_id = o.account_id
+         LEFT JOIN utxos u ON u.txid = o.tx_id AND u.vout = o.output_index AND u.account_id = o.account_id
+         WHERE l.account_id = ? AND l.type = 'output'
+           AND o.tx_id = ?
+           AND (a.keychain = 'internal' OR u.keychain = 'internal')`,
+        [accountId, txid]
       )
+      for (const row of internalOutputRows.rows._array) {
+        if (!isBareChangeLabel(row.label)) {
+          continue
+        }
+        const upgraded = upgradeBareChangeLabel(row.label, label)
+        tx.execute(
+          `UPDATE labels SET label = ?
+           WHERE account_id = ? AND ref = ? AND type = 'output'`,
+          [upgraded, accountId, row.ref]
+        )
+        tx.execute(
+          `UPDATE utxos SET label = ?
+           WHERE account_id = ? AND txid = ? AND vout = ?`,
+          [upgraded, accountId, txid, row.output_index]
+        )
+        tx.execute(
+          `UPDATE tx_outputs SET label = ?
+           WHERE account_id = ? AND tx_id = ? AND output_index = ?`,
+          [upgraded, accountId, txid, row.output_index]
+        )
+      }
     }
 
     tx.execute(
@@ -314,17 +343,31 @@ function cascadeTxLabel(accountId: string, txid: string, label: string) {
     )
 
     if (hasLabel) {
-      tx.execute(
-        `UPDATE labels SET label = ?
-         WHERE account_id = ? AND type = 'addr'
-           AND LOWER(TRIM(label)) IN ('[change]', '[decoy]')
-           AND ref IN (
-             SELECT o.address FROM tx_outputs o
-             JOIN addresses a ON a.address = o.address AND a.account_id = o.account_id
-             WHERE o.tx_id = ? AND o.account_id = ? AND a.keychain = 'internal'
-           )`,
-        [changeLabel, accountId, txid, accountId]
+      const internalAddrRows = tx.execute<{ label: string; ref: string }>(
+        `SELECT DISTINCT l.ref, l.label
+         FROM labels l
+         JOIN tx_outputs o ON l.ref = o.address AND l.account_id = o.account_id
+         JOIN addresses a ON a.address = o.address AND a.account_id = o.account_id
+         WHERE l.account_id = ? AND l.type = 'addr'
+           AND o.tx_id = ? AND a.keychain = 'internal'`,
+        [accountId, txid]
       )
+      for (const row of internalAddrRows.rows._array) {
+        if (!isBareChangeLabel(row.label)) {
+          continue
+        }
+        const upgraded = upgradeBareChangeLabel(row.label, label)
+        tx.execute(
+          `UPDATE labels SET label = ?
+           WHERE account_id = ? AND ref = ? AND type = 'addr'`,
+          [upgraded, accountId, row.ref]
+        )
+        tx.execute(
+          `UPDATE addresses SET label = ?
+           WHERE account_id = ? AND address = ?`,
+          [upgraded, accountId, row.ref]
+        )
+      }
     }
 
     tx.execute(

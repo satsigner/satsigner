@@ -4,9 +4,11 @@ import {
   extractInheritedInputTags,
   extractInputProvenance,
   formatChangeLabel,
+  getChangeOutputRole,
   isBareChangeLabel,
   resolveChangeContext,
-  stripChangePrefix
+  stripChangePrefix,
+  upgradeBareChangeLabel
 } from '@/utils/autoLabel'
 
 describe('stripChangePrefix', () => {
@@ -52,6 +54,15 @@ describe('dedupeRepeatedChangeLabel', () => {
   it('keeps non-change comma-separated labels intact', () => {
     expect(dedupeRepeatedChangeLabel('Alice, Bob')).toBe('Alice, Bob')
   })
+
+  it('preserves text after hashtags on ordinary labels', () => {
+    expect(dedupeRepeatedChangeLabel('Invoice #12 from Bob')).toBe(
+      'Invoice #12 from Bob'
+    )
+    expect(dedupeRepeatedChangeLabel('Invoice #12 from Bob, Alice')).toBe(
+      'Invoice #12 from Bob, Alice'
+    )
+  })
 })
 
 describe('formatChangeLabel', () => {
@@ -67,6 +78,38 @@ describe('formatChangeLabel', () => {
       '[decoy] rent #kyc'
     )
     expect(formatChangeLabel('', [], 'decoy')).toBe('[decoy]')
+  })
+
+  it('preserves non-tag text that follows a hashtag', () => {
+    expect(formatChangeLabel('Invoice #12 from Bob')).toBe(
+      '[change] Invoice from Bob #12'
+    )
+  })
+})
+
+describe('upgradeBareChangeLabel', () => {
+  it('preserves role and merges existing tags when upgrading bare labels', () => {
+    expect(upgradeBareChangeLabel('[change] #kyc', 'Rent #vault')).toBe(
+      '[change] Rent #vault #kyc'
+    )
+    expect(upgradeBareChangeLabel('[decoy] #kyc', 'Rent')).toBe(
+      '[decoy] Rent #kyc'
+    )
+    expect(upgradeBareChangeLabel('[decoy]', '#shopping')).toBe(
+      '[decoy] #shopping'
+    )
+    expect(upgradeBareChangeLabel('[change], [change] #kyc', 'Rent')).toBe(
+      '[change] Rent #kyc'
+    )
+  })
+})
+
+describe('getChangeOutputRole', () => {
+  it('detects decoy vs change role', () => {
+    expect(getChangeOutputRole('[decoy]')).toBe('decoy')
+    expect(getChangeOutputRole('[decoy] #kyc')).toBe('decoy')
+    expect(getChangeOutputRole('[change] #kyc')).toBe('change')
+    expect(getChangeOutputRole('')).toBe('change')
   })
 })
 

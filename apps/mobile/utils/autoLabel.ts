@@ -9,10 +9,30 @@ import { formatAddress } from '@/utils/format'
 import { parseLabel, parseLabelTags } from '@/utils/parse'
 
 const CHANGE_PREFIX_PATTERN = /^(?:\[(?:change|decoy|change for)\]\s*)+/i
+const DECOY_PREFIX_PATTERN = /^\[decoy\]/i
+const HASHTAG_PATTERN = /#\w+/g
+const WHITESPACE_RUN_PATTERN = /\s+/g
 const MAX_PROVENANCE_SOURCES = 2
 const LABEL_SEPARATOR = ', '
 
 type ChangeOutputRole = 'change' | 'decoy'
+
+function extractLabelParts(rawLabel: string): {
+  text: string
+  tags: string[]
+} {
+  const { tags } = parseLabel(rawLabel || '')
+  const text = (rawLabel || '')
+    .replaceAll(HASHTAG_PATTERN, '')
+    .replaceAll(WHITESPACE_RUN_PATTERN, ' ')
+    .trim()
+  return { tags, text }
+}
+
+function getChangeOutputRole(rawLabel: string): ChangeOutputRole {
+  const { text } = extractLabelParts(rawLabel)
+  return DECOY_PREFIX_PATTERN.test(text) ? 'decoy' : 'change'
+}
 
 function dedupeStrings(values: string[]): string[] {
   const seen = new Set<string>()
@@ -46,12 +66,11 @@ function stripChangePrefix(text: string): string {
  * legacy forms like "[change], [change], [change]") with no real context.
  */
 function isBareChangeLabel(rawLabel: string): boolean {
-  const { label } = parseLabel(rawLabel || '')
-  const trimmed = label.trim()
-  if (!trimmed) {
+  const { text } = extractLabelParts(rawLabel)
+  if (!text) {
     return false
   }
-  const parts = trimmed
+  const parts = text
     .split(',')
     .map((part) => part.trim())
     .filter(Boolean)
@@ -68,22 +87,25 @@ function isBareChangeLabel(rawLabel: string): boolean {
  * "[change], [change], [change]" into a single clean label.
  */
 function dedupeRepeatedChangeLabel(rawLabel: string): string {
-  const { label, tags } = parseLabel(rawLabel || '')
-  const trimmed = label.trim()
-  if (!trimmed) {
-    return parseLabelTags('', tags)
+  const trimmedRaw = (rawLabel || '').trim()
+  if (!trimmedRaw) {
+    return ''
   }
-  if (!trimmed.includes(',')) {
-    return parseLabelTags(trimmed, tags)
+  const { tags, text } = extractLabelParts(trimmedRaw)
+  if (!text || !text.includes(',')) {
+    return trimmedRaw
   }
-  const parts = trimmed
+  const parts = text
     .split(',')
     .map((part) => part.trim())
     .filter(Boolean)
-  if (!parts.every(isChangeOutputLabel)) {
-    return parseLabelTags(trimmed, tags)
+  if (parts.length < 2 || !parts.every(isChangeOutputLabel)) {
+    return trimmedRaw
   }
   const unique = dedupeStrings(parts)
+  if (unique.length === parts.length) {
+    return trimmedRaw
+  }
   return parseLabelTags(unique.join(LABEL_SEPARATOR), tags)
 }
 
@@ -92,7 +114,7 @@ function formatChangeLabel(
   inheritedTags: string[] = [],
   role: ChangeOutputRole = 'change'
 ): string {
-  const { label: contextText, tags: contextTags } = parseLabel(context || '')
+  const { tags: contextTags, text: contextText } = extractLabelParts(context)
   const cleanContext = stripChangePrefix(contextText)
   const mergedTags = dedupeStrings([...contextTags, ...inheritedTags])
 
@@ -112,6 +134,19 @@ function formatChangeLabel(
   return parseLabelTags(base, mergedTags)
 }
 
+/**
+ * Upgrades an existing bare change/decoy label with new transaction context,
+ * preserving its `[decoy]` vs `[change]` role and any existing tags.
+ */
+function upgradeBareChangeLabel(
+  existingLabel: string,
+  context: string
+): string {
+  const existingTags = parseLabel(existingLabel || '').tags
+  const role = getChangeOutputRole(existingLabel)
+  return formatChangeLabel(context, existingTags, role)
+}
+
 function extractInheritedInputTags(inputs: Pick<Utxo, 'label'>[]): string[] {
   const tags: string[] = []
   for (const input of inputs) {
@@ -127,8 +162,8 @@ function extractInheritedInputTags(inputs: Pick<Utxo, 'label'>[]): string[] {
 function extractInputProvenance(inputs: Pick<Utxo, 'label'>[]): string {
   const sources: string[] = []
   for (const input of inputs) {
-    const { label } = parseLabel(input.label || '')
-    const cleaned = stripChangePrefix(label)
+    const { text } = extractLabelParts(input.label || '')
+    const cleaned = stripChangePrefix(text)
     if (cleaned) {
       sources.push(cleaned)
     }
@@ -214,8 +249,8 @@ function deriveTxFallbackLabel(
       recipientLabels.push(raw)
       continue
     }
-    const { label, tags } = parseLabel(raw)
-    const cleanContext = stripChangePrefix(label)
+    const { tags, text } = extractLabelParts(raw)
+    const cleanContext = stripChangePrefix(text)
     if (cleanContext) {
       changeContexts.push(parseLabelTags(cleanContext, tags))
     }
@@ -234,8 +269,10 @@ export {
   extractInheritedInputTags,
   extractInputProvenance,
   formatChangeLabel,
+  getChangeOutputRole,
   isBareChangeLabel,
   resolveChangeContext,
-  stripChangePrefix
+  stripChangePrefix,
+  upgradeBareChangeLabel
 }
 export type { ChangeOutputRole }
