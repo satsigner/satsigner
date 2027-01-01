@@ -1,6 +1,7 @@
 import * as Haptics from 'expo-haptics'
 import { useState } from 'react'
 import { Modal, StyleSheet, View, useWindowDimensions } from 'react-native'
+import type { ImageLoadEvent } from 'react-native'
 import {
   Gesture,
   GestureDetector,
@@ -23,6 +24,8 @@ import SSText from '@/components/SSText'
 import SSHStack from '@/layouts/SSHStack'
 import { t } from '@/locales'
 import { Colors, Layout } from '@/styles'
+import { clampImageTranslation, getAspectRatio } from '@/utils/imageZoom'
+import { clamp } from '@/utils/worklet'
 
 import SSPressable from './SSPressable'
 
@@ -49,11 +52,6 @@ const SPRING_CONFIG = {
   stiffness: 260
 }
 
-function clampWorklet(value: number, min: number, max: number) {
-  'worklet'
-  return Math.min(Math.max(value, min), max)
-}
-
 type SSFullscreenImageViewerContentProps = {
   initialIndex: number
   onClose: () => void
@@ -75,6 +73,9 @@ function SSFullscreenImageViewerContent({
   )
   const [chromeVisible, setChromeVisible] = useState(true)
   const [zoomed, setZoomed] = useState(false)
+  const [aspectRatios, setAspectRatios] = useState<
+    Record<string, number | undefined>
+  >({})
 
   const uriCount = uris.length
   const hasMultiple = uriCount > 1
@@ -95,6 +96,12 @@ function SSFullscreenImageViewerContent({
 
   const currentIndexSV = useDerivedValue(() => currentIndex)
   const uriCountSV = useDerivedValue(() => uriCount)
+  const aspectRatioSV = useDerivedValue(() => aspectRatios[currentUri])
+
+  function handleImageLoad({ nativeEvent }: ImageLoadEvent) {
+    const aspectRatio = getAspectRatio(nativeEvent.source)
+    setAspectRatios((current) => ({ ...current, [currentUri]: aspectRatio }))
+  }
 
   function syncZoomed(isZoomed: boolean) {
     setZoomed(isZoomed)
@@ -146,12 +153,13 @@ function SSFullscreenImageViewerContent({
     forScale: number
   ) {
     'worklet'
-    const maxX = Math.max(0, (windowWidthSV.value * (forScale - 1)) / 2)
-    const maxY = Math.max(0, (windowHeightSV.value * (forScale - 1)) / 2)
-    return {
-      x: clampWorklet(nextX, -maxX, maxX),
-      y: clampWorklet(nextY, -maxY, maxY)
-    }
+    return clampImageTranslation({
+      aspectRatio: aspectRatioSV.value,
+      scale: forScale,
+      stage: { height: windowHeightSV.value, width: windowWidthSV.value },
+      x: nextX,
+      y: nextY
+    })
   }
 
   const pinch = Gesture.Pinch()
@@ -163,7 +171,7 @@ function SSFullscreenImageViewerContent({
       pinchFocalY.value = e.focalY - windowHeightSV.value / 2
     })
     .onUpdate((e) => {
-      const nextScale = clampWorklet(
+      const nextScale = clamp(
         savedScale.value * e.scale,
         PINCH_MIN_SCALE,
         PINCH_MAX_SCALE
@@ -180,7 +188,7 @@ function SSFullscreenImageViewerContent({
         resetTransformWorklet()
         return
       }
-      const clampedScale = clampWorklet(scale.value, MIN_SCALE, MAX_SCALE)
+      const clampedScale = clamp(scale.value, MIN_SCALE, MAX_SCALE)
       const clamped = clampTranslationWorklet(
         translateX.value,
         translateY.value,
@@ -366,6 +374,7 @@ function SSFullscreenImageViewerContent({
               <SSRemoteImage
                 key={currentUri}
                 uri={currentUri}
+                onLoad={handleImageLoad}
                 style={styles.fullscreenImage}
                 resizeMode="contain"
               />
