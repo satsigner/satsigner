@@ -126,6 +126,7 @@ import {
   SSIconYellowIndicator,
   SSIconZero
 } from '@/components/icons'
+import { Colors } from '@/styles'
 
 export type DesignIconEntry = {
   name: string
@@ -133,7 +134,7 @@ export type DesignIconEntry = {
 }
 
 function StatusDotIcon(props: { width: number; height: number }) {
-  return <SSIconStatusDot {...props} color="#fff" />
+  return <SSIconStatusDot {...props} color={Colors.white} />
 }
 
 function CircleIcon({ width }: { width: number; height: number }) {
