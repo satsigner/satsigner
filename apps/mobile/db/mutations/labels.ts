@@ -351,9 +351,11 @@ function cascadeTxLabel(accountId: string, txid: string, label: string) {
         `SELECT DISTINCT l.ref, l.label
          FROM labels l
          JOIN tx_outputs o ON l.ref = o.address AND l.account_id = o.account_id
-         JOIN addresses a ON a.address = o.address AND a.account_id = o.account_id
+         LEFT JOIN addresses a ON a.address = o.address AND a.account_id = o.account_id
+         LEFT JOIN utxos u ON u.txid = o.tx_id AND u.vout = o.output_index AND u.account_id = o.account_id
          WHERE l.account_id = ? AND l.type = 'addr'
-           AND o.tx_id = ? AND a.keychain = 'internal'`,
+           AND o.tx_id = ?
+           AND (a.keychain = 'internal' OR u.keychain = 'internal')`,
         [accountId, txid]
       )
       for (const row of internalAddrRows.rows._array) {

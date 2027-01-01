@@ -36,6 +36,15 @@ function openDatabase() {
   return db
 }
 
+function readLabels(db: DatabaseSync) {
+  return Object.fromEntries(
+    db
+      .prepare('SELECT ref, label FROM labels')
+      .all()
+      .map((row) => [row.ref, row.label])
+  )
+}
+
 describe('cascadeTxLabel on a real database', () => {
   it('labels change as change when its address is not stored yet', () => {
     const db = openDatabase()
@@ -48,19 +57,28 @@ describe('cascadeTxLabel on a real database', () => {
         .all()
         .map((row) => row.label)
     ).toStrictEqual(['Rent', '[change] Rent'])
-    expect(
-      Object.fromEntries(
-        db
-          .prepare('SELECT ref, label FROM labels')
-          .all()
-          .map((row) => [row.ref, row.label])
-      )
-    ).toStrictEqual({
+    expect(readLabels(db)).toStrictEqual({
       [CHANGE]: '[change] Rent',
       [PAYEE]: 'Rent',
       'tx-1': 'Rent',
       'tx-1:0': 'Rent',
       'tx-1:1': '[change] Rent'
+    })
+  })
+
+  it('upgrades a bare label on an address that is not stored yet', () => {
+    const db = openDatabase()
+    db.exec(`
+      INSERT INTO labels (ref, account_id, type, label)
+      VALUES ('tx-1:1', 'acc-1', 'output', '[decoy] #kyc'),
+             ('${CHANGE}', 'acc-1', 'addr', '[decoy] #kyc');
+    `)
+
+    cascadeTxLabel('acc-1', 'tx-1', 'Rent')
+
+    expect(readLabels(db)).toMatchObject({
+      [CHANGE]: '[decoy] Rent #kyc',
+      'tx-1:1': '[decoy] Rent #kyc'
     })
   })
 })
