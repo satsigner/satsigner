@@ -69,7 +69,7 @@ function DesignIconsScreen() {
           )
         }}
       />
-      <SSMainLayout fullWidth>
+      <SSMainLayout>
         <SSText size="xs" color="muted" style={styles.total}>
           {tn('count', { count: DESIGN_ICON_COUNT })}
         </SSText>

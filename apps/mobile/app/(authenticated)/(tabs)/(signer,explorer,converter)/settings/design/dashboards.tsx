@@ -113,7 +113,7 @@ function DesignDashboardsScreen() {
           )
         }}
       />
-      <SSMainLayout fullWidth>
+      <SSMainLayout>
         <SSScrollView showsVerticalScrollIndicator={false}>
           <SSVStack gap="md" style={styles.content}>
             <View style={styles.tabBar}>
