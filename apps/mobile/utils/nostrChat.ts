@@ -1104,10 +1104,12 @@ function isInboundAllowed(
   pow: number
 ): boolean {
   const isOwn = senderHex === ownHex
-  const { minInboundPowBits } = useNostrChatSettingsStore.getState()
+  const { minInboundPowBits, senderTrustByNpub } =
+    useNostrChatSettingsStore.getState()
   if (isOwn || minInboundPowBits <= 0) {
     return true
   }
+  const senderTrust = senderTrustByNpub[identityNpub]?.[senderHex]
   // A dropped message is never decrypted again, so a follow list that has
   // not loaded yet must not drop the messages of people we follow.
   const followed = getNostrFollowCache(identityNpub)
@@ -1116,7 +1118,8 @@ function isInboundAllowed(
     isFollowed: followed === null || followed.includes(senderHex),
     isOwn,
     minPowBits: minInboundPowBits,
-    pow
+    pow,
+    senderTrust
   })
 }
 
