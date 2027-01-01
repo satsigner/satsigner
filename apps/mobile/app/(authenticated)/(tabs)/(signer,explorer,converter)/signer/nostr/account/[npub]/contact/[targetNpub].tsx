@@ -260,7 +260,9 @@ export default function NostrContactProfile() {
                     <SSNostrFollowButton
                       disabled={!followToggle.canFollow}
                       isFollowing={followToggle.isFollowing}
-                      loading={followToggle.isPending}
+                      loading={
+                        followToggle.isPending || followToggle.isLoadingFollows
+                      }
                       onPress={followToggle.toggleFollow}
                     />
                     {canMessage ? (

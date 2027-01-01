@@ -59,6 +59,7 @@ function SSNostrFollowButton({
     <Animated.View style={[styles.wrap, animatedStyle, style]}>
       <SSButton
         accessibilityLabel={label}
+        accessibilityRole="button"
         accessibilityState={{ busy: loading, disabled, selected: isFollowing }}
         disabled={disabled}
         label={label}

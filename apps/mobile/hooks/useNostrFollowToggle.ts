@@ -17,6 +17,8 @@ import { getNostrErrorMessage } from '@/utils/nostrErrorMessage'
 import { applyOptimisticFollowPubkeys } from '@/utils/nostrFollows'
 import type { FollowUpdateAction } from '@/utils/nostrFollows'
 
+const FOLLOW_MUTATION_SCOPE = 'nostr-follow-update'
+
 type UseNostrFollowToggleParams = {
   owner: NostrIdentity | undefined
   relays: string[]
@@ -88,7 +90,8 @@ export function useNostrFollowToggle({
     !owner.isWatchOnly &&
     normalizedTarget &&
     !isSelf &&
-    relays.length > 0
+    relays.length > 0 &&
+    followsQuery.data
   )
 
   const mutation = useMutation({
@@ -96,12 +99,17 @@ export function useNostrFollowToggle({
       if (!owner?.nsec || !ownerNpub) {
         throw new Error(t('nostrIdentity.error.missingKeys'))
       }
+      // Read when it runs: an update queued ahead may have changed the list.
+      const current =
+        queryClient.getQueryData<NostrFetchResult<NostrFollowList>>(
+          followsQueryKey
+        )
       return await publishFollowUpdateOnRelays(
         relays,
         ownerNpub,
         owner.nsec,
         action,
-        followedPubkeys
+        current?.data.pubkeys ?? followedPubkeys
       )
     },
     onError: (error, action, context?: FollowMutationContext) => {
@@ -110,6 +118,10 @@ export function useNostrFollowToggle({
       } else {
         void queryClient.resetQueries({ queryKey: followsQueryKey })
       }
+      // `previous` may hold another update's optimistic change that failed too.
+      void queryClient.invalidateQueries({
+        queryKey: nostrKeys.identityFollowsAll(ownerNpub)
+      })
       const errorKey =
         action.type === 'follow'
           ? 'nostrIdentity.contact.followFailed'
@@ -171,14 +183,15 @@ export function useNostrFollowToggle({
             : 'nostrIdentity.contact.unfollowSuccess'
         )
       )
-    }
+    },
+    // Each update replaces the whole list, so two at once would drop one.
+    scope: { id: `${FOLLOW_MUTATION_SCOPE}:${ownerNpub}` }
   })
 
   function toggleFollow() {
     if (!canFollow || mutation.isPending || !normalizedTarget) {
       return
     }
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
     mutation.mutate({
       pubkey: normalizedTarget,
       type: isFollowing ? 'unfollow' : 'follow'
