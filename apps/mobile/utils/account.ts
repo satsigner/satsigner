@@ -16,6 +16,13 @@ import type {
 } from '@/types/models/Account'
 import { sealSecret } from '@/utils/accountPasswordEnvelope'
 import { getAccountAddressSets } from '@/utils/address'
+import {
+  dedupeRepeatedChangeLabel,
+  deriveTxFallbackLabel,
+  formatChangeLabel,
+  isBareChangeLabel,
+  upgradeBareChangeLabel
+} from '@/utils/autoLabel'
 import { aesDecrypt, aesEncrypt, randomIv } from '@/utils/crypto'
 import { decryptKeySecret } from '@/utils/decryption'
 import { secretHoldsSeed } from '@/utils/key'
@@ -119,42 +126,45 @@ export function updateAccountObjectLabels(account: Account) {
     utxos: account.utxos.map((u) => ({ ...u }))
   }
 
+  const { internalAddresses, ownAddresses } = getAccountAddressSets(
+    updatedAccount.addresses
+  )
+
   for (const [index, utxo] of updatedAccount.utxos.entries()) {
     const utxoRef = getUtxoOutpoint(utxo)
-    let label = labels[utxoRef]?.label
+    const rawLabel =
+      labels[utxoRef]?.label ||
+      (utxo.addressTo ? labels[utxo.addressTo]?.label : undefined)
+    const label = rawLabel ? dedupeRepeatedChangeLabel(rawLabel) : ''
 
-    // fall back to utxo's address's label
-    if (!label && utxo.addressTo) {
-      label = labels[utxo.addressTo]?.label
-    }
-
-    if (label && !labels[utxoRef]) {
+    if (label && labels[utxoRef]?.label !== label) {
       labels[utxoRef] = {
+        ...labels[utxoRef],
         label,
         ref: utxoRef,
         type: 'output'
       }
     }
-    updatedAccount.utxos[index].label = label || ''
+    updatedAccount.utxos[index].label = label
   }
-
-  const { ownAddresses } = getAccountAddressSets(updatedAccount.addresses)
 
   for (const [index, tx] of updatedAccount.transactions.entries()) {
     const { id: txRef, vout, vin } = tx
-    let label = labels[txRef]?.label
+    const existingTxLabel = labels[txRef]?.label
+    const cleanedTxLabel =
+      existingTxLabel && !isBareChangeLabel(existingTxLabel)
+        ? dedupeRepeatedChangeLabel(existingTxLabel)
+        : ''
 
-    // fall back to tx's address' label
-    if (!label && tx.vout.length > 0) {
-      label = tx.vout
-        .map((output) => labels[output.address]?.label?.trim())
-        .filter(Boolean)
-        .join(', ')
-    }
+    // fall back to tx's output address labels (deduplicated, preferring recipients)
+    const fallbackLabel =
+      !cleanedTxLabel && tx.vout.length > 0
+        ? deriveTxFallbackLabel(tx.vout, labels, internalAddresses)
+        : cleanedTxLabel
 
-    if (isSelfSend(tx, ownAddresses)) {
-      label = addLabelTag(label ?? '', SELF_SEND_TAG)
-    }
+    const label = isSelfSend(tx, ownAddresses)
+      ? addLabelTag(fallbackLabel, SELF_SEND_TAG)
+      : fallbackLabel
 
     if (label && labels[txRef]?.label !== label) {
       labels[txRef] = {
@@ -165,32 +175,58 @@ export function updateAccountObjectLabels(account: Account) {
       }
     }
 
-    updatedAccount.transactions[index].label = label || ''
+    updatedAccount.transactions[index].label = label
 
-    updatedAccount.transactions[index].vout = vout.map((output, vout) => {
-      const outputRef = `${tx.id}:${vout}`
-      let outputLabel = labels[outputRef]?.label || ''
-      if (!outputLabel && label) {
-        outputLabel = `${label} (output ${vout})`
-      }
+    updatedAccount.transactions[index].vout = vout.map((output, voutIndex) => {
+      const outputRef = `${tx.id}:${voutIndex}`
+      const existingOutputLabel = labels[outputRef]?.label || ''
+      const outputLabel =
+        existingOutputLabel ||
+        (label
+          ? internalAddresses.has(output.address)
+            ? formatChangeLabel(label)
+            : `${label} (output ${voutIndex})`
+          : '')
       return {
         ...output,
         label: outputLabel
       }
     })
 
-    updatedAccount.transactions[index].vin = vin.map((input, vin) => {
-      const { txid, vout } = input.previousOutput
-      const inputRef = `${txid}:${vout}`
-      let inputLabel = labels[inputRef]?.label
-      if (!inputLabel && label) {
-        inputLabel = `${label} (input ${vin})`
-      }
+    updatedAccount.transactions[index].vin = vin.map((input, vinIndex) => {
+      const { txid, vout: prevVout } = input.previousOutput
+      const inputRef = `${txid}:${prevVout}`
+      const inputLabel =
+        labels[inputRef]?.label || (label ? `${label} (input ${vinIndex})` : '')
       return {
         ...input,
         label: inputLabel
       }
     })
+  }
+
+  for (const [index, utxo] of updatedAccount.utxos.entries()) {
+    if (utxo.label && !isBareChangeLabel(utxo.label)) {
+      continue
+    }
+    if (utxo.keychain !== 'internal') {
+      continue
+    }
+    const txLabel = labels[utxo.txid]?.label
+    if (!txLabel || isBareChangeLabel(txLabel)) {
+      continue
+    }
+    const derivedLabel = utxo.label
+      ? upgradeBareChangeLabel(utxo.label, txLabel)
+      : formatChangeLabel(txLabel)
+    const utxoRef = getUtxoOutpoint(utxo)
+    labels[utxoRef] = {
+      ...labels[utxoRef],
+      label: derivedLabel,
+      ref: utxoRef,
+      type: 'output'
+    }
+    updatedAccount.utxos[index].label = derivedLabel
   }
 
   for (const [index, addr] of updatedAccount.addresses.entries()) {

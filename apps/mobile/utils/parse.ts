@@ -154,14 +154,41 @@ function parseLabel(rawLabel: string) {
   return { label, tags }
 }
 
-/** Normalizes UTXO label for display; fixes broken "Change for %{txlabel}" interpolation. */
+const CHANGE_OR_DECOY_PREFIX = /^\[(?:change|decoy)\]/i
+
+/**
+ * Normalizes UTXO label for display; fixes broken "Change for %{txlabel}"
+ * interpolation and collapses legacy repeated "[change], [change]" labels.
+ */
 function normalizeUtxoLabelForDisplay(rawLabel: string): string {
   const { label, tags } = parseLabel(rawLabel || '')
   if (label.includes('[missing') && label.includes('txlabel')) {
     return t('sign.changeAddressLabelDefault')
   }
+  const trimmed = label.trim()
+  if (trimmed.includes(',')) {
+    const parts = trimmed
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean)
+    if (
+      parts.length > 1 &&
+      parts.every((part) => CHANGE_OR_DECOY_PREFIX.test(part))
+    ) {
+      const seen = new Set<string>()
+      const unique: string[] = []
+      for (const part of parts) {
+        const key = part.toLowerCase()
+        if (!seen.has(key)) {
+          seen.add(key)
+          unique.push(part)
+        }
+      }
+      return parseLabelTags(unique.join(', '), tags)
+    }
+  }
   // Include tags so tag-only labels (e.g. "#alpha") are visible, not "No label".
-  return parseLabelTags(label, tags)
+  return parseLabelTags(trimmed, tags)
 }
 
 // Appends to the raw text: parseLabel drops everything after the first "#",

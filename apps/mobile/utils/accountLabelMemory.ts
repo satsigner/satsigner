@@ -1,5 +1,10 @@
 import type { Label } from '@/types/bips/329'
 import type { Account } from '@/types/models/Account'
+import {
+  formatChangeLabel,
+  isBareChangeLabel,
+  upgradeBareChangeLabel
+} from '@/utils/autoLabel'
 
 function applyAddrLabelToAccount(
   account: Account,
@@ -85,15 +90,32 @@ function applyTxLabelToAccount(
     tx.id === txid ? { ...tx, label } : tx
   )
 
+  const changeLabel = label.trim() ? formatChangeLabel(label) : label
+
   const utxos = account.utxos.map((utxo) => {
     if (utxo.txid !== txid) {
       return utxo
     }
     const ref = `${utxo.txid}:${utxo.vout}`
     const existing = labels[ref]
-    if (!existing) {
-      labels[ref] = { label, ref, type: 'output' }
-      return { ...utxo, label }
+    const isInternal = utxo.keychain === 'internal'
+    const canReplaceBareChange =
+      isInternal &&
+      Boolean(label.trim()) &&
+      isBareChangeLabel(existing?.label ?? '')
+    if (!existing || canReplaceBareChange) {
+      const nextLabel = canReplaceBareChange
+        ? upgradeBareChangeLabel(existing?.label ?? '', label)
+        : isInternal
+          ? changeLabel
+          : label
+      labels[ref] = {
+        ...(existing ?? { ref, type: 'output' }),
+        label: nextLabel,
+        ref,
+        type: 'output'
+      }
+      return { ...utxo, label: nextLabel }
     }
     return utxo
   })
@@ -103,9 +125,24 @@ function applyTxLabelToAccount(
       return entry
     }
     const existing = labels[entry.address]
-    if (!existing) {
-      labels[entry.address] = { label, ref: entry.address, type: 'addr' }
-      return { ...entry, label }
+    const isInternal = entry.keychain === 'internal'
+    const canReplaceBareChange =
+      isInternal &&
+      Boolean(label.trim()) &&
+      isBareChangeLabel(existing?.label ?? '')
+    if (!existing || canReplaceBareChange) {
+      const nextLabel = canReplaceBareChange
+        ? upgradeBareChangeLabel(existing?.label ?? '', label)
+        : isInternal
+          ? changeLabel
+          : label
+      labels[entry.address] = {
+        ...(existing ?? { ref: entry.address, type: 'addr' }),
+        label: nextLabel,
+        ref: entry.address,
+        type: 'addr'
+      }
+      return { ...entry, label: nextLabel }
     }
     return entry
   })

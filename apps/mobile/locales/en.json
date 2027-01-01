@@ -4707,8 +4707,14 @@
   "sign": {
     "broadcast.alreadyBroadcast": "This transaction has already been broadcast to the network",
     "broadcast.inProgress": "Please wait while the transaction is being broadcast.",
+    "changeAddressLabelBare": "[change]",
     "changeAddressLabelDefault": "Change",
     "changeAddressLabelFinal": "[change] %{txlabel}",
+    "changeContextFromInput": "from %{source}",
+    "changeContextRbf": "RBF",
+    "changeContextToAddress": "to %{address}",
+    "decoyAddressLabelBare": "[decoy]",
+    "decoyAddressLabelFinal": "[decoy] %{txlabel}",
     "transaction": "Sign transaction"
   },
   "time": {
