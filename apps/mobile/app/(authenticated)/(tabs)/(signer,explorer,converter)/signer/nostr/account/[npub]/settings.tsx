@@ -19,6 +19,7 @@ import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
+import { useNostrSearchStore } from '@/store/nostrSearch'
 import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
 import { nostrAccountHref, nostrIndexHref } from '@/utils/nostrNavigation'
@@ -42,12 +43,16 @@ export default function NostrIdentitySettings() {
     state.identities.find((i) => i.npub === npub)
   )
   const removeIdentity = useNostrIdentityStore((state) => state.removeIdentity)
+  const clearRecentUsers = useNostrSearchStore(
+    (state) => state.clearRecentUsers
+  )
   const privacyMode = useSettingsStore((state) => state.privacyMode)
 
   const [deleteModalVisible, setDeleteModalVisible] = useState(false)
 
   function handleConfirmDelete() {
     setDeleteModalVisible(false)
+    clearRecentUsers(npub)
     removeIdentity(npub)
     router.dismissTo(nostrIndexHref())
   }

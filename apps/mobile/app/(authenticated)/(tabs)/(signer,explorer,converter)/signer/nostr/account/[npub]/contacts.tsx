@@ -30,7 +30,10 @@ import {
   getNostrErrorMessage,
   getNostrErrorMessageForCode
 } from '@/utils/nostrErrorMessage'
-import { nostrContactProfileHref } from '@/utils/nostrNavigation'
+import {
+  nostrContactProfileHref,
+  nostrSearchHref
+} from '@/utils/nostrNavigation'
 
 type ContactsParams = {
   npub: string
@@ -192,10 +195,17 @@ export default function NostrContacts() {
             </SSVStack>
           ) : contacts.length > 0 ? (
             filteredContacts.length === 0 ? (
-              <SSVStack itemsCenter style={styles.center}>
+              <SSVStack itemsCenter gap="md" style={styles.center}>
                 <SSText color="muted" size="sm" center>
                   {t('nostrIdentity.chat.noMatchingContacts')}
                 </SSText>
+                <SSButton
+                  label={t('nostrIdentity.search.searchNostrCta')}
+                  variant="outline"
+                  onPress={() =>
+                    router.navigate(nostrSearchHref(npub, searchQuery.trim()))
+                  }
+                />
               </SSVStack>
             ) : (
               <SSNostrContactList

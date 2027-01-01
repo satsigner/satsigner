@@ -414,6 +414,23 @@ export type NostrContactQrSlide = {
   value?: string
 }
 
+export type NostrWotHop = 1 | 2 | null
+
+export type NostrUserSearchResult = {
+  mutualFollowCount: number
+  profile: NostrKind0Profile | null
+  pubkey: string
+  wotHop: NostrWotHop
+}
+
+export type NostrRecentUserSearch = {
+  displayName?: string
+  nip05?: string
+  picture?: string
+  pubkey: string
+  searchedAt: number
+}
+
 export type NostrParsedBookmark = {
   eventId: string
   source: NostrBookmarkSource
