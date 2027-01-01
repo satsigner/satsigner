@@ -5,6 +5,7 @@ import { getOrCreateNdk } from '@/api/ndkRegistry'
 import { reconnectNdkForRelays } from '@/api/nostr'
 import { subscribeRelayReconnects } from '@/api/nostrRelayHealth'
 import { NOSTR_RELAY_RECONNECT_RESTART_DELAY_MS } from '@/constants/nostr'
+import { useBlockchainStore } from '@/store/blockchain'
 import {
   getNostrLifecycleDiagnostics,
   registerNostrLifecycleHandler,
@@ -81,6 +82,12 @@ function flushPromises(): Promise<void> {
 describe('nostrLifecycle', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    const { configs, selectedNetwork, updateConfig } =
+      useBlockchainStore.getState()
+    updateConfig(selectedNetwork, {
+      ...configs[selectedNetwork].config,
+      connectionMode: 'auto'
+    })
     mockNostrState.syncStatus = {}
     jest
       .mocked(nostrSyncService.getActiveAccountIds)

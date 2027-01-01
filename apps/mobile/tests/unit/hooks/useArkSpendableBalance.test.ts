@@ -7,6 +7,7 @@ import { fetchArkBalance } from '@/api/ark'
 import { useArkSpendableBalance } from '@/hooks/useArkSpendableBalance'
 import { ensureArkWalletOpen } from '@/services/arkWallet'
 import { useArkStore } from '@/store/ark'
+import { useBlockchainStore } from '@/store/blockchain'
 
 jest.mock<Partial<typeof import('@/api/ark')>>('@/api/ark', () => ({
   __esModule: true,
@@ -81,6 +82,8 @@ describe('useArkSpendableBalance', () => {
 
   beforeEach(() => {
     useArkStore.getState().clearAllData()
+    const { configs, updateConfig } = useBlockchainStore.getState()
+    updateConfig('signet', { ...configs.signet.config, connectionMode: 'auto' })
     useArkStore.getState().addAccount({
       bitcoinAccountId: null,
       createdAt: '2026-01-01T00:00:00.000Z',

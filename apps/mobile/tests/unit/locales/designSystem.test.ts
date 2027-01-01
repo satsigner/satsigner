@@ -13,14 +13,14 @@ import { t } from '@/locales'
 
 const ICON_GROUP_KEYS = [
   'navigation',
+  'signerBitcoin',
+  'signerLayers',
+  'signerNostr',
+  'explorer',
+  'converter',
+  'settings',
   'actions',
-  'bitcoin',
-  'chain',
-  'layers',
-  'social',
-  'views',
-  'status',
-  'entropy'
+  'status'
 ]
 
 describe('design system locale keys', () => {

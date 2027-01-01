@@ -6,6 +6,7 @@ import type { ReactTestRenderer } from 'react-test-renderer'
 import { NostrAPI } from '@/api/nostr'
 import { nostrKeys } from '@/db/keys'
 import { useNostrNoteEngagement } from '@/hooks/useNostrNoteEngagement'
+import { useBlockchainStore } from '@/store/blockchain'
 
 jest.mock<Partial<typeof import('@/api/nostrEngagementFetcher')>>(
   '@/api/nostrEngagementFetcher',
@@ -75,6 +76,12 @@ describe('useNostrNoteEngagement', () => {
   })
 
   beforeEach(() => {
+    const { configs, selectedNetwork, updateConfig } =
+      useBlockchainStore.getState()
+    updateConfig(selectedNetwork, {
+      ...configs[selectedNetwork].config,
+      connectionMode: 'auto'
+    })
     jest.spyOn(NostrAPI.prototype, 'disconnect').mockReturnValue()
     jest.spyOn(NostrAPI.prototype, 'publishReaction').mockResolvedValue({
       content: '+',

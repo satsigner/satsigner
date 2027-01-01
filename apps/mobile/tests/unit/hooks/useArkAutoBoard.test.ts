@@ -12,6 +12,7 @@ import {
 } from '@/services/arkWallet'
 import { useAccountsStore } from '@/store/accounts'
 import { useArkStore } from '@/store/ark'
+import { useBlockchainStore } from '@/store/blockchain'
 import type { Account } from '@/types/models/Account'
 import { createLockedAccountStub } from '@/utils/accountVaultData'
 
@@ -107,6 +108,8 @@ describe('useArkAutoBoard', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     useArkStore.getState().clearAllData()
+    const { configs, updateConfig } = useBlockchainStore.getState()
+    updateConfig('signet', { ...configs.signet.config, connectionMode: 'auto' })
     useArkStore.getState().addAccount({
       bitcoinAccountId: null,
       createdAt: '2026-01-01T00:00:00.000Z',

@@ -163,6 +163,12 @@ async function renderTransactionPsbt(props: HarnessProps) {
 describe('useTransactionPsbt', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    const { configs, selectedNetwork, updateConfig } =
+      useBlockchainStore.getState()
+    updateConfig(selectedNetwork, {
+      ...configs[selectedNetwork].config,
+      connectionMode: 'auto'
+    })
     jest.mocked(hasInputsMissingFromWallet).mockReturnValue(false)
     jest.mocked(isAccountSyncing).mockReturnValue(false)
     mockSyncAccountWithWallet.mockReset()

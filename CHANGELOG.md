@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.26] - 2027-01-01
+
 ### Added
 
 - **Network log** in Settings > Developer > Network: the requests the app
@@ -27,6 +29,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   longer each time; deleting the account after too many is an opt-in setting.
 - Option to keep the wallet after wrong PINs: instead of erasing everything,
   the pin pad locks for a longer delay after each wrong attempt.
+- Nostr chat sender trust indicators differentiating followed, non-followed,
+  and locally trusted senders.
+- Nostr social experience improvements with follows, replies, media zoom, and
+  micro-interactions.
+- Transaction confirmation counts from the server in Explorer, linked from Ark
+  board transactions.
+- Native Android SAF file copy for save-as without base64 round-tripping.
+- Start in manual (offline) network mode on first boot and after backup
+  recovery.
 
 ### Changed
 
@@ -34,11 +45,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Android debug builds no longer include Google Play services, ML Kit or
   Firebase. Release builds fail if any of them is added. Exceptions are in
   `DEVELOPMENT.md`.
+- Updated repository Markdown documentation.
 
 ### Fixed
 
 - Deleting a Bitcoin account left its wallet database file and payjoin
   sessions on the device.
+- Preserve navigation back history after screen lock.
+- Prevent Android crash from weak `sdallocx` symbol collision.
+- Show verified Branta payee only for the destination being paid.
+- Prevent repeated `[change]` labels and improve automatic UTXO labeling.
+- Clean up leftover password data, surface Ark recovery failures, and enforce
+  missing PIN checks.
+- Add design section icons and prevent clipped input outlines.
 
 ## [0.3.15] - 2026-12-04
 

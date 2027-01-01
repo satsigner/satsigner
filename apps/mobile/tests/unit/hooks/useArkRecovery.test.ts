@@ -7,6 +7,7 @@ import { ARK_RECOVERY_POLL_INTERVAL_MS } from '@/constants/ark'
 import { useArkRecovery } from '@/hooks/useArkRecovery'
 import { checkArkRecovery } from '@/services/arkWallet'
 import { useArkStore } from '@/store/ark'
+import { useBlockchainStore } from '@/store/blockchain'
 import { required } from '@/tests/utils/required'
 import { invalidateArkAccountQueries } from '@/utils/arkSync'
 
@@ -67,6 +68,8 @@ describe('useArkRecovery', () => {
     jest.useFakeTimers()
     jest.clearAllMocks()
     useArkStore.getState().clearAllData()
+    const { configs, updateConfig } = useBlockchainStore.getState()
+    updateConfig('signet', { ...configs.signet.config, connectionMode: 'auto' })
     useArkStore.getState().addAccount({
       bitcoinAccountId: null,
       createdAt: '2026-01-01T00:00:00.000Z',
