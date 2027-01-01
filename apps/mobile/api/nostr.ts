@@ -656,14 +656,15 @@ export class NostrAPI {
     hexPubkey: string
   ): Promise<(ExistingKind3Event & { createdAt: number }) | null> {
     const queryRelays = async (
-      relays: string[]
+      relays: string[],
+      rejectIncomplete: boolean
     ): Promise<(ExistingKind3Event & { createdAt: number }) | null> => {
       // Every relay, not NDK's first EOSE: a newer list on a slow relay would
       // otherwise be replaced by one built on older follows.
       const events = await collectFromRelays(
         relays,
         { authors: [hexPubkey], kinds: [nostrKinds.Contacts] },
-        { waitForEveryRelay: true }
+        { rejectIncomplete, waitForEveryRelay: true }
       )
       if (events.size === 0) {
         return null
@@ -684,7 +685,7 @@ export class NostrAPI {
       }
     }
 
-    const primary = await queryRelays(this.relays)
+    const primary = await queryRelays(this.relays, true)
     if (primary) {
       return primary
     }
@@ -693,7 +694,8 @@ export class NostrAPI {
     if (extra.length === 0) {
       return null
     }
-    return queryRelays(extra)
+    // The user can't drop a silent indexing relay, so it must not block follows.
+    return queryRelays(extra, false)
   }
 
   /**
