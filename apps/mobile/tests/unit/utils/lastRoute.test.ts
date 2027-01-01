@@ -1,12 +1,25 @@
-import { LAST_ROUTE_DENYLIST } from '@/constants/navigation'
 import {
+  LAST_ROUTE_DENYLIST,
+  LAST_ROUTE_MAX_HISTORY_LENGTH,
+  LAST_ROUTE_MAX_STORAGE_LENGTH
+} from '@/constants/navigation'
+import {
+  historyFromNavigationState,
   isAuthenticatedRoute,
   isRestorableRoute,
   parseHref,
+  parseLastRouteHistory,
+  resolveRestorableHistory,
   routeFromSegments,
-  serializeHref
+  serializeHref,
+  serializeLastRouteHistory,
+  tabHomeRoute
 } from '@/utils/lastRoute'
-import type { LastRoute, RouteOwnership } from '@/utils/lastRoute'
+import type {
+  LastRoute,
+  NavigationStateLike,
+  RouteOwnership
+} from '@/utils/lastRoute'
 
 const ACCOUNT_ID = 'account-1'
 const ARK_ACCOUNT_ID = 'ark-1'
@@ -179,5 +192,233 @@ describe('isRestorableRoute', () => {
     '/settings\\evil'
   ])('rejects the non-internal path %s', (pathname) => {
     expect(isRestorableRoute(route(pathname), OWNERSHIP)).toBe(false)
+  })
+})
+
+function buildTabRootState(
+  tab: '(explorer)' | '(signer)' | '(converter)',
+  stackState?: NavigationStateLike
+): NavigationStateLike {
+  const tabs = ['(explorer)', '(signer)', '(converter)'] as const
+  return {
+    index: 0,
+    routes: [
+      {
+        name: '__root',
+        state: {
+          index: 0,
+          routes: [
+            {
+              name: '(authenticated)',
+              state: {
+                index: 0,
+                routes: [
+                  {
+                    name: '(tabs)',
+                    state: {
+                      index: tabs.indexOf(tab),
+                      routes: tabs.map((name) =>
+                        name === tab && stackState
+                          ? { name, state: stackState }
+                          : { name }
+                      )
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
+
+describe('historyFromNavigationState', () => {
+  it('extracts the full stack including nested slot routes and strips home/internal params', () => {
+    const state = buildTabRootState('(signer)', {
+      index: 3,
+      routes: [
+        { name: 'index' },
+        { name: 'signer/bitcoin/accountList' },
+        {
+          name: 'signer/bitcoin/account/[id]/index',
+          params: {
+            __internal_expo_router_no_animation: 'true',
+            id: ACCOUNT_ID,
+            internal_gestureEnabled: 'true'
+          }
+        },
+        {
+          name: 'signer/bitcoin/account/[id]/transaction',
+          params: { id: ACCOUNT_ID },
+          state: {
+            index: 0,
+            routes: [
+              {
+                name: '[txid]/utxo/[vout]/index',
+                params: { id: ACCOUNT_ID, txid: TXID, vout: 0 }
+              }
+            ]
+          }
+        },
+        {
+          name: 'settings/index'
+        }
+      ],
+      type: 'stack'
+    })
+
+    expect(historyFromNavigationState(state)).toStrictEqual({
+      routes: [
+        route('/signer/bitcoin/accountList'),
+        route('/signer/bitcoin/account/[id]', { id: ACCOUNT_ID }),
+        route('/signer/bitcoin/account/[id]/transaction/[txid]/utxo/[vout]', {
+          id: ACCOUNT_ID,
+          txid: TXID,
+          vout: '0'
+        })
+      ],
+      tab: '(signer)'
+    })
+  })
+
+  it('captures a non-default tab even at its root', () => {
+    const state = buildTabRootState('(explorer)')
+
+    expect(historyFromNavigationState(state)).toStrictEqual({
+      routes: [],
+      tab: '(explorer)'
+    })
+  })
+
+  it('returns null outside the authenticated group', () => {
+    const unlockState: NavigationStateLike = {
+      index: 0,
+      routes: [
+        {
+          name: '__root',
+          state: {
+            index: 0,
+            routes: [{ name: 'unlock' }]
+          }
+        }
+      ]
+    }
+
+    expect(historyFromNavigationState(unlockState)).toBeNull()
+  })
+})
+
+describe('serializeLastRouteHistory / parseLastRouteHistory', () => {
+  it('round-trips a route history with tab', () => {
+    const history = {
+      routes: [
+        route('/explorer/mempool'),
+        route('/explorer/transaction/[txid]', { txid: TXID })
+      ],
+      tab: '(explorer)' as const
+    }
+
+    expect(
+      parseLastRouteHistory(serializeLastRouteHistory(history))
+    ).toStrictEqual(history)
+  })
+
+  it('reads legacy single-route entries as a one-route history', () => {
+    const legacy = route('/signer/bitcoin/account/[id]', { id: ACCOUNT_ID })
+
+    expect(parseLastRouteHistory(serializeHref(legacy))).toStrictEqual({
+      routes: [legacy]
+    })
+  })
+
+  it('caps stored routes to the maximum history length, keeping the newest', () => {
+    const routes = Array.from(
+      { length: LAST_ROUTE_MAX_HISTORY_LENGTH + 5 },
+      (_, index) => route(`/settings/step-${index}`)
+    )
+
+    const parsed = parseLastRouteHistory(serializeLastRouteHistory({ routes }))
+
+    expect(parsed?.routes).toHaveLength(LAST_ROUTE_MAX_HISTORY_LENGTH)
+    expect(parsed?.routes[0]).toStrictEqual(route('/settings/step-5'))
+    expect(parsed?.routes.at(-1)).toStrictEqual(
+      route(`/settings/step-${LAST_ROUTE_MAX_HISTORY_LENGTH + 4}`)
+    )
+  })
+
+  it('drops oldest entries to stay within the storage budget while keeping the latest route', () => {
+    const routes = Array.from({ length: 12 }, (_, index) =>
+      route('/explorer/transaction/[txid]', {
+        note: 'x'.repeat(200),
+        txid: `${index}`.padStart(64, 'a')
+      })
+    )
+
+    const serialized = serializeLastRouteHistory({
+      routes,
+      tab: '(explorer)'
+    })
+    const parsed = parseLastRouteHistory(serialized)
+
+    expect(serialized.length).toBeLessThanOrEqual(LAST_ROUTE_MAX_STORAGE_LENGTH)
+    expect(parsed?.routes.at(-1)).toStrictEqual(routes.at(-1))
+    expect(parsed?.routes.length).toBeLessThan(routes.length)
+  })
+})
+
+describe('resolveRestorableHistory', () => {
+  it('keeps restorable ancestors and drops non-restorable intermediate routes', () => {
+    const accountList = route('/signer/bitcoin/accountList')
+    const goneAccount = route('/signer/bitcoin/account/[id]', { id: 'gone' })
+    const security = route('/settings/security')
+
+    expect(
+      resolveRestorableHistory(
+        { routes: [accountList, goneAccount, security], tab: '(signer)' },
+        OWNERSHIP
+      )
+    ).toStrictEqual({
+      routes: [accountList, security],
+      tab: '(signer)'
+    })
+  })
+
+  it('returns null when the top route is denylisted even if ancestors are restorable', () => {
+    const accountList = route('/signer/bitcoin/accountList')
+    const ioPreview = route(
+      '/signer/bitcoin/account/[id]/signAndSend/ioPreview',
+      { id: ACCOUNT_ID }
+    )
+
+    expect(
+      resolveRestorableHistory(
+        { routes: [accountList, ioPreview], tab: '(signer)' },
+        OWNERSHIP
+      )
+    ).toBeNull()
+  })
+
+  it('preserves a non-default tab root and returns null for the default tab root', () => {
+    expect(
+      resolveRestorableHistory({ routes: [], tab: '(explorer)' }, OWNERSHIP)
+    ).toStrictEqual({ routes: [], tab: '(explorer)' })
+    expect(
+      resolveRestorableHistory({ routes: [], tab: '(signer)' }, OWNERSHIP)
+    ).toBeNull()
+  })
+})
+
+describe('tabHomeRoute', () => {
+  it('maps default or missing tab to / and other tabs to their group root', () => {
+    expect(tabHomeRoute()).toBe('/')
+    expect(tabHomeRoute('(signer)')).toBe('/')
+    expect(tabHomeRoute('(explorer)')).toBe(
+      '/(authenticated)/(tabs)/(explorer)'
+    )
+    expect(tabHomeRoute('(converter)')).toBe(
+      '/(authenticated)/(tabs)/(converter)'
+    )
   })
 })
