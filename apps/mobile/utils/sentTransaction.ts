@@ -17,6 +17,7 @@ import {
   resolveChangeContext
 } from '@/utils/autoLabel'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
+import { verifiedOutputPayee } from '@/utils/brantaBinding'
 import {
   labelWithPayeeName,
   paymentHistoryLabel,
@@ -196,17 +197,17 @@ function makeOptimisticAddress(
 }
 
 function payeeOutputLabel(
-  output: Pick<Output, 'branta' | 'label'>,
+  output: Pick<Output, 'branta' | 'brantaAddress' | 'label' | 'to'>,
   includePayeeName = false
 ) {
   return includePayeeName
-    ? labelWithPayeeName(output.label, output.branta?.name ?? '')
+    ? labelWithPayeeName(output.label, verifiedOutputPayee(output)?.name ?? '')
     : output.label
 }
 
 /** The transaction label: every payment output label, comma separated. */
 function getSentTransactionLabel(
-  outputs: Pick<Output, 'branta' | 'kind' | 'label'>[],
+  outputs: Pick<Output, 'branta' | 'brantaAddress' | 'kind' | 'label' | 'to'>[],
   includePayeeName = false
 ) {
   if (includePayeeName) {

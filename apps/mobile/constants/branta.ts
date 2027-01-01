@@ -1,4 +1,7 @@
+/** The `guardrail` hosts are in payees saved before the SDK moved to `api`. */
 const BRANTA_HTTPS_HOSTS = [
+  'api.branta.pro',
+  'api.staging.branta.pro',
   'guardrail.branta.pro',
   'staging.guardrail.branta.pro'
 ] as const

@@ -14,15 +14,11 @@ import Constants from 'expo-constants'
 
 import { BRANTA_LOOKUP_TIMEOUT_MS } from '@/constants/branta'
 import { useSettingsStore } from '@/store/settings'
-import type { BrantaLookupNotice, BrantaPayee } from '@/types/models/Branta'
+import type { BrantaLookupResult } from '@/types/models/Branta'
+import { NO_BRANTA_RESULT, payableDestinations } from '@/utils/brantaBinding'
 import { toBrantaPayee } from '@/utils/brantaPayee'
 
 type BrantaLookupClient = Pick<BrantaService, 'verify'>
-
-type BrantaLookupResult = {
-  notice: BrantaLookupNotice | null
-  payee: BrantaPayee | null
-}
 
 let service: BrantaService | undefined
 let lookupPermits = 0
@@ -41,10 +37,6 @@ function takeBrantaLookupPermit() {
   }
   lookupPermits -= 1
   return true
-}
-
-function skippedLookup(): BrantaLookupResult {
-  return { notice: null, payee: null }
 }
 
 function isProductionBranta(extra: unknown): boolean {
@@ -79,20 +71,22 @@ function getBrantaService(): BrantaService {
   return service
 }
 
-function payeeFromVerify(result: VerifyResult): BrantaLookupResult {
-  if (result.status === 'match') {
-    return { notice: null, payee: toBrantaPayee(result) }
+function resultFromVerify(result: VerifyResult): BrantaLookupResult {
+  if (result.status === 'tampered' || result.status === 'incomplete') {
+    return { match: null, notice: result.status }
   }
-  if (result.status === 'tampered') {
-    return { notice: 'tampered', payee: null }
+  if (result.status !== 'match') {
+    return NO_BRANTA_RESULT
   }
-  if (result.status === 'incomplete') {
-    return { notice: 'incomplete', payee: null }
+  const payee = toBrantaPayee(result)
+  if (!payee) {
+    return NO_BRANTA_RESULT
   }
-  return skippedLookup()
+  const destinations = payableDestinations(result.matchedDestinations)
+  return { match: { destinations, payee }, notice: null }
 }
 
-function noticeFromLookupError(error: unknown): BrantaLookupNotice {
+function noticeFromLookupError(error: unknown): BrantaLookupResult['notice'] {
   if (
     error instanceof BrantaPaymentException &&
     error.reason === BrantaPaymentExceptionReason.CryptoUnavailable
@@ -113,12 +107,12 @@ async function lookupBrantaPayee(
 ): Promise<BrantaLookupResult> {
   const permitted = takeBrantaLookupPermit()
   if (!permitted || useSettingsStore.getState().brantaLookupMode === 'off') {
-    return skippedLookup()
+    return NO_BRANTA_RESULT
   }
 
   const trimmed = input.trim()
   if (!trimmed) {
-    return skippedLookup()
+    return NO_BRANTA_RESULT
   }
 
   const lookupClient = client ?? getBrantaService()
@@ -134,9 +128,9 @@ async function lookupBrantaPayee(
       undefined,
       controller.signal
     )
-    return payeeFromVerify(result)
+    return resultFromVerify(result)
   } catch (error) {
-    return { notice: noticeFromLookupError(error), payee: null }
+    return { match: null, notice: noticeFromLookupError(error) }
   } finally {
     clearTimeout(timer)
   }

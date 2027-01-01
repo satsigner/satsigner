@@ -5,6 +5,7 @@ import {
 import type { BrantaPayee } from '@/types/models/Branta'
 import type { Output } from '@/types/models/Output'
 import type { Transaction } from '@/types/models/Transaction'
+import { verifiedOutputPayee } from '@/utils/brantaBinding'
 import { brantaHttpsUrl } from '@/utils/brantaUrl'
 
 type BrantaPaymentLike = {
@@ -21,11 +22,10 @@ type BrantaPaymentsLike = {
   verifyUrl: string
 }
 
-type LabeledOutput = {
-  branta?: BrantaPayee
-  kind?: Output['kind']
-  label: string
-}
+type LabeledOutput = Pick<
+  Output,
+  'branta' | 'brantaAddress' | 'kind' | 'label' | 'to'
+>
 
 const WHITESPACE_RUN = /\s+/g
 const INVISIBLE_CHARACTERS =
@@ -113,10 +113,8 @@ function isRecipientOutput(output: LabeledOutput): boolean {
 
 function payeesFromOutputs(outputs: LabeledOutput[]): BrantaPayee[] {
   return outputs.flatMap((output) => {
-    if (!isRecipientOutput(output) || !output.branta) {
-      return []
-    }
-    return [output.branta]
+    const payee = isRecipientOutput(output) ? verifiedOutputPayee(output) : null
+    return payee ? [payee] : []
   })
 }
 

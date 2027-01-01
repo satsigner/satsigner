@@ -93,6 +93,11 @@ import {
 } from '@/utils/autoSelectUtxos'
 import { parseBitcoinPaymentUri } from '@/utils/bip321'
 import { matchAddressNetwork } from '@/utils/bitcoin'
+import {
+  bindBrantaResult,
+  bitcoinDestination,
+  outputBrantaMatch
+} from '@/utils/brantaBinding'
 import { detectContentByContext } from '@/utils/contentDetector'
 import type { DetectedContent } from '@/utils/contentDetector'
 import { processContentForOutput } from '@/utils/contentProcessor'
@@ -544,14 +549,14 @@ export default function IOPreview() {
   const [outputAmount, setOutputAmount] = useState(DUST_LIMIT)
   const [outputLabel, setOutputLabel] = useState('')
   const {
-    adopt: adoptBrantaPayee,
+    adopt: adoptBrantaMatch,
     lookup: lookupBrantaPayeeForOutput,
     mode: brantaLookupMode,
     notice: brantaNotice,
     payee: brantaPayee,
-    settled: settledBrantaPayee,
+    settled: settledBrantaResult,
     verifyLatest: verifyBrantaDestination
-  } = useBrantaPayeeLookup()
+  } = useBrantaPayeeLookup(bitcoinDestination(stripBitcoinPrefix(outputTo)))
   const addingOutputRef = useRef(false)
   const [savingOutput, setSavingOutput] = useState(false)
   const [dustErrorOverride, setDustErrorOverride] = useState(
@@ -906,7 +911,7 @@ export default function IOPreview() {
     setOutputTo('')
     setOutputAmount(DUST_LIMIT)
     setOutputLabel('')
-    adoptBrantaPayee(null)
+    adoptBrantaMatch(null)
   }
 
   function handleOnPressAddOutput() {
@@ -968,13 +973,26 @@ export default function IOPreview() {
     }
     addingOutputRef.current = true
     setSavingOutput(true)
-    const resolvedPayee = await settledBrantaPayee()
+    const { notice, payee } = bindBrantaResult(
+      await settledBrantaResult(),
+      bitcoinDestination(recipientAddress)
+    )
     addingOutputRef.current = false
     setSavingOutput(false)
 
+    if (notice === 'mismatch') {
+      toast.error(t('settings.branta.mismatch'))
+      return
+    }
+    // The modal closes below, and the notice inside it goes with it.
+    if (notice === 'tampered') {
+      toast.warning(t('settings.branta.tampered'))
+    }
+
     const output = {
       amount: outputAmount,
-      branta: resolvedPayee ?? undefined,
+      branta: payee ?? undefined,
+      brantaAddress: payee ? recipientAddress : undefined,
       kind: existing?.kind,
       label: outputLabel,
       to: recipientAddress
@@ -1122,7 +1140,7 @@ export default function IOPreview() {
       setOutputTo(outputs[outputIndex].to)
       setOutputAmount(outputs[outputIndex].amount)
       setOutputLabel(outputs[outputIndex].label)
-      adoptBrantaPayee(outputs[outputIndex].branta ?? null)
+      adoptBrantaMatch(outputBrantaMatch(outputs[outputIndex]))
       setCurrentOutputNumber(outputIndex + 1)
       setAddOutputModalVisible(true)
       return
@@ -1139,6 +1157,7 @@ export default function IOPreview() {
     setOutputTo(preview.to)
     setOutputAmount(preview.amount)
     setOutputLabel(preview.label)
+    adoptBrantaMatch(null)
     setCurrentOutputNumber(outputs.length + previewIndex + 1)
     setAddOutputModalVisible(true)
   }
@@ -1838,7 +1857,7 @@ export default function IOPreview() {
                       }
                       setOutputTo(text)
                       setPayjoinUri(undefined)
-                      adoptBrantaPayee(null)
+                      adoptBrantaMatch(null)
                     }}
                   />
                   {!isEditingStonewallManagedOutput ? (

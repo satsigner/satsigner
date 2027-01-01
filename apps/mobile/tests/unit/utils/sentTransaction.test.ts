@@ -110,10 +110,10 @@ describe('getSentTransactionLabel', () => {
   it('joins the payment labels and leaves out the change', () => {
     expect(
       getSentTransactionLabel([
-        { label: 'rent' },
-        { label: 'Change' },
-        { label: '' },
-        { label: 'food' }
+        { label: 'rent', to: PAYEE },
+        { label: 'Change', to: PAYEE },
+        { label: '', to: PAYEE },
+        { label: 'food', to: PAYEE }
       ])
     ).toBe('rent, food')
   })
@@ -667,7 +667,13 @@ describe('sent transaction with a Branta payee', () => {
     return makeSent({
       includePayeeName,
       outputs: [
-        makeOutput({ amount: 1000, branta, label: 'rent', localId: 'pay' }),
+        makeOutput({
+          amount: 1000,
+          branta,
+          brantaAddress: PAYEE,
+          label: 'rent',
+          localId: 'pay'
+        }),
         makeOutput({
           amount: 8800,
           label: 'Change',
