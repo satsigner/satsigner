@@ -277,7 +277,7 @@ function lhMovementCard(m) {
       `<span class="lh-move-icon">${alMoveIcon(m)}</span>`,
       ss.hstack({ gap: 'xs', style: 'align-items:baseline' }, ss.amountDisplay({ amount: Math.abs(m.amount), textSize: 'xl', type, noColor: false, showSign: false, weight: 'light' }))),
     ss.text({ size: 'xs', style: 'color:var(--gray-400)' }, `${lhUsd(Math.abs(m.amount))} USD`),
-    counterparty ? ss.text({ size: 'xxs', style: 'color:var(--gray-400)' }, t(type === 'send' ? 'ark.movement.toLabel' : 'ark.movement.fromLabel', { value: alTrunc(counterparty, 8) })) : '',
+    counterparty ? ss.text({ size: 'xxs', style: 'color:var(--gray-400)' }, type === 'send' ? t('ark.movement.toLabel', { value: alTrunc(counterparty, 8) }) : `from ${alTrunc(counterparty, 8)}`) : '',
     m.txids[0] ? ss.text({ size: 'xxs', style: 'color:var(--gray-400)' }, alTrunc(m.txids[0], 8)) : '',
     label ? ss.text({ size: 'xs' }, ss.esc(label)) : '')}${right}</button>`
 }
@@ -370,7 +370,7 @@ registerScreen('ark-account', {
         ss.text({ color: 'muted', size: 'xs', uppercase: true }, t('ark.balance.title')),
         ss.hstack({ gap: 'xs', style: 'align-items:baseline;max-width:100%' }, ss.amountDisplay({ amount: a.balance, textSize: ss.moneySize(a.balance), weight: 'ultralight', unitSize: 'xl', letterSpacing: -1, fitMax: 250 })),
         ss.hstack({ gap: 'xs', style: 'align-items:baseline' }, ss.text({ color: 'muted' }, lhUsd(a.balance)), ss.text({ size: 'xs', style: 'color:var(--gray-500)' }, 'USD')),
-        a.pending > 0 ? ss.hstack({ gap: 'xs' }, ss.icon('time', { size: 13 }), ss.text({ color: 'muted', size: 'xs' }, t('ark.balance.pending', { amount: lhMask(lhFmt(a.pending)) }))) : ''),
+        a.pending > 0 ? ss.hstack({ gap: 'xs' }, ss.icon('time', { size: 13 }), ss.text({ color: 'muted', size: 'xs' }, t('dashboard.signer.pendingAmount', { amount: `${lhMask(lhFmt(a.pending))} ${t('bitcoin.sats')}` }))) : ''),
       `<div style="width:100%;padding:12px 0;margin-bottom:8px">${lhActions(true)}</div>`)}${lhTabs(tabs, lhArkUi.tab, 'ark-tab')}${scene}</div>`
   },
   overlays: () =>

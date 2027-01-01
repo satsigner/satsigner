@@ -8,6 +8,7 @@
 const STAGGER_DELAY = 60
 const SATS_PER_BTC = 100000000
 let USD_PER_BTC = 100000
+const CHART_FONT = 'Geist, Inter, -apple-system, BlinkMacSystemFont, Helvetica Neue, Arial, sans-serif'
 
 const FIAT_LINE_COLORS = {
   USD: '#6f9a74',
@@ -2243,20 +2244,26 @@ function chartCurrency() {
 function loadBundledPrices() {
   if (loadBundledPrices.started) return
   loadBundledPrices.started = true
-  Object.keys(FIAT_LINE_COLORS).forEach((code) => {
-    fetch('/studio/prices/' + code.toLowerCase() + '.json')
-      .then((response) => response.json())
-      .then((data) => {
-        bundledPrices[code] = data
-        if (chartCurrency() !== code) return
-        if (typeof renderAccounts === 'function') renderAccounts()
-        const accountView = document.getElementById('view-account')
-        if (accountView && !accountView.hidden) renderAccount()
-        const txView = document.getElementById('view-tx')
-        if (txView && !txView.hidden) renderTransaction()
-      })
-      .catch(() => {})
-  })
+  window.studioPricesReady = Promise.all(
+    Object.keys(FIAT_LINE_COLORS).map((code) =>
+      fetch('/studio/prices/' + code.toLowerCase() + '.json')
+        .then((response) => response.json())
+        .then((data) => {
+          bundledPrices[code] = data
+          if (chartCurrency() !== code) return
+          if (typeof renderAccounts === 'function') renderAccounts()
+          const accountView = document.getElementById('view-account')
+          if (accountView && !accountView.hidden) renderAccount()
+          const kitView = document.getElementById('view-kit')
+          if (kitView && !kitView.hidden && typeof kitCurrent === 'string' && kitCurrent && typeof openKitScreen === 'function') {
+            openKitScreen(kitCurrent)
+          }
+          const txView = document.getElementById('view-tx')
+          if (txView && !txView.hidden) renderTransaction()
+        })
+        .catch(() => {})
+    )
+  )
 }
 
 function bundledSeries() {
@@ -2315,8 +2322,8 @@ function historyChart(txs, boxW, boxH) {
     })
     .filter(Boolean)
   const fiatValues = fiatSamples.map((sample) => sample.fiat)
-  const fiatMax = Math.max(...fiatValues)
-  const fiatMin = Math.min(...fiatValues)
+  const fiatMax = fiatValues.length ? Math.max(...fiatValues) : 0
+  const fiatMin = 0
   const fiatSpan = Math.max(fiatMax - fiatMin, 1)
   const tick = (value) => (Math.abs(value) >= 10000 ? fiatAxisTick(value) : Math.round(value).toLocaleString('en-US'))
   const yOf = (value, low, range) => plotTop + (1 - (value - low) / range) * (floor - plotTop)
@@ -2342,22 +2349,30 @@ function historyChart(txs, boxW, boxH) {
   const opts = typeof sfState !== 'undefined' && sfState.charts ? sfState.charts : null
   const showFiat = !opts || opts.showHistoricalFiatLine !== false
   const fiatColor = FIAT_LINE_COLORS[chartCurrency()]
+  const fontAttr = ' font-family="' + CHART_FONT + '"'
+  const midY = (plotTop + floor) / 2
+  const gridLines =
+    '<line x1="' + left + '" y1="' + plotTop + '" x2="' + right + '" y2="' + plotTop + '" stroke="rgba(255,255,255,0.08)" stroke-width="0.75"/>' +
+    '<line x1="' + left + '" y1="' + midY.toFixed(1) + '" x2="' + right + '" y2="' + midY.toFixed(1) + '" stroke="rgba(255,255,255,0.08)" stroke-width="0.75"/>' +
+    '<line x1="' + left + '" y1="' + floor + '" x2="' + right + '" y2="' + floor + '" stroke="rgba(255,255,255,0.12)" stroke-width="0.75"/>'
   const fiatAxis = showFiat && fiatValues.length
-    ? '<text x="' + (width - 8) + '" y="14" text-anchor="end" fill="' + fiatColor + '" font-size="10">' + chartCurrency() + '</text>' +
-      '<text x="' + (width - 8) + '" y="' + (plotTop + 4) + '" text-anchor="end" fill="' + fiatColor + '" font-size="10">' +
+    ? '<text x="' + (width - 8) + '" y="14" text-anchor="end" fill="' + fiatColor + '" font-size="10"' + fontAttr + '>' + chartCurrency() + '</text>' +
+      '<text x="' + (width - 8) + '" y="' + (plotTop + 4) + '" text-anchor="end" fill="' + fiatColor + '" font-size="10"' + fontAttr + '>' +
       fiatAxisTick(fiatMax) +
-      '</text><text x="' + (width - 8) + '" y="' + (floor + 3) + '" text-anchor="end" fill="' + fiatColor + '" font-size="10">' +
+      '</text><text x="' + (width - 8) + '" y="' + (midY + 3).toFixed(1) + '" text-anchor="end" fill="' + fiatColor + '" font-size="10"' + fontAttr + '>' +
+      fiatAxisTick((fiatMax + fiatMin) / 2) +
+      '</text><text x="' + (width - 8) + '" y="' + (floor + 3) + '" text-anchor="end" fill="' + fiatColor + '" font-size="10"' + fontAttr + '>' +
       fiatAxisTick(fiatMin) +
       '</text><path d="' +
       fiatLine +
-      '" fill="none" stroke="' + fiatColor + '" stroke-width="1.75" stroke-linecap="butt" stroke-linejoin="miter"/>'
+      '" fill="none" stroke="' + fiatColor + '" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="round"/>'
     : ''
   const callouts = []
   if (opts) {
     let lastX = -80
     byTime.forEach((tx) => {
       const x = xOfConf(tx.conf || 0)
-      if (x - lastX < 52) return
+      if (x - lastX < 54 || x > right - 44) return
       const lines = []
       if (opts.showLabel && tx.label) lines.push(tx.label)
       if (opts.showAmount) lines.push(Number(tx.amount).toLocaleString('en-US'))
@@ -2367,11 +2382,11 @@ function historyChart(txs, boxW, boxH) {
       if (opts.showFiatPercentageChange && tx.priceChange) lines.push(tx.priceChange)
       if (!lines.length) return
       lastX = x
-      const y = Math.min(floor - 4, Math.max(plotTop, yOf(tx.balance, min, span) - 8 - lines.length * 11))
+      const y = Math.min(floor - lines.length * 10, Math.max(plotTop + 10, yOf(tx.balance, min, span) - 8 - lines.length * 10))
       lines.forEach((line, index) => {
         const gold = line.charAt(0) === '$' || line.charAt(0) === '+' || line.charAt(0) === '-'
         callouts.push(
-          '<text x="' + x.toFixed(1) + '" y="' + (y + index * 11).toFixed(1) + '" fill="' + (gold ? fiatColor : '#bdbdbd') + '" font-size="8">' + line + '</text>'
+          '<text x="' + x.toFixed(1) + '" y="' + (y + index * 10).toFixed(1) + '" fill="' + (gold ? fiatColor : '#bdbdbd') + '" font-size="8"' + fontAttr + '>' + line + '</text>'
         )
       })
     })
@@ -2380,6 +2395,7 @@ function historyChart(txs, boxW, boxH) {
     '<svg class="history-chart' +
     (opts && opts.lockZoomToXAxis ? ' is-lock-x' : '') +
     '" viewBox="0 0 ' + width + ' ' + height + '" width="' + width + '" height="' + height + '" preserveAspectRatio="none" aria-label="Balance history">' +
+    gridLines +
     '<path d="' +
     line +
     ' V' +
@@ -2392,14 +2408,14 @@ function historyChart(txs, boxW, boxH) {
     '" fill="none" stroke="var(--white)" stroke-width="1.75" stroke-linecap="butt" stroke-linejoin="miter"/>' +
     fiatAxis +
     callouts.join('') +
-    '<text x="6" y="14" fill="var(--gray-400)" font-size="10">sats</text>' +
-    '<text x="6" y="' + (plotTop + 4) + '" fill="var(--gray-400)" font-size="10">' +
+    '<text x="6" y="14" fill="var(--gray-400)" font-size="10"' + fontAttr + '>sats</text>' +
+    '<text x="6" y="' + (plotTop + 4) + '" fill="var(--gray-400)" font-size="10"' + fontAttr + '>' +
     tick(max) +
     '</text><text x="6" y="' +
-    ((plotTop + floor) / 2 + 3) +
-    '" fill="var(--gray-400)" font-size="10">' +
+    (midY + 3).toFixed(1) +
+    '" fill="var(--gray-400)" font-size="10"' + fontAttr + '>' +
     tick((max + min) / 2) +
-    '</text><text x="6" y="' + (floor + 3) + '" fill="var(--gray-400)" font-size="10">' +
+    '</text><text x="6" y="' + (floor + 3) + '" fill="var(--gray-400)" font-size="10"' + fontAttr + '>' +
     tick(min) +
     '</text>' +
     '</svg>'
