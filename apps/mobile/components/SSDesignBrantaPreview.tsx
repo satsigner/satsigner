@@ -43,6 +43,7 @@ const SAMPLE_PAYEE_NAME_ONLY: BrantaPayee = {
 
 const SAMPLE_NOTICES: { labelKey: string; notice: BrantaLookupNotice }[] = [
   { labelKey: 'brantaNoticeTampered', notice: 'tampered' },
+  { labelKey: 'brantaNoticeMismatch', notice: 'mismatch' },
   { labelKey: 'brantaNoticeIncomplete', notice: 'incomplete' },
   { labelKey: 'brantaNoticeUnavailable', notice: 'unavailable' }
 ]

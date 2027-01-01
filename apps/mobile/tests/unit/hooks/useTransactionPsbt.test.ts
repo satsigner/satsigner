@@ -57,6 +57,8 @@ const ADDRESS = bitcoinjs.payments.p2wpkh({
   )
 }).address
 
+const VERIFIED_ADDRESS = 'bc1qgw3dzmhnyvcswc9r0v0z0ajtp8ulm4nuyeahwr'
+
 function routePsbtBase64() {
   const psbt = new bitcoinjs.Psbt()
   psbt.addInput({ hash: Buffer.alloc(32, 0x11), index: 0 })
@@ -222,6 +224,38 @@ describe('useTransactionPsbt', () => {
     expect(hook.current?.serializedPsbt).toBe(
       Buffer.from(routePsbtBase64(), 'base64').toString('hex')
     )
+  })
+
+  it('refuses a PSBT that does not pay the verified payee', async () => {
+    const { addOutput } = useTransactionBuilderStore.getState()
+    fillBuilder()
+    addOutput({
+      amount: 5000,
+      branta: {
+        description: '',
+        logoUrl: '',
+        name: 'Acme',
+        verifyUrl: 'https://api.branta.pro/v2/verify/abc'
+      },
+      brantaAddress: VERIFIED_ADDRESS,
+      label: '',
+      to: VERIFIED_ADDRESS
+    })
+    mockBuildPsbt.mockResolvedValue(
+      createMockPsbt(routePsbtBase64(), 'built-txid', 1000)
+    )
+
+    const { hook, onNotice } = await renderTransactionPsbt({
+      account: undefined,
+      importedPsbtBase64: undefined
+    })
+
+    expect(hook.current?.psbtBuildStatus).toBe('error')
+    expect(useTransactionBuilderStore.getState().psbt).toBeUndefined()
+    expect(onNotice).toHaveBeenCalledWith({
+      key: 'settings.branta.mismatch',
+      type: 'error'
+    })
   })
 
   it('syncs the wallet before building with an input it does not hold yet', async () => {
