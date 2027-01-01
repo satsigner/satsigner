@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.27] - 2027-01-01
+
+### Added
+
+- Web of Trust Nostr user search with recent searches.
+
+### Changed
+
+- Make NIP-17 the default first tab in Nostr chat.
+- Add Lightning, Nostr, Ark, and eCash screenshots to README and Studio.
+
+### Fixed
+
+- Render follow button with `SSButton` and unfollow label.
+- Color outgoing zap amounts red in the zap list.
+
 ## [0.3.26] - 2027-01-01
 
 ### Added
