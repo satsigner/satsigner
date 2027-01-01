@@ -41,6 +41,19 @@ export function chunk<T>(items: T[], size: number): T[][] {
   )
 }
 
+/** Drops blank and repeated entries, keeping the first spelling of each. */
+export function dedupeIgnoringCase(values: string[]): string[] {
+  const unique = new Map<string, string>()
+  for (const value of values) {
+    const trimmed = value.trim()
+    const key = trimmed.toLowerCase()
+    if (trimmed && !unique.has(key)) {
+      unique.set(key, trimmed)
+    }
+  }
+  return [...unique.values()]
+}
+
 /**
  * Bucket items by a derived key, preserving input order within each bucket.
  * Lets a single bulk query replace per-parent child queries.

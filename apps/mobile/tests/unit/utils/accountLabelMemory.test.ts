@@ -107,6 +107,110 @@ describe('accountLabelMemory', () => {
     expect(updated.addresses[0]?.label).toBe('Payroll')
   })
 
+  it('formats internal change UTXOs and addresses and upgrades bare [change]', () => {
+    const base = makeAccount()
+    const internalAccount = {
+      ...base,
+      addresses: [{ ...base.addresses[0], keychain: 'internal' as const }],
+      labels: {
+        tb1qaddr1: {
+          label: '[change]',
+          ref: 'tb1qaddr1',
+          type: 'addr' as const
+        },
+        'tx1:0': {
+          label: '[change]',
+          ref: 'tx1:0',
+          type: 'output' as const
+        }
+      },
+      utxos: [
+        { ...base.utxos[0], keychain: 'internal' as const, label: '[change]' }
+      ]
+    }
+
+    const updated = applyTxLabelToAccount(internalAccount, 'tx1', 'Rent')
+
+    expect(updated.transactions[0]?.label).toBe('Rent')
+    expect(updated.utxos[0]?.label).toBe('[change] Rent')
+    expect(updated.addresses[0]?.label).toBe('[change] Rent')
+  })
+
+  it('preserves [decoy] role and existing tags when upgrading bare change labels', () => {
+    const base = makeAccount()
+    const internalAccount = {
+      ...base,
+      addresses: [
+        {
+          ...base.addresses[0],
+          address: 'tb1qchg',
+          keychain: 'internal' as const
+        },
+        {
+          ...base.addresses[0],
+          address: 'tb1qdecoy',
+          keychain: 'internal' as const
+        }
+      ],
+      labels: {
+        tb1qchg: {
+          label: '[change] #kyc',
+          ref: 'tb1qchg',
+          type: 'addr' as const
+        },
+        tb1qdecoy: {
+          label: '[decoy] #cold',
+          ref: 'tb1qdecoy',
+          type: 'addr' as const
+        },
+        'tx1:0': {
+          label: '[change] #kyc',
+          ref: 'tx1:0',
+          type: 'output' as const
+        },
+        'tx1:1': {
+          label: '[decoy] #cold',
+          ref: 'tx1:1',
+          type: 'output' as const
+        }
+      },
+      transactions: [
+        {
+          ...base.transactions[0],
+          vout: [
+            { address: 'tb1qchg', script: [], value: 500 },
+            { address: 'tb1qdecoy', script: [], value: 500 }
+          ]
+        }
+      ],
+      utxos: [
+        {
+          ...base.utxos[0],
+          addressTo: 'tb1qchg',
+          keychain: 'internal' as const,
+          label: '[change] #kyc',
+          vout: 0
+        },
+        {
+          ...base.utxos[0],
+          addressTo: 'tb1qdecoy',
+          keychain: 'internal' as const,
+          label: '[decoy] #cold',
+          vout: 1
+        }
+      ]
+    }
+
+    const updated = applyTxLabelToAccount(internalAccount, 'tx1', 'Rent #vault')
+
+    expect(updated.utxos[0]?.label).toBe('[change] Rent #vault #kyc')
+    expect(updated.utxos[1]?.label).toBe('[decoy] Rent #vault #cold')
+    expect(updated.addresses[0]?.label).toBe('[change] Rent #vault #kyc')
+    expect(updated.addresses[1]?.label).toBe('[decoy] Rent #vault #cold')
+    expect(updated.labels['tx1:0']?.label).toBe('[change] Rent #vault #kyc')
+    expect(updated.labels['tx1:1']?.label).toBe('[decoy] Rent #vault #cold')
+  })
+
   it('cascades a utxo label to unlabeled tx and address', () => {
     const updated = applyUtxoLabelToAccount(makeAccount(), 'tx1', 0, 'Savings')
 
