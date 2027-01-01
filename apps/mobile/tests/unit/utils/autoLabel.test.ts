@@ -135,6 +135,39 @@ describe('extractInputProvenance', () => {
       ])
     ).toBe('Exchange, Mining')
   })
+
+  it('reads the original sources from change that already names them', () => {
+    expect(extractInputProvenance([{ label: '[change] from Exchange' }])).toBe(
+      'Exchange'
+    )
+    expect(
+      extractInputProvenance([
+        { label: '[change] from Exchange, Mining #kyc' },
+        { label: '[decoy] from Exchange' },
+        { label: 'Third source' }
+      ])
+    ).toBe('Exchange, Mining')
+  })
+
+  it('does not repeat "from" on a label the user wrote', () => {
+    expect(extractInputProvenance([{ label: 'from Mom' }])).toBe('Mom')
+  })
+
+  it('finds no source in change labelled after its own transaction', () => {
+    expect(
+      extractInputProvenance([
+        { label: '[change] RBF' },
+        { label: '[change] Self-send #selfsend' },
+        { label: '[decoy] to tb1q...jzsx' }
+      ])
+    ).toBe('')
+  })
+
+  it('keeps user labels that only resemble generated ones', () => {
+    expect(
+      extractInputProvenance([{ label: '[change] to Alice' }, { label: 'RBF' }])
+    ).toBe('to Alice, RBF')
+  })
 })
 
 describe('resolveChangeContext', () => {
@@ -184,6 +217,31 @@ describe('resolveChangeContext', () => {
         txLabel: ''
       })
     ).toBe('from Exchange')
+  })
+
+  it('keeps the same context when unlabeled sends are chained', () => {
+    const outputs = [{ label: '', to: recipient }]
+    const first = resolveChangeContext({
+      inputs: [{ label: 'Exchange' }],
+      outputs,
+      txLabel: ''
+    })
+    const second = resolveChangeContext({
+      inputs: [{ label: formatChangeLabel(first) }],
+      outputs,
+      txLabel: ''
+    })
+    expect(second).toBe('from Exchange')
+  })
+
+  it('names the new recipient when the input is change from an unlabeled payment', () => {
+    expect(
+      resolveChangeContext({
+        inputs: [{ label: '[change] to tb1q...aaaa' }],
+        outputs: [{ label: '', to: recipient }],
+        txLabel: ''
+      })
+    ).toBe('to tb1q...jzsx')
   })
 
   it('falls back to compact recipient address when inputs have no labels', () => {

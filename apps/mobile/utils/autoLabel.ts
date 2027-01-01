@@ -15,6 +15,7 @@ const HASHTAG_PATTERN = /#\w+/g
 const WHITESPACE_RUN_PATTERN = /\s+/g
 const MAX_PROVENANCE_SOURCES = 2
 const LABEL_SEPARATOR = ', '
+const COMPACT_ADDRESS_PATTERN = /^\w{4}\.{3}\w{4}$/
 
 type ChangeOutputRole = 'change' | 'decoy'
 
@@ -142,15 +143,36 @@ function extractInheritedInputTags(inputs: Pick<Utxo, 'label'>[]): string[] {
   return dedupeIgnoringCase(tags)
 }
 
-function extractInputProvenance(inputs: Pick<Utxo, 'label'>[]): string {
-  const sources: string[] = []
-  for (const input of inputs) {
-    const { text } = extractLabelParts(input.label || '')
-    const cleaned = stripChangePrefix(text)
-    if (cleaned) {
-      sources.push(cleaned)
-    }
+/**
+ * True for the contexts `resolveChangeContext` writes when it knows no source.
+ * They describe the transaction that made the change, not where coins came from.
+ */
+function isSourcelessContext(context: string): boolean {
+  const toPrefix = t('sign.changeContextToAddress', { address: '' })
+  return (
+    context === t('sign.changeContextRbf') ||
+    context === t('transaction.build.selfSend') ||
+    (context.startsWith(toPrefix) &&
+      COMPACT_ADDRESS_PATTERN.test(context.slice(toPrefix.length)))
+  )
+}
+
+function extractInputSources(rawLabel: string): string[] {
+  const { text } = extractLabelParts(rawLabel)
+  const context = stripChangePrefix(text)
+  if (CHANGE_PREFIX_PATTERN.test(text) && isSourcelessContext(context)) {
+    return []
   }
+  const fromPrefix = t('sign.changeContextFromInput', { source: '' })
+  return context.startsWith(fromPrefix)
+    ? context.slice(fromPrefix.length).split(LABEL_SEPARATOR)
+    : [context]
+}
+
+function extractInputProvenance(inputs: Pick<Utxo, 'label'>[]): string {
+  const sources = inputs.flatMap((input) =>
+    extractInputSources(input.label || '')
+  )
   return dedupeIgnoringCase(sources)
     .slice(0, MAX_PROVENANCE_SOURCES)
     .join(LABEL_SEPARATOR)
