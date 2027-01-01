@@ -156,10 +156,11 @@ function patchWeakSdallocxInElfBuffer(buffer) {
     }
     const sym = readSymbolEntry(buffer, is64, symOffset)
     const name = readCString(buffer, dynstr.offset + sym.nameOffset, dynstrEnd)
-    if (name !== TARGET_SYMBOL) {
-      continue
-    }
-    if (sym.shndx === SHN_UNDEF && sym.bind === STB_WEAK) {
+    if (
+      name === TARGET_SYMBOL &&
+      sym.shndx === SHN_UNDEF &&
+      sym.bind === STB_WEAK
+    ) {
       weakUndefOffsets.add(sym.nameOffset)
     } else {
       otherOffsets.add(sym.nameOffset)
@@ -172,7 +173,12 @@ function patchWeakSdallocxInElfBuffer(buffer) {
 
   const replacement = Buffer.from(REPLACEMENT_SYMBOL, 'ascii')
   for (const nameOffset of weakUndefOffsets) {
-    if (otherOffsets.has(nameOffset)) {
+    const nameEnd = nameOffset + TARGET_SYMBOL.length
+    if (
+      [...otherOffsets].some(
+        (offset) => offset >= nameOffset && offset < nameEnd
+      )
+    ) {
       throw new Error(
         `Refusing to patch shared .dynstr offset ${nameOffset} for ${TARGET_SYMBOL}`
       )
