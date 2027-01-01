@@ -3226,7 +3226,6 @@
     "contact.follow": "Follow",
     "contact.followFailed": "Could not follow user",
     "contact.followSuccess": "Now following",
-    "contact.following": "Following",
     "contact.invalidNpub": "Invalid profile link",
     "contact.message": "Message",
     "contact.noWallets": "Connect Lightning or eCash in the app to send a zap from here.",
