@@ -75,6 +75,7 @@ type CachedEventRow = {
 type CachedProfileRow = {
   pubkey: string
   display_name: string | null
+  about: string | null
   picture: string | null
   banner: string | null
   nip05: string | null
@@ -417,10 +418,11 @@ export function cacheProfile(
     const now = nowInSeconds()
     db.execute(
       `INSERT INTO nostr_profile_cache
-       (pubkey, display_name, picture, banner, nip05, lud16, event_id, created_at, cached_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       (pubkey, display_name, about, picture, banner, nip05, lud16, event_id, created_at, cached_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(pubkey) DO UPDATE SET
          display_name = excluded.display_name,
+         about = excluded.about,
          picture = excluded.picture,
          banner = excluded.banner,
          nip05 = excluded.nip05,
@@ -432,6 +434,7 @@ export function cacheProfile(
       [
         pubkey.toLowerCase(),
         profile.displayName ?? null,
+        profile.about ?? null,
         profile.picture ?? null,
         profile.banner ?? null,
         profile.nip05 ?? null,
@@ -462,6 +465,7 @@ export function getCachedProfile(pubkey: string): CachedProfile | null {
       return null
     }
     return {
+      about: r.about ?? undefined,
       banner: r.banner ?? undefined,
       cached_at: r.cached_at,
       created_at: r.created_at,

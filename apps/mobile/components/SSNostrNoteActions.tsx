@@ -1,7 +1,16 @@
+import * as Haptics from 'expo-haptics'
 import type { ReactNode } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming
+} from 'react-native-reanimated'
 
+import SSIconChatBubble from '@/components/icons/SSIconChatBubble'
 import SSIconHeart from '@/components/icons/SSIconHeart'
 import SSIconLightning from '@/components/icons/SSIconLightning'
 import SSIconRepost from '@/components/icons/SSIconRepost'
@@ -18,6 +27,7 @@ const ZAP_LONG_PRESS_DELAY_MS = 400
 const ICON_STROKE_WIDTH = 1.5
 const LIGHTNING_ASPECT = 16 / 20
 const LIGHTNING_SCALE = 0.72
+const MICRO_SPRING = { damping: 12, stiffness: 360 }
 
 const ICON_SIZE = {
   md: 20,
@@ -41,7 +51,9 @@ type SSNostrNoteActionsProps = {
   likedByMe: boolean
   onLikeCountPress?: () => void
   onLikePress: () => void
+  onReplyPress?: () => void
   onRepostPress: () => void
+  replyCount?: number
   repostCount: number
   repostedByMe: boolean
   showCounts?: boolean
@@ -79,7 +91,9 @@ function SSNostrNoteActions({
   likedByMe,
   onLikeCountPress,
   onLikePress,
+  onReplyPress,
   onRepostPress,
+  replyCount = 0,
   repostCount,
   repostedByMe,
   showCounts = true,
@@ -99,8 +113,95 @@ function SSNostrNoteActions({
       ? t('nostrIdentity.note.zapWithTotal', { total: zapTotalLabel })
       : t('nostrIdentity.note.zap')
 
+  const heartScale = useSharedValue(1)
+  const repostRotation = useSharedValue(0)
+  const zapScale = useSharedValue(1)
+
+  const heartAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: heartScale.value }]
+  }))
+
+  const repostAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${repostRotation.value}deg` }]
+  }))
+
+  const zapAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: zapScale.value }]
+  }))
+
+  function handleAnimatedLikePress() {
+    void Haptics.impactAsync(
+      likedByMe
+        ? Haptics.ImpactFeedbackStyle.Light
+        : Haptics.ImpactFeedbackStyle.Medium
+    )
+    heartScale.set(
+      withSequence(
+        withTiming(likedByMe ? 0.82 : 1.32, { duration: 95 }),
+        withSpring(1, MICRO_SPRING)
+      )
+    )
+    onLikePress()
+  }
+
+  function handleAnimatedRepostPress() {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+    repostRotation.set(
+      withSequence(
+        withTiming(repostedByMe ? -180 : 180, { duration: 240 }),
+        withTiming(0, { duration: 0 })
+      )
+    )
+    onRepostPress()
+  }
+
+  function handleAnimatedZapPress() {
+    if (!zap) {
+      return
+    }
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+    zapScale.set(
+      withSequence(
+        withTiming(1.3, { duration: 90 }),
+        withSpring(1, MICRO_SPRING)
+      )
+    )
+    zap.onPress()
+  }
+
+  function handleAnimatedZapLongPress() {
+    if (!zap) {
+      return
+    }
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy)
+    zap.onLongPress()
+  }
+
+  function handleAnimatedReplyPress() {
+    if (!onReplyPress) {
+      return
+    }
+    void Haptics.selectionAsync()
+    onReplyPress()
+  }
+
   return (
     <SSHStack gap="none" style={[styles.row, style]}>
+      {onReplyPress ? (
+        <SSIconButton
+          accessibilityLabel={t('nostrIdentity.note.replyTitle')}
+          hitSlop={ACTION_HIT_SLOP}
+          onPress={handleAnimatedReplyPress}
+          style={styles.action}
+        >
+          <SSIconChatBubble
+            width={iconSize - 2}
+            height={iconSize - 2}
+            color={Colors.gray[300]}
+          />
+          <ActionCount active={false} count={replyCount} visible={showCounts} />
+        </SSIconButton>
+      ) : null}
       <SSIconButton
         accessibilityLabel={t(
           repostedByMe
@@ -110,14 +211,16 @@ function SSNostrNoteActions({
         accessibilityState={{ disabled, selected: repostedByMe }}
         disabled={disabled}
         hitSlop={ACTION_HIT_SLOP}
-        onPress={onRepostPress}
+        onPress={handleAnimatedRepostPress}
         style={styles.action}
       >
-        <SSIconRepost
-          width={iconSize}
-          height={iconSize}
-          color={repostedByMe ? Colors.mainGreen : undefined}
-        />
+        <Animated.View style={repostAnimatedStyle}>
+          <SSIconRepost
+            width={iconSize}
+            height={iconSize}
+            color={repostedByMe ? Colors.mainGreen : undefined}
+          />
+        </Animated.View>
         <ActionCount
           active={repostedByMe}
           count={repostCount}
@@ -133,15 +236,17 @@ function SSNostrNoteActions({
         accessibilityState={{ disabled, selected: likedByMe }}
         disabled={disabled}
         hitSlop={ACTION_HIT_SLOP}
-        onPress={onLikePress}
+        onPress={handleAnimatedLikePress}
         style={[styles.action, likeCountPressable && styles.actionBeforeCount]}
       >
-        <SSIconHeart
-          width={iconSize}
-          height={iconSize}
-          color={likedByMe ? Colors.mainRed : undefined}
-          filled={likedByMe}
-        />
+        <Animated.View style={heartAnimatedStyle}>
+          <SSIconHeart
+            width={iconSize}
+            height={iconSize}
+            color={likedByMe ? Colors.mainRed : undefined}
+            filled={likedByMe}
+          />
+        </Animated.View>
         <ActionCount
           active={likedByMe}
           count={likeCount}
@@ -167,18 +272,24 @@ function SSNostrNoteActions({
           delayLongPress={ZAP_LONG_PRESS_DELAY_MS}
           disabled={!zap.canZap || zap.zapping}
           hitSlop={ACTION_HIT_SLOP}
-          onLongPress={zap.onLongPress}
-          onPress={zap.onPress}
+          onLongPress={handleAnimatedZapLongPress}
+          onPress={handleAnimatedZapPress}
           style={[styles.action, styles.zapAction]}
         >
-          <View style={[styles.bolt, { height: iconSize, width: iconSize }]}>
+          <Animated.View
+            style={[
+              styles.bolt,
+              zapAnimatedStyle,
+              { height: iconSize, width: iconSize }
+            ]}
+          >
             <SSIconLightning
               width={iconSize * LIGHTNING_SCALE * LIGHTNING_ASPECT}
               height={iconSize * LIGHTNING_SCALE}
               stroke={zap.zapping ? Colors.gold : Colors.gray[300]}
               strokeWidth={ICON_STROKE_WIDTH}
             />
-          </View>
+          </Animated.View>
           <ActionCount
             active={zap.zapping}
             count={zapTotalSats}

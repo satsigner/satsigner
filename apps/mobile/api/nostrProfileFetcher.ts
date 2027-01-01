@@ -92,6 +92,7 @@ function isValidHex(hexPubkey: string): boolean {
 
 function toProfile(cached: CachedProfile): NostrKind0Profile {
   return {
+    about: cached.about,
     banner: cached.banner,
     displayName: cached.displayName,
     lud16: cached.lud16,

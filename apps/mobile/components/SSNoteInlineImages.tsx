@@ -124,6 +124,7 @@ function SSNoteInlineImages({ uris, style }: SSNoteInlineImagesProps) {
       </View>
       <SSFullscreenImageViewer
         uri={viewingUri}
+        uris={uris}
         visible={viewingUri !== null}
         onClose={() => setViewingUri(null)}
       />
