@@ -31,6 +31,13 @@ function recordLocallyPublishedReply(
   locallyPublishedReplies.set(eventId, [...existing, reply])
 }
 
+function mergeReplies(...lists: NostrFeedNoteLike[][]) {
+  const byId = new Map<string, NostrFeedNoteLike>(
+    lists.flat().map((reply) => [reply.id, reply])
+  )
+  return [...byId.values()].toSorted((a, b) => a.created_at - b.created_at)
+}
+
 function mergeLocallyPublishedReplies(
   eventId: string,
   remoteReplies: NostrFeedNoteLike[]
@@ -46,22 +53,28 @@ function mergeLocallyPublishedReplies(
     return remoteReplies
   }
   locallyPublishedReplies.set(eventId, remainingLocal)
-  return [...remoteReplies, ...remainingLocal].toSorted(
-    (a, b) => a.created_at - b.created_at
-  )
+  return mergeReplies(remoteReplies, remainingLocal)
 }
 
 async function fetchRepliesFromRelays(
   relays: string[],
   ownPubkeys: string[],
   eventId: string,
-  knownReplies: NostrFeedNoteLike[]
+  getKnownReplies: () => NostrFeedNoteLike[]
 ): Promise<NostrFetchResult<NostrFeedNoteLike[]>> {
   const api = new NostrAPI(relays, ownPubkeys)
   try {
     const result = await api.fetchNoteReplies(eventId)
-    if (result.error && knownReplies.length > 0) {
-      return { ...result, data: knownReplies }
+    if (result.error) {
+      // No relay answered, so nothing here confirms a locally published reply.
+      return {
+        ...result,
+        data: mergeReplies(
+          result.data,
+          getKnownReplies(),
+          locallyPublishedReplies.get(eventId) ?? NO_REPLIES
+        )
+      }
     }
     return {
       ...result,
@@ -109,16 +122,15 @@ export function useNostrNoteReplies({
   const query = useQuery({
     enabled:
       isNostrAllowed && enabled && eventId.length > 0 && relays.length > 0,
-    queryFn: ({ client }) => {
-      const known =
-        client.getQueryData<NostrFetchResult<NostrFeedNoteLike[]>>(queryKey)
-      return fetchRepliesFromRelays(
+    queryFn: ({ client }) =>
+      fetchRepliesFromRelays(
         relays,
         ownPubkeys,
         eventId,
-        known?.data ?? NO_REPLIES
-      )
-    },
+        () =>
+          client.getQueryData<NostrFetchResult<NostrFeedNoteLike[]>>(queryKey)
+            ?.data ?? NO_REPLIES
+      ),
     queryKey,
     staleTime: NOSTR_FEED_STALE_TIME_MS
   })

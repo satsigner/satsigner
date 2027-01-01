@@ -9,6 +9,7 @@ import {
   useNostrNoteReplyPublish
 } from '@/hooks/useNostrNoteReplies'
 import { waitUntil } from '@/tests/utils/actWait'
+import type { NostrFeedNoteLike, NostrFetchResult } from '@/types/models/Nostr'
 
 jest.mock<Record<string, unknown>>('@/hooks/useServiceAccess', () => ({
   useServiceAccess: () => true
@@ -114,6 +115,25 @@ describe('useNostrNoteReplies', () => {
     await waitUntil(() => thread.current?.replies.error === 'timeout')
 
     expect(shownIds(thread)).toStrictEqual(['first'])
+  })
+
+  it('keeps a reply published while a refresh that fails is running', async () => {
+    fetchReplies.mockResolvedValueOnce({
+      data: [reply('first', 10)],
+      source: 'relay'
+    })
+    const thread = await openNote(client, 'note-publish-during-refresh')
+    const refresh =
+      Promise.withResolvers<NostrFetchResult<NostrFeedNoteLike[]>>()
+    fetchReplies.mockReturnValueOnce(refresh.promise)
+
+    act(() => void thread.current?.replies.refetch())
+    act(() => thread.current?.publish.mutate('hello'))
+    await waitUntil(() => shownIds(thread)?.length === 2)
+    refresh.resolve({ data: [], error: 'timeout', source: 'cache' })
+    await waitUntil(() => thread.current?.replies.error === 'timeout')
+
+    expect(shownIds(thread)).toStrictEqual(['first', 'mine'])
   })
 
   it('keeps the load error after the user publishes a reply', async () => {
