@@ -1,11 +1,11 @@
 import { Stack, useRouter } from 'expo-router'
 
 import {
-  SSIconDashboardGrid,
-  SSIconEditPencil,
-  SSIconFeature,
-  SSIconHistoryChart,
-  SSIconTable
+  SSIconComponents,
+  SSIconDashboards,
+  SSIconFeatures,
+  SSIconShapes,
+  SSIconTypography
 } from '@/components/icons'
 import SSDevOnlyRoute from '@/components/SSDevOnlyRoute'
 import SSSettingsCard from '@/components/SSSettingsCard'
@@ -50,7 +50,7 @@ function DesignIndexScreen() {
           )
         }}
       />
-      <SSMainLayout>
+      <SSMainLayout fullWidth>
         <SSScrollView showsVerticalScrollIndicator={false}>
           <SSVStack gap="none">
             <SSSettingsCard
@@ -59,7 +59,7 @@ function DesignIndexScreen() {
                 'settings.developer.designSystem.typography.description'
               )}
               icon={
-                <SSIconEditPencil
+                <SSIconTypography
                   width={CARD_ICON_SIZE}
                   height={CARD_ICON_SIZE}
                 />
@@ -72,7 +72,7 @@ function DesignIndexScreen() {
                 'settings.developer.designSystem.icons.description'
               )}
               icon={
-                <SSIconFeature width={CARD_ICON_SIZE} height={CARD_ICON_SIZE} />
+                <SSIconShapes width={CARD_ICON_SIZE} height={CARD_ICON_SIZE} />
               }
               onPress={handleOpenIcons}
             />
@@ -82,7 +82,10 @@ function DesignIndexScreen() {
                 'settings.developer.designSystem.components.description'
               )}
               icon={
-                <SSIconTable width={CARD_ICON_SIZE} height={CARD_ICON_SIZE} />
+                <SSIconComponents
+                  width={CARD_ICON_SIZE}
+                  height={CARD_ICON_SIZE}
+                />
               }
               onPress={handleOpenComponents}
             />
@@ -92,7 +95,7 @@ function DesignIndexScreen() {
                 'settings.developer.designSystem.features.description'
               )}
               icon={
-                <SSIconHistoryChart
+                <SSIconFeatures
                   width={CARD_ICON_SIZE}
                   height={CARD_ICON_SIZE}
                 />
@@ -105,7 +108,7 @@ function DesignIndexScreen() {
                 'settings.developer.designSystem.dashboards.description'
               )}
               icon={
-                <SSIconDashboardGrid
+                <SSIconDashboards
                   width={CARD_ICON_SIZE}
                   height={CARD_ICON_SIZE}
                 />

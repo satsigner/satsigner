@@ -225,7 +225,7 @@ export default function ImportDescriptor() {
       <SSScrollView>
         <SSVStack justifyBetween gap="lg" style={{ paddingBottom: 20 }}>
           <SSVStack gap="xs">
-            <SSVStack gap="md">
+            <SSVStack gap="md" style={styles.descriptorField}>
               <SSText center>{t('watchonly.importDescriptor.label')}</SSText>
               <SSTextInput
                 value={descriptor}
@@ -318,8 +318,10 @@ export default function ImportDescriptor() {
 }
 
 const styles = StyleSheet.create({
+  descriptorField: {
+    marginBottom: 8
+  },
   textArea: {
-    marginBottom: 8,
     minHeight: 120,
     textAlignVertical: 'top'
   }

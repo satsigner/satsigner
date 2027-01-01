@@ -11,6 +11,7 @@ import SSArkBoardTimeNotice from '@/components/SSArkBoardTimeNotice'
 import SSArkOnchainWalletNotice from '@/components/SSArkOnchainWalletNotice'
 import SSButton from '@/components/SSButton'
 import SSLoader from '@/components/SSLoader'
+import SSNotice from '@/components/SSNotice'
 import SSPairedTabs from '@/components/SSPairedTabs'
 import SSShareableQR from '@/components/SSShareableQR'
 import SSShareButton from '@/components/SSShareButton'
@@ -715,18 +716,17 @@ export default function ArkBoardPage() {
                       </SSText>
                     </SSHStack>
                     {isWaitingBroadcast ? (
-                      <SSText color="muted" size="xs">
-                        {t('ark.board.pendingWaitingBroadcast', {
+                      <SSNotice
+                        message={t('ark.board.pendingWaitingBroadcast', {
                           name: linkedAccount.name
                         })}
-                      </SSText>
-                    ) : confirmationsTimeLabel ? (
-                      <SSText size="xs" style={{ color: Colors.warning }}>
-                        {t('ark.board.pendingConfirmationsWithTime', {
-                          time: confirmationsTimeLabel
-                        })}
-                      </SSText>
-                    ) : null}
+                      />
+                    ) : (
+                      <SSArkBoardTimeNotice
+                        pending
+                        confirmationsTimeLabel={confirmationsTimeLabel}
+                      />
+                    )}
                     {isWaitingBroadcast && (
                       <SSButton
                         label={t('ark.board.broadcastFromLinked', {

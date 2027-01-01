@@ -1,10 +1,11 @@
 import { StyleSheet, TextInput, View } from 'react-native'
-import type { TextInputInstance } from 'react-native'
+import type { StyleProp, TextInputInstance, TextStyle } from 'react-native'
 
 import SSVStack from '@/layouts/SSVStack'
 import { Colors, Sizes, Typography } from '@/styles'
 import { isAutoDimension } from '@/utils/buttonLayout'
 
+import SSInputOutline from './SSInputOutline'
 import SSSecretTextInput from './SSSecretTextInput'
 import SSText from './SSText'
 
@@ -45,7 +46,7 @@ function SSTextInput({
         ? styles.statusInvalid
         : {}
 
-  const textInputStyle = [
+  const textInputStyle: StyleProp<TextStyle> = [
     styles.textInputBase,
     variantStyle,
     sizeStyle,
@@ -54,6 +55,7 @@ function SSTextInput({
     statusStyle,
     style
   ]
+  const outlined = Boolean(StyleSheet.flatten(textInputStyle)?.borderWidth)
 
   // A multiline input that grows with its text has nothing to scroll itself,
   // so leave the drag to the parent scroll view instead of capturing it (iOS).
@@ -77,11 +79,12 @@ function SSTextInput({
             autoCorrect={false}
             spellCheck={false}
             value={value}
-            style={textInputStyle}
+            style={[textInputStyle, outlined && styles.transparentBorder]}
             scrollEnabled={!growsWithContent}
             lineBreakModeIOS={props.multiline ? undefined : 'tail'}
             {...props}
           />
+          {outlined && <SSInputOutline style={textInputStyle} />}
           <View style={styles.actionRightBase}>{actionRight}</View>
         </View>
         {error && (
@@ -141,6 +144,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     width: '100%'
   },
+  transparentBorder: { borderColor: 'transparent' },
   variantDefault: {
     backgroundColor: Colors.gray[850]
   },
