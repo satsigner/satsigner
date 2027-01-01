@@ -22,6 +22,20 @@ const LABELS_INSERT = `INSERT OR REPLACE INTO labels (
 )`
 const LABELS_COLUMNS = 14
 
+// The utxo also tells, since a change address may not be stored yet.
+const IS_INTERNAL_TX_OUTPUT = `(
+  EXISTS (
+    SELECT 1 FROM addresses a
+    WHERE a.address = tx_outputs.address AND a.account_id = tx_outputs.account_id
+      AND a.keychain = 'internal'
+  )
+  OR EXISTS (
+    SELECT 1 FROM utxos u
+    WHERE u.txid = tx_outputs.tx_id AND u.vout = tx_outputs.output_index
+      AND u.account_id = tx_outputs.account_id AND u.keychain = 'internal'
+  )
+)`
+
 function upsertLabels(
   tx: TransactionContext,
   accountId: string,
@@ -302,27 +316,13 @@ function cascadeTxLabel(accountId: string, txid: string, label: string) {
       [changeLabel, label, accountId, txid, accountId, changeLabel, label]
     )
     tx.execute(
-      `UPDATE tx_outputs SET label = CASE
-         WHEN EXISTS (
-           SELECT 1 FROM addresses a
-           WHERE a.address = tx_outputs.address AND a.account_id = tx_outputs.account_id
-             AND a.keychain = 'internal'
-         ) THEN ?
-         ELSE ?
-       END
+      `UPDATE tx_outputs SET label = CASE WHEN ${IS_INTERNAL_TX_OUTPUT} THEN ? ELSE ? END
        WHERE tx_id = ? AND account_id = ?
          AND NOT EXISTS (
            SELECT 1 FROM labels l
            WHERE l.ref = (tx_outputs.tx_id || ':' || tx_outputs.output_index)
              AND l.account_id = ?
-             AND l.label != CASE
-               WHEN EXISTS (
-                 SELECT 1 FROM addresses a
-                 WHERE a.address = tx_outputs.address AND a.account_id = tx_outputs.account_id
-                   AND a.keychain = 'internal'
-               ) THEN ?
-               ELSE ?
-             END
+             AND l.label != CASE WHEN ${IS_INTERNAL_TX_OUTPUT} THEN ? ELSE ? END
          )`,
       [changeLabel, label, txid, accountId, accountId, changeLabel, label]
     )
@@ -331,9 +331,13 @@ function cascadeTxLabel(accountId: string, txid: string, label: string) {
     tx.execute(
       `INSERT OR IGNORE INTO labels (ref, account_id, type, label)
        SELECT o.address, ?, 'addr',
-         CASE WHEN a.keychain = 'internal' THEN ? ELSE ? END
+         CASE
+           WHEN a.keychain = 'internal' OR u.keychain = 'internal' THEN ?
+           ELSE ?
+         END
        FROM tx_outputs o
        LEFT JOIN addresses a ON a.address = o.address AND a.account_id = o.account_id
+       LEFT JOIN utxos u ON u.txid = o.tx_id AND u.vout = o.output_index AND u.account_id = o.account_id
        WHERE o.tx_id = ? AND o.account_id = ?
          AND o.address IS NOT NULL AND o.address != ''
          AND NOT EXISTS (
