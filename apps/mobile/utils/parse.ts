@@ -187,6 +187,14 @@ function addLabelTag(rawLabel: string, tag: string) {
   return trimmedLabel ? `${trimmedLabel} #${tag}` : `#${tag}`
 }
 
+function addLabelTags(rawLabel: string, tags: string[]) {
+  const existingTags = parseLabel(rawLabel).tags
+  return parseLabelTags(
+    rawLabel.trim(),
+    tags.filter((tag) => !existingTags.includes(tag))
+  )
+}
+
 function parseLabelTags(label: string, tags: string[]) {
   const trimmedLabel = label.trim()
   if (tags.length === 0) {
@@ -488,6 +496,7 @@ export {
   parseAccountAddressesDetails,
   parseAddressDescriptorToAddress,
   addLabelTag,
+  addLabelTags,
   parseLabel,
   parseLabelTags,
   parseTXOutputs,

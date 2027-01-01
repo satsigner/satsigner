@@ -422,6 +422,20 @@ describe('isAutoSyncDue', () => {
   })
 })
 
+function makeSentTx(id: string, address: string) {
+  return {
+    id,
+    label: '',
+    lockTimeEnabled: false,
+    prices: {},
+    received: 0,
+    sent: 50_000,
+    type: 'send' as const,
+    vin: [],
+    vout: [{ address, script: '', value: 39_000 }]
+  }
+}
+
 describe('updateAccountObjectLabels', () => {
   it('propagates label to utxo by outpoint ref', () => {
     const account = makeAccount({
@@ -861,6 +875,25 @@ describe('updateAccountObjectLabels', () => {
     expect(result.utxos[1].label).toBe('[decoy] #shopping #cold')
     expect(result.labels['tx-1:1']?.label).toBe('[change] #shopping #kyc')
     expect(result.labels['tx-1:2']?.label).toBe('[decoy] #shopping #cold')
+  })
+
+  it('keeps the tags of a transaction label that only repeats [change]', () => {
+    const account = makeAccount({
+      labels: {
+        bc1qpayee: { label: 'Rent', ref: 'bc1qpayee', type: 'addr' },
+        'tx-1': { label: '[change], [change] #kyc', ref: 'tx-1', type: 'tx' },
+        'tx-2': { label: '[change] #kyc', ref: 'tx-2', type: 'tx' }
+      },
+      transactions: [
+        makeSentTx('tx-1', 'bc1qunlabeled'),
+        makeSentTx('tx-2', 'bc1qpayee')
+      ]
+    })
+
+    const result = updateAccountObjectLabels(account)
+    expect(result.transactions[0].label).toBe('#kyc')
+    expect(result.transactions[1].label).toBe('Rent #kyc')
+    expect(result.labels['tx-2'].label).toBe('Rent #kyc')
   })
 
   it('preserves text after hashtags on ordinary address-fallback output labels', () => {

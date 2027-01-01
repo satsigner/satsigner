@@ -26,7 +26,7 @@ import {
 import { aesDecrypt, aesEncrypt, randomIv } from '@/utils/crypto'
 import { decryptKeySecret } from '@/utils/decryption'
 import { secretHoldsSeed } from '@/utils/key'
-import { addLabelTag } from '@/utils/parse'
+import { addLabelTag, addLabelTags, parseLabel } from '@/utils/parse'
 import { getPin } from '@/utils/pin'
 import { time } from '@/utils/time'
 import { isSelfSend } from '@/utils/transaction'
@@ -115,6 +115,19 @@ export function clearAccountChainData(account: Account): Account {
   }
 }
 
+function outputLabelFromTx(
+  txLabel: string,
+  voutIndex: number,
+  isInternal: boolean
+) {
+  if (!txLabel) {
+    return ''
+  }
+  return isInternal
+    ? formatChangeLabel(txLabel)
+    : `${txLabel} (output ${voutIndex})`
+}
+
 // update labels in the field transactions, utxos, and addresses
 // using the field labels.
 export function updateAccountObjectLabels(account: Account) {
@@ -150,21 +163,20 @@ export function updateAccountObjectLabels(account: Account) {
 
   for (const [index, tx] of updatedAccount.transactions.entries()) {
     const { id: txRef, vout, vin } = tx
-    const existingTxLabel = labels[txRef]?.label
-    const cleanedTxLabel =
-      existingTxLabel && !isBareChangeLabel(existingTxLabel)
-        ? dedupeRepeatedChangeLabel(existingTxLabel)
-        : ''
+    const existingTxLabel = labels[txRef]?.label?.trim() ?? ''
+    const isUnnamedTx = !existingTxLabel || isBareChangeLabel(existingTxLabel)
 
     // fall back to tx's output address labels (deduplicated, preferring recipients)
-    const fallbackLabel =
-      !cleanedTxLabel && tx.vout.length > 0
-        ? deriveTxFallbackLabel(tx.vout, labels, internalAddresses)
-        : cleanedTxLabel
+    const baseLabel = isUnnamedTx
+      ? addLabelTags(
+          deriveTxFallbackLabel(tx.vout, labels, internalAddresses),
+          parseLabel(existingTxLabel).tags
+        )
+      : dedupeRepeatedChangeLabel(existingTxLabel)
 
     const label = isSelfSend(tx, ownAddresses)
-      ? addLabelTag(fallbackLabel, SELF_SEND_TAG)
-      : fallbackLabel
+      ? addLabelTag(baseLabel, SELF_SEND_TAG)
+      : baseLabel
 
     if (label && labels[txRef]?.label !== label) {
       labels[txRef] = {
@@ -179,14 +191,13 @@ export function updateAccountObjectLabels(account: Account) {
 
     updatedAccount.transactions[index].vout = vout.map((output, voutIndex) => {
       const outputRef = `${tx.id}:${voutIndex}`
-      const existingOutputLabel = labels[outputRef]?.label || ''
       const outputLabel =
-        existingOutputLabel ||
-        (label
-          ? internalAddresses.has(output.address)
-            ? formatChangeLabel(label)
-            : `${label} (output ${voutIndex})`
-          : '')
+        labels[outputRef]?.label ||
+        outputLabelFromTx(
+          label,
+          voutIndex,
+          internalAddresses.has(output.address)
+        )
       return {
         ...output,
         label: outputLabel
