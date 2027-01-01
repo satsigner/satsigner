@@ -196,6 +196,32 @@ test('refuses to patch tail-merged .dynstr entries', () => {
   )
 })
 
+test('refuses to patch when a shorter name shares the end of the string', () => {
+  const sdallocxOffset = 1
+  const elf = buildSyntheticElf({
+    is64: true,
+    strtabBytes: `\0${TARGET_SYMBOL}\0`,
+    symbols: [
+      {
+        bind: STB_WEAK,
+        nameOffset: sdallocxOffset,
+        shndx: SHN_UNDEF,
+        type: STT_NOTYPE
+      },
+      {
+        bind: STB_GLOBAL,
+        nameOffset: sdallocxOffset + TARGET_SYMBOL.indexOf('dallocx'),
+        shndx: SHN_BSS,
+        type: STT_OBJECT
+      }
+    ]
+  })
+  const snapshot = Buffer.from(elf)
+
+  assert.throws(() => patchWeakSdallocxInElfBuffer(elf), /shared \.dynstr/)
+  assert.ok(elf.equals(snapshot))
+})
+
 test('ignores non-ELF buffers cleanly', () => {
   const result = patchWeakSdallocxInElfBuffer(Buffer.from('not an elf file'))
   assert.deepEqual(result, { count: 0, patched: false })
