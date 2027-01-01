@@ -1,5 +1,5 @@
 {
-  "generated": "2027-01-01T07:31:46.556Z",
+  "generated": "2027-01-01T07:48:46.735Z",
   "files": [
     {
       "file": "app-store-your-signer-dashboard.jpg",
@@ -76,7 +76,7 @@
     {
       "file": "app-store-build-the-transaction.jpg",
       "path": "/studio/generated/distribution/app-store-build-the-transaction.jpg",
-      "bytes": 242651,
+      "bytes": 255486,
       "w": 1320,
       "h": 2868,
       "caption": "",
@@ -85,7 +85,7 @@
     {
       "file": "app-store-build-the-transaction.png",
       "path": "/studio/generated/distribution/app-store-build-the-transaction.png",
-      "bytes": 1136419,
+      "bytes": 1151118,
       "w": 1320,
       "h": 2868,
       "caption": "",
@@ -238,7 +238,7 @@
     {
       "file": "play-build-the-transaction.jpg",
       "path": "/studio/generated/distribution/play-build-the-transaction.jpg",
-      "bytes": 154648,
+      "bytes": 161258,
       "w": 1080,
       "h": 1920,
       "caption": "",
@@ -247,7 +247,7 @@
     {
       "file": "play-build-the-transaction.png",
       "path": "/studio/generated/distribution/play-build-the-transaction.png",
-      "bytes": 693296,
+      "bytes": 711918,
       "w": 1080,
       "h": 1920,
       "caption": "",

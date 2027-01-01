@@ -3826,10 +3826,14 @@ const SANKEY_OUTPUT_ICONS = {
     '<path d="M4.42 3.08L1.14 6.61" stroke="#FF7171" stroke-width="0.9" fill="none"/>'
 }
 
+function sankeyFiatText(sats) {
+  return satsUsd(sats) + ' USD'
+}
+
 function flowLabel(lines, x, y, anchor) {
   return lines
     .map((line, index) => {
-      const ly = y + index * 11
+      const ly = y + index * 10.5
       const iconMarkup = line.icon && SANKEY_OUTPUT_ICONS[line.icon]
         ? '<g transform="translate(' + x + ',' + (ly - 7.5) + ')">' + SANKEY_OUTPUT_ICONS[line.icon] + '</g>'
         : ''
@@ -3914,7 +3918,7 @@ function txDetailSankey(tx) {
 
   const inH = linearShare(inputValues, band)
   const rightH = linearShare(rightValues, band)
-  const need = (hs) => hs.reduce((sum, h) => sum + Math.max(h, 40) + 6, 0) + 24
+  const need = (hs) => hs.reduce((sum, h) => sum + Math.max(h, 48) + 8, 0) + 24
   height = Math.max(height, need(inH), need(rightH), band + 24)
   const blockY = Math.max(4, (height - band) / 2)
 
@@ -3929,8 +3933,8 @@ function txDetailSankey(tx) {
 
   // Ribbon ends stack in slots at least one label tall, so labels and ribbons never overlap.
   function endLayout(heights) {
-    const gap = 6
-    const slots = heights.map((h) => Math.max(h, 40))
+    const gap = 8
+    const slots = heights.map((h) => Math.max(h, 48))
     const total = slots.reduce((sum, h) => sum + h, 0) + gap * (slots.length - 1)
     let y = (height - total) / 2
     return slots.map((slot, i) => {
@@ -3972,7 +3976,7 @@ function txDetailSankey(tx) {
       const flow = flowInputs && flowInputs[index]
       const named = flow ? flow.ours : index === 0 && tx.type === 'send' && tx.label
       const name = flow ? flow.label : named ? tx.label : 'Previous'
-      const y = inMid[index] - 7
+      const y = inMid[index] - 12
       return flowLabel(
         [
           {
@@ -3983,6 +3987,7 @@ function txDetailSankey(tx) {
               { text: ' sats', color: '#B8B8B8', size: 8, weight: 500 }
             ]
           },
+          { text: sankeyFiatText(value), color: '#969696', size: 8, weight: 500 },
           {
             size: 8,
             weight: 500,
@@ -4018,7 +4023,7 @@ function txDetailSankey(tx) {
               ? 'Change'
               : tx.label || 'Payment'
       const icon = isFee ? 'miner' : isFakeMix ? 'fakeMix' : ours ? 'change' : 'label'
-      const y = rightMid[index] - 7
+      const y = rightMid[index] - 12
       const lines = [
         {
           size: 12,
@@ -4028,6 +4033,7 @@ function txDetailSankey(tx) {
             { text: ' sats', color: '#B8B8B8', size: 8, weight: 500 }
           ]
         },
+        { text: sankeyFiatText(value), color: '#969696', size: 8, weight: 500 },
         isFee
           ? { text: (tx.fee / tx.vsize).toFixed(2) + ' sat/vB', color: '#787878', size: 8, weight: 500 }
           : {
