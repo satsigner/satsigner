@@ -43,7 +43,6 @@ function SSDashboardPill({
       <SSText
         size={size}
         style={selected ? styles.textSelected : styles.text}
-        type="mono"
         weight={selected ? 'medium' : 'regular'}
       >
         {label}
