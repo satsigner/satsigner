@@ -3395,6 +3395,7 @@
     "note.reactions.loadMore": "Load more",
     "note.reactions.showAll": "See all reactions",
     "note.reactions.title": "Reactions",
+    "note.repliesFailed": "Could not load replies",
     "note.repliesLoading": "Loading replies...",
     "note.repliesTitle": "Replies (%{count})",
     "note.replyEmpty": "Reply cannot be empty",

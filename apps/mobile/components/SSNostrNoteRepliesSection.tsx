@@ -1,6 +1,6 @@
 import { nip19 } from 'nostr-tools'
 import { useState } from 'react'
-import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native'
+import { ActivityIndicator, StyleSheet, View } from 'react-native'
 
 import SSButton from '@/components/SSButton'
 import {
@@ -8,6 +8,7 @@ import {
   SSNostrFeedNoteRow
 } from '@/components/SSNostrFeedNoteRow'
 import SSText from '@/components/SSText'
+import SSTextInput from '@/components/SSTextInput'
 import { NOSTR_NIP01_MAX_NOTE_LENGTH } from '@/constants/nostr'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
@@ -17,11 +18,13 @@ import type { NostrFeedNoteLike, NostrKind0Profile } from '@/types/models/Nostr'
 
 type SSNostrNoteRepliesSectionProps = {
   canReply: boolean
+  error?: string
   isLoading: boolean
   isPublishing: boolean
   onAuthorPress?: (authorNpub: string) => void
   onNotePress?: (payload: { id: string; kind: number; pubkey: string }) => void
   onPublishReply: (text: string) => Promise<void>
+  onRetry?: () => void
   privacyMode: boolean
   profiles: Record<string, NostrKind0Profile | null>
   replies: NostrFeedNoteLike[]
@@ -29,11 +32,13 @@ type SSNostrNoteRepliesSectionProps = {
 
 function SSNostrNoteRepliesSection({
   canReply,
+  error,
   isLoading,
   isPublishing,
   onAuthorPress,
   onNotePress,
   onPublishReply,
+  onRetry,
   privacyMode,
   profiles,
   replies
@@ -68,13 +73,13 @@ function SSNostrNoteRepliesSection({
 
       {canReply ? (
         <SSVStack gap="sm" style={styles.composerCard}>
-          <TextInput
+          <SSTextInput
+            align="left"
             editable={!isPublishing}
             maxLength={NOSTR_NIP01_MAX_NOTE_LENGTH}
             multiline
             onChangeText={setReplyText}
             placeholder={t('nostrIdentity.note.replyPlaceholder')}
-            placeholderTextColor={Colors.gray[400]}
             style={styles.input}
             value={replyText}
           />
@@ -103,12 +108,41 @@ function SSNostrNoteRepliesSection({
             {t('nostrIdentity.note.repliesLoading')}
           </SSText>
         </SSHStack>
+      ) : error && replies.length === 0 ? (
+        <SSHStack gap="sm" style={styles.errorRow}>
+          <SSText size="xs" color="muted" style={styles.errorText}>
+            {t('nostrIdentity.note.repliesFailed')}
+          </SSText>
+          {onRetry ? (
+            <SSButton
+              label={t('common.retry')}
+              onPress={onRetry}
+              style={styles.retryButton}
+              variant="subtle"
+            />
+          ) : null}
+        </SSHStack>
       ) : replies.length === 0 ? (
         <SSText size="xs" color="muted">
           {t('nostrIdentity.note.noReplies')}
         </SSText>
       ) : (
         <SSVStack gap="sm">
+          {error ? (
+            <SSHStack gap="sm" style={styles.errorRow}>
+              <SSText size="xs" color="muted" style={styles.errorText}>
+                {t('nostrIdentity.note.repliesFailed')}
+              </SSText>
+              {onRetry ? (
+                <SSButton
+                  label={t('common.retry')}
+                  onPress={onRetry}
+                  style={styles.retryButton}
+                  variant="subtle"
+                />
+              ) : null}
+            </SSHStack>
+          ) : null}
           {replies.map((reply) => {
             const authorNpub = nip19.npubEncode(reply.pubkey)
             const pk = reply.pubkey.toLowerCase()
@@ -168,15 +202,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between'
   },
+  errorRow: {
+    alignItems: 'center',
+    justifyContent: 'space-between'
+  },
+  errorText: {
+    flex: 1
+  },
   headerRow: {
     alignItems: 'center',
     justifyContent: 'space-between'
   },
   input: {
+    backgroundColor: Colors.transparent,
     color: Colors.white,
     fontFamily: Typography.geistRegular,
     fontSize: 14,
+    height: 'auto',
     minHeight: 56,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
     textAlignVertical: 'top'
   },
   loadingRow: {
@@ -187,6 +232,11 @@ const styles = StyleSheet.create({
     borderColor: Colors.gray[800],
     borderLeftWidth: 2,
     paddingLeft: 10
+  },
+  retryButton: {
+    height: 32,
+    minWidth: 72,
+    paddingHorizontal: 12
   },
   section: {
     borderColor: Colors.gray[800],

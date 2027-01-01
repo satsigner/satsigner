@@ -20,9 +20,14 @@ import { scheduleOnRN } from 'react-native-worklets'
 
 import SSRemoteImage from '@/components/SSRemoteImage'
 import SSText from '@/components/SSText'
-import { Colors } from '@/styles'
+import SSHStack from '@/layouts/SSHStack'
+import { Colors, Layout } from '@/styles'
 
 import SSPressable from './SSPressable'
+
+const OVERLAY_PILL_BG = 'rgba(0,0,0,0.6)'
+const OVERLAY_PILL_BORDER = 'rgba(255,255,255,0.16)'
+const DOT_INACTIVE_BG = 'rgba(255,255,255,0.35)'
 
 const MIN_SCALE = 1
 const MAX_SCALE = 5
@@ -146,6 +151,9 @@ function SSFullscreenImageViewerContent({
 
   const pinch = Gesture.Pinch()
     .onStart((e) => {
+      savedScale.value = scale.value
+      savedTranslateX.value = translateX.value
+      savedTranslateY.value = translateY.value
       pinchFocalX.value = e.focalX - windowWidthSV.value / 2
       pinchFocalY.value = e.focalY - windowHeightSV.value / 2
     })
@@ -367,25 +375,25 @@ function SSFullscreenImageViewerContent({
           ]}
           pointerEvents={chromeVisible ? 'box-none' : 'none'}
         >
-          <View style={styles.headerMeta}>
+          <SSHStack gap="sm" style={styles.headerMeta}>
             {hasMultiple ? (
-              <View style={styles.counterPill}>
+              <SSHStack gap="none" style={styles.counterPill}>
                 <SSText size="xs" weight="medium">
                   {currentIndex + 1} / {uriCount}
                 </SSText>
-              </View>
+              </SSHStack>
             ) : null}
             {zoomed ? (
               <SSPressable
                 style={styles.counterPill}
                 onPress={() => {
                   void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-                  scale.value = withSpring(MIN_SCALE, SPRING_CONFIG)
-                  savedScale.value = MIN_SCALE
-                  translateX.value = withSpring(0, SPRING_CONFIG)
-                  translateY.value = withSpring(0, SPRING_CONFIG)
-                  savedTranslateX.value = 0
-                  savedTranslateY.value = 0
+                  scale.set(withSpring(MIN_SCALE, SPRING_CONFIG))
+                  savedScale.set(MIN_SCALE)
+                  translateX.set(withSpring(0, SPRING_CONFIG))
+                  translateY.set(withSpring(0, SPRING_CONFIG))
+                  savedTranslateX.set(0)
+                  savedTranslateY.set(0)
                   setZoomed(false)
                 }}
               >
@@ -394,7 +402,7 @@ function SSFullscreenImageViewerContent({
                 </SSText>
               </SSPressable>
             ) : null}
-          </View>
+          </SSHStack>
           <SSPressable
             style={styles.closeButton}
             onPress={onClose}
@@ -472,8 +480,8 @@ export default function SSFullscreenImageViewer({
 const styles = StyleSheet.create({
   closeButton: {
     alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    borderColor: 'rgba(255,255,255,0.16)',
+    backgroundColor: OVERLAY_PILL_BG,
+    borderColor: OVERLAY_PILL_BORDER,
     borderRadius: 20,
     borderWidth: 1,
     height: 40,
@@ -481,15 +489,16 @@ const styles = StyleSheet.create({
     width: 40
   },
   counterPill: {
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    borderColor: 'rgba(255,255,255,0.16)',
+    backgroundColor: OVERLAY_PILL_BG,
+    borderColor: OVERLAY_PILL_BORDER,
     borderRadius: 14,
     borderWidth: 1,
     paddingHorizontal: 10,
-    paddingVertical: 5
+    paddingVertical: 5,
+    width: 'auto'
   },
   dot: {
-    backgroundColor: 'rgba(255,255,255,0.35)',
+    backgroundColor: DOT_INACTIVE_BG,
     borderRadius: 4,
     height: 6,
     width: 6
@@ -502,7 +511,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     bottom: 0,
     flexDirection: 'row',
-    gap: 6,
+    gap: Layout.hStack.gap.sm,
     justifyContent: 'center',
     left: 0,
     position: 'absolute',
@@ -539,7 +548,6 @@ const styles = StyleSheet.create({
   },
   headerMeta: {
     alignItems: 'center',
-    flexDirection: 'row',
-    gap: 8
+    width: 'auto'
   }
 })

@@ -135,18 +135,22 @@ function SSNostrNoteActions({
         ? Haptics.ImpactFeedbackStyle.Light
         : Haptics.ImpactFeedbackStyle.Medium
     )
-    heartScale.value = withSequence(
-      withTiming(likedByMe ? 0.82 : 1.32, { duration: 95 }),
-      withSpring(1, MICRO_SPRING)
+    heartScale.set(
+      withSequence(
+        withTiming(likedByMe ? 0.82 : 1.32, { duration: 95 }),
+        withSpring(1, MICRO_SPRING)
+      )
     )
     onLikePress()
   }
 
   function handleAnimatedRepostPress() {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-    repostRotation.value = withSequence(
-      withTiming(repostedByMe ? -180 : 180, { duration: 240 }),
-      withTiming(0, { duration: 0 })
+    repostRotation.set(
+      withSequence(
+        withTiming(repostedByMe ? -180 : 180, { duration: 240 }),
+        withTiming(0, { duration: 0 })
+      )
     )
     onRepostPress()
   }
@@ -156,9 +160,11 @@ function SSNostrNoteActions({
       return
     }
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
-    zapScale.value = withSequence(
-      withTiming(1.3, { duration: 90 }),
-      withSpring(1, MICRO_SPRING)
+    zapScale.set(
+      withSequence(
+        withTiming(1.3, { duration: 90 }),
+        withSpring(1, MICRO_SPRING)
+      )
     )
     zap.onPress()
   }

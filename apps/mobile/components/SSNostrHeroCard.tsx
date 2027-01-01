@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
 
 import SSIconCheckCircleThin from '@/components/icons/SSIconCheckCircleThin'
@@ -9,6 +9,7 @@ import SSIconCircleXThin from '@/components/icons/SSIconCircleXThin'
 import SSIconLightning from '@/components/icons/SSIconLightning'
 import SSClipboardCopy from '@/components/SSClipboardCopy'
 import SSFullscreenImageViewer from '@/components/SSFullscreenImageViewer'
+import SSPressable from '@/components/SSPressable'
 import SSRemoteImage from '@/components/SSRemoteImage'
 import SSText from '@/components/SSText'
 import { NOSTR_PRIVACY_MASK } from '@/constants/nostr'
@@ -110,7 +111,7 @@ function SSNostrHeroCard({
     <View style={[styles.container, style]}>
       <View style={styles.bannerWrap}>
         {isNostrAllowed && !privacyMode && identity.banner ? (
-          <Pressable
+          <SSPressable
             accessibilityRole="imagebutton"
             onPress={() => setExpandedImageUri(identity.banner ?? null)}
           >
@@ -119,7 +120,7 @@ function SSNostrHeroCard({
               style={[styles.banner, styles.bannerImage]}
               resizeMode="cover"
             />
-          </Pressable>
+          </SSPressable>
         ) : (
           <View style={styles.bannerPlaceholder} />
         )}
@@ -144,12 +145,12 @@ function SSNostrHeroCard({
         {privacyMode ? (
           <View style={[styles.avatar, styles.avatarPlaceholder]} />
         ) : isNostrAllowed && identity.picture ? (
-          <Pressable
+          <SSPressable
             accessibilityRole="imagebutton"
             onPress={() => setExpandedImageUri(identity.picture ?? null)}
           >
             <SSRemoteImage uri={identity.picture} style={styles.avatar} />
-          </Pressable>
+          </SSPressable>
         ) : (
           <View style={[styles.avatar, styles.avatarPlaceholder]}>
             <SSText size="4xl" weight="bold">
@@ -228,7 +229,7 @@ function SSNostrHeroCard({
           </SSText>
         )}
         {connectionInfo ? (
-          <Pressable
+          <SSPressable
             accessibilityRole="link"
             onPress={() => push(nostrAccountHref(identity.npub, 'relays'))}
           >
@@ -250,7 +251,7 @@ function SSNostrHeroCard({
                   ? buildConnectedLabel(connectionInfo, configuredRelayCount)
                   : buildDisconnectLabel(connectionInfo)}
             </SSText>
-          </Pressable>
+          </SSPressable>
         ) : null}
         {!privacyMode && aboutValue ? (
           <SSText

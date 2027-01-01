@@ -42,9 +42,11 @@ function SSNostrFollowButton({
       return
     }
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-    scale.value = withSequence(
-      withTiming(0.94, { duration: 75 }),
-      withSpring(1, BUTTON_SPRING)
+    scale.set(
+      withSequence(
+        withTiming(0.94, { duration: 75 }),
+        withSpring(1, BUTTON_SPRING)
+      )
     )
     onPress()
   }

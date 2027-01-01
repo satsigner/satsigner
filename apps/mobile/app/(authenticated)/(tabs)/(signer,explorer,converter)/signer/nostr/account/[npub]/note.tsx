@@ -1725,13 +1725,17 @@ export default function NostrNotePage() {
               <View onLayout={handleRepliesLayout}>
                 <SSNostrNoteRepliesSection
                   canReply={Boolean(identity?.nsec && !identity.isWatchOnly)}
+                  error={repliesQuery.error}
                   isLoading={repliesQuery.isLoading}
                   isPublishing={replyPublish.isPending}
                   onAuthorPress={navigateToNostrProfile}
                   onNotePress={handleReplyNotePress}
                   onPublishReply={handlePublishReply}
+                  onRetry={() => {
+                    void repliesQuery.refetch()
+                  }}
                   privacyMode={privacyMode}
-                  profiles={storeProfiles}
+                  profiles={{ ...storeProfiles, ...repliesQuery.profiles }}
                   replies={repliesQuery.replies}
                 />
               </View>

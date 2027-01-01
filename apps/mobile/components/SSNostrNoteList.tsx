@@ -177,6 +177,17 @@ function NoteListRow({
     onNotePress?.({ id: note.id, kind: note.kind, pubkey: note.pubkey })
   }
 
+  function handleReplyPress() {
+    if (!engagementTarget) {
+      return
+    }
+    onNotePress?.({
+      id: engagementTarget.id,
+      kind: engagementTarget.kind,
+      pubkey: engagementTarget.pubkey
+    })
+  }
+
   function handleQuotePress(id: string) {
     const target = resolvedNote?.id === id ? resolvedNote : null
     onNotePress?.({
@@ -215,7 +226,9 @@ function NoteListRow({
               likeCount={engagement.likeCount}
               likedByMe={engagement.likedByMe}
               onLikePress={engagement.handleLikePress}
-              onReplyPress={onNotePress ? handlePress : undefined}
+              onReplyPress={
+                onNotePress && engagementTarget ? handleReplyPress : undefined
+              }
               onRepostPress={engagement.handleRepostPress}
               repostCount={engagement.repostCount}
               repostedByMe={engagement.repostedByMe}

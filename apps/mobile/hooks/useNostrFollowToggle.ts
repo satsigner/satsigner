@@ -27,6 +27,26 @@ type FollowMutationContext = {
   previous: NostrFetchResult<NostrFollowList> | undefined
 }
 
+async function publishFollowUpdateOnRelays(
+  relays: string[],
+  ownerNpub: string,
+  nsec: string,
+  action: FollowUpdateAction,
+  fallbackPubkeys: string[]
+): Promise<string[]> {
+  const api = new NostrAPI(relays)
+  try {
+    return await api.publishFollowUpdate(
+      ownerNpub,
+      nsec,
+      action,
+      fallbackPubkeys
+    )
+  } finally {
+    api.disconnect()
+  }
+}
+
 export function useNostrFollowToggle({
   owner,
   relays,
@@ -47,7 +67,12 @@ export function useNostrFollowToggle({
   const followsQueryKey = nostrKeys.identityFollows(ownerNpub, relaysKey)
 
   const followsQuery = useNostrFollowsFetch({
-    enabled: Boolean(ownerNpub && relays.length > 0 && !isSelf),
+    enabled: Boolean(
+      owner?.relayConnected === true &&
+      ownerNpub &&
+      relays.length > 0 &&
+      !isSelf
+    ),
     npub: ownerNpub,
     relays
   })
@@ -71,21 +96,19 @@ export function useNostrFollowToggle({
       if (!owner?.nsec || !ownerNpub) {
         throw new Error(t('nostrIdentity.error.missingKeys'))
       }
-      const api = new NostrAPI(relays)
-      try {
-        return await api.publishFollowUpdate(
-          ownerNpub,
-          owner.nsec,
-          action,
-          followedPubkeys
-        )
-      } finally {
-        api.disconnect()
-      }
+      return await publishFollowUpdateOnRelays(
+        relays,
+        ownerNpub,
+        owner.nsec,
+        action,
+        followedPubkeys
+      )
     },
     onError: (error, action, context?: FollowMutationContext) => {
       if (context?.previous !== undefined) {
         queryClient.setQueryData(followsQueryKey, context.previous)
+      } else {
+        void queryClient.resetQueries({ queryKey: followsQueryKey })
       }
       const errorKey =
         action.type === 'follow'
