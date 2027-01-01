@@ -31,6 +31,8 @@ import {
   NOSTR_MAX_PROCESSED_RAW_IDS,
   NOSTR_MAX_FAILED_WRAP_IDS,
   NOSTR_NDK_CONNECT_TIMEOUT_MS,
+  NOSTR_NOTE_REPLIES_FETCH_LIMIT,
+  NOSTR_NOTE_REPLIES_MAX_SHOWN,
   NOSTR_NOTES_FETCH_DEFAULT_LIMIT,
   NOSTR_PROFILE_CACHE_TTL_SECS,
   NOSTR_PUBKEY_HEX_LENGTH,
@@ -758,11 +760,11 @@ export class NostrAPI {
   }
 
   /**
-   * Fetches kind 1 direct replies referencing `eventIdHex` via NIP-10 `e` tags.
+   * Fetches the newest kind 1 direct replies referencing `eventIdHex` via
+   * NIP-10 `e` tags, oldest first.
    */
   async fetchNoteReplies(
-    eventIdHex: string,
-    limit = NOSTR_NOTES_FETCH_DEFAULT_LIMIT
+    eventIdHex: string
   ): Promise<NostrFetchResult<NostrFeedNoteLike[]>> {
     if (!NOSTR_EVENT_ID_RE.test(eventIdHex)) {
       return { data: [], source: 'relay' }
@@ -775,7 +777,7 @@ export class NostrAPI {
         {
           '#e': [eventIdHex],
           kinds: [nostrKinds.ShortTextNote],
-          limit
+          limit: NOSTR_NOTE_REPLIES_FETCH_LIMIT
         },
         NOSTR_DEFAULT_FETCH_TIMEOUT_MS
       )
@@ -784,6 +786,7 @@ export class NostrAPI {
         .map((e) => ({ id: e.id, ...NostrAPI.formatNdkEvent(e) }))
         .filter((note) => getReplyParentEventIdHex(note.tags) === eventIdHex)
         .toSorted((a, b) => a.created_at - b.created_at)
+        .slice(-NOSTR_NOTE_REPLIES_MAX_SHOWN)
       cacheEvents(replies, this.ownPubkeys)
       return { data: replies, source: 'relay' }
     } catch (error) {

@@ -21,6 +21,7 @@ type SSNostrNoteRepliesSectionProps = {
   error?: string
   isLoading: boolean
   isPublishing: boolean
+  isRetrying: boolean
   onAuthorPress?: (authorNpub: string) => void
   onNotePress?: (payload: { id: string; kind: number; pubkey: string }) => void
   onPublishReply: (text: string) => Promise<void>
@@ -30,11 +31,37 @@ type SSNostrNoteRepliesSectionProps = {
   replies: NostrFeedNoteLike[]
 }
 
+type RepliesErrorRowProps = Pick<
+  SSNostrNoteRepliesSectionProps,
+  'isRetrying' | 'onRetry'
+>
+
+function RepliesErrorRow({ isRetrying, onRetry }: RepliesErrorRowProps) {
+  return (
+    <SSHStack gap="sm" style={styles.errorRow}>
+      <SSText size="xs" color="muted" style={styles.errorText}>
+        {t('nostrIdentity.note.repliesFailed')}
+      </SSText>
+      {onRetry ? (
+        <SSButton
+          disabled={isRetrying}
+          label={t('common.retry')}
+          loading={isRetrying}
+          onPress={onRetry}
+          style={styles.retryButton}
+          variant="subtle"
+        />
+      ) : null}
+    </SSHStack>
+  )
+}
+
 function SSNostrNoteRepliesSection({
   canReply,
   error,
   isLoading,
   isPublishing,
+  isRetrying,
   onAuthorPress,
   onNotePress,
   onPublishReply,
@@ -50,6 +77,8 @@ function SSNostrNoteRepliesSection({
     trimmed.length > 0 &&
     replyText.length <= NOSTR_NIP01_MAX_NOTE_LENGTH &&
     !isPublishing
+  const hasReplies = replies.length > 0
+  const showNoReplies = !isLoading && !error && !hasReplies
 
   async function handleSubmit() {
     if (!canSubmit) {
@@ -108,41 +137,20 @@ function SSNostrNoteRepliesSection({
             {t('nostrIdentity.note.repliesLoading')}
           </SSText>
         </SSHStack>
-      ) : error && replies.length === 0 ? (
-        <SSHStack gap="sm" style={styles.errorRow}>
-          <SSText size="xs" color="muted" style={styles.errorText}>
-            {t('nostrIdentity.note.repliesFailed')}
-          </SSText>
-          {onRetry ? (
-            <SSButton
-              label={t('common.retry')}
-              onPress={onRetry}
-              style={styles.retryButton}
-              variant="subtle"
-            />
-          ) : null}
-        </SSHStack>
-      ) : replies.length === 0 ? (
+      ) : null}
+
+      {error ? (
+        <RepliesErrorRow isRetrying={isRetrying} onRetry={onRetry} />
+      ) : null}
+
+      {showNoReplies ? (
         <SSText size="xs" color="muted">
           {t('nostrIdentity.note.noReplies')}
         </SSText>
-      ) : (
+      ) : null}
+
+      {hasReplies ? (
         <SSVStack gap="sm">
-          {error ? (
-            <SSHStack gap="sm" style={styles.errorRow}>
-              <SSText size="xs" color="muted" style={styles.errorText}>
-                {t('nostrIdentity.note.repliesFailed')}
-              </SSText>
-              {onRetry ? (
-                <SSButton
-                  label={t('common.retry')}
-                  onPress={onRetry}
-                  style={styles.retryButton}
-                  variant="subtle"
-                />
-              ) : null}
-            </SSHStack>
-          ) : null}
           {replies.map((reply) => {
             const authorNpub = nip19.npubEncode(reply.pubkey)
             const pk = reply.pubkey.toLowerCase()
@@ -185,7 +193,7 @@ function SSNostrNoteRepliesSection({
             )
           })}
         </SSVStack>
-      )}
+      ) : null}
     </SSVStack>
   )
 }

@@ -54,11 +54,15 @@ function mergeLocallyPublishedReplies(
 async function fetchRepliesFromRelays(
   relays: string[],
   ownPubkeys: string[],
-  eventId: string
+  eventId: string,
+  knownReplies: NostrFeedNoteLike[]
 ): Promise<NostrFetchResult<NostrFeedNoteLike[]>> {
   const api = new NostrAPI(relays, ownPubkeys)
   try {
     const result = await api.fetchNoteReplies(eventId)
+    if (result.error && knownReplies.length > 0) {
+      return { ...result, data: knownReplies }
+    }
     return {
       ...result,
       data: mergeLocallyPublishedReplies(eventId, result.data)
@@ -105,7 +109,16 @@ export function useNostrNoteReplies({
   const query = useQuery({
     enabled:
       isNostrAllowed && enabled && eventId.length > 0 && relays.length > 0,
-    queryFn: () => fetchRepliesFromRelays(relays, ownPubkeys, eventId),
+    queryFn: ({ client }) => {
+      const known =
+        client.getQueryData<NostrFetchResult<NostrFeedNoteLike[]>>(queryKey)
+      return fetchRepliesFromRelays(
+        relays,
+        ownPubkeys,
+        eventId,
+        known?.data ?? NO_REPLIES
+      )
+    },
     queryKey,
     staleTime: NOSTR_FEED_STALE_TIME_MS
   })
@@ -183,6 +196,7 @@ export function useNostrNoteReplyPublish({
             return current
           }
           return {
+            ...current,
             data: [...existing, signed].toSorted(
               (a, b) => a.created_at - b.created_at
             ),

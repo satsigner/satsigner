@@ -31,6 +31,13 @@ export const NOSTR_ENGAGEMENT_FETCH_LIMIT = 2000
 export const NOSTR_ENGAGEMENT_BATCH_SIZE = 50
 /** How long note rows can ask for engagement before one batched REQ goes out. */
 export const NOSTR_ENGAGEMENT_BATCH_DELAY_MS = 50
+/**
+ * Replies to replies carry the note's id too, so direct replies are picked out
+ * of a much larger REQ than the number shown.
+ */
+export const NOSTR_NOTE_REPLIES_FETCH_LIMIT = 500
+/** Newest direct replies shown under a note. */
+export const NOSTR_NOTE_REPLIES_MAX_SHOWN = 50
 /** Reactions per page on the note detail screen. */
 export const NOSTR_REACTIONS_PAGE_SIZE = 50
 export const NOSTR_DM_FUTURE_TOLERANCE_SEC = 2 * SECONDS_PER_DAY

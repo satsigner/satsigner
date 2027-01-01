@@ -232,15 +232,15 @@ export default function NostrNotePage() {
     applyZapProfiles(receipt, (pk) => storeProfiles[pk.toLowerCase()])
   )
   const zapReceiptsLoading = zapsQuery.isLoading
-  const reactionsVisible =
+  const noteActivityVisible =
     Boolean(noteEvent) && noteEventId.length > 0 && !privacyMode
   const reactions = useNostrNoteReactionsFetch({
-    enabled: reactionsVisible,
+    enabled: noteActivityVisible,
     eventId: noteEventId,
     relays: effectiveRelays
   })
   const repliesQuery = useNostrNoteReplies({
-    enabled: Boolean(noteEvent) && noteEventId.length > 0 && !privacyMode,
+    enabled: noteActivityVisible,
     eventId: noteEventId,
     ownPubkeys,
     relays: effectiveRelays
@@ -1009,7 +1009,9 @@ export default function NostrNotePage() {
                 likedByMe={engagement.likedByMe}
                 onLikeCountPress={handleLikeCountPress}
                 onLikePress={engagement.handleLikePress}
-                onReplyPress={handleReplyPress}
+                onReplyPress={
+                  noteActivityVisible ? handleReplyPress : undefined
+                }
                 onRepostPress={engagement.handleRepostPress}
                 replyCount={repliesQuery.replies.length}
                 repostCount={engagement.repostCount}
@@ -1579,7 +1581,7 @@ export default function NostrNotePage() {
               </SSText>
             )}
 
-            {fetched && reactionsVisible ? (
+            {fetched && noteActivityVisible ? (
               <SSNostrNoteReactions
                 authorPressDisabled={!npub}
                 hasNextPage={reactions.hasNextPage}
@@ -1721,13 +1723,14 @@ export default function NostrNotePage() {
               </SSVStack>
             ) : null}
 
-            {fetched && noteEventId && !privacyMode ? (
+            {noteActivityVisible ? (
               <View onLayout={handleRepliesLayout}>
                 <SSNostrNoteRepliesSection
                   canReply={Boolean(identity?.nsec && !identity.isWatchOnly)}
                   error={repliesQuery.error}
                   isLoading={repliesQuery.isLoading}
                   isPublishing={replyPublish.isPending}
+                  isRetrying={repliesQuery.isRefetching}
                   onAuthorPress={navigateToNostrProfile}
                   onNotePress={handleReplyNotePress}
                   onPublishReply={handlePublishReply}
