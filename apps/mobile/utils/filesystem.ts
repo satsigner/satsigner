@@ -3,10 +3,9 @@ import * as FileSystem from 'expo-file-system/legacy'
 import * as Sharing from 'expo-sharing'
 import { Platform, Share } from 'react-native'
 
-import { saveDocument } from '@/modules/saf-save'
+import { copyDocument, saveDocument } from '@/modules/saf-save'
 import { sanitizeFilenamePart } from '@/utils/safePath'
 
-const ENCODING_BASE64 = 'base64'
 // Exports hold addresses and labels in plain text, so the copy made for the
 // share sheet stays out of device backups and does not outlive the share.
 const EXPORT_DIR = `${FileSystem.cacheDirectory}exports/`
@@ -150,10 +149,7 @@ export async function saveExistingFile({
 }: SaveExistingFileProps): Promise<boolean> {
   const safeFilename = sanitizeExportFilename(filename)
   if (Platform.OS === 'android') {
-    const data = await FileSystem.readAsStringAsync(srcUri, {
-      encoding: FileSystem.EncodingType.Base64
-    })
-    return saveDocument(safeFilename, mimeType, data, ENCODING_BASE64)
+    return copyDocument(srcUri, safeFilename, mimeType)
   }
 
   await shareExistingFile({ dialogTitle, fileUri: srcUri, mimeType })
@@ -172,12 +168,7 @@ export function saveFile({
   mimeType
 }: SaveFileProps): Promise<boolean> {
   if (Platform.OS === 'android') {
-    return saveDocument(
-      sanitizeExportFilename(filename),
-      mimeType,
-      fileContent,
-      'utf8'
-    )
+    return saveDocument(sanitizeExportFilename(filename), mimeType, fileContent)
   }
   return withExportCopy(filename, fileContent, saveWithShareSheet)
 }

@@ -182,7 +182,7 @@ function SSDashboardPriceChart({
         )}
       </Svg>
       <SSHStack justifyBetween style={styles.footerRow}>
-        <SSDashboardMeta mono tone="faint">
+        <SSDashboardMeta tone="faint">
           {t('dashboard.converter.chartRange', {
             high: formatMaskedBtcPrice(
               chart.maxPrice,
@@ -195,7 +195,6 @@ function SSDashboardPriceChart({
         {changeLabel !== null && (
           <SSText
             size="xs"
-            type="mono"
             style={{
               color: privacyMode
                 ? DASHBOARD_TEXT_FAINT

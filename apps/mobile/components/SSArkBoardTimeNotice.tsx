@@ -1,30 +1,21 @@
-import { StyleSheet } from 'react-native'
-
-import SSText from '@/components/SSText'
+import SSNotice from '@/components/SSNotice'
 import { t } from '@/locales'
-import { Colors } from '@/styles'
+import { formatPendingBoardMessage } from '@/utils/arkBoard'
 
 type SSArkBoardTimeNoticeProps = {
   confirmationsTimeLabel?: string
+  pending?: boolean
 }
 
-function SSArkBoardTimeNotice({
-  confirmationsTimeLabel
+export default function SSArkBoardTimeNotice({
+  confirmationsTimeLabel,
+  pending
 }: SSArkBoardTimeNoticeProps) {
-  if (!confirmationsTimeLabel) {
+  if (!pending && !confirmationsTimeLabel) {
     return null
   }
-  return (
-    <SSText size="xs" style={styles.notice}>
-      {t('ark.board.timeNotice', { time: confirmationsTimeLabel })}
-    </SSText>
-  )
+  const message = pending
+    ? formatPendingBoardMessage(confirmationsTimeLabel)
+    : t('ark.board.timeNotice', { time: confirmationsTimeLabel })
+  return <SSNotice variant="pending" message={message} />
 }
-
-const styles = StyleSheet.create({
-  notice: {
-    color: Colors.warning
-  }
-})
-
-export default SSArkBoardTimeNotice
