@@ -22,6 +22,12 @@ Built on the [Bitcoin Development Kit (BDK)](https://bitcoindevkit.org/), Satsig
     <td><img src="apps/mobile/zapstore/screenshots/07-sign-off-line.jpg" alt="Sign off-line" /></td>
     <td><img src="apps/mobile/zapstore/screenshots/08-your-own-node.jpg" alt="Your own node" /></td>
   </tr>
+  <tr>
+    <td><img src="apps/mobile/zapstore/screenshots/10-your-lightning-node.jpg" alt="Your Lightning node" /></td>
+    <td><img src="apps/mobile/zapstore/screenshots/11-identity-on-nostr.jpg" alt="Identity on Nostr" /></td>
+    <td><img src="apps/mobile/zapstore/screenshots/12-instant-sats-on-ark.jpg" alt="Instant sats on Ark" /></td>
+    <td><img src="apps/mobile/zapstore/screenshots/13-private-cashu-ecash.jpg" alt="Private Cashu eCash" /></td>
+  </tr>
 </table>
 
 ## Download

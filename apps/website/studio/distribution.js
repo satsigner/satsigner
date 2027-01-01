@@ -46,6 +46,26 @@ const shots = [
     screen: 'nostr-chat-agent',
     title: 'Chat with your agents.',
     sub: 'Session status, message costs,\nand signing over Nostr.'
+  },
+  {
+    screen: 'lightning-node',
+    title: 'Your Lightning node.',
+    sub: 'Channel liquidity, payments,\nand on-chain balance in one view.'
+  },
+  {
+    screen: 'nostr-account',
+    title: 'Identity on Nostr.',
+    sub: 'Keys, notes, zaps, relays,\nand encrypted messages.'
+  },
+  {
+    screen: 'ark-account',
+    title: 'Instant sats on Ark.',
+    sub: 'VTXOs, round refreshes,\nand off-chain payments.'
+  },
+  {
+    screen: 'ecash-account',
+    title: 'Private Cashu eCash.',
+    sub: 'Bearer proofs across mints\nwith Lightning mint and melt.'
   }
 ]
 
@@ -1198,7 +1218,7 @@ async function rasterIcons(root) {
     copy.style.color = win.getComputedStyle(svg).color
     const view = copy.viewBox && copy.viewBox.baseVal
     const unit = view && view.width ? w / view.width : 1
-    if (!svg.classList.contains('tx-sankey')) {
+    if (!svg.classList.contains('tx-sankey') && !svg.classList.contains('history-chart')) {
       copy.querySelectorAll('path, line, circle, polyline, polygon, rect').forEach((shape) => {
         const width = parseFloat(shape.getAttribute('stroke-width') || '1')
         if (!width || width * unit >= 1.6) return
@@ -1437,6 +1457,8 @@ async function phoneShot(iframe, scale) {
   const doc = iframe.contentDocument
   if (!doc || !doc.body) throw new Error('A phone preview is still loading')
   if (doc.fonts) await doc.fonts.ready
+  const win = iframe.contentWindow
+  if (win && win.studioPricesReady) await win.studioPricesReady
   const phone = doc.querySelector('.phone')
   const width = phone.clientWidth
   const height = phone.clientHeight

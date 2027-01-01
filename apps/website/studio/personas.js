@@ -90,7 +90,7 @@ const STUDIO_PERSONAS = [
         fiat: '148,767.14',
         fingerprint: 'a3f19c72',
         watchOnly: true,
-        stats: [['4', 'Transactions'], ['3', 'Addresses'], ['4', 'Outputs'], ['0', 'Mempool']]
+        stats: [['12', 'Transactions'], ['9', 'Addresses'], ['6', 'Outputs'], ['0', 'Mempool']]
       },
       {
         name: 'Air gap',
@@ -105,10 +105,18 @@ const STUDIO_PERSONAS = [
     ],
     activity: {
       a3f19c72: [
-        personaTx({ type: 'receive', label: 'DCA 2021', tags: ['cold'], amount: 41837219, fiat: '41,837.22', historical: '18,400.00', priceChange: '+128%', ago: 'Mar 12, 2021 · 5 years ago', txid: 'dca2021aa11bb22cc33dd44ee55ff66778899aabbccddeeff001122334455', conf: 280000, block: 675100, balance: 41837219, fee: 420 }),
-        personaTx({ type: 'receive', label: 'DCA 2021', tags: ['cold'], amount: 37204883, fiat: '37,204.88', historical: '21,100.00', priceChange: '+80%', ago: 'Nov 2, 2021 · 5 years ago', txid: 'dca2021bb22cc33dd44ee55ff66778899aabbccddeeff0011223344556677', conf: 250000, block: 708400, balance: 79042102, fee: 310 }),
-        personaTx({ type: 'receive', label: 'Inheritance', tags: ['estate'], amount: 71608447, fiat: '71,608.45', historical: '41,000.00', priceChange: '+67%', ago: 'Jan 18, 2023 · 3 years ago', txid: 'inherit011aa22bb33cc44dd55ee66ff778899aabbccddeeff0011223344', conf: 140000, block: 772200, balance: 150650549, fee: 540 }),
-        personaTx({ type: 'send', label: 'Vault sweep', tags: ['consolidate'], amount: 1883412, fiat: '1,883.41', historical: '1,640.00', priceChange: '+14%', ago: 'Aug 4, 2024 · 2 years ago', txid: 'sweep0011aa22bb33cc44dd55ee66ff778899aabbccddeeff001122334455', conf: 90000, block: 855100, balance: 148767137, inputs: 3, outputs: 1, fee: 890 })
+        personaTx({ type: 'receive', label: 'DCA 2021', tags: ['cold'], amount: 41837219, fiat: '41,837.22', historical: '23,800.00', priceChange: '+76%', ago: 'Feb 18, 2021 · 5 years ago', txid: 'dca2021aa11bb22cc33dd44ee55ff66778899aabbccddeeff001122334455', conf: 284000, block: 671200, balance: 41837219, fee: 420 }),
+        personaTx({ type: 'receive', label: 'Bonus', tags: ['cold'], amount: 52400000, fiat: '52,400.00', historical: '25,600.00', priceChange: '+105%', ago: 'May 19, 2021 · 5 years ago', txid: 'bonus21aa11bb22cc33dd44ee55ff66778899aabbccddeeff001122334455', conf: 271000, block: 684200, balance: 94237219, fee: 360 }),
+        personaTx({ type: 'send', label: 'House deposit', tags: ['spend'], amount: 38500000, fiat: '38,500.00', historical: '15,900.00', priceChange: '+142%', ago: 'Jun 14, 2022 · 4 years ago', txid: 'house22aa11bb22cc33dd44ee55ff66778899aabbccddeeff001122334455', conf: 214000, block: 741200, balance: 55737219, inputs: 2, outputs: 2, fee: 620 }),
+        personaTx({ type: 'receive', label: 'DCA 2022', tags: ['cold'], amount: 34204883, fiat: '34,204.88', historical: '8,150.00', priceChange: '+320%', ago: 'Aug 9, 2022 · 4 years ago', txid: 'dca2022bb22cc33dd44ee55ff66778899aabbccddeeff0011223344556677', conf: 206000, block: 749200, balance: 89942102, fee: 310 }),
+        personaTx({ type: 'receive', label: 'Inheritance', tags: ['estate'], amount: 88608447, fiat: '88,608.45', historical: '21,400.00', priceChange: '+314%', ago: 'Dec 5, 2022 · 4 years ago', txid: 'inherit011aa22bb33cc44dd55ee66ff778899aabbccddeeff0011223344', conf: 189000, block: 766200, balance: 178550549, fee: 540 }),
+        personaTx({ type: 'send', label: 'Tax reserve', tags: ['estate'], amount: 42000000, fiat: '42,000.00', historical: '11,000.00', priceChange: '+282%', ago: 'Jan 30, 2023 · 3 years ago', txid: 'tax2023aa11bb22cc33dd44ee55ff66778899aabbccddeeff001122334455', conf: 181000, block: 774200, balance: 136550549, inputs: 2, outputs: 2, fee: 710 }),
+        personaTx({ type: 'send', label: 'Multisig vault', tags: ['cold'], amount: 35200000, fiat: '35,200.00', historical: '18,200.00', priceChange: '+93%', ago: 'Apr 12, 2024 · 2 years ago', txid: 'msig24aa11bb22cc33dd44ee55ff66778899aabbccddeeff0011223344556', conf: 118000, block: 837200, balance: 101350549, inputs: 2, outputs: 2, fee: 840 }),
+        personaTx({ type: 'receive', label: 'Consulting', tags: ['income'], amount: 44800000, fiat: '44,800.00', historical: '26,400.00', priceChange: '+70%', ago: 'Jun 14, 2024 · 2 years ago', txid: 'cons24aa11bb22cc33dd44ee55ff66778899aabbccddeeff0011223344556', conf: 109000, block: 846200, balance: 146150549, fee: 480 }),
+        personaTx({ type: 'receive', label: 'Estate final', tags: ['estate'], amount: 36500000, fiat: '36,500.00', historical: '31,900.00', priceChange: '+14%', ago: 'May 6, 2025 · 1 year ago', txid: 'estate25aa11bb22cc33dd44ee55ff66778899aabbccddeeff00112233445', conf: 62000, block: 893200, balance: 182650549, fee: 510 }),
+        personaTx({ type: 'send', label: 'Family trust', tags: ['estate'], amount: 51400000, fiat: '51,400.00', historical: '57,100.00', priceChange: '-10%', ago: 'Jul 1, 2025 · 1 year ago', txid: 'trust25aa11bb22cc33dd44ee55ff66778899aabbccddeeff001122334455', conf: 54000, block: 901200, balance: 131250549, inputs: 3, outputs: 2, fee: 920 }),
+        personaTx({ type: 'receive', label: 'DCA 2026', tags: ['cold'], amount: 24400000, fiat: '24,400.00', historical: '20,700.00', priceChange: '+18%', ago: 'Apr 21, 2026 · 8 months ago', txid: 'dca2026aa11bb22cc33dd44ee55ff66778899aabbccddeeff001122334455', conf: 19500, block: 935700, balance: 155650549, fee: 390 }),
+        personaTx({ type: 'send', label: 'Vault sweep', tags: ['consolidate'], amount: 6883412, fiat: '6,883.41', historical: '5,420.00', priceChange: '+27%', ago: 'Jun 19, 2026 · 6 months ago', txid: 'sweep0011aa22bb33cc44dd55ee66ff778899aabbccddeeff001122334455', conf: 11000, block: 944200, balance: 148767137, inputs: 3, outputs: 1, fee: 890 })
       ],
       '7e04b8d1': [
         personaTx({ type: 'receive', label: 'Cold storage', tags: ['multisig'], amount: 18473291, fiat: '18,473.29', historical: '9,800.00', priceChange: '+114%', ago: 'Jun 9, 2022 · 4 years ago', txid: 'airgap0011aa22bb33cc44dd55ee66ff778899aabbccddeeff0011223344', conf: 210000, block: 740200, balance: 18473291, fee: 250 }),
