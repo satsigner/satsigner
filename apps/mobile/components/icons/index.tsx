@@ -1,10 +1,12 @@
 import SSIconAbout from './SSIconAbout'
 import SSIconAdd from './SSIconAdd'
 import SSIconArrowsClockwise from './SSIconArrowsClockwise'
+import SSIconBackArrow from './SSIconBackArrow'
 import SSIconBitcoin from './SSIconBitcoin'
 import SSIconBlackIndicator from './SSIconBlackIndicator'
 import SSIconBlock from './SSIconBlock'
 import SSIconBoardCircle from './SSIconBoardCircle'
+import SSIconBookmark from './SSIconBookmark'
 import SSIconBubbles from './SSIconBubbles'
 import SSIconCalendar from './SSIconCalendar'
 import SSIconCamera from './SSIconCamera'
@@ -30,6 +32,13 @@ import SSIconConverterActive from './SSIconConverterActive'
 import SSIconCurrency from './SSIconCurrency'
 import SSIconDashboardGrid from './SSIconDashboardGrid'
 import SSIconDelete from './SSIconDelete'
+import {
+  SSIconComponents,
+  SSIconDashboards,
+  SSIconFeatures,
+  SSIconShapes,
+  SSIconTypography
+} from './SSIconDesign'
 import SSIconDev from './SSIconDev'
 import SSIconDiceFive from './SSIconDiceFive'
 import SSIconDiceFour from './SSIconDiceFour'
@@ -104,6 +113,7 @@ import SSIconSignOut from './SSIconSignOut'
 import SSIconSingleSignature from './SSIconSingleSignature'
 import SSIconStatusDot from './SSIconStatusDot'
 import SSIconSuccess from './SSIconSuccess'
+import SSIconSync from './SSIconSync'
 import SSIconTable from './SSIconTable'
 import SSIconTime from './SSIconTime'
 import SSIconTor from './SSIconTor'
@@ -112,11 +122,21 @@ import SSIconTrash from './SSIconTrash'
 import SSIconTriangle from './SSIconTriangle'
 import SSIconWalletEye from './SSIconWalletEye'
 import SSIconWarning from './SSIconWarning'
+import SSIconWarningSharp from './SSIconWarningSharp'
 import SSIconX from './SSIconX'
 import SSIconYellowIndicator from './SSIconYellowIndicator'
 import SSIconZero from './SSIconZero'
 
 export {
+  SSIconBackArrow,
+  SSIconBookmark,
+  SSIconComponents,
+  SSIconDashboards,
+  SSIconFeatures,
+  SSIconShapes,
+  SSIconSync,
+  SSIconTypography,
+  SSIconWarningSharp,
   SSIconAbout,
   SSIconAdd,
   SSIconArrowsClockwise,

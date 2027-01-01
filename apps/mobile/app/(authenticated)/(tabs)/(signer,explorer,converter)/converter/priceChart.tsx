@@ -70,7 +70,7 @@ function StatTile({ label, value }: { label: string; value: string }) {
       <SSText size="xxs" uppercase color="muted">
         {label}
       </SSText>
-      <SSText size="sm" type="mono" weight="medium" numberOfLines={1}>
+      <SSText size="sm" weight="medium" numberOfLines={1}>
         {value}
       </SSText>
     </View>
@@ -135,7 +135,7 @@ export default function ConverterPriceChartPage() {
             <SSHStack justifyBetween style={styles.topRow}>
               <SSVStack gap="none">
                 <SSHStack gap="sm" style={styles.spotRow}>
-                  <SSText size="3xl" type="mono" weight="light">
+                  <SSText size="3xl" weight="light">
                     {formatPrice(spotPrice)}
                   </SSText>
                   <SSText size="md" color="muted">
@@ -146,7 +146,6 @@ export default function ConverterPriceChartPage() {
                   <SSHStack gap="xs">
                     <SSText
                       size="xs"
-                      type="mono"
                       style={{
                         color: privacyMode
                           ? DASHBOARD_TEXT_FAINT
