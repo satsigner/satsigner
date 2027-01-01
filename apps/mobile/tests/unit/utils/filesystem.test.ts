@@ -300,8 +300,7 @@ describe('saveFile', () => {
     expect(mockSaveDocument).toHaveBeenCalledWith(
       'satsigner-backup.json',
       'application/json',
-      '{"v":1}',
-      'utf8'
+      '{"v":1}'
     )
     expect(mockWriteAsString).not.toHaveBeenCalled()
     expect(Share.share).not.toHaveBeenCalled()

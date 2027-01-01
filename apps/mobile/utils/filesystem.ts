@@ -168,12 +168,7 @@ export function saveFile({
   mimeType
 }: SaveFileProps): Promise<boolean> {
   if (Platform.OS === 'android') {
-    return saveDocument(
-      sanitizeExportFilename(filename),
-      mimeType,
-      fileContent,
-      'utf8'
-    )
+    return saveDocument(sanitizeExportFilename(filename), mimeType, fileContent)
   }
   return withExportCopy(filename, fileContent, saveWithShareSheet)
 }

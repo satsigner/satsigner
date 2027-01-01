@@ -1,9 +1,6 @@
 import { requireNativeModule } from 'expo-modules-core'
 import { Platform } from 'react-native'
 
-const ENCODING_BASE64 = 'base64'
-const ENCODING_UTF8 = 'utf8'
-
 type SafSaveNative = {
   copyDocument(
     sourceUri: string,
@@ -13,8 +10,7 @@ type SafSaveNative = {
   saveDocument(
     filename: string,
     mimeType: string,
-    contents: string,
-    encoding: typeof ENCODING_BASE64 | typeof ENCODING_UTF8
+    contents: string
   ): Promise<boolean>
 }
 
@@ -35,8 +31,7 @@ export function copyDocument(
 export function saveDocument(
   filename: string,
   mimeType: string,
-  contents: string,
-  encoding: typeof ENCODING_BASE64 | typeof ENCODING_UTF8 = ENCODING_UTF8
+  contents: string
 ): Promise<boolean> {
   if (Platform.OS !== 'android') {
     return Promise.reject(
@@ -44,5 +39,5 @@ export function saveDocument(
     )
   }
   const native = requireNativeModule<SafSaveNative>('SafSave')
-  return native.saveDocument(filename, mimeType, contents, encoding)
+  return native.saveDocument(filename, mimeType, contents)
 }

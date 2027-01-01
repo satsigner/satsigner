@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
-import android.util.Base64
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.exception.toCodedException
@@ -23,7 +22,6 @@ class SafSaveInProgressException :
   CodedException("A save is already in progress")
 
 class SafSaveModule : Module() {
-  private var pendingBase64 = false
   private var pendingContents: String? = null
   private var pendingSourceUri: String? = null
   private var pendingPromise: Promise? = null
@@ -54,14 +52,13 @@ class SafSaveModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("SafSave")
 
-    AsyncFunction("saveDocument") { filename: String, mimeType: String, contents: String, encoding: String, promise: Promise ->
+    AsyncFunction("saveDocument") { filename: String, mimeType: String, contents: String, promise: Promise ->
       if (pendingPromise != null) {
         throw SafSaveInProgressException()
       }
       launchCreateDocument(filename, mimeType)
       pendingContents = contents
       pendingSourceUri = null
-      pendingBase64 = encoding == "base64"
       pendingPromise = promise
     }
 
@@ -72,7 +69,6 @@ class SafSaveModule : Module() {
       launchCreateDocument(filename, mimeType)
       pendingContents = null
       pendingSourceUri = sourceUri
-      pendingBase64 = false
       pendingPromise = promise
     }
 
@@ -83,11 +79,9 @@ class SafSaveModule : Module() {
       val promise = pendingPromise
       val contents = pendingContents
       val sourceUri = pendingSourceUri
-      val isBase64 = pendingBase64
       pendingPromise = null
       pendingContents = null
       pendingSourceUri = null
-      pendingBase64 = false
       if (promise == null) {
         return@OnActivityResult
       }
@@ -115,14 +109,8 @@ class SafSaveModule : Module() {
             }
           } else {
             val nonNullContents = contents ?: throw IOException("Missing file contents")
-            val bytes =
-              if (isBase64) {
-                Base64.decode(nonNullContents, Base64.DEFAULT)
-              } else {
-                nonNullContents.toByteArray(StandardCharsets.UTF_8)
-              }
             resolver.openOutputStream(uri, "wt")?.use { output ->
-              output.write(bytes)
+              output.write(nonNullContents.toByteArray(StandardCharsets.UTF_8))
             } ?: throw IOException("Unable to open the selected file")
           }
           promise.resolve(true)
