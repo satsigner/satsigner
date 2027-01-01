@@ -10,12 +10,15 @@ import { MS_PER_SECOND } from '@/constants/time'
 import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
+import type { NostrChatSenderTrust } from '@/store/nostrChatSettings'
 import { Colors, Sizes } from '@/styles'
 import type {
   NostrChatConversationItem,
   NostrProfile
 } from '@/types/models/Nostr'
 import { formatNpub } from '@/utils/format'
+import { getSenderRelationship } from '@/utils/nostrChatFilter'
+import type { SenderTrustMap } from '@/utils/nostrChatFilter'
 import {
   buildConversationGroups,
   formatConversationPreview,
@@ -32,15 +35,21 @@ type OpenConversation = (peerNpub: string, sessionId: string) => void
 
 type SSNostrConversationListProps = {
   conversations: NostrChatConversationItem[]
+  followedPubkeys?: ReadonlySet<string> | null
   onOpenPeer: OpenConversation
+  ownPubkey?: string | null
   profiles: Record<string, NostrProfile>
   /** Masks session titles. */
   privacyMode?: boolean
+  senderTrustByPeer?: SenderTrustMap
 }
 
 const OpenPeerContext = createContext<OpenConversation | null>(null)
 const CollapsedPeersContext = createContext<ReadonlySet<string>>(new Set())
 const ProfilesContext = createContext<Record<string, NostrProfile>>({})
+const FollowedPubkeysContext = createContext<ReadonlySet<string> | null>(null)
+const OwnPubkeyContext = createContext<string | null>(null)
+const SenderTrustContext = createContext<SenderTrustMap>({})
 const ToggleCollapsedContext = createContext<
   ((peerPubkey: string) => void) | null
 >(null)
@@ -48,6 +57,7 @@ const ToggleCollapsedContext = createContext<
 const AVATAR_SIZE = 40
 const CHEVRON_WIDTH = 12
 const CHEVRON_HEIGHT = 6
+const SENDER_DOT_SIZE = 5
 
 function formatConversationTime(timestamp: number): string {
   const date = new Date(timestamp * MS_PER_SECOND)
@@ -148,6 +158,46 @@ function SessionRow({ session }: { session: LabeledConversation }) {
   )
 }
 
+function SenderBadge({
+  isFollowed,
+  trust
+}: {
+  isFollowed: boolean | null
+  trust: NostrChatSenderTrust | null
+}) {
+  if (trust === 'trusted') {
+    return (
+      <View style={styles.senderBadge}>
+        <View style={[styles.senderDot, styles.senderDotTrusted]} />
+        <SSText size="xxs" uppercase style={styles.senderBadgeText}>
+          {t('nostrIdentity.chat.senderTrust.badgeTrusted')}
+        </SSText>
+      </View>
+    )
+  }
+  if (trust === 'untrusted') {
+    return (
+      <View style={styles.senderBadge}>
+        <View style={[styles.senderDot, styles.senderDotUntrusted]} />
+        <SSText size="xxs" uppercase style={styles.senderBadgeText}>
+          {t('nostrIdentity.chat.senderTrust.badgeUntrusted')}
+        </SSText>
+      </View>
+    )
+  }
+  if (isFollowed === false) {
+    return (
+      <View style={styles.senderBadge}>
+        <View style={[styles.senderDot, styles.senderDotNotFollowing]} />
+        <SSText size="xxs" uppercase color="muted">
+          {t('nostrIdentity.chat.senderTrust.badgeNotFollowing')}
+        </SSText>
+      </View>
+    )
+  }
+  return null
+}
+
 /**
  * A peer with one session opens it on press. A peer with several shows a
  * count and expands to list them, the main session first.
@@ -158,6 +208,13 @@ function PeerCard({ group }: { group: ConversationGroup }) {
   const collapsedPeers = use(CollapsedPeersContext)
   const toggleCollapsed = use(ToggleCollapsedContext)
   const profile = use(ProfilesContext)[peerNpub]
+  const followedPubkeys = use(FollowedPubkeysContext)
+  const ownPubkey = use(OwnPubkeyContext)
+  const senderTrustByPeer = use(SenderTrustContext)
+  const isSelf = ownPubkey !== null && peerPubkey === ownPubkey
+  const relationship = isSelf
+    ? { isFollowed: null, trust: null }
+    : getSenderRelationship(peerPubkey, followedPubkeys, senderTrustByPeer)
   const displayName = profile?.displayName
   const label = displayName ?? formatNpub(peerNpub)
   const [main] = sessions
@@ -186,9 +243,15 @@ function PeerCard({ group }: { group: ConversationGroup }) {
           <PeerAvatar label={label} picture={profile?.picture} />
         </View>
         <View style={styles.content}>
-          <SSText weight="medium" numberOfLines={1}>
-            {label}
-          </SSText>
+          <View style={styles.titleRow}>
+            <SSText weight="medium" numberOfLines={1} style={styles.titleLabel}>
+              {label}
+            </SSText>
+            <SenderBadge
+              isFollowed={relationship.isFollowed}
+              trust={relationship.trust}
+            />
+          </View>
           {isNonEmptyString(displayName) ? (
             <SSText size="xs" color="muted">
               {formatNpub(peerNpub)}
@@ -268,9 +331,12 @@ function toggleInSet(
 
 export default function SSNostrConversationList({
   conversations,
+  followedPubkeys = null,
   onOpenPeer,
+  ownPubkey = null,
   profiles,
-  privacyMode = false
+  privacyMode = false,
+  senderTrustByPeer = {}
 }: SSNostrConversationListProps) {
   const [collapsedPeers, toggleCollapsed] = useReducer(
     toggleInSet,
@@ -292,13 +358,23 @@ export default function SSNostrConversationList({
       <CollapsedPeersContext value={collapsedPeers}>
         <ToggleCollapsedContext value={toggleCollapsed}>
           <ProfilesContext value={profiles}>
-            <FlashList
-              data={buildConversationGroups(conversations, privacyMode)}
-              renderItem={renderConversationGroup}
-              getItemType={getConversationGroupType}
-              keyExtractor={getConversationGroupKey}
-              extraData={collapsedPeers}
-            />
+            <FollowedPubkeysContext value={followedPubkeys}>
+              <OwnPubkeyContext value={ownPubkey}>
+                <SenderTrustContext value={senderTrustByPeer}>
+                  <FlashList
+                    data={buildConversationGroups(conversations, privacyMode)}
+                    renderItem={renderConversationGroup}
+                    getItemType={getConversationGroupType}
+                    keyExtractor={getConversationGroupKey}
+                    extraData={{
+                      collapsedPeers,
+                      followedPubkeys,
+                      senderTrustByPeer
+                    }}
+                  />
+                </SenderTrustContext>
+              </OwnPubkeyContext>
+            </FollowedPubkeysContext>
           </ProfilesContext>
         </ToggleCollapsedContext>
       </CollapsedPeersContext>
@@ -364,6 +440,29 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.7
   },
+  senderBadge: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexShrink: 0,
+    gap: 4
+  },
+  senderBadgeText: {
+    color: Colors.gray[200]
+  },
+  senderDot: {
+    borderRadius: SENDER_DOT_SIZE / 2,
+    height: SENDER_DOT_SIZE,
+    width: SENDER_DOT_SIZE
+  },
+  senderDotNotFollowing: {
+    backgroundColor: Colors.gray[400]
+  },
+  senderDotTrusted: {
+    backgroundColor: Colors.mutedGreen
+  },
+  senderDotUntrusted: {
+    backgroundColor: Colors.mutedRed
+  },
   sessionRow: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -372,6 +471,14 @@ const styles = StyleSheet.create({
   },
   sessions: {
     paddingVertical: 4
+  },
+  titleLabel: {
+    flexShrink: 1
+  },
+  titleRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 6
   },
   unreadBadge: {
     alignItems: 'center',
