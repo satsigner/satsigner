@@ -97,6 +97,10 @@ const nostrKeys = {
     ['nostr', 'identity', 'pubkey-profiles', pubkeysKey, relaysKey] as const,
   identityReachability: (npub: string, relaysKey: string) =>
     ['nostr', 'identity', 'reachability', npub, relaysKey] as const,
+  identityUserSearch: (npub: string, query: string, relaysKey: string) =>
+    ['nostr', 'identity', 'user-search', npub, query, relaysKey] as const,
+  identityWot: (npub: string, relaysKey: string) =>
+    ['nostr', 'identity', 'wot', npub, relaysKey] as const,
   identityZaps: (pubkeyHex: string, relaysKey: string) =>
     ['nostr', 'identity', 'zaps', pubkeyHex, relaysKey] as const,
   relays: (accountId: string) => ['nostr', 'relays', accountId] as const,

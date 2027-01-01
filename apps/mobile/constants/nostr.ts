@@ -197,6 +197,24 @@ export const NOSTR_INDEXER_RELAYS = [
   'wss://relay.primal.net'
 ]
 
+// NIP-50 search-capable relays queried when the user actively searches Nostr
+// for profiles by name (see api/nostrSearch.ts).
+export const NOSTR_SEARCH_RELAYS = [
+  'wss://relay.nostr.band',
+  'wss://search.nos.today',
+  'wss://relay.nostr.wine'
+]
+
+export const NOSTR_SEARCH_DEBOUNCE_MS = 350
+export const NOSTR_SEARCH_MIN_QUERY_LENGTH = 2
+export const NOSTR_SEARCH_LOCAL_LIMIT = 40
+export const NOSTR_SEARCH_RELAY_LIMIT = 40
+export const NOSTR_SEARCH_STALE_TIME_MS = 2 * SECONDS_PER_MINUTE * MS_PER_SECOND
+export const NOSTR_RECENT_SEARCHES_MAX = 15
+export const NOSTR_WOT_SECOND_HOP_AUTHOR_LIMIT = 150
+export const NOSTR_WOT_SECOND_HOP_BATCH_SIZE = 50
+export const NOSTR_WOT_STALE_TIME_MS = 6 * SECONDS_PER_HOUR * MS_PER_SECOND
+
 export const NOSTR_RELAYS: NostrRelay[] = [
   { name: '0xchat', url: 'wss://relay.0xchat.com' },
   { name: 'Agora', url: 'wss://relay.agora.social' },
