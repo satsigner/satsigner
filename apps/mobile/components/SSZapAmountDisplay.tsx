@@ -35,7 +35,13 @@ export default function SSZapAmountDisplay({
       <SSText
         size="sm"
         weight="medium"
-        style={incoming ? styles.incoming : undefined}
+        style={
+          incoming === true
+            ? styles.incoming
+            : incoming === false
+              ? styles.outgoing
+              : undefined
+        }
       >
         {amountSats.toLocaleString()}
       </SSText>
@@ -59,6 +65,9 @@ export default function SSZapAmountDisplay({
 const styles = StyleSheet.create({
   incoming: {
     color: Colors.success
+  },
+  outgoing: {
+    color: Colors.error
   },
   row: {
     alignItems: 'baseline',
