@@ -2668,9 +2668,9 @@ function openSend() {
 // ioPreview.tsx — the transaction builder. `draft` mirrors the transactionBuilder store.
 const draft = {
   outputs: [
-    { id: 1, amount: 350000, to: 'tb1qvault0cold0000000000000000000000', label: 'Hardware vault' },
-    { id: 2, amount: 185000, to: 'tb1qpayjoin0demo0000000000000000000000', label: 'Node hosting' },
-    { id: 3, amount: 42000, to: 'tb1qcoffee0demo00000000000000000000000', label: 'Coffee' }
+    { id: 1, amount: 250000, to: 'tb1qvault0cold0000000000000000008f3a', label: 'Hardware vault' },
+    { id: 2, amount: 250000, to: 'tb1qmix0decoy0000000000000000000c41e', label: 'Fake mix', ours: true, fakeMix: true },
+    { id: 3, amount: 120000, to: 'tb1qpayjoin0demo00000000000000009b2d', label: 'Node hosting' }
   ],
   feeRate: 4.5,
   autoSelect: 'privacy',
@@ -2728,8 +2728,14 @@ function draftTx(tot) {
     outputs: draft.outputs.length + (tot.change > 0 ? 1 : 0),
     flowInputs: tot.inputs.map((coin) => ({ value: coin.value, label: coin.label, ours: true, from: coin.address })),
     flowOutputs: draft.outputs
-      .map((out) => ({ value: out.amount, label: out.label || t('common.noLabel'), ours: false, to: out.to }))
-      .concat(tot.change > 0 ? [{ value: tot.change, label: 'Change', ours: true, to: 'tb1qchange0001' }] : [])
+      .map((out) => ({
+        value: out.amount,
+        label: out.label || t('common.noLabel'),
+        ours: Boolean(out.ours || out.fakeMix),
+        fakeMix: Boolean(out.fakeMix),
+        to: out.to
+      }))
+      .concat(tot.change > 0 ? [{ value: tot.change, label: 'Change', ours: true, change: true, to: 'tb1qchange0001' }] : [])
       .concat([{ value: tot.fee, label: 'Miner fee', fee: true }])
   }
 }
@@ -3796,15 +3802,72 @@ function splitFlow(total, count) {
 }
 
 function shortId(id) {
+  if (id.length <= 10 || id.includes('…')) return id
   return id.slice(0, 5) + '…' + id.slice(-4)
+}
+
+const SANKEY_FONT = 'Geist, Inter, -apple-system, BlinkMacSystemFont, Helvetica Neue, Arial, sans-serif'
+
+const SANKEY_OUTPUT_ICONS = {
+  label:
+    '<rect x="0.87" y="6.28" width="6.05" height="1.35" stroke="#FF7171" stroke-width="0.9" stroke-linejoin="round" fill="none"/>' +
+    '<path d="M3.89 4.84V1.08M3.89 1.08L2.72 2.26M3.89 1.08L5.07 2.26" stroke="#FF7171" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
+  change:
+    '<path d="M1.24 2.3C2.37 2.3 3.72 1.67 4.78 2.06C5.83 2.45 6.13 3.89 5.73 4.93C5.33 5.96 4.57 6.11 3.52 5.72C3.07 5.55 2.06 5.15 1.24 5.15" stroke="#A7FFAF" stroke-width="0.95" fill="none"/>' +
+    '<path d="M3.01 3.62L1 5.12L2.54 7.09" stroke="#A7FFAF" stroke-width="0.95" fill="none"/>',
+  fakeMix:
+    '<rect x="0.75" y="1.25" width="2.4" height="2.4" rx="0.45" stroke="#A7FFAF" stroke-width="0.9" fill="none"/>' +
+    '<rect x="4.85" y="1.25" width="2.4" height="2.4" rx="0.45" stroke="#A7FFAF" stroke-width="0.9" fill="none"/>' +
+    '<path d="M2 6.75H6M4 5.35V6.75" stroke="#A7FFAF" stroke-width="0.9" stroke-linecap="round" fill="none"/>',
+  miner:
+    '<path d="M5.92 5.68C5.64 4.89 5.65 4.17 4.58 3.17C3.51 2.16 2.5 2.08 1.3 1.98" stroke="#FF7171" stroke-width="0.55" fill="none"/>' +
+    '<path d="M5.81 5.79C5.44 5.1 5.33 4.51 4.25 3.5C3.18 2.5 2.32 2.26 1.3 1.98" stroke="#FF7171" stroke-width="0.55" fill="none"/>' +
+    '<path d="M6 5.59C5.79 4.74 5.9 3.93 4.82 2.92C3.75 1.92 2.63 1.95 1.3 1.98" stroke="#FF7171" stroke-width="0.55" fill="none"/>' +
+    '<path d="M4.42 3.08L1.14 6.61" stroke="#FF7171" stroke-width="0.9" fill="none"/>'
 }
 
 function flowLabel(lines, x, y, anchor) {
   return lines
     .map((line, index) => {
+      const ly = y + index * 11
+      const iconMarkup = line.icon && SANKEY_OUTPUT_ICONS[line.icon]
+        ? '<g transform="translate(' + x + ',' + (ly - 7.5) + ')">' + SANKEY_OUTPUT_ICONS[line.icon] + '</g>'
+        : ''
+      const tx = iconMarkup ? x + 11 : x
+      const content = line.spans
+        ? line.spans
+            .map(
+              (s) =>
+                '<tspan fill="' +
+                s.color +
+                '" font-size="' +
+                (s.size || line.size) +
+                '" font-weight="' +
+                (s.weight || line.weight || 500) +
+                '">' +
+                s.text +
+                '</tspan>'
+            )
+            .join('')
+        : line.text
       return (
-        '<text x="' + x + '" y="' + (y + index * 13) + '" text-anchor="' + anchor + '" fill="' + line.color + '" font-size="' + line.size + '" font-weight="' + (line.weight || 500) + '">' +
-        line.text +
+        iconMarkup +
+        '<text x="' +
+        tx +
+        '" y="' +
+        ly +
+        '" text-anchor="' +
+        anchor +
+        '" font-family="' +
+        SANKEY_FONT +
+        '" fill="' +
+        (line.color || '#FFFFFF') +
+        '" font-size="' +
+        line.size +
+        '" font-weight="' +
+        (line.weight || 500) +
+        '">' +
+        content +
         '</text>'
       )
     })
@@ -3833,10 +3896,10 @@ function txDetailSankey(tx) {
   const row = 68
   const rows = Math.max(inputCount, rightValues.length)
   let height = rows * row + 8
-  const blockX = 146
-  const blockW = 50
-  const leftX = 108
-  const rightX = 246
+  const blockX = 150
+  const blockW = 46
+  const leftX = 110
+  const rightX = 238
   // Unique per render: the same tx can be drawn in two views and gradient ids must not collide.
   const gid = 'flow' + String(tx.txid || 'tx').slice(0, 6).replace(/\W/g, '') + ++txSankeyCount
   const throughput = inputValues.reduce((sum, value) => sum + value, 0)
@@ -3909,12 +3972,26 @@ function txDetailSankey(tx) {
       const flow = flowInputs && flowInputs[index]
       const named = flow ? flow.ours : index === 0 && tx.type === 'send' && tx.label
       const name = flow ? flow.label : named ? tx.label : 'Previous'
-      const y = inMid[index] - 9
+      const y = inMid[index] - 7
       return flowLabel(
         [
-          { text: value.toLocaleString('en-US') + ' sats', color: '#FFFFFF', size: 12, weight: 650 },
-          { text: 'from ' + shortId(flow ? flow.from : tx.txid), color: '#8A8A8A', size: 8 },
-          { text: name, color: named ? '#A7FFAF' : '#FF7171', size: 10, weight: 700 }
+          {
+            size: 12,
+            weight: 500,
+            spans: [
+              { text: value.toLocaleString('en-US'), color: '#FFFFFF', size: 12, weight: 500 },
+              { text: ' sats', color: '#B8B8B8', size: 8, weight: 500 }
+            ]
+          },
+          {
+            size: 8,
+            weight: 500,
+            spans: [
+              { text: 'from ', color: '#787878', size: 8, weight: 500 },
+              { text: shortId(flow ? flow.from : tx.txid), color: '#FFFFFF', size: 8, weight: 500 }
+            ]
+          },
+          { text: name, color: named ? '#A7FFAF' : '#FF7171', size: 8.5, weight: 700 }
         ],
         2,
         y,
@@ -3927,6 +4004,7 @@ function txDetailSankey(tx) {
     .map((value, index) => {
       const flow = flowOutputs && flowOutputs[index]
       const isFee = flow ? !!flow.fee : index === rightValues.length - 1
+      const isFakeMix = Boolean(flow && flow.fakeMix)
       const ours = flow ? !!flow.ours : !isFee && (tx.type === 'receive' ? index === 0 : index > 0)
       const name = flow
         ? flow.label
@@ -3939,19 +4017,30 @@ function txDetailSankey(tx) {
             : index > 0
               ? 'Change'
               : tx.label || 'Payment'
-      const y = rightMid[index] - 9
+      const icon = isFee ? 'miner' : isFakeMix ? 'fakeMix' : ours ? 'change' : 'label'
+      const y = rightMid[index] - 7
       const lines = [
-        { text: value.toLocaleString('en-US') + ' sats', color: '#FFFFFF', size: 12, weight: 650 },
         {
-          text: isFee
-            ? (tx.fee / tx.vsize).toFixed(2) + ' sat/vB'
-            : 'to ' + shortId(flow && flow.to ? flow.to : 'tb1q' + tx.txid.slice(0, 12)),
-          color: '#8A8A8A',
-          size: 8
+          size: 12,
+          weight: 500,
+          spans: [
+            { text: value.toLocaleString('en-US'), color: '#FFFFFF', size: 12, weight: 500 },
+            { text: ' sats', color: '#B8B8B8', size: 8, weight: 500 }
+          ]
         },
-        { text: name, color: ours ? '#A7FFAF' : '#FF7171', size: 10, weight: 700 }
+        isFee
+          ? { text: (tx.fee / tx.vsize).toFixed(2) + ' sat/vB', color: '#787878', size: 8, weight: 500 }
+          : {
+              size: 8,
+              weight: 500,
+              spans: [
+                { text: 'to ', color: '#787878', size: 8, weight: 500 },
+                { text: shortId(flow && flow.to ? flow.to : 'tb1q' + tx.txid.slice(0, 12)), color: '#FFFFFF', size: 8, weight: 500 }
+              ]
+            },
+        { text: name, color: ours ? '#A7FFAF' : '#FF7171', size: 8.5, weight: 700, icon: icon }
       ]
-      return flowLabel(lines, rightX + 8, y, 'start')
+      return flowLabel(lines, rightX + 6, y, 'start')
     })
     .join('')
 
