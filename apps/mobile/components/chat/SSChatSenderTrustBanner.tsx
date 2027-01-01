@@ -1,20 +1,20 @@
-import { Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
+import SSPressable from '@/components/SSPressable'
 import SSText from '@/components/SSText'
 import SSHStack from '@/layouts/SSHStack'
-import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import type { NostrChatSenderTrust } from '@/store/nostrChatSettings'
-import { Colors, Sizes } from '@/styles'
+import { Colors } from '@/styles'
+
+const ACTION_HIT_SLOP = 8
+const PRESSED_OPACITY = 0.6
+const DOT_SIZE = 5
 
 type SSChatSenderTrustBannerProps = {
   isFollowed: boolean | null
   trust: NostrChatSenderTrust | null
   onSetTrust: (trust: NostrChatSenderTrust | null) => void
-}
-
-function getActionStyle({ pressed }: { pressed: boolean }) {
-  return [styles.action, pressed && styles.pressed]
 }
 
 function getStatusLabel(
@@ -40,41 +40,25 @@ function getStatusLabel(
   return null
 }
 
-function getToneStyle(
+function getDotStyle(
   isFollowed: boolean | null,
   trust: NostrChatSenderTrust | null
 ) {
   if (trust === 'trusted') {
-    return styles.bannerTrusted
+    return styles.dotTrusted
   }
   if (trust === 'untrusted') {
-    return styles.bannerUntrusted
+    return styles.dotUntrusted
   }
   if (isFollowed === false) {
-    return styles.bannerUnknown
+    return styles.dotUnknown
   }
-  return styles.bannerDefault
-}
-
-function getStatusTextStyle(
-  isFollowed: boolean | null,
-  trust: NostrChatSenderTrust | null
-) {
-  if (trust === 'trusted') {
-    return styles.textTrusted
-  }
-  if (trust === 'untrusted') {
-    return styles.textUntrusted
-  }
-  if (isFollowed === false) {
-    return styles.textUnknown
-  }
-  return styles.textDefault
+  return null
 }
 
 /**
- * Shows whether the chat peer is followed and/or locally marked trusted or
- * untrusted, with one-tap local trust controls saved only on this device.
+ * Minimal status strip below the chat header showing follow / local trust
+ * state with quiet inline controls saved only on this device.
  */
 function SSChatSenderTrustBanner({
   isFollowed,
@@ -85,6 +69,8 @@ function SSChatSenderTrustBanner({
   if (statusLabel === null && trust === null) {
     return null
   }
+
+  const dotStyle = getDotStyle(isFollowed, trust)
 
   function handleTrust() {
     onSetTrust('trusted')
@@ -99,111 +85,97 @@ function SSChatSenderTrustBanner({
   }
 
   return (
-    <View style={[styles.banner, getToneStyle(isFollowed, trust)]}>
-      <SSVStack gap="xs">
-        <SSHStack justifyBetween style={styles.row}>
+    <View style={styles.bar}>
+      <SSHStack justifyBetween style={styles.row}>
+        <SSHStack gap="xs" style={styles.status}>
+          {dotStyle ? <View style={[styles.dot, dotStyle]} /> : null}
           <SSText
-            size="xs"
-            weight="medium"
-            style={[styles.statusText, getStatusTextStyle(isFollowed, trust)]}
+            size="xxs"
+            uppercase
+            color={trust !== null ? 'white' : 'muted'}
+            numberOfLines={1}
+            style={styles.statusText}
           >
             {statusLabel}
           </SSText>
-          <SSHStack gap="xs" style={styles.actions}>
-            {trust !== 'trusted' ? (
-              <Pressable
-                onPress={handleTrust}
-                style={getActionStyle}
-                accessibilityRole="button"
-              >
-                <SSText size="xs" weight="medium" style={styles.textTrusted}>
-                  {t('nostrIdentity.chat.senderTrust.markTrusted')}
-                </SSText>
-              </Pressable>
-            ) : null}
-            {trust !== 'untrusted' ? (
-              <Pressable
-                onPress={handleUntrust}
-                style={getActionStyle}
-                accessibilityRole="button"
-              >
-                <SSText size="xs" weight="medium" style={styles.textUntrusted}>
-                  {t('nostrIdentity.chat.senderTrust.markUntrusted')}
-                </SSText>
-              </Pressable>
-            ) : null}
-            {trust !== null ? (
-              <Pressable
-                onPress={handleReset}
-                style={getActionStyle}
-                accessibilityRole="button"
-              >
-                <SSText size="xs" color="muted">
-                  {t('nostrIdentity.chat.senderTrust.reset')}
-                </SSText>
-              </Pressable>
-            ) : null}
-          </SSHStack>
         </SSHStack>
-      </SSVStack>
+        <SSHStack gap="md" style={styles.actions}>
+          {trust === null && isFollowed === false ? (
+            <SSPressable
+              accessibilityRole="button"
+              activeOpacity={PRESSED_OPACITY}
+              hitSlop={ACTION_HIT_SLOP}
+              onPress={handleTrust}
+            >
+              <SSText size="xxs" uppercase weight="medium" color="white">
+                {t('nostrIdentity.chat.senderTrust.markTrusted')}
+              </SSText>
+            </SSPressable>
+          ) : null}
+          {trust === null ? (
+            <SSPressable
+              accessibilityRole="button"
+              activeOpacity={PRESSED_OPACITY}
+              hitSlop={ACTION_HIT_SLOP}
+              onPress={handleUntrust}
+            >
+              <SSText size="xxs" uppercase color="muted">
+                {t('nostrIdentity.chat.senderTrust.markUntrusted')}
+              </SSText>
+            </SSPressable>
+          ) : (
+            <SSPressable
+              accessibilityRole="button"
+              activeOpacity={PRESSED_OPACITY}
+              hitSlop={ACTION_HIT_SLOP}
+              onPress={handleReset}
+            >
+              <SSText size="xxs" uppercase color="muted">
+                {t('nostrIdentity.chat.senderTrust.reset')}
+              </SSText>
+            </SSPressable>
+          )}
+        </SSHStack>
+      </SSHStack>
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  action: {
-    borderColor: Colors.gray[700],
-    borderRadius: Sizes.panel.borderRadius,
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 4
-  },
   actions: {
+    alignItems: 'center',
     flexShrink: 0
   },
-  banner: {
+  bar: {
+    borderBottomColor: Colors.gray[900],
     borderBottomWidth: 1,
     paddingHorizontal: 12,
-    paddingVertical: 8
+    paddingVertical: 6
   },
-  bannerDefault: {
-    backgroundColor: Colors.gray[950],
-    borderBottomColor: Colors.gray[850]
+  dot: {
+    borderRadius: DOT_SIZE / 2,
+    height: DOT_SIZE,
+    width: DOT_SIZE
   },
-  bannerTrusted: {
-    backgroundColor: Colors.gray[950],
-    borderBottomColor: Colors.success
+  dotTrusted: {
+    backgroundColor: Colors.mutedGreen
   },
-  bannerUnknown: {
-    backgroundColor: Colors.gray[900],
-    borderBottomColor: Colors.warning
+  dotUnknown: {
+    backgroundColor: Colors.gray[400]
   },
-  bannerUntrusted: {
-    backgroundColor: Colors.gray[900],
-    borderBottomColor: Colors.error
-  },
-  pressed: {
-    opacity: 0.7
+  dotUntrusted: {
+    backgroundColor: Colors.mutedRed
   },
   row: {
     alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8
+    gap: 12
+  },
+  status: {
+    alignItems: 'center',
+    flexShrink: 1
   },
   statusText: {
     flexShrink: 1
-  },
-  textDefault: {
-    color: Colors.gray[300]
-  },
-  textTrusted: {
-    color: Colors.success
-  },
-  textUnknown: {
-    color: Colors.warning
-  },
-  textUntrusted: {
-    color: Colors.error
   }
 })
 

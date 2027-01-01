@@ -57,6 +57,7 @@ const ToggleCollapsedContext = createContext<
 const AVATAR_SIZE = 40
 const CHEVRON_WIDTH = 12
 const CHEVRON_HEIGHT = 6
+const SENDER_DOT_SIZE = 5
 
 function formatConversationTime(timestamp: number): string {
   const date = new Date(timestamp * MS_PER_SECOND)
@@ -166,12 +167,9 @@ function SenderBadge({
 }) {
   if (trust === 'trusted') {
     return (
-      <View style={[styles.senderBadge, styles.senderBadgeTrusted]}>
-        <SSText
-          size="xxs"
-          weight="medium"
-          style={styles.senderBadgeTrustedText}
-        >
+      <View style={styles.senderBadge}>
+        <View style={[styles.senderDot, styles.senderDotTrusted]} />
+        <SSText size="xxs" uppercase style={styles.senderBadgeText}>
           {t('nostrIdentity.chat.senderTrust.badgeTrusted')}
         </SSText>
       </View>
@@ -179,12 +177,9 @@ function SenderBadge({
   }
   if (trust === 'untrusted') {
     return (
-      <View style={[styles.senderBadge, styles.senderBadgeUntrusted]}>
-        <SSText
-          size="xxs"
-          weight="medium"
-          style={styles.senderBadgeUntrustedText}
-        >
+      <View style={styles.senderBadge}>
+        <View style={[styles.senderDot, styles.senderDotUntrusted]} />
+        <SSText size="xxs" uppercase style={styles.senderBadgeText}>
           {t('nostrIdentity.chat.senderTrust.badgeUntrusted')}
         </SSText>
       </View>
@@ -192,12 +187,9 @@ function SenderBadge({
   }
   if (isFollowed === false) {
     return (
-      <View style={[styles.senderBadge, styles.senderBadgeNotFollowing]}>
-        <SSText
-          size="xxs"
-          weight="medium"
-          style={styles.senderBadgeNotFollowingText}
-        >
+      <View style={styles.senderBadge}>
+        <View style={[styles.senderDot, styles.senderDotNotFollowing]} />
+        <SSText size="xxs" uppercase color="muted">
           {t('nostrIdentity.chat.senderTrust.badgeNotFollowing')}
         </SSText>
       </View>
@@ -449,28 +441,27 @@ const styles = StyleSheet.create({
     opacity: 0.7
   },
   senderBadge: {
-    borderRadius: 4,
-    borderWidth: 1,
-    paddingHorizontal: 6,
-    paddingVertical: 1
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexShrink: 0,
+    gap: 4
   },
-  senderBadgeNotFollowing: {
-    borderColor: Colors.warning
+  senderBadgeText: {
+    color: Colors.gray[200]
   },
-  senderBadgeNotFollowingText: {
-    color: Colors.warning
+  senderDot: {
+    borderRadius: SENDER_DOT_SIZE / 2,
+    height: SENDER_DOT_SIZE,
+    width: SENDER_DOT_SIZE
   },
-  senderBadgeTrusted: {
-    borderColor: Colors.success
+  senderDotNotFollowing: {
+    backgroundColor: Colors.gray[400]
   },
-  senderBadgeTrustedText: {
-    color: Colors.success
+  senderDotTrusted: {
+    backgroundColor: Colors.mutedGreen
   },
-  senderBadgeUntrusted: {
-    borderColor: Colors.error
-  },
-  senderBadgeUntrustedText: {
-    color: Colors.error
+  senderDotUntrusted: {
+    backgroundColor: Colors.mutedRed
   },
   sessionRow: {
     alignItems: 'center',

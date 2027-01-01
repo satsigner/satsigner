@@ -1,7 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
-
-import { listPeersWrittenTo } from '@/db/queries/nostrChat'
 import { useNostrFollowsFetch } from '@/hooks/useNostrFollowsFetch'
+import { getNostrFollowCache } from '@/storage/mmkv'
 import { useNostrChatSettingsStore } from '@/store/nostrChatSettings'
 import type {
   NostrChatFilter,
@@ -9,7 +7,6 @@ import type {
 } from '@/store/nostrChatSettings'
 import type { NostrChatConversationItem } from '@/types/models/Nostr'
 import { getPubKeyHexFromNpub } from '@/utils/nostr'
-import { nostrChatQueryKeys } from '@/utils/nostrChat'
 import {
   getFollowedPubkeySet,
   selectInboxConversations
@@ -18,27 +15,12 @@ import type { SenderTrustMap } from '@/utils/nostrChatFilter'
 import { getNostrContactsRelays } from '@/utils/nostrContacts'
 
 const DEFAULT_CHAT_FILTER: NostrChatFilter = 'following'
-const PEERS_WRITTEN_TO_QUERY_KEY = 'peersWrittenTo'
-const NO_PEERS: string[] = []
 const EMPTY_TRUST_MAP: SenderTrustMap = {}
 
 type UseNostrChatInboxFilterOptions = {
   conversations: NostrChatConversationItem[]
   identityNpub: string
   identityRelays: string[] | undefined
-}
-
-function useNostrChatPeersWrittenTo(identityNpub: string) {
-  const { data } = useQuery({
-    enabled: identityNpub.length > 0,
-    queryFn: () => listPeersWrittenTo(identityNpub),
-    // Under the identity prefix so every chat invalidation refreshes it.
-    queryKey: [
-      ...nostrChatQueryKeys.identity(identityNpub),
-      PEERS_WRITTEN_TO_QUERY_KEY
-    ]
-  })
-  return data ?? NO_PEERS
 }
 
 function useNostrChatInboxFilter({
@@ -66,15 +48,15 @@ function useNostrChatInboxFilter({
     npub: identityNpub,
     relays: getNostrContactsRelays(identityRelays)
   })
-  const peersWrittenTo = useNostrChatPeersWrittenTo(identityNpub)
 
-  const followedPubkeys = getFollowedPubkeySet(follows.data)
+  const cachedFollows =
+    identityNpub.length > 0 ? getNostrFollowCache(identityNpub) : null
+  const followedPubkeys = getFollowedPubkeySet(follows.data, cachedFollows)
   const { othersCount, visibleConversations } = selectInboxConversations({
     conversations,
     filter,
     followedPubkeys,
     ownPubkey: getPubKeyHexFromNpub(identityNpub),
-    peersWrittenTo: new Set(peersWrittenTo),
     senderTrustByPeer
   })
 

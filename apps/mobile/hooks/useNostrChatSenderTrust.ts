@@ -1,4 +1,5 @@
 import { useNostrFollowsFetch } from '@/hooks/useNostrFollowsFetch'
+import { getNostrFollowCache } from '@/storage/mmkv'
 import { useNostrChatSettingsStore } from '@/store/nostrChatSettings'
 import type { NostrChatSenderTrust } from '@/store/nostrChatSettings'
 import { getPubKeyHexFromNpub } from '@/utils/nostr'
@@ -41,7 +42,9 @@ function useNostrChatSenderTrust({
     npub: identityNpub,
     relays: getNostrContactsRelays(identityRelays)
   })
-  const followedPubkeys = getFollowedPubkeySet(follows.data)
+  const cachedFollows =
+    identityNpub.length > 0 ? getNostrFollowCache(identityNpub) : null
+  const followedPubkeys = getFollowedPubkeySet(follows.data, cachedFollows)
 
   const relationship =
     peerPubkey !== null && !isSelf

@@ -70,7 +70,6 @@ function isConversationInPrimaryInbox(
   peerPubkey: string,
   followedPubkeys: ReadonlySet<string> | null,
   ownPubkey: string | null,
-  peersWrittenTo: ReadonlySet<string>,
   senderTrustByPeer: SenderTrustMap
 ): boolean {
   if (peerPubkey === ownPubkey) {
@@ -86,20 +85,19 @@ function isConversationInPrimaryInbox(
   if (followedPubkeys === null) {
     return true
   }
-  return followedPubkeys.has(peerPubkey) || peersWrittenTo.has(peerPubkey)
+  return followedPubkeys.has(peerPubkey)
 }
 
 /**
- * Splits the inbox into trusted / followed (or written-to, or self) senders
- * and message requests / untrusted senders. Local trust overrides always take
- * precedence over follow status; without a follow list, non-untrusted
- * conversations stay visible so an outage never hides messages.
+ * Splits the inbox into trusted / followed (or self) senders and non-followed /
+ * untrusted senders. Local trust overrides always take precedence over follow
+ * status; without a follow list, non-untrusted conversations stay visible so an
+ * outage never hides messages.
  */
 function splitConversationsByFollows(
   conversations: NostrChatConversationItem[],
   followedPubkeys: ReadonlySet<string> | null,
   ownPubkey: string | null,
-  peersWrittenTo: ReadonlySet<string>,
   senderTrustByPeer: SenderTrustMap = {}
 ): ConversationBuckets {
   const following: NostrChatConversationItem[] = []
@@ -110,7 +108,6 @@ function splitConversationsByFollows(
         item.peerPubkey,
         followedPubkeys,
         ownPubkey,
-        peersWrittenTo,
         senderTrustByPeer
       )
     ) {
@@ -123,17 +120,22 @@ function splitConversationsByFollows(
 }
 
 /**
- * A failed fetch with nothing cached yields an empty list that would push
- * every conversation into "others", so it counts as unknown instead.
+ * Falls back to the cached follow list while loading or offline. A failed or
+ * disconnected fetch with nothing cached counts as unknown instead of an empty
+ * follow list so an outage never pushes every conversation into "others".
  */
 function getFollowedPubkeySet(
-  result: NostrFetchResult<NostrFollowList> | undefined
+  result: NostrFetchResult<NostrFollowList> | undefined,
+  cachedPubkeys: readonly string[] | null = null
 ): ReadonlySet<string> | null {
   if (!result) {
-    return null
+    return cachedPubkeys !== null ? new Set(cachedPubkeys) : null
   }
-  if (result.error && result.data.pubkeys.length === 0) {
-    return null
+  const unavailable =
+    result.error !== undefined ||
+    (!result.data.kind3Found && result.data.connectedRelayCount === 0)
+  if (unavailable && result.data.pubkeys.length === 0) {
+    return cachedPubkeys !== null ? new Set(cachedPubkeys) : null
   }
   return new Set(result.data.pubkeys)
 }
@@ -143,7 +145,6 @@ type InboxSelectionInput = {
   filter: NostrChatFilter
   followedPubkeys: ReadonlySet<string> | null
   ownPubkey: string | null
-  peersWrittenTo: ReadonlySet<string>
   senderTrustByPeer?: SenderTrustMap
 }
 
@@ -157,14 +158,12 @@ function selectInboxConversations({
   filter,
   followedPubkeys,
   ownPubkey,
-  peersWrittenTo,
   senderTrustByPeer = {}
 }: InboxSelectionInput): InboxSelection {
   const { following, others } = splitConversationsByFollows(
     conversations,
     followedPubkeys,
     ownPubkey,
-    peersWrittenTo,
     senderTrustByPeer
   )
   // The list shows one card per peer, however many sessions it has.

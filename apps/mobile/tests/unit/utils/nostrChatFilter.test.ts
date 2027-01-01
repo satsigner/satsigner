@@ -87,29 +87,27 @@ function conversation(
 }
 
 describe('splitConversationsByFollows', () => {
-  const conversations = ['followed', 'stranger', 'self', 'written'].map(
-    (peer) => conversation(peer)
+  const conversations = ['followed', 'stranger', 'self'].map((peer) =>
+    conversation(peer)
   )
 
-  it('splits followed, self and written-to peers from strangers', () => {
+  it('splits followed and self peers from non-followed peers', () => {
     const { following, others } = splitConversationsByFollows(
       conversations,
       new Set(['followed']),
-      'self',
-      new Set(['written'])
+      'self'
     )
 
     expect(following.map((item) => item.peerPubkey)).toStrictEqual([
       'followed',
-      'self',
-      'written'
+      'self'
     ])
     expect(others.map((item) => item.peerPubkey)).toStrictEqual(['stranger'])
   })
 
   it('shows everything when the follow list is unknown', () => {
     expect(
-      splitConversationsByFollows(conversations, null, 'self', new Set())
+      splitConversationsByFollows(conversations, null, 'self')
     ).toStrictEqual({ following: conversations, others: [] })
   })
 
@@ -117,23 +115,20 @@ describe('splitConversationsByFollows', () => {
     const { others } = splitConversationsByFollows(
       conversations,
       new Set(),
-      null,
-      new Set()
+      null
     )
 
-    expect(others).toHaveLength(4)
+    expect(others).toHaveLength(3)
   })
 
-  it('promotes locally trusted strangers and demotes locally untrusted follows', () => {
+  it('promotes locally trusted non-follows and demotes locally untrusted follows', () => {
     const { following, others } = splitConversationsByFollows(
       conversations,
       new Set(['followed']),
       'self',
-      new Set(['written']),
       {
         followed: 'untrusted',
-        stranger: 'trusted',
-        written: 'untrusted'
+        stranger: 'trusted'
       }
     )
 
@@ -141,10 +136,7 @@ describe('splitConversationsByFollows', () => {
       'stranger',
       'self'
     ])
-    expect(others.map((item) => item.peerPubkey)).toStrictEqual([
-      'followed',
-      'written'
-    ])
+    expect(others.map((item) => item.peerPubkey)).toStrictEqual(['followed'])
   })
 
   it('still separates locally untrusted senders when the follow list is unknown', () => {
@@ -152,14 +144,12 @@ describe('splitConversationsByFollows', () => {
       conversations,
       null,
       'self',
-      new Set(),
       { stranger: 'untrusted' }
     )
 
     expect(following.map((item) => item.peerPubkey)).toStrictEqual([
       'followed',
-      'self',
-      'written'
+      'self'
     ])
     expect(others.map((item) => item.peerPubkey)).toStrictEqual(['stranger'])
   })
@@ -192,8 +182,14 @@ function followList(pubkeys: string[]) {
 }
 
 describe('getFollowedPubkeySet', () => {
-  it('is unknown before the follow list loads', () => {
+  it('is unknown before the follow list loads when nothing is cached', () => {
     expect(getFollowedPubkeySet(undefined)).toBeNull()
+  })
+
+  it('uses the cached follow list while the relay fetch is still loading', () => {
+    expect(getFollowedPubkeySet(undefined, ['a', 'b'])).toStrictEqual(
+      new Set(['a', 'b'])
+    )
   })
 
   it('is unknown when the fetch failed with nothing cached', () => {
@@ -204,6 +200,23 @@ describe('getFollowedPubkeySet', () => {
         source: 'cache'
       })
     ).toBeNull()
+  })
+
+  it('falls back to cached follows when relays did not connect', () => {
+    expect(
+      getFollowedPubkeySet(
+        {
+          data: {
+            connectedRelayCount: 0,
+            kind3Found: false,
+            pubkeys: [],
+            relaysQueried: []
+          },
+          source: 'relay'
+        },
+        ['a']
+      )
+    ).toStrictEqual(new Set(['a']))
   })
 
   it('uses the cached list when the fetch failed', () => {
@@ -230,8 +243,7 @@ describe('selectInboxConversations', () => {
   const base = {
     conversations,
     followedPubkeys: new Set(['followed']),
-    ownPubkey: null,
-    peersWrittenTo: new Set<string>()
+    ownPubkey: null
   }
 
   it('shows people you follow on the following tab', () => {
