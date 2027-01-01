@@ -64,7 +64,7 @@ const createDefaultNetworkConfig = (
   name = `Default ${network}`
 ): NetworkConfig => ({
   config: {
-    connectionMode: 'auto',
+    connectionMode: 'manual',
     connectionTestInterval: DEFAULT_CONNECTION_TEST_INTERVAL_SECONDS,
     retries: DEFAULT_RETRIES,
     stopGap: DEFAULT_STOP_GAP,

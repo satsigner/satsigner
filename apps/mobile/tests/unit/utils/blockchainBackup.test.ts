@@ -181,6 +181,14 @@ describe('restoreBlockchainFromBackup', () => {
       })
     )
     expect(store.updateConfig).toHaveBeenCalledWith('bitcoin', bitcoinConfig)
+    expect(store.updateConfig).toHaveBeenCalledWith('signet', {
+      ...CONFIG,
+      connectionMode: 'manual'
+    })
+    expect(store.updateConfig).toHaveBeenCalledWith('testnet', {
+      ...CONFIG,
+      connectionMode: 'manual'
+    })
     expect(store.updateConfigMempool).toHaveBeenCalledWith(
       'bitcoin',
       'https://mempool.example'
