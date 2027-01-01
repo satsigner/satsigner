@@ -1,5 +1,6 @@
 import {
   addLabelTag,
+  addLabelTags,
   ensureBitcoinPrefix,
   normalizeUtxoLabelForDisplay,
   parseDescriptor,
@@ -13,6 +14,14 @@ import {
 } from '@/utils/parse'
 
 describe('parse utils', () => {
+  describe('addLabelTags', () => {
+    it('adds only the tags the label does not have', () => {
+      expect(addLabelTags('Rent #kyc', ['kyc', 'cold'])).toBe('Rent #kyc #cold')
+      expect(addLabelTags('', ['kyc'])).toBe('#kyc')
+      expect(addLabelTags('Rent', [])).toBe('Rent')
+    })
+  })
+
   describe('addLabelTag', () => {
     it('appends the tag after the label and its tags', () => {
       expect(addLabelTag('rent #bills', 'selfsend')).toBe(
@@ -247,6 +256,15 @@ describe('parse utils', () => {
 
     it('shows tags when there is no label text', () => {
       expect(normalizeUtxoLabelForDisplay('#alpha #beta')).toBe('#alpha #beta')
+    })
+
+    it('collapses legacy repeated [change] labels while keeping tags', () => {
+      expect(normalizeUtxoLabelForDisplay('[change], [change], [change]')).toBe(
+        '[change]'
+      )
+      expect(normalizeUtxoLabelForDisplay('[change], [change] #kyc')).toBe(
+        '[change] #kyc'
+      )
     })
 
     it('shows label text with tags', () => {

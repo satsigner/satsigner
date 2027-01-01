@@ -59,8 +59,9 @@ function applySentTransaction(accountId: string, txid: string) {
     return
   }
   const { importLabels, updateAccount } = useAccountsStore.getState()
+  const ownAddresses = new Set(account.addresses.map((entry) => entry.address))
   savePayee(accountId, sent)
-  importLabels(accountId, buildSentTransactionLabels(sent))
+  importLabels(accountId, buildSentTransactionLabels(sent, ownAddresses))
 
   const labelledAccount = findAccount(accountId)
   const updatedAccount = labelledAccount

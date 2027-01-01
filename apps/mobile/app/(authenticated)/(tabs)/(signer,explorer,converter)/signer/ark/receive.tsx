@@ -377,13 +377,10 @@ export default function ArkReceivePage() {
                   <SSText color="muted" size="xs" uppercase>
                     {t('ark.board.pendingTitle')}
                   </SSText>
-                  {confirmationsTimeLabel && (
-                    <SSText size="xs" style={{ color: Colors.warning }}>
-                      {t('ark.board.pendingConfirmationsWithTime', {
-                        time: confirmationsTimeLabel
-                      })}
-                    </SSText>
-                  )}
+                  <SSArkBoardTimeNotice
+                    pending
+                    confirmationsTimeLabel={confirmationsTimeLabel}
+                  />
                   {pendingBoards.map((pendingBoard) => (
                     <SSHStack
                       key={pendingBoard.vtxoId}
