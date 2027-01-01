@@ -1,5 +1,5 @@
 import { StyleSheet, TextInput, View } from 'react-native'
-import type { TextInputInstance } from 'react-native'
+import type { StyleProp, TextInputInstance, TextStyle } from 'react-native'
 
 import SSVStack from '@/layouts/SSVStack'
 import { Colors, Sizes, Typography } from '@/styles'
@@ -46,8 +46,7 @@ function SSTextInput({
         ? styles.statusInvalid
         : {}
 
-  const outlined = variant === 'outline' || Boolean(status)
-  const textInputStyle = [
+  const textInputStyle: StyleProp<TextStyle> = [
     styles.textInputBase,
     variantStyle,
     sizeStyle,
@@ -56,6 +55,7 @@ function SSTextInput({
     statusStyle,
     style
   ]
+  const outlined = Boolean(StyleSheet.flatten(textInputStyle)?.borderWidth)
 
   // A multiline input that grows with its text has nothing to scroll itself,
   // so leave the drag to the parent scroll view instead of capturing it (iOS).
