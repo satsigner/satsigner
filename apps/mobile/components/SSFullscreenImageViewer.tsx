@@ -21,6 +21,7 @@ import { scheduleOnRN } from 'react-native-worklets'
 import SSRemoteImage from '@/components/SSRemoteImage'
 import SSText from '@/components/SSText'
 import SSHStack from '@/layouts/SSHStack'
+import { t } from '@/locales'
 import { Colors, Layout } from '@/styles'
 
 import SSPressable from './SSPressable'
@@ -31,10 +32,14 @@ const DOT_INACTIVE_BG = 'rgba(255,255,255,0.35)'
 
 const MIN_SCALE = 1
 const MAX_SCALE = 5
+const PINCH_MIN_SCALE = 0.75
+const PINCH_MAX_SCALE = MAX_SCALE * 1.15
 const DOUBLE_TAP_SCALE = 2.5
 const ZOOM_EPSILON = 1.02
+const PAN_DIRECTION_THRESHOLD = 8
 const DISMISS_DRAG_THRESHOLD = 100
 const DISMISS_VELOCITY_Y = 500
+const CHROME_FADE_MS = 180
 const SWIPE_DISTANCE_THRESHOLD = 60
 const SWIPE_VELOCITY_X = 450
 
@@ -100,11 +105,11 @@ function SSFullscreenImageViewerContent({
   }
 
   function toggleChrome() {
-    setChromeVisible((prev) => {
-      const next = !prev
-      chromeOpacity.value = withTiming(next ? 1 : 0, { duration: 180 })
-      return next
-    })
+    const nextVisible = !chromeVisible
+    setChromeVisible(nextVisible)
+    chromeOpacity.set(
+      withTiming(nextVisible ? 1 : 0, { duration: CHROME_FADE_MS })
+    )
   }
 
   function goToIndex(nextIndex: number) {
@@ -160,8 +165,8 @@ function SSFullscreenImageViewerContent({
     .onUpdate((e) => {
       const nextScale = clampWorklet(
         savedScale.value * e.scale,
-        0.75,
-        MAX_SCALE * 1.15
+        PINCH_MIN_SCALE,
+        PINCH_MAX_SCALE
       )
       const scaleRatio = nextScale / savedScale.value
       const focalDeltaX = pinchFocalX.value * (1 - scaleRatio)
@@ -211,9 +216,13 @@ function SSFullscreenImageViewerContent({
       if (panMode.value === 'none') {
         const absX = Math.abs(e.translationX)
         const absY = Math.abs(e.translationY)
-        if (uriCountSV.value > 1 && absX > absY && absX > 8) {
+        if (
+          uriCountSV.value > 1 &&
+          absX > absY &&
+          absX > PAN_DIRECTION_THRESHOLD
+        ) {
           panMode.value = 'swipe'
-        } else if (absY > 8) {
+        } else if (absY > PAN_DIRECTION_THRESHOLD) {
           panMode.value = 'dismiss'
         }
       }
@@ -404,6 +413,8 @@ function SSFullscreenImageViewerContent({
             ) : null}
           </SSHStack>
           <SSPressable
+            accessibilityLabel={t('common.close')}
+            accessibilityRole="button"
             style={styles.closeButton}
             onPress={onClose}
             hitSlop={12}
@@ -437,6 +448,13 @@ function SSFullscreenImageViewerContent({
   )
 }
 
+function getGalleryUris(uri: string | null, uris: string[] | undefined) {
+  if (uris && uris.length > 0) {
+    return uris
+  }
+  return uri ? [uri] : []
+}
+
 type SSFullscreenImageViewerProps = {
   initialIndex?: number
   onClose: () => void
@@ -452,7 +470,7 @@ export default function SSFullscreenImageViewer({
   uris,
   visible
 }: SSFullscreenImageViewerProps) {
-  const galleryUris = uris && uris.length > 0 ? uris : uri ? [uri] : []
+  const galleryUris = getGalleryUris(uri, uris)
   const resolvedIndex =
     uris && uris.length > 0 && uri
       ? Math.max(uris.indexOf(uri), 0)

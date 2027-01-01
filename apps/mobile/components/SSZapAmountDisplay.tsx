@@ -15,6 +15,13 @@ type SSZapAmountDisplayProps = Pick<
   incoming?: boolean
 }
 
+function getAmountStyle(incoming: boolean | undefined) {
+  if (incoming === undefined) {
+    return undefined
+  }
+  return incoming ? styles.incoming : styles.outgoing
+}
+
 export default function SSZapAmountDisplay({
   amountSats,
   incoming,
@@ -32,17 +39,7 @@ export default function SSZapAmountDisplay({
 
   return (
     <SSHStack gap="xs" style={styles.row}>
-      <SSText
-        size="sm"
-        weight="medium"
-        style={
-          incoming === true
-            ? styles.incoming
-            : incoming === false
-              ? styles.outgoing
-              : undefined
-        }
-      >
+      <SSText size="sm" weight="medium" style={getAmountStyle(incoming)}>
         {amountSats.toLocaleString()}
       </SSText>
       <SSText size="xxs" color="muted">
