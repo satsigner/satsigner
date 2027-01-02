@@ -200,9 +200,9 @@ export const NOSTR_INDEXER_RELAYS = [
 // NIP-50 search-capable relays queried when the user actively searches Nostr
 // for profiles by name (see api/nostrSearch.ts).
 export const NOSTR_SEARCH_RELAYS = [
-  'wss://relay.nostr.band',
-  'wss://search.nos.today',
-  'wss://relay.nostr.wine'
+  'wss://nostr.wine',
+  'wss://relay.ditto.pub',
+  'wss://search.nos.today'
 ]
 
 export const NOSTR_SEARCH_DEBOUNCE_MS = 350

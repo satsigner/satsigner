@@ -1,6 +1,8 @@
 import type { NDKEvent } from '@nostr-dev-kit/ndk'
+import { nip05 as nostrNip05 } from 'nostr-tools'
 import * as nostrKinds from 'nostr-tools/kinds'
 
+import { fetchProfileCoalesced } from '@/api/nostrProfileFetcher'
 import { collectFromRelays } from '@/api/nostrRelayCollect'
 import {
   NOSTR_HEX_PUBKEY_RE,
@@ -15,67 +17,109 @@ import { chunk } from '@/utils/array'
 import { getProfileFromKind0Content } from '@/utils/nostr'
 import type { SearchCandidate } from '@/utils/nostrWot'
 
-function getSearchRelayUrls(identityRelays: readonly string[]): string[] {
+function getSearchRelayUrls(): string[] {
   const seen = new Set<string>()
-  const merged: string[] = []
-  for (const url of [...NOSTR_SEARCH_RELAYS, ...identityRelays]) {
+  const urls: string[] = []
+  for (const url of NOSTR_SEARCH_RELAYS) {
     const trimmed = url.trim()
     if (trimmed && !seen.has(trimmed)) {
       seen.add(trimmed)
-      merged.push(trimmed)
+      urls.push(trimmed)
     }
   }
-  return merged
+  return urls
+}
+
+async function resolveNip05Candidate(
+  query: string,
+  identityRelays: readonly string[]
+): Promise<SearchCandidate | null> {
+  if (!nostrNip05.isNip05(query)) {
+    return null
+  }
+  try {
+    const resolved = await nostrNip05.queryProfile(query)
+    const pubkey = resolved?.pubkey?.toLowerCase()
+    if (!pubkey || !NOSTR_HEX_PUBKEY_RE.test(pubkey)) {
+      return null
+    }
+    const hintRelays = resolved?.relays ?? []
+    const lookupRelays = [...new Set([...hintRelays, ...identityRelays])]
+    const profile = await fetchProfileCoalesced(pubkey, lookupRelays)
+    return {
+      profile: profile ?? { nip05: query },
+      pubkey
+    }
+  } catch {
+    return null
+  }
 }
 
 /**
- * Queries NIP-50 search-capable relays (plus the user's configured relays)
- * for kind-0 profiles matching `query`, keeping the newest event per pubkey
- * and warming the local profile cache.
+ * Queries NIP-50 search-capable relays for kind-0 profiles matching `query`
+ * (plus NIP-05 resolution when `query` looks like a `name@domain` address),
+ * keeping the newest event per pubkey and warming the local profile cache.
+ *
+ * Non-NIP-50 relays (such as a user's regular write/read relays) are excluded
+ * from the NIP-50 REQ because relays that do not implement NIP-50 either close
+ * the subscription or send an immediate empty EOSE that can short-circuit the
+ * search before NIP-50 relays answer.
  */
 async function searchNostrProfiles(
   query: string,
-  identityRelays: readonly string[]
+  identityRelays: readonly string[] = []
 ): Promise<SearchCandidate[]> {
   const trimmed = query.trim()
   if (!trimmed) {
     return []
   }
-  const relays = getSearchRelayUrls(identityRelays)
+  const relays = getSearchRelayUrls()
   if (relays.length === 0) {
     return []
   }
 
-  const events = await collectFromRelays(relays, {
-    kinds: [nostrKinds.Metadata],
-    limit: NOSTR_SEARCH_RELAY_LIMIT,
-    search: trimmed
-  })
+  const [relayOutcome, nip05Candidate] = await Promise.all([
+    collectFromRelays(relays, {
+      kinds: [nostrKinds.Metadata],
+      limit: NOSTR_SEARCH_RELAY_LIMIT,
+      search: trimmed
+    }).then(
+      (events) => ({ events, ok: true as const }),
+      (error: unknown) => ({ error, ok: false as const })
+    ),
+    resolveNip05Candidate(trimmed, identityRelays)
+  ])
+
+  if (!relayOutcome.ok && !nip05Candidate) {
+    throw relayOutcome.error
+  }
 
   const newestByPubkey = new Map<
     string,
     { createdAt: number; eventId: string; profile: NostrKind0Profile }
   >()
 
-  for (const event of events) {
-    const pubkey = event.pubkey?.toLowerCase()
-    if (!pubkey || !NOSTR_HEX_PUBKEY_RE.test(pubkey)) {
-      continue
+  if (relayOutcome.ok) {
+    for (const event of relayOutcome.events) {
+      const pubkey = event.pubkey?.toLowerCase()
+      if (!pubkey || !NOSTR_HEX_PUBKEY_RE.test(pubkey)) {
+        continue
+      }
+      const createdAt = event.created_at ?? 0
+      const existing = newestByPubkey.get(pubkey)
+      if (existing && existing.createdAt > createdAt) {
+        continue
+      }
+      const profile = getProfileFromKind0Content(event.content)
+      if (!profile) {
+        continue
+      }
+      newestByPubkey.set(pubkey, {
+        createdAt,
+        eventId: event.id ?? '',
+        profile
+      })
     }
-    const createdAt = event.created_at ?? 0
-    const existing = newestByPubkey.get(pubkey)
-    if (existing && existing.createdAt > createdAt) {
-      continue
-    }
-    const profile = getProfileFromKind0Content(event.content)
-    if (!profile) {
-      continue
-    }
-    newestByPubkey.set(pubkey, {
-      createdAt,
-      eventId: event.id ?? '',
-      profile
-    })
   }
 
   const candidates: SearchCandidate[] = []
@@ -88,6 +132,11 @@ async function searchNostrProfiles(
     )
     candidates.push({ profile: entry.profile, pubkey })
   }
+
+  if (nip05Candidate && !newestByPubkey.has(nip05Candidate.pubkey)) {
+    candidates.push(nip05Candidate)
+  }
+
   return candidates
 }
 

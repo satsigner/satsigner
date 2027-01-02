@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 
+import { fetchProfileCoalesced } from '@/api/nostrProfileFetcher'
 import { searchNostrProfiles } from '@/api/nostrSearch'
 import {
   NOSTR_SEARCH_DEBOUNCE_MS,
@@ -100,6 +101,18 @@ function useNostrUserSearch({
     staleTime: NOSTR_SEARCH_STALE_TIME_MS
   })
 
+  const directProfileQuery = useQuery({
+    enabled: isNostrAllowed && Boolean(directPubkey),
+    queryFn: () =>
+      directPubkey
+        ? fetchProfileCoalesced(directPubkey, relays)
+        : Promise.resolve(null),
+    queryKey: ['nostr', 'search-direct-profile', directPubkey, relaysKey],
+    refetchOnWindowFocus: false,
+    retry: 0,
+    staleTime: NOSTR_SEARCH_STALE_TIME_MS
+  })
+
   if (!trimmed) {
     return {
       isSearchingRelays: false,
@@ -110,11 +123,15 @@ function useNostrUserSearch({
   }
 
   const localCandidates = getLocalCandidates(trimmed, directPubkey)
+  const directProfileCandidates: SearchCandidate[] =
+    directPubkey && directProfileQuery.data
+      ? [{ profile: directProfileQuery.data, pubkey: directPubkey }]
+      : []
   const relayCandidates =
     shouldQueryRelays && relayQuery.data ? relayQuery.data : []
 
   const results = rankUserSearchResults(
-    [...localCandidates, ...relayCandidates],
+    [...localCandidates, ...directProfileCandidates, ...relayCandidates],
     trimmed,
     wot
   )
@@ -126,7 +143,9 @@ function useNostrUserSearch({
 
   return {
     isSearchingRelays:
-      pendingDebounce || (shouldQueryRelays && relayQuery.isFetching),
+      pendingDebounce ||
+      (shouldQueryRelays && relayQuery.isFetching) ||
+      (Boolean(directPubkey) && directProfileQuery.isFetching),
     isWotLoading: isLoadingWot,
     relayError: shouldQueryRelays && relayQuery.isError && results.length === 0,
     results

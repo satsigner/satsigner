@@ -1,5 +1,6 @@
 import type { NDKEvent } from '@nostr-dev-kit/ndk'
 
+import { fetchProfileCoalesced } from '@/api/nostrProfileFetcher'
 import { collectFromRelays } from '@/api/nostrRelayCollect'
 import {
   fetchSecondHopFollows,
@@ -9,10 +10,27 @@ import {
 import { NOSTR_SEARCH_RELAYS } from '@/constants/nostr'
 import { cacheProfile } from '@/db/nostrCache'
 
+const mockQueryProfile = jest.fn()
+
+jest.mock<Partial<typeof import('nostr-tools')>>('nostr-tools', () => ({
+  nip05: {
+    isNip05: (value?: string) =>
+      typeof value === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
+    queryProfile: (...args: unknown[]) => mockQueryProfile(...args)
+  } as unknown as (typeof import('nostr-tools'))['nip05']
+}))
+
 jest.mock<typeof import('@/api/nostrRelayCollect')>(
   '@/api/nostrRelayCollect',
   () => ({
     collectFromRelays: jest.fn()
+  })
+)
+
+jest.mock<typeof import('@/api/nostrProfileFetcher')>(
+  '@/api/nostrProfileFetcher',
+  () => ({
+    fetchProfileCoalesced: jest.fn()
   })
 )
 
@@ -21,6 +39,7 @@ jest.mock<typeof import('@/db/nostrCache')>('@/db/nostrCache', () => ({
 }))
 
 const mockCollect = jest.mocked(collectFromRelays)
+const mockFetchProfile = jest.mocked(fetchProfileCoalesced)
 const mockCacheProfile = jest.mocked(cacheProfile)
 
 const ALICE = 'a'.repeat(64)
@@ -48,15 +67,9 @@ describe('nostrSearch api', () => {
     jest.clearAllMocks()
   })
 
-  it('merges and deduplicates NIP-50 search relays with identity relays', () => {
-    const urls = getSearchRelayUrls([
-      NOSTR_SEARCH_RELAYS[0],
-      'wss://relay.damus.io'
-    ])
-    expect(urls.slice(0, NOSTR_SEARCH_RELAYS.length)).toStrictEqual(
-      NOSTR_SEARCH_RELAYS
-    )
-    expect(urls).toContain('wss://relay.damus.io')
+  it('returns only NIP-50 search relays so non-NIP-50 relays cannot short-circuit search', () => {
+    const urls = getSearchRelayUrls()
+    expect(urls).toStrictEqual(NOSTR_SEARCH_RELAYS)
     expect(new Set(urls).size).toBe(urls.length)
   })
 
@@ -90,7 +103,7 @@ describe('nostrSearch api', () => {
     const results = await searchNostrProfiles('alice', ['wss://relay.damus.io'])
 
     expect(mockCollect).toHaveBeenCalledWith(
-      expect.arrayContaining([...NOSTR_SEARCH_RELAYS, 'wss://relay.damus.io']),
+      NOSTR_SEARCH_RELAYS,
       expect.objectContaining({ kinds: [0], search: 'alice' })
     )
     expect(results).toHaveLength(1)
@@ -102,6 +115,49 @@ describe('nostrSearch api', () => {
       'ev-new',
       200
     )
+  })
+
+  it('resolves NIP-05 queries outside the Web of Trust even when NIP-50 relays return nothing', async () => {
+    mockQueryProfile.mockResolvedValueOnce({
+      pubkey: CAROL,
+      relays: ['wss://relay.damus.io']
+    })
+    mockCollect.mockResolvedValueOnce(new Set())
+    mockFetchProfile.mockResolvedValueOnce({
+      displayName: 'Carol',
+      nip05: 'carol@example.com'
+    })
+
+    const results = await searchNostrProfiles('carol@example.com', [
+      'wss://nos.lol'
+    ])
+
+    expect(mockQueryProfile).toHaveBeenCalledWith('carol@example.com')
+    expect(mockFetchProfile).toHaveBeenCalledWith(CAROL, [
+      'wss://relay.damus.io',
+      'wss://nos.lol'
+    ])
+    expect(results).toStrictEqual([
+      {
+        profile: { displayName: 'Carol', nip05: 'carol@example.com' },
+        pubkey: CAROL
+      }
+    ])
+  })
+
+  it('returns NIP-05 match even if NIP-50 relays throw', async () => {
+    mockQueryProfile.mockResolvedValueOnce({ pubkey: CAROL })
+    mockCollect.mockRejectedValueOnce(new Error('timeout'))
+    mockFetchProfile.mockResolvedValueOnce(null)
+
+    const results = await searchNostrProfiles('carol@example.com')
+
+    expect(results).toStrictEqual([
+      {
+        profile: { nip05: 'carol@example.com' },
+        pubkey: CAROL
+      }
+    ])
   })
 
   it('collects newest kind-3 follow list per author for 2-hop WoT', async () => {
