@@ -3702,6 +3702,16 @@
       "score": "%{score}/100",
       "title": "Privacy"
     },
+    "card": {
+      "showDetails": "Show the findings",
+      "title": "Privacy analysis"
+    },
+    "payjoin": {
+      "decline": "Decline and sign the original",
+      "helper": "This proposal scores %{grade} (%{score}/100). What it would reveal:",
+      "sign": "Sign the proposal",
+      "title": "Privacy check on the Payjoin proposal"
+    },
     "safety": {
       "dust": "%{count} output(s) below the dust limit",
       "feeAbsurd": "Fee is absurdly high: %{rate} sat/vB (%{fee} sats)",

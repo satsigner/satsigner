@@ -17,6 +17,7 @@ import SSStyledSatText from '@/components/SSStyledSatText'
 import SSText from '@/components/SSText'
 import SSTransactionChart from '@/components/SSTransactionChart'
 import SSTransactionDecoded from '@/components/SSTransactionDecoded'
+import SSTransactionPrivacyCard from '@/components/SSTransactionPrivacyCard'
 import { getExplorerExampleTransaction } from '@/constants/explorerExamples'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useExplorerTransaction } from '@/hooks/useExplorerTransaction'
@@ -39,6 +40,8 @@ import {
   formatNumber,
   formatSatsAsBtc
 } from '@/utils/format'
+import { toAnalysisExplorerTx } from '@/utils/privacy/adapters/explorerTxAdapter'
+import { analyzeTransaction } from '@/utils/privacy/analyzeTransaction'
 import { classifySpecialOutput, specialOutputTag } from '@/utils/specialOutput'
 
 const tn = _tn('explorer.transaction')
@@ -447,6 +450,14 @@ export default function ExplorerTransactionDetail() {
                 />
               </SSVStack>
             ) : null}
+
+            <SSSeparator color="gradient" />
+
+            <SSTransactionPrivacyCard
+              result={analyzeTransaction(
+                toAnalysisExplorerTx(tx, enrichment?.status)
+              )}
+            />
 
             <SSSeparator color="gradient" />
 

@@ -25,6 +25,7 @@ import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
 import SSBrantaPayee from '@/components/SSBrantaPayee'
 import SSButton from '@/components/SSButton'
 import SSLoader from '@/components/SSLoader'
+import SSPayjoinPrivacyPrompt from '@/components/SSPayjoinPrivacyPrompt'
 import SSPsbtTransport from '@/components/SSPsbtTransport'
 import SSSuccessCheckAnimation from '@/components/SSSuccessCheckAnimation'
 import SSText from '@/components/SSText'
@@ -84,6 +85,8 @@ import {
   parsePayjoinUri
 } from '@/utils/payjoinUri'
 import { buildPayjoinWalletCallbacks } from '@/utils/payjoinWallet'
+import { checkPayjoinProposalPrivacy } from '@/utils/privacy/payjoinProposal'
+import type { ScoringResult } from '@/utils/privacy/types'
 import {
   extractTransactionDataFromPSBT,
   extractTransactionIdFromPSBT
@@ -290,6 +293,11 @@ export default function SignTransaction() {
     null
   )
   const [manualBusy, setManualBusy] = useState(false)
+  const [payjoinPrivacyCheck, setPayjoinPrivacyCheck] = useState<{
+    result: ScoringResult
+    accept: () => void
+    decline: () => void
+  } | null>(null)
   const payjoinBusyRef = useRef(false)
   const account = useAccountsStore(
     useShallow((state) => state.accounts.find((account) => account.id === id))
@@ -581,6 +589,18 @@ export default function SignTransaction() {
           psbtBase64: proposalBase64,
           utxos
         })
+        const privacy = checkPayjoinProposalPrivacy({
+          network: account.network,
+          psbtBase64: prepared
+        })
+        if (privacy && privacy.findings.length > 0) {
+          const accepted = await reviewPayjoinPrivacy(privacy)
+          if (!accepted) {
+            throw new SigningCancelledError(
+              'payjoin proposal declined after the privacy review'
+            )
+          }
+        }
         const proposal = new Psbt(prepared)
         const signedProposal = await signAccountPsbt({
           account,
@@ -596,6 +616,22 @@ export default function SignTransaction() {
       },
       transactions: account.transactions ?? [],
       utxos: [...inputs.values()]
+    })
+  }
+
+  function reviewPayjoinPrivacy(result: ScoringResult) {
+    return new Promise<boolean>((resolve) => {
+      setPayjoinPrivacyCheck({
+        accept: () => {
+          setPayjoinPrivacyCheck(null)
+          resolve(true)
+        },
+        decline: () => {
+          setPayjoinPrivacyCheck(null)
+          resolve(false)
+        },
+        result
+      })
     })
   }
 
@@ -1225,6 +1261,13 @@ export default function SignTransaction() {
             )}
         </SSVStack>
       </ScrollView>
+      {payjoinPrivacyCheck && (
+        <SSPayjoinPrivacyPrompt
+          result={payjoinPrivacyCheck.result}
+          onAccept={payjoinPrivacyCheck.accept}
+          onDecline={payjoinPrivacyCheck.decline}
+        />
+      )}
       <SSAccountPasswordPrompt
         error={passwordPrompt.prompt.error}
         locked={passwordPrompt.prompt.locked}

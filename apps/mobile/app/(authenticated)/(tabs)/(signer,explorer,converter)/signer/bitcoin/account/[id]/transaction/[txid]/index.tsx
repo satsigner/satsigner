@@ -18,6 +18,7 @@ import SSText from '@/components/SSText'
 import SSTimeAgoText from '@/components/SSTimeAgoText'
 import SSTransactionChart from '@/components/SSTransactionChart'
 import SSTransactionDecoded from '@/components/SSTransactionDecoded'
+import SSTransactionPrivacyCard from '@/components/SSTransactionPrivacyCard'
 import SSTransactionTypeIcon from '@/components/SSTransactionTypeIcon'
 import SSTransactionVinList from '@/components/SSTransactionVinList'
 import SSTransactionVoutList from '@/components/SSTransactionVoutList'
@@ -48,6 +49,8 @@ import {
   formatNumber,
   formatPercentualChange
 } from '@/utils/format'
+import { toAnalysisTx } from '@/utils/privacy/adapters/accountTxAdapter'
+import { analyzeTransaction } from '@/utils/privacy/analyzeTransaction'
 import {
   buildKnownTxIds,
   buildOutpointLabelsByRef,
@@ -402,6 +405,14 @@ export default function TxDetails() {
               )}
             </SSVStack>
             <SSTransactionVinList vin={displayTx.vin} />
+            <SSTransactionPrivacyCard
+              result={analyzeTransaction(
+                toAnalysisTx(displayTx, {
+                  transactions: account?.transactions,
+                  utxos: account?.utxos
+                })
+              )}
+            />
             <SSTransactionVoutList
               vout={displayTx.vout}
               txid={displayTx.id}
