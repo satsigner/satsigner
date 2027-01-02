@@ -43,6 +43,23 @@ export const TRAINING_PROFILES = {
     modelId: 'satsigner-bitcoin-3b-v1',
     recommendedRamGb: 3.5,
     targetHardware: 'MacBook M1 Max (64 GB) / Flagship Android (8–12 GB RAM)'
+  },
+  '1.5b-v2-low-ram': {
+    adapterPath: 'adapters/qwen2.5-1.5b-bitcoin-v2-lora',
+    baseModel: 'Qwen/Qwen2.5-1.5B-Instruct',
+    batchSize: 4,
+    chatTemplate: 'chatml',
+    contextLength: 4096,
+    gradAccumulation: 4,
+    iters: 1200,
+    learningRate: 1e-4,
+    loraAlpha: 32,
+    loraLayers: 16,
+    loraRank: 16,
+    minRamGb: 1.5,
+    modelId: 'satsigner-bitcoin-1.5b-v2',
+    recommendedRamGb: 2.2,
+    targetHardware: 'Mac Mini M2 (16 GB) / Budget-Mid Android (6–8 GB RAM)'
   }
 }
 
@@ -243,13 +260,19 @@ export async function buildSignedModelManifest({
 
   const validation = validateModelManifest(manifest)
   if (!validation.ok) {
-    throw new Error(`Generated manifest invalid: ${validation.errors.join('; ')}`)
+    throw new Error(
+      `Generated manifest invalid: ${validation.errors.join('; ')}`
+    )
   }
 
   return { manifest, payloadHash }
 }
 
 export async function writeManifestFile(manifestPath, manifest) {
-  await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
+  await writeFile(
+    manifestPath,
+    `${JSON.stringify(manifest, null, 2)}\n`,
+    'utf8'
+  )
   return manifestPath
 }
