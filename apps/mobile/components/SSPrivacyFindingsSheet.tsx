@@ -9,6 +9,7 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
 import type { DraftPrivacyCheck } from '@/utils/privacy/draftPrivacy'
+import { localizeFinding } from '@/utils/privacy/findingText'
 import type {
   SafetyItem,
   SafetyTone
@@ -84,6 +85,7 @@ function FindingList({ findings }: { findings: Finding[] }) {
 }
 
 function FindingRow({ finding }: { finding: Finding }) {
+  const text = localizeFinding(finding)
   return (
     <View style={styles.row}>
       <SSHStack gap="xs">
@@ -94,15 +96,15 @@ function FindingRow({ finding }: { finding: Finding }) {
           ]}
         />
         <SSText size="sm" style={styles.rowTitle}>
-          {finding.title}
+          {text.title}
         </SSText>
       </SSHStack>
       <SSText color="muted" size="sm">
-        {finding.description}
+        {text.description}
       </SSText>
-      {finding.recommendation !== '' && (
+      {text.recommendation !== '' && (
         <SSText color="muted" size="sm">
-          {finding.recommendation}
+          {text.recommendation}
         </SSText>
       )}
     </View>
