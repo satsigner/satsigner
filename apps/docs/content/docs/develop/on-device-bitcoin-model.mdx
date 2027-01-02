@@ -43,6 +43,10 @@ User intent (natural language)
 - Every state-changing action produces a draft (e.g., unsigned PSBT or pre-filled send screen) that the user explicitly verifies and signs on a deterministic confirmation screen.
 - Model weights are downloaded on-demand (never bundled in app binaries) and verified by a signed, pinned SHA-256 manifest before loading.
 
+### Offline Chain Analysis & KYT Exposure
+
+The model can explain and apply public chain-analysis heuristics (common-input ownership, change detection, peel chains, consolidation, equal-output CoinJoin, address reuse, and hop-distance taint) to transaction graphs or wallet labels supplied by the user. Deterministic graph analysis lives in `packages/bitcoin-agent/src/chain-analysis.mjs`, and synthetic trace scenarios train the model to report clusters, exposure, and risk factors in plain language. It never queries Chainalysis, Chain, sanctions lists, or live explorers, and every result is framed as a heuristic signal rather than a legal, sanctions, or compliance determination.
+
 ## Multi-Client & Third-Party Interoperability
 
 Because Satsigner will ship a desktop companion and wants any compatible Bitcoin app to adopt the model, the model and its protocol must be **decoupled from Satsigner mobile internals**.
@@ -163,9 +167,10 @@ Pre-training from scratch is unnecessary and counterproductive (it costs million
 
 | Category                                   | Share | Examples                                                                                  |
 | ------------------------------------------ | ----- | ----------------------------------------------------------------------------------------- |
-| **Wallet tool calling**                    | 35%   | Draft send, consolidate UTXOs, filter by label/KYC, estimate RBF/CPFP, search history     |
-| **PSBT & descriptor explanation**          | 25%   | Explain inputs/outputs/change/fees, multisig quorum, miniscript timelocks                 |
+| **Wallet tool calling**                    | 30%   | Draft send, consolidate UTXOs, filter by label/KYC, estimate RBF/CPFP, search history     |
+| **PSBT & descriptor explanation**          | 20%   | Explain inputs/outputs/change/fees, multisig quorum, miniscript timelocks                 |
 | **UTXO privacy & coin-control heuristics** | 20%   | Detect address reuse, cluster merges, toxic change, round-number leaks                    |
+| **Chain analysis & KYT exposure**          | 10%   | Clustering, change detection, peel chains, consolidation, hop tracing, sanctions/entity exposure |
 | **Bitcoin / L2 conceptual Q&A**            | 10%   | Bitcoin, Lightning, Ark, Cashu ecash, Nostr, post-quantum cryptography, hardware signing  |
 | **Adversarial & refusal cases**            | 10%   | Prompt injection inside tx memos, requests to reveal seed/xprv, invalid fee/address traps |
 

@@ -1,4 +1,9 @@
 export {
+  CHAIN_ANALYSIS_DISCLAIMER,
+  analyzeChainGraph,
+  formatChainAnalysis
+} from './chain-analysis.mjs'
+export {
   canonicalManifestPayload,
   hashManifestPayload,
   validateModelManifest,

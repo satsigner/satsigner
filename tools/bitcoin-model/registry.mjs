@@ -231,6 +231,13 @@ export function classifyDatasetCategory(filename) {
     return 'psbt_descriptor'
   }
   if (
+    lower.includes('chain') ||
+    lower.includes('kyt') ||
+    lower.includes('forensic')
+  ) {
+    return 'chain_analysis'
+  }
+  if (
     lower.includes('privacy') ||
     lower.includes('utxo') ||
     lower.includes('coin')

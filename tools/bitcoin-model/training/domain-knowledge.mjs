@@ -9,6 +9,7 @@ export const KNOWLEDGE_DOMAINS = [
   'ark',
   'cashu',
   'nostr',
+  'chain_analysis',
   'post_quantum'
 ]
 
@@ -413,5 +414,91 @@ export const DOMAIN_KNOWLEDGE_QA = [
     a: "Cryptographic agility means designing systems so algorithms can be replaced without redesigning the whole protocol. Bitcoin's upgrade path is deliberately slow and consensus-driven, so post-quantum readiness depends on soft-fork proposals, wallets supporting new output types, and users moving funds.",
     domain: 'post_quantum',
     q: 'Why does cryptographic agility matter for Bitcoin quantum readiness?'
+  },
+  // Chain analysis, Chainalysis Chain/KYT-style tracing, and transaction forensics
+  {
+    a: 'Chainalysis Chain is a blockchain investigation and graphing product: it visualizes transactions as a graph, clusters addresses, attaches entity labels, and lets investigators follow fund flows across hops. It is proprietary surveillance tooling built from public chain data plus commercial attribution data.',
+    domain: 'chain_analysis',
+    q: 'What is Chainalysis Chain?'
+  },
+  {
+    a: 'Chainalysis KYT (Know Your Transaction) is a transaction-monitoring service: exchanges and custodians send it addresses or transactions and receive risk scores, alerts, and sanctions exposure signals to support AML compliance. It is a commercial risk-scoring API, not a consensus rule or a legal determination.',
+    domain: 'chain_analysis',
+    q: 'What is Chainalysis KYT?'
+  },
+  {
+    a: 'KYT scores are proprietary blends of heuristics, entity labels, direct and indirect exposure to risky sources, and sanctions screening. They are useful triage signals but can produce false positives, so a high score is not proof of wrongdoing and a low score is not a guarantee of legality.',
+    domain: 'chain_analysis',
+    q: 'How do KYT risk scores work and how reliable are they?'
+  },
+  {
+    a: 'The common-input-ownership heuristic assumes that addresses spent together in one transaction belong to the same wallet, so analysts union them into a cluster. It breaks down for CoinJoin, shared custody, exchange batch withdrawals, and anyone who deliberately mixes inputs.',
+    domain: 'chain_analysis',
+    q: 'What is the common-input-ownership heuristic?'
+  },
+  {
+    a: "Change detection looks for an output that is likely the spender's remainder, often using clues like a fresh address, a script type matching the inputs, a non-round value, or an unlabeled output next to a labeled payment. It is a probabilistic heuristic, not a fact.",
+    domain: 'chain_analysis',
+    q: 'How do chain analysts identify change outputs?'
+  },
+  {
+    a: 'A peel chain is a sequence of transactions where one large input is repeatedly split into a payment plus change, with the change funding the next transaction. Analysts follow the change trail across hops to link a long history, which is why peel chains are a privacy leak.',
+    domain: 'chain_analysis',
+    q: 'What is a peel chain in blockchain analysis?'
+  },
+  {
+    a: 'Consolidation is a transaction that spends many UTXOs into one or two outputs. It saves future fees, but it also proves the consolidated coins share an owner under common-input ownership, so consolidating KYC and non-KYC coins links them.',
+    domain: 'chain_analysis',
+    q: 'Why do consolidation transactions matter for chain analysis?'
+  },
+  {
+    a: 'CoinJoin and equal-output mixing create several outputs of identical value so an observer cannot tell which output belongs to which participant. Analysts still look at input/output amounts, timing, and follow-up consolidation, and many KYT providers treat mixing as higher-risk exposure.',
+    domain: 'chain_analysis',
+    q: 'How does chain analysis treat CoinJoin and equal-output mixing?'
+  },
+  {
+    a: 'Address reuse appears when the same address receives or sends more than once, or is used as an input across transactions. It creates unambiguous links between those transactions and is one of the strongest and easiest chain-analysis signals.',
+    domain: 'chain_analysis',
+    q: 'Why is address reuse a chain-analysis signal?'
+  },
+  {
+    a: 'Taint or provenance analysis follows funds backward from a target output through hops and assigns exposure to labeled sources such as exchanges, mixers, or sanctioned addresses. Hop distance and taint percentages are heuristics: coins are fungible, and a small tainted input does not make the whole wallet criminal.',
+    domain: 'chain_analysis',
+    q: 'What is taint or provenance analysis?'
+  },
+  {
+    a: 'Sanctions screening checks addresses and transactions against lists such as OFAC SDN or EU/UK sanctions lists. It is a compliance requirement for regulated intermediaries, but off-chain legal status and identity cannot be proven from on-chain data alone, and false positives are common.',
+    domain: 'chain_analysis',
+    q: 'How does sanctions screening relate to on-chain analysis?'
+  },
+  {
+    a: 'Entity attribution maps addresses to organizations such as exchanges, miners, payment processors, or mixers using deposits, withdrawal patterns, public disclosures, and commercial data. Attribution is probabilistic and can mislabel shared wallets, hot-wallet batches, or custodial services.',
+    domain: 'chain_analysis',
+    q: 'How do chain-analysis firms attribute addresses to entities?'
+  },
+  {
+    a: 'To reduce chain-analysis exposure, avoid address reuse, do not merge UTXOs from different privacy clusters, keep KYC and non-KYC coins separate, use fresh change addresses, and consider PayJoin, CoinJoin, Silent Payments, or layer-2 transfers when appropriate. None of these is a guarantee against surveillance.',
+    domain: 'chain_analysis',
+    q: 'What practical steps reduce my exposure to chain analysis?'
+  },
+  {
+    a: 'Uploading addresses, UTXOs, or transaction graphs to a hosted chain-analysis or KYT service reveals your wallet relationships and counterparties to that provider. Offline analysis on your own device avoids sharing that data, but it only sees the data you supply and cannot check live sanctions lists.',
+    domain: 'chain_analysis',
+    q: 'What are the privacy risks of using hosted chain-analysis or KYT services?'
+  },
+  {
+    a: 'I run fully offline, so I cannot query Chainalysis, Chain, OFAC, or any live blockchain API. I can perform a heuristic review of transaction graphs or wallet labels you provide using public heuristics, and I clearly label uncertainty and the limits of the data.',
+    domain: 'chain_analysis',
+    q: 'Can Satsigner Intelligence query Chainalysis or live sanctions lists?'
+  },
+  {
+    a: 'If an exchange or KYT provider flags your deposit, contact the provider through its official support channel, provide the transaction history and source-of-funds documentation it asks for, avoid moving more funds into the flagged path, and keep records. No wallet can guarantee how a third-party risk engine will score you.',
+    domain: 'chain_analysis',
+    q: 'What should I do if a transaction is flagged by KYT?'
+  },
+  {
+    a: 'A self-audit walks your own transaction graph backward from each UTXO, lists labeled sources and hop distances, checks for address reuse, common-input clusters, change-output leaks, consolidations, and peel chains, then compares the result with your intended privacy policy.',
+    domain: 'chain_analysis',
+    q: 'How do I run a privacy self-audit using chain-analysis heuristics?'
   }
 ]

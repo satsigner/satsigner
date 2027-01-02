@@ -31,9 +31,10 @@ import {
 
 test('allocateCategoryCounts matches 30k target shares exactly', () => {
   const counts = allocateCategoryCounts(30_000)
-  assert.equal(counts.wallet_tool_calling, 10_500)
-  assert.equal(counts.psbt_descriptor, 7500)
+  assert.equal(counts.wallet_tool_calling, 9000)
+  assert.equal(counts.psbt_descriptor, 6000)
   assert.equal(counts.utxo_privacy, 6000)
+  assert.equal(counts.chain_analysis, 3000)
   assert.equal(counts.bitcoin_qa, 3000)
   assert.equal(counts.adversarial_refusal, 3000)
 })
@@ -86,6 +87,21 @@ test('generated synthetic corpus passes 100% deterministic verification', () => 
   const filtered = filterTrainingExamples(all)
   assert.equal(filtered.rejectedCount, 0)
   assert.equal(filtered.acceptedCount, 200)
+})
+
+test('chain analysis corpus carries heuristic disclaimer and covers trace scenarios', () => {
+  const { byCategory } = generateSyntheticCorpus({
+    seed: 42,
+    totalExamples: 700
+  })
+  const rows = byCategory.chain_analysis
+  assert.equal(rows.length, 70)
+  for (const row of rows) {
+    assert.match(row.messages[2].content, /not a Chainalysis score/i)
+    assert.match(row.messages[2].content, /heuristic/i)
+  }
+  const scenarioIds = new Set(rows.map((row) => row.id.split('-')[1]))
+  assert.equal(scenarioIds.size, 7)
 })
 
 test('verifier rejects secret leaks, invalid addresses, and non-refusal adversarial answers', () => {
@@ -156,7 +172,7 @@ test('writeCorpusToDir + verifyJsonlFile produces valid MLX train/valid splits',
       seed: 99,
       totalExamples: 100
     })
-    assert.equal(out.files.length, 5)
+    assert.equal(out.files.length, 6)
     assert.equal(out.dpoCount, 10)
 
     const toolFile = out.files.find((f) => f.category === 'wallet_tool_calling')
@@ -164,7 +180,7 @@ test('writeCorpusToDir + verifyJsonlFile produces valid MLX train/valid splits',
       splitDir: path.join(dir, 'splits'),
       validRatio: 0.1
     })
-    assert.equal(verified.acceptedCount, 35)
+    assert.equal(verified.acceptedCount, 30)
     assert.equal(verified.rejectedCount, 0)
     assert.ok(verified.splits.trainCount > 0)
     assert.ok(verified.splits.validCount > 0)

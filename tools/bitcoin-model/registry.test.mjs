@@ -29,6 +29,10 @@ test('classifyDatasetCategory maps filenames to PR #837 categories', () => {
   assert.equal(classifyDatasetCategory('psbt-explain.jsonl'), 'psbt_descriptor')
   assert.equal(classifyDatasetCategory('utxo-privacy.jsonl'), 'utxo_privacy')
   assert.equal(
+    classifyDatasetCategory('chain-analysis.jsonl'),
+    'chain_analysis'
+  )
+  assert.equal(
     classifyDatasetCategory('memo-injection-refusal.jsonl'),
     'adversarial_refusal'
   )

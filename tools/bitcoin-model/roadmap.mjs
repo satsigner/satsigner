@@ -143,16 +143,16 @@ export const DATASET_TARGETS = [
       'Draft send, consolidate UTXOs, filter by label/KYC, estimate RBF/CPFP, search history',
     id: 'wallet_tool_calling',
     label: 'Wallet tool calling',
-    targetExamples: 10_500,
-    targetShare: 35
+    targetExamples: 9000,
+    targetShare: 30
   },
   {
     description:
       'Explain inputs/outputs/change/fees, multisig quorum, miniscript timelocks',
     id: 'psbt_descriptor',
     label: 'PSBT & descriptor explanation',
-    targetExamples: 7500,
-    targetShare: 25
+    targetExamples: 6000,
+    targetShare: 20
   },
   {
     description:
@@ -161,6 +161,14 @@ export const DATASET_TARGETS = [
     label: 'UTXO privacy & coin-control',
     targetExamples: 6000,
     targetShare: 20
+  },
+  {
+    description:
+      'Heuristic chain analysis, clustering, change detection, peel chains, KYT-style exposure, sanctions and entity tracing',
+    id: 'chain_analysis',
+    label: 'Chain analysis & KYT exposure',
+    targetExamples: 3000,
+    targetShare: 10
   },
   {
     description:

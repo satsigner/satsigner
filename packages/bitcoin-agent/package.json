@@ -1,7 +1,7 @@
 {
   "name": "@satsigner/bitcoin-agent",
   "version": "0.1.0",
-  "description": "Client-agnostic Bitcoin agent protocol, JSON Schemas, GBNF grammars, model manifest validation, and deterministic UTXO privacy & PSBT analysis engine.",
+  "description": "Client-agnostic Bitcoin agent protocol, JSON Schemas, GBNF grammars, model manifest validation, and deterministic UTXO privacy, PSBT, and chain-analysis engine.",
   "keywords": [
     "bip329",
     "bitcoin",
