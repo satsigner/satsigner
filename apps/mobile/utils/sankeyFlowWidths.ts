@@ -11,6 +11,7 @@ import { logAttenuation } from './math'
 export type SankeyRibbonPlan = {
   bandHeightByBlockId: ReadonlyMap<string, number>
   linkWidthByKey: ReadonlyMap<string, number>
+  nodeWidthById: ReadonlyMap<string, number>
 }
 
 export type RibbonNode = {
@@ -88,6 +89,7 @@ export function buildSankeyRibbonPlan(
 ): SankeyRibbonPlan {
   const linkWidthByKey = new Map<string, number>()
   const bandHeightByBlockId = new Map<string, number>()
+  const nodeWidthById = new Map<string, number>()
 
   const blocks = nodes.filter((n) => n.type === 'block')
 
@@ -128,7 +130,32 @@ export function buildSankeyRibbonPlan(
     }
   }
 
-  return { bandHeightByBlockId, linkWidthByKey }
+  for (const node of nodes) {
+    if (node.type === 'block') {
+      continue
+    }
+    const incoming = links.filter((l) => l.target === node.id)
+    const outgoing = links.filter((l) => l.source === node.id)
+    const sumInW = incoming.reduce(
+      (acc, l) =>
+        acc + (linkWidthByKey.get(linkRibbonKey(l.source, l.target)) ?? 0),
+      0
+    )
+    const sumOutW = outgoing.reduce(
+      (acc, l) =>
+        acc + (linkWidthByKey.get(linkRibbonKey(l.source, l.target)) ?? 0),
+      0
+    )
+    const nodeW =
+      sumInW > 0 && sumOutW > 0
+        ? (sumInW + sumOutW) / 2
+        : Math.max(sumInW, sumOutW)
+    if (nodeW > 0) {
+      nodeWidthById.set(node.id, nodeW)
+    }
+  }
+
+  return { bandHeightByBlockId, linkWidthByKey, nodeWidthById }
 }
 
 export function ribbonWidthForLink(
@@ -137,6 +164,23 @@ export function ribbonWidthForLink(
   targetId: string
 ): number {
   return plan.linkWidthByKey.get(linkRibbonKey(sourceId, targetId)) ?? 0
+}
+
+export function ribbonEndWidthsForLink(
+  plan: SankeyRibbonPlan,
+  source: { id: string; type: string },
+  target: { id: string; type: string }
+): { sourceWidth: number; targetWidth: number } {
+  const linkW = ribbonWidthForLink(plan, source.id, target.id)
+  const sourceWidth =
+    source.type === 'block'
+      ? linkW
+      : (plan.nodeWidthById.get(source.id) ?? linkW)
+  const targetWidth =
+    target.type === 'block'
+      ? linkW
+      : (plan.nodeWidthById.get(target.id) ?? linkW)
+  return { sourceWidth, targetWidth }
 }
 
 type StackNode = {

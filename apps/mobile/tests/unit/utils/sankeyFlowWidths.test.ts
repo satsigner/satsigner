@@ -9,6 +9,7 @@ import {
   buildSankeyRibbonPlan,
   linearShareWidths,
   linkRibbonKey,
+  ribbonEndWidthsForLink,
   ribbonWidthForLink,
   totalThroughputToBandHeight,
   txSizeToBlockStripHeight
@@ -112,5 +113,45 @@ describe('buildSankeyRibbonPlan', () => {
     expect(inputWidth).toBeCloseTo(H / 3, 5)
     expect(outputWidths).toBeCloseTo(H, 5)
     expect(inputWidth).toBeLessThan(outputWidths)
+  })
+
+  it('matches incoming and outgoing arm widths at shared intermediate nodes across hops', () => {
+    const nodes = [
+      { id: 'in-a', type: 'text', value: 100_000 },
+      { id: 'b1', type: 'block', value: 100_000 },
+      { id: 'shared', type: 'text', value: 10_000 },
+      { id: 'change', type: 'text', value: 90_000 },
+      { id: 'b2', type: 'block', value: 10_000 },
+      { id: 'final', type: 'text', value: 10_000 }
+    ]
+    const links = [
+      { source: 'in-a', target: 'b1', value: 100_000 },
+      { source: 'b1', target: 'shared', value: 10_000 },
+      { source: 'b1', target: 'change', value: 90_000 },
+      { source: 'shared', target: 'b2', value: 10_000 },
+      { source: 'b2', target: 'final', value: 10_000 }
+    ]
+
+    const plan = buildSankeyRibbonPlan(nodes, links)
+    const [, b1Node, sharedNode, , b2Node] = nodes
+
+    const incomingToShared = ribbonEndWidthsForLink(plan, b1Node, sharedNode)
+    const outgoingFromShared = ribbonEndWidthsForLink(plan, sharedNode, b2Node)
+
+    // At the shared intermediate node, the incoming target width equals the outgoing source width.
+    expect(incomingToShared.targetWidth).toBeCloseTo(
+      outgoingFromShared.sourceWidth,
+      5
+    )
+
+    // At each block edge, the arm still keeps its exact block-stack width so ribbons sum to block band height.
+    expect(incomingToShared.sourceWidth).toBeCloseTo(
+      ribbonWidthForLink(plan, 'b1', 'shared'),
+      5
+    )
+    expect(outgoingFromShared.targetWidth).toBeCloseTo(
+      ribbonWidthForLink(plan, 'shared', 'b2'),
+      5
+    )
   })
 })

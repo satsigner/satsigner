@@ -61,6 +61,14 @@ async function fetchEsploraTx(
   return null
 }
 
+export type InputTransactionsProgress = {
+  currentDepth: number
+  fetchedOutputs: number
+  fetchedTxs: number
+  maxDepth: number
+  totalTxs: number
+}
+
 type InputTransactionsLoad = {
   inputs: Map<string, Utxo>
   levelDeep: number
@@ -68,6 +76,7 @@ type InputTransactionsLoad = {
   server: Server
   setError: (error: Error) => void
   setLoading: (loading: boolean) => void
+  setProgress: (progress: InputTransactionsProgress) => void
   setTransactions: (transactions: Map<string, ExtendedTransaction>) => void
 }
 
@@ -88,6 +97,7 @@ async function loadInputTransactions({
   server,
   setError,
   setLoading,
+  setProgress,
   setTransactions
 }: InputTransactionsLoad) {
   const levelOneTxids = new Set(
@@ -95,12 +105,26 @@ async function loadInputTransactions({
   )
 
   const newTransactions = new Map<string, ExtendedTransaction>()
-  const queue = [...inputs.values()].map((input) => ({
+  const queue = [...levelOneTxids].map((txid) => ({
     level: 1,
-    txid: normalizeTxid(input.txid)
+    txid
   }))
   const processed = new Set<string>()
   let currentLevelDeep = 0
+  let fetchedTxs = 0
+  let fetchedOutputs = 0
+
+  const reportProgress = (depth: number) => {
+    setProgress({
+      currentDepth: Math.min(depth, levelDeep),
+      fetchedOutputs,
+      fetchedTxs,
+      maxDepth: levelDeep,
+      totalTxs: queue.length
+    })
+  }
+
+  reportProgress(1)
 
   const allOutputAddresses = new Set<string>()
   const transactionInputAddresses = new Map<string, Set<string>>()
@@ -546,6 +570,8 @@ async function loadInputTransactions({
           }
 
           const storedTx = newTransactions.get(txid)
+          fetchedTxs += 1
+          fetchedOutputs += storedTx?.vout?.length ?? 0
           if (level < levelDeep && storedTx?.vin) {
             for (const vin of storedTx.vin) {
               const parentTxid = normalizeTxid(vin.previousOutput.txid)
@@ -565,6 +591,7 @@ async function loadInputTransactions({
               }
             }
           }
+          reportProgress(level)
         })
       )
 
@@ -710,17 +737,25 @@ async function loadInputTransactions({
   }
 }
 
-export function useInputTransactions(inputs: Map<string, Utxo>, levelDeep = 2) {
-  const [selectedNetwork, configs] = useBlockchainStore(
+export function useInputTransactions(
+  inputs: Map<string, Utxo>,
+  levelDeep = 2,
+  networkOverride?: Network
+) {
+  const [storeNetwork, configs] = useBlockchainStore(
     useShallow((state) => [state.selectedNetwork, state.configs])
   )
 
+  const selectedNetwork = networkOverride ?? storeNetwork
   const { server } = configs[selectedNetwork]
 
   const [transactions, setTransactions] = useState<
     Map<string, ExtendedTransaction>
   >(new Map())
   const [loading, setLoading] = useState(false)
+  const [progress, setProgress] = useState<InputTransactionsProgress | null>(
+    null
+  )
   const [error, setError] = useState<Error | null>(null)
   const [requestTracker] = useState(createLatestRequestTracker)
 
@@ -730,12 +765,21 @@ export function useInputTransactions(inputs: Map<string, Utxo>, levelDeep = 2) {
     if (inputs.size === 0) {
       setTransactions(new Map())
       setError(null)
+      setProgress(null)
       setLoading(false)
       return
     }
 
     setLoading(true)
     setError(null)
+    setProgress({
+      currentDepth: 1,
+      fetchedOutputs: 0,
+      fetchedTxs: 0,
+      maxDepth: levelDeep,
+      totalTxs: new Set([...inputs.values()].map((u) => normalizeTxid(u.txid)))
+        .size
+    })
 
     await loadInputTransactions({
       inputs,
@@ -744,6 +788,7 @@ export function useInputTransactions(inputs: Map<string, Utxo>, levelDeep = 2) {
       server,
       setError: applyIfLatest(isLatestRequest, setError),
       setLoading: applyIfLatest(isLatestRequest, setLoading),
+      setProgress: applyIfLatest(isLatestRequest, setProgress),
       setTransactions: applyIfLatest(isLatestRequest, setTransactions)
     })
   }, [inputs, server, levelDeep, selectedNetwork, requestTracker])
@@ -752,5 +797,5 @@ export function useInputTransactions(inputs: Map<string, Utxo>, levelDeep = 2) {
     fetchInputTransactions()
   }, [fetchInputTransactions])
 
-  return { error, fetchInputTransactions, loading, transactions }
+  return { error, fetchInputTransactions, loading, progress, transactions }
 }

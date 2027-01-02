@@ -24,6 +24,7 @@ import { t } from '@/locales'
 import { Layout } from '@/styles'
 import type { Output } from '@/types/models/Output'
 import type { Utxo } from '@/types/models/Utxo'
+import type { Network } from '@/types/settings/blockchain'
 import type { DisplayPreferences } from '@/types/ui/displayPreferences'
 import { equalizeSankeyColumnsByDepthH } from '@/utils/equalizeSankeyColumnLayout'
 import { buildSankeyRibbonPlan } from '@/utils/sankeyFlowWidths'
@@ -63,6 +64,8 @@ type SSMultipleSankeyDiagramProps = Pick<
   txLabelsById?: Map<string, string> | Record<string, string>
   outpointLabelsByRef?: Map<string, string> | Record<string, string>
   overlayHeaderHeight?: number
+  /** Network override for explorer screens where explorer network differs from wallet network. */
+  network?: Network
 }
 
 function SSMultipleSankeyDiagram({
@@ -81,13 +84,14 @@ function SSMultipleSankeyDiagram({
   txLabelsById,
   outpointLabelsByRef,
   overlayHeaderHeight,
+  network,
   btcPrice,
   fiatCurrency,
   fiatEnabled
 }: SSMultipleSankeyDiagramProps) {
   const DEEP_LEVEL = 2 // how deep the tx history
-  const { error, fetchInputTransactions, loading, transactions } =
-    useInputTransactions(inputs, DEEP_LEVEL)
+  const { error, fetchInputTransactions, loading, progress, transactions } =
+    useInputTransactions(inputs, DEEP_LEVEL, network)
 
   const { nodes: sankeyNodes, links: sankeyLinks } = useNodesAndLinks({
     btcPrice,
@@ -253,12 +257,37 @@ function SSMultipleSankeyDiagram({
   }
 
   if (loading && transactions.size === 0) {
+    const progressDetail = progress
+      ? progress.fetchedTxs > 0
+        ? t('transaction.historyDiagram.loadingDetails', {
+            fetchedOutputs: String(progress.fetchedOutputs),
+            fetchedTxs: String(progress.fetchedTxs),
+            totalTxs: String(progress.totalTxs)
+          })
+        : t('transaction.historyDiagram.loadingInitial', {
+            totalTxs: String(progress.totalTxs)
+          })
+      : null
+
     return centeredMessage(
       <>
         <SSLoader size={80} />
         <SSText color="muted" style={{ marginTop: Layout.vStack.gap.md }}>
           {t('transaction.historyDiagram.loading')}
         </SSText>
+        {progressDetail ? (
+          <SSText
+            color="muted"
+            size="xs"
+            type="mono"
+            style={{
+              marginTop: Layout.vStack.gap.xs,
+              textAlign: 'center'
+            }}
+          >
+            {progressDetail}
+          </SSText>
+        ) : null}
       </>
     )
   }
