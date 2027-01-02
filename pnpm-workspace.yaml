@@ -15,6 +15,7 @@ allowBuilds:
   '@secondts/bark-react-native': true
   '@shopify/react-native-skia': true
   esbuild: true
+  'llama.rn': true
   react-native-bdk-sdk: true
   react-native-payjoin: true
   sharp: true

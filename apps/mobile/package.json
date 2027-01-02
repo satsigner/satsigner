@@ -119,6 +119,7 @@
     "expo-web-browser": "~58.0.7",
     "i18n-js": "^4.4.3",
     "immer": "^11.1.4",
+    "llama.rn": "^0.13.0",
     "nostr-tools": "^2.23.3",
     "pako": "^2.1.0",
     "process": "^0.11.0",
