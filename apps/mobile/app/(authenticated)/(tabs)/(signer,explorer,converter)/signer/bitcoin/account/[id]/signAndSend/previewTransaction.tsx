@@ -1,6 +1,7 @@
+import type { BottomSheetMethods } from '@gorhom/bottom-sheet/lib/typescript/types'
 import * as Clipboard from 'expo-clipboard'
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { ComponentProps } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import type { PsbtLike } from 'react-native-bdk-sdk'
@@ -14,6 +15,8 @@ import SSCameraModal from '@/components/SSCameraModal'
 import SSDustWarningBanner from '@/components/SSDustWarningBanner'
 import SSMnemonicWordCountSelectModal from '@/components/SSMnemonicWordCountSelectModal'
 import SSModal from '@/components/SSModal'
+import SSPrivacyFindingsSheet from '@/components/SSPrivacyFindingsSheet'
+import SSPrivacyScoreBadge from '@/components/SSPrivacyScoreBadge'
 import SSPsbtQRExportModal from '@/components/SSPsbtQRExportModal'
 import SSScreenCaptureGuard from '@/components/SSScreenCaptureGuard'
 import SSSeedWordsEntry from '@/components/SSSeedWordsEntry'
@@ -27,6 +30,7 @@ import { WATCH_ONLY_COSIGNER_INDEX } from '@/constants/account'
 import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import { useCosignerSignatures } from '@/hooks/useCosignerSignatures'
 import { useDecryptedKeys } from '@/hooks/useDecryptedKeys'
+import { useDraftPrivacyCheck } from '@/hooks/useDraftPrivacyCheck'
 import { useNfcPulseStyle } from '@/hooks/useNfcPulseStyle'
 import { useNostrShareTransaction } from '@/hooks/useNostrShareTransaction'
 import { usePayjoinInvoice } from '@/hooks/usePayjoinInvoice'
@@ -54,6 +58,7 @@ import { isPSBT } from '@/utils/bitcoinContent'
 import type { DetectedContent } from '@/utils/contentDetector'
 import { formatMessage } from '@/utils/notice'
 import { formatPayjoinSummary } from '@/utils/payjoinInvoice'
+import type { DraftPrivacyCheck } from '@/utils/privacy/draftPrivacy'
 import { getCollectedSignedPsbts, getPsbtTxidOrFallback } from '@/utils/psbt'
 import {
   buildKnownTxIds,
@@ -368,6 +373,18 @@ function PreviewTransaction() {
     }
   }
 
+  const privacySheetRef = useRef<BottomSheetMethods>(null)
+  const draftStatus = draftStatusOf(
+    signedPsbts.size,
+    account?.policyType === 'multisig',
+    hasAllRequiredSignatures
+  )
+  const privacyCheck = useDraftPrivacyCheck({ account, status: draftStatus })
+
+  function openPrivacyFindings() {
+    privacySheetRef.current?.expand()
+  }
+
   if (!id || !account) {
     return <Redirect href="/" />
   }
@@ -524,6 +541,12 @@ function PreviewTransaction() {
               expiryLabel={payjoinExpiryLabel}
             />
             <TransactionIdSection {...propsIdSection} />
+            {privacyCheck && (
+              <TransactionPrivacySection
+                check={privacyCheck}
+                onOpenFindings={openPrivacyFindings}
+              />
+            )}
             <TransactionContentsSection {...propsContents} />
             <DecodedTransactionSection transactionHex={transactionHex} />
             <MultisigSignaturesSection {...propsMultisigSection} />
@@ -533,6 +556,12 @@ function PreviewTransaction() {
         </ScrollView>
       </SSVStack>
       <SSPsbtQRExportModal {...propsQrExportModal} />
+      {privacyCheck && (
+        <SSPrivacyFindingsSheet
+          check={privacyCheck}
+          sheetRef={privacySheetRef}
+        />
+      )}
       <SSCameraModal context="bitcoin" {...propsCameraModal} />
       <NfcTransferModal {...propsNfcEmitModal} />
       <NfcTransferModal {...propsNfcScanModal} />
@@ -665,6 +694,43 @@ function DecodedTransactionSection({
       {transactionHex !== '' && <SSTransactionDecoded txHex={transactionHex} />}
     </SSVStack>
   )
+}
+
+type TransactionPrivacySectionProps = {
+  check: DraftPrivacyCheck
+  onOpenFindings: () => void
+}
+
+function TransactionPrivacySection({
+  check,
+  onOpenFindings
+}: TransactionPrivacySectionProps) {
+  return (
+    <SSVStack gap="xxs">
+      <SSText uppercase size="sm" color="muted">
+        {t('privacy.section.title')}
+      </SSText>
+      <SSPrivacyScoreBadge
+        grade={check.result.grade}
+        score={check.result.score}
+        onPress={onOpenFindings}
+      />
+    </SSVStack>
+  )
+}
+
+function draftStatusOf(
+  signedCount: number,
+  isMultisig: boolean,
+  hasAllRequiredSignatures: boolean
+) {
+  if (signedCount === 0) {
+    return 'unsigned'
+  }
+  if (isMultisig && !hasAllRequiredSignatures) {
+    return 'partial'
+  }
+  return 'signed'
 }
 
 function MultisigSignaturesSection({

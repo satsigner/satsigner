@@ -1,0 +1,53 @@
+import type {
+  AnalysisTx,
+  AnalysisAddress,
+  AnalysisUtxo,
+  AnalysisOutspend
+} from '../analysisTypes'
+import type { Finding } from '../types'
+
+/** Translation function passed from React layer to analysis code. */
+export type HeuristicTranslator = (
+  key: string,
+  options?: Record<string, unknown>
+) => string
+
+type HeuristicResult = {
+  findings: Finding[]
+}
+
+/** Optional context passed to transaction heuristics (e.g. price data). */
+export type TxContext = {
+  /** USD per BTC at the time the transaction was confirmed (mainnet only). */
+  usdPrice?: number
+  /** EUR per BTC at the time the transaction was confirmed (mainnet only). */
+  eurPrice?: number
+  /** True when the user is pointing at a custom (self-hosted) mempool API rather than the public mempool.space. */
+  isCustomApi?: boolean
+  /** The transaction that created vin[0] (pre-fetched for peel chain detection). */
+  parentTx?: AnalysisTx
+  /** All parent transactions keyed by txid (for post-mix and entity detection). */
+  parentTxs?: Map<string, AnalysisTx>
+  /** A child transaction that spends one of our outputs (pre-fetched for peel chain detection). */
+  childTx?: AnalysisTx
+  /** Spending status of every output (confirmed txs). */
+  outspends?: AnalysisOutspend[]
+  /** Spending tx by output index, from the forward trace (missing = not fetched). */
+  childTxs?: Map<number, AnalysisTx>
+  /** Map of output address → total on-chain tx count (for fresh address change detection). */
+  outputTxCounts?: Map<string, number>
+}
+
+/** Analyzes a single transaction. */
+export type TxHeuristic = (
+  tx: AnalysisTx,
+  rawHex?: string,
+  ctx?: TxContext
+) => HeuristicResult
+
+/** Analyzes an address with its UTXOs and transaction history. */
+export type AddressHeuristic = (
+  address: AnalysisAddress,
+  utxos: AnalysisUtxo[],
+  txs: AnalysisTx[]
+) => HeuristicResult

@@ -3638,6 +3638,37 @@
     "label": "Label",
     "title": "Decoded"
   },
+  "privacy": {
+    "badge": {
+      "accessibilityLabel": "Privacy score %{grade}, %{score} out of 100",
+      "details": "Details",
+      "score": "%{score}/100",
+      "title": "Privacy"
+    },
+    "safety": {
+      "dust": "%{count} output(s) below the dust limit",
+      "feeAbsurd": "Fee is absurdly high: %{rate} sat/vB (%{fee} sats)",
+      "feeHigh": "Fee rate %{rate} sat/vB is more than twice the next-block rate (%{fastest})",
+      "feeLow": "Fee rate %{rate} sat/vB is below the economy rate (%{economy})",
+      "locktimeNone": "No locktime set",
+      "partial": "Partially signed",
+      "rbfOff": "Not signaling replace-by-fee",
+      "rbfOn": "Signals replace-by-fee",
+      "reusedOutput": "%{count} output(s) pay an address that was already used",
+      "signaturesLater": "Signatures are collected after this step",
+      "unsigned": "Not signed yet"
+    },
+    "section": {
+      "title": "Privacy"
+    },
+    "sheet": {
+      "checks": "Safety checks",
+      "disclaimer": "Advisory only. Reviewing these findings is up to you; signing is never blocked.",
+      "noFindings": "No privacy leaks found in this transaction.",
+      "reveals": "What this transaction reveals",
+      "title": "Privacy analysis"
+    }
+  },
   "publicKey": {
     "title": "Public Key"
   },
