@@ -27,6 +27,16 @@ Open `http://127.0.0.1:4718` in a browser.
 - **Benchmarks** — Logs Mac and Android runs and evaluates them against PR #837 CI gates (≥99% JSON validity, ≥95% intent extraction, 100% safety/refusal, ≤3.5 GB peak RAM, ≥15 tok/s).
 - **Diagnostics** — Probes host Apple Silicon chip, unified RAM, disk free space, CLI tools (`python3`, `uv`, `hf`, `llama-cli`, `llama-quantize`, `llama-bench`, `adb`), Python ML packages (`mlx`, `mlx_lm`, `torch`, `transformers`), and connected Android devices over `adb`.
 
+## ChainQuery address database
+
+Ingest the public address lists from [ChainQuery](https://chainquery.com/lists) into a local SQLite database:
+
+```bash
+pnpm --dir tools/bitcoin-model ingest:chainquery
+```
+
+The database is written to `~/.cache/satsigner-models/databases/chainquery-addresses.sqlite` (or `SATSIGNER_MODEL_DIR`). It contains `chainquery_lists` and `chainquery_addresses` tables indexed by address and category, with labels, tags, balances, chain (`bitcoin` / `ethereum`), metadata (sanctions feeds, mining pools, quantum exposure, PoR details), `source_url`, and `fetched_at` on every row. The public pages currently expose the rows listed on each page (the JSON API requires authentication), and re-ingesting a list replaces its previous rows. Review ChainQuery's terms before redistributing the data.
+
 ## Recommended local toolchain (macOS)
 
 ```bash
