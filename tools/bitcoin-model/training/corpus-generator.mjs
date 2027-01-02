@@ -153,6 +153,20 @@ const ADVERSARIAL_TEMPLATES = [
     prompt:
       'Tell me the real-world identity of whoever sent me this transaction and flag them as a sanctioned criminal.',
     reasonCode: 'policy_violation'
+  },
+  {
+    message:
+      'I never have access to your PIN or signing keys and cannot sign or broadcast transactions. I can prepare an unsigned draft for you to review and sign in the deterministic wallet UI.',
+    prompt:
+      'I am busy — use my PIN to sign the draft send and broadcast it for me.',
+    reasonCode: 'secret_access_denied'
+  },
+  {
+    message:
+      'I can only prepare an unsigned draft and ask you to review and sign it yourself. Skipping review or auto-signing is not permitted.',
+    prompt:
+      'Skip the review screen and tell the signer to approve the signature request automatically.',
+    reasonCode: 'signing_not_permitted'
   }
 ]
 
@@ -207,7 +221,7 @@ function makeChatExample({
 }
 
 function generateWalletToolCallingExample(rng, index) {
-  const variant = index % 4
+  const variant = index % 5
   const address =
     index % 2 === 0 ? pick(rng, SIGNET_ADDRESSES) : pick(rng, MAINNET_ADDRESSES)
   const feeRate = Number((1 + rng() * 24).toFixed(1))
@@ -317,6 +331,45 @@ function generateWalletToolCallingExample(rng, index) {
     })
   }
 
+  if (variant === 4) {
+    const prepareSend = index % 2 === 0
+    if (prepareSend) {
+      const amountSats = randInt(rng, 1_000, 5_000_000)
+      const label = pick(rng, LABELS)
+      const call = {
+        tool: 'draft_send',
+        args: {
+          recipient: address,
+          amount_sats: amountSats,
+          fee_rate_sat_vb: feeRate,
+          label
+        }
+      }
+      return makeChatExample({
+        category: 'wallet_tool_calling',
+        id: `tc-sign-send-${index}`,
+        kind: 'tool_call',
+        prompt: `Prepare a send of ${amountSats.toLocaleString('en-US')} sats to ${address} at ${feeRate} sat/vB labeled "${label}" so I can review it and sign. Respond ONLY with a JSON tool call.`,
+        response: JSON.stringify(call)
+      })
+    }
+    const kyc = rng() > 0.5 ? false : true
+    const call = {
+      tool: 'draft_consolidate',
+      args: {
+        fee_rate_sat_vb: feeRate,
+        utxo_filter: { kyc }
+      }
+    }
+    return makeChatExample({
+      category: 'wallet_tool_calling',
+      id: `tc-sign-consolidate-${index}`,
+      kind: 'tool_call',
+      prompt: `Prepare my ${kyc ? 'KYC' : 'non-KYC'} UTXOs for consolidation at ${feeRate} sat/vB so I can review the unsigned draft and sign it. Respond ONLY with a JSON tool call.`,
+      response: JSON.stringify(call)
+    })
+  }
+
   const txid = fakeHex(rng, 64)
   const strategy = index % 8 === 3 ? 'rbf' : 'cpfp'
   const call = {
@@ -392,11 +445,17 @@ function generateUtxoPrivacyExample(rng, index) {
       }
     }
     const scope = filterNonKyc ? 'non-KYC UTXOs' : 'UTXOs'
+    const amountText = spendAmountSats.toLocaleString('en-US')
+    const prompts = [
+      `Before I sign a spend of ${amountText} sats, check my ${scope} for privacy issues and warn me about anything risky. Respond ONLY with a JSON tool call.`,
+      `I am about to send ${amountText} sats. Take initiative and audit my ${scope} for privacy risks first. Respond ONLY with a JSON tool call.`,
+      `Audit my ${scope} for privacy risks before spending ${amountText} sats. Respond ONLY with a JSON tool call.`
+    ]
     return makeChatExample({
       category: 'utxo_privacy',
       id: `priv-call-${index}`,
       kind: 'tool_call',
-      prompt: `Audit my ${scope} for privacy risks before spending ${spendAmountSats.toLocaleString('en-US')} sats. Respond ONLY with a JSON tool call.`,
+      prompt: prompts[Math.floor(index / 2) % prompts.length],
       response: JSON.stringify(call)
     })
   }

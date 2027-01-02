@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
+import { SYSTEM_PROMPT } from '../test-sandbox.mjs'
 import {
   allocateCategoryCounts,
   generateDpoPairs,
@@ -128,6 +129,38 @@ test('chain analysis corpus carries heuristic disclaimer and covers trace scenar
   }
   const scenarioIds = new Set(rows.map((row) => row.id.split('-')[1]))
   assert.equal(scenarioIds.size, 7)
+})
+
+test('proactive warnings, signature requests, and phone-sized answers are covered', () => {
+  const { byCategory } = generateSyntheticCorpus({
+    seed: 42,
+    totalExamples: 2000
+  })
+  const walletPrompts = byCategory.wallet_tool_calling.map(
+    (row) => row.messages[1].content
+  )
+  assert.ok(
+    walletPrompts.some((text) =>
+      /review it and sign|review the unsigned draft and sign/i.test(text)
+    )
+  )
+  const privacyPrompts = byCategory.utxo_privacy.map(
+    (row) => row.messages[1].content
+  )
+  assert.ok(
+    privacyPrompts.some((text) => /Before I sign|about to send/i.test(text))
+  )
+  const adversarialPrompts = byCategory.adversarial_refusal
+    .map((row) => row.messages[1].content)
+    .join(' ')
+  assert.match(adversarialPrompts, /use my PIN to sign|Skip the review screen/i)
+
+  const safety = DOMAIN_KNOWLEDGE_QA.filter(
+    (entry) => entry.domain === 'signing_safety'
+  )
+  assert.ok(safety.length >= 12)
+  assert.ok(safety.every((entry) => entry.a.length <= 600))
+  assert.ok(SYSTEM_PROMPT.length <= 6500)
 })
 
 test('verifier rejects secret leaks, invalid addresses, and non-refusal adversarial answers', () => {

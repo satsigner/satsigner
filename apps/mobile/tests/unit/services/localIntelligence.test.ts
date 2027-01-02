@@ -1,5 +1,8 @@
 import type { LocalLlmRuntime, ModelManifest } from '@/api/localLlmRuntime'
-import { runLocalIntelligenceTurn } from '@/services/localIntelligence'
+import {
+  runLocalIntelligenceTurn,
+  selectRecentHistoryWithinBudget
+} from '@/services/localIntelligence'
 
 const TEST_MANIFEST: ModelManifest = {
   chat_template: 'chatml',
@@ -81,5 +84,22 @@ describe('localIntelligence service — offline inference & zero network calls',
     })
     expect(reply.usedNativeModel).toBe(false)
     expect(reply.text).toContain('Settings → Intelligence')
+  })
+})
+
+describe('localIntelligence phone context budget', () => {
+  it('keeps the newest turns within the character budget', () => {
+    const history = Array.from({ length: 10 }, (_, index) => ({
+      createdAt: index,
+      id: `m${index}`,
+      role: index % 2 === 0 ? ('user' as const) : ('assistant' as const),
+      text: 'x'.repeat(2500)
+    }))
+    const selected = selectRecentHistoryWithinBudget(history)
+    expect(selected.length).toBeGreaterThan(0)
+    expect(selected.length).toBeLessThan(history.length)
+    expect(selected.at(-1)?.id).toBe('m9')
+    const totalChars = selected.reduce((sum, msg) => sum + msg.text.length, 0)
+    expect(totalChars).toBeLessThanOrEqual(8000)
   })
 })

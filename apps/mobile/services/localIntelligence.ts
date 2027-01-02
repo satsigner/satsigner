@@ -26,6 +26,7 @@ import type {
   ModelManifest
 } from '@/api/localLlmRuntime'
 import {
+  LOCAL_CHAT_HISTORY_CHAR_BUDGET,
   LOCAL_CHAT_HISTORY_LIMIT,
   LOCAL_INTELLIGENCE_SYSTEM_PROMPT,
   findCatalogModel
@@ -131,12 +132,35 @@ function buildAccountContextNote(account: Account | undefined): string {
     .join('\n')
 }
 
+export function selectRecentHistoryWithinBudget(
+  history: LocalChatMessage[]
+): LocalChatMessage[] {
+  const selected: LocalChatMessage[] = []
+  let usedChars = 0
+  for (let i = history.length - 1; i >= 0; i -= 1) {
+    if (selected.length >= LOCAL_CHAT_HISTORY_LIMIT) {
+      break
+    }
+    const message = history[i]
+    const cost = message.text.length + 16
+    if (
+      selected.length > 0 &&
+      usedChars + cost > LOCAL_CHAT_HISTORY_CHAR_BUDGET
+    ) {
+      break
+    }
+    selected.push(message)
+    usedChars += cost
+  }
+  return selected.reverse()
+}
+
 function buildPromptMessages(
   history: LocalChatMessage[],
   userText: string,
   account: Account | undefined
 ): LocalLlmMessage[] {
-  const recent = history.slice(-LOCAL_CHAT_HISTORY_LIMIT)
+  const recent = selectRecentHistoryWithinBudget(history)
   const messages: LocalLlmMessage[] = [
     {
       content: `${LOCAL_INTELLIGENCE_SYSTEM_PROMPT}\n\n${buildAccountContextNote(account)}`,
