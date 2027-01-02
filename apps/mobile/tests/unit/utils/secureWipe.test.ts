@@ -207,8 +207,11 @@ describe('secureWipeAfterMaxPinTries', () => {
     expect(clearMessageState).toHaveBeenCalledWith()
   })
 
-  it('resets the chat settings, which keep a filter per identity npub', async () => {
+  it('resets the chat settings, which keep a filter and sender trust per identity npub', async () => {
     useNostrChatSettingsStore.getState().setChatFilter('npub1me', 'others')
+    useNostrChatSettingsStore
+      .getState()
+      .setSenderTrust('npub1me', 'a'.repeat(64), 'trusted')
     useNostrChatSettingsStore.getState().setMinInboundPowBits(20)
 
     await secureWipeAllWalletData()
@@ -216,6 +219,9 @@ describe('secureWipeAfterMaxPinTries', () => {
     expect(useNostrChatSettingsStore.getState().chatFilterByNpub).toStrictEqual(
       {}
     )
+    expect(
+      useNostrChatSettingsStore.getState().senderTrustByNpub
+    ).toStrictEqual({})
     expect(useNostrChatSettingsStore.getState().minInboundPowBits).toBe(0)
   })
 

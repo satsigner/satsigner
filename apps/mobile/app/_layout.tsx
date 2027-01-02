@@ -1,7 +1,12 @@
 import '@/utils/polyfills'
 import '@/lib/networkLog'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { Slot, useGlobalSearchParams, useSegments } from 'expo-router'
+import {
+  Slot,
+  useGlobalSearchParams,
+  useNavigationContainerRef,
+  useSegments
+} from 'expo-router'
 import { DarkTheme, ThemeProvider } from 'expo-router/react-navigation'
 import * as SystemUI from 'expo-system-ui'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
@@ -106,10 +111,14 @@ export default function RootLayout() {
 
   const appState = useRef(AppState.currentState)
   const wasBackgrounded = useRef(false)
+  const navigationRef = useNavigationContainerRef()
   const segments = useSegments()
   const searchParams = useGlobalSearchParams()
   const saveCurrentRoute = useEffectEvent(() => {
-    void saveLastRoute({ searchParams, segments })
+    const rootState = navigationRef.isReady()
+      ? navigationRef.getRootState()
+      : undefined
+    void saveLastRoute({ rootState, searchParams, segments })
   })
   const overlayHideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [privacyScreenVisible, setPrivacyScreenVisible] = useState(false)
