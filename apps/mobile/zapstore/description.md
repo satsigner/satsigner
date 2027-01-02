@@ -13,7 +13,7 @@ satsigner is a self-custody bitcoin wallet and signer built around your coins. E
 - Every script type: Legacy, Nested SegWit, Native SegWit, Taproot
 - Air-gapped signing with animated QR codes and NFC
 - Import and export PSBTs, descriptors, and extended public keys
-- Replace-by-fee, timelocks, and manual fee control
+- Replace-by-fee, CPFP, and manual fee control
 
 **Private by default**
 

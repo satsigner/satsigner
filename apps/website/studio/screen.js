@@ -8,6 +8,7 @@
 const STAGGER_DELAY = 60
 const SATS_PER_BTC = 100000000
 let USD_PER_BTC = 100000
+const CHART_FONT = 'Geist, Inter, -apple-system, BlinkMacSystemFont, Helvetica Neue, Arial, sans-serif'
 
 const FIAT_LINE_COLORS = {
   USD: '#6f9a74',
@@ -2243,20 +2244,26 @@ function chartCurrency() {
 function loadBundledPrices() {
   if (loadBundledPrices.started) return
   loadBundledPrices.started = true
-  Object.keys(FIAT_LINE_COLORS).forEach((code) => {
-    fetch('/studio/prices/' + code.toLowerCase() + '.json')
-      .then((response) => response.json())
-      .then((data) => {
-        bundledPrices[code] = data
-        if (chartCurrency() !== code) return
-        if (typeof renderAccounts === 'function') renderAccounts()
-        const accountView = document.getElementById('view-account')
-        if (accountView && !accountView.hidden) renderAccount()
-        const txView = document.getElementById('view-tx')
-        if (txView && !txView.hidden) renderTransaction()
-      })
-      .catch(() => {})
-  })
+  window.studioPricesReady = Promise.all(
+    Object.keys(FIAT_LINE_COLORS).map((code) =>
+      fetch('/studio/prices/' + code.toLowerCase() + '.json')
+        .then((response) => response.json())
+        .then((data) => {
+          bundledPrices[code] = data
+          if (chartCurrency() !== code) return
+          if (typeof renderAccounts === 'function') renderAccounts()
+          const accountView = document.getElementById('view-account')
+          if (accountView && !accountView.hidden) renderAccount()
+          const kitView = document.getElementById('view-kit')
+          if (kitView && !kitView.hidden && typeof kitCurrent === 'string' && kitCurrent && typeof openKitScreen === 'function') {
+            openKitScreen(kitCurrent)
+          }
+          const txView = document.getElementById('view-tx')
+          if (txView && !txView.hidden) renderTransaction()
+        })
+        .catch(() => {})
+    )
+  )
 }
 
 function bundledSeries() {
@@ -2315,8 +2322,8 @@ function historyChart(txs, boxW, boxH) {
     })
     .filter(Boolean)
   const fiatValues = fiatSamples.map((sample) => sample.fiat)
-  const fiatMax = Math.max(...fiatValues)
-  const fiatMin = Math.min(...fiatValues)
+  const fiatMax = fiatValues.length ? Math.max(...fiatValues) : 0
+  const fiatMin = 0
   const fiatSpan = Math.max(fiatMax - fiatMin, 1)
   const tick = (value) => (Math.abs(value) >= 10000 ? fiatAxisTick(value) : Math.round(value).toLocaleString('en-US'))
   const yOf = (value, low, range) => plotTop + (1 - (value - low) / range) * (floor - plotTop)
@@ -2342,22 +2349,30 @@ function historyChart(txs, boxW, boxH) {
   const opts = typeof sfState !== 'undefined' && sfState.charts ? sfState.charts : null
   const showFiat = !opts || opts.showHistoricalFiatLine !== false
   const fiatColor = FIAT_LINE_COLORS[chartCurrency()]
+  const fontAttr = ' font-family="' + CHART_FONT + '"'
+  const midY = (plotTop + floor) / 2
+  const gridLines =
+    '<line x1="' + left + '" y1="' + plotTop + '" x2="' + right + '" y2="' + plotTop + '" stroke="rgba(255,255,255,0.08)" stroke-width="0.75"/>' +
+    '<line x1="' + left + '" y1="' + midY.toFixed(1) + '" x2="' + right + '" y2="' + midY.toFixed(1) + '" stroke="rgba(255,255,255,0.08)" stroke-width="0.75"/>' +
+    '<line x1="' + left + '" y1="' + floor + '" x2="' + right + '" y2="' + floor + '" stroke="rgba(255,255,255,0.12)" stroke-width="0.75"/>'
   const fiatAxis = showFiat && fiatValues.length
-    ? '<text x="' + (width - 8) + '" y="14" text-anchor="end" fill="' + fiatColor + '" font-size="10">' + chartCurrency() + '</text>' +
-      '<text x="' + (width - 8) + '" y="' + (plotTop + 4) + '" text-anchor="end" fill="' + fiatColor + '" font-size="10">' +
+    ? '<text x="' + (width - 8) + '" y="14" text-anchor="end" fill="' + fiatColor + '" font-size="10"' + fontAttr + '>' + chartCurrency() + '</text>' +
+      '<text x="' + (width - 8) + '" y="' + (plotTop + 4) + '" text-anchor="end" fill="' + fiatColor + '" font-size="10"' + fontAttr + '>' +
       fiatAxisTick(fiatMax) +
-      '</text><text x="' + (width - 8) + '" y="' + (floor + 3) + '" text-anchor="end" fill="' + fiatColor + '" font-size="10">' +
+      '</text><text x="' + (width - 8) + '" y="' + (midY + 3).toFixed(1) + '" text-anchor="end" fill="' + fiatColor + '" font-size="10"' + fontAttr + '>' +
+      fiatAxisTick((fiatMax + fiatMin) / 2) +
+      '</text><text x="' + (width - 8) + '" y="' + (floor + 3) + '" text-anchor="end" fill="' + fiatColor + '" font-size="10"' + fontAttr + '>' +
       fiatAxisTick(fiatMin) +
       '</text><path d="' +
       fiatLine +
-      '" fill="none" stroke="' + fiatColor + '" stroke-width="1.75" stroke-linecap="butt" stroke-linejoin="miter"/>'
+      '" fill="none" stroke="' + fiatColor + '" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="round"/>'
     : ''
   const callouts = []
   if (opts) {
     let lastX = -80
     byTime.forEach((tx) => {
       const x = xOfConf(tx.conf || 0)
-      if (x - lastX < 52) return
+      if (x - lastX < 54 || x > right - 44) return
       const lines = []
       if (opts.showLabel && tx.label) lines.push(tx.label)
       if (opts.showAmount) lines.push(Number(tx.amount).toLocaleString('en-US'))
@@ -2367,11 +2382,11 @@ function historyChart(txs, boxW, boxH) {
       if (opts.showFiatPercentageChange && tx.priceChange) lines.push(tx.priceChange)
       if (!lines.length) return
       lastX = x
-      const y = Math.min(floor - 4, Math.max(plotTop, yOf(tx.balance, min, span) - 8 - lines.length * 11))
+      const y = Math.min(floor - lines.length * 10, Math.max(plotTop + 10, yOf(tx.balance, min, span) - 8 - lines.length * 10))
       lines.forEach((line, index) => {
         const gold = line.charAt(0) === '$' || line.charAt(0) === '+' || line.charAt(0) === '-'
         callouts.push(
-          '<text x="' + x.toFixed(1) + '" y="' + (y + index * 11).toFixed(1) + '" fill="' + (gold ? fiatColor : '#bdbdbd') + '" font-size="8">' + line + '</text>'
+          '<text x="' + x.toFixed(1) + '" y="' + (y + index * 10).toFixed(1) + '" fill="' + (gold ? fiatColor : '#bdbdbd') + '" font-size="8"' + fontAttr + '>' + line + '</text>'
         )
       })
     })
@@ -2380,6 +2395,7 @@ function historyChart(txs, boxW, boxH) {
     '<svg class="history-chart' +
     (opts && opts.lockZoomToXAxis ? ' is-lock-x' : '') +
     '" viewBox="0 0 ' + width + ' ' + height + '" width="' + width + '" height="' + height + '" preserveAspectRatio="none" aria-label="Balance history">' +
+    gridLines +
     '<path d="' +
     line +
     ' V' +
@@ -2392,14 +2408,14 @@ function historyChart(txs, boxW, boxH) {
     '" fill="none" stroke="var(--white)" stroke-width="1.75" stroke-linecap="butt" stroke-linejoin="miter"/>' +
     fiatAxis +
     callouts.join('') +
-    '<text x="6" y="14" fill="var(--gray-400)" font-size="10">sats</text>' +
-    '<text x="6" y="' + (plotTop + 4) + '" fill="var(--gray-400)" font-size="10">' +
+    '<text x="6" y="14" fill="var(--gray-400)" font-size="10"' + fontAttr + '>sats</text>' +
+    '<text x="6" y="' + (plotTop + 4) + '" fill="var(--gray-400)" font-size="10"' + fontAttr + '>' +
     tick(max) +
     '</text><text x="6" y="' +
-    ((plotTop + floor) / 2 + 3) +
-    '" fill="var(--gray-400)" font-size="10">' +
+    (midY + 3).toFixed(1) +
+    '" fill="var(--gray-400)" font-size="10"' + fontAttr + '>' +
     tick((max + min) / 2) +
-    '</text><text x="6" y="' + (floor + 3) + '" fill="var(--gray-400)" font-size="10">' +
+    '</text><text x="6" y="' + (floor + 3) + '" fill="var(--gray-400)" font-size="10"' + fontAttr + '>' +
     tick(min) +
     '</text>' +
     '</svg>'
@@ -2668,9 +2684,9 @@ function openSend() {
 // ioPreview.tsx — the transaction builder. `draft` mirrors the transactionBuilder store.
 const draft = {
   outputs: [
-    { id: 1, amount: 350000, to: 'tb1qvault0cold0000000000000000000000', label: 'Hardware vault' },
-    { id: 2, amount: 185000, to: 'tb1qpayjoin0demo0000000000000000000000', label: 'Node hosting' },
-    { id: 3, amount: 42000, to: 'tb1qcoffee0demo00000000000000000000000', label: 'Coffee' }
+    { id: 1, amount: 250000, to: 'tb1qvault0cold0000000000000000008f3a', label: 'Hardware vault' },
+    { id: 2, amount: 250000, to: 'tb1qmix0decoy0000000000000000000c41e', label: 'Fake mix', ours: true, fakeMix: true },
+    { id: 3, amount: 120000, to: 'tb1qpayjoin0demo00000000000000009b2d', label: 'Node hosting' }
   ],
   feeRate: 4.5,
   autoSelect: 'privacy',
@@ -2728,8 +2744,14 @@ function draftTx(tot) {
     outputs: draft.outputs.length + (tot.change > 0 ? 1 : 0),
     flowInputs: tot.inputs.map((coin) => ({ value: coin.value, label: coin.label, ours: true, from: coin.address })),
     flowOutputs: draft.outputs
-      .map((out) => ({ value: out.amount, label: out.label || t('common.noLabel'), ours: false, to: out.to }))
-      .concat(tot.change > 0 ? [{ value: tot.change, label: 'Change', ours: true, to: 'tb1qchange0001' }] : [])
+      .map((out) => ({
+        value: out.amount,
+        label: out.label || t('common.noLabel'),
+        ours: Boolean(out.ours || out.fakeMix),
+        fakeMix: Boolean(out.fakeMix),
+        to: out.to
+      }))
+      .concat(tot.change > 0 ? [{ value: tot.change, label: 'Change', ours: true, change: true, to: 'tb1qchange0001' }] : [])
       .concat([{ value: tot.fee, label: 'Miner fee', fee: true }])
   }
 }
@@ -3796,15 +3818,76 @@ function splitFlow(total, count) {
 }
 
 function shortId(id) {
+  if (id.length <= 10 || id.includes('…')) return id
   return id.slice(0, 5) + '…' + id.slice(-4)
+}
+
+const SANKEY_FONT = 'Geist, Inter, -apple-system, BlinkMacSystemFont, Helvetica Neue, Arial, sans-serif'
+
+const SANKEY_OUTPUT_ICONS = {
+  label:
+    '<rect x="0.87" y="6.28" width="6.05" height="1.35" stroke="#FF7171" stroke-width="0.9" stroke-linejoin="round" fill="none"/>' +
+    '<path d="M3.89 4.84V1.08M3.89 1.08L2.72 2.26M3.89 1.08L5.07 2.26" stroke="#FF7171" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
+  change:
+    '<path d="M1.24 2.3C2.37 2.3 3.72 1.67 4.78 2.06C5.83 2.45 6.13 3.89 5.73 4.93C5.33 5.96 4.57 6.11 3.52 5.72C3.07 5.55 2.06 5.15 1.24 5.15" stroke="#A7FFAF" stroke-width="0.95" fill="none"/>' +
+    '<path d="M3.01 3.62L1 5.12L2.54 7.09" stroke="#A7FFAF" stroke-width="0.95" fill="none"/>',
+  fakeMix:
+    '<rect x="0.75" y="1.25" width="2.4" height="2.4" rx="0.45" stroke="#A7FFAF" stroke-width="0.9" fill="none"/>' +
+    '<rect x="4.85" y="1.25" width="2.4" height="2.4" rx="0.45" stroke="#A7FFAF" stroke-width="0.9" fill="none"/>' +
+    '<path d="M2 6.75H6M4 5.35V6.75" stroke="#A7FFAF" stroke-width="0.9" stroke-linecap="round" fill="none"/>',
+  miner:
+    '<path d="M5.92 5.68C5.64 4.89 5.65 4.17 4.58 3.17C3.51 2.16 2.5 2.08 1.3 1.98" stroke="#FF7171" stroke-width="0.55" fill="none"/>' +
+    '<path d="M5.81 5.79C5.44 5.1 5.33 4.51 4.25 3.5C3.18 2.5 2.32 2.26 1.3 1.98" stroke="#FF7171" stroke-width="0.55" fill="none"/>' +
+    '<path d="M6 5.59C5.79 4.74 5.9 3.93 4.82 2.92C3.75 1.92 2.63 1.95 1.3 1.98" stroke="#FF7171" stroke-width="0.55" fill="none"/>' +
+    '<path d="M4.42 3.08L1.14 6.61" stroke="#FF7171" stroke-width="0.9" fill="none"/>'
+}
+
+function sankeyFiatText(sats) {
+  return satsUsd(sats) + ' USD'
 }
 
 function flowLabel(lines, x, y, anchor) {
   return lines
     .map((line, index) => {
+      const ly = y + index * 10.5
+      const iconMarkup = line.icon && SANKEY_OUTPUT_ICONS[line.icon]
+        ? '<g transform="translate(' + x + ',' + (ly - 7.5) + ')">' + SANKEY_OUTPUT_ICONS[line.icon] + '</g>'
+        : ''
+      const tx = iconMarkup ? x + 11 : x
+      const content = line.spans
+        ? line.spans
+            .map(
+              (s) =>
+                '<tspan fill="' +
+                s.color +
+                '" font-size="' +
+                (s.size || line.size) +
+                '" font-weight="' +
+                (s.weight || line.weight || 500) +
+                '">' +
+                s.text +
+                '</tspan>'
+            )
+            .join('')
+        : line.text
       return (
-        '<text x="' + x + '" y="' + (y + index * 13) + '" text-anchor="' + anchor + '" fill="' + line.color + '" font-size="' + line.size + '" font-weight="' + (line.weight || 500) + '">' +
-        line.text +
+        iconMarkup +
+        '<text x="' +
+        tx +
+        '" y="' +
+        ly +
+        '" text-anchor="' +
+        anchor +
+        '" font-family="' +
+        SANKEY_FONT +
+        '" fill="' +
+        (line.color || '#FFFFFF') +
+        '" font-size="' +
+        line.size +
+        '" font-weight="' +
+        (line.weight || 500) +
+        '">' +
+        content +
         '</text>'
       )
     })
@@ -3833,10 +3916,10 @@ function txDetailSankey(tx) {
   const row = 68
   const rows = Math.max(inputCount, rightValues.length)
   let height = rows * row + 8
-  const blockX = 146
-  const blockW = 50
-  const leftX = 108
-  const rightX = 246
+  const blockX = 150
+  const blockW = 46
+  const leftX = 110
+  const rightX = 238
   // Unique per render: the same tx can be drawn in two views and gradient ids must not collide.
   const gid = 'flow' + String(tx.txid || 'tx').slice(0, 6).replace(/\W/g, '') + ++txSankeyCount
   const throughput = inputValues.reduce((sum, value) => sum + value, 0)
@@ -3851,7 +3934,7 @@ function txDetailSankey(tx) {
 
   const inH = linearShare(inputValues, band)
   const rightH = linearShare(rightValues, band)
-  const need = (hs) => hs.reduce((sum, h) => sum + Math.max(h, 40) + 6, 0) + 24
+  const need = (hs) => hs.reduce((sum, h) => sum + Math.max(h, 48) + 8, 0) + 24
   height = Math.max(height, need(inH), need(rightH), band + 24)
   const blockY = Math.max(4, (height - band) / 2)
 
@@ -3866,8 +3949,8 @@ function txDetailSankey(tx) {
 
   // Ribbon ends stack in slots at least one label tall, so labels and ribbons never overlap.
   function endLayout(heights) {
-    const gap = 6
-    const slots = heights.map((h) => Math.max(h, 40))
+    const gap = 8
+    const slots = heights.map((h) => Math.max(h, 48))
     const total = slots.reduce((sum, h) => sum + h, 0) + gap * (slots.length - 1)
     let y = (height - total) / 2
     return slots.map((slot, i) => {
@@ -3909,12 +3992,27 @@ function txDetailSankey(tx) {
       const flow = flowInputs && flowInputs[index]
       const named = flow ? flow.ours : index === 0 && tx.type === 'send' && tx.label
       const name = flow ? flow.label : named ? tx.label : 'Previous'
-      const y = inMid[index] - 9
+      const y = inMid[index] - 12
       return flowLabel(
         [
-          { text: value.toLocaleString('en-US') + ' sats', color: '#FFFFFF', size: 12, weight: 650 },
-          { text: 'from ' + shortId(flow ? flow.from : tx.txid), color: '#8A8A8A', size: 8 },
-          { text: name, color: named ? '#A7FFAF' : '#FF7171', size: 10, weight: 700 }
+          {
+            size: 12,
+            weight: 500,
+            spans: [
+              { text: value.toLocaleString('en-US'), color: '#FFFFFF', size: 12, weight: 500 },
+              { text: ' sats', color: '#B8B8B8', size: 8, weight: 500 }
+            ]
+          },
+          { text: sankeyFiatText(value), color: '#969696', size: 8, weight: 500 },
+          {
+            size: 8,
+            weight: 500,
+            spans: [
+              { text: 'from ', color: '#787878', size: 8, weight: 500 },
+              { text: shortId(flow ? flow.from : tx.txid), color: '#FFFFFF', size: 8, weight: 500 }
+            ]
+          },
+          { text: name, color: named ? '#A7FFAF' : '#FF7171', size: 8.5, weight: 700 }
         ],
         2,
         y,
@@ -3927,6 +4025,7 @@ function txDetailSankey(tx) {
     .map((value, index) => {
       const flow = flowOutputs && flowOutputs[index]
       const isFee = flow ? !!flow.fee : index === rightValues.length - 1
+      const isFakeMix = Boolean(flow && flow.fakeMix)
       const ours = flow ? !!flow.ours : !isFee && (tx.type === 'receive' ? index === 0 : index > 0)
       const name = flow
         ? flow.label
@@ -3939,19 +4038,31 @@ function txDetailSankey(tx) {
             : index > 0
               ? 'Change'
               : tx.label || 'Payment'
-      const y = rightMid[index] - 9
+      const icon = isFee ? 'miner' : isFakeMix ? 'fakeMix' : ours ? 'change' : 'label'
+      const y = rightMid[index] - 12
       const lines = [
-        { text: value.toLocaleString('en-US') + ' sats', color: '#FFFFFF', size: 12, weight: 650 },
         {
-          text: isFee
-            ? (tx.fee / tx.vsize).toFixed(2) + ' sat/vB'
-            : 'to ' + shortId(flow && flow.to ? flow.to : 'tb1q' + tx.txid.slice(0, 12)),
-          color: '#8A8A8A',
-          size: 8
+          size: 12,
+          weight: 500,
+          spans: [
+            { text: value.toLocaleString('en-US'), color: '#FFFFFF', size: 12, weight: 500 },
+            { text: ' sats', color: '#B8B8B8', size: 8, weight: 500 }
+          ]
         },
-        { text: name, color: ours ? '#A7FFAF' : '#FF7171', size: 10, weight: 700 }
+        { text: sankeyFiatText(value), color: '#969696', size: 8, weight: 500 },
+        isFee
+          ? { text: (tx.fee / tx.vsize).toFixed(2) + ' sat/vB', color: '#787878', size: 8, weight: 500 }
+          : {
+              size: 8,
+              weight: 500,
+              spans: [
+                { text: 'to ', color: '#787878', size: 8, weight: 500 },
+                { text: shortId(flow && flow.to ? flow.to : 'tb1q' + tx.txid.slice(0, 12)), color: '#FFFFFF', size: 8, weight: 500 }
+              ]
+            },
+        { text: name, color: ours ? '#A7FFAF' : '#FF7171', size: 8.5, weight: 700, icon: icon }
       ]
-      return flowLabel(lines, rightX + 8, y, 'start')
+      return flowLabel(lines, rightX + 6, y, 'start')
     })
     .join('')
 

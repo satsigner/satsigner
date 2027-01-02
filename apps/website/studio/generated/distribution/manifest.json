@@ -1,10 +1,10 @@
 {
-  "generated": "2026-12-10T10:53:08.544Z",
+  "generated": "2027-01-01T12:49:35.414Z",
   "files": [
     {
       "file": "app-store-your-signer-dashboard.jpg",
       "path": "/studio/generated/distribution/app-store-your-signer-dashboard.jpg",
-      "bytes": 233298,
+      "bytes": 230017,
       "w": 1320,
       "h": 2868,
       "caption": "",
@@ -13,7 +13,7 @@
     {
       "file": "app-store-your-signer-dashboard.png",
       "path": "/studio/generated/distribution/app-store-your-signer-dashboard.png",
-      "bytes": 1299898,
+      "bytes": 1315742,
       "w": 1320,
       "h": 2868,
       "caption": "",
@@ -22,7 +22,7 @@
     {
       "file": "app-store-one-account-full-control.jpg",
       "path": "/studio/generated/distribution/app-store-one-account-full-control.jpg",
-      "bytes": 329114,
+      "bytes": 330991,
       "w": 1320,
       "h": 2868,
       "caption": "",
@@ -31,7 +31,7 @@
     {
       "file": "app-store-one-account-full-control.png",
       "path": "/studio/generated/distribution/app-store-one-account-full-control.png",
-      "bytes": 1182651,
+      "bytes": 1187317,
       "w": 1320,
       "h": 2868,
       "caption": "",
@@ -40,7 +40,7 @@
     {
       "file": "app-store-see-every-sat.jpg",
       "path": "/studio/generated/distribution/app-store-see-every-sat.jpg",
-      "bytes": 214624,
+      "bytes": 226292,
       "w": 1320,
       "h": 2868,
       "caption": "",
@@ -49,7 +49,7 @@
     {
       "file": "app-store-see-every-sat.png",
       "path": "/studio/generated/distribution/app-store-see-every-sat.png",
-      "bytes": 1060428,
+      "bytes": 1081507,
       "w": 1320,
       "h": 2868,
       "caption": "",
@@ -58,7 +58,7 @@
     {
       "file": "app-store-pick-your-inputs.jpg",
       "path": "/studio/generated/distribution/app-store-pick-your-inputs.jpg",
-      "bytes": 215363,
+      "bytes": 215071,
       "w": 1320,
       "h": 2868,
       "caption": "",
@@ -67,7 +67,7 @@
     {
       "file": "app-store-pick-your-inputs.png",
       "path": "/studio/generated/distribution/app-store-pick-your-inputs.png",
-      "bytes": 1053090,
+      "bytes": 1041249,
       "w": 1320,
       "h": 2868,
       "caption": "",
@@ -76,7 +76,7 @@
     {
       "file": "app-store-build-the-transaction.jpg",
       "path": "/studio/generated/distribution/app-store-build-the-transaction.jpg",
-      "bytes": 241944,
+      "bytes": 256565,
       "w": 1320,
       "h": 2868,
       "caption": "",
@@ -85,7 +85,7 @@
     {
       "file": "app-store-build-the-transaction.png",
       "path": "/studio/generated/distribution/app-store-build-the-transaction.png",
-      "bytes": 1125641,
+      "bytes": 1154839,
       "w": 1320,
       "h": 2868,
       "caption": "",
@@ -94,7 +94,7 @@
     {
       "file": "app-store-sign-together.jpg",
       "path": "/studio/generated/distribution/app-store-sign-together.jpg",
-      "bytes": 206487,
+      "bytes": 206197,
       "w": 1320,
       "h": 2868,
       "caption": "",
@@ -103,7 +103,7 @@
     {
       "file": "app-store-sign-together.png",
       "path": "/studio/generated/distribution/app-store-sign-together.png",
-      "bytes": 1034228,
+      "bytes": 1026514,
       "w": 1320,
       "h": 2868,
       "caption": "",
@@ -112,7 +112,7 @@
     {
       "file": "app-store-sign-off-line.jpg",
       "path": "/studio/generated/distribution/app-store-sign-off-line.jpg",
-      "bytes": 202437,
+      "bytes": 202276,
       "w": 1320,
       "h": 2868,
       "caption": "",
@@ -121,7 +121,7 @@
     {
       "file": "app-store-sign-off-line.png",
       "path": "/studio/generated/distribution/app-store-sign-off-line.png",
-      "bytes": 986883,
+      "bytes": 980095,
       "w": 1320,
       "h": 2868,
       "caption": "",
@@ -130,7 +130,7 @@
     {
       "file": "app-store-your-own-node.jpg",
       "path": "/studio/generated/distribution/app-store-your-own-node.jpg",
-      "bytes": 243732,
+      "bytes": 243561,
       "w": 1320,
       "h": 2868,
       "caption": "",
@@ -139,7 +139,7 @@
     {
       "file": "app-store-your-own-node.png",
       "path": "/studio/generated/distribution/app-store-your-own-node.png",
-      "bytes": 1086428,
+      "bytes": 1087533,
       "w": 1320,
       "h": 2868,
       "caption": "",
@@ -148,7 +148,7 @@
     {
       "file": "app-store-chat-with-your-agents.jpg",
       "path": "/studio/generated/distribution/app-store-chat-with-your-agents.jpg",
-      "bytes": 322659,
+      "bytes": 301366,
       "w": 1320,
       "h": 2868,
       "caption": "",
@@ -157,7 +157,79 @@
     {
       "file": "app-store-chat-with-your-agents.png",
       "path": "/studio/generated/distribution/app-store-chat-with-your-agents.png",
-      "bytes": 1155980,
+      "bytes": 1132752,
+      "w": 1320,
+      "h": 2868,
+      "caption": "",
+      "kind": "board"
+    },
+    {
+      "file": "app-store-your-lightning-node.jpg",
+      "path": "/studio/generated/distribution/app-store-your-lightning-node.jpg",
+      "bytes": 226132,
+      "w": 1320,
+      "h": 2868,
+      "caption": "",
+      "kind": "board"
+    },
+    {
+      "file": "app-store-your-lightning-node.png",
+      "path": "/studio/generated/distribution/app-store-your-lightning-node.png",
+      "bytes": 1033363,
+      "w": 1320,
+      "h": 2868,
+      "caption": "",
+      "kind": "board"
+    },
+    {
+      "file": "app-store-identity-on-nostr.jpg",
+      "path": "/studio/generated/distribution/app-store-identity-on-nostr.jpg",
+      "bytes": 229720,
+      "w": 1320,
+      "h": 2868,
+      "caption": "",
+      "kind": "board"
+    },
+    {
+      "file": "app-store-identity-on-nostr.png",
+      "path": "/studio/generated/distribution/app-store-identity-on-nostr.png",
+      "bytes": 1292028,
+      "w": 1320,
+      "h": 2868,
+      "caption": "",
+      "kind": "board"
+    },
+    {
+      "file": "app-store-instant-sats-on-ark.jpg",
+      "path": "/studio/generated/distribution/app-store-instant-sats-on-ark.jpg",
+      "bytes": 203552,
+      "w": 1320,
+      "h": 2868,
+      "caption": "",
+      "kind": "board"
+    },
+    {
+      "file": "app-store-instant-sats-on-ark.png",
+      "path": "/studio/generated/distribution/app-store-instant-sats-on-ark.png",
+      "bytes": 1048164,
+      "w": 1320,
+      "h": 2868,
+      "caption": "",
+      "kind": "board"
+    },
+    {
+      "file": "app-store-private-cashu-ecash.jpg",
+      "path": "/studio/generated/distribution/app-store-private-cashu-ecash.jpg",
+      "bytes": 210065,
+      "w": 1320,
+      "h": 2868,
+      "caption": "",
+      "kind": "board"
+    },
+    {
+      "file": "app-store-private-cashu-ecash.png",
+      "path": "/studio/generated/distribution/app-store-private-cashu-ecash.png",
+      "bytes": 1034221,
       "w": 1320,
       "h": 2868,
       "caption": "",
@@ -166,7 +238,7 @@
     {
       "file": "play-your-signer-dashboard.jpg",
       "path": "/studio/generated/distribution/play-your-signer-dashboard.jpg",
-      "bytes": 147483,
+      "bytes": 145537,
       "w": 1080,
       "h": 1920,
       "caption": "",
@@ -175,7 +247,7 @@
     {
       "file": "play-your-signer-dashboard.png",
       "path": "/studio/generated/distribution/play-your-signer-dashboard.png",
-      "bytes": 803538,
+      "bytes": 784746,
       "w": 1080,
       "h": 1920,
       "caption": "",
@@ -184,7 +256,7 @@
     {
       "file": "play-one-account-full-control.jpg",
       "path": "/studio/generated/distribution/play-one-account-full-control.jpg",
-      "bytes": 211178,
+      "bytes": 210488,
       "w": 1080,
       "h": 1920,
       "caption": "",
@@ -193,7 +265,7 @@
     {
       "file": "play-one-account-full-control.png",
       "path": "/studio/generated/distribution/play-one-account-full-control.png",
-      "bytes": 755548,
+      "bytes": 751999,
       "w": 1080,
       "h": 1920,
       "caption": "",
@@ -202,7 +274,7 @@
     {
       "file": "play-see-every-sat.jpg",
       "path": "/studio/generated/distribution/play-see-every-sat.jpg",
-      "bytes": 122421,
+      "bytes": 142834,
       "w": 1080,
       "h": 1920,
       "caption": "",
@@ -211,7 +283,7 @@
     {
       "file": "play-see-every-sat.png",
       "path": "/studio/generated/distribution/play-see-every-sat.png",
-      "bytes": 621141,
+      "bytes": 678341,
       "w": 1080,
       "h": 1920,
       "caption": "",
@@ -220,7 +292,7 @@
     {
       "file": "play-pick-your-inputs.jpg",
       "path": "/studio/generated/distribution/play-pick-your-inputs.jpg",
-      "bytes": 112819,
+      "bytes": 138052,
       "w": 1080,
       "h": 1920,
       "caption": "",
@@ -229,7 +301,7 @@
     {
       "file": "play-pick-your-inputs.png",
       "path": "/studio/generated/distribution/play-pick-your-inputs.png",
-      "bytes": 598912,
+      "bytes": 637145,
       "w": 1080,
       "h": 1920,
       "caption": "",
@@ -238,7 +310,7 @@
     {
       "file": "play-build-the-transaction.jpg",
       "path": "/studio/generated/distribution/play-build-the-transaction.jpg",
-      "bytes": 152479,
+      "bytes": 161963,
       "w": 1080,
       "h": 1920,
       "caption": "",
@@ -247,7 +319,7 @@
     {
       "file": "play-build-the-transaction.png",
       "path": "/studio/generated/distribution/play-build-the-transaction.png",
-      "bytes": 696003,
+      "bytes": 702650,
       "w": 1080,
       "h": 1920,
       "caption": "",
@@ -256,7 +328,7 @@
     {
       "file": "play-sign-together.jpg",
       "path": "/studio/generated/distribution/play-sign-together.jpg",
-      "bytes": 131725,
+      "bytes": 131637,
       "w": 1080,
       "h": 1920,
       "caption": "",
@@ -265,7 +337,7 @@
     {
       "file": "play-sign-together.png",
       "path": "/studio/generated/distribution/play-sign-together.png",
-      "bytes": 631861,
+      "bytes": 640132,
       "w": 1080,
       "h": 1920,
       "caption": "",
@@ -274,7 +346,7 @@
     {
       "file": "play-sign-off-line.jpg",
       "path": "/studio/generated/distribution/play-sign-off-line.jpg",
-      "bytes": 136966,
+      "bytes": 136840,
       "w": 1080,
       "h": 1920,
       "caption": "",
@@ -283,7 +355,7 @@
     {
       "file": "play-sign-off-line.png",
       "path": "/studio/generated/distribution/play-sign-off-line.png",
-      "bytes": 599112,
+      "bytes": 604654,
       "w": 1080,
       "h": 1920,
       "caption": "",
@@ -292,7 +364,7 @@
     {
       "file": "play-your-own-node.jpg",
       "path": "/studio/generated/distribution/play-your-own-node.jpg",
-      "bytes": 155598,
+      "bytes": 155553,
       "w": 1080,
       "h": 1920,
       "caption": "",
@@ -301,7 +373,7 @@
     {
       "file": "play-your-own-node.png",
       "path": "/studio/generated/distribution/play-your-own-node.png",
-      "bytes": 665112,
+      "bytes": 651444,
       "w": 1080,
       "h": 1920,
       "caption": "",
@@ -310,7 +382,7 @@
     {
       "file": "play-chat-with-your-agents.jpg",
       "path": "/studio/generated/distribution/play-chat-with-your-agents.jpg",
-      "bytes": 202129,
+      "bytes": 189363,
       "w": 1080,
       "h": 1920,
       "caption": "",
@@ -319,7 +391,79 @@
     {
       "file": "play-chat-with-your-agents.png",
       "path": "/studio/generated/distribution/play-chat-with-your-agents.png",
-      "bytes": 715060,
+      "bytes": 702206,
+      "w": 1080,
+      "h": 1920,
+      "caption": "",
+      "kind": "board"
+    },
+    {
+      "file": "play-your-lightning-node.jpg",
+      "path": "/studio/generated/distribution/play-your-lightning-node.jpg",
+      "bytes": 139163,
+      "w": 1080,
+      "h": 1920,
+      "caption": "",
+      "kind": "board"
+    },
+    {
+      "file": "play-your-lightning-node.png",
+      "path": "/studio/generated/distribution/play-your-lightning-node.png",
+      "bytes": 648296,
+      "w": 1080,
+      "h": 1920,
+      "caption": "",
+      "kind": "board"
+    },
+    {
+      "file": "play-identity-on-nostr.jpg",
+      "path": "/studio/generated/distribution/play-identity-on-nostr.jpg",
+      "bytes": 142120,
+      "w": 1080,
+      "h": 1920,
+      "caption": "",
+      "kind": "board"
+    },
+    {
+      "file": "play-identity-on-nostr.png",
+      "path": "/studio/generated/distribution/play-identity-on-nostr.png",
+      "bytes": 776401,
+      "w": 1080,
+      "h": 1920,
+      "caption": "",
+      "kind": "board"
+    },
+    {
+      "file": "play-instant-sats-on-ark.jpg",
+      "path": "/studio/generated/distribution/play-instant-sats-on-ark.jpg",
+      "bytes": 127804,
+      "w": 1080,
+      "h": 1920,
+      "caption": "",
+      "kind": "board"
+    },
+    {
+      "file": "play-instant-sats-on-ark.png",
+      "path": "/studio/generated/distribution/play-instant-sats-on-ark.png",
+      "bytes": 644793,
+      "w": 1080,
+      "h": 1920,
+      "caption": "",
+      "kind": "board"
+    },
+    {
+      "file": "play-private-cashu-ecash.jpg",
+      "path": "/studio/generated/distribution/play-private-cashu-ecash.jpg",
+      "bytes": 132022,
+      "w": 1080,
+      "h": 1920,
+      "caption": "",
+      "kind": "board"
+    },
+    {
+      "file": "play-private-cashu-ecash.png",
+      "path": "/studio/generated/distribution/play-private-cashu-ecash.png",
+      "bytes": 624467,
       "w": 1080,
       "h": 1920,
       "caption": "",
@@ -328,7 +472,7 @@
     {
       "file": "play-feature.jpg",
       "path": "/studio/generated/distribution/play-feature.jpg",
-      "bytes": 49671,
+      "bytes": 49726,
       "w": 1024,
       "h": 500,
       "caption": "",
@@ -337,7 +481,7 @@
     {
       "file": "play-feature.png",
       "path": "/studio/generated/distribution/play-feature.png",
-      "bytes": 241277,
+      "bytes": 241476,
       "w": 1024,
       "h": 500,
       "caption": "",
@@ -346,7 +490,7 @@
     {
       "file": "open-graph.jpg",
       "path": "/studio/generated/distribution/open-graph.jpg",
-      "bytes": 82033,
+      "bytes": 82486,
       "w": 1200,
       "h": 630,
       "caption": "",
@@ -355,7 +499,7 @@
     {
       "file": "open-graph.png",
       "path": "/studio/generated/distribution/open-graph.png",
-      "bytes": 382826,
+      "bytes": 377045,
       "w": 1200,
       "h": 630,
       "caption": "",
@@ -364,7 +508,7 @@
     {
       "file": "social-see-every-sat-square.jpg",
       "path": "/studio/generated/distribution/social-see-every-sat-square.jpg",
-      "bytes": 120947,
+      "bytes": 121755,
       "w": 1080,
       "h": 1080,
       "caption": "Square · Instagram, Facebook, LinkedIn, Nostr",
@@ -373,7 +517,7 @@
     {
       "file": "social-see-every-sat-square.png",
       "path": "/studio/generated/distribution/social-see-every-sat-square.png",
-      "bytes": 584908,
+      "bytes": 586033,
       "w": 1080,
       "h": 1080,
       "caption": "Square · Instagram, Facebook, LinkedIn, Nostr",
@@ -382,7 +526,7 @@
     {
       "file": "social-see-every-sat-portrait.jpg",
       "path": "/studio/generated/distribution/social-see-every-sat-portrait.jpg",
-      "bytes": 131215,
+      "bytes": 132342,
       "w": 1080,
       "h": 1350,
       "caption": "Portrait · Instagram, LinkedIn, Facebook",
@@ -391,7 +535,7 @@
     {
       "file": "social-see-every-sat-portrait.png",
       "path": "/studio/generated/distribution/social-see-every-sat-portrait.png",
-      "bytes": 611891,
+      "bytes": 607060,
       "w": 1080,
       "h": 1350,
       "caption": "Portrait · Instagram, LinkedIn, Facebook",
@@ -400,7 +544,7 @@
     {
       "file": "social-see-every-sat-story.jpg",
       "path": "/studio/generated/distribution/social-see-every-sat-story.jpg",
-      "bytes": 184937,
+      "bytes": 185132,
       "w": 1080,
       "h": 1920,
       "caption": "Story · Stories, Reels, TikTok, Shorts",
@@ -409,7 +553,7 @@
     {
       "file": "social-see-every-sat-story.png",
       "path": "/studio/generated/distribution/social-see-every-sat-story.png",
-      "bytes": 818796,
+      "bytes": 820579,
       "w": 1080,
       "h": 1920,
       "caption": "Story · Stories, Reels, TikTok, Shorts",
@@ -418,7 +562,7 @@
     {
       "file": "social-see-every-sat-landscape.jpg",
       "path": "/studio/generated/distribution/social-see-every-sat-landscape.jpg",
-      "bytes": 125586,
+      "bytes": 126510,
       "w": 1600,
       "h": 900,
       "caption": "Landscape · X, LinkedIn",
@@ -427,7 +571,7 @@
     {
       "file": "social-see-every-sat-landscape.png",
       "path": "/studio/generated/distribution/social-see-every-sat-landscape.png",
-      "bytes": 764824,
+      "bytes": 772317,
       "w": 1600,
       "h": 900,
       "caption": "Landscape · X, LinkedIn",
@@ -436,7 +580,7 @@
     {
       "file": "social-sign-off-line-square.jpg",
       "path": "/studio/generated/distribution/social-sign-off-line-square.jpg",
-      "bytes": 82148,
+      "bytes": 81609,
       "w": 1080,
       "h": 1080,
       "caption": "Square · Instagram, Facebook, LinkedIn, Nostr",
@@ -445,7 +589,7 @@
     {
       "file": "social-sign-off-line-square.png",
       "path": "/studio/generated/distribution/social-sign-off-line-square.png",
-      "bytes": 522019,
+      "bytes": 521512,
       "w": 1080,
       "h": 1080,
       "caption": "Square · Instagram, Facebook, LinkedIn, Nostr",
@@ -454,7 +598,7 @@
     {
       "file": "social-sign-off-line-portrait.jpg",
       "path": "/studio/generated/distribution/social-sign-off-line-portrait.jpg",
-      "bytes": 105559,
+      "bytes": 105395,
       "w": 1080,
       "h": 1350,
       "caption": "Portrait · Instagram, LinkedIn, Facebook",
@@ -463,7 +607,7 @@
     {
       "file": "social-sign-off-line-portrait.png",
       "path": "/studio/generated/distribution/social-sign-off-line-portrait.png",
-      "bytes": 526027,
+      "bytes": 530681,
       "w": 1080,
       "h": 1350,
       "caption": "Portrait · Instagram, LinkedIn, Facebook",
@@ -472,7 +616,7 @@
     {
       "file": "social-sign-off-line-story.jpg",
       "path": "/studio/generated/distribution/social-sign-off-line-story.jpg",
-      "bytes": 129692,
+      "bytes": 129643,
       "w": 1080,
       "h": 1920,
       "caption": "Story · Stories, Reels, TikTok, Shorts",
@@ -481,7 +625,7 @@
     {
       "file": "social-sign-off-line-story.png",
       "path": "/studio/generated/distribution/social-sign-off-line-story.png",
-      "bytes": 694031,
+      "bytes": 703185,
       "w": 1080,
       "h": 1920,
       "caption": "Story · Stories, Reels, TikTok, Shorts",
@@ -490,7 +634,7 @@
     {
       "file": "social-sign-off-line-landscape.jpg",
       "path": "/studio/generated/distribution/social-sign-off-line-landscape.jpg",
-      "bytes": 93228,
+      "bytes": 92480,
       "w": 1600,
       "h": 900,
       "caption": "Landscape · X, LinkedIn",
@@ -499,7 +643,7 @@
     {
       "file": "social-sign-off-line-landscape.png",
       "path": "/studio/generated/distribution/social-sign-off-line-landscape.png",
-      "bytes": 720302,
+      "bytes": 717256,
       "w": 1600,
       "h": 900,
       "caption": "Landscape · X, LinkedIn",
@@ -589,7 +733,7 @@
     {
       "file": "social-next-release-square.png",
       "path": "/studio/generated/distribution/social-next-release-square.png",
-      "bytes": 75028,
+      "bytes": 75102,
       "w": 1080,
       "h": 1080,
       "caption": "Square · Instagram, Facebook, LinkedIn, Nostr",
@@ -598,7 +742,7 @@
     {
       "file": "social-next-release-portrait.jpg",
       "path": "/studio/generated/distribution/social-next-release-portrait.jpg",
-      "bytes": 59460,
+      "bytes": 59451,
       "w": 1080,
       "h": 1350,
       "caption": "Portrait · Instagram, LinkedIn, Facebook",
@@ -607,7 +751,7 @@
     {
       "file": "social-next-release-portrait.png",
       "path": "/studio/generated/distribution/social-next-release-portrait.png",
-      "bytes": 87986,
+      "bytes": 87991,
       "w": 1080,
       "h": 1350,
       "caption": "Portrait · Instagram, LinkedIn, Facebook",
@@ -616,7 +760,7 @@
     {
       "file": "social-next-release-story.jpg",
       "path": "/studio/generated/distribution/social-next-release-story.jpg",
-      "bytes": 71495,
+      "bytes": 71468,
       "w": 1080,
       "h": 1920,
       "caption": "Story · Stories, Reels, TikTok, Shorts",
@@ -625,7 +769,7 @@
     {
       "file": "social-next-release-story.png",
       "path": "/studio/generated/distribution/social-next-release-story.png",
-      "bytes": 110431,
+      "bytes": 110400,
       "w": 1080,
       "h": 1920,
       "caption": "Story · Stories, Reels, TikTok, Shorts",
@@ -634,7 +778,7 @@
     {
       "file": "social-next-release-landscape.jpg",
       "path": "/studio/generated/distribution/social-next-release-landscape.jpg",
-      "bytes": 59860,
+      "bytes": 59858,
       "w": 1600,
       "h": 900,
       "caption": "Landscape · X, LinkedIn",
@@ -643,7 +787,7 @@
     {
       "file": "social-next-release-landscape.png",
       "path": "/studio/generated/distribution/social-next-release-landscape.png",
-      "bytes": 85892,
+      "bytes": 85912,
       "w": 1600,
       "h": 900,
       "caption": "Landscape · X, LinkedIn",
@@ -652,7 +796,7 @@
     {
       "file": "social-orb-square.jpg",
       "path": "/studio/generated/distribution/social-orb-square.jpg",
-      "bytes": 80269,
+      "bytes": 80193,
       "w": 1080,
       "h": 1080,
       "caption": "Sphere · Square · Instagram, Facebook, LinkedIn, Nostr",
@@ -661,7 +805,7 @@
     {
       "file": "social-orb-square.png",
       "path": "/studio/generated/distribution/social-orb-square.png",
-      "bytes": 716105,
+      "bytes": 720009,
       "w": 1080,
       "h": 1080,
       "caption": "Sphere · Square · Instagram, Facebook, LinkedIn, Nostr",
@@ -670,7 +814,7 @@
     {
       "file": "social-orb-portrait.jpg",
       "path": "/studio/generated/distribution/social-orb-portrait.jpg",
-      "bytes": 84665,
+      "bytes": 84795,
       "w": 1080,
       "h": 1350,
       "caption": "Sphere · Portrait · Instagram, LinkedIn, Facebook",
@@ -679,7 +823,7 @@
     {
       "file": "social-orb-portrait.png",
       "path": "/studio/generated/distribution/social-orb-portrait.png",
-      "bytes": 744043,
+      "bytes": 753178,
       "w": 1080,
       "h": 1350,
       "caption": "Sphere · Portrait · Instagram, LinkedIn, Facebook",
@@ -688,7 +832,7 @@
     {
       "file": "social-orb-story.jpg",
       "path": "/studio/generated/distribution/social-orb-story.jpg",
-      "bytes": 85575,
+      "bytes": 85548,
       "w": 1080,
       "h": 1920,
       "caption": "Sphere · Story · Stories, Reels, TikTok, Shorts",
@@ -697,7 +841,7 @@
     {
       "file": "social-orb-story.png",
       "path": "/studio/generated/distribution/social-orb-story.png",
-      "bytes": 750431,
+      "bytes": 787310,
       "w": 1080,
       "h": 1920,
       "caption": "Sphere · Story · Stories, Reels, TikTok, Shorts",
@@ -706,7 +850,7 @@
     {
       "file": "social-orb-landscape.jpg",
       "path": "/studio/generated/distribution/social-orb-landscape.jpg",
-      "bytes": 86779,
+      "bytes": 86820,
       "w": 1600,
       "h": 900,
       "caption": "Sphere · Landscape · X, LinkedIn",
@@ -715,7 +859,7 @@
     {
       "file": "social-orb-landscape.png",
       "path": "/studio/generated/distribution/social-orb-landscape.png",
-      "bytes": 720659,
+      "bytes": 743581,
       "w": 1600,
       "h": 900,
       "caption": "Sphere · Landscape · X, LinkedIn",

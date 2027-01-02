@@ -1,78 +1,53 @@
-## Features
+# Features
 
-<img width="1521" alt="image" src="https://user-images.githubusercontent.com/807505/186901157-c43ffea1-f38a-443a-b219-8886f67923a9.png">
+## Core Bitcoin
 
-### Core Bitcoin Features
+- **Account types:** Single-signature, M-of-N multisig (`sortedmulti`), and watch-only accounts.
+- **Script types:** P2PKH, P2SH-P2WPKH, P2WPKH, P2TR, P2WSH, P2SH-P2WSH, and P2SH.
+- **Networks:** Mainnet, testnet, and signet.
+- **Backends:** Electrum, Esplora, and Bitcoin Core RPC.
+- **UTXO control:** Visual bubble charts, manual coin selection, and UTXO freezing/exclusion.
+- **Transaction building:** Manual fee control, custom outputs, and pre-sign Sankey previews.
+- **Fee bumping:** Replace-by-fee (RBF), transaction cancellation, and child-pays-for-parent (CPFP).
+- **Message signing:** Sign and verify messages with wallet addresses.
+- **Key sweep:** Sweep single private keys in WIF or BIP38 format.
+- **BIP329 labels:** Label transactions, addresses, and UTXOs; import and export as JSON, JSONL, or CSV.
 
-- **Full UTXO Control**: Visual bubble charts and detailed selection tools for complete UTXO management
-- **Multi-Signature Support**: M-of-N multisig wallets with sortedmulti descriptors and per-cosigner PSBT tracking
-- **Account Types**: Single-signature, multi-signature, and watch-only accounts
-- **Script Versions**: Support for all Bitcoin script types (P2PKH, P2SH-P2WPKH, P2WPKH, P2TR, P2WSH, P2SH-P2WSH, P2SH)
-- **Network Support**: Mainnet, testnet, and signet
-- **Dual Backends**: Electrum Protocol and Esplora API support
-- **BIP329 Labeling**: Comprehensive labeling system for transactions, addresses, and UTXOs
-- **Advanced Transaction Building**: Manual fee control, RBF, time-locks, and custom output configuration
+## Multi-signature & Air-gapped
 
-### Security & Privacy
+- **PSBT workflow:** Import, sign, combine, and export per-cosigner PSBTs with threshold validation.
+- **Transport:** Animated QR codes and NFC for offline signing.
+- **Seed QR:** Scan and verify seed phrases via QR codes.
+- **Fingerprint matching:** Verify cosigner key fingerprints against account descriptors.
+- **Descriptors & keys:** Export and import output descriptors (with checksum validation) and xpub/ypub/zpub/vpub keys.
 
-- **Payjoin (BIP77 + BIP78)**: Async Payjoin receive/send via Payjoin Dev Kit for Bull Bitcoin interop, plus BIP78 HTTPS send/receive through the directory bridge; falls back to a normal transaction when unavailable
-- **PIN Protection**: AES-256-CBC encryption with PIN-protected access
-- **Seed Dropping**: Remove mnemonics after key extraction for enhanced security
-- **Duress PIN**: Support for duress scenarios
-- **Encrypted Storage**: All sensitive data encrypted at rest
-- **Network Log**: Encrypted on-device record of app requests, with search, filters, and CSV export
-- **No Tracking**: No third-party tracking or analytics
-- **Open Source**: Fully auditable codebase
+## Security & Privacy
 
-### Visualization & Analysis
+- **Payjoin (BIP77 & BIP78):** Async Payjoin receive/send via Payjoin Dev Kit and BIP78 HTTPS send/receive, with automatic fallback to standard transactions.
+- **Branta payee check:** Verify recipient payment details before sending.
+- **Encryption at rest:** AES-256-CBC encrypted storage gated by PIN and device keystore.
+- **Account passwords:** Optional per-account password protection.
+- **Duress PIN:** Alternate PIN for duress scenarios.
+- **Seed dropping:** Remove stored mnemonics after key extraction.
+- **Network log:** Encrypted on-device log of network requests with search, filters, and CSV export.
+- **No tracking:** Zero third-party analytics or telemetry.
 
-- **UTXO Bubble Charts**: Interactive visual UTXO selection
-- **Sankey Diagrams**: Transaction flow visualization
-- **Transaction Charts**: Visual transaction analysis
-- **Fee Rate History**: Mempool statistics and fee rate charts
-- **Balance Evolution**: Timeline charts showing balance changes
-- **Network Statistics**: Difficulty charts and blockchain explorer
+## Visualization & Explorer
 
-### Multi-Signature Workflow
+- **Charts:** UTXO bubble charts, Sankey transaction flows, balance history, fee-rate history, and difficulty charts.
+- **Blockchain explorer:** Inspect blocks, transactions, and mempool statistics.
+- **Converters:** Currency converter with historical fiat rates, energy converter, and time/block converter.
 
-- **Collaborative Signing**: Per-cosigner PSBT tracking and combination
-- **QR Code Seed Scanning**: Air-gapped signing with seed QR codes
-- **Signature Validation**: Automatic threshold verification
-- **Individual PSBT Export**: Export per-cosigner signed PSBTs
-- **Fingerprint Matching**: Account association verification
+## Nostr
 
-### Export & Import
+- **Label sync:** Encrypted BIP329 label sync over Nostr DMs with relay and trusted-device management.
+- **Chat:** Private NIP-17 direct messages with optional proof-of-work and session support.
+- **Feed:** Read, publish, and interact with Nostr notes, profiles, zaps, and Blossom media.
+- **Calendar:** View and manage Nostr calendar events.
+- **Remote signing:** NIP-46 bunker signer support.
 
-- **Descriptors**: Export/import output descriptors with checksum validation
-- **Extended Public Keys**: Export/import xpub/ypub/zpub/vpub with format conversion
-- **BIP329 Labels**: Import/export labels in JSON, JSONL, and CSV formats
-- **PSBT Support**: Full PSBT import/export with QR code and NFC support
-- **Account Backup**: Comprehensive backup and recovery options
+## Layer 2 (Experimental)
 
-### Lightning Network & eCash
-
-- **LND Integration**: Connect to LND nodes via REST API
-- **Lightning Payments**: Create and pay Lightning invoices
-- **eCash (Cashu)**: Private digital cash support with mint management
-- **Token Operations**: Receive, send, and manage eCash tokens
-
-### Nostr Integration
-
-- **Label Synchronization**: Decentralized label sync via Nostr DMs
-- **Auto-Sync**: Automatic label synchronization configuration
-- **Relay Management**: Add and manage Nostr relays
-- **Trusted Devices**: Manage trusted device list for secure sync
-
-### Explorer & Tools
-
-- **Blockchain Explorer**: View blocks, transactions, and network statistics
-- **Currency Converter**: Real-time fiat conversion with historical rates
-- **Energy Converter**: Bitcoin to energy unit conversions
-- **Network Analysis**: Difficulty charts and mining statistics
-
-### Developer Features
-
-- **Storybook Integration**: Component development in isolation
-- **TypeScript**: Full type safety throughout
-- **Comprehensive Testing**: Unit and integration tests
-- **Open Source**: MIT licensed, fully auditable codebase
+- **Ark (experimental):** Board, send, receive, offboard, and manage unilateral exits via Bark.
+- **eCash / Cashu (experimental):** Manage Cashu mints and send, receive, and melt/mint tokens.
+- **Lightning / LND (experimental):** Connect to your own LND node via REST API to create and pay invoices.

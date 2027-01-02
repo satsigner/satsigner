@@ -46,6 +46,26 @@ const shots = [
     screen: 'nostr-chat-agent',
     title: 'Chat with your agents.',
     sub: 'Session status, message costs,\nand signing over Nostr.'
+  },
+  {
+    screen: 'lightning-node',
+    title: 'Your Lightning node.',
+    sub: 'Channel liquidity, payments,\nand on-chain balance in one view.'
+  },
+  {
+    screen: 'nostr-account',
+    title: 'Identity on Nostr.',
+    sub: 'Keys, notes, zaps, relays,\nand encrypted messages.'
+  },
+  {
+    screen: 'ark-account',
+    title: 'Instant sats on Ark.',
+    sub: 'VTXOs, round refreshes,\nand off-chain payments.'
+  },
+  {
+    screen: 'ecash-account',
+    title: 'Private Cashu eCash.',
+    sub: 'Bearer proofs across mints\nwith Lightning mint and melt.'
   }
 ]
 
@@ -1119,6 +1139,28 @@ function paintText(root, width, height, scale) {
     const fontBox = ctx.measureText('Hg')
     const ascent = fontBox.fontBoundingBoxAscent || fontBox.actualBoundingBoxAscent || 0
     const descent = fontBox.fontBoundingBoxDescent || fontBox.actualBoundingBoxDescent || 0
+    let clipLeft = base.left
+    let clipTop = base.top
+    let clipRight = base.right
+    let clipBottom = base.bottom
+    let ancestor = parent
+    while (ancestor && ancestor !== root) {
+      const acs = doc.defaultView.getComputedStyle(ancestor)
+      const clips = (v) => v === 'hidden' || v === 'auto' || v === 'scroll' || v === 'clip'
+      if (clips(acs.overflow) || clips(acs.overflowX) || clips(acs.overflowY)) {
+        const ar = ancestor.getBoundingClientRect()
+        clipLeft = Math.max(clipLeft, ar.left)
+        clipTop = Math.max(clipTop, ar.top)
+        clipRight = Math.min(clipRight, ar.right)
+        clipBottom = Math.min(clipBottom, ar.bottom)
+      }
+      ancestor = ancestor.parentElement
+    }
+    if (clipRight <= clipLeft || clipBottom <= clipTop) return
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(clipLeft - base.left, clipTop - base.top, clipRight - clipLeft, clipBottom - clipTop)
+    ctx.clip()
     textLines(node).forEach((line) => {
       const text = shapedText(line.text, style.textTransform)
       if (!text.trim() || !line.rect.width) return
@@ -1127,6 +1169,7 @@ function paintText(root, width, height, scale) {
       const baseline = line.rect.top - base.top + leading / 2 + ascent
       ctx.fillText(text, line.rect.left - base.left, baseline)
     })
+    ctx.restore()
   })
   nodes.forEach((node) => {
     const parent = node.parentElement
@@ -1175,11 +1218,13 @@ async function rasterIcons(root) {
     copy.style.color = win.getComputedStyle(svg).color
     const view = copy.viewBox && copy.viewBox.baseVal
     const unit = view && view.width ? w / view.width : 1
-    copy.querySelectorAll('path, line, circle, polyline, polygon, rect').forEach((shape) => {
-      const width = parseFloat(shape.getAttribute('stroke-width') || '1')
-      if (!width || width * unit >= 1.6) return
-      shape.setAttribute('stroke-width', String(1.6 / unit))
-    })
+    if (!svg.classList.contains('tx-sankey') && !svg.classList.contains('history-chart')) {
+      copy.querySelectorAll('path, line, circle, polyline, polygon, rect').forEach((shape) => {
+        const width = parseFloat(shape.getAttribute('stroke-width') || '1')
+        if (!width || width * unit >= 1.6) return
+        shape.setAttribute('stroke-width', String(1.6 / unit))
+      })
+    }
     const xml = new XMLSerializer().serializeToString(copy)
     let shot
     try {
@@ -1412,6 +1457,8 @@ async function phoneShot(iframe, scale) {
   const doc = iframe.contentDocument
   if (!doc || !doc.body) throw new Error('A phone preview is still loading')
   if (doc.fonts) await doc.fonts.ready
+  const win = iframe.contentWindow
+  if (win && win.studioPricesReady) await win.studioPricesReady
   const phone = doc.querySelector('.phone')
   const width = phone.clientWidth
   const height = phone.clientHeight
@@ -1447,7 +1494,7 @@ async function phoneShot(iframe, scale) {
   })
   clone.style.width = width + 'px'
   clone.style.height = height + 'px'
-  const css = rasterCss(await embedCssUrls(sheetCss(doc))) + '\n.phone{--frame:' + width + 'px!important;width:' + width + 'px!important;height:' + height + 'px!important;max-height:none!important;aspect-ratio:auto!important;}\n.phone::before{content:none!important;}\n.lb-act::before{content:none!important;}'
+  const css = rasterCss(await embedCssUrls(sheetCss(doc))) + '\n.phone{--frame:' + width + 'px!important;width:' + width + 'px!important;height:' + height + 'px!important;max-height:none!important;aspect-ratio:auto!important;}\n.phone::before{content:none!important;}\n.lb-act::before{content:none!important;}\n.raster-root *, .raster-root *::before, .raster-root *::after { animation: none !important; transition: none !important; }\n.raster-root .ss-enter, .raster-root .menu-item { opacity: 1 !important; transform: none !important; }'
   const canvas = await rasterNode(clone, width, height, scale, css)
   paintGlare(canvas, width, scale)
   if (textLayer) canvas.getContext('2d').drawImage(textLayer, 0, 0, canvas.width, canvas.height)
