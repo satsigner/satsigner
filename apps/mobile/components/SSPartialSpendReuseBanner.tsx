@@ -8,7 +8,6 @@ import { t } from '@/locales'
 import { Colors, Sizes } from '@/styles'
 import type { PartialSpendReuseWarning } from '@/utils/addressExposure'
 
-
 type SSPartialSpendReuseBannerProps = {
   warnings: PartialSpendReuseWarning[]
   onSelectAllOnAddresses?: () => void

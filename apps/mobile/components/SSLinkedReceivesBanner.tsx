@@ -7,7 +7,6 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors, Sizes } from '@/styles'
 
-
 type SSLinkedReceivesBannerProps = {
   receiveCount: number
   onGoBack?: () => void
