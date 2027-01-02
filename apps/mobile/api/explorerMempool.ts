@@ -97,7 +97,7 @@ async function fromElectrum(
   serverUrl: string,
   network: Network
 ): Promise<MempoolBasicData> {
-  const client = ElectrumClient.fromUrl(serverUrl, network)
+  const client = ElectrumClient.fromUrl(serverUrl, network, 'explorer')
   try {
     await client.init()
     // Not every Electrum server implements the fee histogram.
@@ -123,7 +123,7 @@ async function fromElectrum(
 }
 
 async function fromEsplora(serverUrl: string): Promise<MempoolBasicData> {
-  const esplora = new Esplora(serverUrl)
+  const esplora = new Esplora(serverUrl, 'explorer')
   const [info, estimates] = await Promise.all([
     esplora.getMempoolInfo(),
     esplora.getFeeEstimates().catch(() => null)
@@ -160,7 +160,8 @@ async function fromRpc(
   const rpc = new BitcoinRpc(
     serverUrl,
     rpcCredentials?.username ?? '',
-    rpcCredentials?.password ?? ''
+    rpcCredentials?.password ?? '',
+    'explorer'
   )
   const [info, fee1, fee3, fee6] = await Promise.all([
     rpc.getMempoolInfo(),

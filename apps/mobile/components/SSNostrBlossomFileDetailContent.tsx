@@ -1,7 +1,7 @@
-import { Image } from 'expo-image'
 import { StyleSheet, View } from 'react-native'
 
 import type { BlobDescriptor } from '@/api/blossom'
+import SSCachedImage from '@/components/SSCachedImage'
 import SSDetailsList from '@/components/SSDetailsList'
 import SSText from '@/components/SSText'
 import { NOSTR_BLOSSOM_FILE_PREVIEW_HEIGHT } from '@/constants/nostr'
@@ -27,9 +27,9 @@ function SSNostrBlossomFileDetailContent({
     <SSVStack gap="lg" style={styles.content}>
       {showImagePreview ? (
         <View style={styles.preview}>
-          <Image
+          <SSCachedImage
             contentFit="contain"
-            source={{ uri: file.url }}
+            uri={file.url}
             style={styles.previewImage}
           />
         </View>

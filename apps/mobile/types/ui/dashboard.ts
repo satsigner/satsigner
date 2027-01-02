@@ -11,6 +11,17 @@ export type TabViewMode = 'dashboard' | 'list'
 
 export type ExplorerNetwork = Extract<Network, 'bitcoin' | 'signet'>
 
+export type ExplorerRoute =
+  | '/explorer/address'
+  | '/explorer/block'
+  | '/explorer/chain'
+  | '/explorer/chaintip'
+  | '/explorer/difficulty'
+  | '/explorer/halving'
+  | '/explorer/mempool'
+  | '/explorer/node'
+  | '/explorer/transaction'
+
 export type DashboardWidgetSize = 'full' | 'half'
 
 export type DashboardWidgetTone = 'default' | 'elevated' | 'accent' | 'warning'
@@ -56,6 +67,7 @@ export type SignerDashboardData = {
   network: Network
   fiatCurrency: Currency
   currencyUnit: CurrencyUnit
+  useZeroPadding: boolean
   btcPrice: number
   privacyMode: boolean
   totalBalanceSats: number
@@ -176,6 +188,15 @@ export type ConverterQuickPreset = {
 
 export type ConverterPriceChartSource = 'remote' | 'local' | 'none'
 
+export type ConverterPriceChartInterval =
+  | '1D'
+  | '1M'
+  | 'YTD'
+  | '1Y'
+  | '5Y'
+  | '10Y'
+  | 'MAX'
+
 export type ConverterPricePoint = {
   time: number
   price: number
@@ -189,6 +210,7 @@ export type ConverterPriceChartData = {
   maxPrice: number | null
   periodChangePercent: number | null
   periodDays: number
+  interval?: ConverterPriceChartInterval
 }
 
 export type ConverterDashboardData = {

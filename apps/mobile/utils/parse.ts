@@ -5,6 +5,7 @@ import type { Account, Key } from '@/types/models/Account'
 import type { Address } from '@/types/models/Address'
 import type { Output } from '@/types/models/Output'
 
+import { dedupeIgnoringCase } from './array'
 import { getUtxoOutpoint } from './outpoint'
 
 type AccountAddressesSource = Pick<
@@ -100,13 +101,18 @@ function parseAccountAddressesDetails({
     }
   }
 
+  const unconfirmedTxids = new Set(
+    transactions.filter((tx) => !tx.blockHeight).map((tx) => tx.id)
+  )
+
   for (const utxo of utxos) {
     if (!utxo.addressTo || addrDictionary[utxo.addressTo] === undefined) {
       continue
     }
     const index = addrDictionary[utxo.addressTo]
+    const total = unconfirmedTxids.has(utxo.txid) ? 'satsInMempool' : 'balance'
     addressesDetailed[index].summary.utxos += 1
-    addressesDetailed[index].summary.balance += utxo.value
+    addressesDetailed[index].summary[total] += utxo.value
     addressesDetailed[index].utxos.push(getUtxoOutpoint(utxo))
   }
 
@@ -117,21 +123,25 @@ function parseAccountAddressesDetails({
   return addressesDetailed
 }
 
-function parseAddressDescriptorToAddress(descriptor: string) {
+function findDescriptorAddress(descriptor = '') {
+  return descriptor.match(/^addr\(([a-z0-9]+)\)$/i)?.[1]
+}
+
+function parseAddressDescriptorToAddress(descriptor: string | undefined) {
   if (!descriptor || typeof descriptor !== 'string') {
     throw new Error(
       `Invalid address descriptor: expected string, got ${typeof descriptor}`
     )
   }
 
-  const match = descriptor.match(/^addr\(([a-z0-9]+)\)$/i)
-  if (!match) {
+  const address = findDescriptorAddress(descriptor)
+  if (!address) {
     throw new Error(
       `Invalid address descriptor format: "${descriptor}". Expected format: addr(address)`
     )
   }
 
-  return match[1]
+  return address
 }
 
 function parseLabel(rawLabel: string) {
@@ -145,14 +155,26 @@ function parseLabel(rawLabel: string) {
   return { label, tags }
 }
 
-/** Normalizes UTXO label for display; fixes broken "Change for %{txlabel}" interpolation. */
+const CHANGE_OR_DECOY_PREFIX = /^\[(?:change|decoy)\]/i
+
+/**
+ * Normalizes UTXO label for display; fixes broken "Change for %{txlabel}"
+ * interpolation and collapses legacy repeated "[change], [change]" labels.
+ */
 function normalizeUtxoLabelForDisplay(rawLabel: string): string {
   const { label, tags } = parseLabel(rawLabel || '')
   if (label.includes('[missing') && label.includes('txlabel')) {
     return t('sign.changeAddressLabelDefault')
   }
+  const parts = label
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)
+  const isRepeatedChange =
+    parts.length > 1 && parts.every((part) => CHANGE_OR_DECOY_PREFIX.test(part))
+  const text = isRepeatedChange ? dedupeIgnoringCase(parts).join(', ') : label
   // Include tags so tag-only labels (e.g. "#alpha") are visible, not "No label".
-  return parseLabelTags(label, tags)
+  return parseLabelTags(text, tags)
 }
 
 // Appends to the raw text: parseLabel drops everything after the first "#",
@@ -163,6 +185,14 @@ function addLabelTag(rawLabel: string, tag: string) {
   }
   const trimmedLabel = rawLabel.trim()
   return trimmedLabel ? `${trimmedLabel} #${tag}` : `#${tag}`
+}
+
+function addLabelTags(rawLabel: string, tags: string[]) {
+  const existingTags = parseLabel(rawLabel).tags
+  return parseLabelTags(
+    rawLabel.trim(),
+    tags.filter((tag) => !existingTags.includes(tag))
+  )
 }
 
 function parseLabelTags(label: string, tags: string[]) {
@@ -458,6 +488,7 @@ function parseUriParameters(content: string): ParsedUriParams | null {
 
 export {
   ensureBitcoinPrefix,
+  findDescriptorAddress,
   hasBitcoinPrefix,
   hasMalformedUriEncoding,
   hasRequiredUriParam,
@@ -465,6 +496,7 @@ export {
   parseAccountAddressesDetails,
   parseAddressDescriptorToAddress,
   addLabelTag,
+  addLabelTags,
   parseLabel,
   parseLabelTags,
   parseTXOutputs,

@@ -841,9 +841,9 @@ function applyPersona(id, options) {
     explorerDashNetwork = persona.dashboard.explorer.preferredNetwork
   }
 
-  replaceList(accounts, persona.accounts.map((a) => ({ ...a })))
+  replaceList(accounts, persona.accounts.map((a) => ({ ...a, stats: a.stats.map((row) => row.slice()) })))
   Object.keys(activity).forEach((key) => delete activity[key])
-  Object.assign(activity, persona.activity)
+  Object.entries(persona.activity).forEach(([fingerprint, txs]) => { activity[fingerprint] = txs.slice() })
   openAccountData = accounts[0]
 
   Object.keys(noMe).forEach((key) => delete noMe[key])
@@ -860,6 +860,8 @@ function applyPersona(id, options) {
   noState.note = built.notes[0] ? built.notes[0].id : ''
   noState.zap = built.zaps[0] ? built.zaps[0].id : ''
   noState.file = built.files[0] ? built.files[0].sha256 : ''
+  noState.chatThreads = []
+  noState.chatExpandedSign = {}
   noState.chats = built.chats
   noState.chatMeta = built.chatMeta
   noState.unread = built.unread

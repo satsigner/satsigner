@@ -9,7 +9,6 @@ import {
   SATSIGNER_RELEASE_CERT_SHA256
 } from '@/constants/nostr'
 import {
-  MS_PER_SECOND,
   SECONDS_PER_DAY as DAY,
   SECONDS_PER_HOUR as HOUR,
   SECONDS_PER_MINUTE as MINUTE
@@ -34,10 +33,11 @@ import type { ChatRequestAccounts } from '@/utils/chatRequestBuilder'
 import { safeNpubEncode } from '@/utils/nostr'
 import type { NostrMessagePreview } from '@/utils/nostrMessageDetail'
 import { parsePsbtDetails } from '@/utils/psbtDetails'
+import { nowInSeconds } from '@/utils/time'
 
 import type { DesignSampleSet } from './designSampleVariations'
 
-const NOW = Math.floor(Date.now() / MS_PER_SECOND)
+const NOW = nowInSeconds()
 
 const ME_HEX =
   '7e7e9c42a91bfef19fa929e5fda1b72e0ebc1a4c1141673e2794234d86addf4e'

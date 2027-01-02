@@ -1,5 +1,6 @@
 import { Stack, useRouter } from 'expo-router'
 import { ScrollView } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import {
   SSIconMempool,
@@ -15,6 +16,7 @@ const tn = _tn('settings.network')
 
 export default function Features() {
   const router = useRouter()
+  const insets = useSafeAreaInsets()
 
   return (
     <>
@@ -24,34 +26,32 @@ export default function Features() {
           headerTitle: () => <SSText uppercase>{tn('title')}</SSText>
         }}
       />
-      <ScrollView>
-        <SSVStack gap="lg">
-          <SSVStack>
-            <SSSettingsCards
-              title={tn('server.title')}
-              description={tn('server.descriptionLabel')}
-              icon={<SSIconServer width={24} height={24} />}
-              onPress={() => {
-                router.navigate('/settings/network/server')
-              }}
-            />
-            <SSSettingsCards
-              title={tn('explorer.title')}
-              description={tn('explorer.description')}
-              icon={<SSIconMempool width={24} height={24} />}
-              onPress={() => {
-                router.navigate('/settings/network/explorer')
-              }}
-            />
-            <SSSettingsCards
-              title={tn('config.title')}
-              description={tn('config.description')}
-              icon={<SSIconServerOptions width={24} height={24} />}
-              onPress={() => {
-                router.navigate('/settings/network/params')
-              }}
-            />
-          </SSVStack>
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom }}>
+        <SSVStack gap="none">
+          <SSSettingsCards
+            title={tn('server.title')}
+            description={tn('server.descriptionLabel')}
+            icon={<SSIconServer width={24} height={24} />}
+            onPress={() => {
+              router.navigate('/settings/network/server')
+            }}
+          />
+          <SSSettingsCards
+            title={tn('explorer.title')}
+            description={tn('explorer.description')}
+            icon={<SSIconMempool width={24} height={24} />}
+            onPress={() => {
+              router.navigate('/settings/network/explorer')
+            }}
+          />
+          <SSSettingsCards
+            title={tn('config.title')}
+            description={tn('config.description')}
+            icon={<SSIconServerOptions width={24} height={24} />}
+            onPress={() => {
+              router.navigate('/settings/network/params')
+            }}
+          />
         </SSVStack>
       </ScrollView>
     </>

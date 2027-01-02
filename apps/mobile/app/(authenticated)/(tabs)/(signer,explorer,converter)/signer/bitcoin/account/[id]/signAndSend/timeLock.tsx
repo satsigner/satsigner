@@ -1,6 +1,6 @@
 import { router } from 'expo-router'
 import { useState } from 'react'
-import { View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { TabView } from 'react-native-tab-view'
 import type { SceneRendererProps } from 'react-native-tab-view'
 
@@ -54,16 +54,12 @@ function TimeLock() {
         <SSButton
           key={type}
           label={tabLabels[type]}
-          variant="outline"
+          variant={type === timeLockType ? 'secondary' : 'outline'}
           onPress={() => {
             setTimeLockType(type)
             setTabIndex(index)
           }}
-          style={{
-            borderColor: type === timeLockType ? 'white' : 'gray',
-            flexGrow: 1,
-            width: '45%'
-          }}
+          style={styles.tabButton}
         />
       ))}
     </SSHStack>
@@ -181,11 +177,6 @@ function TimeLock() {
         </SSVStack>
         <SSVStack>
           <SSButton
-            uppercase
-            label={t('common.remove')}
-            onPress={removeTimeLock}
-          />
-          <SSButton
             variant="secondary"
             label={t('common.save')}
             onPress={saveChanges}
@@ -200,6 +191,12 @@ function TimeLock() {
             }
           />
           <SSButton
+            variant="outline"
+            uppercase
+            label={t('common.remove')}
+            onPress={removeTimeLock}
+          />
+          <SSButton
             variant="ghost"
             label={t('common.cancel')}
             onPress={cancel}
@@ -211,3 +208,9 @@ function TimeLock() {
 }
 
 export default TimeLock
+
+const styles = StyleSheet.create({
+  tabButton: {
+    flex: 1
+  }
+})

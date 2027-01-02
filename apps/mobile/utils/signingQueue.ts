@@ -100,10 +100,6 @@ function extractSignRequestPayloads(content: string, tags: unknown): unknown[] {
   )
 }
 
-function hasSignRequest(content: string, tags: unknown): boolean {
-  return extractSignRequestPayloads(content, tags).length > 0
-}
-
 function toChatSignMethod(method: string): Nip46Method | null {
   return CHAT_SIGN_METHODS.find((supported) => supported === method) ?? null
 }
@@ -391,16 +387,6 @@ function buildSignResponse(decisions: SignRequestDecision[]): {
   }
 }
 
-function getSignRequestEventKind(request: NostrSignRequest): number | null {
-  if (request.method !== 'sign_event') {
-    return null
-  }
-  const parsed = parseJson(request.params[0] ?? '')
-  return isRecord(parsed) && typeof parsed.kind === 'number'
-    ? parsed.kind
-    : null
-}
-
 /** What the card shows for a request: the event, or the counterparty. */
 function getSignRequestEvent(request: NostrSignRequest) {
   if (request.method !== 'sign_event') {
@@ -417,8 +403,6 @@ export {
   buildSignResponse,
   extractSignRequestPayloads,
   getSignRequestEvent,
-  getSignRequestEventKind,
-  hasSignRequest,
   parseSignRequests,
   rejectSignRequestBatch
 }

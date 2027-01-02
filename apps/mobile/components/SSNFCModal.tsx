@@ -82,7 +82,12 @@ function SSNFCModal({
     isActive && activeProgress !== null && activeProgress.bytesTransferred > 0
 
   return (
-    <SSModal visible={visible} fullOpacity onClose={handleClose}>
+    <SSModal
+      visible={visible}
+      fullOpacity
+      label={t('common.close')}
+      onClose={handleClose}
+    >
       <SSVStack itemsCenter gap="lg" style={styles.content}>
         <SSVStack itemsCenter gap="xs">
           <SSText uppercase weight="medium" size="md">

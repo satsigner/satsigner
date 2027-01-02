@@ -3,6 +3,7 @@ import { createCipheriv, createHash, randomBytes } from 'node:crypto'
 
 import QuickCrypto from 'react-native-quick-crypto'
 
+import { required } from '@/tests/utils/required'
 import {
   decryptAesGcmBytes,
   fetchAndDecryptChatImage,
@@ -96,8 +97,7 @@ describe('parseChatMessageImages', () => {
       ['decryption-key', key],
       ['decryption-nonce', nonce]
     ])
-    expect(file).not.toBeNull()
-    const serialized = serializeEncryptedChatImage(file!)
+    const serialized = serializeEncryptedChatImage(required(file))
     expect(isEncryptedChatImageContent(serialized)).toBe(true)
     expect(parseEncryptedChatImageContent(serialized)).toStrictEqual(file)
 

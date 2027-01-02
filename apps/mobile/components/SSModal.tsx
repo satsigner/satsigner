@@ -1,6 +1,5 @@
 import { Modal, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Toaster } from 'sonner-native'
 
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
@@ -8,16 +7,20 @@ import { Colors, Layout } from '@/styles'
 
 import SSButton from './SSButton'
 import type { SSButtonProps } from './SSButton'
+import SSModalToaster from './SSModalToaster'
 import SSText from './SSText'
 
-const TOAST_LAYER_Z_INDEX = 999_999
-
-type SSModalProps = {
+export type SSModalProps = {
   visible: boolean
   fullOpacity?: boolean
+  compact?: boolean
   closeButtonVariant?: SSButtonProps['variant']
+  confirmVariant?: SSButtonProps['variant']
+  confirmLoading?: boolean
   label?: string
   showLabel?: boolean
+  /** Whether Android back closes the modal through `onClose`. */
+  dismissible?: boolean
   title?: string
   confirmLabel?: string
   onConfirm?: () => void
@@ -28,9 +31,13 @@ type SSModalProps = {
 function SSModal({
   visible,
   fullOpacity = false,
+  compact = false,
   closeButtonVariant = 'ghost',
+  confirmVariant = 'gradient',
+  confirmLoading = false,
   label = t('common.cancel'),
   showLabel = true,
+  dismissible = true,
   title,
   confirmLabel = t('common.confirm'),
   onConfirm,
@@ -46,7 +53,7 @@ function SSModal({
       visible={visible}
       transparent
       animationType="fade"
-      onRequestClose={showCancel ? onClose : undefined}
+      onRequestClose={dismissible ? onClose : undefined}
     >
       <View
         style={[
@@ -55,10 +62,15 @@ function SSModal({
           { paddingBottom: insets.bottom, paddingTop: insets.top }
         ]}
       >
-        <View style={styles.container}>
+        <View style={[styles.container, compact && styles.containerCompact]}>
           <SSVStack justifyBetween itemsCenter style={styles.innerContainer}>
             {title ? (
-              <SSVStack gap="lg" itemsCenter widthFull>
+              <SSVStack
+                gap="lg"
+                itemsCenter
+                widthFull
+                style={styles.titledBody}
+              >
                 <SSText center uppercase style={styles.title}>
                   {title}
                 </SSText>
@@ -72,7 +84,8 @@ function SSModal({
                 {onConfirm ? (
                   <SSButton
                     label={confirmLabel}
-                    variant="gradient"
+                    variant={confirmVariant}
+                    loading={confirmLoading}
                     onPress={onConfirm}
                   />
                 ) : null}
@@ -87,9 +100,7 @@ function SSModal({
             ) : null}
           </SSVStack>
         </View>
-        <View pointerEvents="box-none" style={styles.toastLayer}>
-          <Toaster position="top-center" style={styles.toaster} theme="dark" />
-        </View>
+        <SSModalToaster />
       </View>
     </Modal>
   )
@@ -105,6 +116,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.85)',
     zIndex: 1000
   },
+  containerCompact: {
+    paddingHorizontal: Layout.mainContainer.paddingHorizontalCompact
+  },
   containerFullOpacity: {
     backgroundColor: Colors.gray[950],
     zIndex: 1000
@@ -119,18 +133,8 @@ const styles = StyleSheet.create({
     color: Colors.gray[100],
     letterSpacing: 1
   },
-  toastLayer: {
-    elevation: TOAST_LAYER_Z_INDEX,
-    inset: 0,
-    position: 'absolute',
-    zIndex: TOAST_LAYER_Z_INDEX
-  },
-  toaster: {
-    backgroundColor: Colors.gray[950],
-    borderColor: Colors.gray[800],
-    borderRadius: 8,
-    borderWidth: 1,
-    zIndex: TOAST_LAYER_Z_INDEX
+  titledBody: {
+    flex: 1
   }
 })
 

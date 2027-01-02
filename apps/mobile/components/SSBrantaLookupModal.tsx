@@ -75,11 +75,6 @@ function SSBrantaLookupModal({
         </SSText>
         <SSText color="muted">{t('settings.branta.lookupWarning')}</SSText>
         <SSButton
-          label={t('settings.branta.lookupCancel')}
-          variant="ghost"
-          onPress={handleCancel}
-        />
-        <SSButton
           label={t('settings.branta.lookupOk')}
           variant="outline"
           onPress={handleAllowOnce}
@@ -88,6 +83,11 @@ function SSBrantaLookupModal({
           label={t('settings.branta.lookupAlways')}
           variant="outline"
           onPress={handleAllowAlways}
+        />
+        <SSButton
+          label={t('settings.branta.lookupCancel')}
+          variant="ghost"
+          onPress={handleCancel}
         />
       </SSVStack>
     </SSModal>

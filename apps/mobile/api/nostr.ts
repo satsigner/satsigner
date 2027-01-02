@@ -14,6 +14,7 @@ import { finalizeEvent, getEventHash, getPublicKey } from 'nostr-tools/pure'
 
 import {
   fetchProfileResult,
+  refetchProfileResult,
   fetchProfilesCoalesced,
   queueProfileFetches
 } from '@/api/nostrProfileFetcher'
@@ -30,6 +31,8 @@ import {
   NOSTR_MAX_PROCESSED_RAW_IDS,
   NOSTR_MAX_FAILED_WRAP_IDS,
   NOSTR_NDK_CONNECT_TIMEOUT_MS,
+  NOSTR_NOTE_REPLIES_FETCH_LIMIT,
+  NOSTR_NOTE_REPLIES_MAX_SHOWN,
   NOSTR_NOTES_FETCH_DEFAULT_LIMIT,
   NOSTR_PROFILE_CACHE_TTL_SECS,
   NOSTR_PUBKEY_HEX_LENGTH,
@@ -45,7 +48,6 @@ import {
   NOSTR_TEMP_NDK_CONNECT_TIMEOUT_MS,
   NOSTR_UI_FLUSH_INTERVAL_MS
 } from '@/constants/nostr'
-import { MS_PER_SECOND } from '@/constants/time'
 import {
   cacheEvents,
   deleteCachedEventsByAuthor,
@@ -115,10 +117,17 @@ import {
   isNostrRelayUnavailableError,
   mergeNotesNewestFirst
 } from '@/utils/nostrFeed'
+import { applyFollowUpdate } from '@/utils/nostrFollows'
+import type {
+  ExistingKind3Event,
+  FollowUpdateAction
+} from '@/utils/nostrFollows'
+import { getReplyParentEventIdHex } from '@/utils/nostrNoteThread'
 import { extractResponseOptionIds } from '@/utils/nostrPoll'
 import { getCommittedPow, mineEventWithinDeadline } from '@/utils/nostrPow'
 import { buildReactionsPage } from '@/utils/nostrReactions'
 import { isRecord } from '@/utils/object'
+import { nowInSeconds } from '@/utils/time'
 
 import {
   createEphemeralNdk,
@@ -422,6 +431,25 @@ export class NostrAPI {
   }
 
   /**
+   * Like `fetchKind0`, but always asks the relays and throws when none of
+   * them answered, so a missing profile is not mistaken for a lost connection.
+   */
+  async refetchKind0(npub: string): Promise<NostrKind0Profile | null> {
+    const hexPubkey = getPubKeyHexFromNpub(npub)
+    if (!hexPubkey) {
+      return null
+    }
+    const { data, error } = await refetchProfileResult(hexPubkey, this.relays)
+    if (error === 'noRelays') {
+      throw new NostrNoRelaysError('No relay reachable for the kind 0 REQ')
+    }
+    if (error) {
+      throw new NostrRelayTimeoutError('No relay answered the kind 0 REQ')
+    }
+    return data
+  }
+
+  /**
    * Events matching `filter`, as raw signed events whose signatures check
    * out. Throws NostrRelayTimeoutError when no relay answered at all.
    */
@@ -495,7 +523,7 @@ export class NostrAPI {
       return Promise.resolve()
     }
 
-    const now = Math.floor(Date.now() / MS_PER_SECOND)
+    const now = nowInSeconds()
     const missing: string[] = []
     const cachedBatch = new Map<string, NostrKind0Profile>()
 
@@ -622,6 +650,155 @@ export class NostrAPI {
   }
 
   /**
+   * Fetches the raw latest kind 3 (NIP-02) event (tags + content) for this npub
+   * so follow/unfollow mutations preserve existing relay hints, petnames,
+   * non-`p` tags, and legacy relay JSON content.
+   */
+  private async fetchRawKind3Event(
+    hexPubkey: string
+  ): Promise<(ExistingKind3Event & { createdAt: number }) | null> {
+    const queryRelays = async (
+      relays: string[],
+      rejectIncomplete: boolean
+    ): Promise<(ExistingKind3Event & { createdAt: number }) | null> => {
+      // Every relay, not NDK's first EOSE: a newer list on a slow relay would
+      // otherwise be replaced by one built on older follows.
+      const events = await collectFromRelays(
+        relays,
+        { authors: [hexPubkey], kinds: [nostrKinds.Contacts] },
+        { rejectIncomplete, waitForEveryRelay: true }
+      )
+      if (events.size === 0) {
+        return null
+      }
+      // NDK only samples signatures, and this list gets re-signed.
+      const [latest] = [...events]
+        .filter(
+          (event) => event.pubkey === hexPubkey && verifyEvent(event.rawEvent())
+        )
+        .toSorted((a, b) => (b.created_at ?? 0) - (a.created_at ?? 0))
+      if (!latest) {
+        throw new Error('Failed to verify kind 3 contact list from relays')
+      }
+      return {
+        content: latest.content ?? '',
+        createdAt: latest.created_at ?? 0,
+        tags: latest.tags
+      }
+    }
+
+    const primary = await queryRelays(this.relays, true)
+    if (primary) {
+      return primary
+    }
+
+    const extra = indexingRelaysBeyond(this.relays)
+    if (extra.length === 0) {
+      return null
+    }
+    // The user can't drop a silent indexing relay, so it must not block follows.
+    return queryRelays(extra, false)
+  }
+
+  /**
+   * Follows or unfollows a pubkey by fetching the latest kind 3 event,
+   * applying the update without clobbering existing metadata, and publishing
+   * the replacement event to relays.
+   */
+  async publishFollowUpdate(
+    npub: string,
+    nsec: string,
+    action: FollowUpdateAction,
+    fallbackPubkeys?: string[]
+  ): Promise<string[]> {
+    const secretKey = getSecretFromNsec(nsec)
+    if (!secretKey) {
+      throw new Error('Invalid nsec')
+    }
+    const hexPubkey = getPubKeyHexFromNpub(npub)
+    if (!hexPubkey) {
+      throw new Error('Invalid npub')
+    }
+
+    await this.connectForPublish()
+    const ndk = this.requireNdk()
+
+    const remoteExisting = await this.fetchRawKind3Event(hexPubkey)
+    const cachedExisting: ExistingKind3Event | null =
+      !remoteExisting && fallbackPubkeys && fallbackPubkeys.length > 0
+        ? {
+            content: '',
+            tags: fallbackPubkeys.map((pk) => ['p', pk])
+          }
+        : null
+
+    const { content, tags } = applyFollowUpdate(
+      remoteExisting ?? cachedExisting,
+      action,
+      hexPubkey
+    )
+
+    const signer = new NDKPrivateKeySigner(secretKey)
+    ndk.signer = signer
+
+    const event = new NDKEvent(ndk, {
+      content,
+      // A relay copy dated ahead of this clock would otherwise stay newest.
+      created_at: Math.max(
+        nowInSeconds(),
+        (remoteExisting?.createdAt ?? 0) + 1
+      ),
+      kind: nostrKinds.Contacts,
+      tags
+    })
+    await event.sign(signer)
+    await this.publishEvent(event)
+
+    const updatedPubkeys = getFollowedPubkeysFromTags(tags, hexPubkey)
+    setNostrFollowCache(npub, updatedPubkeys)
+    return updatedPubkeys
+  }
+
+  /**
+   * Fetches the newest kind 1 direct replies referencing `eventIdHex` via
+   * NIP-10 `e` tags, oldest first.
+   */
+  async fetchNoteReplies(
+    eventIdHex: string
+  ): Promise<NostrFetchResult<NostrFeedNoteLike[]>> {
+    if (!NOSTR_EVENT_ID_RE.test(eventIdHex)) {
+      return { data: [], source: 'relay' }
+    }
+    try {
+      await this.connect()
+      const ndk = this.requireNdk()
+      const events = await NostrAPI.fetchManyWithTimeout(
+        ndk,
+        {
+          '#e': [eventIdHex],
+          kinds: [nostrKinds.ShortTextNote],
+          limit: NOSTR_NOTE_REPLIES_FETCH_LIMIT
+        },
+        NOSTR_DEFAULT_FETCH_TIMEOUT_MS
+      )
+      const replies = [...events]
+        .filter((e) => Boolean(e.id) && e.id !== eventIdHex)
+        .map((e) => ({ id: e.id, ...NostrAPI.formatNdkEvent(e) }))
+        .filter((note) => getReplyParentEventIdHex(note.tags) === eventIdHex)
+        .toSorted((a, b) => a.created_at - b.created_at)
+        .slice(-NOSTR_NOTE_REPLIES_MAX_SHOWN)
+      cacheEvents(replies, this.ownPubkeys)
+      return { data: replies, source: 'relay' }
+    } catch (error) {
+      return {
+        data: [],
+        error: getNostrErrorCode(error),
+        source: 'cache'
+      }
+    }
+  }
+
+  /**
    * Latest kind 3 (NIP-02 contact list) for this npub; followed pubkeys in
    * tag order (64-char hex, lowercase), excluding duplicates and self. When
    * relays fail, the last cached list is returned with source 'cache' so
@@ -702,13 +879,15 @@ export class NostrAPI {
   ): Promise<NostrFollowList> {
     await this.connect()
     const ndk = this.requireNdk()
-    const connectedRelayCount = ndk.pool.connectedRelays().length
 
     const events = await NostrAPI.fetchManyWithTimeout(
       ndk,
       { authors: [hexPubkey], kinds: [nostrKinds.Contacts], limit: 1 },
       NOSTR_DEFAULT_FETCH_TIMEOUT_MS
     )
+    // Counted after the fetch: connect() returns with the first relay, and the
+    // others join while the request is open.
+    const connectedRelayCount = ndk.pool.connectedRelays().length
     const [latest] = [...events].toSorted(
       (a, b) => (b.created_at ?? 0) - (a.created_at ?? 0)
     )
@@ -1177,7 +1356,7 @@ export class NostrAPI {
     const signed = finalizeEvent(
       {
         content: '',
-        created_at: Math.floor(Date.now() / MS_PER_SECOND),
+        created_at: nowInSeconds(),
         kind: nostrKinds.DirectMessageRelaysList,
         tags: relayUrls.map((url) => ['relay', url])
       },
@@ -1578,7 +1757,7 @@ export class NostrAPI {
     const mined = await mineEventWithinDeadline(
       {
         content: encrypted,
-        created_at: Math.floor(Date.now() / MS_PER_SECOND),
+        created_at: nowInSeconds(),
         kind: nostrKinds.EncryptedDirectMessage,
         pubkey: getPublicKey(secretNostrKey),
         tags: [['p', recipientPubKeyHex]]
@@ -1872,7 +2051,7 @@ export class NostrAPI {
         ? latest.content
         : buildKind0Content(undefined, localProfile)
     const content = buildKind0Content(baseContent, changes)
-    const nowSec = Math.floor(Date.now() / MS_PER_SECOND)
+    const nowSec = nowInSeconds()
     const event = new NDKEvent(ndk, {
       content,
       // A relay copy dated ahead of this clock would otherwise stay newest.
@@ -2245,7 +2424,8 @@ export class NostrAPI {
    */
   async probeLiveness(timeoutMs = 8000): Promise<boolean> {
     await this.connect()
-    if (!this.ndk) {
+    const { ndk } = this
+    if (!ndk) {
       return false
     }
     return new Promise((resolve) => {
@@ -2257,7 +2437,7 @@ export class NostrAPI {
         settled = true
         resolve(value)
       }
-      const sub = this.ndk!.subscribe(
+      const sub = ndk.subscribe(
         {
           authors: ['0'.repeat(NOSTR_PUBKEY_HEX_LENGTH)],
           kinds: [nostrKinds.Metadata],
@@ -2277,7 +2457,8 @@ export class NostrAPI {
     })
   }
 
-  async publishEvent(event: NDKEvent): Promise<void> {
+  /** Resolves with the relays that accepted the event; rejects if none did. */
+  async publishEvent(event: NDKEvent): Promise<string[]> {
     if (!this.ndk) {
       await this.connect()
     }
@@ -2353,8 +2534,9 @@ export class NostrAPI {
       }
     }
 
-    if (results.some((r) => r.success)) {
-      return
+    const acceptedUrls = results.filter((r) => r.success).map((r) => r.url)
+    if (acceptedUrls.length > 0) {
+      return acceptedUrls
     }
     throw new NostrPublishError(
       results.flatMap((r) =>

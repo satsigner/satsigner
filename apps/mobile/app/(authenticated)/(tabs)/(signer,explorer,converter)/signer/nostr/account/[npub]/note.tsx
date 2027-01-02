@@ -5,14 +5,13 @@ import * as nostrKinds from 'nostr-tools/kinds'
 import { useRef, useState } from 'react'
 import {
   ActivityIndicator,
-  Image,
   Pressable,
-  ScrollView,
   StyleSheet,
   TextInput,
   View
 } from 'react-native'
-import type { LayoutChangeEvent, ScrollViewInstance } from 'react-native'
+import type { LayoutChangeEvent } from 'react-native'
+import type { KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller'
 import { toast } from 'sonner-native'
 
 import { NostrAPI } from '@/api/nostr'
@@ -25,6 +24,7 @@ import SSIconQR from '@/components/icons/SSIconQR'
 import SSButton from '@/components/SSButton'
 import SSClipboardCopy from '@/components/SSClipboardCopy'
 import SSIconButton from '@/components/SSIconButton'
+import SSLinkedText from '@/components/SSLinkedText'
 import SSMarkdown from '@/components/SSMarkdown'
 import SSModal from '@/components/SSModal'
 import {
@@ -33,6 +33,7 @@ import {
 } from '@/components/SSNostrFeedNoteRow'
 import SSNostrNoteActions from '@/components/SSNostrNoteActions'
 import SSNostrNoteReactions from '@/components/SSNostrNoteReactions'
+import SSNostrNoteRepliesSection from '@/components/SSNostrNoteRepliesSection'
 import SSNostrPollOptions from '@/components/SSNostrPollOptions'
 import SSNostrSourceBanner from '@/components/SSNostrSourceBanner'
 import SSNostrZapSheets from '@/components/SSNostrZapSheets'
@@ -40,6 +41,7 @@ import SSNoteInlineImages from '@/components/SSNoteInlineImages'
 import SSNoteInlineVideos from '@/components/SSNoteInlineVideos'
 import SSPairedTabs from '@/components/SSPairedTabs'
 import SSPressable from '@/components/SSPressable'
+import SSRemoteImage from '@/components/SSRemoteImage'
 import SSShareableQR from '@/components/SSShareableQR'
 import SSText from '@/components/SSText'
 import SSZapAmountDisplay from '@/components/SSZapAmountDisplay'
@@ -55,19 +57,25 @@ import {
   useNostrNoteLookupFetch
 } from '@/hooks/useNostrNoteFetch'
 import { useNostrNoteReactionsFetch } from '@/hooks/useNostrNoteReactionsFetch'
+import {
+  useNostrNoteReplies,
+  useNostrNoteReplyPublish
+} from '@/hooks/useNostrNoteReplies'
 import { useNostrNoteZapsFetch } from '@/hooks/useNostrNoteZapsFetch'
 import { useNostrPollVote } from '@/hooks/useNostrPollVote'
 import { useNostrProfilesFetch } from '@/hooks/useNostrProfilesFetch'
 import { useNostrZapFlow } from '@/hooks/useNostrZapFlow'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
+import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
 import { useNostrProfilesStore } from '@/store/nostrProfiles'
 import { usePriceStore } from '@/store/price'
 import { useSettingsStore } from '@/store/settings'
-import { Colors, Typography } from '@/styles'
+import { Colors, Sizes, Typography } from '@/styles'
 import type {
   NostrDecodedContent,
   NostrFetchedNoteData,
@@ -110,11 +118,15 @@ import { extractPollInfo, isPollExpired } from '@/utils/nostrPoll'
 import {
   applyZapProfiles,
   countQualifyingZaps,
+  isZapAmountInRange,
   sortZapReceipts
 } from '@/utils/nostrZap'
 
 const NO_ZAP_RECEIPTS: ZapReceiptInfo[] = []
 const NO_PUBKEYS: string[] = []
+
+/** Keeps the Zap button under the amount field above the keyboard too. */
+const CUSTOM_AMOUNT_KEYBOARD_OFFSET = Sizes.button.height + 48
 
 type NoteQrFormat = 'nevent' | 'id'
 
@@ -200,8 +212,9 @@ export default function NostrNotePage() {
     !fetched && !isLoading && (noteQuery.isSuccess || noteQuery.isError)
 
   const authorNip05 = fetched?.authorNip05
+  const isNostrAllowed = useServiceAccess('nostr')
   const { data: nip05ValidResult } = useQuery({
-    enabled: Boolean(noteEvent?.pubkey && authorNip05),
+    enabled: Boolean(isNostrAllowed && noteEvent?.pubkey && authorNip05),
     queryFn: () => validateNip05(noteEvent?.pubkey ?? '', authorNip05 ?? ''),
     queryKey: ['nostr', 'nip05-valid', authorNpub, authorNip05],
     staleTime: NOSTR_PROFILE_QUERY_STALE_TIME_MS
@@ -219,18 +232,39 @@ export default function NostrNotePage() {
     applyZapProfiles(receipt, (pk) => storeProfiles[pk.toLowerCase()])
   )
   const zapReceiptsLoading = zapsQuery.isLoading
-  const reactionsVisible =
+  const noteActivityVisible =
     Boolean(noteEvent) && noteEventId.length > 0 && !privacyMode
   const reactions = useNostrNoteReactionsFetch({
-    enabled: reactionsVisible,
+    enabled: noteActivityVisible,
     eventId: noteEventId,
     relays: effectiveRelays
   })
-  const scrollViewRef = useRef<ScrollViewInstance>(null)
+  const repliesQuery = useNostrNoteReplies({
+    enabled: noteActivityVisible,
+    eventId: noteEventId,
+    ownPubkeys,
+    relays: effectiveRelays
+  })
+  const replyPublish = useNostrNoteReplyPublish({
+    eventId: noteEventId,
+    nsec: identity?.nsec,
+    ownPubkeys,
+    parentNote:
+      noteEvent && noteEventId
+        ? { id: noteEventId, pubkey: noteEvent.pubkey, tags: noteEvent.tags }
+        : null,
+    relays: effectiveRelays
+  })
+  const scrollViewRef = useRef<KeyboardAwareScrollViewRef>(null)
   const reactionsSectionY = useRef(0)
+  const repliesSectionY = useRef(0)
 
   function handleReactionsLayout(event: LayoutChangeEvent) {
     reactionsSectionY.current = event.nativeEvent.layout.y
+  }
+
+  function handleRepliesLayout(event: LayoutChangeEvent) {
+    repliesSectionY.current = event.nativeEvent.layout.y
   }
 
   function handleLikeCountPress() {
@@ -238,6 +272,33 @@ export default function NostrNotePage() {
       animated: true,
       y: reactionsSectionY.current
     })
+  }
+
+  function handleReplyPress() {
+    scrollViewRef.current?.scrollTo({
+      animated: true,
+      y: repliesSectionY.current
+    })
+  }
+
+  function handleReplyNotePress(payload: {
+    id: string
+    kind: number
+    pubkey: string
+  }) {
+    if (!npub) {
+      return
+    }
+    const nevent = nip19.neventEncode({
+      author: payload.pubkey,
+      id: payload.id,
+      kind: payload.kind
+    })
+    router.push(nostrNoteHref(npub, nevent))
+  }
+
+  async function handlePublishReply(text: string) {
+    await replyPublish.mutateAsync(text)
   }
 
   function handleLoadMoreReactions() {
@@ -318,19 +379,15 @@ export default function NostrNotePage() {
   const pubpayTags = extractPubpayTags(fetched?.tags ?? [])
 
   const enhancedZap = extractEnhancedZapTags(fetched?.tags ?? [])
+  const { zapMax, zapMin } = enhancedZap
 
   const isFixedAmount =
-    enhancedZap.zapMin !== undefined &&
-    enhancedZap.zapMax !== undefined &&
-    enhancedZap.zapMin === enhancedZap.zapMax
+    zapMin !== undefined && zapMax !== undefined && zapMin === zapMax
 
   const isRangeAmount =
-    enhancedZap.zapMin !== undefined &&
-    enhancedZap.zapMax !== undefined &&
-    enhancedZap.zapMin < enhancedZap.zapMax
+    zapMin !== undefined && zapMax !== undefined && zapMin < zapMax
 
-  const hasEnhancedZapTags =
-    enhancedZap.zapMin !== undefined || enhancedZap.zapMax !== undefined
+  const hasEnhancedZapTags = zapMin !== undefined || zapMax !== undefined
 
   const effectiveLud16 = enhancedZap.zapLnurl || fetched?.authorLud16
 
@@ -453,11 +510,7 @@ export default function NostrNotePage() {
       ? Math.min(totalZapped / enhancedZap.zapGoal, 1)
       : undefined
 
-  const qualifyingUseCount = countQualifyingZaps(
-    zapReceipts,
-    enhancedZap.zapMin,
-    enhancedZap.zapMax
-  )
+  const qualifyingUseCount = countQualifyingZaps(zapReceipts, zapMin, zapMax)
 
   const usesRemaining =
     enhancedZap.zapUses !== undefined
@@ -501,11 +554,13 @@ export default function NostrNotePage() {
   const zapTarget =
     fetched && decoded?.data
       ? {
-          id: decoded.data,
-          kind: fetched.kind,
           lud16: effectiveLud16,
-          pubkey: fetched.pubkey,
-          tags: fetched.tags
+          note: {
+            id: decoded.data,
+            kind: fetched.kind,
+            tags: fetched.tags
+          },
+          pubkey: fetched.pubkey
         }
       : null
 
@@ -516,12 +571,30 @@ export default function NostrNotePage() {
     }
   }
 
+  const customSats = Number.parseInt(customAmount, 10)
+  const isCustomAmountAllowed =
+    customSats > 0 && isZapAmountInRange(customSats, zapMin, zapMax)
+
+  function formatRangeLimit(sats?: number) {
+    return privacyMode || sats === undefined
+      ? NOSTR_PRIVACY_MASK
+      : sats.toLocaleString()
+  }
+
+  const rangeHint = t('nostrIdentity.note.rangeHint', {
+    max: formatRangeLimit(zapMax),
+    min: formatRangeLimit(zapMin)
+  })
+
   function handleCustomAmountSubmit() {
-    const sats = Number.parseInt(customAmount, 10)
-    if (!sats || sats <= 0 || !zapTarget) {
+    if (!customAmount || !zapTarget) {
       return
     }
-    void zapFlow.zap(zapTarget, sats)
+    if (!isCustomAmountAllowed) {
+      toast.error(rangeHint)
+      return
+    }
+    void zapFlow.zap(zapTarget, customSats)
   }
 
   function handleOneTapZap() {
@@ -676,7 +749,11 @@ export default function NostrNotePage() {
           </SSText>
         </SSVStack>
       ) : (
-        <ScrollView ref={scrollViewRef} showsVerticalScrollIndicator={false}>
+        <SSScrollView
+          ref={scrollViewRef}
+          bottomOffset={CUSTOM_AMOUNT_KEYBOARD_OFFSET}
+          showsVerticalScrollIndicator={false}
+        >
           <SSVStack gap="md" style={styles.content}>
             {!noteItemForFeed && fetched?.pubkey ? (
               <SSPressable
@@ -695,8 +772,8 @@ export default function NostrNotePage() {
                       ]}
                     />
                   ) : fetched.authorPicture ? (
-                    <Image
-                      source={{ uri: fetched.authorPicture }}
+                    <SSRemoteImage
+                      uri={fetched.authorPicture}
                       style={styles.authorAvatar}
                     />
                   ) : (
@@ -811,6 +888,7 @@ export default function NostrNotePage() {
                 privacyMode={privacyMode}
                 showAuthor={Boolean(fetched.pubkey)}
                 expandContent
+                selectable
                 formatMarkdown={formatMarkdown && showMarkdownToggle}
                 authorPreview={
                   noteAuthorFeedProps ? (
@@ -865,20 +943,25 @@ export default function NostrNotePage() {
                 ) : null}
                 {fetched.content.length > 0 ? (
                   formatMarkdown && showMarkdownToggle ? (
-                    <SSMarkdown content={fetched.content} />
+                    <SSMarkdown
+                      content={fetched.content}
+                      confirmLinks
+                      selectable
+                    />
+                  ) : privacyMode ? (
+                    <SSText style={styles.noteText}>
+                      {t('nostrIdentity.feed.hiddenInPrivacyMode')}
+                    </SSText>
                   ) : (
-                    <SSText
+                    <SSLinkedText
+                      text={fetched.content}
+                      selectable
                       style={[
                         styles.noteText,
-                        !privacyMode &&
-                          noteLooksLikeReply(fetched.tags) &&
+                        noteLooksLikeReply(fetched.tags) &&
                           styles.noteTextWithReplyTag
                       ]}
-                    >
-                      {privacyMode
-                        ? t('nostrIdentity.feed.hiddenInPrivacyMode')
-                        : fetched.content}
-                    </SSText>
+                    />
                   )
                 ) : null}
                 {noteImageUrls.length > 0 ? (
@@ -926,7 +1009,11 @@ export default function NostrNotePage() {
                 likedByMe={engagement.likedByMe}
                 onLikeCountPress={handleLikeCountPress}
                 onLikePress={engagement.handleLikePress}
+                onReplyPress={
+                  noteActivityVisible ? handleReplyPress : undefined
+                }
                 onRepostPress={engagement.handleRepostPress}
+                replyCount={repliesQuery.replies.length}
                 repostCount={engagement.repostCount}
                 repostedByMe={engagement.repostedByMe}
                 showCounts={!privacyMode}
@@ -1135,11 +1222,11 @@ export default function NostrNotePage() {
                 ) : (
                   <>
                     {isRequestComplete && (
-                      <SSButton
-                        label={t('nostrIdentity.note.requestComplete')}
-                        variant="default"
-                        style={{ opacity: 0.6 }}
-                      />
+                      <View style={styles.completeBadge}>
+                        <SSText center color="muted" size="sm" uppercase>
+                          {t('nostrIdentity.note.requestComplete')}
+                        </SSText>
+                      </View>
                     )}
 
                     {enhancedZap.zapGoal !== undefined && (
@@ -1205,35 +1292,23 @@ export default function NostrNotePage() {
 
                     {isFixedAmount && !isRequestComplete && (
                       <SSButton
-                        label={`${t('nostrIdentity.note.zap')} ${privacyMode ? NOSTR_PRIVACY_MASK : enhancedZap.zapMin?.toLocaleString()} sats`}
+                        label={`${t('nostrIdentity.note.zap')} ${privacyMode ? NOSTR_PRIVACY_MASK : zapMin.toLocaleString()} sats`}
                         variant="secondary"
                         disabled={zapFlow.zapping || !effectiveLud16}
-                        onPress={() =>
-                          handleAmountSelected(enhancedZap.zapMin!)
-                        }
+                        onPress={() => handleAmountSelected(zapMin)}
                       />
                     )}
 
                     {isRangeAmount && !isRequestComplete && (
                       <SSVStack gap="sm">
                         <SSText size="xs" color="muted">
-                          {privacyMode
-                            ? t('nostrIdentity.note.rangeHint', {
-                                max: NOSTR_PRIVACY_MASK,
-                                min: NOSTR_PRIVACY_MASK
-                              })
-                            : t('nostrIdentity.note.rangeHint', {
-                                max: enhancedZap.zapMax!.toLocaleString(),
-                                min: enhancedZap.zapMin!.toLocaleString()
-                              })}
+                          {rangeHint}
                         </SSText>
                         <SSHStack gap="sm" style={styles.presetRow}>
                           {[
-                            enhancedZap.zapMin!,
-                            Math.round(
-                              (enhancedZap.zapMin! + enhancedZap.zapMax!) / 2
-                            ),
-                            enhancedZap.zapMax!
+                            zapMin,
+                            Math.round((zapMin + zapMax) / 2),
+                            zapMax
                           ].map((sats) => (
                             <SSPressable
                               key={sats}
@@ -1256,7 +1331,7 @@ export default function NostrNotePage() {
                           placeholder={
                             privacyMode
                               ? `${NOSTR_PRIVACY_MASK} – ${NOSTR_PRIVACY_MASK} sats`
-                              : `${enhancedZap.zapMin} – ${enhancedZap.zapMax} sats`
+                              : `${zapMin} – ${zapMax} sats`
                           }
                           keyboardType="number-pad"
                           value={customAmount}
@@ -1267,20 +1342,15 @@ export default function NostrNotePage() {
                         />
                         <SSButton
                           label={
-                            customAmount &&
-                            Number.parseInt(customAmount, 10) > 0
-                              ? `${t('nostrIdentity.note.zap')} ${privacyMode ? NOSTR_PRIVACY_MASK : Number.parseInt(customAmount, 10).toLocaleString()} sats`
+                            customSats > 0
+                              ? `${t('nostrIdentity.note.zap')} ${privacyMode ? NOSTR_PRIVACY_MASK : customSats.toLocaleString()} sats`
                               : t('nostrIdentity.note.zap')
                           }
                           variant="secondary"
                           disabled={
                             zapFlow.zapping ||
                             !effectiveLud16 ||
-                            !customAmount ||
-                            Number.parseInt(customAmount, 10) <
-                              (enhancedZap.zapMin ?? 1) ||
-                            Number.parseInt(customAmount, 10) >
-                              (enhancedZap.zapMax ?? Infinity)
+                            !isCustomAmountAllowed
                           }
                           onPress={handleCustomAmountSubmit}
                         />
@@ -1379,7 +1449,9 @@ export default function NostrNotePage() {
                 error={zapsQuery.data.error}
                 onRetry={zapsQuery.refetch}
                 retrying={zapsQuery.isRefetching}
-                source={zapsQuery.data.source}
+                source={
+                  zapReceipts.length > 0 ? zapsQuery.data.source : undefined
+                }
               />
             ) : null}
 
@@ -1443,8 +1515,8 @@ export default function NostrNotePage() {
                             ]}
                           />
                         ) : receipt.senderPicture ? (
-                          <Image
-                            source={{ uri: receipt.senderPicture }}
+                          <SSRemoteImage
+                            uri={receipt.senderPicture}
                             style={styles.receiptAvatar}
                           />
                         ) : (
@@ -1509,7 +1581,7 @@ export default function NostrNotePage() {
               </SSText>
             )}
 
-            {fetched && reactionsVisible ? (
+            {fetched && noteActivityVisible ? (
               <SSNostrNoteReactions
                 authorPressDisabled={!npub}
                 hasNextPage={reactions.hasNextPage}
@@ -1530,7 +1602,6 @@ export default function NostrNotePage() {
                     error={noteRelayError}
                     onRetry={noteQuery.refetch}
                     retrying={noteQuery.isRefetching}
-                    source="cache"
                   />
                 ) : (
                   <SSText color="muted">
@@ -1651,8 +1722,29 @@ export default function NostrNotePage() {
                 ) : null}
               </SSVStack>
             ) : null}
+
+            {noteActivityVisible ? (
+              <View onLayout={handleRepliesLayout}>
+                <SSNostrNoteRepliesSection
+                  canReply={Boolean(identity?.nsec && !identity.isWatchOnly)}
+                  error={repliesQuery.error}
+                  isLoading={repliesQuery.isLoading}
+                  isPublishing={replyPublish.isPending}
+                  isRetrying={repliesQuery.isRefetching}
+                  onAuthorPress={navigateToNostrProfile}
+                  onNotePress={handleReplyNotePress}
+                  onPublishReply={handlePublishReply}
+                  onRetry={() => {
+                    void repliesQuery.refetch()
+                  }}
+                  privacyMode={privacyMode}
+                  profiles={{ ...storeProfiles, ...repliesQuery.profiles }}
+                  replies={repliesQuery.replies}
+                />
+              </View>
+            ) : null}
           </SSVStack>
-        </ScrollView>
+        </SSScrollView>
       )}
 
       <SSNostrZapSheets
@@ -1876,7 +1968,7 @@ const styles = StyleSheet.create({
     paddingBottom: 40
   },
   customInput: {
-    backgroundColor: '#242424',
+    backgroundColor: Colors.gray[850],
     borderRadius: 3,
     color: Colors.white,
     fontFamily: Typography.geistRegular,
@@ -2076,7 +2168,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2
   },
   zapButton: {
-    minWidth: 90
+    width: 90
   },
   zapLoader: {
     marginVertical: 8

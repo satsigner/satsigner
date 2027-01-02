@@ -1,18 +1,12 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { Fragment } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { useShallow } from 'zustand/react/shallow'
 
-import SSIconBackArrow from '@/components/icons/SSIconBackArrow'
 import SSButton from '@/components/SSButton'
-import SSIconButton from '@/components/SSIconButton'
 import SSLightningChannelLiquidityBar from '@/components/SSLightningChannelLiquidityBar'
 import SSStyledSatText from '@/components/SSStyledSatText'
 import SSText from '@/components/SSText'
-import {
-  HEADER_CHROME_EDGE_NUDGE,
-  HEADER_CHROME_HIT_BOX,
-  HEADER_CHROME_ICON_SIZE
-} from '@/constants/headerChrome'
 import { PRIVACY_MASK } from '@/constants/privacy'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useLND } from '@/hooks/useLND'
@@ -299,7 +293,13 @@ export default function LightningChannelDetailPage() {
     makeRequest,
     nodeInfo
   } = useLND()
-  const privacyMode = useSettingsStore((state) => state.privacyMode)
+  const [currencyUnit, privacyMode, useZeroPadding] = useSettingsStore(
+    useShallow((state) => [
+      state.currencyUnit,
+      state.privacyMode,
+      state.useZeroPadding
+    ])
+  )
 
   const rawChanId = params.chanId
   const chanIdParam = Array.isArray(rawChanId) ? rawChanId[0] : rawChanId
@@ -381,21 +381,6 @@ export default function LightningChannelDetailPage() {
     <>
       <Stack.Screen
         options={{
-          headerLeft: () => (
-            <SSIconButton
-              style={[
-                HEADER_CHROME_HIT_BOX,
-                { marginLeft: -HEADER_CHROME_EDGE_NUDGE }
-              ]}
-              onPress={handleBack}
-            >
-              <SSIconBackArrow
-                height={HEADER_CHROME_ICON_SIZE}
-                stroke={Colors.gray[200]}
-                width={HEADER_CHROME_ICON_SIZE}
-              />
-            </SSIconButton>
-          ),
           headerTitle: () => (
             <SSText uppercase numberOfLines={1} style={{ letterSpacing: 0.5 }}>
               {screenTitle}
@@ -656,10 +641,12 @@ export default function LightningChannelDetailPage() {
                           ) : (
                             <SSStyledSatText
                               amount={row.primarySats}
+                              currency={currencyUnit}
                               decimals={0}
                               noColor={false}
                               textSize="md"
                               type="send"
+                              useZeroPadding={useZeroPadding}
                               weight="light"
                             />
                           )}

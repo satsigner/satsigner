@@ -8,6 +8,7 @@ import {
   buildArkBoardCosignPsbt,
   canAccountFundArkBoard,
   findArkBoardIntent,
+  hasArkBoardCosignSessionExpired,
   isArkBoardIntentFresh
 } from '@/utils/arkBoardFunding'
 
@@ -433,5 +434,31 @@ describe('isArkBoardIntentFresh', () => {
         tipHeight: 2000
       })
     ).toBe(false)
+  })
+})
+
+describe('board cosign session', () => {
+  const sessionExpiresAt = 10_000
+  const funding = {
+    session: {
+      ephemeralServerPubkey: `03${'22'.repeat(32)}`,
+      expiresAt: sessionExpiresAt,
+      serverPubNonce: '33'.repeat(66)
+    }
+  }
+
+  it('is open until its expiry', () => {
+    expect(hasArkBoardCosignSessionExpired(funding, sessionExpiresAt - 1)).toBe(
+      false
+    )
+    expect(hasArkBoardCosignSessionExpired(funding, sessionExpiresAt)).toBe(
+      true
+    )
+  })
+
+  it('never expires for funding made without a session', () => {
+    expect(hasArkBoardCosignSessionExpired({}, Number.MAX_SAFE_INTEGER)).toBe(
+      false
+    )
   })
 })

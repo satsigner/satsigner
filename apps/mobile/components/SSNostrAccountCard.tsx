@@ -1,11 +1,13 @@
-import { useQuery } from '@tanstack/react-query'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { LinearGradient } from 'expo-linear-gradient'
-import { Image, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import SSIconCheckCircleThin from '@/components/icons/SSIconCheckCircleThin'
 import SSIconCircleXThin from '@/components/icons/SSIconCircleXThin'
+import SSRemoteImage from '@/components/SSRemoteImage'
 import SSText from '@/components/SSText'
 import { NOSTR_PRIVACY_MASK } from '@/constants/nostr'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
@@ -83,9 +85,12 @@ function SSNostrAccountCard({
   const npubColor = generateColorFromNpub(identity.npub)
   const pubkeyHex = getPubKeyHexFromNpub(identity.npub)
 
+  const isNostrAllowed = useServiceAccess('nostr')
   const { data: nip05Valid } = useQuery({
-    enabled: !!pubkeyHex && !!nip05Value,
-    queryFn: () => validateNip05(pubkeyHex!, nip05Value!),
+    queryFn:
+      isNostrAllowed && pubkeyHex && nip05Value
+        ? () => validateNip05(pubkeyHex, nip05Value)
+        : skipToken,
     queryKey: ['nostr', 'nip05-valid', identity.npub, nip05Value],
     staleTime: 5 * 60_000
   })
@@ -171,9 +176,9 @@ function SSNostrAccountCard({
                   isActive && styles.avatarActiveRing
                 ]}
               />
-            ) : identity.picture ? (
-              <Image
-                source={{ uri: identity.picture }}
+            ) : isNostrAllowed && identity.picture ? (
+              <SSRemoteImage
+                uri={identity.picture}
                 style={[styles.avatar, isActive && styles.avatarActiveRing]}
               />
             ) : (

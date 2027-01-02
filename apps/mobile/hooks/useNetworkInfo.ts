@@ -6,6 +6,7 @@ import ElectrumClient, { closeElectrumClientQuietly } from '@/api/electrum'
 import Esplora from '@/api/esplora'
 import { fetchBackendNextBlockFee } from '@/api/explorerMempool'
 import BitcoinRpc from '@/api/rpc'
+import { useAutoConnection } from '@/hooks/useAutoConnection'
 import useMempoolOracle from '@/hooks/useMempoolOracle'
 import { useBlockchainStore } from '@/store/blockchain'
 import type {
@@ -41,7 +42,8 @@ async function fetchNetworkInfo(
       const rpc = new BitcoinRpc(
         serverUrl,
         rpcCredentials?.username ?? '',
-        rpcCredentials?.password ?? ''
+        rpcCredentials?.password ?? '',
+        'explorer'
       )
       height = await rpc.getBlockCount()
       source = 'backend'
@@ -50,7 +52,7 @@ async function fetchNetworkInfo(
     }
   } else if (serverBackend === 'esplora' && serverUrl) {
     try {
-      const esplora = new Esplora(serverUrl)
+      const esplora = new Esplora(serverUrl, 'explorer')
       const rawHeight = await esplora.getLatestBlockHeight()
       height = Number(rawHeight)
       source = 'backend'
@@ -60,7 +62,7 @@ async function fetchNetworkInfo(
   } else if (serverBackend === 'electrum' && serverUrl) {
     let client: ElectrumClient | null = null
     try {
-      client = ElectrumClient.fromUrl(serverUrl, network)
+      client = ElectrumClient.fromUrl(serverUrl, network, 'explorer')
       await client.init()
       const tip = await client.subscribeToBlockHeaders()
       if (tip?.height) {
@@ -144,7 +146,10 @@ export function useNetworkInfo() {
   const mempoolUrl = configsMempool[selectedNetwork]
   const oracle = useMempoolOracle(selectedNetwork)
 
-  const { data } = useQuery({
+  const isAuto = useAutoConnection()
+
+  const { data, isFetching, refetch } = useQuery({
+    enabled: isAuto,
     gcTime: 0,
     queryFn: async () => {
       const result = await fetchNetworkInfo(
@@ -174,6 +179,8 @@ export function useNetworkInfo() {
     blockHeight: data?.blockHeight ?? null,
     blockHeightSource: data?.blockHeightSource ?? 'mempool',
     feeSource: data?.feeSource ?? null,
-    nextBlockFee
+    isFetchingNetworkInfo: isFetching,
+    nextBlockFee,
+    refetchNetworkInfo: refetch
   }
 }

@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query'
-import { useShallow } from 'zustand/react/shallow'
 
 import ElectrumClient, { closeElectrumClientQuietly } from '@/api/electrum'
 import Esplora from '@/api/esplora'
@@ -7,9 +6,13 @@ import { fetchMempoolBasicData } from '@/api/explorerMempool'
 import type { MempoolBasicData } from '@/api/explorerMempool'
 import { getLocalPriceSeries, isUsablePrice } from '@/api/localPrices'
 import BitcoinRpc from '@/api/rpc'
-import { MS_PER_SECOND, SECONDS_PER_DAY } from '@/constants/time'
+import { SECONDS_PER_DAY } from '@/constants/time'
+import { useAutoConnection } from '@/hooks/useAutoConnection'
+import {
+  useExplorerNetwork,
+  useExplorerServer
+} from '@/hooks/useExplorerNetwork'
 import useMempoolOracle from '@/hooks/useMempoolOracle'
-import { useBlockchainStore } from '@/store/blockchain'
 import type { Block, MemPoolFees } from '@/types/models/Blockchain'
 import { CurrencySchema } from '@/types/models/Blockchain'
 import type {
@@ -23,7 +26,7 @@ import {
   withExplorerTimeout
 } from '@/utils/explorerTimeout'
 import { PRICE_CHART_DAYS } from '@/utils/priceChart'
-import { time } from '@/utils/time'
+import { nowInSeconds, time } from '@/utils/time'
 
 export { PRICE_CHART_DAYS }
 
@@ -72,7 +75,7 @@ async function blockFromElectrum(
   url: string,
   network: Network
 ): Promise<Partial<ChainTipData>> {
-  const client = ElectrumClient.fromUrl(url, network)
+  const client = ElectrumClient.fromUrl(url, network, 'explorer')
   try {
     await client.init()
     const tip = await client.subscribeToBlockHeaders()
@@ -103,7 +106,8 @@ async function blockFromRpc(
   const rpc = new BitcoinRpc(
     url,
     rpcCredentials?.username ?? '',
-    rpcCredentials?.password ?? ''
+    rpcCredentials?.password ?? '',
+    'explorer'
   )
   const info = await rpc.getBlockchainInfo()
   const rpcBlock = await rpc.getBlock(info.bestblockhash)
@@ -131,7 +135,7 @@ function fetchTipBlock(
     return Promise.resolve({})
   }
   if (backend === 'esplora') {
-    return blockFromEsplora(new Esplora(serverUrl))
+    return blockFromEsplora(new Esplora(serverUrl, 'explorer'))
   }
   if (backend === 'electrum') {
     return blockFromElectrum(serverUrl, network)
@@ -175,18 +179,17 @@ async function fetchChainTipData(
 }
 
 export function useChainTipData() {
-  const [selectedNetwork, configs] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork, state.configs])
-  )
-  const { server } = configs[selectedNetwork]
+  const { network, server } = useExplorerServer()
+  const isAuto = useAutoConnection(network)
 
   return useQuery({
+    enabled: isAuto,
     queryFn: () =>
       withExplorerTimeout(
         fetchChainTipData(
           server.url,
           server.backend,
-          selectedNetwork,
+          network,
           server.rpcCredentials
         ),
         server.url
@@ -195,7 +198,7 @@ export function useChainTipData() {
       'chain-tip',
       server.url,
       server.backend,
-      selectedNetwork,
+      network,
       server.rpcCredentials?.username
     ],
     retry: retryExplorerQuery,
@@ -207,8 +210,8 @@ export function useChainTipMempoolStats(
   timeRange: '2h' | '24h' | '1w',
   enabled: boolean
 ) {
-  const selectedNetwork = useBlockchainStore((state) => state.selectedNetwork)
-  const oracle = useMempoolOracle(selectedNetwork)
+  const network = useExplorerNetwork()
+  const oracle = useMempoolOracle(network)
 
   return useQuery({
     enabled,
@@ -217,15 +220,14 @@ export function useChainTipMempoolStats(
         oracle.getMempoolStatistics(timeRange),
         oracle.baseUrl
       ),
-    queryKey: ['chaintip-statistics', timeRange, selectedNetwork],
+    queryKey: ['chaintip-statistics', timeRange, network],
     retry: retryExplorerQuery,
     staleTime: time.minutes(5)
   })
 }
 
 function windowPriceHistory(series: { price: number; time: number }[]) {
-  const cutoff =
-    Math.floor(Date.now() / MS_PER_SECOND) - PRICE_CHART_DAYS * SECONDS_PER_DAY
+  const cutoff = nowInSeconds() - PRICE_CHART_DAYS * SECONDS_PER_DAY
   const window = series.filter(
     (point) => point.time >= cutoff && isUsablePrice(point.price)
   )
@@ -239,8 +241,8 @@ export function useChainTipPriceHistory(
   fiatCurrency: string,
   enabled: boolean
 ) {
-  const selectedNetwork = useBlockchainStore((state) => state.selectedNetwork)
-  const oracle = useMempoolOracle(selectedNetwork)
+  const network = useExplorerNetwork()
+  const oracle = useMempoolOracle(network)
 
   return useQuery({
     enabled,
@@ -267,7 +269,7 @@ export function useChainTipPriceHistory(
       'chaintip-price-history',
       PRICE_CHART_DAYS,
       fiatCurrency,
-      selectedNetwork
+      network
     ],
     staleTime: time.minutes(10)
   })

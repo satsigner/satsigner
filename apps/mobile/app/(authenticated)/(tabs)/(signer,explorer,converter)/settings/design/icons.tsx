@@ -63,6 +63,7 @@ function DesignIconsScreen() {
     <>
       <Stack.Screen
         options={{
+          headerRight: undefined,
           headerTitle: () => (
             <SSText uppercase>{t('settings.developer.icons')}</SSText>
           )

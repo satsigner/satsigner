@@ -1,13 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
 
 import type { MempoolOracle } from '@/api/blockchain'
 import ElectrumClient from '@/api/electrum'
 import Esplora from '@/api/esplora'
 import BitcoinRpc from '@/api/rpc'
+import { useExplorerServer } from '@/hooks/useExplorerNetwork'
 import useMempoolOracle from '@/hooks/useMempoolOracle'
-import { useBlockchainStore } from '@/store/blockchain'
 import type {
   ExplorerTransaction,
   ExplorerTxInput,
@@ -39,7 +38,11 @@ async function fetchFromElectrum(
   const shortUrl =
     url.length > 40 ? `${url.slice(0, 20)}...${url.slice(-12)}` : url
   onPhase(`Connecting to ${shortUrl}`)
-  const client = await ElectrumClient.initClientFromUrl(url)
+  const client = await ElectrumClient.initClientFromUrl(
+    url,
+    'bitcoin',
+    'explorer'
+  )
   try {
     onPhase(`Loading ${txid.slice(0, 8)}...${txid.slice(-8)}`)
     const hex = await client.getTransactionRaw(txid)
@@ -57,7 +60,7 @@ async function fetchFromEsplora(
   const shortUrl =
     url.length > 40 ? `${url.slice(0, 20)}...${url.slice(-12)}` : url
   onPhase(`Loading ${txid.slice(0, 8)}...${txid.slice(-8)} from ${shortUrl}`)
-  const esplora = new Esplora(url)
+  const esplora = new Esplora(url, 'explorer')
   const [tx, hexResult] = await Promise.all([
     esplora.getTxInfo(txid),
     esplora.getTxHex(txid).catch(() => null)
@@ -109,7 +112,8 @@ async function fetchFromRpc(
   const rpc = new BitcoinRpc(
     url,
     rpcCredentials?.username ?? '',
-    rpcCredentials?.password ?? ''
+    rpcCredentials?.password ?? '',
+    'explorer'
   )
   const hex = await rpc.getRawTransactionHex(txid)
   return explorerTxFromHex(hex, network)
@@ -134,7 +138,7 @@ async function fetchFromMempool(
     const hex = await oracle.getTransactionHex(txid)
     return explorerTxFromHex(hex, network)
   } catch {
-    const esplora = new Esplora(oracle.baseUrl)
+    const esplora = new Esplora(oracle.baseUrl, 'explorer')
     const hex = await esplora.getTxHex(txid)
     return explorerTxFromHex(hex, network)
   }
@@ -170,11 +174,8 @@ export function useExplorerTransaction(txid: string | null) {
   const [mempoolError, setMempoolError] = useState(false)
   const [loadedTxid, setLoadedTxid] = useState<string | null>(null)
 
-  const [selectedNetwork, configs] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork, state.configs])
-  )
-  const { server } = configs[selectedNetwork]
-  const oracle = useMempoolOracle(selectedNetwork)
+  const { network, server } = useExplorerServer()
+  const oracle = useMempoolOracle(network)
 
   const normalizedTxid = txid?.trim().toLowerCase() ?? null
 
@@ -198,7 +199,7 @@ export function useExplorerTransaction(txid: string | null) {
         normalizedTxid,
         server.url,
         server.backend,
-        selectedNetwork,
+        network,
         setLoadingPhase,
         server.rpcCredentials
       )
@@ -209,7 +210,7 @@ export function useExplorerTransaction(txid: string | null) {
       server.url,
       server.backend,
       server.rpcCredentials?.username,
-      selectedNetwork
+      network
     ],
     retry: retryExplorerQuery,
     staleTime: time.infinity
@@ -228,12 +229,7 @@ export function useExplorerTransaction(txid: string | null) {
 
     try {
       const result = await withExplorerTimeout(
-        fetchFromMempool(
-          normalizedTxid,
-          oracle,
-          selectedNetwork,
-          setLoadingPhase
-        ),
+        fetchFromMempool(normalizedTxid, oracle, network, setLoadingPhase),
         oracle.baseUrl
       )
       setMempoolTx(result)

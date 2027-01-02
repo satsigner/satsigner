@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useShallow } from 'zustand/react/shallow'
 
 import { fetchChainData } from '@/api/explorerChain'
+import { useAutoConnection } from '@/hooks/useAutoConnection'
 import { useBlockchainStore } from '@/store/blockchain'
 import { useSettingsStore } from '@/store/settings'
 import type { ExplorerNetwork } from '@/types/ui/dashboard'
@@ -35,8 +36,11 @@ export function useChainTip() {
   // Probes Mainnet even while Signet is shown, so the tip returns to Mainnet
   // as soon as it answers again.
   const mainnetServer = configs.bitcoin.server
+  const canProbeMainnet =
+    preferredNetwork === 'bitcoin' && Boolean(mainnetServer.url)
+  const isMainnetAuto = useAutoConnection('bitcoin')
   const mainnetProbe = useQuery({
-    enabled: preferredNetwork === 'bitcoin' && Boolean(mainnetServer.url),
+    enabled: isMainnetAuto && canProbeMainnet,
     queryFn: () => fetchChainData(mainnetServer, 'bitcoin'),
     queryKey: chainQueryKey('bitcoin', mainnetServer.url),
     refetchInterval: (query) =>
@@ -55,8 +59,9 @@ export function useChainTip() {
   // The store's cached height and fee belong to the wallet's network.
   const isWalletNetwork = network === selectedNetwork
 
+  const isAuto = useAutoConnection(network)
   const chainQuery = useQuery({
-    enabled: Boolean(server.url),
+    enabled: isAuto && Boolean(server.url),
     queryFn: () => fetchChainData(server, network),
     queryKey: chainQueryKey(network, server.url),
     retry: false,
@@ -67,14 +72,24 @@ export function useChainTip() {
   const cachedHeight =
     isWalletNetwork && lastKnownBlockHeight > 0 ? lastKnownBlockHeight : null
 
+  // On Mainnet both queries share a key, so the second call joins the first.
+  async function refetchTip() {
+    await Promise.all([
+      canProbeMainnet && mainnetProbe.refetch({ cancelRefetch: false }),
+      server.url && chainQuery.refetch({ cancelRefetch: false })
+    ])
+  }
+
   return {
     chainQuery,
     height: liveHeight ?? cachedHeight,
+    isAuto,
     isFallback,
     isWalletNetwork,
     liveHeight,
     network,
     preferredNetwork,
+    refetchTip,
     server,
     timestampSec: chainQuery.data?.timestamp ?? null
   }

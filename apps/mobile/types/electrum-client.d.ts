@@ -8,6 +8,10 @@ declare module 'electrum-client' {
       protocol: string,
       options: Record<string, unknown>
     )
+    /** Server the client was constructed with. */
+    host: string
+    port: number
+    _protocol: string
     timeout?: NodeJS.Timeout
     timeLastCall: number
     socket?: {
@@ -48,10 +52,13 @@ declare module 'electrum-client' {
     blockchainScripthash_getHistoryBatch(
       scriptHashes: string[]
     ): Promise<{ param: string; result?: unknown; error?: unknown }[]>
+    /** Generic JSON-RPC request; every typed method goes through it. */
+    request(method: string, params: unknown[]): Promise<unknown>
     /** Generic JSON-RPC batch request (`method`, `params` list). */
     requestBatch(
       method: string,
-      params: string[]
+      params: string[],
+      secondParam?: unknown
     ): Promise<{ param: string; result?: unknown; error?: unknown }[]>
     blockchainScripthash_getMempool(
       scriptHash: string

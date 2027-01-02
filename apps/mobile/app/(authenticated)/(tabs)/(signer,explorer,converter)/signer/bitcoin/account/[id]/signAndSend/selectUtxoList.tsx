@@ -11,19 +11,20 @@ import SSIconButton from '@/components/SSIconButton'
 import SSPartialSpendReuseBanner from '@/components/SSPartialSpendReuseBanner'
 import SSSeparator from '@/components/SSSeparator'
 import SSSortDirectionToggle from '@/components/SSSortDirectionToggle'
-import SSStyledSatText from '@/components/SSStyledSatText'
 import SSText from '@/components/SSText'
 import SSUtxoItem from '@/components/SSUtxoItem'
 import SSUtxoListControlsModal from '@/components/SSUtxoListControlsModal'
+import SSUtxoSelectionSummary from '@/components/SSUtxoSelectionSummary'
+import { PRIVACY_MASK } from '@/constants/privacy'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
+import { useSignAndSendAccount } from '@/hooks/useSignAndSendAccount'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import { useSettingsStore } from '@/store/settings'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import { useUtxoListControlsStore } from '@/store/utxoListControls'
-import { Colors, Layout, Typography } from '@/styles'
+import { Colors, Layout } from '@/styles'
 import type { Direction } from '@/types/logic/sort'
 import type { Utxo } from '@/types/models/Utxo'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
@@ -33,7 +34,6 @@ import {
   getSelectableReuseUtxos
 } from '@/utils/addressExposure'
 import { toggleUtxoExcluded } from '@/utils/excludeUtxo'
-import { satsToFiat } from '@/utils/fiat'
 import { formatNumber } from '@/utils/format'
 import { getUtxoOutpoint, sumUtxoValues } from '@/utils/utxo'
 import {
@@ -64,9 +64,7 @@ export default function SelectUtxoList() {
   const { id } = useLocalSearchParams<AccountSearchParams>()
   const insets = useSafeAreaInsets()
 
-  const account = useAccountsStore(
-    (state) => state.accounts.find((entry) => entry.id === id)!
-  )
+  const account = useSignAndSendAccount(id)
   const flagTaprootExposure = useSettingsStore(
     (state) => state.flagTaprootExposure
   )
@@ -74,8 +72,7 @@ export default function SelectUtxoList() {
     taprootExposed: flagTaprootExposure
   })
   const display = useDisplayPreferences()
-  const { btcPrice, currencyUnit, fiatCurrency, fiatEnabled, useZeroPadding } =
-    display
+  const { currencyUnit, privacyMode, useZeroPadding } = display
   const zeroPadding = useZeroPadding || currencyUnit === 'btc'
   const [inputs, hasInput, addInput, removeInput] = useTransactionBuilderStore(
     useShallow((state) => [
@@ -283,67 +280,13 @@ export default function SelectUtxoList() {
               </SSIconButton>
             </SSHStack>
           </SSHStack>
-          <SSVStack itemsCenter gap="sm">
-            <SSVStack itemsCenter gap="xs">
-              <SSText>
-                {inputs.size} {t('common.of').toLowerCase()}{' '}
-                {selectableUtxos.length} {t('common.selected').toLowerCase()}
-              </SSText>
-              <SSHStack gap="xs">
-                <SSText size="xxs" style={{ color: Colors.gray[400] }}>
-                  {t('common.total')}
-                </SSText>
-                <SSText size="xxs" style={{ color: Colors.gray[75] }}>
-                  {formatNumber(utxosTotalValue, 0, zeroPadding)}
-                </SSText>
-                <SSText size="xxs" style={{ color: Colors.gray[400] }}>
-                  {currencyUnit === 'btc'
-                    ? t('bitcoin.btc')
-                    : t('bitcoin.sats')}
-                </SSText>
-                <SSText size="xxs" style={{ color: Colors.gray[75] }}>
-                  {formatNumber(
-                    satsToFiat(utxosTotalValue, btcPrice, fiatEnabled),
-                    2
-                  )}
-                </SSText>
-                <SSText size="xxs" style={{ color: Colors.gray[400] }}>
-                  {fiatCurrency}
-                </SSText>
-              </SSHStack>
-            </SSVStack>
-            <SSVStack itemsCenter gap="none">
-              <SSHStack gap="xs" style={{ alignItems: 'baseline' }}>
-                <SSText size="7xl" color="white" style={{ lineHeight: 62 }}>
-                  <SSStyledSatText
-                    amount={utxosSelectedValue || 0}
-                    decimals={0}
-                    useZeroPadding={useZeroPadding}
-                    currency={currencyUnit}
-                    textSize="7xl"
-                    weight="ultralight"
-                    letterSpacing={Typography.amountLetterSpacing.header}
-                  />
-                </SSText>
-                <SSText size="xl" color="muted">
-                  {currencyUnit === 'btc'
-                    ? t('bitcoin.btc')
-                    : t('bitcoin.sats')}
-                </SSText>
-              </SSHStack>
-              <SSHStack gap="xs" style={{ alignItems: 'baseline' }}>
-                <SSText size="md" color="muted">
-                  {formatNumber(
-                    satsToFiat(utxosSelectedValue, btcPrice, fiatEnabled),
-                    2
-                  )}
-                </SSText>
-                <SSText size="xs" style={{ color: Colors.gray[500] }}>
-                  {fiatCurrency}
-                </SSText>
-              </SSHStack>
-            </SSVStack>
-          </SSVStack>
+          <SSUtxoSelectionSummary
+            {...display}
+            selectableCount={selectableUtxos.length}
+            selectedCount={inputs.size}
+            selectedSats={utxosSelectedValue}
+            totalSats={utxosTotalValue}
+          />
         </SSVStack>
       </View>
       <SSSeparator color="grayDark" style={{ marginTop: 12, width: '100%' }} />
@@ -360,16 +303,21 @@ export default function SelectUtxoList() {
         <View style={{ flexShrink: 1, minWidth: 0 }}>
           <SSButton
             variant="ghost"
+            shrinkLabelToFit
             label={`${
               selectedAllUtxos
                 ? t('common.deselectAll').toUpperCase()
                 : t('common.selectAll').toUpperCase()
-            } ${formatNumber(utxosTotalValue, 0, zeroPadding)} ${
-              currencyUnit === 'btc' ? t('bitcoin.btc') : t('bitcoin.sats')
-            }`}
+            } ${
+              privacyMode
+                ? PRIVACY_MASK
+                : formatNumber(utxosTotalValue, 0, zeroPadding)
+            } ${currencyUnit === 'btc' ? t('bitcoin.btc') : t('bitcoin.sats')}`}
             style={{ alignSelf: 'flex-start', width: undefined }}
             textStyle={{
               color: Colors.gray[75],
+              letterSpacing: 0,
+              paddingHorizontal: 0,
               textAlign: 'left',
               textDecorationLine: 'underline',
               textTransform: 'none'
@@ -479,7 +427,7 @@ export default function SelectUtxoList() {
           variant="secondary"
           disabled={!hasSelectedUtxos}
           style={[
-            { opacity: 100, width: '92%' },
+            { opacity: 1, width: '92%' },
             !hasSelectedUtxos && {
               backgroundColor: Colors.gray[700]
             }

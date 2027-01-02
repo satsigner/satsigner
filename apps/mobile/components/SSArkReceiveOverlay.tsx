@@ -14,18 +14,17 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Path } from 'react-native-svg'
-import { useShallow } from 'zustand/react/shallow'
 
+import SSAmountDisplay from '@/components/SSAmountDisplay'
 import SSButton from '@/components/SSButton'
-import SSStyledSatText from '@/components/SSStyledSatText'
 import SSText from '@/components/SSText'
+import { PRIVACY_MASK } from '@/constants/privacy'
 import { useMountEffect } from '@/hooks/useMountEffect'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useArkReceiveOverlayStore } from '@/store/arkReceiveOverlay'
-import { usePriceStore } from '@/store/price'
 import { Colors, Layout } from '@/styles'
 import type { ArkReceiveOverlayEvent } from '@/types/models/Ark'
+import type { DisplayPreferences } from '@/types/ui/displayPreferences'
 import { formatFiatPrice } from '@/utils/format'
 
 const AnimatedCircle = createAnimatedComponent(Circle)
@@ -137,36 +136,50 @@ function ReceiveCheckIcon() {
   )
 }
 
-function ReceiveOverlayContent({
-  event,
-  pendingCount
-}: {
+type ReceiveOverlayContentProps = Pick<
+  DisplayPreferences,
+  | 'btcPrice'
+  | 'currencyUnit'
+  | 'fiatCurrency'
+  | 'privacyMode'
+  | 'useZeroPadding'
+> & {
   event: ArkReceiveOverlayEvent
   pendingCount: number
-}) {
-  const dismissReceive = useArkReceiveOverlayStore(
-    (state) => state.dismissReceive
-  )
-  const [fiatCurrency, btcPrice] = usePriceStore(
-    useShallow((state) => [state.fiatCurrency, state.btcPrice])
-  )
+  onDismiss: () => void
+}
+
+type SSArkReceiveOverlayProps = Omit<ReceiveOverlayContentProps, 'event'> & {
+  event?: ArkReceiveOverlayEvent
+}
+
+function ReceiveOverlayContent({
+  event,
+  pendingCount,
+  btcPrice,
+  currencyUnit,
+  fiatCurrency,
+  privacyMode,
+  useZeroPadding,
+  onDismiss
+}: ReceiveOverlayContentProps) {
   const insets = useSafeAreaInsets()
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener(
       'hardwareBackPress',
       () => {
-        dismissReceive()
+        onDismiss()
         return true
       }
     )
     return () => subscription.remove()
-  }, [dismissReceive])
+  }, [onDismiss])
 
-  const fiatDisplay =
-    btcPrice > 0
-      ? `${formatFiatPrice(event.amountSats, btcPrice)} ${fiatCurrency}`
-      : ''
+  const fiatAmount = privacyMode
+    ? PRIVACY_MASK
+    : formatFiatPrice(event.amountSats, btcPrice)
+  const fiatDisplay = btcPrice > 0 ? `${fiatAmount} ${fiatCurrency}` : ''
 
   return (
     <Animated.View
@@ -192,16 +205,17 @@ function ReceiveOverlayContent({
                 {t('ark.notifications.receivedTitle')}
               </SSText>
               <SSVStack gap="none" itemsCenter>
-                <SSStyledSatText
+                <SSAmountDisplay
                   amount={event.amountSats}
+                  currency={currencyUnit}
+                  privacyMode={privacyMode}
                   type="receive"
                   noColor={false}
                   textSize="7xl"
+                  unitSize="lg"
+                  useZeroPadding={useZeroPadding}
                   weight="light"
                 />
-                <SSText size="lg" color="muted">
-                  {t('bitcoin.sats')}
-                </SSText>
               </SSVStack>
             </SSVStack>
           </Animated.View>
@@ -234,7 +248,7 @@ function ReceiveOverlayContent({
           <SSButton
             label={t('common.dismiss')}
             variant="outline"
-            onPress={dismissReceive}
+            onPress={onDismiss}
           />
         </Animated.View>
       </SSVStack>
@@ -242,11 +256,10 @@ function ReceiveOverlayContent({
   )
 }
 
-export default function SSArkReceiveOverlay() {
-  const [event, pendingCount] = useArkReceiveOverlayStore(
-    useShallow((state) => [state.queue[0], state.queue.length - 1])
-  )
-
+export default function SSArkReceiveOverlay({
+  event,
+  ...contentProps
+}: SSArkReceiveOverlayProps) {
   if (!event) {
     return null
   }
@@ -255,7 +268,7 @@ export default function SSArkReceiveOverlay() {
     <ReceiveOverlayContent
       key={`${event.accountId}:${event.movementId}`}
       event={event}
-      pendingCount={pendingCount}
+      {...contentProps}
     />
   )
 }

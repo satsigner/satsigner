@@ -44,12 +44,12 @@ export class PrivateKeyDescriptorError extends AppError {
   override name = 'PrivateKeyDescriptorError'
 }
 
-export function getCleanXpub(xpubWithPrefix: string): string {
+function getCleanXpub(xpubWithPrefix: string): string {
   const xpubMatch = xpubWithPrefix.match(/\]([txyzuv]pub[a-zA-Z0-9]{107})$/)
   return xpubMatch ? xpubMatch[1] : xpubWithPrefix
 }
 
-export function getOriginDerivation(text: string) {
+function getOriginDerivation(text: string) {
   const originMatch = text.match(/^\[([0-9a-fA-F]{8})\/([^\]]+)\]/)
   if (!originMatch) {
     return null

@@ -37,6 +37,11 @@ import SSStyledSatText from '@/components/SSStyledSatText'
 import SSText from '@/components/SSText'
 import SSTransactionTypeIcon from '@/components/SSTransactionTypeIcon'
 import {
+  HEADER_CHROME_EDGE_NUDGE,
+  HEADER_CHROME_HIT_BOX,
+  HEADER_ICON_STROKE
+} from '@/constants/headerChrome'
+import {
   LIGHTNING_BUBBLE_CHART_BLEED_MARGIN_FRAC,
   LIGHTNING_BUBBLE_CHART_LAYOUT_MAX_SIZE_PX,
   LIGHTNING_BUBBLE_CHART_LAYOUT_MIN_SIZE_PX,
@@ -57,7 +62,7 @@ import { t } from '@/locales'
 import { Colors, Sizes, Typography } from '@/styles'
 import type { LNDCombinedTransaction } from '@/types/models/Lightning'
 import { satsToFiat } from '@/utils/fiat'
-import { formatNumber, truncate } from '@/utils/format'
+import { formatNumber, getCurrencyUnitLabel, truncate } from '@/utils/format'
 import type { LightningBubbleChannelRow } from '@/utils/lightningChannelsBubbleLayout'
 import {
   lightningChannelHref,
@@ -171,8 +176,14 @@ export default function NodeDetailPage() {
   const { width } = useWindowDimensions()
   const params = useLocalSearchParams<{ alias: string; pubkey: string }>()
   const { channels, isConnecting, isConnected } = useLND()
-  const { btcPrice, fiatCurrency, fiatEnabled, privacyMode } =
-    useDisplayPreferences()
+  const {
+    btcPrice,
+    currencyUnit,
+    fiatCurrency,
+    fiatEnabled,
+    privacyMode,
+    useZeroPadding
+  } = useDisplayPreferences()
   const nowMs = useNow()
 
   const contentHandler = useContentHandler({
@@ -368,8 +379,11 @@ export default function NodeDetailPage() {
             ) : (
               <SSStyledSatText
                 amount={totalBalance}
+                currency={currencyUnit}
                 decimals={0}
+                singleLine
                 textSize="md"
+                useZeroPadding={useZeroPadding}
                 weight="light"
               />
             )}
@@ -395,8 +409,11 @@ export default function NodeDetailPage() {
             ) : (
               <SSStyledSatText
                 amount={channelBalance}
+                currency={currencyUnit}
                 decimals={0}
+                singleLine
                 textSize="5xl"
+                useZeroPadding={useZeroPadding}
                 weight="light"
               />
             )}
@@ -414,8 +431,11 @@ export default function NodeDetailPage() {
             ) : (
               <SSStyledSatText
                 amount={onchainBalance}
+                currency={currencyUnit}
                 decimals={0}
+                singleLine
                 textSize="md"
+                useZeroPadding={useZeroPadding}
                 weight="light"
               />
             )}
@@ -555,8 +575,10 @@ export default function NodeDetailPage() {
             ) : (
               <SSStyledSatText
                 amount={Math.abs(tx.amount)}
+                currency={currencyUnit}
                 decimals={0}
                 textSize="md"
+                useZeroPadding={useZeroPadding}
                 weight="light"
                 type={transactionType}
                 noColor={isNonNormal}
@@ -567,7 +589,7 @@ export default function NodeDetailPage() {
               size="xs"
               style={styles.transactionSatsSuffix}
             >
-              {t('bitcoin.sats').toLowerCase()}
+              {getCurrencyUnitLabel(currencyUnit)}
             </SSText>
             <SSText
               color="muted"
@@ -675,23 +697,17 @@ export default function NodeDetailPage() {
     const displayedTxs = transactions.slice(start, end)
 
     return (
-      <SSVStack style={styles.section}>
-        <ScrollView
-          style={styles.scrollView}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {displayedTxs.map((tx) => renderTxRow(tx))}
+      <SSVStack gap="md">
+        {displayedTxs.map((tx) => renderTxRow(tx))}
 
-          {transactions.length > end ? (
-            <SSButton
-              label={t('lightning.node.loadMore')}
-              onPress={handleLoadMore}
-              variant="outline"
-              style={styles.loadMoreButton}
-            />
-          ) : null}
-        </ScrollView>
+        {transactions.length > end ? (
+          <SSButton
+            label={t('lightning.node.loadMore')}
+            onPress={handleLoadMore}
+            variant="outline"
+            style={styles.loadMoreButton}
+          />
+        ) : null}
       </SSVStack>
     )
   }
@@ -731,23 +747,17 @@ export default function NodeDetailPage() {
     const displayedOnchain = onchainTxs.slice(start, end)
 
     return (
-      <SSVStack style={styles.section}>
-        <ScrollView
-          style={styles.scrollView}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {displayedOnchain.map((tx) => renderTxRow(tx))}
+      <SSVStack gap="md">
+        {displayedOnchain.map((tx) => renderTxRow(tx))}
 
-          {onchainTxs.length > end ? (
-            <SSButton
-              label={t('lightning.node.loadMore')}
-              onPress={handleLoadMoreOnchain}
-              variant="outline"
-              style={styles.loadMoreButton}
-            />
-          ) : null}
-        </ScrollView>
+        {onchainTxs.length > end ? (
+          <SSButton
+            label={t('lightning.node.loadMore')}
+            onPress={handleLoadMoreOnchain}
+            variant="outline"
+            style={styles.loadMoreButton}
+          />
+        ) : null}
       </SSVStack>
     )
   }
@@ -1155,7 +1165,10 @@ export default function NodeDetailPage() {
         options={{
           headerRight: () => (
             <SSIconButton
-              style={{ marginRight: 16 }}
+              style={[
+                HEADER_CHROME_HIT_BOX,
+                { marginRight: -HEADER_CHROME_EDGE_NUDGE }
+              ]}
               onPress={() =>
                 router.push({
                   params: { alias: params.alias },
@@ -1165,7 +1178,7 @@ export default function NodeDetailPage() {
             >
               <SSIconLightning
                 height={17}
-                stroke="#828282"
+                stroke={HEADER_ICON_STROKE}
                 strokeWidth={1}
                 width={12}
               />

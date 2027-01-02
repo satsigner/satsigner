@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import type { QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
 import { getWalletData } from '@/api/bdk'
-import { useAccountsStore } from '@/store/accounts'
+import { useAccount } from '@/hooks/useAccount'
 import { useWalletsStore } from '@/store/wallets'
 import type { Account } from '@/types/models/Account'
 import { appNetworkToBdkNetwork } from '@/utils/bitcoin'
@@ -46,35 +47,50 @@ function accountWalletQueryKey(id: Account['id'], loaded: boolean) {
   return ['account-wallet', id, loaded ? 'loaded' : 'missing']
 }
 
+function reloadAccountWallet(queryClient: QueryClient, id: Account['id']) {
+  return queryClient.refetchQueries({
+    queryKey: accountWalletQueryKey(id, false)
+  })
+}
+
 // Every screen of an account shares one load: several wallets opened on the
 // same database would race each other. The key follows whether the wallet is
 // loaded, so a wallet removed later (rescan) is loaded again. A failed load
 // stays stale, so the next screen to open or the app coming back retries it.
-const useGetAccountWallet = (id: Account['id']) => {
+function useAccountWalletLoad(id: Account['id']) {
+  const queryClient = useQueryClient()
   const [wallet] = useWalletsStore(useShallow((state) => [state.wallets[id]]))
 
-  const account = useAccountsStore((state) =>
-    state.accounts.find((a) => a.id === id)
-  )
+  const account = useAccount(id)
 
-  useQuery({
-    enabled: !wallet && canLoadAccountWallet(account),
+  const canLoad = canLoadAccountWallet(account)
+  const { data: loaded, isFetching } = useQuery({
+    enabled: !wallet && canLoad,
     gcTime: 0,
     queryFn: () => (account ? loadAccountWallet(account) : false),
     queryKey: accountWalletQueryKey(id, Boolean(wallet)),
     retry: false
   })
 
-  return wallet
+  const hasLoadFailed = loaded === false && !isFetching
+
+  return {
+    hasFailed: !wallet && (!canLoad || hasLoadFailed),
+    reload: () => reloadAccountWallet(queryClient, id),
+    wallet
+  }
+}
+
+function useGetAccountWallet(id: Account['id']) {
+  return useAccountWalletLoad(id).wallet
 }
 
 /** Retries a failed wallet load, e.g. on pull-to-refresh. */
 function useAccountWalletReload(id: Account['id']) {
   const queryClient = useQueryClient()
-  return () =>
-    queryClient.refetchQueries({ queryKey: accountWalletQueryKey(id, false) })
+  return () => reloadAccountWallet(queryClient, id)
 }
 
-export { useAccountWalletReload }
+export { useAccountWalletLoad, useAccountWalletReload }
 
 export default useGetAccountWallet

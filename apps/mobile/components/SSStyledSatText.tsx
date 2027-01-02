@@ -1,7 +1,7 @@
 import { Colors } from '@/styles'
 import { getDigitLineHeight } from '@/styles/sizes'
 import type { TextFontSize, TextFontWeight } from '@/styles/sizes'
-import { formatNumber } from '@/utils/format'
+import { formatSpacedSatsAmount } from '@/utils/format'
 
 import SSText from './SSText'
 
@@ -16,6 +16,8 @@ type SSStyledSatTextProps = {
   textSize?: TextFontSize
   weight?: TextFontWeight
   letterSpacing?: number
+  /** Shrinks the amount to fit instead of wrapping at the digit groups. */
+  singleLine?: boolean
 }
 
 function SSStyledSatText({
@@ -28,11 +30,16 @@ function SSStyledSatText({
   showSign = true,
   textSize = '3xl',
   weight = 'regular',
-  letterSpacing = -0.1
+  letterSpacing = -0.1,
+  singleLine = false
 }: SSStyledSatTextProps) {
   const zeroPadding = useZeroPadding || currency === 'btc'
-  const formatted = formatNumber(amount, decimals, zeroPadding)
-  const spacedFormatted = formatted.replaceAll(/(\d)(?=(\d{3})+(?!\d))/g, '$1 ')
+  const spacedFormatted = formatSpacedSatsAmount(
+    amount,
+    decimals,
+    currency,
+    useZeroPadding
+  )
 
   const firstNonZeroIndex =
     spacedFormatted.search(/[1-9]/) === -1
@@ -60,7 +67,11 @@ function SSStyledSatText({
       : Colors.mainGreen
 
   return (
-    <SSText size={textSize}>
+    <SSText
+      adjustsFontSizeToFit={singleLine}
+      numberOfLines={singleLine ? 1 : undefined}
+      size={textSize}
+    >
       {type === 'send' && !noColor && showSign && (
         <SSText
           size={textSize}

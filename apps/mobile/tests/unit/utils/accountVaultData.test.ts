@@ -19,6 +19,7 @@ jest.mock<typeof import('react-native-quick-crypto')>(
   }
 )
 
+import { required } from '@/tests/utils/required'
 import type { Account } from '@/types/models/Account'
 import {
   createLockedAccountStub,
@@ -149,11 +150,10 @@ describe('accountVaultData', () => {
 
   it('opens and hydrates full account data with dates restored', () => {
     const envelope = sealAccountData(sampleAccount, PASSWORD_KEY)
-    const opened = openAccountData(envelope, PASSWORD_KEY.key)
-    expect(opened).not.toBeNull()
+    const opened = required(openAccountData(envelope, PASSWORD_KEY.key))
 
     const stub = createLockedAccountStub(sampleAccount)
-    const hydrated = hydrateUnlockedAccount(stub, opened!)
+    const hydrated = hydrateUnlockedAccount(stub, opened)
 
     expect(hydrated.summary.balance).toBe(50_000)
     expect(hydrated.labels['tx-1']?.label).toBe('Salary')
@@ -172,10 +172,9 @@ describe('accountVaultData', () => {
       { ...sampleAccount, syncStatus: 'syncing' },
       PASSWORD_KEY
     )
-    const opened = openAccountData(envelope, PASSWORD_KEY.key)
-    expect(opened).not.toBeNull()
+    const opened = required(openAccountData(envelope, PASSWORD_KEY.key))
 
-    const hydrated = hydrateUnlockedAccount(sampleAccount, opened!)
+    const hydrated = hydrateUnlockedAccount(sampleAccount, opened)
 
     expect(hydrated.syncStatus).toBe('synced')
   })

@@ -28,7 +28,15 @@ function SSPublicServerWarningModal({
 }: SSPublicServerWarningModalProps) {
   const isRestore = reason === 'restore'
   return (
-    <SSModal visible={visible} fullOpacity showLabel={false} onClose={onCancel}>
+    // A restored server waits for the user to keep it or change it, so back
+    // must not pick for them.
+    <SSModal
+      visible={visible}
+      fullOpacity
+      showLabel={false}
+      dismissible={!isRestore}
+      onClose={onCancel}
+    >
       <SSVStack gap="xl" style={styles.content}>
         <SSVStack gap="md" itemsCenter>
           <SSIconWarning width={WARNING_ICON_SIZE} height={WARNING_ICON_SIZE} />

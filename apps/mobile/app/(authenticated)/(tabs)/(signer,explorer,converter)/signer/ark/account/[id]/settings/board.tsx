@@ -1,5 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import type { ViewInstance } from 'react-native'
 import { toast } from 'sonner-native'
@@ -7,14 +8,17 @@ import { useShallow } from 'zustand/react/shallow'
 
 import SSAmountInput from '@/components/SSAmountInput'
 import SSArkBoardTimeNotice from '@/components/SSArkBoardTimeNotice'
+import SSArkOnchainWalletNotice from '@/components/SSArkOnchainWalletNotice'
 import SSButton from '@/components/SSButton'
 import SSLoader from '@/components/SSLoader'
+import SSNotice from '@/components/SSNotice'
 import SSPairedTabs from '@/components/SSPairedTabs'
 import SSShareableQR from '@/components/SSShareableQR'
 import SSShareButton from '@/components/SSShareButton'
 import SSText from '@/components/SSText'
 import SSWalletSourceRow from '@/components/SSWalletSourceRow'
 import { DUST_LIMIT } from '@/constants/btc'
+import { useArkAccount } from '@/hooks/useArkAccount'
 import {
   useArkBoardMutation,
   useArkOnchainAddress,
@@ -25,9 +29,14 @@ import {
 } from '@/hooks/useArkBoard'
 import { useArkBoardDeposit } from '@/hooks/useArkBoardDeposit'
 import { useArkBoardFromAccount } from '@/hooks/useArkBoardFromAccount'
-import { useArkBoardPayjoin } from '@/hooks/useArkBoardPayjoin'
+import {
+  hasLiveBoardPayjoin,
+  useArkBoardPayjoin
+} from '@/hooks/useArkBoardPayjoin'
 import { useArkFeeEstimate } from '@/hooks/useArkFeeEstimate'
+import { useArkOnchainWalletConflict } from '@/hooks/useArkOnchainWalletConflict'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
+import { useNow } from '@/hooks/useNow'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
@@ -45,15 +54,18 @@ import {
 import type { ArkBoardValidationReason } from '@/utils/arkBoard'
 import {
   matchingUnbroadcastBoardTxid,
+  pendingBoardRowStatus,
   txidFromSignedDraft
 } from '@/utils/arkBoardDeposit'
 import {
   getArkBoardSources,
+  hasExternalSigners,
   resolveArkBoardSource
 } from '@/utils/arkBoardSource'
 import type { ArkBoardSource } from '@/utils/arkBoardSource'
 import { setClipboard } from '@/utils/clipboard'
-import { formatNumber, formatTxId } from '@/utils/format'
+import { formatMaskedNumber, formatNumber, formatTxId } from '@/utils/format'
+import { formatPayjoinExpiringLabel } from '@/utils/payjoinExpiry'
 
 const DEPOSIT_QR_SIZE = 200
 const PAYJOIN_LOADER_SIZE = 18
@@ -79,13 +91,63 @@ function sourceSubtitle(source: ArkBoardSource): string {
   return getAccountKindLabel(source)
 }
 
+type BoardPayjoinNoticeProps = {
+  children?: ReactNode
+  color?: string
+  onNewQr: () => void
+  starting: boolean
+  title: string
+}
+
+function BoardPayjoinNotice({
+  children,
+  color = Colors.white,
+  onNewQr,
+  starting,
+  title
+}: BoardPayjoinNoticeProps) {
+  return (
+    <SSVStack gap="sm" itemsCenter style={styles.qrContainer}>
+      <SSText size="sm" center style={{ color }}>
+        {title}
+      </SSText>
+      {children}
+      <SSButton
+        label={t('ark.board.payjoinNewQr')}
+        loading={starting}
+        onPress={onNewQr}
+        variant="outline"
+      />
+    </SSVStack>
+  )
+}
+
+type BoardPayjoinExpiryProps = {
+  expiresAt?: number
+}
+
+// Mounts with its QR, so the clock starts at the time the QR appears.
+function BoardPayjoinExpiry({ expiresAt }: BoardPayjoinExpiryProps) {
+  const nowMs = useNow()
+  const label = formatPayjoinExpiringLabel(expiresAt, nowMs)
+  if (!label) {
+    return null
+  }
+  return (
+    <SSText color="muted" size="xs" center>
+      {label}
+    </SSText>
+  )
+}
+
 export default function ArkBoardPage() {
   const { btcPrice, fiatCurrency, fiatEnabled, privacyMode } =
     useDisplayPreferences()
   const router = useRouter()
   const { id } = useLocalSearchParams<{ id: string }>()
-  const account = useArkStore(
-    useShallow((state) => state.accounts.find((a) => a.id === id))
+  const account = useArkAccount(id)
+  const autoBoardDisabled = useArkStore((state) =>
+    state.autoBoardDisabledIds.includes(id)
   )
   const bitcoinAccounts = useAccountsStore((state) => state.accounts)
 
@@ -96,8 +158,12 @@ export default function ArkBoardPage() {
   const boardMutation = useArkBoardMutation(id)
   const onchainSpendInFlight = useArkOnchainSpendInFlight(id)
   const boardFromAccount = useArkBoardFromAccount(id)
+  const { conflict } = useArkOnchainWalletConflict(id)
   const { linkedAccount, resumeLinkedBroadcast } = useArkBoardDeposit(account)
-  const boardPayjoin = useArkBoardPayjoin(account)
+  const [tab, setTab] = useState<BoardTab>(() =>
+    hasLiveBoardPayjoin(id) ? 'payjoin' : 'wallet'
+  )
+  const boardPayjoin = useArkBoardPayjoin(account, tab === 'payjoin')
   const [
     builderAccountId,
     builderBroadcasted,
@@ -115,7 +181,6 @@ export default function ArkBoardPage() {
   )
 
   const [amountSats, setAmountSats] = useState(0)
-  const [tab, setTab] = useState<BoardTab>('wallet')
   const [pickedSourceId, setPickedSourceId] = useState<string>()
   const qrRef = useRef<ViewInstance>(null)
 
@@ -127,6 +192,10 @@ export default function ArkBoardPage() {
   )
   const pendingBoards = pendingBoardsQuery.data ?? []
   const depositAddress = addressQuery.data
+  const boardingWalletNextStep =
+    autoBoardDisabled || conflict
+      ? t('ark.board.boardingWalletNextStep')
+      : t('ark.board.boardingWalletNextStepAuto')
   const activeTab =
     tab === 'payjoin' && !boardPayjoin.available ? 'address' : tab
   const savedLinkedDraft = linkedAccount
@@ -143,7 +212,6 @@ export default function ArkBoardPage() {
       savedLinkedDraft?.signedTx
     )
   })
-  const showResumeBroadcast = !!resumeTxid && !!linkedAccount
 
   const minAmountSats = Math.max(DUST_LIMIT, minBoardAmountSats ?? 0)
   const sources = account
@@ -171,8 +239,7 @@ export default function ArkBoardPage() {
     fromBoardingWallet && validation.valid ? amountSats >= availableSats : false
   const showMainnetWarning = fromAccount && account?.network === 'bitcoin'
   const showExternalSignerWarning =
-    selectedSource?.kind === 'account' &&
-    selectedSource.policyType !== 'singlesig'
+    selectedSource !== undefined && hasExternalSigners(selectedSource)
 
   const feeQuery = useArkFeeEstimate({
     accountId: id,
@@ -295,6 +362,7 @@ export default function ArkBoardPage() {
             }
             onChange={setTab}
           />
+          <SSArkOnchainWalletNotice conflict={conflict} />
 
           {activeTab === 'wallet' ? (
             <SSVStack gap="lg">
@@ -426,7 +494,9 @@ export default function ArkBoardPage() {
           {activeTab === 'address' ? (
             <SSVStack gap="xs">
               <SSText color="muted" size="xs">
-                {t('ark.board.depositDescription')}
+                {t('ark.board.depositDescription', {
+                  nextStep: boardingWalletNextStep
+                })}
               </SSText>
               <SSArkBoardTimeNotice
                 confirmationsTimeLabel={confirmationsTimeLabel}
@@ -434,7 +504,7 @@ export default function ArkBoardPage() {
               {pendingSats > 0 && (
                 <SSText color="muted" size="xs">
                   {t('ark.board.balancePendingHint', {
-                    amount: formatNumber(pendingSats),
+                    amount: formatMaskedNumber(pendingSats, privacyMode),
                     unit: t('bitcoin.sats')
                   })}
                 </SSText>
@@ -486,54 +556,92 @@ export default function ArkBoardPage() {
           {activeTab === 'payjoin' ? (
             <SSVStack gap="sm">
               <SSText color="muted" size="xs">
-                {t('ark.board.payjoinDescription')}
+                {t(boardPayjoin.guidanceKeys.description, {
+                  nextStep: boardingWalletNextStep
+                })}
               </SSText>
+              {minBoardAmountSats !== undefined &&
+              !boardPayjoin.paysBoardAddress ? (
+                <SSText color="muted" size="xs">
+                  {t('ark.board.payjoinMinimumHint', {
+                    amount: formatNumber(minAmountSats),
+                    unit: t('bitcoin.sats')
+                  })}
+                </SSText>
+              ) : null}
               <SSArkBoardTimeNotice
                 confirmationsTimeLabel={confirmationsTimeLabel}
               />
-              {boardPayjoin.expired ? (
-                <SSVStack gap="sm" itemsCenter style={styles.qrContainer}>
-                  <SSText size="sm" center>
-                    {t('ark.board.payjoinExpired')}
-                  </SSText>
-                  {pendingBoards.length > 0 ? (
-                    <SSText color="muted" size="xs" center>
-                      {t('ark.board.payjoinExpiredPendingHint')}
-                    </SSText>
-                  ) : null}
-                  {showResumeBroadcast ? null : (
-                    <SSButton
-                      label={t('ark.board.payjoinNewQr')}
-                      onPress={handleRestartPayjoin}
-                      variant="outline"
-                    />
-                  )}
-                </SSVStack>
-              ) : boardPayjoin.error ? (
-                <SSVStack gap="sm" itemsCenter style={styles.qrContainer}>
-                  <SSText size="sm" center style={{ color: Colors.warning }}>
-                    {t('ark.board.payjoinError')}
-                  </SSText>
+              {pendingSats > 0 && (
+                <SSText size="xs">
+                  {t('ark.board.boardingWalletUnconfirmed', {
+                    amount: formatMaskedNumber(pendingSats, privacyMode),
+                    unit: t('bitcoin.sats')
+                  })}
+                </SSText>
+              )}
+              {confirmedSats > 0 && (
+                <SSText size="xs">
+                  {t('ark.board.boardingWalletConfirmed', {
+                    amount: formatMaskedNumber(confirmedSats, privacyMode),
+                    unit: t('bitcoin.sats')
+                  })}
+                </SSText>
+              )}
+              {boardPayjoin.error ? (
+                <BoardPayjoinNotice
+                  color={Colors.warning}
+                  onNewQr={handleRestartPayjoin}
+                  starting={boardPayjoin.starting}
+                  title={t('ark.board.payjoinError')}
+                >
                   <SSText color="muted" size="xs" center>
                     {boardPayjoin.error}
                   </SSText>
-                  <SSButton
-                    label={t('ark.board.payjoinNewQr')}
-                    onPress={handleRestartPayjoin}
-                    variant="outline"
-                  />
-                </SSVStack>
-              ) : boardPayjoin.completed ? (
-                <SSVStack gap="sm" itemsCenter style={styles.qrContainer}>
-                  <SSText size="sm" center>
-                    {t('ark.board.payjoinWaitingBroadcast')}
+                  <SSText color="muted" size="xs" center>
+                    {t('ark.board.payjoinErrorHint')}
                   </SSText>
+                </BoardPayjoinNotice>
+              ) : boardPayjoin.fellBack ? (
+                <BoardPayjoinNotice
+                  color={
+                    boardPayjoin.paysBoardAddress ? Colors.warning : undefined
+                  }
+                  onNewQr={handleRestartPayjoin}
+                  starting={boardPayjoin.starting}
+                  title={t('ark.board.payjoinFallback')}
+                >
+                  <SSText color="muted" size="xs" center>
+                    {t(boardPayjoin.guidanceKeys.fallback, {
+                      nextStep: boardingWalletNextStep
+                    })}
+                  </SSText>
+                </BoardPayjoinNotice>
+              ) : boardPayjoin.undelivered ? (
+                <BoardPayjoinNotice
+                  color={Colors.warning}
+                  onNewQr={handleRestartPayjoin}
+                  starting={boardPayjoin.starting}
+                  title={t('ark.board.payjoinUndelivered')}
+                >
+                  <SSText color="muted" size="xs" center>
+                    {t(boardPayjoin.guidanceKeys.undelivered, {
+                      nextStep: boardingWalletNextStep
+                    })}
+                  </SSText>
+                </BoardPayjoinNotice>
+              ) : boardPayjoin.completed ? (
+                <BoardPayjoinNotice
+                  onNewQr={handleRestartPayjoin}
+                  starting={boardPayjoin.starting}
+                  title={t('ark.board.payjoinWaitingBroadcast')}
+                >
                   {boardPayjoin.txid ? (
                     <SSText color="muted" size="xs" style={styles.monospace}>
                       {formatTxId(boardPayjoin.txid, 'wide')}
                     </SSText>
                   ) : null}
-                </SSVStack>
+                </BoardPayjoinNotice>
               ) : (
                 <SSVStack gap="sm">
                   {boardPayjoin.payjoinUri && (
@@ -560,13 +668,17 @@ export default function ArkBoardPage() {
                   )}
                   {boardPayjoin.statusLabelKey && (
                     <SSHStack gap="sm" style={styles.statusRow}>
-                      {boardPayjoin.busy && (
-                        <SSLoader size={PAYJOIN_LOADER_SIZE} />
-                      )}
+                      <SSLoader size={PAYJOIN_LOADER_SIZE} />
                       <SSText color="muted" size="sm" center>
                         {t(boardPayjoin.statusLabelKey)}
                       </SSText>
                     </SSHStack>
+                  )}
+                  {boardPayjoin.payjoinUri && (
+                    <BoardPayjoinExpiry
+                      key={boardPayjoin.expiresAt}
+                      expiresAt={boardPayjoin.expiresAt}
+                    />
                   )}
                 </SSVStack>
               )}
@@ -578,42 +690,55 @@ export default function ArkBoardPage() {
               <SSText color="muted" size="xs" uppercase>
                 {t('ark.board.pendingTitle')}
               </SSText>
-              {showResumeBroadcast && linkedAccount ? (
-                <SSText color="muted" size="xs">
-                  {t('ark.board.pendingWaitingBroadcast', {
-                    name: linkedAccount.name
-                  })}
-                </SSText>
-              ) : confirmationsTimeLabel ? (
-                <SSText size="xs" style={{ color: Colors.warning }}>
-                  {t('ark.board.pendingConfirmationsWithTime', {
-                    time: confirmationsTimeLabel
-                  })}
-                </SSText>
-              ) : null}
-              {pendingBoards.map((pendingBoard) => (
-                <SSHStack
-                  key={pendingBoard.vtxoId}
-                  justifyBetween
-                  style={styles.pendingRow}
-                >
-                  <SSText size="sm">
-                    {formatNumber(pendingBoard.amountSats)} {t('bitcoin.sats')}
-                  </SSText>
-                  <SSText color="muted" size="xs" style={styles.monospace}>
-                    {formatTxId(pendingBoard.txid, 'wide')}
-                  </SSText>
-                </SSHStack>
-              ))}
-              {showResumeBroadcast && linkedAccount ? (
-                <SSButton
-                  label={t('ark.board.broadcastFromLinked', {
-                    name: linkedAccount.name
-                  })}
-                  onPress={resumeLinkedBroadcast}
-                  variant="secondary"
-                />
-              ) : null}
+              {pendingBoards.map((pendingBoard) => {
+                const rowStatus = pendingBoardRowStatus({
+                  resumeTxid,
+                  txid: pendingBoard.txid
+                })
+                const isWaitingBroadcast =
+                  rowStatus === 'waiting_broadcast' && !!linkedAccount
+                return (
+                  <SSVStack
+                    key={pendingBoard.vtxoId}
+                    gap="xxs"
+                    style={styles.pendingRow}
+                  >
+                    <SSHStack justifyBetween>
+                      <SSText size="sm">
+                        {formatMaskedNumber(
+                          pendingBoard.amountSats,
+                          privacyMode
+                        )}{' '}
+                        {t('bitcoin.sats')}
+                      </SSText>
+                      <SSText color="muted" size="xs" style={styles.monospace}>
+                        {formatTxId(pendingBoard.txid, 'wide')}
+                      </SSText>
+                    </SSHStack>
+                    {isWaitingBroadcast ? (
+                      <SSNotice
+                        message={t('ark.board.pendingWaitingBroadcast', {
+                          name: linkedAccount.name
+                        })}
+                      />
+                    ) : (
+                      <SSArkBoardTimeNotice
+                        pending
+                        confirmationsTimeLabel={confirmationsTimeLabel}
+                      />
+                    )}
+                    {isWaitingBroadcast && (
+                      <SSButton
+                        label={t('ark.board.broadcastFromLinked', {
+                          name: linkedAccount.name
+                        })}
+                        onPress={resumeLinkedBroadcast}
+                        variant="secondary"
+                      />
+                    )}
+                  </SSVStack>
+                )
+              })}
             </SSVStack>
           )}
 

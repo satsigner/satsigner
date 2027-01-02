@@ -1,8 +1,7 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
-import { StyleSheet } from 'react-native'
+import { ScrollView, StyleSheet } from 'react-native'
 import { toast } from 'sonner-native'
-import { useShallow } from 'zustand/react/shallow'
 
 import {
   SSIconArrowsClockwise,
@@ -18,6 +17,7 @@ import SSButton from '@/components/SSButton'
 import SSModal from '@/components/SSModal'
 import SSSettingsCards from '@/components/SSSettingsCard'
 import SSText from '@/components/SSText'
+import { useArkAccount } from '@/hooks/useArkAccount'
 import { useArkDeleteAccount } from '@/hooks/useArkDeleteAccount'
 import { useArkExit } from '@/hooks/useArkExit'
 import {
@@ -34,7 +34,6 @@ import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useArkStore } from '@/store/ark'
 import { Colors, Layout } from '@/styles'
 import { countArkVtxosNearExpiry, getArkExitsRoute } from '@/utils/arkExit'
 import { formatNumber } from '@/utils/format'
@@ -45,9 +44,7 @@ export default function ArkAccountSettingsPage() {
   const router = useRouter()
   const { privacyMode } = useDisplayPreferences()
   const { id } = useLocalSearchParams<{ id: string }>()
-  const account = useArkStore(
-    useShallow((state) => state.accounts.find((a) => a.id === id))
-  )
+  const account = useArkAccount(id)
   const { deleteAccount } = useArkDeleteAccount()
   const { exportDb, isExporting } = useArkExportDatadir()
 
@@ -219,100 +216,105 @@ export default function ArkAccountSettingsPage() {
           )
         }}
       />
-      <SSVStack gap="none">
-        <SSSettingsCards
-          title={t('ark.refresh.allTitle')}
-          description={t('ark.refresh.allDescription')}
-          icon={
-            <SSIconArrowsClockwise
-              height={SETTINGS_ICON_SIZE}
-              width={SETTINGS_ICON_SIZE}
-            />
-          }
-          onPress={handleRefreshAll}
-        />
-        <SSSettingsCards
-          title={t('ark.onchain.title')}
-          description={t('ark.onchain.settingsDescription')}
-          icon={
-            <SSIconBitcoin
-              height={SETTINGS_ICON_SIZE}
-              width={SETTINGS_ICON_SIZE}
-            />
-          }
-          onPress={handleOnchainWallet}
-        />
-        <SSSettingsCards
-          title={t('ark.swap.title')}
-          description={t('ark.swap.settingsDescription')}
-          icon={
-            <SSIconRepost
-              height={SETTINGS_ICON_SIZE}
-              width={SETTINGS_ICON_SIZE}
-              color={Colors.gray[200]}
-            />
-          }
-          onPress={handleSwap}
-        />
-        <SSSettingsCards
-          title={t('ark.board.allTitle')}
-          description={t('ark.board.allDescription')}
-          icon={
-            <SSIconBoardCircle
-              height={SETTINGS_ICON_SIZE}
-              width={SETTINGS_ICON_SIZE}
-            />
-          }
-          onPress={handleBoard}
-        />
-        <SSSettingsCards
-          title={t('ark.offboard.allTitle')}
-          description={t('ark.offboard.allDescription')}
-          icon={
-            <SSIconOffboardCircle
-              height={SETTINGS_ICON_SIZE}
-              width={SETTINGS_ICON_SIZE}
-            />
-          }
-          onPress={handleOffboardAll}
-        />
-        <SSSettingsCards
-          title={t('ark.exit.title')}
-          description={t('ark.exit.settingsDescription')}
-          icon={
-            <SSIconSignOut
-              height={SETTINGS_ICON_SIZE}
-              width={SETTINGS_ICON_SIZE}
-            />
-          }
-          onPress={handleExits}
-        />
-        <SSSettingsCards
-          title={t('ark.exit.allTitle')}
-          description={t('ark.exit.allDescription')}
-          icon={
-            <SSIconSignOut
-              height={SETTINGS_ICON_SIZE}
-              width={SETTINGS_ICON_SIZE}
-              stroke={Colors.error}
-            />
-          }
-          onPress={handleEmergencyExitAll}
-        />
-      </SSVStack>
-      <SSVStack gap="lg" style={styles.actions}>
-        <SSButton
-          label={t('ark.account.exportDb')}
-          onPress={handleExportDb}
-          loading={isExporting}
-          disabled={isExporting}
-        />
-        <SSButton
-          label={t('ark.account.deleteWalletAction')}
-          onPress={() => setDeleteModalVisible(true)}
-          variant="danger"
-        />
-      </SSVStack>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <SSVStack gap="none">
+          <SSSettingsCards
+            title={t('ark.refresh.allTitle')}
+            description={t('ark.refresh.allDescription')}
+            icon={
+              <SSIconArrowsClockwise
+                height={SETTINGS_ICON_SIZE}
+                width={SETTINGS_ICON_SIZE}
+              />
+            }
+            onPress={handleRefreshAll}
+          />
+          <SSSettingsCards
+            title={t('ark.onchain.title')}
+            description={t('ark.onchain.settingsDescription')}
+            icon={
+              <SSIconBitcoin
+                height={SETTINGS_ICON_SIZE}
+                width={SETTINGS_ICON_SIZE}
+              />
+            }
+            onPress={handleOnchainWallet}
+          />
+          <SSSettingsCards
+            title={t('ark.swap.title')}
+            description={t('ark.swap.settingsDescription')}
+            icon={
+              <SSIconRepost
+                height={SETTINGS_ICON_SIZE}
+                width={SETTINGS_ICON_SIZE}
+                color={Colors.gray[200]}
+              />
+            }
+            onPress={handleSwap}
+          />
+          <SSSettingsCards
+            title={t('ark.board.allTitle')}
+            description={t('ark.board.allDescription')}
+            icon={
+              <SSIconBoardCircle
+                height={SETTINGS_ICON_SIZE}
+                width={SETTINGS_ICON_SIZE}
+              />
+            }
+            onPress={handleBoard}
+          />
+          <SSSettingsCards
+            title={t('ark.offboard.allTitle')}
+            description={t('ark.offboard.allDescription')}
+            icon={
+              <SSIconOffboardCircle
+                height={SETTINGS_ICON_SIZE}
+                width={SETTINGS_ICON_SIZE}
+              />
+            }
+            onPress={handleOffboardAll}
+          />
+          <SSSettingsCards
+            title={t('ark.exit.title')}
+            description={t('ark.exit.settingsDescription')}
+            icon={
+              <SSIconSignOut
+                height={SETTINGS_ICON_SIZE}
+                width={SETTINGS_ICON_SIZE}
+              />
+            }
+            onPress={handleExits}
+          />
+          <SSSettingsCards
+            title={t('ark.exit.allTitle')}
+            description={t('ark.exit.allDescription')}
+            icon={
+              <SSIconSignOut
+                height={SETTINGS_ICON_SIZE}
+                width={SETTINGS_ICON_SIZE}
+                stroke={Colors.error}
+              />
+            }
+            onPress={handleEmergencyExitAll}
+          />
+        </SSVStack>
+        <SSVStack gap="lg" style={styles.actions}>
+          <SSButton
+            label={t('ark.account.exportDb')}
+            onPress={handleExportDb}
+            loading={isExporting}
+            disabled={isExporting}
+          />
+          <SSButton
+            label={t('ark.account.deleteWalletAction')}
+            onPress={() => setDeleteModalVisible(true)}
+            variant="danger"
+          />
+        </SSVStack>
+      </ScrollView>
       <SSModal
         visible={refreshModalVisible}
         onClose={() => setRefreshModalVisible(false)}
@@ -424,5 +426,8 @@ const styles = StyleSheet.create({
   modalContent: {
     paddingVertical: 8,
     width: '100%'
+  },
+  scrollContent: {
+    paddingBottom: Layout.mainContainer.paddingBottom
   }
 })

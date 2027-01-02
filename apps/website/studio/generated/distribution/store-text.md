@@ -60,7 +60,7 @@ https://satsigner.com/terms/
 
 See every sat you own. Pick exactly which coins you spend, sign with multisig and air-gapped QR, and connect your own node. No accounts, no tracking.
 
-### Version 1.0 · Description (1472/4000)
+### Version 1.0 · Description (1749/4000)
 
 satsigner is a self-custody bitcoin wallet and signer built around your coins. Every UTXO is visible, labeled, and under your control.
 
@@ -79,8 +79,9 @@ SIGN YOUR WAY
 
 PRIVATE BY DEFAULT
 • No accounts, no analytics, no tracking
-• Connect your own Electrum or Esplora server
+• Connect your own Electrum, Esplora, or Bitcoin Core RPC server
 • Payjoin (BIP77 and BIP78) to break chain analysis
+• Opt-in Branta Guardrail payee verification before sending
 • PIN encryption, duress PIN, and seed dropping
 
 YOUR LABELS, EVERYWHERE
@@ -89,8 +90,11 @@ YOUR LABELS, EVERYWHERE
 • Optional encrypted label sync over Nostr
 
 BEYOND ON-CHAIN
+• Dynamic bento dashboards for Signer, Explorer, and Converter
+• Bitcoin time converter with world clock and time zone map
 • Lightning payments through your own LND node
-• Cashu eCash and Ark (experimental)
+• Cashu eCash and Ark with unilateral exits and swaps
+• Nostr NIP-17 chat with PSBT signing and NIP-52 calendar
 • Block, transaction, and mempool explorer
 
 OPEN SOURCE

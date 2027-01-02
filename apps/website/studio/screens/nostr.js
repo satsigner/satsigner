@@ -56,8 +56,10 @@ document.head.insertAdjacentHTML(
   .no-zap-amount.is-out { color: var(--main-red); }
 
   /* Chat (SSNostrConversationList, SSChatThread, SSNostrMessage, Agent Mode) */
-  #view-kit[data-screen="nostr-chat-peer"] .stack-header { height: auto; min-height: 48px; padding-top: 6px; padding-bottom: 6px; }
-  #view-kit[data-screen="nostr-chat-peer"] #kit-title { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; line-height: 1.25; text-transform: none; letter-spacing: 0; }
+  #view-kit[data-screen="nostr-chat-peer"] .stack-header,
+  #view-kit[data-screen="nostr-chat-agent"] .stack-header { height: auto; min-height: 48px; padding-top: 6px; padding-bottom: 6px; }
+  #view-kit[data-screen="nostr-chat-peer"] #kit-title,
+  #view-kit[data-screen="nostr-chat-agent"] #kit-title { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; line-height: 1.25; text-transform: none; letter-spacing: 0; }
   .no-hdr-peer { font-size: var(--sizes-text-font-size-sm); letter-spacing: 1px; text-transform: uppercase; color: var(--white); }
   .no-hdr-session { font-size: var(--sizes-text-font-size-xs); color: var(--gray-300); max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .no-hdr-agent { display: inline-flex; align-items: center; justify-content: center; gap: 5px; max-width: 100%; padding: 2px 4px; border: 0; background: none; color: var(--gray-300); font: inherit; font-size: var(--sizes-text-font-size-xxs); line-height: 1.3; text-align: center; cursor: pointer; }
@@ -625,6 +627,8 @@ const NO_RELAYS = [
   ['Primal', 'wss://relay.primal.net'], ['Snort', 'wss://relay.snort.social']
 ].map(([name, url]) => ({ name, url }))
 
+const NO_CHAT_TAB_NIP17 = 1
+
 // Screen state. Survives navigation so edits show when you come back.
 const noState = {
   peer: noContacts[0].npub,
@@ -633,7 +637,7 @@ const noState = {
   zap: 'z1',
   file: noFiles[0].sha256,
   fileFilter: 'all',
-  chatTab: 1,
+  chatTab: NO_CHAT_TAB_NIP17,
   chatThreads: noBuildAgentThreads(noMe, noContacts),
   chatMeta: {},
   feedTab: 'notes',
@@ -1192,6 +1196,71 @@ function noMessage(m, idx) {
   )}${agentLabel ? `<div class="no-agent-reply">${ss.esc(agentLabel)}</div>` : ''}</div></div>`
 }
 
+function noActiveAgentPeer() {
+  return noContacts.find(({ npub, isAgent }) =>
+    isAgent && noState.chatMeta[npub]?.agentState && noState.chats[npub]?.length
+  )?.npub
+}
+
+function noEnsureAgentSession() {
+  const peer = noActiveAgentPeer()
+  if (peer) {
+    noState.peer = peer
+    return
+  }
+  let thread = (noState.chatThreads || []).find((th) => th.agentState && th.messages && th.messages.length)
+  if (!thread) {
+    let agent = noContacts.find((c) => c.isAgent)
+    if (!agent) {
+      agent = noPerson('pi', {
+        nip05: 'pi@agent.example',
+        lud16: 'pi@getalby.com',
+        about: 'Autonomous coding & bitcoin signing agent over NIP-17.',
+        isAgent: true
+      })
+      noContacts.push(agent)
+    }
+    const built = noBuildAgentThreads(noMe, [agent])
+    thread = built.find((th) => th.agentState && th.messages && th.messages.length) || built[0]
+    if (thread) {
+      noState.chatThreads = [thread, ...(noState.chatThreads || [])]
+    }
+  }
+  if (!thread) return
+  noState.peer = thread.peer
+  if (!noState.chats[thread.peer] || !noState.chats[thread.peer].length) {
+    noState.chats[thread.peer] = thread.messages
+  }
+  noState.chatMeta[thread.peer] = {
+    sessionTitle: thread.title || '',
+    agentState: thread.agentState || null
+  }
+}
+
+const NO_CHAT_SCREENS = ['nostr-chat-peer', 'nostr-chat-agent']
+
+registerScreen('nostr-chat-agent', {
+  source: NO_SRC + 'account/[npub]/chat/[peer].tsx',
+  title: () => {
+    noEnsureAgentSession()
+    return noByNpub(noState.peer).name
+  },
+  back: noBack('nostr-chat-agent', 'nostr-chat'),
+  render: () => {
+    noRemember('nostr-chat-agent')
+    noEnsureAgentSession()
+    return kitScreens['nostr-chat-peer'].render()
+  },
+  overlays: () => {
+    noEnsureAgentSession()
+    return kitScreens['nostr-chat-peer'].overlays()
+  },
+  bind: (body) => {
+    noEnsureAgentSession()
+    kitScreens['nostr-chat-peer'].bind(body)
+  }
+})
+
 registerScreen('nostr-chat-peer', {
   source: NO_SRC + 'account/[npub]/chat/[peer].tsx',
   title: () => noByNpub(noState.peer).name,
@@ -1340,7 +1409,7 @@ registerScreen('nostr-chat-peer', {
             at: Date.now()
           })
         }
-        return openKitScreen('nostr-chat-peer')
+        return openKitScreen(kitCurrent)
       }
       const payBtn = e.target.closest('[data-pay-msg]')
       if (payBtn && !payBtn.disabled) {
@@ -1355,7 +1424,7 @@ registerScreen('nostr-chat-peer', {
             }
           }
           ss.toast(`⚡ Paid ${(msg.paymentRequest.amountSats || 0).toLocaleString('en-US')} sats (demo)`, document.getElementById('view-kit'))
-          return openKitScreen('nostr-chat-peer')
+          return openKitScreen(kitCurrent)
         }
       }
       const signToggle = e.target.closest('[data-sign-toggle]')
@@ -1363,7 +1432,7 @@ registerScreen('nostr-chat-peer', {
         noState.chatExpandedSign = noState.chatExpandedSign || {}
         const k = signToggle.dataset.signToggle
         noState.chatExpandedSign[k] = !noState.chatExpandedSign[k]
-        return openKitScreen('nostr-chat-peer')
+        return openKitScreen(kitCurrent)
       }
       const signApprove = e.target.closest('[data-sign-approve]')
       if (signApprove) {
@@ -1371,7 +1440,7 @@ registerScreen('nostr-chat-peer', {
         if (msg && msg.signRequests) {
           msg.signRequests.state = 'answered'
           ss.toast(noT('nip46.chat.signed'), document.getElementById('view-kit'))
-          return openKitScreen('nostr-chat-peer')
+          return openKitScreen(kitCurrent)
         }
       }
       const signReject = e.target.closest('[data-sign-reject]')
@@ -1380,13 +1449,13 @@ registerScreen('nostr-chat-peer', {
         if (msg && msg.signRequests) {
           msg.signRequests.state = 'rejected'
           ss.toast(noT('nip46.chat.rejected'), document.getElementById('view-kit'))
-          return openKitScreen('nostr-chat-peer')
+          return openKitScreen(kitCurrent)
         }
       }
       if (e.target.closest('#no-chat-send') && input.value.trim()) {
         const peer = noState.peer
         ;(noState.chats[peer] = noState.chats[peer] || []).push({ from: noMe.npub, text: input.value.trim(), at: Date.now() })
-        openKitScreen('nostr-chat-peer')
+        openKitScreen(kitCurrent)
         // A fixture reply so the thread feels alive.
         const generation = noPersonaGeneration()
         setTimeout(() => {
@@ -1403,7 +1472,7 @@ registerScreen('nostr-chat-peer', {
             meta.agentState.spent = { ...meta.agentState.spent, amount: meta.agentState.spent.amount + 12 }
           }
           noState.chats[peer].push({ from: peer, text: 'Got it (demo reply).', at: Date.now(), ...(agent ? { agent } : {}) })
-          if (kitCurrent === 'nostr-chat-peer' && noState.peer === peer) openKitScreen('nostr-chat-peer')
+          if (NO_CHAT_SCREENS.includes(kitCurrent) && noState.peer === peer) openKitScreen(kitCurrent)
         }, 1400)
       }
     })

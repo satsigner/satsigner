@@ -11,6 +11,7 @@ import SSButton from '@/components/SSButton'
 import SSDetailsList from '@/components/SSDetailsList'
 import SSFeeReplacementFlags from '@/components/SSFeeReplacementFlags'
 import SSLabelDetails from '@/components/SSLabelDetails'
+import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSSeparator from '@/components/SSSeparator'
 import SSStyledSatText from '@/components/SSStyledSatText'
 import SSText from '@/components/SSText'
@@ -20,6 +21,9 @@ import SSTransactionDecoded from '@/components/SSTransactionDecoded'
 import SSTransactionTypeIcon from '@/components/SSTransactionTypeIcon'
 import SSTransactionVinList from '@/components/SSTransactionVinList'
 import SSTransactionVoutList from '@/components/SSTransactionVoutList'
+import { PRIVACY_MASK } from '@/constants/privacy'
+import { useAccount } from '@/hooks/useAccount'
+import { useAutoConnection } from '@/hooks/useAutoConnection'
 import { useFiatData } from '@/hooks/useFiatData'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
@@ -65,12 +69,9 @@ import {
 export default function TxDetails() {
   const { id: accountId, txid } = useLocalSearchParams<TxSearchParams>()
 
-  const [account, tx, loadTx] = useAccountsStore(
-    useShallow((state) => {
-      const acc = state.accounts.find((a) => a.id === accountId)
-      return [acc, acc?.transactions.find((t) => t.id === txid), state.loadTx]
-    })
-  )
+  const account = useAccount(accountId)
+  const tx = account?.transactions.find(({ id }) => id === txid)
+  const loadTx = useAccountsStore((state) => state.loadTx)
   const { ownAddresses, internalAddresses } = useMemo(
     () => getAccountAddressSets(account?.addresses ?? []),
     [account?.addresses]
@@ -201,13 +202,31 @@ export default function TxDetails() {
     return true
   }
 
-  useQuery({
-    enabled: tx?.vin.some((input) => input.value === undefined) ?? false,
+  const isAuto = useAutoConnection()
+  const [hasRequestedNetworkData, setHasRequestedNetworkData] = useState(false)
+  const loadsNetworkData = isAuto || hasRequestedNetworkData
+
+  const {
+    isError: isInputValuesError,
+    isFetching: isFetchingInputValues,
+    refetch: refetchInputValues
+  } = useQuery({
+    enabled:
+      loadsNetworkData &&
+      (tx?.vin.some((input) => input.value === undefined) ?? false),
     queryFn: loadMissingInputValues,
     queryKey: ['tx-input-values', accountId, tx?.id, currentServer.url],
     retry: false,
     staleTime: Infinity
   })
+
+  function requestNetworkData() {
+    if (hasRequestedNetworkData) {
+      void refetchInputValues()
+      return
+    }
+    setHasRequestedNetworkData(true)
+  }
 
   function openFeeReplacement(kind: FeeReplacementKind) {
     router.navigate(
@@ -235,7 +254,9 @@ export default function TxDetails() {
     <ScrollView>
       <Stack.Screen
         options={{
-          headerTitle: () => <SSText>{t('transaction.details.title')}</SSText>
+          headerTitle: () => (
+            <SSText uppercase>{t('transaction.details.title')}</SSText>
+          )
         }}
       />
       <SSVStack style={styles.container}>
@@ -312,8 +333,17 @@ export default function TxDetails() {
                 {t('transaction.details.possiblePayjoin')}
               </SSText>
             ) : null}
+            {hasRequestedNetworkData &&
+            !isFetchingInputValues &&
+            !isInputValuesError ? null : (
+              <SSManualFetchButton
+                loading={isFetchingInputValues}
+                onPress={requestNetworkData}
+              />
+            )}
             <SSTransactionChart
               key={txid}
+              loadsOutspends={loadsNetworkData}
               transaction={displayTx}
               ownAddresses={ownAddresses}
               internalAddresses={internalAddresses}
@@ -324,6 +354,7 @@ export default function TxDetails() {
               spendingTxIdsByOutpoint={spendingTxIdsByOutpoint}
               outpointLabelsByRef={outpointLabelsByRef}
               scale={0.9}
+              privacyMode={privacyMode}
               onLoadingChange={setChartLoading}
               onOpenLinkedTx={(linkedTxId) =>
                 router.push(
@@ -351,9 +382,19 @@ export default function TxDetails() {
                 [t('transaction.size'), size, { unit: t('bitcoin.bytes') }],
                 [t('transaction.weight'), weight],
                 [t('transaction.vsize'), vsize],
-                [t('transaction.fee'), fee, { unit: t('bitcoin.sats') }],
-                [t('transaction.feeBytes'), feePerByte],
-                [t('transaction.feeVBytes'), feePerVByte],
+                [
+                  t('transaction.fee'),
+                  privacyMode ? PRIVACY_MASK : fee,
+                  { unit: t('bitcoin.sats') }
+                ],
+                [
+                  t('transaction.feeBytes'),
+                  privacyMode ? PRIVACY_MASK : feePerByte
+                ],
+                [
+                  t('transaction.feeVBytes'),
+                  privacyMode ? PRIVACY_MASK : feePerVByte
+                ],
                 [t('transaction.version'), version],
                 [t('transaction.input.count'), inputsCount],
                 [t('transaction.output.count'), outputsCount]
@@ -364,17 +405,18 @@ export default function TxDetails() {
               <SSText uppercase color="muted">
                 {t('transaction.decoded.title')}
               </SSText>
-              {raw !== '' ? (
+              {raw !== '' && !privacyMode ? (
                 <SSTransactionDecoded txHex={raw} />
               ) : (
-                <SSText>{placeholder}</SSText>
+                <SSText>{privacyMode ? PRIVACY_MASK : placeholder}</SSText>
               )}
             </SSVStack>
             <SSTransactionVinList vin={displayTx.vin} />
             <SSTransactionVoutList
               vout={displayTx.vout}
               txid={displayTx.id}
-              accountId={accountId}
+              account={account}
+              privacyMode={privacyMode}
               onOpenUtxo={(index) =>
                 router.navigate(
                   `/signer/bitcoin/account/${accountId}/transaction/${displayTx.id}/utxo/${index}`
@@ -455,7 +497,7 @@ export function SSTxDetailsHeader({
   const contributedLabel =
     contributedSats && contributedSats > 0
       ? t('transaction.details.contributed', {
-          amount: privacyMode ? '••••' : formatNumber(contributedSats)
+          amount: privacyMode ? PRIVACY_MASK : formatNumber(contributedSats)
         })
       : undefined
 
@@ -473,7 +515,7 @@ export function SSTxDetailsHeader({
                 style={{ lineHeight: Sizes.text.fontSize['4xl'] }}
               >
                 {privacyMode ? (
-                  '••••'
+                  PRIVACY_MASK
                 ) : (
                   <SSStyledSatText
                     amount={Math.abs(amount)}
@@ -506,7 +548,7 @@ export function SSTxDetailsHeader({
           <SSHStack gap="xs">
             {price ? (
               <SSText color="muted" size="sm">
-                {privacyMode ? '••••' : price}
+                {privacyMode ? PRIVACY_MASK : price}
               </SSText>
             ) : null}
             <SSText size="sm" style={{ color: Colors.gray[500] }}>
@@ -514,7 +556,7 @@ export function SSTxDetailsHeader({
             </SSText>
             {oldPrice ? (
               <SSText color="muted" size="sm">
-                ({privacyMode ? '••••' : oldPrice})
+                ({privacyMode ? PRIVACY_MASK : oldPrice})
               </SSText>
             ) : null}
             {!privacyMode && percentChange !== '' ? (

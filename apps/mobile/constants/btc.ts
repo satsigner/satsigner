@@ -42,6 +42,7 @@ export const P2TR_PROGRAM_BYTES = 32
 // prefix byte followed by the 32-byte x coordinate, which is the x-only key.
 export const PRIVATE_KEY_BYTE_LENGTH = 32
 export const COMPRESSED_PUBKEY_PREFIX_BYTES = 1
+export const COMPRESSED_PUBKEY_BYTES = 33
 export const COMPRESSED_PUBKEY_EVEN_Y_PREFIX = 0x02
 // Order n of the secp256k1 group.
 export const SECP256K1_ORDER =
@@ -55,7 +56,6 @@ export const MAX_PARTIAL_SIGNATURE_BYTES = 72
 // BIP141: 1 non-witness byte = 4 weight units, 1 witness byte = 1 weight unit.
 // vsize = ceil(weight / WITNESS_SCALE_FACTOR).
 export const WITNESS_SCALE_FACTOR = 4
-export const VBYTES_PER_KVB = 1000
 
 // Base transaction size (version + locktime).
 export const LEGACY_TX_BASE_BYTES = 10
@@ -77,8 +77,6 @@ export const BITCOIN_URI_SCHEME = 'bitcoin:'
 export const BITCOIN_URI_AMOUNT_PATTERN = /^(\d+(\.\d*)?|\.\d+)$/
 // Output amount placeholder the user fills in on ioPreview.
 export const UNSET_OUTPUT_AMOUNT_SATS = 1
-export const MIN_TYPED_ADDRESS_LENGTH_TO_VALIDATE = 10
-export const BARE_BITCOIN_ADDRESS_PATTERN = /^[a-zA-Z0-9]{26,62}$/
 export const HEX_PATTERN = /^[0-9a-fA-F]+$/
 
 /** Consensus weight limit of a block (BIP141). */

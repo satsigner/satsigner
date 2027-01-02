@@ -3,6 +3,7 @@ import type { ScaleLinear, ScaleTime } from 'd3-scale'
 import type { Currency } from '@/types/models/Blockchain'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
+import type { DisplayPreferences } from '@/types/ui/displayPreferences'
 import type { Rectangle } from '@/types/ui/geometry'
 
 export type HistoryChartData = {
@@ -82,6 +83,7 @@ export type TxXAxisLabelsParams = {
   chartHeight: number
   zeroPadding: boolean
   blockchainHeight?: number
+  privacyMode: boolean
   showTransactionInfo: boolean
 }
 
@@ -92,13 +94,13 @@ export type TxInfoLabelsParams = {
   yScale: YScale
   chartWidth: number
   chartHeight: number
+  privacyMode: boolean
   showAmount: boolean
   showLabel: boolean
   showFiatOnChart: boolean
   showFiatAtTxTime: boolean
   showHistoricalFiat: boolean
   effectiveBtcPrice: number
-  satsToFiat: (sats: number) => number
   fiatCurrency: Currency
 }
 
@@ -125,3 +127,39 @@ export type YDomainParams = {
   scale: number
   startY: number
 }
+
+export type HistoryChartSettings = {
+  lockZoomToXAxis: boolean
+  showAmount: boolean
+  showFiatAtTxTime: boolean
+  showFiatOnChart: boolean
+  showFiatPercentageChange: boolean
+  showHistoricalFiatLine: boolean
+  showLabel: boolean
+  showOutputField: boolean
+  showTransactionInfo: boolean
+}
+
+export type HistoryChartFiatLineParams = Pick<
+  DisplayPreferences,
+  'fiatEnabled' | 'historicalFiatEnabled'
+> &
+  Pick<HistoryChartSettings, 'showHistoricalFiatLine'>
+
+export type HistoryChartPriceClosesParams = HistoryChartFiatLineParams &
+  Pick<DisplayPreferences, 'fiatCurrency'>
+
+export type HistoryChartDisplay = Pick<
+  DisplayPreferences,
+  | 'btcPrice'
+  | 'currencyUnit'
+  | 'fiatCurrency'
+  | 'fiatEnabled'
+  | 'historicalFiatEnabled'
+  | 'privacyMode'
+  | 'useZeroPadding'
+> &
+  HistoryChartSettings & {
+    /** Bundled daily closes in `fiatCurrency`, for the historical fiat line. */
+    priceCloses: BundledClose[]
+  }

@@ -14,6 +14,7 @@ import {
   NOSTR_RELAY_PROTOCOL_PREFIX,
   NOSTR_RELAY_REACHABILITY_STALE_TIME_MS
 } from '@/constants/nostr'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
@@ -32,6 +33,14 @@ import {
   relayEditorSelection,
   relayStatusNote
 } from '@/utils/nostrIdentity'
+import {
+  customRelays,
+  isRelayHost,
+  relayFromUrl,
+  searchRelays,
+  stripRelayProtocol,
+  toggleRelayUrl
+} from '@/utils/nostrRelayUrl'
 
 type RelaysParams = {
   npub: string
@@ -44,15 +53,6 @@ type RelayRowProps = {
   relay: NostrRelay
   selected: boolean
   onPress: () => void
-}
-
-function relayFromUrl(url: string): NostrRelay {
-  return (
-    NOSTR_RELAYS.find((relay) => relay.url === url) ?? {
-      name: url.replace(NOSTR_RELAY_PROTOCOL_PREFIX, ''),
-      url
-    }
-  )
 }
 
 function RelayRow({
@@ -106,7 +106,6 @@ export default function NostrIdentityRelays() {
   )
   const globalRelays = useNostrIdentityStore((state) => state.relays)
   const updateIdentity = useNostrIdentityStore((state) => state.updateIdentity)
-  const addGlobalRelay = useNostrIdentityStore((state) => state.addRelay)
 
   const explicitRelays = identity?.relays?.length
     ? identity.relays
@@ -116,8 +115,9 @@ export default function NostrIdentityRelays() {
     globalRelays
   )
   const effectiveRelays = getNostrIdentityRelays(identity?.relays, globalRelays)
+  const isNostrAllowed = useServiceAccess('nostr')
   const connectionQuery = useQuery({
-    enabled: !!identity && effectiveRelays.length > 0,
+    enabled: isNostrAllowed && !!identity && effectiveRelays.length > 0,
     queryFn: () => probeIdentityRelays(effectiveRelays),
     queryKey: identityRelayConnectionQueryKey(npub, effectiveRelays),
     refetchOnWindowFocus: false,
@@ -143,20 +143,14 @@ export default function NostrIdentityRelays() {
   const [searchQuery, setSearchQuery] = useState('')
 
   function handleRelayToggle(relayUrl: string) {
-    setRelayOverride(
-      selectedRelays.includes(relayUrl)
-        ? selectedRelays.filter((url) => url !== relayUrl)
-        : [...selectedRelays, relayUrl]
-    )
+    setRelayOverride(toggleRelayUrl(selectedRelays, relayUrl))
   }
 
   function handleCustomRelayChange(value: string) {
-    if (value.startsWith(NOSTR_RELAY_PROTOCOL_PREFIX)) {
-      setCustomRelayUrl(value)
-      return
-    }
-    const host = value.replace(/^wss?:?\/?\/?/, '')
-    setCustomRelayUrl(NOSTR_RELAY_PROTOCOL_PREFIX + host)
+    const host = value.startsWith(NOSTR_RELAY_PROTOCOL_PREFIX)
+      ? value
+      : value.replace(/^wss?:?\/?\/?/, '')
+    setCustomRelayUrl(NOSTR_RELAY_PROTOCOL_PREFIX + stripRelayProtocol(host))
   }
 
   function handleAddCustomRelay() {
@@ -167,7 +161,6 @@ export default function NostrIdentityRelays() {
     if (!selectedRelays.includes(relayUrl)) {
       setRelayOverride([...selectedRelays, relayUrl])
     }
-    addGlobalRelay(relayUrl)
     setCustomRelayUrl(NOSTR_RELAY_PROTOCOL_PREFIX)
   }
 
@@ -246,20 +239,16 @@ export default function NostrIdentityRelays() {
             <SSText size="sm" color="muted" uppercase>
               {t('nostrIdentity.relays.custom')}
             </SSText>
-            {selectedRelays
-              .filter(
-                (url) =>
-                  !sectionUrls.includes(url) &&
-                  !NOSTR_RELAYS.some((relay) => relay.url === url)
-              )
-              .map((url) => (
+            {customRelays(selectedRelays)
+              .filter((relay) => !sectionUrls.includes(relay.url))
+              .map((relay) => (
                 <RelayRow
-                  key={url}
+                  key={relay.url}
                   connectionInfo={connectionQuery.data}
                   connectionPending={connectionQuery.isFetching}
                   inUse
-                  onPress={() => handleRelayToggle(url)}
-                  relay={relayFromUrl(url)}
+                  onPress={() => handleRelayToggle(relay.url)}
+                  relay={relay}
                   selected
                 />
               ))}
@@ -273,9 +262,7 @@ export default function NostrIdentityRelays() {
               label={t('nostrIdentity.relays.addCustom')}
               variant="outline"
               onPress={handleAddCustomRelay}
-              disabled={
-                !/^wss:\/\/[a-z0-9-]+\.[a-z0-9.-]+/i.test(customRelayUrl)
-              }
+              disabled={!isRelayHost(stripRelayProtocol(customRelayUrl))}
             />
           </SSVStack>
 
@@ -294,22 +281,19 @@ export default function NostrIdentityRelays() {
               align="left"
               onChangeText={setSearchQuery}
             />
-            {NOSTR_RELAYS.filter(
-              (relay) =>
-                !sectionUrls.includes(relay.url) &&
-                (relay.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                  relay.url.toLowerCase().includes(searchQuery.toLowerCase()))
-            ).map((relay) => (
-              <RelayRow
-                key={relay.url}
-                connectionInfo={connectionQuery.data}
-                connectionPending={connectionQuery.isFetching}
-                inUse={effectiveRelays.includes(relay.url)}
-                relay={relay}
-                selected={selectedRelays.includes(relay.url)}
-                onPress={() => handleRelayToggle(relay.url)}
-              />
-            ))}
+            {searchRelays(NOSTR_RELAYS, searchQuery)
+              .filter((relay) => !sectionUrls.includes(relay.url))
+              .map((relay) => (
+                <RelayRow
+                  key={relay.url}
+                  connectionInfo={connectionQuery.data}
+                  connectionPending={connectionQuery.isFetching}
+                  inUse={effectiveRelays.includes(relay.url)}
+                  relay={relay}
+                  selected={selectedRelays.includes(relay.url)}
+                  onPress={() => handleRelayToggle(relay.url)}
+                />
+              ))}
           </SSVStack>
         </SSVStack>
       </SSScrollView>

@@ -22,6 +22,7 @@ import {
 } from '@/api/payjoin'
 import { SSIconSuccess } from '@/components/icons'
 import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
+import SSAddressDisplay from '@/components/SSAddressDisplay'
 import SSBrantaPayee from '@/components/SSBrantaPayee'
 import SSButton from '@/components/SSButton'
 import SSLoader from '@/components/SSLoader'
@@ -32,6 +33,7 @@ import SSTransactionChart from '@/components/SSTransactionChart'
 import SSTransactionDecoded from '@/components/SSTransactionDecoded'
 import SSTransactionIdFormatted from '@/components/SSTransactionIdFormatted'
 import { PAYJOIN_DEFAULT_PJOS } from '@/constants/payjoin'
+import { useAccount } from '@/hooks/useAccount'
 import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import { useArkBoardFundingIntent } from '@/hooks/useArkBoardFundingIntent'
 import useGetAccountWallet from '@/hooks/useGetAccountWallet'
@@ -42,9 +44,12 @@ import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn as _tn } from '@/locales'
-import { cosignArkBoardFunding } from '@/services/arkBoardFunding'
+import {
+  blockMovedPaymentFeeBump,
+  cosignArkBoardFunding
+} from '@/services/arkBoardFunding'
+import { fetchRawTransactions } from '@/services/rawTransactions'
 import { recordSentTransaction } from '@/services/sentTransaction'
-import { useAccountsStore } from '@/store/accounts'
 import { useArkStore } from '@/store/ark'
 import { useBlockchainStore } from '@/store/blockchain'
 import {
@@ -53,13 +58,14 @@ import {
 } from '@/store/payjoinSessions'
 import { useSettingsStore } from '@/store/settings'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
+import { Colors } from '@/styles'
 import type { Output } from '@/types/models/Output'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
 import type { PayjoinSession } from '@/types/payjoin'
 import type { Network as AppNetwork } from '@/types/settings/blockchain'
-import { signAccountPsbt } from '@/utils/accountSigning'
+import { signAccountPsbt, signAccountTransaction } from '@/utils/accountSigning'
 import {
   isArkBoardPayjoinSend,
   txidFromSignedDraft
@@ -83,7 +89,10 @@ import {
   hasPayjoinParam,
   parsePayjoinUri
 } from '@/utils/payjoinUri'
-import { buildPayjoinWalletCallbacks } from '@/utils/payjoinWallet'
+import {
+  buildPayjoinWalletCallbacks,
+  findPayjoinMovedPayment
+} from '@/utils/payjoinWallet'
 import {
   extractTransactionDataFromPSBT,
   extractTransactionIdFromPSBT
@@ -96,8 +105,10 @@ import {
 import {
   buildChartTransactionFromBuilder,
   estimateBuilderTransactionSize,
-  getFinalizedTransactionSize
+  getFinalizedTransactionSize,
+  getMultisigSpendPolicy
 } from '@/utils/transaction'
+import type { MultisigSpendPolicy } from '@/utils/transaction'
 import { getUtxoOutpoint } from '@/utils/utxo'
 
 const tn = _tn('transaction.build.sign')
@@ -119,12 +130,38 @@ function senderPayjoinHintKey(params: {
   return 'transaction.build.payjoin.stage.postingOriginalHint'
 }
 
+function signStatusTitle(params: {
+  broadcasted: boolean
+  isMultisigFinal: boolean
+  signed: boolean
+  signingStopped: boolean
+}): string {
+  if (params.broadcasted) {
+    return t('sent.broadcasted')
+  }
+  if (params.isMultisigFinal) {
+    return tn('readyToBroadcast')
+  }
+  if (params.signed) {
+    return tn('signed')
+  }
+  return tn(params.signingStopped ? 'notSigned' : 'signing')
+}
+
+function reportManualImportError(error: unknown) {
+  if (error instanceof SigningCancelledError) {
+    return
+  }
+  toast.error(t('transaction.build.payjoin.manual.importFailed'))
+}
+
 function buildSignTransactionChartModel(
   psbt: PsbtLike | null,
   inputs: Map<string, Utxo>,
   outputs: Output[],
   finalizedTxHex: string,
-  appNetwork: AppNetwork
+  appNetwork: AppNetwork,
+  multisig?: MultisigSpendPolicy
 ): Transaction | null {
   if (!psbt) {
     return null
@@ -132,7 +169,7 @@ function buildSignTransactionChartModel(
 
   const { size, vsize } =
     getFinalizedTransactionSize(finalizedTxHex) ??
-    estimateBuilderTransactionSize(inputs, outputs)
+    estimateBuilderTransactionSize(inputs, outputs, multisig)
 
   // Prefer PSBT I/O (what will be signed/broadcast) over builder store state.
   const psbtBase64 = typeof psbt.toBase64 === 'function' ? psbt.toBase64() : ''
@@ -204,7 +241,7 @@ function buildSignTransactionChartModel(
   }
 
   return {
-    ...buildChartTransactionFromBuilder(inputs, outputs, txid),
+    ...buildChartTransactionFromBuilder(inputs, outputs, txid, multisig),
     size,
     vsize
   }
@@ -273,7 +310,9 @@ export default function SignTransaction() {
   )
   const isManualPayjoin = payjoinCoordinationMode === 'manual'
   const senderSessionExpiresAt = usePayjoinSessionsStore((state) =>
-    id ? state.getActiveSenderSession(id)?.expiresAt : undefined
+    id && payjoinUri
+      ? state.getActiveSenderSession(id, payjoinUri)?.expiresAt
+      : undefined
   )
   const nowMs = useNow()
   const payjoinExpiringLabel = formatPayjoinExpiringLabel(
@@ -288,9 +327,8 @@ export default function SignTransaction() {
   )
   const [manualBusy, setManualBusy] = useState(false)
   const payjoinBusyRef = useRef(false)
-  const account = useAccountsStore(
-    useShallow((state) => state.accounts.find((account) => account.id === id))
-  )
+  const payjoinSkippedRef = useRef(false)
+  const account = useAccount(id)
   const ownAddresses = new Set(account?.addresses?.map((a) => a.address))
   const txLabelsById = useMemo(
     () => buildTxLabelsById(account?.transactions),
@@ -317,14 +355,24 @@ export default function SignTransaction() {
   const currentConfig = configs[accountNetwork]
 
   const [signed, setSigned] = useState(false)
+  const [signingStopped, setSigningStopped] = useState(false)
   const { state: broadcastState, send: sendBroadcastEvent } = useStateMachine(
     transitionBroadcast,
     BROADCAST_IDLE
   )
   const broadcasting = broadcastState.status === 'broadcasting'
   const [rawTx, setRawTx] = useState('')
+  const [payjoinOriginalPsbt, setPayjoinOriginalPsbt] = useState<
+    string | undefined
+  >()
 
   const trimmedRawTx = rawTx.trim()
+  const movedPayment = payjoinUri
+    ? findPayjoinMovedPayment(outputs, trimmedRawTx, accountNetwork, {
+        originalPsbtBase64: payjoinOriginalPsbt,
+        ownedAddresses: ownAddresses
+      })
+    : undefined
   const arkBoardIntent = useArkBoardFundingIntent(outputs)
   const isArkBoardFunding = arkBoardIntent !== undefined
   // A board funding tx must reach the network only after the Ark server
@@ -365,14 +413,19 @@ export default function SignTransaction() {
         inputs,
         outputs,
         rawTx,
-        accountNetwork
+        accountNetwork,
+        account && getMultisigSpendPolicy(account)
       )
 
   // The store's psbt may be a mock without txid() — derive from the PSBT
   // bytes first, same ground-truth rule as the chart model.
   const displayTxid = (() => {
+    const signedTxid = txidFromSignedDraft(signedPsbtBase64, signedTx)
+    if (signedTxid) {
+      return signedTxid
+    }
     if (!psbt) {
-      return txidFromSignedDraft(signedPsbtBase64, signedTx) ?? ''
+      return ''
     }
     const base64 = typeof psbt.toBase64 === 'function' ? psbt.toBase64() : ''
     return (
@@ -536,7 +589,9 @@ export default function SignTransaction() {
   }
 
   function handleShareWithNostrGroup() {
-    const { errorKey } = shareInDevicesGroupChat(psbt?.toBase64() ?? signedTx)
+    const { errorKey } = shareInDevicesGroupChat(
+      signedPsbtBase64 ?? psbt?.toBase64() ?? signedTx
+    )
     if (errorKey) {
       toast.error(t(errorKey))
     }
@@ -571,21 +626,26 @@ export default function SignTransaction() {
       // signature. A cancel throws, which every payjoin path turns into the
       // fallback that signs the original instead.
       signPsbt: async (proposalBase64) => {
+        if (payjoinSkippedRef.current) {
+          throw new SigningCancelledError('user skipped payjoin')
+        }
         const utxos = [...inputs.values()]
-        const prepared = preparePayjoinPsbtForWalletSign({
+        const prepared = await preparePayjoinPsbtForWalletSign({
+          fetchPrevTxHexes: (txids) =>
+            fetchRawTransactions(txids, currentConfig.server),
           getPrevTxHex: (txid) => wallet.getTx(txid),
           psbtBase64: proposalBase64,
           utxos
         })
         const proposal = new Psbt(prepared)
-        const signedProposal = await signAccountPsbt({
+        const outcome = await signAccountPsbt({
           account,
           psbt: proposal,
           reason: t('accountPassword.reason.payjoinProposal'),
           requestSecrets: passwordPrompt.requestAccountSecrets,
           wallet
         })
-        if (!signedProposal) {
+        if (outcome === 'cancelled') {
           throw new SigningCancelledError('payjoin proposal signing cancelled')
         }
         return proposal.toBase64()
@@ -598,6 +658,15 @@ export default function SignTransaction() {
   function applyPayjoinProposal(psbtBase64: string) {
     const payjoinPsbt = new Psbt(psbtBase64)
     const hex = payjoinPsbt.extractTxHex()
+    if (!payjoinOriginalPsbt && typeof psbt?.toBase64 === 'function') {
+      setPayjoinOriginalPsbt(psbt.toBase64())
+    }
+    // Before the signed transaction can be copied, shared or broadcast.
+    blockMovedPaymentFeeBump({
+      network: accountNetwork,
+      outputs,
+      signedTxHex: hex
+    })
     setPsbt(payjoinPsbt)
     // Persist into the draft so a crash mid-broadcast can resume signed.
     setSignedTx(hex, psbtBase64)
@@ -612,28 +681,29 @@ export default function SignTransaction() {
     if (!wallet || !psbt || !account) {
       return
     }
-    const signedOriginal = await signAccountPsbt({
+    setSigningStopped(false)
+    const result = await signAccountTransaction({
       account,
-      psbt,
+      psbtBase64: psbt.toBase64(),
       reason: t('accountPassword.reason.sign'),
       requestSecrets: passwordPrompt.requestAccountSecrets,
       wallet
     })
-    if (!signedOriginal) {
-      setPayjoinStatus(null)
-      setWaitingForReceiver(false)
+    setWaitingForReceiver(false)
+    setPayjoinStatus(null)
+    if (result.status === 'signed') {
+      setSigned(true)
+      setPsbt(result.psbt)
+      setSignedTx(result.hex, result.psbtBase64)
+      setRawTx(result.hex)
+      return
+    }
+    setSigningStopped(true)
+    if (result.status === 'cancelled') {
       toast.info(t('accountPassword.prompt.signCancelled'))
       return
     }
-    const signedBase64 = psbt.toBase64()
-    const signedPsbt = new Psbt(signedBase64)
-    const hex = signedPsbt.extractTxHex()
-    setSigned(true)
-    setPsbt(signedPsbt)
-    setSignedTx(hex, signedBase64)
-    setRawTx(hex)
-    setWaitingForReceiver(false)
-    setPayjoinStatus(null)
+    toast.error(t('transaction.preview.signingFailed'))
   }
 
   function enterWaitingForReceiver() {
@@ -642,14 +712,10 @@ export default function SignTransaction() {
   }
 
   async function pollSenderSession(session: PayjoinSession) {
-    const parsed = parsePayjoinUri(session.uri || payjoinUri || '')
-    const disableOutputSubstitution =
-      (parsed.params?.pjos ?? session.pjos) === 0
     const pollCallbacks = buildCallbacks()
     const result = await pollBip77Send({
       callbacks: pollCallbacks,
       deps: getPayjoinDeps(),
-      disableOutputSubstitution,
       outputScriptsHex: pollCallbacks.outputScriptsHex,
       paymentAmountSats: session.amountSats ?? paymentAmountSats,
       session,
@@ -694,18 +760,31 @@ export default function SignTransaction() {
       })
   }
 
-  function skipPayjoinAndSign() {
-    const session = id
-      ? usePayjoinSessionsStore.getState().getActiveSenderSession(id)
-      : undefined
-    if (session) {
-      usePayjoinSessionsStore
-        .getState()
-        .updateSessionStatus(session.id, 'fallback', {
-          error: 'user skipped payjoin',
-          nativeState: undefined
-        })
+  function findSenderSession() {
+    if (!id || !payjoinUri) {
+      return undefined
     }
+    return usePayjoinSessionsStore
+      .getState()
+      .getActiveSenderSession(id, payjoinUri)
+  }
+
+  function endSkippedSenderSession() {
+    const session = findSenderSession()
+    if (!session) {
+      return
+    }
+    usePayjoinSessionsStore
+      .getState()
+      .updateSessionStatus(session.id, 'fallback', {
+        error: 'user skipped payjoin',
+        nativeState: undefined
+      })
+  }
+
+  function skipPayjoinAndSign() {
+    payjoinSkippedRef.current = true
+    endSkippedSenderSession()
     setManualOriginalPsbt(null)
     toast.warning(t('transaction.build.payjoin.fallback'))
     void signOriginalTransaction()
@@ -741,9 +820,9 @@ export default function SignTransaction() {
       return
     }
     setManualBusy(true)
-    await importManualProposal(proposalPsbtBase64, manualOriginalPsbt).finally(
-      () => setManualBusy(false)
-    )
+    await importManualProposal(proposalPsbtBase64, manualOriginalPsbt)
+      .catch(reportManualImportError)
+      .finally(() => setManualBusy(false))
   }
 
   function enterManualPayjoinHandoff() {
@@ -786,6 +865,9 @@ export default function SignTransaction() {
         ok: result.ok,
         usedPayjoin: result.ok ? result.usedPayjoin : false
       })
+      if (payjoinSkippedRef.current) {
+        return
+      }
       if (result.ok && result.usedPayjoin) {
         applyPayjoinProposal(result.psbtBase64)
         return
@@ -807,8 +889,6 @@ export default function SignTransaction() {
       accountId: id,
       callbacks,
       deps: getPayjoinDeps(),
-      disableOutputSubstitution:
-        (parsed.params?.pjos ?? PAYJOIN_DEFAULT_PJOS) === 0,
       originalPsbtBase64: originalBase64,
       outputScriptsHex: callbacks.outputScriptsHex,
       payjoinUri,
@@ -822,6 +902,10 @@ export default function SignTransaction() {
         started.kind === 'fallback' ? compactError(started.reason) : undefined
     })
 
+    if (payjoinSkippedRef.current) {
+      endSkippedSenderSession()
+      return
+    }
     if (started.kind === 'proposal') {
       applyPayjoinProposal(started.result.psbtBase64)
       return
@@ -883,9 +967,7 @@ export default function SignTransaction() {
       return
     }
 
-    const activeSender = usePayjoinSessionsStore
-      .getState()
-      .getActiveSenderSession(id)
+    const activeSender = findSenderSession()
     if (activeSender) {
       await pollPersistedSender(activeSender)
       return
@@ -896,6 +978,9 @@ export default function SignTransaction() {
     await sendOriginalForPayjoin(psbt, payjoinUri, id)
       .catch((error: unknown) => {
         payjoinWarn('ui send threw', { error: compactError(error) })
+        if (payjoinSkippedRef.current) {
+          return
+        }
         toast.warning(t('transaction.build.payjoin.fallback'))
         void signOriginalTransaction()
       })
@@ -912,12 +997,7 @@ export default function SignTransaction() {
   useFocusEffect(startOrResumePayjoinSignOnFocus)
 
   function handleCheckPayjoinResponse() {
-    if (!id) {
-      return
-    }
-    const session = usePayjoinSessionsStore
-      .getState()
-      .getActiveSenderSession(id)
+    const session = findSenderSession()
     if (!session) {
       toast.warning(t('transaction.build.payjoin.fallback'))
       void signOriginalTransaction()
@@ -1009,18 +1089,58 @@ export default function SignTransaction() {
                 uppercase
                 weight="light"
               >
-                {broadcasted
-                  ? t('sent.broadcasted')
-                  : account?.policyType === 'multisig' && signedTx
-                    ? tn('readyToBroadcast')
-                    : tn(signed ? 'signed' : 'signing')}
+                {signStatusTitle({
+                  broadcasted,
+                  isMultisigFinal:
+                    account.policyType === 'multisig' && !!signedTx,
+                  signed,
+                  signingStopped
+                })}
               </SSText>
             )}
 
             {signed && !broadcasted && (
               <SSIconSuccess width={159} height={159} variant="outline" />
             )}
-            {signed && !broadcasted && payjoinStatus ? (
+            {signed && !broadcasted && movedPayment ? (
+              <SSVStack gap="sm" itemsCenter widthFull>
+                <SSText
+                  testID="send-payjoin-moved"
+                  size="sm"
+                  center
+                  style={{ color: Colors.warning }}
+                >
+                  {t('transaction.build.payjoin.moved.hint')}
+                </SSText>
+                <SSVStack gap="xs" widthFull>
+                  <SSText color="muted" size="xs" uppercase center>
+                    {t('transaction.build.payjoin.moved.entered')}
+                  </SSText>
+                  <SSAddressDisplay
+                    address={movedPayment.enteredAddress}
+                    size="sm"
+                    variant="outline"
+                  />
+                </SSVStack>
+                <SSVStack gap="xs" widthFull>
+                  <SSText color="muted" size="xs" uppercase center>
+                    {t('transaction.build.payjoin.moved.paid')}
+                  </SSText>
+                  {movedPayment.paidAddress ? (
+                    <SSAddressDisplay
+                      address={movedPayment.paidAddress}
+                      size="sm"
+                      variant="outline"
+                    />
+                  ) : (
+                    <SSText size="xs" center>
+                      {t('transaction.build.payjoin.moved.noAddress')}
+                    </SSText>
+                  )}
+                </SSVStack>
+              </SSVStack>
+            ) : null}
+            {signed && !broadcasted && payjoinStatus && !movedPayment ? (
               <SSVStack gap="xs" itemsCenter>
                 <SSText
                   testID="send-payjoin-ready"
@@ -1040,7 +1160,7 @@ export default function SignTransaction() {
                 </SSText>
               </SSVStack>
             ) : null}
-            {!signed && !broadcasted && !payjoinStatus ? (
+            {!signed && !signingStopped && !broadcasted && !payjoinStatus ? (
               <SSLoader size={160} />
             ) : null}
             {broadcasted && <SSSuccessCheckAnimation />}
@@ -1055,11 +1175,11 @@ export default function SignTransaction() {
                 <SSTransactionIdFormatted size="lg" value={displayTxid} />
               </SSVStack>
 
-              <SSVStack gap="xxs">
-                <SSText color="muted" size="sm" uppercase>
-                  {t('transaction.build.preview.contents')}
-                </SSText>
-                {transaction ? (
+              {transaction ? (
+                <SSVStack gap="xxs">
+                  <SSText color="muted" size="sm" uppercase>
+                    {t('transaction.build.preview.contents')}
+                  </SSText>
                   <View style={{ overflow: 'hidden', width: '100%' }}>
                     <SSTransactionChart
                       transaction={transaction}
@@ -1076,8 +1196,8 @@ export default function SignTransaction() {
                       }
                     />
                   </View>
-                ) : null}
-              </SSVStack>
+                </SSVStack>
+              ) : null}
               <SSVStack gap="xxs">
                 <SSText color="muted" size="sm" uppercase>
                   {tn('transaction')}
@@ -1190,6 +1310,13 @@ export default function SignTransaction() {
                 onPress={skipPayjoinAndSign}
               />
             </SSVStack>
+          ) : signingStopped && !signed ? (
+            <SSButton
+              testID="send-sign-again"
+              variant="secondary"
+              label={t('sign.transaction')}
+              onPress={signOriginalTransaction}
+            />
           ) : (
             <SSButton
               testID="send-broadcast"
@@ -1223,6 +1350,7 @@ export default function SignTransaction() {
       </ScrollView>
       <SSAccountPasswordPrompt
         error={passwordPrompt.prompt.error}
+        locked={passwordPrompt.prompt.locked}
         onCancel={passwordPrompt.cancel}
         onSubmit={passwordPrompt.submit}
         reason={passwordPrompt.prompt.reason}

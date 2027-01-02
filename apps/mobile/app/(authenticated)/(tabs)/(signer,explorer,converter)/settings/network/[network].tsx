@@ -667,19 +667,17 @@ export default function CustomNetwork() {
                 label={t('settings.network.server.test')}
                 loading={connectionTesting}
                 disabled={connectionTesting}
-                onPress={() => {
-                  void handleTest()
-                }}
+                onPress={handleTest}
               />
               <SSButton
                 variant="secondary"
                 label={editingServer ? t('common.save') : t('common.add')}
-                onPress={() => handleSave()}
+                onPress={handleSave}
               />
               <SSButton
                 variant="ghost"
                 label={t('common.cancel')}
-                onPress={() => handleCancel()}
+                onPress={handleCancel}
               />
             </SSVStack>
           </SSVStack>

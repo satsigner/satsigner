@@ -48,7 +48,7 @@ async function fromEsplora(esplora: Esplora): Promise<ChainData> {
 
 async function fromElectrum(url: string, network: Network): Promise<ChainData> {
   const data = emptyChainData('backend')
-  const client = ElectrumClient.fromUrl(url, network)
+  const client = ElectrumClient.fromUrl(url, network, 'explorer')
   try {
     await client.init()
 
@@ -81,7 +81,7 @@ async function fromRpc(
   password: string
 ): Promise<ChainData> {
   const data = emptyChainData('backend')
-  const rpc = new BitcoinRpc(url, username, password)
+  const rpc = new BitcoinRpc(url, username, password, 'explorer')
   const info = await rpc.getBlockchainInfo()
   data.height = info.blocks
   data.hash = info.bestblockhash
@@ -104,7 +104,7 @@ export function fetchChainData(
   network: Network
 ): Promise<ChainData> {
   if (server.backend === 'esplora' && server.url) {
-    return fromEsplora(new Esplora(server.url))
+    return fromEsplora(new Esplora(server.url, 'explorer'))
   }
   if (server.backend === 'electrum' && server.url) {
     return fromElectrum(server.url, network)

@@ -7,6 +7,7 @@ import {
   disconnectNdkPool,
   ndkRegistry
 } from '@/api/ndkRegistry'
+import { fetchForEvent } from '@/api/networkLog/recorder'
 import { NostrAPI } from '@/api/nostr'
 import {
   connectToFirstRelay,
@@ -50,7 +51,7 @@ import { getNostrIdentityRelays } from '@/utils/nostrContacts'
 import { getNostrLifecycleDiagnostics } from '@/utils/nostrLifecycle'
 import { getNostrSyncDiagnostics } from '@/utils/nostrSyncService'
 import { isRecord } from '@/utils/object'
-import { sleep, withTimeout } from '@/utils/time'
+import { nowInSeconds, sleep, withTimeout } from '@/utils/time'
 
 import {
   checkNip17LiveRoundtrip,
@@ -74,10 +75,6 @@ const ACCOUNT_KEYED_NOSTR_STATE = [
 
 function fromLegacy(result: LegacyDiagnosticResult): DiagnosticOutcome {
   return { lines: result.lines, status: result.ok ? 'ok' : 'fail' }
-}
-
-function nowSeconds(): number {
-  return Math.floor(Date.now() / MS_PER_SECOND)
 }
 
 function collectRelayUrls(ctx: DiagnosticsContext): string[] {
@@ -116,7 +113,9 @@ type Nip11Info = { authRequired: boolean; name?: string; software?: string }
 async function fetchNip11(url: string): Promise<Nip11Info | null> {
   const httpUrl = url.replace(/^ws(s?):\/\//, 'http$1://')
   const response = await withTimeout(
-    fetch(httpUrl, { headers: { Accept: 'application/nostr+json' } }),
+    fetchForEvent('nostrRelayInfoFetch', httpUrl, {
+      headers: { Accept: 'application/nostr+json' }
+    }),
     DIAGNOSTIC_HTTP_TIMEOUT_MS
   ).catch(() => null)
   if (!response?.ok) {
@@ -398,7 +397,7 @@ const nostrCacheCheck: DiagnosticCheck = {
   run() {
     const ownHex = activeIdentityHex() ?? ''
     const counts = getCacheCounts(ownHex)
-    const staleBefore = nowSeconds() - NOSTR_PROFILE_CACHE_TTL_SECS
+    const staleBefore = nowInSeconds() - NOSTR_PROFILE_CACHE_TTL_SECS
     const staleProfiles =
       getDb()
         .execute<{ n: number }>(

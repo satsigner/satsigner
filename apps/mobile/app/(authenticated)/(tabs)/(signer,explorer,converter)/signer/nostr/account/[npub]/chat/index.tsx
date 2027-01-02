@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Dimensions, StyleSheet, View } from 'react-native'
 import { SceneMap, TabView } from 'react-native-tab-view'
+import { useShallow } from 'zustand/react/shallow'
 
 import SSNostrConversationList from '@/components/chat/SSNostrConversationList'
 import SSActionButton from '@/components/SSActionButton'
@@ -20,11 +21,14 @@ import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
+import { useNostrStore } from '@/store/nostr'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
 import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
 import type { NostrChatProtocol } from '@/types/models/Nostr'
+import { getPubKeyHexFromNpub } from '@/utils/nostr'
 import { nostrChatThreadHref } from '@/utils/nostrNavigation'
+import { pickKeys } from '@/utils/object'
 import { isNonEmptyString } from '@/utils/string'
 
 type ChatParams = {
@@ -32,7 +36,7 @@ type ChatParams = {
 }
 
 type ChatRoute = {
-  key: 'nip4' | 'nip17' | 'marmot' | 'mesh'
+  key: 'nip17' | 'nip4' | 'marmot' | 'mesh'
   title: string
 }
 
@@ -51,9 +55,12 @@ function ChatConversationsScene({ protocol }: { protocol: NostrChatProtocol }) {
   })
   // Fetch kind 0 (name/picture) for the listed DM peers so conversations
   // render with profiles instead of raw npubs.
-  useNostrChatProfiles(
-    identity?.relays,
-    inbox.visibleConversations.map((conversation) => conversation.peerNpub)
+  const visiblePeerNpubs = inbox.visibleConversations.map(
+    (conversation) => conversation.peerNpub
+  )
+  useNostrChatProfiles(identity?.relays, visiblePeerNpubs)
+  const peerProfiles = useNostrStore(
+    useShallow((state) => pickKeys(state.profiles, visiblePeerNpubs))
   )
 
   function handleOpenPeer(peerNpub: string, sessionId: string) {
@@ -73,9 +80,11 @@ function ChatConversationsScene({ protocol }: { protocol: NostrChatProtocol }) {
     })
   }
 
+  const ownPubkey = isNonEmptyString(npub) ? getPubKeyHexFromNpub(npub) : null
+
   return (
     <SSVStack gap="sm" style={styles.chatScene}>
-      {inbox.followsLoaded ? (
+      {inbox.showTabs ? (
         <SSPairedTabs
           activeTab={inbox.filter}
           primary={{
@@ -98,8 +107,12 @@ function ChatConversationsScene({ protocol }: { protocol: NostrChatProtocol }) {
       ) : null}
       <SSNostrConversationList
         conversations={inbox.visibleConversations}
+        followedPubkeys={inbox.followedPubkeys}
         onOpenPeer={handleOpenPeer}
+        ownPubkey={ownPubkey}
+        profiles={peerProfiles}
         privacyMode={privacyMode}
+        senderTrustByPeer={inbox.senderTrustByPeer}
       />
       <SSButton
         label={t('nostrIdentity.chat.newMessage')}
@@ -166,8 +179,8 @@ export default function NostrIdentityChat() {
   }
 
   const routes: ChatRoute[] = [
-    { key: 'nip4', title: t('nostrIdentity.chat.tabNip4') },
     { key: 'nip17', title: t('nostrIdentity.chat.tabNip17') },
+    { key: 'nip4', title: t('nostrIdentity.chat.tabNip4') },
     { key: 'marmot', title: t('nostrIdentity.chat.tabMarmot') },
     { key: 'mesh', title: t('nostrIdentity.chat.tabMesh') }
   ]

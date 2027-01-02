@@ -11,6 +11,7 @@ import {
 } from 'react-native'
 import { toast } from 'sonner-native'
 
+import SSAmountDisplay from '@/components/SSAmountDisplay'
 import SSAmountInput from '@/components/SSAmountInput'
 import SSBrantaLookupModal from '@/components/SSBrantaLookupModal'
 import SSBrantaLookupNotice from '@/components/SSBrantaLookupNotice'
@@ -21,22 +22,21 @@ import SSLNURLDetails from '@/components/SSLNURLDetails'
 import SSNumberInput from '@/components/SSNumberInput'
 import SSPairedTabs from '@/components/SSPairedTabs'
 import SSPaymentDetails from '@/components/SSPaymentDetails'
-import SSStyledSatText from '@/components/SSStyledSatText'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
 import { DUST_LIMIT, MILLISATS_PER_SAT } from '@/constants/btc'
 import { LND_OPEN_CHANNEL_MAX_SAT_PER_VBYTE } from '@/constants/lightning'
 import { useBrantaPayeeLookup } from '@/hooks/useBrantaPayeeLookup'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
-import { useFiatData } from '@/hooks/useFiatData'
+import { useFetchBitcoinPrice } from '@/hooks/useFetchBitcoinPrice'
 import { useLND } from '@/hooks/useLND'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import { useStateMachine } from '@/hooks/useStateMachine'
 import SSFormLayout from '@/layouts/SSFormLayout'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { usePriceStore } from '@/store/price'
 import { useZapFlowStore } from '@/store/zapFlow'
 import { Colors, Typography } from '@/styles'
 import type {
@@ -111,8 +111,14 @@ function showLightningPaymentError(error: unknown) {
 }
 
 export default function PayPage() {
-  const { btcPrice, fiatCurrency, fiatEnabled, privacyMode } =
-    useDisplayPreferences()
+  const {
+    btcPrice,
+    currencyUnit,
+    fiatCurrency,
+    fiatEnabled,
+    privacyMode,
+    useZeroPadding
+  } = useDisplayPreferences()
   const router = useRouter()
   const { paymentRequest: paymentRequestParam, invoice: invoiceParam } =
     useLocalSearchParams()
@@ -137,12 +143,7 @@ export default function PayPage() {
   const isSendLocked = sendState.status !== 'idle'
   const [isFetchingDetails, setIsFetchingDetails] = useState(false)
   const detailsRequestId = useRef(0)
-  const fetchPrices = usePriceStore((state) => state.fetchPrices)
-  const { fiatPriceApiUrl } = useFiatData()
-  useQuery({
-    queryFn: () => fetchPrices(fiatPriceApiUrl),
-    queryKey: ['prices', fiatCurrency, fiatPriceApiUrl]
-  })
+  useFetchBitcoinPrice()
   const [cameraModalVisible, setCameraModalVisible] = useState(false)
   const [isLNURLMode, setIsLNURLMode] = useState(false)
   const [lnurlDetails, setLNURLDetails] = useState<LNURLPayResponse | null>(
@@ -163,8 +164,9 @@ export default function PayPage() {
   const [onchainAmountSat, setOnchainAmountSat] = useState(0)
   const [satPerVbyteText, setSatPerVbyteText] = useState('')
 
+  const isAllowed = useServiceAccess('lightning')
   const balanceQuery = useQuery({
-    enabled: Boolean(config) && activeTab === 'onchain',
+    enabled: isAllowed && Boolean(config) && activeTab === 'onchain',
     queryFn: getBalance,
     queryKey: ['lnd', 'onchain-balance', config?.url]
   })
@@ -682,12 +684,17 @@ export default function PayPage() {
                   {balanceQuery.isLoading ? (
                     <SSText color="muted">{t('common.loading')}</SSText>
                   ) : (
-                    <SSStyledSatText
-                      amount={confirmedSat}
-                      noColor
-                      showSign={false}
-                      textSize="xl"
-                    />
+                    <SSHStack gap="xs" style={styles.balanceRow}>
+                      <SSAmountDisplay
+                        amount={confirmedSat}
+                        currency={currencyUnit}
+                        noColor
+                        privacyMode={privacyMode}
+                        showSign={false}
+                        textSize="xl"
+                        useZeroPadding={useZeroPadding}
+                      />
+                    </SSHStack>
                   )}
                 </SSVStack>
                 <SSFormLayout>
@@ -791,6 +798,9 @@ const styles = StyleSheet.create({
   actions: {
     gap: 12,
     marginTop: 16
+  },
+  balanceRow: {
+    alignItems: 'baseline'
   },
   button: {
     width: '100%'

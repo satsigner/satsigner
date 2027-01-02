@@ -1,8 +1,8 @@
 import { toast } from 'sonner-native'
 
-import { MS_PER_SECOND } from '@/constants/time'
 import { t } from '@/locales'
 import type { NostrMsgHandler } from '@/types/models/Nostr'
+import { nowInSeconds } from '@/utils/time'
 
 import { isSenderAllowedForAccount } from './useNostrDMStorage'
 import {
@@ -44,22 +44,14 @@ const psbtHandler: NostrMsgHandler = {
       !Number.isNaN(coercedCreatedAt) &&
       coercedCreatedAt > 0
         ? Math.floor(coercedCreatedAt)
-        : Math.floor(Date.now() / MS_PER_SECOND)
+        : nowInSeconds()
 
-    const rawDescription = data.data
-    const description =
-      typeof rawDescription === 'string'
-        ? rawDescription.trim()
-        : String(rawDescription ?? '').trim()
-    const DESCRIPTION_MAX = 2000
-    const safeDescription =
-      description.length > DESCRIPTION_MAX
-        ? description.slice(0, DESCRIPTION_MAX)
-        : description || ''
+    // Stored whole: a cut PSBT can no longer be read or signed.
+    const description = String(data.data ?? '').trim()
 
     const psbtEventContent: Record<string, unknown> = {
       created_at,
-      description: safeDescription
+      description
     }
 
     onPendingDM({

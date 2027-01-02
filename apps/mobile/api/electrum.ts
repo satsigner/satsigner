@@ -4,6 +4,11 @@ import BlueWalletElectrumClient from 'electrum-client'
 import TcpSocket from 'react-native-tcp-socket'
 import { z } from 'zod'
 
+import { toUtxoRequestError } from '@/api/electrumRefusal'
+import {
+  settleNetworkEntry,
+  startNetworkEntry
+} from '@/api/networkLog/recorder'
 import {
   ELECTRUM_CONNECT_TIMEOUT_MS,
   ELECTRUM_CONNECT_TOR_TIMEOUT_MS,
@@ -11,14 +16,24 @@ import {
   ELECTRUM_CONNECTION_TIMEOUT,
   ELECTRUM_TX_CACHE_MAX_ENTRIES
 } from '@/constants/electrum'
+import { NETWORK_RESULT_CLOSED } from '@/constants/networkLog'
 import { MS_PER_SECOND } from '@/constants/time'
 import { ElectrumClientSchema } from '@/types/models/Electrum'
 import type { ElectrumClientInterface } from '@/types/models/Electrum'
+import type {
+  FinishNetworkEntry,
+  NetworkContext,
+  NetworkResult,
+  NetworkTag
+} from '@/types/models/NetworkLog'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
 import type { Network } from '@/types/settings/blockchain'
 import { bitcoinjsNetwork } from '@/utils/bitcoin'
 import { bytesEqual } from '@/utils/byteArray'
+import { getErrorMessage } from '@/utils/error'
+import { getElectrumTag } from '@/utils/networkLog/classify'
+import { isRecord } from '@/utils/object'
 import { isOnionUrl } from '@/utils/serverPrivacy'
 import { destroyOnceSettled } from '@/utils/socketLifecycle'
 import { time } from '@/utils/time'
@@ -83,22 +98,95 @@ type ScriptHashBatchRequest<T> = {
   resultSchema: z.ZodType<T>
 }
 
+/** A batch resolves even when the server rejects some of its items. */
+function getBatchResult(responses: unknown): NetworkResult {
+  const failed = Array.isArray(responses)
+    ? responses.find((response) => isRecord(response) && response.error)
+    : undefined
+  return failed
+    ? { error: getErrorMessage(failed.error), ok: false }
+    : { ok: true }
+}
+
+// The native socket reports a failure as text, not as an Error.
+function toConnectError(failure: unknown, host: string, port: number) {
+  if (failure instanceof Error) {
+    return failure
+  }
+  const reason = typeof failure === 'string' && failure ? ` (${failure})` : ''
+  return new Error(`Electrum server ${host}:${port} is unreachable${reason}`)
+}
+
 class ModifiedClient extends BlueWalletElectrumClient {
+  context?: NetworkContext
+  private readonly openEntries = new Set<FinishNetworkEntry>()
+
+  private record<T>(
+    tag: NetworkTag,
+    operation: () => Promise<T>,
+    getResult?: (value: T) => NetworkResult
+  ) {
+    const finish = startNetworkEntry({
+      ...tag,
+      url: `${this._protocol}://${this.host}:${this.port}`
+    })
+    this.openEntries.add(finish)
+    return settleNetworkEntry(finish, operation, getResult).finally(() =>
+      this.openEntries.delete(finish)
+    )
+  }
+
+  // The library never settles requests that are open when it closes.
+  override close() {
+    super.close()
+    for (const finish of this.openEntries) {
+      finish(NETWORK_RESULT_CLOSED)
+    }
+    this.openEntries.clear()
+  }
+
+  override request(method: string, params: unknown[]) {
+    return this.record(getElectrumTag(method, this.context), () =>
+      super.request(method, params)
+    )
+  }
+
+  override requestBatch(
+    method: string,
+    params: string[],
+    secondParam?: unknown
+  ) {
+    return this.record(
+      getElectrumTag(method, this.context),
+      () => super.requestBatch(method, params, secondParam),
+      getBatchResult
+    )
+  }
+
   // Same as the library's connectSocket, plus a connect timeout.
   override connectSocket(conn: TcpSocketInstance, port: number, host: string) {
     const connectTimeout = isOnionUrl(host)
       ? ELECTRUM_CONNECT_TOR_TIMEOUT_MS
       : ELECTRUM_CONNECT_TIMEOUT_MS
-    return new Promise<void>((resolve, reject) => {
-      function handleError(error: Error) {
-        reject(error)
-      }
-      conn.connect({ connectTimeout, host, port: Number(port) }, () => {
-        conn.removeListener('error', handleError)
-        resolve()
+    const connect = () =>
+      new Promise<void>((resolve, reject) => {
+        function handleError(failure: unknown) {
+          reject(toConnectError(failure, host, port))
+        }
+        conn.connect({ connectTimeout, host, port: Number(port) }, () => {
+          conn.removeListener('error', handleError)
+          resolve()
+        })
+        conn.on('error', handleError)
       })
-      conn.on('error', handleError)
-    })
+    return this.record(
+      {
+        context: this.context,
+        event: 'bitcoinServerConnect',
+        timeoutMs: connectTimeout
+      },
+      connect
+    )
   }
 
   keepAlive() {
@@ -156,20 +244,28 @@ class BaseElectrumClient {
   network: bitcoinjs.networks.Network
   private txCache = new Map<string, string>()
 
-  constructor({
-    host,
-    port,
-    protocol = 'ssl',
-    network = 'signet'
-  }: ElectrumClientInterface['props']) {
+  constructor(
+    {
+      host,
+      port,
+      protocol = 'ssl',
+      network = 'signet'
+    }: ElectrumClientInterface['props'],
+    context?: NetworkContext
+  ) {
     const net = { Socket: SettledDestroySocket }
     const tls = { TLSSocket: VerifyingTLSSocket }
     const options = {}
     this.client = new ModifiedClient(net, tls, port, host, protocol, options)
+    this.client.context = context
     this.network = bitcoinjsNetwork(network)
   }
 
-  static fromUrl(url: string, network: Network): ElectrumClient {
+  static fromUrl(
+    url: string,
+    network: Network,
+    context?: NetworkContext
+  ): ElectrumClient {
     const port = url.replace(/.*:/, '')
     const protocol = url.replace(/:\/\/.*/, '')
     const host = url.replace(`${protocol}://`, '').replace(`:${port}`, '')
@@ -192,14 +288,15 @@ class BaseElectrumClient {
       protocol
     })
 
-    return new ElectrumClient(props)
+    return new ElectrumClient(props, context)
   }
 
   static async initClientFromUrl(
     url: string,
-    network: Network = 'bitcoin'
+    network: Network = 'bitcoin',
+    context?: NetworkContext
   ): Promise<ElectrumClient> {
-    const client = ElectrumClient.fromUrl(url, network)
+    const client = ElectrumClient.fromUrl(url, network, context)
     await client.init()
     return client
   }
@@ -298,10 +395,18 @@ class BaseElectrumClient {
 
   async getAddressUtxos(address: string) {
     const scriptHash = this.addressToScriptHash(address)
-    const data = await this.client.blockchainScripthash_listunspent(scriptHash)
+    const data = await this.requestUtxos(scriptHash)
     const utxos = ElectrumClientSchema.shape.addressUtxos.parse(data)
     await this.verifyAddressUtxos(address, utxos)
     return utxos
+  }
+
+  private async requestUtxos(scriptHash: string): Promise<unknown> {
+    try {
+      return await this.client.blockchainScripthash_listunspent(scriptHash)
+    } catch (error) {
+      throw toUtxoRequestError(error, this.client.host)
+    }
   }
 
   // Cross-check every server-reported UTXO against its creating transaction

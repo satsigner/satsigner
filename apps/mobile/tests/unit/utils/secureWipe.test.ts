@@ -1,6 +1,8 @@
 import * as SecureStore from 'expo-secure-store'
 import { __store as secureStore } from 'expo-secure-store'
 
+import * as bdk from '@/api/bdk'
+import * as networkLog from '@/api/networkLog/recorder'
 import { Nip46BunkerService } from '@/api/nostrNip446'
 import {
   DURESS_KDF_KEY,
@@ -13,6 +15,7 @@ import {
   SALT_KEY_DURESS
 } from '@/config/auth'
 import { LAST_ROUTE_STORAGE_KEY } from '@/constants/navigation'
+import * as arkLabels from '@/db/mutations/arkLabels'
 import * as nostrCache from '@/db/nostrCache'
 import * as nostrMessageState from '@/db/nostrMessageState'
 import * as nostrProcessedEvents from '@/db/nostrProcessedEvents'
@@ -23,6 +26,7 @@ import {
   persistDevConsoleEntry,
   rotateDevConsoleSession
 } from '@/storage/devConsoleLog'
+import { readNetworkLogEntries } from '@/storage/networkLog'
 import { useArkStore } from '@/store/ark'
 import { useAuthStore } from '@/store/auth'
 import { useDevConsoleStore } from '@/store/devConsole'
@@ -31,9 +35,12 @@ import { useNip46Store } from '@/store/nip46'
 import { useNostrChatSettingsStore } from '@/store/nostrChatSettings'
 import { useNostrIdentityDraftStore } from '@/store/nostrIdentityDraft'
 import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
+import { getNetworkLogEntries, resetNetworkLog } from '@/tests/utils/networkLog'
 import type { ArkAccount } from '@/types/models/Ark'
 import type { DevConsoleEntry } from '@/types/models/DevConsole'
+import { startAddressSync, walletSyncQueue } from '@/utils/accountSyncRuns'
 import * as devConsole from '@/utils/devConsole'
+import * as filesystem from '@/utils/filesystem'
 import { getPin } from '@/utils/pin'
 import { getSessionPinDigest, setSessionPinDigest } from '@/utils/pinSession'
 import {
@@ -200,8 +207,11 @@ describe('secureWipeAfterMaxPinTries', () => {
     expect(clearMessageState).toHaveBeenCalledWith()
   })
 
-  it('resets the chat settings, which keep a filter per identity npub', async () => {
+  it('resets the chat settings, which keep a filter and sender trust per identity npub', async () => {
     useNostrChatSettingsStore.getState().setChatFilter('npub1me', 'others')
+    useNostrChatSettingsStore
+      .getState()
+      .setSenderTrust('npub1me', 'a'.repeat(64), 'trusted')
     useNostrChatSettingsStore.getState().setMinInboundPowBits(20)
 
     await secureWipeAllWalletData()
@@ -209,6 +219,9 @@ describe('secureWipeAfterMaxPinTries', () => {
     expect(useNostrChatSettingsStore.getState().chatFilterByNpub).toStrictEqual(
       {}
     )
+    expect(
+      useNostrChatSettingsStore.getState().senderTrustByNpub
+    ).toStrictEqual({})
     expect(useNostrChatSettingsStore.getState().minInboundPowBits).toBe(0)
   })
 
@@ -227,6 +240,46 @@ describe('secureWipeAfterMaxPinTries', () => {
 
     expect(useDevConsoleStore.getState().entries).toStrictEqual([])
     expect(rotateDevConsoleSession()).toStrictEqual([])
+  })
+
+  it('clears network log, dev console unavailable', async () => {
+    jest.spyOn(devConsole, 'isDevConsoleAvailable').mockReturnValue(false)
+    resetNetworkLog()
+    networkLog.startNetworkEntry({
+      event: 'priceFetch',
+      url: 'https://example.com/'
+    })
+
+    await secureWipeAfterMaxPinTries()
+
+    expect(getNetworkLogEntries()).toStrictEqual([])
+    expect(readNetworkLogEntries()).toStrictEqual([])
+  })
+
+  it('stops wallet + address syncs before clearing network log', async () => {
+    const addressSignal = startAddressSync('watch-only')
+    const walletSync = walletSyncQueue.enqueue(
+      'acc',
+      () => Promise.race<null>([]),
+      { timeoutMs: 60_000 }
+    )
+    const clear = networkLog.clearNetworkLog
+    const abortedAtClear: boolean[] = []
+    jest.spyOn(networkLog, 'clearNetworkLog').mockImplementationOnce(() => {
+      abortedAtClear.push(addressSignal.aborted)
+      return clear()
+    })
+
+    await secureWipeAllWalletData()
+
+    expect(abortedAtClear).toStrictEqual([true])
+    await expect(walletSync).resolves.toBeNull()
+    expect(startAddressSync('watch-only').aborted).toBe(false)
+  })
+
+  it('reports incomplete wipe, network log not cleared', async () => {
+    jest.spyOn(networkLog, 'clearNetworkLog').mockReturnValueOnce(false)
+    await expect(secureWipeAfterMaxPinTries()).resolves.toBe(false)
   })
 
   it('finishes the wipe when the dev console log cannot be cleared', async () => {
@@ -320,6 +373,36 @@ describe('secureWipeAfterMaxPinTries', () => {
 
     expect(secureStore[mnemonicKey]).toBeUndefined()
     expect(secureStore[sk(PIN_KEY)]).toBeUndefined()
+  })
+
+  it('deletes the copies of exported files', async () => {
+    const deleteCopies = jest
+      .spyOn(filesystem, 'deleteCopiedFiles')
+      .mockResolvedValue()
+
+    await secureWipeAllWalletData()
+
+    expect(deleteCopies).toHaveBeenCalledTimes(1)
+  })
+
+  it('deletes the wallet databases and the Ark labels', async () => {
+    const deleteWalletDbs = jest
+      .spyOn(bdk, 'deleteAllWalletDbs')
+      .mockResolvedValue()
+    const deleteLabels = jest.spyOn(arkLabels, 'deleteAllArkLabels')
+
+    await secureWipeAllWalletData()
+
+    expect(deleteWalletDbs).toHaveBeenCalledTimes(1)
+    expect(deleteLabels).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays locked when a wallet database cannot be deleted', async () => {
+    jest
+      .spyOn(bdk, 'deleteAllWalletDbs')
+      .mockRejectedValue(new Error('delete failed'))
+
+    await expect(secureWipeAfterMaxPinTries()).resolves.toBe(false)
   })
 
   it('resets the app to a fresh install', async () => {

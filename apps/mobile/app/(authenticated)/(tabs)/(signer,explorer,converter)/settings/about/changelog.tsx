@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Stack } from 'expo-router'
 import { ScrollView, StyleSheet } from 'react-native'
 
+import { fetchForEvent } from '@/api/networkLog/recorder'
 import SSMarkdown from '@/components/SSMarkdown'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
@@ -129,7 +130,8 @@ function formatReleaseDescription(rawDescription: string) {
 }
 
 async function fetchGithubReleases(): Promise<GithubRelease[]> {
-  const response = await fetch(
+  const response = await fetchForEvent(
+    'appReleasesFetch',
     'https://api.github.com/repos/satsigner/satsigner/releases?per_page=100',
     { headers: { Accept: 'application/vnd.github+json' } }
   )

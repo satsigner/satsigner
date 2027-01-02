@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export interface BlockchainOracle {
+export type BlockchainOracle = {
   getAddressUtxos: (address: string) => Promise<UTXO[]>
   getBlock: (blkid: string) => Promise<Block>
   getBlockAt: (timestamp: number) => Promise<Block>

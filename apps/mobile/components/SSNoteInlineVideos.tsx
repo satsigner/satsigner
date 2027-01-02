@@ -1,8 +1,9 @@
 import * as WebBrowser from 'expo-web-browser'
-import { Image, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
 
 import SSNostrVideo from '@/components/SSNostrVideo'
+import SSRemoteImage from '@/components/SSRemoteImage'
 import SSText from '@/components/SSText'
 import { t } from '@/locales'
 import { Colors } from '@/styles'
@@ -55,9 +56,9 @@ function SSNoteVideoLinkCard({ embed }: SSNoteVideoLinkCardProps) {
     >
       <View style={styles.card}>
         {embed.thumbnailUrl ? (
-          <Image
+          <SSRemoteImage
             resizeMode="cover"
-            source={{ uri: embed.thumbnailUrl }}
+            uri={embed.thumbnailUrl}
             style={styles.thumb}
           />
         ) : (

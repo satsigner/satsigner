@@ -1,13 +1,13 @@
 import { z } from 'zod'
 
 import ElectrumClient, { closeElectrumClientQuietly } from '@/api/electrum'
+import { fetchForEvent } from '@/api/networkLog/recorder'
 import BitcoinRpc from '@/api/rpc'
 import { MAINNET_P2P_PORT } from '@/constants/btc'
 import {
   BITNODES_API,
   BITNODES_ORIGIN,
   BITNODES_SNAPSHOT_NODES_LIMIT,
-  BITNODES_TOP_COUNTRIES_LIMIT,
   BITNODES_TOP_VERSIONS_LIMIT
 } from '@/constants/explorer'
 import type {
@@ -46,7 +46,7 @@ const BitnodesSnapshotListSchema = z.object({
   results: z.array(z.object({ total_nodes: z.number(), url: z.string() }))
 })
 
-/** Snapshot node rows are positional arrays (user agent at 1, country at 7). */
+/** Snapshot node rows are positional arrays (user agent at 1). */
 const BitnodesSnapshotSchema = z.object({
   nodes: z.record(z.string(), z.array(z.unknown())).nullish(),
   total_nodes: z.number().optional()
@@ -56,7 +56,7 @@ async function fetchElectrumServerInfo(
   serverUrl: string,
   network: Network
 ): Promise<BackendServerInfo> {
-  const client = ElectrumClient.fromUrl(serverUrl, network)
+  const client = ElectrumClient.fromUrl(serverUrl, network, 'explorer')
   try {
     await client.init()
 
@@ -87,7 +87,8 @@ async function fetchRpcServerInfo(
   const rpc = new BitcoinRpc(
     serverUrl,
     rpcCredentials?.username ?? '',
-    rpcCredentials?.password ?? ''
+    rpcCredentials?.password ?? '',
+    'explorer'
   )
   const [chainInfo, networkInfo] = await Promise.all([
     rpc.getBlockchainInfo(),
@@ -154,7 +155,10 @@ export async function fetchBitnodesNodeInfo(
   const port = extractPort(serverUrl)
 
   try {
-    const nodeRes = await fetch(`${BITNODES_API}/nodes/${host}-${port}/`)
+    const nodeRes = await fetchForEvent(
+      'bitcoinNodeStatsFetch',
+      `${BITNODES_API}/nodes/${host}-${port}/`
+    )
     if (!nodeRes.ok) {
       return null
     }
@@ -175,11 +179,9 @@ export async function fetchBitnodesNodeInfo(
 export type NetworkStats = {
   totalNodes: number
   versionDistribution: { version: string; count: number }[]
-  countryDistribution: { country: string; count: number }[]
 }
 
 const EMPTY_NETWORK_STATS: NetworkStats = {
-  countryDistribution: [],
   totalNodes: 0,
   versionDistribution: []
 }
@@ -198,7 +200,10 @@ function resolveBitnodesUrl(url: string) {
 }
 
 async function fetchBitnodesNetworkStatsUnsafe(): Promise<NetworkStats> {
-  const snapshotRes = await fetch(`${BITNODES_API}/snapshots/?limit=1`)
+  const snapshotRes = await fetchForEvent(
+    'bitcoinNodeStatsFetch',
+    `${BITNODES_API}/snapshots/?limit=1`
+  )
   if (!snapshotRes.ok) {
     return EMPTY_NETWORK_STATS
   }
@@ -209,7 +214,8 @@ async function fetchBitnodesNetworkStatsUnsafe(): Promise<NetworkStats> {
     return EMPTY_NETWORK_STATS
   }
 
-  const nodesRes = await fetch(
+  const nodesRes = await fetchForEvent(
+    'bitcoinNodeStatsFetch',
     `${resolveBitnodesUrl(latest.url)}?limit=${BITNODES_SNAPSHOT_NODES_LIMIT}`
   )
   if (!nodesRes.ok) {
@@ -222,17 +228,14 @@ async function fetchBitnodesNetworkStatsUnsafe(): Promise<NetworkStats> {
   }
 
   const versionMap: Record<string, number> = {}
-  const countryMap: Record<string, number> = {}
 
   for (const node of Object.values(nodesData.nodes)) {
     const userAgent = typeof node[1] === 'string' ? node[1] : ''
-    const country = typeof node[7] === 'string' ? node[7] : 'Unknown'
 
     const versionMatch = /\/([^:]+):[\d.]+/.exec(userAgent)
     const version = versionMatch ? `${versionMatch[1]}` : userAgent.slice(0, 20)
 
     versionMap[version] = (versionMap[version] ?? 0) + 1
-    countryMap[country] = (countryMap[country] ?? 0) + 1
   }
 
   const versionDistribution = Object.entries(versionMap)
@@ -240,13 +243,7 @@ async function fetchBitnodesNetworkStatsUnsafe(): Promise<NetworkStats> {
     .toSorted((a, b) => b.count - a.count)
     .slice(0, BITNODES_TOP_VERSIONS_LIMIT)
 
-  const countryDistribution = Object.entries(countryMap)
-    .map(([country, count]) => ({ count, country }))
-    .toSorted((a, b) => b.count - a.count)
-    .slice(0, BITNODES_TOP_COUNTRIES_LIMIT)
-
   return {
-    countryDistribution,
     totalNodes: nodesData.total_nodes ?? latest.total_nodes,
     versionDistribution
   }

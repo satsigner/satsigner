@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { StyleSheet } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
@@ -20,7 +20,7 @@ import SSTextInput from '@/components/SSTextInput'
 import SSTimeAgoText from '@/components/SSTimeAgoText'
 import { MS_PER_SECOND } from '@/constants/time'
 import { useEcash } from '@/hooks/useEcash'
-import { useFiatData } from '@/hooks/useFiatData'
+import { useFetchBitcoinPrice } from '@/hooks/useFetchBitcoinPrice'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
@@ -31,6 +31,7 @@ import { useSettingsStore } from '@/store/settings'
 import { Colors, Typography } from '@/styles'
 import type { EcashTransaction } from '@/types/models/Ecash'
 import type { EcashSearchParams } from '@/types/navigation/searchParams'
+import { getPaidInvoice } from '@/utils/ecashMelt'
 import { toCheckedTokenStatus } from '@/utils/ecashToken'
 import { formatFiatPrice } from '@/utils/format'
 
@@ -72,18 +73,10 @@ export default function EcashTransactionDetailPage() {
       state.useZeroPadding
     ])
   )
-  const [fiatCurrency, btcPrice, fetchPrices] = usePriceStore(
-    useShallow((state) => [
-      state.fiatCurrency,
-      state.btcPrice,
-      state.fetchPrices
-    ])
+  const [fiatCurrency, btcPrice] = usePriceStore(
+    useShallow((state) => [state.fiatCurrency, state.btcPrice])
   )
-  const { fiatPriceApiUrl } = useFiatData()
-
-  useEffect(() => {
-    fetchPrices(fiatPriceApiUrl)
-  }, [fetchPrices, fiatCurrency, fiatPriceApiUrl])
+  useFetchBitcoinPrice()
   const [isCheckingStatus, setIsCheckingStatus] = useState(false)
   const [isRedeeming, setIsRedeeming] = useState(false)
   const [qrModalVisible, setQrModalVisible] = useState(false)
@@ -97,6 +90,7 @@ export default function EcashTransactionDetailPage() {
     ? mintQuotes.find((q) => q.quote === transaction.quoteId)
     : null
   const lightningInvoice = mintQuote?.request || null
+  const paidInvoice = transaction ? getPaidInvoice(transaction) : null
 
   async function handleCopyToken() {
     if (!transaction?.token) {
@@ -112,12 +106,12 @@ export default function EcashTransactionDetailPage() {
   }
 
   async function handleCopyInvoice() {
-    if (!transaction?.invoice) {
+    if (!paidInvoice) {
       return
     }
 
     try {
-      await Clipboard.setStringAsync(transaction.invoice)
+      await Clipboard.setStringAsync(paidInvoice)
       toast.success(t('common.copiedToClipboard'))
     } catch {
       toast.error(t('ecash.error.failedToCopy'))
@@ -488,7 +482,7 @@ export default function EcashTransactionDetailPage() {
               )}
             </SSVStack>
           </SSVStack>
-          {(transaction.token || transaction.invoice) && (
+          {(transaction.token || paidInvoice) && (
             <SSVStack gap="md">
               <SSText uppercase>
                 {transaction.token
@@ -497,7 +491,7 @@ export default function EcashTransactionDetailPage() {
               </SSText>
               <SSVStack gap="sm">
                 <SSTextInput
-                  value={transaction.token || transaction.invoice || ''}
+                  value={transaction.token || paidInvoice || ''}
                   multiline
                   editable={false}
                   style={styles.dataInput}

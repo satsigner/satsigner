@@ -10,15 +10,15 @@ import { SSIconExclude, SSIconFilter, SSIconList } from '@/components/icons'
 import SSBubbleChart from '@/components/SSBubbleChart'
 import SSButton from '@/components/SSButton'
 import SSIconButton from '@/components/SSIconButton'
-import SSModal from '@/components/SSModal'
 import SSPartialSpendReuseBanner from '@/components/SSPartialSpendReuseBanner'
 import SSText from '@/components/SSText'
 import SSUtxoListControlsModal from '@/components/SSUtxoListControlsModal'
+import SSUtxoSelectionSummary from '@/components/SSUtxoSelectionSummary'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
+import { useSignAndSendAccount } from '@/hooks/useSignAndSendAccount'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import { useUtxoListControlsStore } from '@/store/utxoListControls'
 import { Colors, Layout } from '@/styles'
@@ -28,8 +28,6 @@ import {
   findPartialSpendReuseWarnings,
   getSelectableReuseUtxos
 } from '@/utils/addressExposure'
-import { satsToFiat } from '@/utils/fiat'
-import { formatNumber } from '@/utils/format'
 import { getUtxoOutpoint, sumUtxoValues } from '@/utils/utxo'
 import {
   applyUtxoDenylist,
@@ -49,18 +47,8 @@ function SelectUtxoBubbles() {
   const { id } = useLocalSearchParams<AccountSearchParams>()
   const insets = useSafeAreaInsets()
 
-  const account = useAccountsStore(
-    (state) => state.accounts.find((entry) => entry.id === id)!
-  )
-  const {
-    btcPrice,
-    currencyUnit,
-    fiatCurrency,
-    fiatEnabled,
-    privacyMode,
-    useZeroPadding
-  } = useDisplayPreferences()
-  const zeroPadding = useZeroPadding || currencyUnit === 'btc'
+  const account = useSignAndSendAccount(id)
+  const display = useDisplayPreferences()
   const [inputs, addInput, removeInput] = useTransactionBuilderStore(
     useShallow((state) => [state.inputs, state.addInput, state.removeInput])
   )
@@ -70,8 +58,6 @@ function SelectUtxoBubbles() {
   const GRAPH_HEIGHT = height - topHeaderHeight + 20
   const GRAPH_WIDTH = width
 
-  const [customAmountModalVisible, setCustomAmountModalVisible] =
-    useState(false)
   const [filter, setFilter] = useState<UtxoListFilter>(DEFAULT_UTXO_LIST_FILTER)
   const [controlsModalVisible, setControlsModalVisible] = useState(false)
   const [groupMode, setGroupMode] = useUtxoListControlsStore(
@@ -199,64 +185,13 @@ function SelectUtxoBubbles() {
               </SSIconButton>
             </SSHStack>
           </SSHStack>
-          <SSVStack itemsCenter gap="sm">
-            <SSVStack itemsCenter gap="xs">
-              <SSText>
-                {inputs.size} {t('common.of').toLowerCase()}{' '}
-                {selectableUtxos.length} {t('common.selected').toLowerCase()}
-              </SSText>
-              <SSHStack gap="xs">
-                <SSText size="xxs" style={{ color: Colors.gray[400] }}>
-                  {t('common.total')}
-                </SSText>
-                <SSText size="xxs" style={{ color: Colors.gray[75] }}>
-                  {formatNumber(utxosTotalValue, 0, zeroPadding)}
-                </SSText>
-                <SSText size="xxs" style={{ color: Colors.gray[400] }}>
-                  {currencyUnit === 'btc'
-                    ? t('bitcoin.btc')
-                    : t('bitcoin.sats')}
-                </SSText>
-                <SSText size="xxs" style={{ color: Colors.gray[75] }}>
-                  {formatNumber(
-                    satsToFiat(utxosTotalValue, btcPrice, fiatEnabled),
-                    2
-                  )}
-                </SSText>
-                <SSText size="xxs" style={{ color: Colors.gray[400] }}>
-                  {fiatCurrency}
-                </SSText>
-              </SSHStack>
-            </SSVStack>
-            <SSVStack itemsCenter gap="none">
-              <SSHStack gap="xs" style={{ alignItems: 'baseline' }}>
-                <SSText
-                  size="7xl"
-                  color="white"
-                  weight="ultralight"
-                  style={{ lineHeight: 62 }}
-                >
-                  {formatNumber(utxosSelectedValue, 0, zeroPadding)}
-                </SSText>
-                <SSText size="xl" color="muted">
-                  {currencyUnit === 'btc'
-                    ? t('bitcoin.btc')
-                    : t('bitcoin.sats')}
-                </SSText>
-              </SSHStack>
-              <SSHStack gap="xs" style={{ alignItems: 'baseline' }}>
-                <SSText size="md" color="muted">
-                  {formatNumber(
-                    satsToFiat(utxosSelectedValue, btcPrice, fiatEnabled),
-                    2
-                  )}
-                </SSText>
-                <SSText size="xs" style={{ color: Colors.gray[500] }}>
-                  {fiatCurrency}
-                </SSText>
-              </SSHStack>
-            </SSVStack>
-          </SSVStack>
+          <SSUtxoSelectionSummary
+            {...display}
+            selectableCount={selectableUtxos.length}
+            selectedCount={inputs.size}
+            selectedSats={utxosSelectedValue}
+            totalSats={utxosTotalValue}
+          />
         </SSVStack>
       </LinearGradient>
       <SSBubbleChart
@@ -265,7 +200,7 @@ function SelectUtxoBubbles() {
         inputs={[...inputs.values()]}
         onPress={handleOnToggleSelected}
         groupMode={groupMode}
-        privacyMode={privacyMode}
+        privacyMode={display.privacyMode}
         style={{ position: 'absolute', top: 40 }}
       />
       <LinearGradient
@@ -285,13 +220,7 @@ function SelectUtxoBubbles() {
           }
         />
         <SSVStack style={{ width: '92%' }}>
-          <SSHStack justifyBetween>
-            <SSButton
-              label={t('transaction.build.select.customAmount')}
-              variant="ghost"
-              style={{ height: 'auto', width: 'auto' }}
-              onPress={() => setCustomAmountModalVisible(true)}
-            />
+          <SSHStack style={styles.selectAllRow}>
             <SSButton
               label={
                 selectedAllUtxos
@@ -312,7 +241,7 @@ function SelectUtxoBubbles() {
             variant="secondary"
             disabled={!hasSelectedUtxos}
             style={[
-              { opacity: 100 },
+              { opacity: 1 },
               !hasSelectedUtxos && {
                 backgroundColor: Colors.gray[700]
               }
@@ -326,16 +255,6 @@ function SelectUtxoBubbles() {
           />
         </SSVStack>
       </LinearGradient>
-      <SSModal
-        visible={customAmountModalVisible}
-        onClose={() => setCustomAmountModalVisible(false)}
-      >
-        <SSVStack>
-          <SSText size="lg" uppercase center style={{ maxWidth: 240 }}>
-            {t('transaction.build.type.customAmount')}
-          </SSText>
-        </SSVStack>
-      </SSModal>
       <SSUtxoListControlsModal
         visible={controlsModalVisible}
         filter={filter}
@@ -399,6 +318,9 @@ const styles = StyleSheet.create({
   excludeBadgeText: {
     color: Colors.white,
     lineHeight: 12
+  },
+  selectAllRow: {
+    justifyContent: 'flex-end'
   }
 })
 

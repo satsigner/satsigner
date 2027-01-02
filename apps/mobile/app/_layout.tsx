@@ -1,6 +1,12 @@
 import '@/utils/polyfills'
+import '@/lib/networkLog'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { Slot, useGlobalSearchParams, useSegments } from 'expo-router'
+import {
+  Slot,
+  useGlobalSearchParams,
+  useNavigationContainerRef,
+  useSegments
+} from 'expo-router'
 import { DarkTheme, ThemeProvider } from 'expo-router/react-navigation'
 import * as SystemUI from 'expo-system-ui'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
@@ -29,11 +35,14 @@ import {
 } from '@/storage/mmkv'
 import { useAuthStore } from '@/store/auth'
 import { useDevConsoleStore } from '@/store/devConsole'
+import { useImageActionsStore } from '@/store/imageActions'
 import { useIntroStore } from '@/store/intro'
 import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
 import { Colors } from '@/styles'
+import { toasterStyles } from '@/styles/toaster'
 import { nextAppLifecycleStep } from '@/utils/appLifecycle'
 import type { AppLifecycleStep } from '@/utils/appLifecycle'
+import { disableReachabilityRequests } from '@/utils/connectivity'
 import { installDevConsole, isDevConsoleAvailable } from '@/utils/devConsole'
 import { installDevErrorReporting } from '@/utils/devErrorReporting'
 import { saveLastRoute } from '@/utils/lastRouteSession'
@@ -42,6 +51,7 @@ import { saveLastRoute } from '@/utils/lastRouteSession'
 // Metro console. Installed before any component code runs.
 installDevErrorReporting()
 installDevConsole()
+disableReachabilityRequests()
 
 const DEV_CONSOLE_AVAILABLE = isDevConsoleAvailable()
 
@@ -55,6 +65,20 @@ async function setAndroidBackgroundColor() {
 
 if (Platform.OS === 'android') {
   void setAndroidBackgroundColor()
+}
+
+/** Own component so image selection re-renders only the sheet. */
+function ImageActionsSheetMount() {
+  const [selectedImage, clearSelectedImage] = useImageActionsStore(
+    useShallow((state) => [state.selectedImage, state.clearSelectedImage])
+  )
+
+  return (
+    <SSImageActionsSheet
+      selectedImage={selectedImage}
+      onDismiss={clearSelectedImage}
+    />
+  )
 }
 
 const appTheme = {
@@ -87,10 +111,14 @@ export default function RootLayout() {
 
   const appState = useRef(AppState.currentState)
   const wasBackgrounded = useRef(false)
+  const navigationRef = useNavigationContainerRef()
   const segments = useSegments()
   const searchParams = useGlobalSearchParams()
   const saveCurrentRoute = useEffectEvent(() => {
-    void saveLastRoute({ searchParams, segments })
+    const rootState = navigationRef.isReady()
+      ? navigationRef.getRootState()
+      : undefined
+    void saveLastRoute({ rootState, searchParams, segments })
   })
   const overlayHideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [privacyScreenVisible, setPrivacyScreenVisible] = useState(false)
@@ -221,17 +249,11 @@ export default function RootLayout() {
                 onComplete={hideIntro}
               />
             ) : null}
-            <SSImageActionsSheet />
+            <ImageActionsSheetMount />
             <Toaster
               theme="dark"
               position="top-center"
-              style={{
-                backgroundColor: Colors.gray[950],
-                borderColor: Colors.gray[800],
-                borderRadius: 8,
-                borderWidth: 1,
-                zIndex: 999_999
-              }}
+              style={toasterStyles.toaster}
             />
             {DEV_CONSOLE_AVAILABLE && devConsoleEnabled ? (
               <SSDevConsole />

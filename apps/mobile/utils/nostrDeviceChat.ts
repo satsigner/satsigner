@@ -7,7 +7,7 @@ import {
   toNdkEvent
 } from '@/api/nostrGiftWrap'
 import type { NostrRumor } from '@/api/nostrGiftWrap'
-import { MS_PER_SECOND } from '@/constants/time'
+import { NOSTR_EVENT_ID_RE } from '@/constants/nostr'
 import {
   deleteMessageWraps,
   getMessageWraps,
@@ -18,10 +18,12 @@ import {
   buildDeviceRumor,
   buildDmPayload,
   buildPayloadRumor,
+  canSendToDevices,
   sendDeviceDM,
   sendRumorToDevices
 } from '@/hooks/useNostrPublish'
 import type { NostrDeviceSendResult } from '@/hooks/useNostrPublish'
+import { t } from '@/locales'
 import { useAccountsStore } from '@/store/accounts'
 import type { Account } from '@/types/models/Account'
 import type { NostrDM, NostrUnwrappedEvent } from '@/types/models/Nostr'
@@ -32,6 +34,7 @@ import {
   getDeletionTargetIds
 } from '@/utils/nostrChatTags'
 import { isOptimisticDmId, samePubkey } from '@/utils/nostrDms'
+import { nowInSeconds } from '@/utils/time'
 
 type DeviceChatSendOutcome = {
   /** Devices that did not get the message; empty when all were reached. */
@@ -43,6 +46,20 @@ type DeviceChatSendOutcome = {
 
 function getAccount(accountId: string) {
   return useAccountsStore.getState().accounts.find((a) => a.id === accountId)
+}
+
+/**
+ * Why this account can't send to its devices right now, or null when it can.
+ * Sending anyway publishes nothing and resolves, which reads as delivered.
+ */
+function getDeviceSendBlocker(account: Account | undefined): string | null {
+  if (!account?.nostr?.autoSync) {
+    return t('common.error.autoSyncMustBeEnabled')
+  }
+  if (!canSendToDevices(account) || !account.nostr.deviceNpub) {
+    return t('common.error.missingRequiredNostrConfig')
+  }
+  return null
 }
 
 /**
@@ -137,10 +154,6 @@ async function retryDeviceChatMessage(
   return { ...result, messageId: message.id }
 }
 
-function nowInSeconds(): number {
-  return Math.floor(Date.now() / MS_PER_SECOND)
-}
-
 function forgetDeviceMessages(
   accountId: string,
   tombstones: NostrMessageTombstone[]
@@ -165,6 +178,16 @@ function isOwnDeviceMessage(account: Account, message: NostrDM): boolean {
     ? getPubKeyHexFromNpub(account.nostr.deviceNpub)
     : null
   return deviceHex !== null && samePubkey(message.author, deviceHex)
+}
+
+/** This device's messages that relays can be asked to delete. */
+function getDeletableOwnMessages(account: Account): NostrDM[] {
+  return (account.nostr?.dms ?? []).filter(
+    (message) =>
+      !message.pending &&
+      NOSTR_EVENT_ID_RE.test(message.id) &&
+      isOwnDeviceMessage(account, message)
+  )
 }
 
 /** Asks relays to drop the wraps this device published, one key per wrap. */
@@ -280,6 +303,8 @@ export {
   deleteOwnDeviceMessagesFromRelays,
   deleteDeviceMessageForEveryone,
   deleteDeviceMessageForMe,
+  getDeletableOwnMessages,
+  getDeviceSendBlocker,
   isOwnDeviceMessage,
   retryDeviceChatMessage,
   sendDeviceChatMessage

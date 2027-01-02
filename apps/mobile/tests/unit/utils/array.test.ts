@@ -1,10 +1,19 @@
 import {
+  dedupeIgnoringCase,
   findByIdOrFirst,
   groupBy,
   indexFirstBy,
   isNumberArray,
   isStringArray
 } from '@/utils/array'
+
+describe('dedupeIgnoringCase', () => {
+  it('keeps the first spelling and drops blanks', () => {
+    expect(
+      dedupeIgnoringCase([' Rent', 'rent ', '', '  ', 'Mining'])
+    ).toStrictEqual(['Rent', 'Mining'])
+  })
+})
 
 describe('groupBy', () => {
   it('returns an empty map for no items', () => {

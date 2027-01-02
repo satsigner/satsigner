@@ -4,8 +4,10 @@ import type { Account } from '@/types/models/Account'
 import { getKeyFingerprint } from '@/utils/account'
 import type { KeyFingerprintsByAccount } from '@/utils/psbt'
 
+type KeyedAccount = Pick<Account, 'id' | 'keys'>
+
 async function fetchKeyFingerprints(
-  accounts: Account[]
+  accounts: KeyedAccount[]
 ): Promise<KeyFingerprintsByAccount> {
   const entries = await Promise.all(
     accounts.map(
@@ -20,7 +22,7 @@ async function fetchKeyFingerprints(
   return Object.fromEntries(entries)
 }
 
-function keyFingerprintsQueryOptions(accounts: Account[]) {
+function keyFingerprintsQueryOptions(accounts: KeyedAccount[]) {
   return queryOptions({
     queryFn: () => fetchKeyFingerprints(accounts),
     // Non-secret per-key markers: stored fingerprint, else the IV (changes on re-encryption)
@@ -37,17 +39,20 @@ function keyFingerprintsQueryOptions(accounts: Account[]) {
 
 /**
  * Fingerprints of every key per account id, in key order.
- * Resolves on mount, decrypting key secrets that lack a stored fingerprint.
+ * Resolves once enabled, decrypting key secrets that lack a stored fingerprint.
  */
-export function useAccountKeyFingerprints(accounts: Account[]) {
-  return useQuery(keyFingerprintsQueryOptions(accounts))
+export function useAccountKeyFingerprints(
+  accounts: KeyedAccount[],
+  { enabled = true }: { enabled?: boolean } = {}
+) {
+  return useQuery({ ...keyFingerprintsQueryOptions(accounts), enabled })
 }
 
 /**
  * Same data as `useAccountKeyFingerprints`, resolved only when the returned
  * loader is called, so key secrets are not decrypted on mount.
  */
-export function useAccountKeyFingerprintsLoader(accounts: Account[]) {
+export function useAccountKeyFingerprintsLoader(accounts: KeyedAccount[]) {
   const queryClient = useQueryClient()
   return () =>
     queryClient.ensureQueryData(keyFingerprintsQueryOptions(accounts))

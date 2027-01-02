@@ -1,10 +1,12 @@
 import { ZodError } from 'zod'
 
+import type { Label } from '@/types/bips/329'
 import {
   bip329export,
   bip329parser,
   CSVtoLabels,
-  JSONLtoLabels
+  JSONLtoLabels,
+  withStoredFields
 } from '@/utils/bip329'
 
 const TXID = '659a13373d6fad4adcfc74aa6fd331fe16d783ebb77f89e57edda61a58a85022'
@@ -273,6 +275,17 @@ describe('csv to labels', () => {
     }
   })
 
+  it.each(['this is not labels', 'label', 'some,other,table\n1,2,3'])(
+    'rejects text without a column to label: %s',
+    (text) => {
+      expect(() => CSVtoLabels(text)).toThrow('Invalid CSV header')
+    }
+  )
+
+  it('accepts the export of an account without labels', () => {
+    expect(CSVtoLabels('type,ref,spendable,label')).toStrictEqual([])
+  })
+
   it('reads spendable cells as booleans', () => {
     const csv = `type,ref,spendable,label\noutput,${TXID}:0,false,frozen\noutput,${TXID}:1,true,change`
     expect(CSVtoLabels(csv)).toStrictEqual([
@@ -318,5 +331,39 @@ describe('csv to labels', () => {
       { label: "'single'", ref: TXID, type: 'tx' as const }
     ]
     expect(bip329parser.CSV(bip329export.CSV(labels))).toStrictEqual(labels)
+  })
+
+  it('keeps the stored fields that imported labels leave out', () => {
+    const stored: Label[] = [
+      { label: '', ref: `${TXID}:0`, spendable: false, type: 'output' },
+      { label: 'old', ref: `${TXID}:1`, spendable: false, type: 'output' }
+    ]
+    const incoming: Label[] = [
+      { label: 'new', ref: `${TXID}:0`, type: 'output' },
+      { label: 'old', ref: `${TXID}:1`, spendable: true, type: 'output' },
+      { label: 'unknown', ref: TXID, type: 'tx' }
+    ]
+
+    expect(withStoredFields(incoming, stored)).toStrictEqual([
+      { label: 'new', ref: `${TXID}:0`, spendable: false, type: 'output' },
+      { label: 'old', ref: `${TXID}:1`, spendable: true, type: 'output' },
+      { label: 'unknown', ref: TXID, type: 'tx' }
+    ])
+  })
+
+  it('omits empty labels from CSV, JSON, and JSONL exports', () => {
+    const labels = [
+      { label: '', ref: TXID, type: 'tx' as const },
+      { label: 'kept', ref: TXID, type: 'tx' as const }
+    ]
+    expect(bip329export.JSON(labels)).toBe(
+      JSON.stringify([{ label: 'kept', ref: TXID, type: 'tx' }])
+    )
+    expect(bip329export.JSONL(labels)).toBe(
+      JSON.stringify({ label: 'kept', ref: TXID, type: 'tx' })
+    )
+    expect(bip329export.CSV(labels)).toBe(
+      `type,ref,spendable,label\ntx,${TXID},,kept`
+    )
   })
 })

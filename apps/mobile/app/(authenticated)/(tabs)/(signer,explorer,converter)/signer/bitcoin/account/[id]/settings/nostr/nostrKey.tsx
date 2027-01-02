@@ -1,15 +1,8 @@
 import * as Clipboard from 'expo-clipboard'
 import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  StyleSheet,
-  View
-} from 'react-native'
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
-import { useShallow } from 'zustand/react/shallow'
 
 import { NostrAPI } from '@/api/nostr'
 import SSIconEyeOff from '@/components/icons/SSIconEyeOff'
@@ -17,13 +10,17 @@ import SSIconEyeOn from '@/components/icons/SSIconEyeOn'
 import SSButton from '@/components/SSButton'
 import SSTextClipboard from '@/components/SSClipboardCopy'
 import SSModal from '@/components/SSModal'
+import SSRemoteImage from '@/components/SSRemoteImage'
 import SSScreenCaptureGuard from '@/components/SSScreenCaptureGuard'
 import SSSeedQR from '@/components/SSSeedQR'
 import SSShareableQR from '@/components/SSShareableQR'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
 import { NOSTR_FALLBACK_NPUB_COLOR } from '@/constants/nostr'
+import { useAccount } from '@/hooks/useAccount'
+import { announceNostrDevice } from '@/hooks/useNostrDeviceAnnouncement'
 import useNostrSync from '@/hooks/useNostrSync'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSScrollView from '@/layouts/SSScrollView'
@@ -48,6 +45,12 @@ type QrModalContent = {
   value: string
 }
 
+function findAccount(accountId: string) {
+  return useAccountsStore
+    .getState()
+    .accounts.find((account) => account.id === accountId)
+}
+
 async function readTrimmedClipboardText() {
   const text = await Clipboard.getStringAsync()
   return text?.trim() ?? ''
@@ -67,12 +70,11 @@ function withCommonKeysLoadTimeout<T>(generation: Promise<T>) {
 function NostrKeys() {
   const { id: accountId } = useLocalSearchParams<AccountSearchParams>()
 
-  const [account, updateAccountNostr] = useAccountsStore(
-    useShallow((state) => [
-      state.accounts.find((_account) => _account.id === accountId),
-      state.updateAccountNostr
-    ])
+  const account = useAccount(accountId)
+  const updateAccountNostr = useAccountsStore(
+    (state) => state.updateAccountNostr
   )
+  const isNostrAllowed = useServiceAccess('nostr', account?.network)
 
   const { generateCommonNostrKeys } = useNostrSync()
 
@@ -173,7 +175,7 @@ function NostrKeys() {
     setLoadingFetchKind0(true)
     try {
       const api = new NostrAPI(relays)
-      const fetchedProfile = await api.fetchKind0(derivedNpub)
+      const fetchedProfile = await api.refetchKind0(derivedNpub)
       const profile = kind0ProfileWithContent(fetchedProfile)
       if (profile) {
         setKind0Profile(profile)
@@ -209,9 +211,7 @@ function NostrKeys() {
       return
     }
 
-    const acc = useAccountsStore
-      .getState()
-      .accounts.find((a) => a.id === accountId)
+    const acc = findAccount(accountId)
     if (!acc?.nostr) {
       setLoadingCommonKeys(false)
       return
@@ -337,9 +337,7 @@ function NostrKeys() {
       return
     }
 
-    const latest = useAccountsStore
-      .getState()
-      .accounts.find((a) => a.id === accountId)
+    const latest = findAccount(accountId)
     if (!latest?.nostr) {
       return
     }
@@ -377,6 +375,9 @@ function NostrKeys() {
       updates.devicePicture = kind0Profile.picture
     }
     updateAccountNostr(accountId, updates)
+    if (nsecChanged && isNostrAllowed) {
+      void announceNostrDevice(findAccount(accountId))
+    }
     toast.success(t('account.nostrSync.keysSaved'))
     router.back()
   }
@@ -531,9 +532,9 @@ function NostrKeys() {
                   {kind0Profile &&
                     (kind0Profile.displayName || kind0Profile.picture) && (
                       <SSVStack gap="xs" style={styles.kind0Profile}>
-                        {kind0Profile.picture && (
-                          <Image
-                            source={{ uri: kind0Profile.picture }}
+                        {isNostrAllowed && kind0Profile.picture && (
+                          <SSRemoteImage
+                            uri={kind0Profile.picture}
                             style={styles.kind0Picture}
                             resizeMode="cover"
                           />
@@ -724,11 +725,12 @@ function NostrKeys() {
               </SSVStack>
             </SSVStack>
             <SSButton
-              variant="secondary"
+              variant="outline"
               label={t('account.nostrSync.newNsec')}
               onPress={generateNewNsec}
             />
             <SSButton
+              variant="secondary"
               label={t('account.nostrSync.save')}
               onPress={saveChanges}
               disabled={!derivedNpub}

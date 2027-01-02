@@ -19,13 +19,14 @@ import SSTransactionChart from '@/components/SSTransactionChart'
 import SSTransactionDecoded from '@/components/SSTransactionDecoded'
 import { getExplorerExampleTransaction } from '@/constants/explorerExamples'
 import { MS_PER_SECOND } from '@/constants/time'
+import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
+import { useExplorerServer } from '@/hooks/useExplorerNetwork'
 import { useExplorerTransaction } from '@/hooks/useExplorerTransaction'
 import { useExplorerTransactionEnrich } from '@/hooks/useExplorerTransactionEnrich'
 import { useFiatData } from '@/hooks/useFiatData'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn as _tn } from '@/locales'
-import { useBlockchainStore } from '@/store/blockchain'
 import { usePriceStore } from '@/store/price'
 import { Colors } from '@/styles'
 import type { ExplorerTransaction } from '@/types/models/ExplorerTransaction'
@@ -37,7 +38,8 @@ import {
   formatDate,
   formatFiatPrice,
   formatNumber,
-  formatSatsAsBtc
+  formatSatsAsBtc,
+  getCurrencyUnitLabel
 } from '@/utils/format'
 import { classifySpecialOutput, specialOutputTag } from '@/utils/specialOutput'
 
@@ -186,12 +188,10 @@ export default function ExplorerTransactionDetail() {
   const insets = useSafeAreaInsets()
   const [showFlow, setShowFlow] = useState(false)
 
-  const [selectedNetwork, configs] = useBlockchainStore(
-    useShallow((state) => [state.selectedNetwork, state.configs])
-  )
-  const { server } = configs[selectedNetwork]
+  const { network, server } = useExplorerServer()
   const sourceLabel = `${server.name} (${server.backend})`
   const txCapability = getExplorerCapability(server.backend, 'txLookup')
+  const { currencyUnit, useZeroPadding } = useDisplayPreferences()
   const [fiatCurrency, btcPrice] = usePriceStore(
     useShallow((state) => [state.fiatCurrency, state.btcPrice])
   )
@@ -266,10 +266,14 @@ export default function ExplorerTransactionDetail() {
       <View style={styles.flex}>
         {stackScreen}
         <SSMultipleSankeyDiagram
+          btcPrice={btcPrice}
+          fiatCurrency={fiatCurrency}
+          fiatEnabled={showCurrentFiat}
           inputs={inputsMap}
           outputs={outputsList}
           feeRate={historyFee.feeRate}
           minerFeeSats={historyFee.minerFeeSats}
+          knownSize={tx}
           walletSpendColors={false}
         />
         <View
@@ -347,11 +351,15 @@ export default function ExplorerTransactionDetail() {
                 <SSHStack gap="xs" style={styles.headerAmountRow}>
                   <SSStyledSatText
                     amount={tx.outputs.reduce((sum, o) => sum + o.value, 0)}
+                    currency={currencyUnit}
                     decimals={0}
                     noColor
+                    useZeroPadding={useZeroPadding}
                     weight="light"
                   />
-                  <SSText color="muted">{t('bitcoin.sats')}</SSText>
+                  <SSText color="muted">
+                    {getCurrencyUnitLabel(currencyUnit)}
+                  </SSText>
                 </SSHStack>
               </SSVStack>
               <SSHStack gap="xs">
@@ -373,6 +381,7 @@ export default function ExplorerTransactionDetail() {
             </SSVStack>
 
             <SSTransactionChart
+              network={network}
               transaction={buildChartTransaction(tx)}
               showUnspentLabel={false}
               walletSpendColors={false}

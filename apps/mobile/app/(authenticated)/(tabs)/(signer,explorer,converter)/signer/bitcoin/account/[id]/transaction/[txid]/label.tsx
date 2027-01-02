@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow'
 
 import SSLabelInput from '@/components/SSLabelInput'
 import SSText from '@/components/SSText'
+import { useLabelTags } from '@/hooks/useLabelTags'
 import useNostrSync from '@/hooks/useNostrSync'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
@@ -16,6 +17,7 @@ import type { TxSearchParams } from '@/types/navigation/searchParams'
 import { SSTxDetailsHeader } from '.'
 
 function TransactionLabel() {
+  const labelTags = useLabelTags()
   const { id: accountId, txid } = useLocalSearchParams<TxSearchParams>()
 
   const { sendLabelsToNostr } = useNostrSync()
@@ -54,13 +56,14 @@ function TransactionLabel() {
       <Stack.Screen
         options={{
           headerTitle: () => (
-            <SSText>{t('transaction.edit.label.transaction')}</SSText>
+            <SSText uppercase>{t('transaction.edit.label.transaction')}</SSText>
           )
         }}
       />
       <SSVStack style={{ padding: 20 }}>
         <SSTxDetailsHeader tx={tx} />
         <SSLabelInput
+          {...labelTags}
           label={tx.label || ''}
           onUpdateLabel={updateLabel}
           onCancel={() => router.back()}

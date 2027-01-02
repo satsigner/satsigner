@@ -12,6 +12,7 @@ import {
 import type { Event } from 'nostr-tools'
 import * as nostrKinds from 'nostr-tools/kinds'
 
+import { fetchForEvent } from '@/api/networkLog/recorder'
 import { fetchProfilesCoalesced } from '@/api/nostrProfileFetcher'
 import { collectFromRelays } from '@/api/nostrRelayCollect'
 import { MILLISATS_PER_SAT } from '@/constants/btc'
@@ -28,6 +29,7 @@ import {
   getNewestCachedZapTimestamp
 } from '@/db/nostrCache'
 import type { CachedEvent } from '@/db/nostrCache'
+import { t } from '@/locales'
 import type { LNURLPayResponse } from '@/types/models/Lightning'
 import type {
   NostrFetchResult,
@@ -38,8 +40,13 @@ import type {
   ZapFlowResult,
   ZapSortField
 } from '@/types/models/Nostr'
-import { formatNpub } from '@/utils/format'
-import { assertHttpsUrl, fetchLNURLPayDetails } from '@/utils/lnurl'
+import { NostrZapError } from '@/utils/errors'
+import { formatNpub, formatNumber } from '@/utils/format'
+import {
+  assertHttpsUrl,
+  assertInvoiceMatchesRequest,
+  fetchLNURLPayDetails
+} from '@/utils/lnurl'
 import { getSecretFromNsec } from '@/utils/nostr'
 import { getNostrErrorCode } from '@/utils/nostrErrorMessage'
 import { getNostrTagValue } from '@/utils/nostrEvent'
@@ -346,7 +353,7 @@ export async function requestZapInvoice(
   }
 
   const response = await Promise.race([
-    fetch(url.toString()),
+    fetchForEvent('nostrZapInvoiceRequest', url.toString()),
     new Promise<never>((_resolve, reject) => {
       setTimeout(
         () => reject(new Error('Invoice request timed out')),
@@ -364,6 +371,7 @@ export async function requestZapInvoice(
   if (!isRecord(data) || typeof data.pr !== 'string' || !data.pr) {
     throw new Error('No invoice returned from LNURL callback')
   }
+  assertInvoiceMatchesRequest(data.pr, amountMsats)
 
   return data.pr
 }
@@ -426,18 +434,26 @@ export async function initiateZap(
   const lnurlDetails = await resolveZapEndpoint(params.recipientLud16)
 
   if (!lnurlDetails.allowsNostr || !lnurlDetails.nostrPubkey) {
-    throw new Error('Recipient does not support Nostr zaps')
+    throw new NostrZapError(t('nostrIdentity.note.zapUnsupported'))
   }
 
   const amountMsats = params.amountSats * MILLISATS_PER_SAT
   if (amountMsats < lnurlDetails.minSendable) {
-    throw new Error(
-      `Minimum zap is ${Math.ceil(lnurlDetails.minSendable / MILLISATS_PER_SAT)} sats`
+    throw new NostrZapError(
+      t('nostrIdentity.note.zapTooSmall', {
+        amount: formatNumber(
+          Math.ceil(lnurlDetails.minSendable / MILLISATS_PER_SAT)
+        )
+      })
     )
   }
   if (amountMsats > lnurlDetails.maxSendable) {
-    throw new Error(
-      `Maximum zap is ${Math.floor(lnurlDetails.maxSendable / MILLISATS_PER_SAT)} sats`
+    throw new NostrZapError(
+      t('nostrIdentity.note.zapTooLarge', {
+        amount: formatNumber(
+          Math.floor(lnurlDetails.maxSendable / MILLISATS_PER_SAT)
+        )
+      })
     )
   }
 
@@ -745,20 +761,21 @@ export function sortZapReceipts(
   })
 }
 
+export function isZapAmountInRange(
+  amountSats: number,
+  min = 0,
+  max = Infinity
+): boolean {
+  return amountSats >= min && amountSats <= max
+}
+
 export function countQualifyingZaps(
   receipts: ZapReceiptInfo[],
   min?: number,
   max?: number
 ): number {
-  return receipts.filter((r) => {
-    if (min !== undefined && r.amountSats < min) {
-      return false
-    }
-    if (max !== undefined && r.amountSats > max) {
-      return false
-    }
-    return true
-  }).length
+  return receipts.filter((r) => isZapAmountInRange(r.amountSats, min, max))
+    .length
 }
 
 /** Who a zap row shows: the recipient for outgoing zaps, else the sender. */

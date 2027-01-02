@@ -1,10 +1,10 @@
-import { MS_PER_SECOND } from '@/constants/time'
 import type {
   NostrPollInfo,
   NostrPollOption,
   NostrPollResponse,
   NostrPollType
 } from '@/types/models/Nostr'
+import { nowInSeconds } from '@/utils/time'
 import { isWssUrl } from '@/utils/url'
 
 export type { NostrPollInfo, NostrPollResponse, NostrPollType }
@@ -57,7 +57,7 @@ export function extractResponseOptionIds(tags: string[][]): string[] {
 
 export function isPollExpired(
   endsAt: number | undefined,
-  nowSec = Math.floor(Date.now() / MS_PER_SECOND)
+  nowSec = nowInSeconds()
 ): boolean {
   return endsAt !== undefined && nowSec >= endsAt
 }

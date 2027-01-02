@@ -19,6 +19,7 @@ import {
 } from '@/components/icons'
 import SSActionButton from '@/components/SSActionButton'
 import SSAddressDisplay from '@/components/SSAddressDisplay'
+import SSArkBoardingBanner from '@/components/SSArkBoardingBanner'
 import SSButton from '@/components/SSButton'
 import SSButtonActionsGroup from '@/components/SSButtonActionsGroup'
 import SSCalendarDatePicker from '@/components/SSCalendarDatePicker'
@@ -32,12 +33,12 @@ import SSCurrencyInput from '@/components/SSCurrencyInput'
 import SSDesignSection from '@/components/SSDesignSection'
 import SSDetailsList from '@/components/SSDetailsList'
 import SSDevOnlyRoute from '@/components/SSDevOnlyRoute'
-import SSDustWarningBanner from '@/components/SSDustWarningBanner'
 import SSEcashLightningTabs from '@/components/SSEcashLightningTabs'
 import SSFingerprint from '@/components/SSFingerprint'
 import SSIconButton from '@/components/SSIconButton'
 import SSLoader from '@/components/SSLoader'
 import SSModal from '@/components/SSModal'
+import SSNotice from '@/components/SSNotice'
 import SSNumberInput from '@/components/SSNumberInput'
 import SSPairedTabs from '@/components/SSPairedTabs'
 import SSPressable from '@/components/SSPressable'
@@ -297,6 +298,7 @@ function DesignComponentsScreen() {
     <>
       <Stack.Screen
         options={{
+          headerRight: undefined,
           headerTitle: () => <SSText uppercase>{tn('title')}</SSText>
         }}
       />
@@ -734,7 +736,14 @@ function DesignComponentsScreen() {
                   <SSChecksumStatus valid={false} />
                   <SSChecksumStatus valid="electrum" />
                 </SSHStack>
-                <SSDustWarningBanner message="SSDustWarningBanner" />
+                <SSNotice
+                  message={t('transaction.error.previewBuildFailedDust')}
+                />
+                <SSArkBoardingBanner
+                  amountSats={125_000}
+                  privacyMode={false}
+                  requiredConfirmations={6}
+                />
                 <SSHStack gap="lg">
                   <SSLoader size={40} />
                   <SSLoader size={60} />

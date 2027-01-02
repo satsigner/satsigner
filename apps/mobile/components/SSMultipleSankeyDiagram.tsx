@@ -24,6 +24,7 @@ import { t } from '@/locales'
 import { Layout } from '@/styles'
 import type { Output } from '@/types/models/Output'
 import type { Utxo } from '@/types/models/Utxo'
+import type { DisplayPreferences } from '@/types/ui/displayPreferences'
 import { equalizeSankeyColumnsByDepthH } from '@/utils/equalizeSankeyColumnLayout'
 import { buildSankeyRibbonPlan } from '@/utils/sankeyFlowWidths'
 import {
@@ -33,12 +34,16 @@ import {
 import { layoutSankeyGraph } from '@/utils/sankeyLayout'
 import { getSankeyLinkEndId } from '@/utils/sankeyLinkEnd'
 import { getSankeyNodeHitBox } from '@/utils/sankeyNodeHitBox'
+import type { MultisigSpendPolicy, TransactionSize } from '@/utils/transaction'
 
 import SSPressable from './SSPressable'
 import SSSankeyLinks from './SSSankeyLinks'
 import SSSankeyNodes from './SSSankeyNodes'
 
-type SSMultipleSankeyDiagramProps = {
+type SSMultipleSankeyDiagramProps = Pick<
+  DisplayPreferences,
+  'btcPrice' | 'fiatCurrency' | 'fiatEnabled'
+> & {
   onPressInput?: (outpoint: string) => void
   onPressOutput?: (localId?: string) => void
   currentOutputLocalId?: string
@@ -47,6 +52,10 @@ type SSMultipleSankeyDiagramProps = {
   feeRate: number
   /** Confirmed fee override (explorer history); skips feeRate × estimated vsize. */
   minerFeeSats?: number
+  /** Size of a transaction that already exists; estimated when not set. */
+  knownSize?: TransactionSize
+  /** Sizes the inputs of a multisig account by its policy. */
+  multisig?: MultisigSpendPolicy
   elevatedFeeRateHighlight?: boolean
   ownAddresses?: Set<string>
   /** Explorer: false so history tip outputs are not wallet-spend red. */
@@ -64,22 +73,32 @@ function SSMultipleSankeyDiagram({
   outputs,
   feeRate,
   minerFeeSats,
+  knownSize,
+  multisig,
   elevatedFeeRateHighlight = false,
   ownAddresses,
   walletSpendColors = true,
   txLabelsById,
   outpointLabelsByRef,
-  overlayHeaderHeight
+  overlayHeaderHeight,
+  btcPrice,
+  fiatCurrency,
+  fiatEnabled
 }: SSMultipleSankeyDiagramProps) {
   const DEEP_LEVEL = 2 // how deep the tx history
   const { error, fetchInputTransactions, loading, transactions } =
     useInputTransactions(inputs, DEEP_LEVEL)
 
   const { nodes: sankeyNodes, links: sankeyLinks } = useNodesAndLinks({
+    btcPrice,
     elevatedFeeRateHighlight,
     feeRate,
+    fiatCurrency,
+    fiatEnabled,
     inputs,
+    knownSize,
     minerFeeSats,
+    multisig,
     outpointLabelsByRef,
     outputs,
     ownAddresses,

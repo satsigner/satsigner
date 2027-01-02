@@ -390,6 +390,7 @@ function claimBunkerOffer(
     clientPubkey,
     expiresAt: undefined,
     lastActiveAt: Date.now(),
+    pairedAt: Date.now(),
     secret: undefined
   })
   fireAndForget(
@@ -460,13 +461,24 @@ export async function startNip46Session(
       onRequest
     )
 
-    const connectPayload = buildNip46ResponsePayload(
-      'connect',
-      connectSecret,
-      null
-    )
-    await service.sendResponse(session.clientPubkey, secretKey, connectPayload)
-    updateSession(session.id, { connectionStatus: 'connected' })
+    // A session started again after an unlock is already paired.
+    if (session.pairedAt === undefined) {
+      const connectPayload = buildNip46ResponsePayload(
+        'connect',
+        connectSecret,
+        null
+      )
+      await service.sendResponse(
+        session.clientPubkey,
+        secretKey,
+        connectPayload
+      )
+    }
+    updateSession(session.id, {
+      connectionError: undefined,
+      connectionStatus: 'connected',
+      pairedAt: session.pairedAt ?? Date.now()
+    })
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : 'Connection failed'
     const isRelayError = errMsg.includes('Failed to connect to any relay')

@@ -1,13 +1,15 @@
 import { nip19 } from 'nostr-tools'
 import * as nostrKinds from 'nostr-tools/kinds'
 import type { ReactNode } from 'react'
-import { Image, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import SSIconCheckCircleThin from '@/components/icons/SSIconCheckCircleThin'
 import SSIconCircleXThin from '@/components/icons/SSIconCircleXThin'
+import SSLinkedText from '@/components/SSLinkedText'
 import SSMarkdown from '@/components/SSMarkdown'
 import SSNoteInlineImages from '@/components/SSNoteInlineImages'
 import SSNoteInlineVideos from '@/components/SSNoteInlineVideos'
+import SSRemoteImage from '@/components/SSRemoteImage'
 import SSText from '@/components/SSText'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
@@ -100,7 +102,7 @@ function SSNostrFeedAuthorRow({
   const row = (
     <SSHStack gap="md" style={styles.feedAuthorRow}>
       {pictureUri ? (
-        <Image source={{ uri: pictureUri }} style={styles.feedAuthorAvatar} />
+        <SSRemoteImage uri={pictureUri} style={styles.feedAuthorAvatar} />
       ) : (
         <View
           style={[styles.feedAuthorAvatar, styles.feedAuthorAvatarPlaceholder]}
@@ -188,7 +190,7 @@ function NoteQuoteCard({
     <View style={styles.quoteCard}>
       <SSHStack gap="sm" style={styles.quoteCardMeta}>
         {pictureUri ? (
-          <Image source={{ uri: pictureUri }} style={styles.quoteCardAvatar} />
+          <SSRemoteImage uri={pictureUri} style={styles.quoteCardAvatar} />
         ) : (
           <View
             style={[styles.quoteCardAvatar, styles.quoteCardAvatarPlaceholder]}
@@ -278,6 +280,8 @@ type SSNostrFeedNoteRowProps = {
   mentionProfiles?: Record<string, NostrKind0Profile | null>
   /** Render note body as formatted markdown (long-form detail). */
   formatMarkdown?: boolean
+  /** Allow text selection and clickable links inside the note body. */
+  selectable?: boolean
   /** Rendered under the note body, e.g. the like and repost actions. */
   footer?: ReactNode
 }
@@ -297,6 +301,7 @@ function SSNostrFeedNoteRow({
   onQuotePress,
   mentionProfiles,
   formatMarkdown = false,
+  selectable = false,
   footer
 }: SSNostrFeedNoteRowProps) {
   const parsed = parseNoteContent(note, resolvedQuotedNote)
@@ -382,17 +387,28 @@ function SSNostrFeedNoteRow({
             {t('nostrIdentity.feed.repostUnavailable')}
           </SSText>
         ) : formatMarkdown && !privacyMode ? (
-          <SSMarkdown content={displayContent} />
-        ) : (
+          <SSMarkdown
+            content={displayContent}
+            confirmLinks
+            selectable={selectable}
+          />
+        ) : privacyMode ? (
           <SSText
             size="sm"
             style={styles.noteContent}
             {...(expandContent ? {} : { numberOfLines: contentNumberOfLines })}
           >
-            {privacyMode
-              ? t('nostrIdentity.feed.hiddenInPrivacyMode')
-              : displayContent}
+            {t('nostrIdentity.feed.hiddenInPrivacyMode')}
           </SSText>
+        ) : (
+          <SSLinkedText
+            text={displayContent}
+            linksEnabled={!onPress}
+            selectable={selectable}
+            size="sm"
+            style={styles.noteContent}
+            {...(expandContent ? {} : { numberOfLines: contentNumberOfLines })}
+          />
         )}
         {imageUrls.length > 0 ? (
           <SSNoteInlineImages

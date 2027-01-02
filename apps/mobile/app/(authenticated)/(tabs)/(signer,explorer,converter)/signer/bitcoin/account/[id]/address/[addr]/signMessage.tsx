@@ -1,8 +1,7 @@
-import { Redirect, Stack, useLocalSearchParams } from 'expo-router'
+import { Redirect, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { Share } from 'react-native'
 import { toast } from 'sonner-native'
-import { useShallow } from 'zustand/react/shallow'
 
 import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
 import SSAddressDisplay from '@/components/SSAddressDisplay'
@@ -11,11 +10,11 @@ import SSClipboardCopy from '@/components/SSClipboardCopy'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
+import { useAccount } from '@/hooks/useAccount'
 import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import type { Address } from '@/types/models/Address'
 import type { AddrSearchParams } from '@/types/navigation/searchParams'
 import { resolveKeySecret } from '@/utils/accountSigning'
@@ -40,14 +39,8 @@ function AddressSignMessage() {
   const { id: accountId, addr } = useLocalSearchParams<AddrSearchParams>()
   const passwordPrompt = useAccountPasswordPrompt()
 
-  const [account, address] = useAccountsStore(
-    useShallow((state) => [
-      state.accounts.find((account) => account.id === accountId),
-      state.accounts
-        .find((account) => account.id === accountId)
-        ?.addresses.find((address) => address.address === addr)
-    ])
-  )
+  const account = useAccount(accountId)
+  const address = account?.addresses.find(({ address }) => address === addr)
 
   const [message, setMessage] = useState('')
   const [isSigning, setIsSigning] = useState(false)
@@ -146,13 +139,6 @@ function AddressSignMessage() {
 
   return (
     <SSScrollView keyboardDismissMode="interactive">
-      <Stack.Screen
-        options={{
-          headerTitle: () => (
-            <SSText uppercase>{t('address.signMessage.title')}</SSText>
-          )
-        }}
-      />
       <SSVStack gap="lg" style={{ padding: 20 }}>
         <SSVStack gap="sm">
           <SSText uppercase weight="bold">
@@ -237,6 +223,7 @@ function AddressSignMessage() {
       </SSVStack>
       <SSAccountPasswordPrompt
         error={passwordPrompt.prompt.error}
+        locked={passwordPrompt.prompt.locked}
         onCancel={passwordPrompt.cancel}
         onSubmit={passwordPrompt.submit}
         reason={passwordPrompt.prompt.reason}

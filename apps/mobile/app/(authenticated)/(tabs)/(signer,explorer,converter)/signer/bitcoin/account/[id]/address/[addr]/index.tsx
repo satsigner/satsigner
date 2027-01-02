@@ -1,10 +1,9 @@
 import { address as bjsAddress, script as bscript } from 'bitcoinjs-lib'
 import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { ScrollView, useWindowDimensions } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { toast } from 'sonner-native'
-import { useShallow } from 'zustand/react/shallow'
 
 import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
 import SSAddressDisplay from '@/components/SSAddressDisplay'
@@ -19,13 +18,13 @@ import SSPinAuth from '@/components/SSPinAuth'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
 import SSTransactionCard from '@/components/SSTransactionCard'
+import { useAccount } from '@/hooks/useAccount'
 import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import { useAddressExposureSweep } from '@/hooks/useAddressExposureSweep'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import { useSettingsStore } from '@/store/settings'
 import { Colors } from '@/styles'
@@ -42,7 +41,7 @@ import {
   privateKeyHexToWif
 } from '@/utils/bitcoin'
 import { getSweepableUtxos } from '@/utils/exposureSweep'
-import { formatNumber } from '@/utils/format'
+import { formatMaskedNumber } from '@/utils/format'
 import { getAddressKeyPair } from '@/utils/key'
 import { getUtxoOutpoint } from '@/utils/utxo'
 
@@ -64,14 +63,8 @@ function AddressDetails() {
   const passwordPrompt = useAccountPasswordPrompt()
   const { id: accountId, addr } = useLocalSearchParams<AddrSearchParams>()
 
-  const [account, address] = useAccountsStore(
-    useShallow((state) => [
-      state.accounts.find((account) => account.id === accountId),
-      state.accounts
-        .find((account) => account.id === accountId)
-        ?.addresses.find((address) => address.address === addr)
-    ])
-  )
+  const account = useAccount(accountId)
+  const address = account?.addresses.find(({ address }) => address === addr)
   const script = address ? getAddressScriptAsm(address) : ''
 
   const derivationPath =
@@ -85,7 +78,6 @@ function AddressDetails() {
   )
   const allAccountUtxos = account?.utxos || []
 
-  const addressUtxoInputs = useMemo(() => addressUtxos || [], [addressUtxos])
   const blockchainHeight = useBlockchainStore(
     (state) => state.lastKnownBlockHeight
   )
@@ -171,8 +163,7 @@ function AddressDetails() {
   const automaticTagsByTxid = getAutomaticTagsByTxid(account)
 
   if (!address) {
-    router.back()
-    return null
+    return <Redirect href={`/signer/bitcoin/account/${accountId}`} />
   }
 
   const exposureAnalysis = analyzeAccountExposure(account, {
@@ -196,7 +187,9 @@ function AddressDetails() {
     <>
       <Stack.Screen
         options={{
-          headerTitle: () => <SSText>{t('address.details.title')}</SSText>
+          headerTitle: () => (
+            <SSText uppercase>{t('address.details.title')}</SSText>
+          )
         }}
       />
       <SSExposureSweepConfirmModal
@@ -205,8 +198,11 @@ function AddressDetails() {
         onConfirm={confirmSweep}
         onCancel={cancelSweep}
       />
-      <ScrollView>
-        <SSMainLayout style={{ paddingBottom: 24, paddingTop: 12 }}>
+      <SSMainLayout style={{ paddingTop: 12 }}>
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: 24 }}
+          showsVerticalScrollIndicator={false}
+        >
           <SSVStack>
             <SSVStack>
               <SSText weight="bold" uppercase size="md">
@@ -239,11 +235,17 @@ function AddressDetails() {
                 items={[
                   [
                     t('address.details.balance.confirmed'),
-                    formatNumber(address.summary.balance)
+                    formatMaskedNumber(
+                      address.summary.balance,
+                      display.privacyMode
+                    )
                   ],
                   [
                     t('bitcoin.confirmations.unconfirmed'),
-                    formatNumber(address.summary.satsInMempool)
+                    formatMaskedNumber(
+                      address.summary.satsInMempool,
+                      display.privacyMode
+                    )
                   ],
                   [
                     t('address.details.history.tx'),
@@ -305,7 +307,7 @@ function AddressDetails() {
                           height: GRAPH_HEIGHT,
                           width: GRAPH_WIDTH
                         }}
-                        inputs={addressUtxoInputs}
+                        inputs={addressUtxos}
                         dimUnselected
                         privacyMode={display.privacyMode}
                         onPress={({ txid, vout }: Utxo) =>
@@ -416,8 +418,8 @@ function AddressDetails() {
               />
             </SSVStack>
           </SSVStack>
-        </SSMainLayout>
-      </ScrollView>
+        </ScrollView>
+      </SSMainLayout>
       <SSModal
         visible={showKeyPinEntry}
         onClose={() => setShowKeyPinEntry(false)}
@@ -434,6 +436,7 @@ function AddressDetails() {
       </SSModal>
       <SSAccountPasswordPrompt
         error={passwordPrompt.prompt.error}
+        locked={passwordPrompt.prompt.locked}
         onCancel={passwordPrompt.cancel}
         onSubmit={passwordPrompt.submit}
         reason={passwordPrompt.prompt.reason}

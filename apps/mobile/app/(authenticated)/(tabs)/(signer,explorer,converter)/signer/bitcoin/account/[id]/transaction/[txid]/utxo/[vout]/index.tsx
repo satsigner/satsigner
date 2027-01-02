@@ -9,25 +9,30 @@ import SSAddressDisplay from '@/components/SSAddressDisplay'
 import SSBubbleChart from '@/components/SSBubbleChart'
 import SSButton from '@/components/SSButton'
 import SSDetailsList from '@/components/SSDetailsList'
+import SSDiscardDraftModal from '@/components/SSDiscardDraftModal'
 import SSLabelDetails from '@/components/SSLabelDetails'
 import SSScriptDecoded from '@/components/SSScriptDecoded'
 import SSSeparator from '@/components/SSSeparator'
 import SSText from '@/components/SSText'
 import SSTransactionChart from '@/components/SSTransactionChart'
+import { useAccount } from '@/hooks/useAccount'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import useGetAccountTransactionOutput from '@/hooks/useGetAccountTransactionOutput'
+import { useUtxoSpend } from '@/hooks/useUtxoSpend'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import { useChartSettingStore } from '@/store/chartSettings'
-import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
 import type { UtxoSearchParams } from '@/types/navigation/searchParams'
 import { getAccountAddressSets } from '@/utils/address'
 import { satsToFiat } from '@/utils/fiat'
-import { formatDate, formatNumber } from '@/utils/format'
+import {
+  formatDate,
+  formatMaskedFiat,
+  formatMaskedNumber
+} from '@/utils/format'
 import {
   buildKnownTxIds,
   buildOutpointLabelsByRef,
@@ -36,14 +41,23 @@ import {
 } from '@/utils/sankeyInputLabel'
 import { buildOwnedOutpoints } from '@/utils/sankeyInputOwnership'
 import { getUtxoOutpoint } from '@/utils/utxo'
+import type { UtxoSpendStatus } from '@/utils/utxoList'
+import { getUtxoSpendStatus } from '@/utils/utxoList'
 
 const EMPTY_ADDRESS_SET = new Set<string>()
+
+const SPEND_STATUS_LABEL_KEYS: Record<UtxoSpendStatus, string> = {
+  excluded: 'utxo.exclude.badge',
+  spent: 'transaction.build.spent',
+  unspent: 'transaction.build.unspent'
+}
 
 type UtxoDetailsProps = {
   accountId: string
   onPressAddress: () => void
   onPressTx: () => void
   onSpendUtxo: () => void
+  spendStatus?: UtxoSpendStatus
   ownAddresses?: Set<string>
   internalAddresses?: Set<string>
   unspentOutpoints?: Set<string>
@@ -62,6 +76,7 @@ function UtxoDetails({
   onPressAddress,
   onPressTx,
   onSpendUtxo,
+  spendStatus,
   ownAddresses = EMPTY_ADDRESS_SET,
   internalAddresses = EMPTY_ADDRESS_SET,
   unspentOutpoints,
@@ -82,9 +97,9 @@ function UtxoDetails({
   const blockHeight = tx?.blockHeight ? tx.blockHeight.toString() : ''
   const blockTime = tx?.timestamp ? formatDate(tx.timestamp) : ''
   const vout = utxo ? utxo.vout.toString() : ''
-  const value = utxo?.value ? formatNumber(utxo.value) : ''
+  const value = utxo?.value ? formatMaskedNumber(utxo.value, privacyMode) : ''
   const fiatValue = utxo?.value
-    ? `${formatNumber(satsToFiat(utxo.value, btcPrice, fiatEnabled), 2)} ${fiatCurrency}`
+    ? `${formatMaskedFiat(satsToFiat(utxo.value, btcPrice, fiatEnabled), privacyMode)} ${fiatCurrency}`
     : ''
 
   const [showTransactionFlowChart, showUtxoFlowChart] = useChartSettingStore(
@@ -207,6 +222,7 @@ function UtxoDetails({
                   selectedOutputIndex={utxo?.vout}
                   dimUnselected
                   scale={0.9}
+                  privacyMode={privacyMode}
                   onOpenLinkedTx={(linkedTxId) =>
                     router.push(
                       `/signer/bitcoin/account/${accountId}/transaction/${linkedTxId}`
@@ -229,7 +245,13 @@ function UtxoDetails({
               [t('bitcoin.block'), blockHeight],
               [t('common.value'), value],
               [t('common.valueFiat'), fiatValue],
-              [t('utxo.outputIndex'), vout]
+              [t('utxo.outputIndex'), vout],
+              [
+                t('utxo.status'),
+                spendStatus
+                  ? t(SPEND_STATUS_LABEL_KEYS[spendStatus])
+                  : undefined
+              ]
             ]}
           />
           <SSSeparator color="gradient" />
@@ -239,12 +261,16 @@ function UtxoDetails({
             </SSText>
             <SSScriptDecoded script={utxo?.script || []} />
           </SSVStack>
-          <SSSeparator color="gradient" />
-          <SSButton
-            variant="secondary"
-            label={t('utxo.spend')}
-            onPress={onSpendUtxo}
-          />
+          {spendStatus === 'unspent' ? (
+            <>
+              <SSSeparator color="gradient" />
+              <SSButton
+                variant="secondary"
+                label={t('utxo.spend')}
+                onPress={onSpendUtxo}
+              />
+            </>
+          ) : null}
         </SSVStack>
       </SSVStack>
     </ScrollView>
@@ -254,9 +280,7 @@ function UtxoDetails({
 function UtxoDetailsPage() {
   const { id: accountId, txid, vout } = useLocalSearchParams<UtxoSearchParams>()
 
-  const account = useAccountsStore((state) =>
-    state.accounts.find((account) => account.id === accountId)
-  )
+  const account = useAccount(accountId)
 
   const tx = account?.transactions.find((tx) => tx.id === txid)
 
@@ -310,7 +334,17 @@ function UtxoDetailsPage() {
       }),
     [account?.addresses, account?.transactions, account?.utxos]
   )
-  const addInput = useTransactionBuilderStore((state) => state.addInput)
+  const {
+    cancelSpend,
+    confirmSpend,
+    confirmingSpend,
+    draftSigned,
+    requestSpend
+  } = useUtxoSpend(accountId)
+  const spendStatus =
+    account && utxo
+      ? getUtxoSpendStatus(account, utxo, ownedOutpoints)
+      : undefined
 
   function navigateToTx() {
     if (!accountId || !txid) {
@@ -329,20 +363,19 @@ function UtxoDetailsPage() {
   }
 
   function handleSpendUtxo() {
-    if (!utxo || !accountId) {
+    if (!utxo) {
       return
     }
-    addInput(utxo)
-    router.navigate(
-      `/signer/bitcoin/account/${accountId}/signAndSend/ioPreview`
-    )
+    requestSpend(utxo)
   }
 
   return (
     <>
       <Stack.Screen
         options={{
-          headerTitle: () => <SSText>{t('utxo.details.title')}</SSText>
+          headerTitle: () => (
+            <SSText uppercase>{t('utxo.details.title')}</SSText>
+          )
         }}
       />
       <View style={{ flex: 1 }}>
@@ -351,6 +384,7 @@ function UtxoDetailsPage() {
           onPressAddress={navigateToAddress}
           onPressTx={navigateToTx}
           onSpendUtxo={handleSpendUtxo}
+          spendStatus={spendStatus}
           ownAddresses={ownAddresses}
           internalAddresses={internalAddresses}
           unspentOutpoints={unspentOutpoints}
@@ -365,6 +399,13 @@ function UtxoDetailsPage() {
           allAccountUtxos={allAccountUtxos}
         />
       </View>
+      <SSDiscardDraftModal
+        visible={confirmingSpend}
+        draftSigned={draftSigned}
+        confirmLabel={t('utxo.spendDiscardDraft')}
+        onConfirm={confirmSpend}
+        onCancel={cancelSpend}
+      />
     </>
   )
 }

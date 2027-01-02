@@ -1,7 +1,10 @@
+import * as bitcoinjs from 'bitcoinjs-lib'
+
 import { t } from '@/locales'
 import {
   isArkBoardPayjoinSend,
   matchingUnbroadcastBoardTxid,
+  pendingBoardRowStatus,
   txidFromSignedDraft
 } from '@/utils/arkBoardDeposit'
 
@@ -12,6 +15,32 @@ const TXID = 'aa'.repeat(32)
 describe('txidFromSignedDraft', () => {
   it('returns undefined for invalid hex', () => {
     expect(txidFromSignedDraft(undefined, 'not-hex')).toBeUndefined()
+  })
+
+  it('takes the id of the signed transaction before the one of the PSBT', () => {
+    const psbt = new bitcoinjs.Psbt()
+    psbt.addInput({ hash: Buffer.alloc(32, 0x11), index: 0 })
+    const signed = new bitcoinjs.Transaction()
+    // What a finalized P2SH input looks like: its script is part of the txid.
+    signed.addInput(
+      Buffer.alloc(32, 0x11),
+      0,
+      undefined,
+      Buffer.from('51', 'hex')
+    )
+
+    expect(txidFromSignedDraft(psbt.toBase64(), signed.toHex())).toBe(
+      signed.getId()
+    )
+  })
+
+  it('takes the id of the PSBT when there is no transaction', () => {
+    const psbt = new bitcoinjs.Psbt()
+    psbt.addInput({ hash: Buffer.alloc(32, 0x11), index: 0 })
+
+    expect(txidFromSignedDraft(psbt.toBase64(), undefined)).toMatch(
+      /^[0-9a-f]{64}$/
+    )
   })
 })
 
@@ -66,6 +95,23 @@ describe('matchingUnbroadcastBoardTxid', () => {
         savedDraftTxid: undefined
       })
     ).toBeUndefined()
+  })
+})
+
+describe('pendingBoardRowStatus', () => {
+  it('marks only the unbroadcast linked draft row as waiting_broadcast', () => {
+    expect(pendingBoardRowStatus({ resumeTxid: TXID, txid: TXID })).toBe(
+      'waiting_broadcast'
+    )
+    expect(
+      pendingBoardRowStatus({ resumeTxid: TXID, txid: 'bb'.repeat(32) })
+    ).toBe('confirming')
+  })
+
+  it('marks every row as confirming when there is no draft to broadcast', () => {
+    expect(pendingBoardRowStatus({ resumeTxid: undefined, txid: TXID })).toBe(
+      'confirming'
+    )
   })
 })
 

@@ -18,7 +18,7 @@ export async function fetchBlockTxidsFromBackend(
   rpcCredentials?: RpcCredentials
 ): Promise<BlockTxidsResult> {
   if (backend === 'esplora') {
-    const esplora = new Esplora(url)
+    const esplora = new Esplora(url, 'explorer')
     const [block, txids, sampleTxs] = await Promise.all([
       esplora.getBlockInfo(blockHash),
       esplora.getBlockTransactionIds(blockHash),
@@ -36,7 +36,8 @@ export async function fetchBlockTxidsFromBackend(
     const rpc = new BitcoinRpc(
       url,
       rpcCredentials?.username ?? '',
-      rpcCredentials?.password ?? ''
+      rpcCredentials?.password ?? '',
+      'explorer'
     )
     const block = await rpc.getBlock(blockHash)
     return {

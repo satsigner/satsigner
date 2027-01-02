@@ -7,7 +7,7 @@ import {
 } from '@/db/nostrProcessedEvents'
 import { mmkvStorage } from '@/storage/mmkv'
 import { gray } from '@/styles/colors'
-import type { NostrErrorCode } from '@/types/models/Nostr'
+import type { NostrErrorCode, NostrProfile } from '@/types/models/Nostr'
 import { generateColorFromNpub } from '@/utils/nostr'
 import { isRecord, omitKey } from '@/utils/object'
 import type { TransactionData } from '@/utils/psbt'
@@ -17,16 +17,10 @@ type Member = {
   color: string
 }
 
-type NostrProfile = {
-  displayName?: string
-  fetchedAt?: number
-  picture?: string
-}
-
 // Sync status for tracking per-account sync state
 type SyncStatus = 'idle' | 'connecting' | 'syncing' | 'error'
 
-interface NostrSyncStatus {
+type NostrSyncStatus = {
   status: SyncStatus
   lastError?: NostrErrorCode
   lastSyncAt?: number

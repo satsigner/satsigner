@@ -13,7 +13,9 @@ import type {
   Nip46Session,
   NostrIdentity
 } from '@/types/models/Nostr'
+import { formatNpub } from '@/utils/format'
 import { isLentFromChat, isOpenBunkerOffer } from '@/utils/nip46Bunker'
+import { safeNpubEncode } from '@/utils/nostr'
 import { isNostrTags } from '@/utils/nostrEvent'
 import { isRecord } from '@/utils/object'
 import { isWssUrl } from '@/utils/url'
@@ -204,6 +206,11 @@ export function canNostrIdentitySignRemotely(
 }
 
 /** What the sessions list calls a client, before and after it connects. */
+/** Apps choose their own name; the key is what tells two of them apart. */
+export function formatNip46ClientKey(clientPubkey: string): string {
+  return formatNpub(safeNpubEncode(clientPubkey), 'xl')
+}
+
 export function getNip46SessionName(session: Nip46Session): string {
   if (isOpenBunkerOffer(session)) {
     return t('nip46.offerWaiting')

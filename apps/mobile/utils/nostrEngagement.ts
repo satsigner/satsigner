@@ -21,13 +21,6 @@ const NOSTR_ENGAGEMENT_KINDS = [
   nostrKinds.GenericRepost
 ]
 
-const EMPTY_ENGAGEMENT: NostrNoteEngagement = {
-  likeCount: 0,
-  ownLikeIds: [],
-  ownRepostIds: [],
-  repostCount: 0
-}
-
 function isRepostKind(kind: number): boolean {
   return kind === nostrKinds.Repost || kind === nostrKinds.GenericRepost
 }
@@ -192,7 +185,6 @@ function buildRepost(target: EngagementTarget, relayHint: string) {
 }
 
 export {
-  EMPTY_ENGAGEMENT,
   applyEngagementToggle,
   getOwnEngagementIds,
   settleEngagementToggle,

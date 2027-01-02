@@ -109,6 +109,8 @@ function getExpoConfig({ config }: ConfigContext): ExpoConfig {
         }
       ],
       './plugins/withoutGoogleDocumentScanner.cjs',
+      './plugins/withoutGooglePlayServices.cjs',
+      './plugins/withoutWeakSdallocx.cjs',
       './plugins/withGradleHeap.cjs',
       'expo-localization',
       [

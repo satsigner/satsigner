@@ -1,6 +1,7 @@
 import { hex } from '@scure/base'
 import { z } from 'zod'
 
+import { withNetworkEvent } from '@/api/networkLog/recorder'
 import {
   ESPLORA_ERROR_MESSAGES,
   ESPLORA_MIN_CHAIN_TXS_PER_PAGE
@@ -12,11 +13,16 @@ import {
   EsploraUtxoSchema
 } from '@/types/models/Esplora'
 import type { EsploraTx } from '@/types/models/Esplora'
+import type { NetworkContext } from '@/types/models/NetworkLog'
+import { throwIfAborted } from '@/utils/abortSignal'
+import { getChainApiTag } from '@/utils/networkLog/classify'
 
 const EsploraAddressStatsSchema = z.object({
   chain_stats: z.object({ tx_count: z.number().int().nonnegative() }),
   mempool_stats: z.object({ tx_count: z.number().int().nonnegative() })
 })
+
+const BLOCK_HEIGHT_PATTERN = /^\d+$/
 
 const parseBlocks = z.array(BlockSchema).parse
 const parseTxs = z.array(EsploraTxSchema).parse
@@ -30,21 +36,31 @@ function isFullAddressTxsPage(page: EsploraTx[]) {
 
 export default class Esplora {
   public esploraUrl: string
+  private readonly context?: NetworkContext
+  private readonly signal?: AbortSignal
 
-  constructor(url: string) {
+  constructor(url: string, context?: NetworkContext, signal?: AbortSignal) {
     this.esploraUrl = url
+    this.context = context
+    this.signal = signal
   }
 
   async _call(params: string, method: 'GET' | 'POST' = 'GET', body?: string) {
+    throwIfAborted(this.signal)
     try {
-      const response = await fetch(this.esploraUrl + params, {
-        ...(method !== 'GET' && body !== undefined ? { body } : {}),
-        cache: 'no-cache',
-        headers: {
-          'Content-Type': 'text/plain'
-        },
-        method
-      })
+      const response = await withNetworkEvent(
+        getChainApiTag(params, method, this.context),
+        () =>
+          fetch(this.esploraUrl + params, {
+            ...(method !== 'GET' && body !== undefined ? { body } : {}),
+            cache: 'no-cache',
+            headers: {
+              'Content-Type': 'text/plain'
+            },
+            method,
+            signal: this.signal
+          })
+      )
 
       if (!response.ok) {
         throw new Error(`HTTP error! Status: ${response.status}`)
@@ -159,6 +175,10 @@ export default class Esplora {
 
   async getLatestBlockHeight() {
     const data = await this._call('/blocks/tip/height')
+    // A web page answers too, but not with a height.
+    if (!BLOCK_HEIGHT_PATTERN.test(String(data).trim())) {
+      throw new Error('The server did not return a block height')
+    }
     return Number(data)
   }
 
@@ -182,9 +202,12 @@ export default class Esplora {
         break
       }
 
-      const lastTxId = transactions.at(-1)!.txid
+      const lastTransaction = transactions.at(-1)
+      if (!lastTransaction) {
+        break
+      }
       const data = await this._call(
-        `/address/${address}/txs?after_txid=${lastTxId}`
+        `/address/${address}/txs?after_txid=${lastTransaction.txid}`
       )
       const nextPageTransactions = parseTxs(data)
       lastRequestTransactions = nextPageTransactions
@@ -249,11 +272,8 @@ export default class Esplora {
     })
 
     try {
-      const result = await Promise.race([fetchPromise, timeoutPromise])
-      if (result !== null && result !== undefined && result !== '') {
-        return true
-      }
-      return false
+      await Promise.race([fetchPromise, timeoutPromise])
+      return true
     } catch (error) {
       throw new Error(getVerboseErrorMessage(error), { cause: error })
     }

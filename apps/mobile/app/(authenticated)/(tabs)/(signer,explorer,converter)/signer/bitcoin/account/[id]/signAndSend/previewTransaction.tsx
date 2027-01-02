@@ -11,9 +11,9 @@ import { useShallow } from 'zustand/react/shallow'
 import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
 import SSButton from '@/components/SSButton'
 import SSCameraModal from '@/components/SSCameraModal'
-import SSDustWarningBanner from '@/components/SSDustWarningBanner'
 import SSMnemonicWordCountSelectModal from '@/components/SSMnemonicWordCountSelectModal'
 import SSModal from '@/components/SSModal'
+import SSNotice from '@/components/SSNotice'
 import SSPsbtQRExportModal from '@/components/SSPsbtQRExportModal'
 import SSScreenCaptureGuard from '@/components/SSScreenCaptureGuard'
 import SSSeedWordsEntry from '@/components/SSSeedWordsEntry'
@@ -24,6 +24,7 @@ import SSTransactionChart from '@/components/SSTransactionChart'
 import SSTransactionDecoded from '@/components/SSTransactionDecoded'
 import SSTransactionIdFormatted from '@/components/SSTransactionIdFormatted'
 import { WATCH_ONLY_COSIGNER_INDEX } from '@/constants/account'
+import { useAccount } from '@/hooks/useAccount'
 import { useAccountPasswordPrompt } from '@/hooks/useAccountPasswordPrompt'
 import { useCosignerSignatures } from '@/hooks/useCosignerSignatures'
 import { useDecryptedKeys } from '@/hooks/useDecryptedKeys'
@@ -38,7 +39,6 @@ import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn as _tn } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import { useBlockchainStore } from '@/store/blockchain'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import { Colors, Typography } from '@/styles'
@@ -50,11 +50,15 @@ import type { PayjoinInvoice } from '@/types/payjoin'
 import type { Network } from '@/types/settings/blockchain'
 import type { Notice } from '@/types/ui/notice'
 import { appNetworkToBdkNetwork } from '@/utils/bitcoin'
-import { isPSBT } from '@/utils/bitcoinContent'
+import { isFinalTransactionHex, isPSBT } from '@/utils/bitcoinContent'
 import type { DetectedContent } from '@/utils/contentDetector'
 import { formatMessage } from '@/utils/notice'
 import { formatPayjoinSummary } from '@/utils/payjoinInvoice'
-import { getCollectedSignedPsbts, getPsbtTxidOrFallback } from '@/utils/psbt'
+import {
+  countValidSignatures,
+  getCollectedSignedPsbts,
+  getPsbtTxidOrFallback
+} from '@/utils/psbt'
 import {
   buildKnownTxIds,
   buildOutpointLabelsByRef,
@@ -62,6 +66,7 @@ import {
 } from '@/utils/sankeyInputLabel'
 import {
   buildChartTransactionFromBuilder,
+  getMultisigSpendPolicy,
   getPreviewTransactionHex,
   getTransactionIdDisplay
 } from '@/utils/transaction'
@@ -114,6 +119,7 @@ type MultisigSignaturesSectionProps = {
   nfcHardwareSupported: boolean
   isEmitting: boolean
   isReading: boolean
+  network: Network
   handleNFCExport: () => void
   handleCosignerPasteFromClipboard: (index: number) => void
   handleCosignerCameraScan: (index: number) => void
@@ -183,9 +189,7 @@ function PreviewTransaction() {
 
   const { payjoinInvoice, payjoinExpiryLabel } = usePayjoinInvoice()
 
-  const account = useAccountsStore((state) =>
-    state.accounts.find((account) => account.id === id)
-  )
+  const account = useAccount(id)
   const ownAddresses = new Set(account?.addresses?.map((a) => a.address))
   const txLabelsById = buildTxLabelsById(account?.transactions)
   const knownTxIds = buildKnownTxIds(account?.transactions)
@@ -294,7 +298,8 @@ function PreviewTransaction() {
   const transaction = buildChartTransactionFromBuilder(
     inputs,
     outputs,
-    getPsbtTxidOrFallback(txBuilderResult, transactionId)
+    getPsbtTxidOrFallback(txBuilderResult, transactionId),
+    account && getMultisigSpendPolicy(account)
   )
 
   function openCameraForCosigner(index: number, purpose: CameraScanPurpose) {
@@ -382,6 +387,7 @@ function PreviewTransaction() {
     handleSignWithLocalKey: signWithLocalKey,
     isEmitting,
     isReading,
+    network,
     nfcHardwareSupported: isNfcSupported,
     serializedPsbt,
     showQrExportModal,
@@ -397,6 +403,17 @@ function PreviewTransaction() {
     router.navigate(`/signer/bitcoin/account/${id}/signAndSend/signTransaction`)
   }
 
+  function handleCheckSignature() {
+    if (!isFinalTransactionHex(signedPsbt)) {
+      showNoticeAsToast({
+        key: 'transaction.preview.notEnoughSignatures',
+        type: 'error'
+      })
+      return
+    }
+    navigateToSignTransaction()
+  }
+
   function handleSign() {
     if (isMultisig && !combineAndFinalizeSignatures()) {
       return
@@ -410,14 +427,14 @@ function PreviewTransaction() {
       return
     }
     Clipboard.setStringAsync(psbtBase64)
-    toast(t('common.copiedToClipboard'))
+    toast.success(t('common.copiedToClipboard'))
   }
 
   const propsSignActions = {
     account,
     canShareWithGroup:
       !!account.nostr?.autoSync && !!txBuilderResult?.toBase64(),
-    collectedSignatures: getCollectedSignedPsbts(signedPsbts).size,
+    collectedSignatures: countValidSignatures(validationResults),
     isSignDisabled:
       !transactionId ||
       psbtBuildStatus !== 'idle' ||
@@ -431,7 +448,7 @@ function PreviewTransaction() {
     isEmitting,
     isReading,
     nfcHardwareSupported: isNfcSupported,
-    onCheckSignature: navigateToSignTransaction,
+    onCheckSignature: handleCheckSignature,
     onCopy: handleCopyUnsignedPsbt,
     onNFCExport: startOrCancelNfcExport,
     onNFCScan: handleWatchOnlyNFCScan,
@@ -536,6 +553,7 @@ function PreviewTransaction() {
       <SeedWordsSignModal {...propsSeedWordsModal} />
       <SSAccountPasswordPrompt
         error={passwordPrompt.prompt.error}
+        locked={passwordPrompt.prompt.locked}
         onCancel={passwordPrompt.cancel}
         onSubmit={passwordPrompt.submit}
         reason={passwordPrompt.prompt.reason}
@@ -609,7 +627,7 @@ function TransactionIdSection({
         </SSText>
       )}
       {showBuildError && isDustError && (
-        <SSDustWarningBanner message={psbtBuildErrorMessage} />
+        <SSNotice message={psbtBuildErrorMessage} />
       )}
       {showBuildError && !isDustError && (
         <SSText color="muted" size="sm" style={styles.statusText}>
@@ -673,6 +691,7 @@ function MultisigSignaturesSection({
   nfcHardwareSupported,
   isEmitting,
   isReading,
+  network,
   handleNFCExport,
   handleCosignerPasteFromClipboard,
   handleCosignerCameraScan,
@@ -725,6 +744,7 @@ function MultisigSignaturesSection({
             isReading={isReading}
             decryptedKey={decryptedKeys[index]}
             account={account}
+            network={network}
             onShowQR={showQrExportModal}
             onShareWithGroup={handleShareSignaturesWithNostrGroup}
             onNFCExport={handleNFCExport}

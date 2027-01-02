@@ -11,12 +11,16 @@ import {
   NOSTR_PROFILE_CACHE_TTL_SECS
 } from '@/constants/nostr'
 import { MS_PER_SECOND } from '@/constants/time'
+import { nostrKeys } from '@/db/keys'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
+import { queryClient } from '@/lib/queryClient'
 import { identityChatKey, useNostrChatReplyStore } from '@/store/nostrChatReply'
 import type {
   NostrChatConversationItem,
   NostrChatProtocol,
   NostrChatThreadItem
 } from '@/types/models/Nostr'
+import { announceSentWithoutPow } from '@/utils/chatPowToast'
 import {
   acquireChatPipeline,
   getChatPipelineApi,
@@ -28,12 +32,13 @@ import {
   loadChatThreadItems,
   loadOlderChatHistory,
   nostrChatQueryKeys,
+  resendChatMessage,
   restartChatPipeline,
   sendNip04Chat,
   sendNip17Chat,
   subscribeChatPipelineStatus
 } from '@/utils/nostrChat'
-import type { Nip17SendOptions } from '@/utils/nostrChat'
+import type { ChatSendResult, Nip17SendOptions } from '@/utils/nostrChat'
 import { getNostrContactsRelays } from '@/utils/nostrContacts'
 import { isNonEmptyString } from '@/utils/string'
 
@@ -56,13 +61,19 @@ export function useNostrChatSubscription(identity: ChatIdentity | undefined) {
   const nsec = identity?.nsec
   const relays = identity?.relays
 
+  const isNostrAllowed = useServiceAccess('nostr')
+
   useFocusEffect(
     useCallback(() => {
-      if (!isNonEmptyString(npub) || !isNonEmptyString(nsec)) {
+      if (
+        !isNostrAllowed ||
+        !isNonEmptyString(npub) ||
+        !isNonEmptyString(nsec)
+      ) {
         return
       }
       return acquireChatPipeline({ npub, nsec, relays }).release
-    }, [npub, nsec, relays])
+    }, [isNostrAllowed, npub, nsec, relays])
   )
 
   const status = useSyncExternalStore(subscribeChatPipelineStatus, () =>
@@ -80,6 +91,10 @@ export function useNostrChatSubscription(identity: ChatIdentity | undefined) {
     } catch {
       // Relay outages are non-fatal; retry state still clears below.
     }
+    // The outage that stopped the messages usually hit the follow list too.
+    void queryClient.invalidateQueries({
+      queryKey: nostrKeys.identityFollowsAll(npub)
+    })
     setRetrying(false)
   }
 
@@ -94,9 +109,10 @@ export function useNostrChatProfiles(
   identityRelays: string[] | undefined,
   peerNpubs: string[]
 ) {
+  const isNostrAllowed = useServiceAccess('nostr')
   const peersKey = peerNpubs.toSorted().join(',')
   useQuery({
-    enabled: peerNpubs.length > 0,
+    enabled: isNostrAllowed && peerNpubs.length > 0,
     queryFn: async () => {
       const loaded = await loadChatPeerProfiles(identityRelays, peerNpubs)
       return loaded
@@ -130,12 +146,27 @@ async function sendChatMessage(
   peerNpub: string,
   text: string,
   options: Nip17SendOptions
-): Promise<void> {
+): Promise<ChatSendResult> {
   if (protocol === 'nip17') {
-    await sendNip17Chat(api, identity, peerNpub, text, options)
-    return
+    return await sendNip17Chat(api, identity, peerNpub, text, options)
   }
-  await sendNip04Chat(api, identity, peerNpub, text)
+  return await sendNip04Chat(api, identity, peerNpub, text)
+}
+
+async function resendOnChatApi(
+  identity: { npub: string; nsec: string; relays?: string[] },
+  messageId: string
+): Promise<ChatSendResult | null> {
+  const pipelineApi = getChatPipelineApi(identity.npub)
+  const api =
+    pipelineApi ?? new NostrAPI(getNostrContactsRelays(identity.relays))
+  try {
+    return await resendChatMessage(api, identity, messageId)
+  } finally {
+    if (!pipelineApi) {
+      api.closeAllSubscriptions()
+    }
+  }
 }
 
 export function useNostrChatThread(
@@ -229,7 +260,7 @@ export function useNostrChatThread(
     const api =
       pipelineApi ?? new NostrAPI(getNostrContactsRelays(identity.relays))
     try {
-      await sendChatMessage(
+      const result = await sendChatMessage(
         api,
         { npub: identity.npub, nsec: identity.nsec },
         protocol,
@@ -237,6 +268,7 @@ export function useNostrChatThread(
         text,
         { replyToId: replyParentId, sessionId }
       )
+      announceSentWithoutPow(result)
     } catch (error) {
       setInput(text)
       if (replyParentId) {
@@ -256,6 +288,26 @@ export function useNostrChatThread(
     }
   }
 
+  async function resend(messageId: string) {
+    if (!isNonEmptyString(identity?.nsec)) {
+      return
+    }
+    // The failed send put its text back in the composer; sending that draft
+    // as well would deliver the message twice.
+    const failed = items.find((item) => item.dm.id === messageId)
+    if (failed?.dm.description === input) {
+      setInput('')
+      clearReplyTo()
+    }
+    const result = await resendOnChatApi(
+      { npub: identity.npub, nsec: identity.nsec, relays: identity.relays },
+      messageId
+    )
+    if (result) {
+      announceSentWithoutPow(result)
+    }
+  }
+
   return {
     clearReplyTo,
     input,
@@ -263,6 +315,7 @@ export function useNostrChatThread(
     loadOlder,
     loadingOlder,
     replyParent,
+    resend,
     send,
     sending,
     setInput,

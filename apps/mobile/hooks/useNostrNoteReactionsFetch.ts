@@ -8,6 +8,7 @@ import {
 } from '@/constants/nostr'
 import { nostrKeys } from '@/db/keys'
 import { requestWindowProfiles } from '@/hooks/useNostrVisibleItemsTrack'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import { pickNostrProfiles, useNostrProfilesStore } from '@/store/nostrProfiles'
 import type { NostrReactionsPage } from '@/types/models/Nostr'
 import { getNostrContactsRelaysKey } from '@/utils/nostrContacts'
@@ -56,8 +57,10 @@ function useNostrNoteReactionsFetch({
   eventId,
   relays
 }: UseNostrNoteReactionsFetchOptions) {
+  const isNostrAllowed = useServiceAccess('nostr')
   const query = useInfiniteQuery({
-    enabled: enabled && eventId.length > 0 && relays.length > 0,
+    enabled:
+      isNostrAllowed && enabled && eventId.length > 0 && relays.length > 0,
     getNextPageParam: (
       lastPage: NostrReactionsPage,
       _pages: NostrReactionsPage[],

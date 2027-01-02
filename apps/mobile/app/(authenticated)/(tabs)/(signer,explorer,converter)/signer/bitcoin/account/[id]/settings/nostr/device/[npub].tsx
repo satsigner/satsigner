@@ -1,6 +1,6 @@
 import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Image, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -8,12 +8,15 @@ import { NostrAPI } from '@/api/nostr'
 import SSIconEyeOn from '@/components/icons/SSIconEyeOn'
 import SSButton from '@/components/SSButton'
 import SSTextClipboard from '@/components/SSClipboardCopy'
+import SSRemoteImage from '@/components/SSRemoteImage'
 import SSText from '@/components/SSText'
 import SSTextInput from '@/components/SSTextInput'
 import {
   NOSTR_FALLBACK_NPUB_COLOR,
   NOSTR_TRUST_SYNC_RESTART_DELAY_MS
 } from '@/constants/nostr'
+import { useAccount } from '@/hooks/useAccount'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
@@ -28,12 +31,11 @@ export default function DeviceAliasPage() {
   const { id: accountId, npub } =
     useLocalSearchParams<DeviceAliasSearchParams>()
 
-  const [account, updateAccountNostr] = useAccountsStore(
-    useShallow((state) => [
-      state.accounts.find((account) => account.id === accountId),
-      state.updateAccountNostr
-    ])
+  const account = useAccount(accountId)
+  const updateAccountNostr = useAccountsStore(
+    (state) => state.updateAccountNostr
   )
+  const isNostrAllowed = useServiceAccess('nostr', account?.network)
 
   const [memberColor, globalProfile] = useNostrStore(
     useShallow((state) => {
@@ -112,10 +114,10 @@ export default function DeviceAliasPage() {
     }
 
     setLoadingFetchKind0(true)
-    let profile: Awaited<ReturnType<NostrAPI['fetchKind0']>> | undefined
+    let profile: Awaited<ReturnType<NostrAPI['refetchKind0']>> | undefined
     try {
       const api = new NostrAPI(relays)
-      profile = await api.fetchKind0(npub)
+      profile = await api.refetchKind0(npub)
     } catch (error) {
       toast.error(
         error instanceof NostrNoRelaysError
@@ -258,9 +260,9 @@ export default function DeviceAliasPage() {
             {memberProfile &&
               (memberProfile.displayName || memberProfile.picture) && (
                 <SSVStack gap="xs" style={styles.profileRow}>
-                  {memberProfile.picture && (
-                    <Image
-                      source={{ uri: memberProfile.picture }}
+                  {isNostrAllowed && memberProfile.picture && (
+                    <SSRemoteImage
+                      uri={memberProfile.picture}
                       style={styles.profilePicture}
                       resizeMode="cover"
                     />

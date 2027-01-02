@@ -143,7 +143,11 @@ function NoteListRow({
     : undefined
   const zapTarget =
     engagementTarget && zapLud16
-      ? { ...engagementTarget, lud16: zapLud16 }
+      ? {
+          lud16: zapLud16,
+          note: engagementTarget,
+          pubkey: engagementTarget.pubkey
+        }
       : null
 
   function handleZapPress() {
@@ -171,6 +175,17 @@ function NoteListRow({
 
   function handlePress() {
     onNotePress?.({ id: note.id, kind: note.kind, pubkey: note.pubkey })
+  }
+
+  function handleReplyPress() {
+    if (!engagementTarget) {
+      return
+    }
+    onNotePress?.({
+      id: engagementTarget.id,
+      kind: engagementTarget.kind,
+      pubkey: engagementTarget.pubkey
+    })
   }
 
   function handleQuotePress(id: string) {
@@ -211,6 +226,9 @@ function NoteListRow({
               likeCount={engagement.likeCount}
               likedByMe={engagement.likedByMe}
               onLikePress={engagement.handleLikePress}
+              onReplyPress={
+                onNotePress && engagementTarget ? handleReplyPress : undefined
+              }
               onRepostPress={engagement.handleRepostPress}
               repostCount={engagement.repostCount}
               repostedByMe={engagement.repostedByMe}

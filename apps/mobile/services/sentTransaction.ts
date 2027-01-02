@@ -54,9 +54,14 @@ function applySentTransaction(accountId: string, txid: string) {
     return
   }
   const sent = readSentTransaction(txid, account.network)
+  // A pasted transaction was not built here: only the sync knows its amounts.
+  if (sent.inputs.length === 0 && sent.outputs.length === 0) {
+    return
+  }
   const { importLabels, updateAccount } = useAccountsStore.getState()
+  const ownAddresses = new Set(account.addresses.map((entry) => entry.address))
   savePayee(accountId, sent)
-  importLabels(accountId, buildSentTransactionLabels(sent))
+  importLabels(accountId, buildSentTransactionLabels(sent, ownAddresses))
 
   const labelledAccount = findAccount(accountId)
   const updatedAccount = labelledAccount

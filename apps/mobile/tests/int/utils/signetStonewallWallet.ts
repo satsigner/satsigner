@@ -3,6 +3,7 @@ import { BIP32Factory } from 'bip32'
 import { payments, networks } from 'bitcoinjs-lib'
 
 import Esplora from '@/api/esplora'
+import { required } from '@/tests/utils/required'
 import type { Address } from '@/types/models/Address'
 import type { Utxo } from '@/types/models/Utxo'
 import { getExtendedKeyFromDescriptor } from '@/utils/bip32'
@@ -45,7 +46,9 @@ function deriveP2wpkhAddress(
 ) {
   const node = accountKey.derive(chain).derive(index)
   const pubkey = Buffer.from(node.publicKey)
-  return payments.p2wpkh({ network: networks.testnet, pubkey }).address!
+  return required(
+    payments.p2wpkh({ network: networks.testnet, pubkey }).address
+  )
 }
 
 async function fetchWalletSnapshot(

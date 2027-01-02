@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router'
 import type { Href } from 'expo-router'
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { useSharedValue } from 'react-native-reanimated'
 
@@ -9,9 +9,11 @@ import SSExplorerDashboard from '@/components/dashboard/SSExplorerDashboard'
 import SSSignerDashboard from '@/components/dashboard/SSSignerDashboard'
 import SSButton from '@/components/SSButton'
 import SSCameraModal from '@/components/SSCameraModal'
+import SSManualFetchButton from '@/components/SSManualFetchButton'
 import SSRevealItem from '@/components/SSRevealItem'
 import SSText from '@/components/SSText'
 import { navMenuGroups } from '@/constants/navItems'
+import { useChainTip } from '@/hooks/useChainTip'
 import { useConverterDashboardData } from '@/hooks/useConverterDashboardData'
 import { useDashboardScan } from '@/hooks/useDashboardScan'
 import {
@@ -30,6 +32,7 @@ import { Colors } from '@/styles'
 import type { NavMenuItem } from '@/types/navigation/navMenu'
 import { DEFAULT_TAB_SEGMENT } from '@/types/navigation/tabs'
 import type { DashboardSection } from '@/types/ui/dashboard'
+import { DEFAULT_CONVERTER_CHART_INTERVAL } from '@/utils/converterPriceChart'
 import {
   getTabSegmentLabel,
   tabSegmentToDashboardSection
@@ -74,14 +77,21 @@ function LiveExplorerDashboard({
 }: {
   onNavigate: (route: Href) => void
 }) {
-  const data = useExplorerDashboardData()
+  const { data, isFetching, refetch } = useExplorerDashboardData()
   const selectNetwork = useExplorerNetworkSelection()
   return (
-    <SSExplorerDashboard
-      data={data}
-      onNavigate={onNavigate}
-      onSelectNetwork={selectNetwork}
-    />
+    <SSVStack>
+      <SSManualFetchButton
+        loading={isFetching}
+        network={data.network}
+        onPress={refetch}
+      />
+      <SSExplorerDashboard
+        data={data}
+        onNavigate={onNavigate}
+        onSelectNetwork={selectNetwork}
+      />
+    </SSVStack>
   )
 }
 
@@ -90,8 +100,26 @@ function LiveConverterDashboard({
 }: {
   onNavigate: (route: Href) => void
 }) {
-  const data = useConverterDashboardData()
-  return <SSConverterDashboard data={data} onNavigate={onNavigate} />
+  const [chartInterval, setChartInterval] = useState(
+    DEFAULT_CONVERTER_CHART_INTERVAL
+  )
+  const data = useConverterDashboardData(chartInterval)
+  const { chainQuery, network, refetchTip } = useChainTip()
+  return (
+    <SSVStack>
+      <SSManualFetchButton
+        loading={chainQuery.isFetching}
+        network={network}
+        onPress={refetchTip}
+      />
+      <SSConverterDashboard
+        chartInterval={chartInterval}
+        data={data}
+        onChartIntervalChange={setChartInterval}
+        onNavigate={onNavigate}
+      />
+    </SSVStack>
+  )
 }
 
 function LiveSectionDashboard({

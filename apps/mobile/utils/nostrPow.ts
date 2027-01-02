@@ -12,6 +12,7 @@ import {
   NOSTR_POW_NONCE_TAG
 } from '@/constants/nostr'
 import { getSecretFromNsec } from '@/utils/nostr'
+import { nowInSeconds } from '@/utils/time'
 
 type MineNostrPowInput = {
   content: string
@@ -111,7 +112,7 @@ export async function mineNostrPow(
     }
 
     if (!input.fixedCreatedAt) {
-      createdAt = Math.floor(Date.now() / 1000)
+      createdAt = nowInSeconds()
     }
     input.onProgress?.(nonce)
     await yieldToUi()
@@ -138,7 +139,7 @@ export async function applyNostrProofOfWork(
   const tagged = await generateContentTags(input.content, [...input.tags])
   const mined = await mineNostrPow({
     content: tagged.content,
-    createdAt: Math.floor(Date.now() / 1000),
+    createdAt: nowInSeconds(),
     difficulty: input.difficulty,
     kind: input.kind ?? nostrKinds.ShortTextNote,
     onProgress: input.onProgress,
@@ -177,6 +178,16 @@ export function getCommittedPow(event: { id: string; tags: unknown }): number {
   return Math.min(
     countLeadingZeroBits(event.id),
     getCommittedTarget(event.tags)
+  )
+}
+
+/** Whether an event carries at least the work asked for in the settings. */
+export function meetsPowTarget(
+  event: { id: string; tags: unknown },
+  difficulty: number
+): boolean {
+  return (
+    getCommittedPow(event) >= Math.min(difficulty, NOSTR_POW_MAX_DIFFICULTY)
   )
 }
 

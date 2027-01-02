@@ -53,7 +53,7 @@ type SavedDraft = {
   stonewallPreview?: StonewallPreviewState
   /** Broadcast-ready raw tx hex (survives process death). */
   signedTx?: string
-  /** Finalized PSBT base64 for restoring UI/chart after restart. */
+  /** Signed PSBT base64 for sharing, and for restoring UI/chart after restart. */
   signedPsbtBase64?: string
   /** Txid this draft replaces (RBF bump or cancel). */
   replacesTxid?: string
@@ -84,7 +84,7 @@ type TransactionBuilderState = {
   /** Txid this draft replaces (RBF bump or cancel). */
   replacesTxid?: string
   signedTx?: string
-  /** Finalized PSBT base64 paired with signedTx (draft persistence). */
+  /** Signed PSBT base64 paired with signedTx (draft persistence). */
   signedPsbtBase64?: string
   signedPsbts: Map<number, string>
   broadcasted: boolean
@@ -122,6 +122,7 @@ type TransactionBuilderAction = {
   setSignedPsbts: (signedPsbts: TransactionBuilderState['signedPsbts']) => void
   setBroadcasted: (broadcasted: boolean) => void
   setPayjoinUri: (payjoinUri: string | undefined) => void
+  setPrebuiltPsbt: (psbt: PsbtLike) => void
   replaceDraft: (
     accountId: string,
     draft: FeeReplacementDraft,
@@ -187,6 +188,12 @@ function workingStateFromDraft(draft: SavedDraft | undefined) {
 function clearSignedDraftFields(state: Draft<TransactionBuilderState>) {
   state.signedPsbtBase64 = undefined
   state.signedTx = undefined
+}
+
+// Inputs changed one by one are the user's pick, whatever chose them before.
+// An automatic selection sets its own mode once it has placed its inputs.
+function markInputsUserSelected(state: Draft<TransactionBuilderState>) {
+  state.selectedAutoSelectUtxos = 'user'
 }
 
 type DraftSource = Pick<
@@ -287,6 +294,7 @@ const useTransactionBuilderStore = create<
       addInput: (utxo) => {
         set((state) => {
           clearSignedDraftFields(state)
+          markInputsUserSelected(state)
           state.inputs.set(getUtxoOutpoint(utxo), utxo)
           syncDraft(state)
         })
@@ -363,6 +371,7 @@ const useTransactionBuilderStore = create<
         }
         set((state) => {
           clearSignedDraftFields(state)
+          markInputsUserSelected(state)
           state.inputs.delete(getUtxoOutpoint(utxo))
           syncDraft(state)
         })
@@ -498,6 +507,16 @@ const useTransactionBuilderStore = create<
           syncDraft(state)
         })
       },
+      // The preview shows this exact PSBT instead of building one, so call it
+      // once the builder holds the inputs, outputs and fee of the PSBT.
+      setPrebuiltPsbt: (psbt) => {
+        set((state) => {
+          state.isPsbtPrebuilt = true
+          state.prebuiltFingerprint = builderFingerprint(state)
+          state.psbt = psbt
+          syncDraft(state)
+        })
+      },
       setPsbt: (psbt) => {
         set({ psbt })
       },
@@ -599,4 +618,36 @@ function hasUnfinishedDraft(
   )
 }
 
-export { hasUnfinishedDraft, useTransactionBuilderStore }
+function draftSpendsOnly(draft: SavedDraft, utxo: Utxo): boolean {
+  const outpoints = Object.keys(draft.inputs)
+  return (
+    outpoints.length === 1 &&
+    outpoints[0] === getUtxoOutpoint(utxo) &&
+    draft.outputs.length === 0 &&
+    draft.signedTx === undefined &&
+    draft.replacesTxid === undefined &&
+    draft.payjoinUri === undefined
+  )
+}
+
+/**
+ * Whether starting a fresh spend of this UTXO would throw away work: a draft
+ * that already spends only this UTXO is rebuilt as it is.
+ */
+function utxoSpendDiscardsDraft(
+  state: Pick<TransactionBuilderState, 'drafts'>,
+  accountId: string,
+  utxo: Utxo
+): boolean {
+  const draft = state.drafts[accountId]
+  if (!draft || !hasUnfinishedDraft(state, accountId)) {
+    return false
+  }
+  return !draftSpendsOnly(draft, utxo)
+}
+
+export {
+  hasUnfinishedDraft,
+  useTransactionBuilderStore,
+  utxoSpendDiscardsDraft
+}

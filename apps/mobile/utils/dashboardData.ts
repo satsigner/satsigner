@@ -6,11 +6,13 @@ import type {
   DashboardWidgetTone,
   ExplorerDashboardData,
   ExplorerNetwork,
+  ExplorerRoute,
   LayoutableWidget,
   SignerDashboardData,
   SignerLayerKey
 } from '@/types/ui/dashboard'
 import type { CurrencyUnit } from '@/types/ui/displayPreferences'
+import { formatSpacedSatsAmount, getCurrencyUnitLabel } from '@/utils/format'
 import { nostrAccountHref } from '@/utils/nostrNavigation'
 
 export const BLOCKS_PER_HALVING = 210_000
@@ -58,7 +60,7 @@ export type ExplorerWidgetKind =
 export type ExplorerWidgetDescriptor = LayoutableWidget & {
   kind: ExplorerWidgetKind
   tone: DashboardWidgetTone
-  route?: Href
+  route?: ExplorerRoute
 }
 
 export type ConverterWidgetKind =
@@ -155,27 +157,27 @@ export type SplitAmount = {
 }
 
 export const EMPTY_VALUE = '—'
+const PRICE_BELOW_ONE_DECIMALS = 2
+const PRICE_CHANGE_DECIMALS = 1
 // Marks where an amount node goes inside a translated sentence.
 export const AMOUNT_SLOT = '\u0000'
 
-// The unit stays hidden while masked: BTC versus sats would reveal magnitude.
 export function splitSatsAmount(
   sats: number,
   privacyMode = false,
-  currencyUnit: CurrencyUnit = 'sats'
+  currencyUnit: CurrencyUnit = 'sats',
+  useZeroPadding = false
 ): SplitAmount {
   if (privacyMode) {
     return { unit: '', value: PRIVACY_MASK }
   }
-  if (currencyUnit === 'btc') {
-    const btc = sats / SATS_PER_BITCOIN
-    const decimals = Math.abs(sats) > 0 && Math.abs(btc) < 0.0001 ? 8 : 4
-    return { unit: 'BTC', value: btc.toFixed(decimals) }
-  }
-  if (Math.abs(sats) >= SATS_PER_BITCOIN) {
-    return { unit: 'BTC', value: (sats / SATS_PER_BITCOIN).toFixed(4) }
-  }
-  return { unit: 'sats', value: Math.round(sats).toLocaleString('en-US') }
+  const value = formatSpacedSatsAmount(
+    Math.round(sats),
+    0,
+    currencyUnit,
+    useZeroPadding
+  )
+  return { unit: getCurrencyUnitLabel(currencyUnit), value }
 }
 
 export function splitSatsPerFiat(
@@ -226,7 +228,37 @@ export function splitBtcPrice(price: number, currency: string): SplitAmount {
   if (price <= 0) {
     return { unit: '', value: EMPTY_VALUE }
   }
-  return { unit: currency, value: Math.round(price).toLocaleString('en-US') }
+  const maximumFractionDigits = price < 1 ? PRICE_BELOW_ONE_DECIMALS : 0
+  return {
+    unit: currency,
+    value: price.toLocaleString('en-US', { maximumFractionDigits })
+  }
+}
+
+export function formatMaskedBtcPrice(
+  price: number | null,
+  currency: string,
+  privacyMode: boolean
+): string {
+  return privacyMode ? PRIVACY_MASK : splitBtcPrice(price ?? 0, currency).value
+}
+
+export function formatPriceChange(
+  changePercent: number | null,
+  privacyMode: boolean
+): string | null {
+  if (privacyMode) {
+    return PRIVACY_MASK
+  }
+  if (changePercent === null) {
+    return null
+  }
+  const sign = changePercent > 0 ? '+' : ''
+  const value = changePercent.toLocaleString('en-US', {
+    maximumFractionDigits: PRICE_CHANGE_DECIMALS,
+    minimumFractionDigits: PRICE_CHANGE_DECIMALS
+  })
+  return `${sign}${value}%`
 }
 
 export function plainAmount(value: string | number, unit = ''): SplitAmount {
@@ -243,9 +275,12 @@ function joinAmount({ value, unit }: SplitAmount) {
 export function formatSatsCompact(
   sats: number,
   privacyMode = false,
-  currencyUnit: CurrencyUnit = 'sats'
+  currencyUnit: CurrencyUnit = 'sats',
+  useZeroPadding = false
 ): string {
-  return joinAmount(splitSatsAmount(sats, privacyMode, currencyUnit))
+  return joinAmount(
+    splitSatsAmount(sats, privacyMode, currencyUnit, useZeroPadding)
+  )
 }
 
 export function formatFiatValue(
@@ -681,7 +716,10 @@ export function buildConverterDashboardWidgets(
       {
         id: 'converter-price-chart',
         kind: 'priceChart',
-        route: '/settings/fiat',
+        route:
+          data.priceChart.source === 'none'
+            ? '/settings/fiat'
+            : '/converter/priceChart',
         size: 'full',
         tone: 'default'
       },
@@ -733,7 +771,7 @@ export function buildConverterDashboardWidgets(
     {
       id: 'converter-price-chart',
       kind: 'priceChart',
-      route: '/converter/currency',
+      route: '/converter/priceChart',
       size: 'full',
       tone: 'default'
     },

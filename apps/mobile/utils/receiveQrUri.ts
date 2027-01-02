@@ -43,6 +43,12 @@ function buildReceiveQrUri(params: {
   payjoinSessionUri?: string
   payjoinUri?: string
 }): string {
+  // BIP21 parameters only mean something after the `bitcoin:` scheme, so
+  // without the prefix the receiver shares the bare address.
+  if (!params.includeBitcoinPrefix) {
+    return stripBitcoinPrefix(params.localAddressQR ?? '')
+  }
+
   const advertisePayjoin =
     params.includePayjoin &&
     params.payjoinEnabled &&
@@ -61,23 +67,13 @@ function buildReceiveQrUri(params: {
 
   if (sessionUri) {
     try {
-      const uri = appendParamsToPayjoinUri(sessionUri, {
+      return appendParamsToPayjoinUri(sessionUri, {
         amountSats: params.amountSats,
         label: params.includeLabel ? params.label : undefined
       })
-      if (!params.includeBitcoinPrefix) {
-        return stripBitcoinPrefix(uri)
-      }
-      return uri
     } catch {
       const parsed = parsePayjoinUri(sessionUri)
-      if (!parsed.isValid) {
-        return ''
-      }
-      if (!params.includeBitcoinPrefix) {
-        return stripBitcoinPrefix(sessionUri)
-      }
-      return sessionUri
+      return parsed.isValid ? sessionUri : ''
     }
   }
 
@@ -86,7 +82,6 @@ function buildReceiveQrUri(params: {
 
 function buildPlainBip21Uri(params: {
   amountSats?: number
-  includeBitcoinPrefix: boolean
   includeLabel: boolean
   label?: string
   localAddressQR?: string
@@ -104,11 +99,9 @@ function buildPlainBip21Uri(params: {
     queryParts.push(`label=${encodeURIComponent(params.label)}`)
   }
 
-  const baseUri = params.includeBitcoinPrefix
-    ? params.localAddressQR
-    : stripBitcoinPrefix(params.localAddressQR)
-
-  return queryParts.length > 0 ? `${baseUri}?${queryParts.join('&')}` : baseUri
+  return queryParts.length > 0
+    ? `${params.localAddressQR}?${queryParts.join('&')}`
+    : params.localAddressQR
 }
 
 export { buildReceiveQrUri, parseReceiveAmountSats, shouldIncludePayjoinInUri }

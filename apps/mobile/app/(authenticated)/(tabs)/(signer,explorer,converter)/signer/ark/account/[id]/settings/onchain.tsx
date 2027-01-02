@@ -4,11 +4,14 @@ import { StyleSheet } from 'react-native'
 import { toast } from 'sonner-native'
 import { useShallow } from 'zustand/react/shallow'
 
+import SSArkOnchainWalletNotice from '@/components/SSArkOnchainWalletNotice'
+import SSArkWalletLoadError from '@/components/SSArkWalletLoadError'
 import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
 import SSText from '@/components/SSText'
 import SSWalletSourceRow from '@/components/SSWalletSourceRow'
 import { PRIVACY_MASK } from '@/constants/privacy'
+import { useArkAccount } from '@/hooks/useArkAccount'
 import { useArkBalance } from '@/hooks/useArkBalance'
 import {
   useArkOnchainBalance,
@@ -18,6 +21,8 @@ import {
   useArkOnchainSweep,
   useArkOnchainSweepPreview
 } from '@/hooks/useArkOnchainSweep'
+import { useArkOnchainWalletConflict } from '@/hooks/useArkOnchainWalletConflict'
+import { useArkWallet } from '@/hooks/useArkWallet'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
@@ -55,24 +60,29 @@ function formatSats(amountSats: number, privacyMode: boolean): string {
 export default function ArkOnchainWalletPage() {
   const { privacyMode } = useDisplayPreferences()
   const { id } = useLocalSearchParams<{ id: string }>()
-  const [account, autoBoardDisabled, setAutoBoardEnabled] = useArkStore(
-    useShallow((state) => [
-      state.accounts.find((arkAccount) => arkAccount.id === id),
-      state.autoBoardDisabledIds.includes(id),
-      state.setAutoBoardEnabled
-    ])
-  )
+  const account = useArkAccount(id)
+  const [cachedOnchainBalance, autoBoardDisabled, setAutoBoardEnabled] =
+    useArkStore(
+      useShallow((state) => [
+        state.onchainBalances[id],
+        state.autoBoardDisabledIds.includes(id),
+        state.setAutoBoardEnabled
+      ])
+    )
   const bitcoinAccounts = useAccountsStore((state) => state.accounts)
 
+  const walletQuery = useArkWallet(id)
   const onchainBalanceQuery = useArkOnchainBalance(id)
   const arkBalanceQuery = useArkBalance(id)
   const previewQuery = useArkOnchainSweepPreview(id)
   const sweepMutation = useArkOnchainSweep(id)
   const spendInFlight = useArkOnchainSpendInFlight(id)
+  const { conflict } = useArkOnchainWalletConflict(id)
+  const isSharedWallet = conflict?.reason === 'sharedSeed'
   const [pickedDestinationId, setPickedDestinationId] = useState<string>()
 
-  const confirmedSats = onchainBalanceQuery.data?.confirmedSats ?? 0
-  const pendingSats = onchainBalanceQuery.data?.pendingSats ?? 0
+  const onchainBalance = onchainBalanceQuery.data ?? cachedOnchainBalance
+  const pendingSats = onchainBalance?.pendingSats ?? 0
   const destinations = account
     ? getArkSweepDestinations(bitcoinAccounts, account.network)
     : []
@@ -91,6 +101,10 @@ export default function ArkOnchainWalletPage() {
 
   function handleToggleAutoBoard() {
     setAutoBoardEnabled(id, autoBoardDisabled)
+  }
+
+  function handleRetryWallet() {
+    walletQuery.refetch()
   }
 
   function handleRetryPreview() {
@@ -134,15 +148,22 @@ export default function ArkOnchainWalletPage() {
             {t('ark.onchain.description')}
           </SSText>
 
+          <SSArkWalletLoadError
+            error={walletQuery.error}
+            onRetry={handleRetryWallet}
+          />
+
           <SSVStack gap="xs">
-            <SSHStack justifyBetween style={styles.row}>
-              <SSText color="muted" size="xs" uppercase>
-                {t('ark.onchain.confirmed')}
-              </SSText>
-              <SSText size="sm">
-                {formatSats(confirmedSats, privacyMode)}
-              </SSText>
-            </SSHStack>
+            {onchainBalance && (
+              <SSHStack justifyBetween style={styles.row}>
+                <SSText color="muted" size="xs" uppercase>
+                  {t('ark.onchain.confirmed')}
+                </SSText>
+                <SSText size="sm">
+                  {formatSats(onchainBalance.confirmedSats, privacyMode)}
+                </SSText>
+              </SSHStack>
+            )}
             {pendingSats > 0 && (
               <SSHStack justifyBetween style={styles.row}>
                 <SSText color="muted" size="xs" uppercase>
@@ -158,9 +179,11 @@ export default function ArkOnchainWalletPage() {
           <SSCheckbox
             label={t('ark.onchain.autoBoard.label')}
             description={t('ark.onchain.autoBoard.description')}
-            selected={!autoBoardDisabled}
+            selected={!autoBoardDisabled && !isSharedWallet}
+            disabled={isSharedWallet}
             onPress={handleToggleAutoBoard}
           />
+          <SSArkOnchainWalletNotice conflict={conflict} />
 
           <SSVStack gap="sm">
             <SSVStack gap="xxs">

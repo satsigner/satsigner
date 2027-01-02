@@ -5,6 +5,7 @@ import { randomNum } from '@/utils/crypto'
 
 const DECIMAL_INDEX_PATTERN = /^\d+$/
 const MAX_MNEMONIC_WORD_COUNT: MnemonicWordCount = 24
+const MNEMONIC_COLUMN_COUNT = 3
 
 function parseKeyIndex(raw: string | string[] | undefined) {
   const value = Array.isArray(raw) ? raw[0] : raw
@@ -25,10 +26,26 @@ function splitMnemonicWords(mnemonic: string) {
   return mnemonic.replaceAll(',', ' ').trim().split(/\s+/).filter(Boolean)
 }
 
+function normalizeMnemonic(mnemonic: string) {
+  return splitMnemonicWords(mnemonic).map(normalizeSeedWord).join(' ')
+}
+
 function toSeedLayoutCount(wordCount: number) {
   return (
     MNEMONIC_WORD_COUNTS.find((count) => wordCount <= count) ??
     MAX_MNEMONIC_WORD_COUNT
+  )
+}
+
+/** Splits numbered words into columns that read top to bottom. */
+function toMnemonicColumns(words: string[]) {
+  const wordsPerColumn = Math.ceil(words.length / MNEMONIC_COLUMN_COUNT)
+  const numberedWords = words.map((word, index) => ({
+    position: index + 1,
+    word
+  }))
+  return Array.from({ length: MNEMONIC_COLUMN_COUNT }, (_, column) =>
+    numberedWords.slice(column * wordsPerColumn, (column + 1) * wordsPerColumn)
   )
 }
 
@@ -73,8 +90,10 @@ function getConfirmWordCandidates(
 
 export {
   getConfirmWordCandidates,
+  normalizeMnemonic,
   normalizeSeedWord,
   parseKeyIndex,
   splitMnemonicWords,
+  toMnemonicColumns,
   toSeedLayoutCount
 }

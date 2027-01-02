@@ -3,7 +3,8 @@ import { Psbt } from 'react-native-bdk-sdk'
 import { mmkvStorage } from '@/storage/mmkv'
 import {
   hasUnfinishedDraft,
-  useTransactionBuilderStore
+  useTransactionBuilderStore,
+  utxoSpendDiscardsDraft
 } from '@/store/transactionBuilder'
 import type { FeeReplacementDraft } from '@/types/models/FeeReplacement'
 
@@ -140,6 +141,45 @@ describe('transactionBuilder signed draft persistence', () => {
   })
 })
 
+describe('transactionBuilder hand-picked inputs', () => {
+  const [UTXO] = FEE_REPLACEMENT_DRAFT.inputs
+
+  beforeEach(() => {
+    useTransactionBuilderStore.getState().clearTransaction()
+    useTransactionBuilderStore.setState({ drafts: {} })
+    useTransactionBuilderStore.getState().setAccountId(ACCOUNT_ID)
+    useTransactionBuilderStore
+      .getState()
+      .setSelectedAutoSelectUtxos('efficiency')
+  })
+
+  it('switches to the user selection when an input is added', () => {
+    useTransactionBuilderStore.getState().addInput(UTXO)
+
+    const state = useTransactionBuilderStore.getState()
+    expect(state.selectedAutoSelectUtxos).toBe('user')
+    expect(state.drafts[ACCOUNT_ID]?.selectedAutoSelectUtxos).toBe('user')
+  })
+
+  it('switches to the user selection when an input is removed', () => {
+    useTransactionBuilderStore.getState().removeInput(UTXO)
+
+    expect(useTransactionBuilderStore.getState().selectedAutoSelectUtxos).toBe(
+      'user'
+    )
+  })
+
+  it('keeps the mode an automatic selection sets after its inputs', () => {
+    const store = useTransactionBuilderStore.getState()
+    store.addInput(UTXO)
+    store.setSelectedAutoSelectUtxos('efficiency')
+
+    expect(useTransactionBuilderStore.getState().selectedAutoSelectUtxos).toBe(
+      'efficiency'
+    )
+  })
+})
+
 describe('transactionBuilder discardDraft', () => {
   const OTHER_ACCOUNT_ID = 'acc-draft-2'
 
@@ -260,6 +300,21 @@ describe('transactionBuilder draft after an app restart', () => {
 
     expect(state.isPsbtPrebuilt).toBe(true)
     expect(state.psbt).toBeDefined()
+  })
+
+  it('restores a psbt shared by a cosigner without building it again', () => {
+    const psbt = new Psbt('')
+    jest.mocked(psbt.toBase64).mockReturnValue('cHNidP8=')
+    const store = useTransactionBuilderStore.getState()
+    store.setAccountId(ACCOUNT_ID)
+    store.addOutput({ amount: 10_000, label: '', to: 'tb1qtest' })
+    store.setPrebuiltPsbt(psbt)
+
+    const state = restartStore().getState()
+
+    expect(state.isPsbtPrebuilt).toBe(true)
+    expect(state.psbt).toBeDefined()
+    expect(state.replacesTxid).toBeUndefined()
   })
 
   it('forgets the prebuilt psbt once the builder rebuilds it', () => {
@@ -441,6 +496,65 @@ describe('transactionBuilder fee replacement drafts', () => {
     expect(
       hasUnfinishedDraft(useTransactionBuilderStore.getState(), 'other')
     ).toBe(false)
+  })
+})
+
+describe('utxoSpendDiscardsDraft', () => {
+  const [TAPPED_UTXO] = FEE_REPLACEMENT_DRAFT.inputs
+  const OTHER_UTXO = { ...TAPPED_UTXO, vout: 7 }
+
+  function discards() {
+    return utxoSpendDiscardsDraft(
+      useTransactionBuilderStore.getState(),
+      ACCOUNT_ID,
+      TAPPED_UTXO
+    )
+  }
+
+  beforeEach(() => {
+    useTransactionBuilderStore.getState().clearTransaction()
+    useTransactionBuilderStore.setState({ drafts: {} })
+    useTransactionBuilderStore.getState().setAccountId(ACCOUNT_ID)
+  })
+
+  it('is false without a draft', () => {
+    expect(discards()).toBe(false)
+  })
+
+  it('is false when the draft spends only this UTXO', () => {
+    useTransactionBuilderStore.getState().addInput(TAPPED_UTXO)
+    expect(discards()).toBe(false)
+  })
+
+  it('is true when the draft spends another UTXO too', () => {
+    useTransactionBuilderStore.getState().addInput(TAPPED_UTXO)
+    useTransactionBuilderStore.getState().addInput(OTHER_UTXO)
+    expect(discards()).toBe(true)
+  })
+
+  it('is true when the draft has an output', () => {
+    useTransactionBuilderStore.getState().addInput(TAPPED_UTXO)
+    useTransactionBuilderStore
+      .getState()
+      .addOutput({ amount: 10_000, label: '', to: 'tb1qtest' })
+    expect(discards()).toBe(true)
+  })
+
+  it('is true when the draft spending this UTXO is signed', () => {
+    useTransactionBuilderStore.getState().addInput(TAPPED_UTXO)
+    useTransactionBuilderStore.getState().setSignedTx('deadbeef', 'cHNidP8=')
+    expect(discards()).toBe(true)
+  })
+
+  it('is true when the draft is a fee replacement of this UTXO', () => {
+    useTransactionBuilderStore
+      .getState()
+      .replaceDraft(
+        ACCOUNT_ID,
+        { ...FEE_REPLACEMENT_DRAFT, outputs: [] },
+        { psbt: new Psbt(''), replacesTxid: REPLACED_TXID }
+      )
+    expect(discards()).toBe(true)
   })
 })
 

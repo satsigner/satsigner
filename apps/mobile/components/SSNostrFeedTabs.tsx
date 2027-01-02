@@ -1,7 +1,9 @@
 import { FlashList } from '@shopify/flash-list'
+import * as Haptics from 'expo-haptics'
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 import { StyleSheet, View } from 'react-native'
+import Animated, { FadeInDown, FadeOutUp } from 'react-native-reanimated'
 
 import SSActionButton from '@/components/SSActionButton'
 import SSButton from '@/components/SSButton'
@@ -61,6 +63,8 @@ type FeedTabDisplayPreferences = Pick<
 type FeedTabCallbacks = {
   onAuthorPress?: (authorNpub: string) => void
   onNotePress?: (payload: NostrNotePressPayload) => void
+  /** Called next to the reload of the open tab, for what the screen loads itself. */
+  onRetry?: () => void
   onZapPress?: (receipt: ZapReceiptInfo) => void
 }
 
@@ -171,11 +175,19 @@ function NewNotesPrompt({ count, onPress }: NewNotesPromptProps) {
     return null
   }
   return (
-    <SSButton
-      label={t('nostrIdentity.feed.newNotes', { count })}
-      onPress={onPress}
-      variant="subtle"
-    />
+    <Animated.View
+      entering={FadeInDown.duration(200)}
+      exiting={FadeOutUp.duration(160)}
+    >
+      <SSButton
+        label={t('nostrIdentity.feed.newNotes', { count })}
+        onPress={() => {
+          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+          onPress()
+        }}
+        variant="subtle"
+      />
+    </Animated.View>
   )
 }
 
@@ -185,6 +197,7 @@ function NotesTabContent({
   npub,
   onAuthorPress,
   onNotePress,
+  onRetry,
   privacyMode,
   relays
 }: FeedTabContentProps) {
@@ -216,6 +229,11 @@ function NotesTabContent({
     relays,
     tab: 'notes'
   })
+
+  function retry() {
+    notes.refetch()
+    onRetry?.()
+  }
 
   function openSheet() {
     setSheetOpen(true)
@@ -253,9 +271,9 @@ function NotesTabContent({
         </SSHStack>
         <SSNostrSourceBanner
           error={notes.error}
-          onRetry={notes.refetch}
+          onRetry={retry}
           retrying={notes.isRefetching}
-          source={notes.source}
+          source={notes.notes.length > 0 ? notes.source : undefined}
         />
         <NewNotesPrompt count={newCount} onPress={notes.showNewest} />
       </SSVStack>
@@ -305,6 +323,7 @@ function FollowingTabContent({
   npub,
   onAuthorPress,
   onNotePress,
+  onRetry,
   privacyMode,
   relays
 }: FeedTabContentProps) {
@@ -350,6 +369,16 @@ function FollowingTabContent({
     followsResult && (followsResult.source !== 'relay' || followsResult.error)
   )
 
+  function retryFollows() {
+    follows.refetch()
+    onRetry?.()
+  }
+
+  function retryFeed() {
+    feed.refetch()
+    onRetry?.()
+  }
+
   function openSheet() {
     setSheetOpen(true)
   }
@@ -387,16 +416,16 @@ function FollowingTabContent({
         {followsDegraded && followsResult ? (
           <SSNostrSourceBanner
             error={followsResult.error}
-            onRetry={follows.refetch}
+            onRetry={retryFollows}
             retrying={follows.isRefetching}
-            source={followsResult.source}
+            source={followCount > 0 ? followsResult.source : undefined}
           />
         ) : (
           <SSNostrSourceBanner
             error={feed.error}
-            onRetry={feed.refetch}
+            onRetry={retryFeed}
             retrying={feed.isRefetching}
-            source={feed.source}
+            source={feed.notes.length > 0 ? feed.source : undefined}
           />
         )}
         <NewNotesPrompt count={newCount} onPress={feed.showNewest} />
@@ -450,6 +479,7 @@ function ZapsTabContent({
   fiatCurrency,
   header,
   npub,
+  onRetry,
   onZapPress,
   privacyMode,
   relays
@@ -462,6 +492,11 @@ function ZapsTabContent({
     pubkeyHex,
     relays
   })
+
+  function retry() {
+    zaps.refetch()
+    onRetry?.()
+  }
 
   function sortByDate() {
     setSort((current) => getNextZapSort(current, 'date'))
@@ -477,9 +512,9 @@ function ZapsTabContent({
       <SSVStack gap="sm" style={styles.tabHeader}>
         <SSNostrSourceBanner
           error={zaps.error}
-          onRetry={zaps.refetch}
+          onRetry={retry}
           retrying={zaps.isRefetching}
-          source={zaps.source}
+          source={zaps.zaps.length > 0 ? zaps.source : undefined}
         />
         {zaps.zaps.length > 0 ? (
           <SSHStack gap="sm" style={styles.zapSortBar}>
@@ -540,6 +575,7 @@ function SSNostrFeedTabs({
   npub,
   onAuthorPress,
   onNotePress,
+  onRetry,
   onZapPress,
   privacyMode,
   relayConnected,
@@ -551,14 +587,17 @@ function SSNostrFeedTabs({
   const [activeTab, setActiveTab] = useState<FeedTab>('zaps')
 
   function showZaps() {
+    void Haptics.selectionAsync()
     setActiveTab('zaps')
   }
 
   function showNotes() {
+    void Haptics.selectionAsync()
     setActiveTab('notes')
   }
 
   function showFeed() {
+    void Haptics.selectionAsync()
     setActiveTab('feed')
   }
 
@@ -608,6 +647,7 @@ function SSNostrFeedTabs({
     npub,
     onAuthorPress,
     onNotePress,
+    onRetry,
     onZapPress,
     privacyMode,
     relays

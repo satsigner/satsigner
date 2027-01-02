@@ -174,6 +174,7 @@ export default function NostrCalendarEventScreen() {
         visible={confirmDelete}
         title={t('nostrIdentity.calendar.deleteTitle')}
         confirmLabel={t('common.delete')}
+        confirmVariant="danger"
         onConfirm={handleConfirmDelete}
         onClose={handleCloseDelete}
       >

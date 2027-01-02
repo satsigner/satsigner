@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { nip19 } from 'nostr-tools'
 import { useState } from 'react'
@@ -28,6 +28,7 @@ import {
 } from '@/constants/nostr'
 import { useContentHandler } from '@/hooks/useContentHandler'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
@@ -38,6 +39,7 @@ import type {
   NostrRelayConnectionInfo,
   ZapReceiptInfo
 } from '@/types/models/Nostr'
+import type { DetectedContent } from '@/utils/contentDetector'
 import { canNostrIdentitySignRemotely } from '@/utils/nip46'
 import { getPubKeyHexFromNpub, validateNip05 } from '@/utils/nostr'
 import {
@@ -50,9 +52,15 @@ import {
   nostrAuthorProfileHref,
   nostrBunkerConnectHref,
   nostrNoteHref,
+  nostrScannedContentHref,
   nostrZapDetailHref
 } from '@/utils/nostrNavigation'
 import { getIdentityProfileUpdate } from '@/utils/nostrProfile'
+import { sleep } from '@/utils/time'
+
+// The next screen opens a modal right away, and iOS drops a modal that opens
+// while another one is still closing.
+const MODAL_CLOSE_MS = 600
 
 type AccountParams = {
   npub: string
@@ -75,7 +83,8 @@ export default function NostrAccountLanding() {
     : []
 
   const relaysSelected = hasNostrRelaysSelected(identity?.relays, relays)
-  const relayConnected = identity?.relayConnected === true
+  const isNostrAllowed = useServiceAccess('nostr')
+  const relayConnected = isNostrAllowed && identity?.relayConnected === true
   const relaysAvailable = effectiveRelays.length > 0
 
   const connectionQuery = useQuery({
@@ -119,31 +128,41 @@ export default function NostrAccountLanding() {
   const nip05 = identity?.nip05?.trim()
 
   const { data: nip05Valid } = useQuery({
-    enabled: !!pubkeyHex && !!nip05,
-    queryFn: () => validateNip05(pubkeyHex!, nip05!),
+    queryFn:
+      isNostrAllowed && pubkeyHex && nip05
+        ? () => validateNip05(pubkeyHex, nip05)
+        : skipToken,
     queryKey: ['nostr', 'nip05-valid', npub, nip05],
     staleTime: NOSTR_RELAY_REACHABILITY_STALE_TIME_MS
   })
 
-  function handleConnectUri(connectUri: string) {
+  function handleFeedRetry() {
+    connectionQuery.refetch()
+  }
+
+  async function handleConnectUri(connectUri: string) {
     if (!canNostrIdentitySignRemotely(identity)) {
       toast.error(t('nip46.watchOnly'))
       return
     }
+    contentHandler.closeCameraModal()
+    contentHandler.closeNFCModal()
+    contentHandler.closePasteModal()
+    await sleep(MODAL_CLOSE_MS)
     router.navigate(nostrBunkerConnectHref(npub, connectUri))
   }
 
-  function handleContentScanned(detected: {
-    type: string
-    raw: string
-    cleaned: string
-  }) {
+  function handleContentScanned(detected: DetectedContent) {
     if (detected.type === 'nostr_connect') {
       handleConnectUri(detected.cleaned || detected.raw)
       return
     }
-    const nostrUri = detected.cleaned || detected.raw
-    router.navigate(nostrNoteHref(npub, nostrUri))
+    const href = nostrScannedContentHref(npub, detected)
+    if (!href) {
+      toast.error(t('nostrIdentity.note.invalidContent'))
+      return
+    }
+    router.navigate(href)
   }
 
   function handleNotePress(payload: {
@@ -255,6 +274,7 @@ export default function NostrAccountLanding() {
               configuredRelayCount={effectiveRelays.length}
               connectionInfo={connectionInfo}
               nip05Valid={nip05Valid ?? null}
+              privacyMode={privacyMode}
               style={styles.heroProfile}
             />
             {relaysSelected ? null : (
@@ -282,9 +302,10 @@ export default function NostrAccountLanding() {
         }
         npub={npub}
         privacyMode={privacyMode}
-        relayConnected={identity.relayConnected === true}
+        relayConnected={relayConnected}
         relays={effectiveRelays}
         onNotePress={handleNotePress}
+        onRetry={handleFeedRetry}
         onZapPress={handleZapPress}
         onAuthorPress={handleAuthorPress}
       />

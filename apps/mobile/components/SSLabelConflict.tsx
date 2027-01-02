@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { StyleSheet } from 'react-native'
 
+import SSScrollView from '@/layouts/SSScrollView'
 import SSVStack from '@/layouts/SSVStack'
 import { t, tn } from '@/locales'
 import { Colors } from '@/styles'
@@ -53,7 +54,7 @@ export function detectConflcits(
       continue
     }
     const current = currentLabelsDict[incoming.ref]
-    if (current.label === incoming.label) {
+    if (current.label === '' || current.label === incoming.label) {
       continue
     }
     conflicts.push([current, incoming])
@@ -210,15 +211,8 @@ function SSLabelConflict({ conflicts, onResolve }: SSLabelConflictProps) {
     setSolvedStrategy(conflictStrategy)
     setResults(solveConflicts(conflicts, conflictStrategy))
 
-    if (
-      conflictStrategy.length !== conflictStrategyPerLabel.length &&
-      conflictStrategy === 'manual'
-    ) {
-      setConflictStrategyPerLabel(
-        Array.from<ConflictStrategy>({ length: conflicts.length }).fill(
-          'manual'
-        )
-      )
+    if (conflictStrategy === 'manual') {
+      setConflictStrategyPerLabel(conflicts.map(() => 'manual'))
     }
   }
 
@@ -242,12 +236,12 @@ function SSLabelConflict({ conflicts, onResolve }: SSLabelConflictProps) {
   }
 
   return (
-    <SSVStack style={{ width: '100%' }}>
+    <SSVStack widthFull style={styles.shrinkable}>
       {stage === 'selection' && (
         <SSVStack>
           <SSVStack gap="none">
             <SSText size="md">
-              {tl('intro', { conflictsCount: conflicts.length })}
+              {tl('intro', { count: conflicts.length })}
             </SSText>
             <SSText size="md">{tl('selection')}</SSText>
           </SSVStack>
@@ -269,21 +263,25 @@ function SSLabelConflict({ conflicts, onResolve }: SSLabelConflictProps) {
         </SSVStack>
       )}
       {stage !== 'selection' && (
-        <SSVStack>
-          {conflicts.map(([current, incoming], index) => (
-            <SSLabelConflictItem
-              key={current.ref}
-              conflict={[current, incoming]}
-              conflictStrategyGlobal={conflictStrategy}
-              conflictStrategy={conflictStrategyPerLabel[index]}
-              finalLabel={results[index].label}
-              index={index}
-              onChangeLabel={(text) => solveConflictManually(text, index)}
-              onSelectStrategy={(strategy) =>
-                solveConflictByIndex(strategy, index)
-              }
-            />
-          ))}
+        <SSVStack style={styles.shrinkable}>
+          <SSScrollView>
+            <SSVStack>
+              {conflicts.map(([current, incoming], index) => (
+                <SSLabelConflictItem
+                  key={current.ref}
+                  conflict={[current, incoming]}
+                  conflictStrategyGlobal={conflictStrategy}
+                  conflictStrategy={conflictStrategyPerLabel[index]}
+                  finalLabel={results[index].label}
+                  index={index}
+                  onChangeLabel={(text) => solveConflictManually(text, index)}
+                  onSelectStrategy={(strategy) =>
+                    solveConflictByIndex(strategy, index)
+                  }
+                />
+              ))}
+            </SSVStack>
+          </SSScrollView>
           <SSVStack gap="sm" style={{ width: '100%' }}>
             <SSButton
               label={t('common.back')}
@@ -333,6 +331,9 @@ const styles = StyleSheet.create({
   },
   rejected: {
     backgroundColor: Colors.softBarRed
+  },
+  shrinkable: {
+    flexShrink: 1
   }
 })
 

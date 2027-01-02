@@ -1,5 +1,8 @@
+import { deleteAllWalletDbs } from '@/api/bdk'
+import { clearNetworkLog } from '@/api/networkLog/recorder'
 import { DURESS_KDF_KEY, DURESS_PIN_KEY, SALT_KEY_DURESS } from '@/config/auth'
 import { LAST_ROUTE_STORAGE_KEY } from '@/constants/navigation'
+import { deleteAllArkLabels } from '@/db/mutations/arkLabels'
 import {
   deleteAllChatMessages,
   deleteChatMessagesForIdentity
@@ -31,11 +34,14 @@ import { useNostrChatSettingsStore } from '@/store/nostrChatSettings'
 import { useNostrIdentityStore } from '@/store/nostrIdentity'
 import { useNostrIdentityDraftStore } from '@/store/nostrIdentityDraft'
 import { useNostrVideoStore } from '@/store/nostrVideo'
+import { usePayjoinSessionsStore } from '@/store/payjoinSessions'
 import { useTransactionBuilderStore } from '@/store/transactionBuilder'
 import { useWalletsStore } from '@/store/wallets'
 import { useWifSweepDraftStore } from '@/store/wifSweepDraft'
+import { cancelAllAccountSyncs } from '@/utils/accountSyncRuns'
 import { getStoredKeySlotCount } from '@/utils/accountVaultData'
 import { wipeDevConsoleLog } from '@/utils/devConsole'
+import { deleteCopiedFiles } from '@/utils/filesystem'
 import { closeActiveChatPipeline } from '@/utils/nostrChat'
 import { stopNostrLifecycle } from '@/utils/nostrLifecycle'
 import { deleteAllNostrSecretsForWipe } from '@/utils/nostrSecrets'
@@ -117,12 +123,14 @@ function writePendingWipeRetry(retry: PendingWipeRetry): boolean {
 }
 
 /**
- * Nostr data kept in SQLite outside the account rows: event cache, dedupe,
- * chat tables, and the ids of the wraps sent and the messages deleted.
+ * Data kept in SQLite outside the account rows: Ark labels, and the Nostr
+ * event cache, dedupe, chat tables, and the ids of the wraps sent and the
+ * messages deleted.
  */
-function wipeNostrSqliteData(): boolean {
+function wipeSqliteDataOutsideAccounts(): boolean {
   let allCleared = true
   for (const wipe of [
+    deleteAllArkLabels,
     deleteAllChatMessages,
     clearAllCache,
     clearNostrProcessedEvents,
@@ -150,6 +158,8 @@ export async function secureWipeAllWalletData(): Promise<void> {
   const { identities } = useNostrIdentityStore.getState()
   let hadWipeFailure = false
 
+  // A sync still running would log addresses after the network log is cleared.
+  cancelAllAccountSyncs()
   stopNostrLifecycle()
   // Ark daemons must stop before their datadirs are deleted below.
   await teardownUnlockedSessionSafe()
@@ -299,21 +309,33 @@ export async function secureWipeAllWalletData(): Promise<void> {
   useArkStore.getState().clearAllData()
   useArkSwapsStore.getState().clearAllData()
   useArkExitClaimsStore.getState().clearAllData()
+  usePayjoinSessionsStore.getState().clearAll()
   useTransactionBuilderStore.getState().clearAllData()
   await useNostrIdentityStore.getState().clearAll()
   useNostrIdentityDraftStore.getState().clearDraft()
   useWifSweepDraftStore.getState().clearDraft()
   useNostrStore.getState().clearAllNostrState()
   useNostrChatSettingsStore.getState().clearAll()
-  if (!wipeNostrSqliteData()) {
+  if (!wipeSqliteDataOutsideAccounts()) {
     hadWipeFailure = true
   }
   useLightningStore.getState().clearConfig()
   clearNostrFollowCaches()
+  if (!clearNetworkLog()) {
+    hadWipeFailure = true
+  }
   try {
     wipeDevConsoleLog()
   } catch {
     /* best-effort: continue wiping remaining data */
+  }
+
+  const fileResults = await Promise.allSettled([
+    deleteAllWalletDbs(),
+    deleteCopiedFiles()
+  ])
+  if (fileResults.some((result) => result.status === 'rejected')) {
+    hadWipeFailure = true
   }
 
   useBlockchainStore.getState().stripAllRpcCredentials()

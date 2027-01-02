@@ -12,6 +12,7 @@ export default function SSIconDiceThree({
     <Svg width={width} height={height} viewBox="0 0 90 89" fill="none">
       <Rect
         x={1.206}
+        // oxlint-disable-next-line oxc/approx-constant -- SVG coordinate, not Math.SQRT1_2
         y={0.707}
         width={87.457}
         height={87.457}

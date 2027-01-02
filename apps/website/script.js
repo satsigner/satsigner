@@ -736,6 +736,11 @@ if (typeof Swiper !== 'undefined') {
     }
   }
 
+  window.satSignerHero = {
+    revealApp: revealApp,
+    whenDemo: whenDemo
+  };
+
   splash.addEventListener('click', function () {
     if (hero.classList.contains('is-live')) return;
     revealApp();
@@ -758,9 +763,16 @@ if (typeof Swiper !== 'undefined') {
       demoWrap.classList.toggle('is-open', open);
     }
 
+    function undismissDemoMenu() {
+      demoWrap.classList.remove('is-dismissed');
+    }
+
     demoWrap.addEventListener('mouseenter', placeDemoMenu);
+    demoWrap.addEventListener('mouseenter', undismissDemoMenu);
+    demoWrap.addEventListener('mouseleave', undismissDemoMenu);
     demoWrap.addEventListener('focusin', placeDemoMenu);
     demoLink.addEventListener('click', function () {
+      undismissDemoMenu();
       setDemoMenu(!demoWrap.classList.contains('is-open'));
     });
 
@@ -779,15 +791,27 @@ if (typeof Swiper !== 'undefined') {
       demoWrap.classList.remove('is-playing');
     }
 
+    window.addEventListener('satsigner:reel-start', function () {
+      demoRun += 1;
+      demoWrap.classList.remove('is-playing');
+      setDemoMenu(false);
+      var api = studioDemo();
+      if (api && api.stop) api.stop();
+    });
+
     demoMenu.querySelectorAll('[data-flow]').forEach(function (button) {
       button.addEventListener('click', function () {
+        window.dispatchEvent(new CustomEvent('satsigner:demo-start'));
         var flow = button.getAttribute('data-flow');
+        var persona = button.getAttribute('data-persona');
         var run = showDemoName(button.textContent.trim());
         setDemoMenu(false);
+        demoWrap.classList.add('is-dismissed');
+        button.blur();
         revealApp();
         whenDemo(function (demo) {
           if (run !== demoRun) return;
-          var pending = demo.play && demo.play(flow, run);
+          var pending = demo.play && demo.play(flow, run, persona);
           if (pending && pending.then) {
             pending.then(function () { hideDemoName(run); }, function () { hideDemoName(run); });
           } else {

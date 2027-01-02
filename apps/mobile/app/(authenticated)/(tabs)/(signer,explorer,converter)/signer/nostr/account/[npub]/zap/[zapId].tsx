@@ -3,7 +3,6 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { nip19 } from 'nostr-tools'
 import {
   ActivityIndicator,
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,8 +15,10 @@ import SSClipboardCopy from '@/components/SSClipboardCopy'
 import SSNostrSourceBanner from '@/components/SSNostrSourceBanner'
 import SSNoteInlineImages from '@/components/SSNoteInlineImages'
 import SSNoteInlineVideos from '@/components/SSNoteInlineVideos'
+import SSRemoteImage from '@/components/SSRemoteImage'
 import SSText from '@/components/SSText'
 import { NOSTR_PRIVACY_MASK } from '@/constants/nostr'
+import { useServiceAccess } from '@/hooks/useServiceAccess'
 import SSHStack from '@/layouts/SSHStack'
 import SSMainLayout from '@/layouts/SSMainLayout'
 import SSVStack from '@/layouts/SSVStack'
@@ -76,7 +77,9 @@ export default function NostrZapDetail() {
   const relaysKey = getNostrContactsRelaysKey(effectiveRelays)
   const profileHex = npub ? getPubKeyHexFromNpub(npub) : null
 
+  const isNostrAllowed = useServiceAccess('nostr')
   const canLoadReceipt =
+    isNostrAllowed &&
     !!npub &&
     !!zapId &&
     !!identity &&
@@ -99,10 +102,17 @@ export default function NostrZapDetail() {
 
   const referencedNoteQuery = useQuery({
     enabled:
-      !!receipt?.zappedEventId && !!identity && effectiveRelays.length > 0,
+      isNostrAllowed &&
+      !!receipt?.zappedEventId &&
+      !!identity &&
+      effectiveRelays.length > 0,
     queryFn: async () => {
+      const zappedEventId = receipt?.zappedEventId
+      if (!zappedEventId) {
+        return null
+      }
       const ev = await NostrAPI.fetchEventFromRelays(
-        receipt!.zappedEventId!,
+        zappedEventId,
         effectiveRelays
       )
       if (!ev) {
@@ -207,7 +217,7 @@ export default function NostrZapDetail() {
             error={getNostrErrorCode(receiptQuery.error)}
             onRetry={receiptQuery.refetch}
             retrying={receiptQuery.isRefetching}
-            source="cache"
+            source={receipt ? 'cache' : undefined}
           />
         ) : null}
         {loadState === 'ready' && receipt ? (
@@ -239,8 +249,8 @@ export default function NostrZapDetail() {
                           ]}
                         />
                       ) : counterpartyProfile.picture ? (
-                        <Image
-                          source={{ uri: counterpartyProfile.picture }}
+                        <SSRemoteImage
+                          uri={counterpartyProfile.picture}
                           style={styles.profileAvatar}
                         />
                       ) : (

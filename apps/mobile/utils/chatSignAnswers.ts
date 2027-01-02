@@ -1,5 +1,4 @@
 import type { NostrAPI } from '@/api/nostr'
-import { MS_PER_SECOND } from '@/constants/time'
 import {
   decideSignRequestBatch,
   listSignRequestBatch,
@@ -19,14 +18,15 @@ import {
   buildSignResponse,
   rejectSignRequestBatch
 } from '@/utils/signingQueue'
+import { nowInSeconds } from '@/utils/time'
 
-type SignAnswerOutcome = 'answered' | 'not_sent' | 'skipped'
+type SignAnswerOutcome =
+  | 'answered'
+  | 'answered_without_pow'
+  | 'not_sent'
+  | 'skipped'
 
 const SKIPPED: Promise<SignAnswerOutcome> = Promise.resolve('skipped')
-
-function nowSeconds(): number {
-  return Math.floor(Date.now() / MS_PER_SECOND)
-}
 
 function toStoredDecision(request: NostrSignRequest): SignRequestDecision {
   return {
@@ -59,8 +59,8 @@ async function sendSignAnswer(
     content,
     { extraTags: tags, replyToId: first.messageId, sessionId: first.sessionId }
   ).then(
-    () => true,
-    () => false
+    (result) => result,
+    () => null
   )
   if (!sent) {
     invalidateChatQueries(identity.npub)
@@ -68,7 +68,7 @@ async function sendSignAnswer(
   }
   markSignRequestBatchAnswered(identity.npub, first.messageId)
   invalidateChatQueries(identity.npub)
-  return 'answered'
+  return sent.hasPow ? 'answered' : 'answered_without_pow'
 }
 
 function isUndecided(batch: NostrSignRequest[]): boolean {
@@ -101,7 +101,7 @@ function approveChatSignRequests(
     batch,
     ownHex,
     secretKey,
-    nowSeconds()
+    nowInSeconds()
   )
   secretKey.fill(0)
   if (!decideSignRequestBatch(identity.npub, messageId, decisions)) {

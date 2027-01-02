@@ -5,6 +5,7 @@ import type { NostrChatProtocol } from '@/types/models/Nostr'
 import type { DetectedContent } from '@/utils/contentDetector'
 import { parseNostrConnectUri } from '@/utils/nip46'
 import { getNip19Type } from '@/utils/nostr'
+import { decodeNostrContent } from '@/utils/nostrIdentity'
 
 export function nostrAccountProfileHref(npub: string): Href {
   return { params: { npub }, pathname: '/signer/nostr/account/[npub]' }
@@ -192,6 +193,8 @@ function nprofileToNpub(nprofile: string): string | undefined {
  * and anything else unsupported lead nowhere, so they never reach a route param.
  * The content detector only checks the prefix and length, so a value with a
  * bad checksum still needs a real decode before it reaches a route.
+ * Bech32 also allows all-uppercase values, which make smaller QR codes, but the
+ * screens compare and decode the lowercase form.
  */
 export function nostrScannedContentHref(
   ownerNpub: string,
@@ -209,19 +212,19 @@ export function nostrScannedContentHref(
       if (getNip19Type(value) !== 'note') {
         return undefined
       }
-      return nostrNoteHref(ownerNpub, value)
+      return nostrNoteHref(ownerNpub, value.toLowerCase())
     }
     case 'nostr_nevent': {
       if (getNip19Type(value) !== 'nevent') {
         return undefined
       }
-      return nostrNoteHref(ownerNpub, value)
+      return nostrNoteHref(ownerNpub, value.toLowerCase())
     }
     case 'nostr_npub': {
       if (getNip19Type(value) !== 'npub') {
         return undefined
       }
-      return nostrAuthorProfileHref(ownerNpub, value)
+      return nostrAuthorProfileHref(ownerNpub, value.toLowerCase())
     }
     case 'nostr_nprofile': {
       const npub = nprofileToNpub(value)
@@ -229,6 +232,12 @@ export function nostrScannedContentHref(
         return undefined
       }
       return nostrAuthorProfileHref(ownerNpub, npub)
+    }
+    case 'nostr_json': {
+      if (decodeNostrContent(value).kind !== 'json_note') {
+        return undefined
+      }
+      return nostrNoteHref(ownerNpub, value)
     }
     default: {
       return undefined

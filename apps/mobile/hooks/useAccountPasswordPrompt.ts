@@ -2,15 +2,21 @@ import { router } from 'expo-router'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner-native'
 
+import { COUNTDOWN_TICK_MS } from '@/constants/time'
 import { useMountEffect } from '@/hooks/useMountEffect'
+import { useNow } from '@/hooks/useNow'
 import { t } from '@/locales'
 import { useAuthStore } from '@/store/auth'
 import type { Account, UnlockedSecret } from '@/types/models/Account'
 import {
+  getAccountPasswordGate,
+  NO_ATTEMPT
+} from '@/utils/accountPasswordAttempts'
+import { getAccountPasswordLockedMessage } from '@/utils/accountPasswordLockout'
+import {
   submitAccountPassword,
   submitAccountVaultUnlock
 } from '@/utils/accountPasswordUnlock'
-import { formatPinLockoutRemaining } from '@/utils/pinAttempts'
 
 type SecretsPromptRequest = {
   kind: 'secrets'
@@ -28,24 +34,27 @@ type VaultPromptRequest = {
 
 type PromptRequest = SecretsPromptRequest | VaultPromptRequest
 
+type PromptFailure =
+  | { kind: 'wrong'; left?: number }
+  | { kind: 'locked'; lockedUntil: number }
+  | { kind: 'failed' }
+
 type PromptState = {
-  error: string
+  failure: PromptFailure | null
+  /** When the failure came in, so a lockout counts down from then. */
+  failedAtMs: number
   reason: string
   submitting: boolean
   visible: boolean
 }
 
 const CLOSED: PromptState = {
-  error: '',
+  failedAtMs: 0,
+  failure: null,
   reason: '',
   submitting: false,
   visible: false
 }
-
-type PromptFailure =
-  | { kind: 'wrong'; left?: number }
-  | { kind: 'locked'; remainingMs: number }
-  | { kind: 'failed' }
 
 const ACCOUNT_LIST_ROUTE = '/signer/bitcoin/accountList'
 
@@ -59,15 +68,16 @@ function wrongPasswordMessage(left: number | undefined) {
   )}`
 }
 
-function failureMessage(failure: PromptFailure) {
+function failureMessage(failure: PromptFailure | null, nowMs: number) {
+  if (!failure) {
+    return ''
+  }
   switch (failure.kind) {
     case 'wrong': {
       return wrongPasswordMessage(failure.left)
     }
     case 'locked': {
-      return t('accountPassword.prompt.locked', {
-        time: formatPinLockoutRemaining(failure.remainingMs)
-      })
+      return getAccountPasswordLockedMessage(failure.lockedUntil, nowMs)
     }
     case 'failed': {
       return t('accountPassword.prompt.failed')
@@ -76,6 +86,23 @@ function failureMessage(failure: PromptFailure) {
       const _exhaustive: never = failure
       return _exhaustive
     }
+  }
+}
+
+// A prompt opened during a running lockout shows it from the start, so a
+// reopened prompt never offers a try the lockout would refuse.
+function openPromptState(accountId: string, reason: string): PromptState {
+  const opened = { ...CLOSED, reason, visible: true }
+  const nowMs = Date.now()
+  const attempt =
+    useAuthStore.getState().accountPasswordAttempts[accountId] ?? NO_ATTEMPT
+  if (getAccountPasswordGate(attempt, nowMs) !== 'locked') {
+    return opened
+  }
+  return {
+    ...opened,
+    failedAtMs: nowMs,
+    failure: { kind: 'locked', lockedUntil: attempt.lockedUntil }
   }
 }
 
@@ -88,6 +115,17 @@ function useAccountPasswordPrompt() {
   const [state, setState] = useState<PromptState>(CLOSED)
   const pending = useRef<PromptRequest | null>(null)
   const inFlight = useRef<PromptRequest | null>(null)
+  const lockedUntil =
+    state.failure?.kind === 'locked' ? state.failure.lockedUntil : undefined
+  const tickMs = useNow({
+    enabled: state.visible && lockedUntil !== undefined,
+    intervalMs: COUNTDOWN_TICK_MS,
+    until: lockedUntil
+  })
+  // The clock only ticks during a lockout, so its last reading can be older
+  // than the failure that started one.
+  const nowMs = Math.max(tickMs, state.failedAtMs)
+  const isLocked = lockedUntil !== undefined && nowMs < lockedUntil
 
   function cancelPending() {
     const request = pending.current
@@ -120,7 +158,7 @@ function useAccountPasswordPrompt() {
     cancelPending()
     return new Promise((resolve) => {
       pending.current = { account, kind: 'secrets', reason, resolve }
-      setState({ ...CLOSED, reason, visible: true })
+      setState(openPromptState(account.id, reason))
     })
   }
 
@@ -131,7 +169,7 @@ function useAccountPasswordPrompt() {
     cancelPending()
     return new Promise((resolve) => {
       pending.current = { accountId, kind: 'vault', reason, resolve }
-      setState({ ...CLOSED, reason, visible: true })
+      setState(openPromptState(accountId, reason))
     })
   }
 
@@ -141,9 +179,11 @@ function useAccountPasswordPrompt() {
   }
 
   function showFailure(failure: PromptFailure) {
+    const failedAtMs = Date.now()
     setState((current) => ({
       ...current,
-      error: failureMessage(failure),
+      failedAtMs,
+      failure,
       submitting: false
     }))
   }
@@ -200,7 +240,7 @@ function useAccountPasswordPrompt() {
       return
     }
     inFlight.current = request
-    setState((current) => ({ ...current, error: '', submitting: true }))
+    setState((current) => ({ ...current, failure: null, submitting: true }))
     await submitRequest(request, password)
     if (inFlight.current === request) {
       inFlight.current = null
@@ -229,7 +269,13 @@ function useAccountPasswordPrompt() {
 
   return {
     cancel,
-    prompt: state,
+    prompt: {
+      error: failureMessage(state.failure, nowMs),
+      locked: isLocked,
+      reason: state.reason,
+      submitting: state.submitting,
+      visible: state.visible
+    },
     requestAccountSecrets,
     requestAccountUnlock,
     submit

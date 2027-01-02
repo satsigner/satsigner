@@ -1,32 +1,30 @@
 import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { ScrollView, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { SSIconEyeOn } from '@/components/icons'
 import SSButton from '@/components/SSButton'
 import SSCheckbox from '@/components/SSCheckbox'
 import SSClipboardCopy from '@/components/SSClipboardCopy'
 import SSText from '@/components/SSText'
+import { useAccount } from '@/hooks/useAccount'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
-import { useAccountsStore } from '@/store/accounts'
 import { Colors } from '@/styles'
-import type { Bip329FileType, Label } from '@/types/bips/329'
+import type { Bip329FileType } from '@/types/bips/329'
 import { bip329FileTypes } from '@/types/bips/329'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
-import { bip329export, bip329mimes } from '@/utils/bip329'
+import { bip329export, bip329mimes, nonEmptyLabels } from '@/utils/bip329'
 import { shareFile } from '@/utils/filesystem'
 
 export default function ExportLabels() {
   const { id: accountId } = useLocalSearchParams<AccountSearchParams>()
 
-  const account = useAccountsStore((state) =>
-    state.accounts.find((_account) => _account.id === accountId)
-  )
+  const account = useAccount(accountId)
 
   const [exportType, setExportType] = useState<Bip329FileType>('JSONL')
-  const labels: Label[] = Object.values(account?.labels || {})
+  const labels = nonEmptyLabels(Object.values(account?.labels || {}))
   const exportContent = bip329export[exportType](labels)
 
   function exportLabels() {
@@ -49,6 +47,10 @@ export default function ExportLabels() {
 
   if (!account) {
     return <Redirect href="/" />
+  }
+
+  function handleBack() {
+    router.back()
   }
 
   return (
@@ -84,10 +86,7 @@ export default function ExportLabels() {
             </SSText>
             <SSHStack gap="sm" style={{ paddingHorizontal: 20 }}>
               {bip329FileTypes.map((ext) => (
-                <View
-                  key={ext}
-                  style={{ width: `${100 / bip329FileTypes.length}%` }}
-                >
+                <View key={ext} style={styles.fileTypeOption}>
                   <SSCheckbox
                     label={ext}
                     selected={exportType === ext}
@@ -117,14 +116,20 @@ export default function ExportLabels() {
               variant="secondary"
               onPress={exportLabels}
             />
-            <SSButton
-              label={t('common.cancel')}
-              variant="ghost"
-              onPress={() => router.back()}
-            />
           </>
         )}
+        <SSButton
+          label={labels.length === 0 ? t('common.back') : t('common.cancel')}
+          variant="ghost"
+          onPress={handleBack}
+        />
       </SSVStack>
     </ScrollView>
   )
 }
+
+const styles = StyleSheet.create({
+  fileTypeOption: {
+    flex: 1
+  }
+})

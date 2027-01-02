@@ -133,6 +133,12 @@ export function formatArkBoardConfirmationsTime(
   return t('ark.board.confirmationsWithEta', { count: confirmations, eta })
 }
 
+export function formatPendingBoardMessage(time: string | undefined) {
+  return time
+    ? t('ark.board.pendingConfirmationsWithTime', { time })
+    : t('ark.board.pendingConfirmations')
+}
+
 export function getArkAutoBoardStatus({
   confirmedSats,
   pendingSats,

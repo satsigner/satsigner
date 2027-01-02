@@ -1,9 +1,8 @@
 import * as Clipboard from 'expo-clipboard'
 import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { ScrollView, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
-import { useShallow } from 'zustand/react/shallow'
 
 import { SSIconEyeOn } from '@/components/icons'
 import SSButton from '@/components/SSButton'
@@ -12,6 +11,7 @@ import SSLabelConflict, { detectConflcits } from '@/components/SSLabelConflict'
 import type { Conflict } from '@/components/SSLabelConflict'
 import SSModal from '@/components/SSModal'
 import SSText from '@/components/SSText'
+import { useAccount } from '@/hooks/useAccount'
 import useNostrSync from '@/hooks/useNostrSync'
 import SSHStack from '@/layouts/SSHStack'
 import SSVStack from '@/layouts/SSVStack'
@@ -21,18 +21,18 @@ import { Colors } from '@/styles'
 import type { Bip329FileType, Label } from '@/types/bips/329'
 import { bip329FileTypes } from '@/types/bips/329'
 import type { AccountSearchParams } from '@/types/navigation/searchParams'
-import { bip329importMimes, bip329parser } from '@/utils/bip329'
+import {
+  bip329importMimes,
+  bip329parser,
+  withStoredFields
+} from '@/utils/bip329'
 import { pickFile } from '@/utils/filesystem'
 
 export default function ImportLabels() {
   const { id: accountId } = useLocalSearchParams<AccountSearchParams>()
 
-  const [account, importLabelsToAccount] = useAccountsStore(
-    useShallow((state) => [
-      state.accounts.find((_account) => _account.id === accountId),
-      state.importLabels
-    ])
-  )
+  const account = useAccount(accountId)
+  const importLabelsToAccount = useAccountsStore((state) => state.importLabels)
 
   const { sendLabelsToNostr } = useNostrSync()
 
@@ -62,8 +62,11 @@ export default function ImportLabels() {
   }
 
   function tryImportLabels(content: string) {
-    const labels = bip329parser[importType](content)
     const currentLabels = Object.values(account?.labels || [])
+    const labels = withStoredFields(
+      bip329parser[importType](content),
+      currentLabels
+    )
     const conflicts = detectConflcits(currentLabels, labels)
     if (conflicts.length > 0) {
       setPendingLabels(labels)
@@ -163,6 +166,10 @@ export default function ImportLabels() {
     return <Redirect href="/" />
   }
 
+  function handleBack() {
+    router.back()
+  }
+
   return (
     <ScrollView style={{ width: '100%' }}>
       <Stack.Screen
@@ -184,10 +191,7 @@ export default function ImportLabels() {
         </SSText>
         <SSHStack gap="sm" style={{ paddingHorizontal: 20 }}>
           {bip329FileTypes.map((type) => (
-            <View
-              key={type}
-              style={{ width: `${100 / bip329FileTypes.length}%` }}
-            >
+            <View key={type} style={styles.fileTypeOption}>
               <SSCheckbox
                 label={type}
                 selected={importType === type}
@@ -260,19 +264,27 @@ export default function ImportLabels() {
       </SSModal>
       <SSModal
         visible={successMsgVisible}
-        onClose={() => router.back()}
+        label={t('common.close')}
+        onClose={handleBack}
         fullOpacity
       >
-        <SSVStack
-          gap="lg"
-          style={{ height: '100%', justifyContent: 'center', width: '100%' }}
-        >
+        <SSVStack gap="lg" style={styles.successModalBody}>
           <SSText uppercase size="md" center weight="bold">
             {t('import.success', { importCount, total: importCountTotal })}
           </SSText>
-          <SSButton label={t('common.close')} onPress={() => router.back()} />
         </SSVStack>
       </SSModal>
     </ScrollView>
   )
 }
+
+const styles = StyleSheet.create({
+  fileTypeOption: {
+    flex: 1
+  },
+  successModalBody: {
+    flex: 1,
+    justifyContent: 'center',
+    width: '100%'
+  }
+})

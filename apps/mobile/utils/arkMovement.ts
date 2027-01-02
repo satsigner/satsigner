@@ -61,11 +61,23 @@ function collectTxidsFromRecord(
       into.add(txid)
     }
   }
-  for (const value of Object.values(record)) {
-    const txid = txidFromHexOrOutpoint(value)
-    if (txid) {
-      into.add(txid)
+}
+
+const METADATA_INDENT = 2
+
+/** Metadata as indented text to read; null when there is nothing in it. */
+export function formatArkMovementMetadata(raw: string): string | null {
+  if (!raw) {
+    return null
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (isRecord(parsed) && Object.keys(parsed).length === 0) {
+      return null
     }
+    return JSON.stringify(parsed, null, METADATA_INDENT)
+  } catch {
+    return raw
   }
 }
 
@@ -230,17 +242,21 @@ export function isMutedArkMovement(movement: ArkMovement): boolean {
   return MUTED_STATUSES.has(movement.status)
 }
 
+export function getArkMovementOffboardTxid(
+  movement: Pick<ArkMovement, 'metadataJson'>
+): string | undefined {
+  const metadata = parseMetadataRecord(movement.metadataJson)
+  return txidFromHexOrOutpoint(metadata?.offboard_txid) ?? undefined
+}
+
 export function getArkMovementTxids(movement: ArkMovement): string[] {
   const txids = new Set<string>()
   const metadata = parseMetadataRecord(movement.metadataJson)
   if (metadata) {
     collectTxidsFromRecord(metadata, txids)
   }
-  for (const vtxoId of [
-    ...movement.outputVtxoIds,
-    ...movement.inputVtxoIds,
-    ...movement.exitedVtxoIds
-  ]) {
+  // Only an exit puts the transaction behind a VTXO on-chain.
+  for (const vtxoId of movement.exitedVtxoIds) {
     const txid = txidFromHexOrOutpoint(vtxoId)
     if (txid) {
       txids.add(txid)

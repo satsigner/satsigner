@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react'
-import { Alert, Linking, ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 import { toast } from 'sonner-native'
 
 import SSPressable from '@/components/SSPressable'
@@ -24,12 +24,17 @@ import type {
 } from '@/types/models/NostrMarkdown'
 import { setClipboard } from '@/utils/clipboard'
 import { collapseMarkdownSpacers, parseMarkdownBlocks } from '@/utils/markdown'
-import { isSafeHttpUrl } from '@/utils/url'
+import {
+  confirmOpenExternalUrl,
+  openExternalUrl
+} from '@/utils/openExternalLink'
 
 type SSMarkdownProps = {
   content: string
-  /** Ask before opening a link, showing its full URL (untrusted content such as DMs). */
+  /** Ask before opening a link, showing its full URL (untrusted content such as DMs and notes). */
   confirmLinks?: boolean
+  /** Allow text selection and copying. */
+  selectable?: boolean
 }
 
 type InlineSegmentsProps = {
@@ -43,7 +48,10 @@ type InlineSegmentsProps = {
 type InlineFormat = Required<
   Pick<InlineSegmentsProps, 'color' | 'size' | 'weight'>
 > &
-  Pick<InlineSegmentsProps, 'style'> & { confirmLinks: boolean }
+  Pick<InlineSegmentsProps, 'style'> & {
+    confirmLinks: boolean
+    selectable: boolean
+  }
 
 type HeadingStyle = {
   size: TextFontSize
@@ -56,27 +64,6 @@ const BODY_SIZE: TextFontSize = 'md'
 const BOLD_WEIGHT: TextFontWeight = 'medium'
 const CODE_COPY_HIT_SLOP = 8
 const CODE_COPY_PRESSED_OPACITY = 0.6
-
-async function openLink(url: string) {
-  if (!isSafeHttpUrl(url)) {
-    return
-  }
-  try {
-    await Linking.openURL(url)
-  } catch {
-    toast.error(t('common.openLinkFailed'))
-  }
-}
-
-function confirmOpenLink(url: string) {
-  if (!isSafeHttpUrl(url)) {
-    return
-  }
-  Alert.alert(t('nostrIdentity.chat.openLinkTitle'), url, [
-    { style: 'cancel', text: t('common.cancel') },
-    { onPress: () => void openLink(url), text: t('common.open') }
-  ])
-}
 
 async function copyCode(code: string) {
   const copied = await setClipboard(code)
@@ -132,10 +119,10 @@ function MarkdownLinkSegment({
 }) {
   function handlePress() {
     if (confirm) {
-      confirmOpenLink(url)
+      confirmOpenExternalUrl(url)
       return
     }
-    void openLink(url)
+    void openExternalUrl(url)
   }
 
   return (
@@ -209,6 +196,7 @@ function InlineSegmentGroup({
       size={format.size}
       weight={format.weight}
       color={format.color}
+      selectable={format.selectable}
       style={[styles.body, italic && styles.italic, format.style]}
     >
       {segments.map((segment, index) => (
@@ -225,14 +213,15 @@ function InlineSegmentGroup({
 function InlineSegments({
   segments,
   confirmLinks,
+  selectable,
   size = BODY_SIZE,
   weight = 'regular',
   color = 'white',
   style
-}: InlineSegmentsProps & { confirmLinks: boolean }) {
+}: InlineSegmentsProps & { confirmLinks: boolean; selectable: boolean }) {
   return (
     <InlineSegmentGroup
-      format={{ color, confirmLinks, size, style, weight }}
+      format={{ color, confirmLinks, selectable, size, style, weight }}
       segments={segments}
     />
   )
@@ -241,10 +230,12 @@ function InlineSegments({
 function MarkdownCodeBlock({
   code,
   language,
+  selectable,
   style
 }: {
   code: string
   language?: string
+  selectable: boolean
   style: ComponentProps<typeof View>['style']
 }) {
   function handleCopy() {
@@ -270,7 +261,12 @@ function MarkdownCodeBlock({
         </SSPressable>
       </SSHStack>
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <SSText type="mono" size="xs" style={styles.codeBlockText}>
+        <SSText
+          type="mono"
+          size="xs"
+          selectable={selectable}
+          style={styles.codeBlockText}
+        >
           {code}
         </SSText>
       </ScrollView>
@@ -282,12 +278,14 @@ function MarkdownBlockView({
   afterBreak,
   block,
   confirmLinks,
-  isFirst
+  isFirst,
+  selectable
 }: {
   afterBreak: boolean
   block: MarkdownBlock
   confirmLinks: boolean
   isFirst: boolean
+  selectable: boolean
 }) {
   const breakStyle = afterBreak ? styles.afterBreak : undefined
   const firstBlockStyle = isFirst ? styles.firstBlock : undefined
@@ -301,6 +299,7 @@ function MarkdownBlockView({
       <MarkdownCodeBlock
         code={block.value}
         language={block.language}
+        selectable={selectable}
         style={[breakStyle, firstBlockStyle]}
       />
     )
@@ -312,6 +311,7 @@ function MarkdownBlockView({
       <InlineSegments
         segments={block.segments}
         confirmLinks={confirmLinks}
+        selectable={selectable}
         size={heading.size}
         weight={heading.weight}
         color={heading.color}
@@ -330,6 +330,7 @@ function MarkdownBlockView({
         <InlineSegments
           segments={block.segments}
           confirmLinks={confirmLinks}
+          selectable={selectable}
           color="muted"
           style={styles.quoteText}
         />
@@ -356,6 +357,7 @@ function MarkdownBlockView({
           <InlineSegments
             segments={block.segments}
             confirmLinks={confirmLinks}
+            selectable={selectable}
           />
         </View>
       </View>
@@ -368,12 +370,20 @@ function MarkdownBlockView({
 
   return (
     <View style={[styles.paragraph, breakStyle, firstBlockStyle]}>
-      <InlineSegments segments={block.segments} confirmLinks={confirmLinks} />
+      <InlineSegments
+        segments={block.segments}
+        confirmLinks={confirmLinks}
+        selectable={selectable}
+      />
     </View>
   )
 }
 
-function SSMarkdown({ content, confirmLinks = false }: SSMarkdownProps) {
+function SSMarkdown({
+  content,
+  confirmLinks = false,
+  selectable = false
+}: SSMarkdownProps) {
   const visibleBlocks = collapseMarkdownSpacers(parseMarkdownBlocks(content))
 
   return (
@@ -385,6 +395,7 @@ function SSMarkdown({ content, confirmLinks = false }: SSMarkdownProps) {
           block={block}
           confirmLinks={confirmLinks}
           isFirst={index === 0}
+          selectable={selectable}
         />
       ))}
     </SSVStack>

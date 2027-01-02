@@ -4,7 +4,9 @@ import type { TextInputInstance } from 'react-native'
 
 import { t } from '@/locales'
 import { Colors, Sizes, Typography } from '@/styles'
+import { normalizeDecimalSeparator } from '@/utils/decimalInput'
 
+import SSInputOutline from './SSInputOutline'
 import SSText from './SSText'
 
 type SSNumberInputProps = {
@@ -67,6 +69,7 @@ function SSNumberInput({
     variant === 'default' ? styles.variantDefault : styles.variantOutline
   const sizeStyle = size === 'default' ? styles.sizeDefault : styles.sizeSmall
   const alignStyle = align === 'center' ? styles.alignCenter : styles.alignLeft
+  const outlined = variant === 'outline' || invalid
   const textInputStyle = [
     styles.textInputBase,
     variantStyle,
@@ -132,7 +135,8 @@ function SSNumberInput({
     }
   }
 
-  function handleTextChange(text: string) {
+  function handleTextChange(rawText: string) {
+    const text = allowDecimal ? normalizeDecimalSeparator(rawText) : rawText
     if (!NUMBER_REGEX.test(text)) {
       return
     }
@@ -195,26 +199,29 @@ function SSNumberInput({
 
   return (
     <View style={styles.containerBase}>
-      <TextInput
-        ref={ref}
-        value={localValue}
-        onChangeText={handleTextChange}
-        onSubmitEditing={handleSubmitText}
-        keyboardType="numeric"
-        placeholderTextColor={Colors.gray[400]}
-        style={textInputStyle}
-        {...props}
-        onFocus={(event) => {
-          setFocused(true)
-          onFocus?.(event)
-        }}
-        onBlur={(event) => {
-          setFocused(false)
-          revalidateParentValue()
-          onBlur?.(event)
-        }}
-        onEndEditing={onEndEditing}
-      />
+      <View>
+        <TextInput
+          ref={ref}
+          value={localValue}
+          onChangeText={handleTextChange}
+          onSubmitEditing={handleSubmitText}
+          keyboardType="numeric"
+          placeholderTextColor={Colors.gray[400]}
+          style={[textInputStyle, outlined && styles.transparentBorder]}
+          {...props}
+          onFocus={(event) => {
+            setFocused(true)
+            onFocus?.(event)
+          }}
+          onBlur={(event) => {
+            setFocused(false)
+            revalidateParentValue()
+            onBlur?.(event)
+          }}
+          onEndEditing={onEndEditing}
+        />
+        {outlined && <SSInputOutline style={textInputStyle} />}
+      </View>
       {showFeedback && invalid && (
         <SSText>
           {localValue === ''
@@ -270,6 +277,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     width: '100%'
   },
+  transparentBorder: { borderColor: 'transparent' },
   variantDefault: {
     backgroundColor: Colors.gray[850]
   },

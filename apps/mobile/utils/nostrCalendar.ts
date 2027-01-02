@@ -910,11 +910,12 @@ function keepOriginalInstant(
 }
 
 function buildTimeTags(draft: NostrCalendarEventDraft): DraftTimes {
-  const timezone = isValidTimezone(draft.timezone)
-    ? draft.timezone
-    : UTC_TIMEZONE
+  const timezone = draft.timezone.trim()
   if (!ISO_DATE_RE.test(draft.startDate)) {
     return draftError('invalidStartDate')
+  }
+  if (!isValidTimezone(timezone)) {
+    return draftError('invalidTimezone')
   }
   const start = keepOriginalInstant(
     draft.original?.start,

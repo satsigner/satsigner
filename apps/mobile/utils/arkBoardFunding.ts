@@ -7,7 +7,7 @@ import {
   ARK_BOARD_NATIVE_SEGWIT_SCRIPT_VERSIONS
 } from '@/constants/ark'
 import type { Account } from '@/types/models/Account'
-import type { ArkBoardIntent } from '@/types/models/Ark'
+import type { ArkBoardFundingInfo, ArkBoardIntent } from '@/types/models/Ark'
 import type { Network } from '@/types/settings/blockchain'
 import {
   bitcoinjsNetwork,
@@ -223,11 +223,20 @@ function isArkBoardIntentFresh({
   )
 }
 
+// Funding made before the cosign session existed has nothing to expire.
+function hasArkBoardCosignSessionExpired(
+  funding: Pick<ArkBoardFundingInfo, 'session'>,
+  nowMs: number
+): boolean {
+  return funding.session !== undefined && nowMs >= funding.session.expiresAt
+}
+
 export {
   type ArkBoardCosignPsbt,
   type ArkBoardCosignRejection,
   buildArkBoardCosignPsbt,
   canAccountFundArkBoard,
   findArkBoardIntent,
+  hasArkBoardCosignSessionExpired,
   isArkBoardIntentFresh
 }
