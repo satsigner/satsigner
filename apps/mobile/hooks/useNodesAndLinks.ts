@@ -127,6 +127,12 @@ function generateSankeyLinks(
     depthMap.set(depth, depthNodes)
   }
 
+  const selectedOutpoints = new Set(
+    [...inputs.values()].map(
+      (input) => `${input.txid.trim().toLowerCase()}:${input.vout}`
+    )
+  )
+
   for (const node of nodes) {
     if (node.type === 'text' && node.depthH === 0) {
       // vin node in the first depth
@@ -166,13 +172,12 @@ function generateSankeyLinks(
     } else if (
       node.type === 'text' &&
       node.id.includes('vout') &&
-      [...inputs.values()]
-        .map((input) => input.value)
-        .includes(node?.value ?? 0) &&
-      [...inputs.values()].map((input) => input.vout).includes(node?.vout ?? 0)
+      node.txId !== undefined &&
+      node.vout !== undefined &&
+      selectedOutpoints.has(`${node.txId.trim().toLowerCase()}:${node.vout}`)
     ) {
       // vout node that has input selected by users
-      const targetBlock = outputNodesCurrentTransaction[0].id
+      const targetBlock = outputNodesCurrentTransaction[0]?.id
       if (targetBlock) {
         links.push({
           source: node.id,
@@ -407,22 +412,15 @@ export const useNodesAndLinks = ({
     walletSpendColors
   ])
 
-  const outputAddresses = useMemo(() => {
-    if (transactions.size === 0) {
-      return []
+  const producedOutpoints = useMemo(() => {
+    const outpoints = new Set<string>()
+    for (const tx of transactions.values()) {
+      const normalizedId = tx.id.trim().toLowerCase()
+      for (let idx = 0; idx < (tx.vout?.length ?? 0); idx += 1) {
+        outpoints.add(`${normalizedId}:${idx}`)
+      }
     }
-    return [...transactions.values()].flatMap(
-      (tx) => tx.vout?.map((output) => output.address) ?? []
-    )
-  }, [transactions])
-
-  const outputValues = useMemo(() => {
-    if (transactions.size === 0) {
-      return []
-    }
-    return [...transactions.values()].flatMap(
-      (tx) => tx.vout?.map((output) => output.value) ?? []
-    )
+    return outpoints
   }, [transactions])
 
   const incomingAndOutgoingVinTxId = useMemo(
@@ -485,9 +483,8 @@ export const useNodesAndLinks = ({
           const allInputNodes = tx.vin
             .filter(
               (input) =>
-                !(
-                  outputAddresses.includes(input.address) &&
-                  outputValues.includes(input.value ?? 0)
+                !producedOutpoints.has(
+                  `${input.previousOutput.txid.trim().toLowerCase()}:${input.previousOutput.vout}`
                 )
             )
             .map<TxNode>((input) => {
@@ -564,35 +561,15 @@ export const useNodesAndLinks = ({
             const nextTx =
               incomingAndOutgoingVinTxId.find(
                 (vinTx) =>
-                  vinTx.inputTxId === tx.id &&
-                  vinTx.vout === idx &&
-                  vinTx.prevValue === output.value
+                  vinTx.inputTxId.trim().toLowerCase() ===
+                    tx.id.trim().toLowerCase() && vinTx.vout === idx
               )?.txid || ''
 
-            const matchingInput = [...inputs.values()].find((input) => {
-              if (input.txid !== tx.id || input.vout !== idx) {
-                return false
-              }
-              if (
-                typeof input.value === 'number' &&
-                typeof output.value === 'number' &&
-                input.value !== output.value
-              ) {
-                return false
-              }
-              const inputAddress = input.addressTo || ''
-              const outputAddress = output.address || ''
-              // Outpoint already matches; only reject when both addresses are
-              // present and disagree (explorer often has one side empty).
-              if (
-                inputAddress &&
-                outputAddress &&
-                inputAddress !== outputAddress
-              ) {
-                return false
-              }
-              return true
-            })
+            const matchingInput = [...inputs.values()].find(
+              (input) =>
+                input.txid.trim().toLowerCase() ===
+                  tx.id.trim().toLowerCase() && input.vout === idx
+            )
 
             const node = {
               depthH: outputDepth,
@@ -686,8 +663,7 @@ export const useNodesAndLinks = ({
   }, [
     incomingAndOutgoingVinTxId,
     inputs,
-    outputAddresses,
-    outputValues,
+    producedOutpoints,
     transactions,
     btcPrice,
     fiatEnabled,

@@ -8,7 +8,7 @@ import {
 import type { TxNode } from '@/hooks/useNodesAndLinks'
 import { gray, white } from '@/styles/colors'
 import {
-  ribbonWidthForLink,
+  ribbonEndWidthsForLink,
   stackedRibbonOffsetBeforeLink
 } from '@/utils/sankeyFlowWidths'
 import type { SankeyRibbonPlan } from '@/utils/sankeyFlowWidths'
@@ -115,7 +115,11 @@ function SSSankeyLinks({
           return null
         }
 
-        const ribbonW = ribbonWidthForLink(ribbonPlan, link.source, link.target)
+        const { sourceWidth, targetWidth } = ribbonEndWidthsForLink(
+          ribbonPlan,
+          sourceNode,
+          targetNode
+        )
 
         const isUnspent = targetNode.ioData?.isUnspent === true
         const isNeutralOutput = targetNode.ioData?.isNeutralOutput === true
@@ -183,8 +187,8 @@ function SSSankeyLinks({
             : (targetNode.y0 ?? 0)
 
         const points: LinkPoints = {
-          sourceWidth: ribbonW,
-          targetWidth: ribbonW,
+          sourceWidth,
+          targetWidth,
           x1:
             sourceNode.type === 'block'
               ? (sourceNode.x1 ?? 0) -

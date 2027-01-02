@@ -4952,6 +4952,8 @@
     "historyDiagram.error": "Could not load input history. Check your network connection.",
     "historyDiagram.layoutError": "Could not draw the history diagram.",
     "historyDiagram.loading": "Loading input history…",
+    "historyDiagram.loadingDetails": "Loaded {{fetchedTxs}} of {{totalTxs}} transactions · {{fetchedOutputs}} outputs",
+    "historyDiagram.loadingInitial": "Loading {{totalTxs}} transactions…",
     "historyDiagram.retry": "Retry",
     "id": "Transaction id",
     "input.count": "Total inputs",
