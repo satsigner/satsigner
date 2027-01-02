@@ -10,6 +10,7 @@ import { SSIconExclude, SSIconFilter, SSIconList } from '@/components/icons'
 import SSBubbleChart from '@/components/SSBubbleChart'
 import SSButton from '@/components/SSButton'
 import SSIconButton from '@/components/SSIconButton'
+import SSLinkedReceivesBanner from '@/components/SSLinkedReceivesBanner'
 import SSPartialSpendReuseBanner from '@/components/SSPartialSpendReuseBanner'
 import SSText from '@/components/SSText'
 import SSUtxoListControlsModal from '@/components/SSUtxoListControlsModal'
@@ -28,6 +29,7 @@ import {
   findPartialSpendReuseWarnings,
   getSelectableReuseUtxos
 } from '@/utils/addressExposure'
+import { analyzeLinkedReceives } from '@/utils/linkedReceives'
 import { getUtxoOutpoint, sumUtxoValues } from '@/utils/utxo'
 import {
   applyUtxoDenylist,
@@ -73,6 +75,10 @@ function SelectUtxoBubbles() {
   const selectableReuseUtxos = getSelectableReuseUtxos(
     partialSpendWarnings,
     excludedOutpoints ?? []
+  )
+  const linkedReceives = analyzeLinkedReceives(
+    account.transactions,
+    inputs.values()
   )
   const selectableUtxos = filterUtxos(
     applyUtxoDenylist(account.utxos, excludedOutpoints ?? []),
@@ -131,6 +137,14 @@ function SelectUtxoBubbles() {
 
   function setTagFilter(tag: UtxoTagFilter) {
     setFilter((prev) => ({ ...prev, tag }))
+  }
+
+  function handleGoBack() {
+    router.back()
+  }
+
+  function handleContinueToIoPreview() {
+    router.navigate(`/signer/bitcoin/account/${id}/signAndSend/ioPreview`)
   }
 
   function setScriptFilter(script: UtxoScriptFilter) {
@@ -219,6 +233,11 @@ function SelectUtxoBubbles() {
               : undefined
           }
         />
+        <SSLinkedReceivesBanner
+          receiveCount={linkedReceives.receiveCount}
+          onGoBack={handleGoBack}
+          onContinue={handleContinueToIoPreview}
+        />
         <SSVStack style={{ width: '92%' }}>
           <SSHStack style={styles.selectAllRow}>
             <SSButton
@@ -247,11 +266,7 @@ function SelectUtxoBubbles() {
               }
             ]}
             textStyle={!hasSelectedUtxos && { color: Colors.gray[400] }}
-            onPress={() =>
-              router.navigate(
-                `/signer/bitcoin/account/${id}/signAndSend/ioPreview`
-              )
-            }
+            onPress={handleContinueToIoPreview}
           />
         </SSVStack>
       </LinearGradient>
