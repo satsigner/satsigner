@@ -19,7 +19,7 @@ function makeTx(
 describe('linkedReceives', () => {
   it('returns zero receives when no UTXOs are selected', () => {
     const result = analyzeLinkedReceives([makeTx('rx-a', 'receive')], [])
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       linksReceives: false,
       receiveCount: 0,
       sourceReceiveTxids: []
@@ -31,7 +31,7 @@ describe('linkedReceives', () => {
       [makeTx('rx-a', 'receive')],
       [{ txid: 'rx-a' }]
     )
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       linksReceives: false,
       receiveCount: 1,
       sourceReceiveTxids: ['rx-a']
@@ -43,7 +43,7 @@ describe('linkedReceives', () => {
       [makeTx('rx-a', 'receive')],
       [{ txid: 'rx-a' }, { txid: 'rx-a' }]
     )
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       linksReceives: false,
       receiveCount: 1,
       sourceReceiveTxids: ['rx-a']
@@ -55,7 +55,7 @@ describe('linkedReceives', () => {
       [makeTx('rx-b', 'receive'), makeTx('rx-a', 'receive')],
       [{ txid: 'rx-b' }, { txid: 'rx-a' }]
     )
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       linksReceives: true,
       receiveCount: 2,
       sourceReceiveTxids: ['rx-a', 'rx-b']
@@ -73,7 +73,7 @@ describe('linkedReceives', () => {
       { txid: 'send-2' },
       { txid: 'rx-b' }
     ])
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       linksReceives: true,
       receiveCount: 2,
       sourceReceiveTxids: ['rx-a', 'rx-b']
@@ -87,7 +87,7 @@ describe('linkedReceives', () => {
       makeTx('merge-tx', 'send', ['rx-a', 'rx-b'])
     ]
     const result = analyzeLinkedReceives(txs, [{ txid: 'merge-tx' }])
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       linksReceives: true,
       receiveCount: 2,
       sourceReceiveTxids: ['rx-a', 'rx-b']
@@ -100,8 +100,8 @@ describe('linkedReceives', () => {
       makeTx('tx-2', 'send', ['tx-1'])
     ]
     const byId = new Map(txs.map((tx) => [tx.id, tx]))
-    expect(findSourceReceiveTxids(byId, 'tx-1')).toEqual(new Set())
-    expect(analyzeLinkedReceives(txs, [{ txid: 'tx-1' }])).toEqual({
+    expect(findSourceReceiveTxids(byId, 'tx-1')).toStrictEqual(new Set())
+    expect(analyzeLinkedReceives(txs, [{ txid: 'tx-1' }])).toStrictEqual({
       linksReceives: false,
       receiveCount: 0,
       sourceReceiveTxids: []
@@ -114,7 +114,7 @@ describe('linkedReceives', () => {
       makeTx('send-1', 'send', ['unknown-parent', 'rx-a'])
     ]
     const result = analyzeLinkedReceives(txs, [{ txid: 'send-1' }])
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       linksReceives: false,
       receiveCount: 1,
       sourceReceiveTxids: ['rx-a']
@@ -126,10 +126,26 @@ describe('linkedReceives', () => {
       [makeTx('rx-a', 'receive'), makeTx('rx-b', 'receive')],
       [{ txid: 'rx-a' }, { txid: 'rx-b' }]
     )
-    expect(Object.keys(result).sort()).toEqual([
+    expect(Object.keys(result).toSorted()).toStrictEqual([
       'linksReceives',
       'receiveCount',
       'sourceReceiveTxids'
     ])
+  })
+  it('traces deep acyclic chains without overflowing the call stack', () => {
+    const depth = 5000
+    const txs: LinkedReceiveTx[] = [makeTx('rx-root', 'receive')]
+    let prev = 'rx-root'
+    for (let i = 1; i <= depth; i += 1) {
+      const id = `send-${i}`
+      txs.push(makeTx(id, 'send', [prev]))
+      prev = id
+    }
+    const result = analyzeLinkedReceives(txs, [{ txid: prev }])
+    expect(result).toStrictEqual({
+      linksReceives: false,
+      receiveCount: 1,
+      sourceReceiveTxids: ['rx-root']
+    })
   })
 })

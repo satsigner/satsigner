@@ -231,6 +231,14 @@ export default function SelectUtxoList() {
     setFilter((prev) => ({ ...prev, tag }))
   }
 
+  function handleGoBack() {
+    router.back()
+  }
+
+  function handleContinueToIoPreview() {
+    router.navigate(`/signer/bitcoin/account/${id}/signAndSend/ioPreview`)
+  }
+
   function setScriptFilter(script: UtxoScriptFilter) {
     setFilter((prev) => ({ ...prev, script }))
   }
@@ -359,10 +367,8 @@ export default function SelectUtxoList() {
       />
       <SSLinkedReceivesBanner
         receiveCount={linkedReceives.receiveCount}
-        onGoBack={() => router.back()}
-        onContinue={() =>
-          router.navigate(`/signer/bitcoin/account/${id}/signAndSend/ioPreview`)
-        }
+        onGoBack={handleGoBack}
+        onContinue={handleContinueToIoPreview}
       />
       {orphanedInputs.length > 0 && (
         <View>
@@ -446,11 +452,7 @@ export default function SelectUtxoList() {
             }
           ]}
           textStyle={!hasSelectedUtxos && { color: Colors.gray[400] }}
-          onPress={() =>
-            router.navigate(
-              `/signer/bitcoin/account/${id}/signAndSend/ioPreview`
-            )
-          }
+          onPress={handleContinueToIoPreview}
         />
       </View>
       <SSUtxoListControlsModal

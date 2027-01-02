@@ -36,6 +36,8 @@ export const gray = {
 
 export const success = '#237C3C'
 export const warning = '#DCBB13'
+export const warningBannerBackground = '#211C14'
+export const warningBannerBorder = 'rgba(245, 194, 107, 0.35)'
 export const gold = '#DCBB13'
 export const error = '#C13939'
 export const softGreen = '#A7FFAF4F'

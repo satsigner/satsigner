@@ -7,8 +7,6 @@ import SSVStack from '@/layouts/SSVStack'
 import { t } from '@/locales'
 import { Colors, Sizes } from '@/styles'
 
-// Opaque: the banner also lies on top of the bubble chart.
-const BANNER_BACKGROUND = '#211C14'
 
 type SSLinkedReceivesBannerProps = {
   receiveCount: number
@@ -82,8 +80,8 @@ const styles = StyleSheet.create({
   },
   banner: {
     alignSelf: 'stretch',
-    backgroundColor: BANNER_BACKGROUND,
-    borderBottomColor: 'rgba(245, 194, 107, 0.35)',
+    backgroundColor: Colors.warningBannerBackground,
+    borderBottomColor: Colors.warningBannerBorder,
     borderBottomWidth: 1,
     paddingHorizontal: '5%',
     paddingVertical: 10

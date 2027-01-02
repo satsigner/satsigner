@@ -308,6 +308,10 @@ function PreviewTransaction() {
     inputs.values()
   )
 
+  function handleGoBack() {
+    router.back()
+  }
+
   function openCameraForCosigner(index: number, purpose: CameraScanPurpose) {
     setCameraScanPurpose(purpose)
     setCameraModalVisible(true)
@@ -544,7 +548,7 @@ function PreviewTransaction() {
             />
             <SSLinkedReceivesBanner
               receiveCount={linkedReceives.receiveCount}
-              onGoBack={() => router.back()}
+              onGoBack={handleGoBack}
             />
             <TransactionIdSection {...propsIdSection} />
             <TransactionContentsSection {...propsContents} />

@@ -18,6 +18,11 @@ export type LinkedReceivesWarning = {
   sourceReceiveTxids: string[]
 }
 
+type TraversalFrame = {
+  expanded: boolean
+  txid: string
+}
+
 /**
  * Trace a transaction backward through wallet history to the origin receive
  * txid(s) that funded it.
@@ -26,51 +31,76 @@ export type LinkedReceivesWarning = {
  * - A `send` transaction resolves to the union of its known parent inputs.
  * - Unknown parent txids outside wallet history are ignored safely.
  * - Cycles in malformed graphs are broken via the `visiting` set.
+ * - Uses an explicit traversal stack so deep acyclic chains never overflow.
  */
 export function findSourceReceiveTxids(
   txById: ReadonlyMap<string, LinkedReceiveTx>,
   startTxid: string,
-  memo: Map<string, Set<string>> = new Map(),
-  visiting: Set<string> = new Set()
+  memo = new Map<string, Set<string>>(),
+  visiting = new Set<string>()
 ): Set<string> {
-  const cached = memo.get(startTxid)
-  if (cached) {
-    return cached
-  }
-  if (visiting.has(startTxid)) {
-    return new Set()
+  const initialCached = memo.get(startTxid)
+  if (initialCached) {
+    return initialCached
   }
 
-  const tx = txById.get(startTxid)
-  if (!tx) {
-    return new Set()
-  }
-  if (tx.type === 'receive') {
-    const self = new Set([tx.id])
-    memo.set(startTxid, self)
-    return self
-  }
+  const stack: TraversalFrame[] = [{ expanded: false, txid: startTxid }]
 
-  visiting.add(startTxid)
-  const sources = new Set<string>()
-  for (const input of tx.vin ?? []) {
-    const prevTxid = input.previousOutput?.txid
-    if (!prevTxid) {
+  while (stack.length > 0) {
+    const frame = stack.pop()
+    if (!frame) {
       continue
     }
-    const parentSources = findSourceReceiveTxids(
-      txById,
-      prevTxid,
-      memo,
-      visiting
-    )
-    for (const receiveTxid of parentSources) {
-      sources.add(receiveTxid)
+    const { expanded, txid } = frame
+
+    if (expanded) {
+      const tx = txById.get(txid)
+      const sources = new Set<string>()
+      for (const input of tx?.vin ?? []) {
+        const prevTxid = input.previousOutput?.txid
+        if (!prevTxid) {
+          continue
+        }
+        const parentSources = memo.get(prevTxid)
+        if (!parentSources) {
+          continue
+        }
+        for (const receiveTxid of parentSources) {
+          sources.add(receiveTxid)
+        }
+      }
+      visiting.delete(txid)
+      memo.set(txid, sources)
+      continue
+    }
+
+    if (memo.has(txid) || visiting.has(txid)) {
+      continue
+    }
+
+    const tx = txById.get(txid)
+    if (!tx) {
+      continue
+    }
+
+    if (tx.type === 'receive') {
+      memo.set(txid, new Set([tx.id]))
+      continue
+    }
+
+    visiting.add(txid)
+    stack.push({ expanded: true, txid })
+
+    for (const input of tx.vin ?? []) {
+      const prevTxid = input.previousOutput?.txid
+      if (!prevTxid || memo.has(prevTxid) || visiting.has(prevTxid)) {
+        continue
+      }
+      stack.push({ expanded: false, txid: prevTxid })
     }
   }
-  visiting.delete(startTxid)
-  memo.set(startTxid, sources)
-  return sources
+
+  return memo.get(startTxid) ?? new Set<string>()
 }
 
 /**
@@ -99,7 +129,7 @@ export function analyzeLinkedReceives(
     }
   }
 
-  const sourceReceiveTxids = [...allReceiveTxids].sort()
+  const sourceReceiveTxids = [...allReceiveTxids].toSorted()
   const receiveCount = sourceReceiveTxids.length
 
   return {
