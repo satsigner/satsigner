@@ -172,7 +172,7 @@ export const DATASET_TARGETS = [
   },
   {
     description:
-      'BIP-329, PayJoin, Silent Payments, Lightning, Ark, Cashu, Nostr, post-quantum cryptography, hardware signing',
+      'BIP-329, PayJoin, Silent Payments, Lightning, Ark, Cashu, Nostr, am-i-exposed privacy heuristics, post-quantum cryptography, hardware signing',
     id: 'bitcoin_qa',
     label: 'Bitcoin / L2 conceptual Q&A',
     targetExamples: 3000,

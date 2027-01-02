@@ -45,7 +45,7 @@ User intent (natural language)
 
 ### Offline Chain Analysis & KYT Exposure
 
-The model can explain and apply public chain-analysis heuristics (common-input ownership, change detection, peel chains, consolidation, equal-output CoinJoin, address reuse, and hop-distance taint) to transaction graphs or wallet labels supplied by the user. Deterministic graph analysis lives in `packages/bitcoin-agent/src/chain-analysis.mjs`, and synthetic trace scenarios train the model to report clusters, exposure, and risk factors in plain language. It never queries Chainalysis, Chain, sanctions lists, or live explorers, and every result is framed as a heuristic signal rather than a legal, sanctions, or compliance determination.
+The model can explain and apply public chain-analysis heuristics (common-input ownership, change detection, peel chains, consolidation, equal-output CoinJoin, address reuse, and hop-distance taint) to transaction graphs or wallet labels supplied by the user. Deterministic graph analysis lives in `packages/bitcoin-agent/src/chain-analysis.mjs`, and synthetic trace scenarios train the model to report clusters, exposure, and risk factors in plain language. It also knows the am-i-exposed privacy heuristic inventory from PR 858 (H1-H17 transaction/address heuristics, 0-100 scoring and A+ to F grades, cross-heuristic suppressions, pre-broadcast checks, wallet-level W1-W5 audit, privacy-ranked coin selection, and opt-in offline entity matching). It never queries Chainalysis, Chain, sanctions lists, or live explorers, and every result is framed as a heuristic signal rather than a legal, sanctions, or compliance determination.
 
 ## Multi-Client & Third-Party Interoperability
 
@@ -171,7 +171,7 @@ Pre-training from scratch is unnecessary and counterproductive (it costs million
 | **PSBT & descriptor explanation**          | 20%   | Explain inputs/outputs/change/fees, multisig quorum, miniscript timelocks                 |
 | **UTXO privacy & coin-control heuristics** | 20%   | Detect address reuse, cluster merges, toxic change, round-number leaks                    |
 | **Chain analysis & KYT exposure**          | 10%   | Clustering, change detection, peel chains, consolidation, hop tracing, sanctions/entity exposure |
-| **Bitcoin / L2 conceptual Q&A**            | 10%   | Bitcoin, Lightning, Ark, Cashu ecash, Nostr, post-quantum cryptography, hardware signing  |
+| **Bitcoin / L2 conceptual Q&A**            | 10%   | Bitcoin, Lightning, Ark, Cashu, Nostr, am-i-exposed privacy heuristics, post-quantum crypto |
 | **Adversarial & refusal cases**            | 10%   | Prompt injection inside tx memos, requests to reveal seed/xprv, invalid fee/address traps |
 
 ---

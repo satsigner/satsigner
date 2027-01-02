@@ -10,6 +10,7 @@ export const KNOWLEDGE_DOMAINS = [
   'cashu',
   'nostr',
   'chain_analysis',
+  'privacy_heuristics',
   'post_quantum'
 ]
 
@@ -500,5 +501,241 @@ export const DOMAIN_KNOWLEDGE_QA = [
     a: 'A self-audit walks your own transaction graph backward from each UTXO, lists labeled sources and hop distances, checks for address reuse, common-input clusters, change-output leaks, consolidations, and peel chains, then compares the result with your intended privacy policy.',
     domain: 'chain_analysis',
     q: 'How do I run a privacy self-audit using chain-analysis heuristics?'
+  },
+  // Satsigner privacy heuristics (PR 858 / Copexit am-i-exposed roadmap)
+  {
+    a: 'The am-i-exposed integration roadmap (PR 858) inventories 34 client-side Bitcoin privacy heuristics: transaction heuristics, address heuristics, a 0-100 scoring model with A+ to F grades, cross-heuristic rules, a pre-broadcast checklist, wallet-level audit and linkage clusters, a privacy-ranked coin selection advisor, bounded multi-hop chain tracing, and opt-in offline entity matching. Everything is designed to run locally with no new third-party network calls.',
+    domain: 'privacy_heuristics',
+    q: 'What is the am-i-exposed privacy heuristics suite in Satsigner PR 858?'
+  },
+  {
+    a: 'Transaction and wallet scores start at 70, address scores start at 93, and every heuristic adds a positive or negative modifier. The total is clamped to 0-100 and mapped to grades: A+ at 90+, B at 75+, C at 50+, D at 25+, and F below 25. Deterministic links such as an output paying back to an input address cap the result at F.',
+    domain: 'privacy_heuristics',
+    q: 'How does the am-i-exposed privacy scoring model work?'
+  },
+  {
+    a: 'H1 round amount detection flags outputs equal to round BTC denominations or multiples of 10,000 sats. Because payments are usually round and change is not, a round output reveals which side is the payment. Impact is -8 to -20.',
+    domain: 'privacy_heuristics',
+    q: 'What is heuristic H1 round amount detection?'
+  },
+  {
+    a: 'H2 change detection guesses which output returns to the sender using signals such as address-type mismatch, a round payment leaving non-round change, unnecessary inputs, output ordering, value disparity, and shadow change. It costs -5 to -25 and is one of the most consequential heuristics because change lets an analyst follow the wallet.',
+    domain: 'privacy_heuristics',
+    q: 'What is heuristic H2 change detection?'
+  },
+  {
+    a: 'H3 common-input ownership (CIOH) assumes all inputs spent in one transaction belong to one entity and clusters their addresses transitively. It is the foundation of chain-surveillance clustering, worth -6 to -45, but breaks for CoinJoin, PayJoin, dual-funded Lightning opens, and exchange batch payments.',
+    domain: 'privacy_heuristics',
+    q: 'What is heuristic H3 common-input ownership?'
+  },
+  {
+    a: 'H4 CoinJoin detection identifies mixing transactions such as Whirlpool (5-10 equal-denomination outputs), WabiSabi (large coordinated rounds), and JoinMarket (maker/taker structure). A CoinJoin is a privacy gain (+15 to +30) and triggers suppressions for CIOH, round-amount, change, script-mix, and other single-user heuristics.',
+    domain: 'privacy_heuristics',
+    q: 'What is heuristic H4 CoinJoin detection?'
+  },
+  {
+    a: 'H5 Boltzmann entropy estimates how many valid interpretations of a transaction exist, with entropy E = log2(N) bits, and can also produce a link-probability matrix. Higher entropy means more ambiguity and can be worth up to +15; a transaction with one input or one output has zero entropy and is deterministic.',
+    domain: 'privacy_heuristics',
+    q: 'What is heuristic H5 Boltzmann entropy?'
+  },
+  {
+    a: 'H6 fee analysis looks at round fee rates, RBF signaling from nSequence below 0xfffffffe, and fee rate relative to mempool conditions. These signals mildly fingerprint wallet software and cost 0 to -2.',
+    domain: 'privacy_heuristics',
+    q: 'What is heuristic H6 fee analysis?'
+  },
+  {
+    a: 'H7 OP_RETURN detection flags provably unspendable outputs that embed permanent data, such as Omni, OpenTimestamps, Counterparty, Runes, Ordinals, or readable ASCII text. OP_RETURN metadata is visible forever and costs -5 to -8.',
+    domain: 'privacy_heuristics',
+    q: 'What is heuristic H7 OP_RETURN detection?'
+  },
+  {
+    a: 'H8 address reuse fires when an address receives funds in more than one transaction. It is the biggest single privacy failure, costing +3 when clean down to -93 when heavily reused, and it trivially links every transaction involving that address.',
+    domain: 'privacy_heuristics',
+    q: 'What is heuristic H8 address reuse?'
+  },
+  {
+    a: "H9 UTXO analysis examines an address's UTXO count, value distribution, dust exposure (under 1,000 sats), and consolidation risk. A clean set can be worth +2; exposure costs up to -11.",
+    domain: 'privacy_heuristics',
+    q: 'What is heuristic H9 UTXO analysis?'
+  },
+  {
+    a: 'H10 address type analysis compares script types: P2TR Taproot gives the best privacy and uniform spend appearance, then P2WPKH native SegWit, P2SH, and legacy P2PKH. It costs -5 to 0 depending on the type.',
+    domain: 'privacy_heuristics',
+    q: 'What is heuristic H10 address type analysis?'
+  },
+  {
+    a: 'H11 wallet fingerprinting inspects nLockTime, nVersion, nSequence, low-R signatures, and other structural quirks to narrow down which wallet software created a transaction. Research suggests a large share of transactions are identifiable this way; impact is -3 to -8.',
+    domain: 'privacy_heuristics',
+    q: 'What is heuristic H11 wallet fingerprinting?'
+  },
+  {
+    a: 'H12 dust detection identifies tiny outputs, especially under 1,000 sats or below the 546-sat dust limit, and fan-out dusting campaigns. Never spend unsolicited dust with your other coins; freeze it or spend it in isolation, because co-spending links it to your wallet via CIOH. Impact is -3 to -8.',
+    domain: 'privacy_heuristics',
+    q: 'What is heuristic H12 dust detection and dust spending?'
+  },
+  {
+    a: 'H13 anonymity set analysis counts how many spendable outputs share the same value, giving +5 for a set of 5 or more, +1 for 2 or more, and -1 when every output is unique. If a single input funds all outputs there is no anonymity set credit.',
+    domain: 'privacy_heuristics',
+    q: 'What is heuristic H13 anonymity set analysis?'
+  },
+  {
+    a: 'H14 timing analysis flags unconfirmed mempool visibility and IP correlation risk, UNIX-timestamp locktimes that reveal creation time, and stale locktimes that suggest delayed broadcast. Impact is -1 to -3.',
+    domain: 'privacy_heuristics',
+    q: 'What is heuristic H14 timing analysis?'
+  },
+  {
+    a: 'H15 script type mix analysis flags mixed P2PKH, P2SH, P2WPKH, P2WSH, and P2TR usage. Uniform script types earn +2, mixed types cost -1 to -3, and bare multisig exposing participant pubkeys costs -8; the heuristic is suppressed for CoinJoin transactions.',
+    domain: 'privacy_heuristics',
+    q: 'What is heuristic H15 script type mix analysis?'
+  },
+  {
+    a: 'H16 spending pattern analysis scores address-level behavior: high transaction volume (100+ transactions, -3), a cold-storage pattern with no spends (+2), and a wide exposure surface of 20+ counterparties (-2).',
+    domain: 'privacy_heuristics',
+    q: 'What is heuristic H16 spending pattern analysis?'
+  },
+  {
+    a: 'H17 multisig/escrow detection parses wrapped P2SH and P2WSH multisig inputs to identify M-of-N configurations, 2-of-2 or 2-of-3 escrow patterns, HodlHodl-style fee addresses, and legacy Lightning channel closes by their BOLT 3 fingerprints. Taproot MuSig2 multisig is indistinguishable from single-sig. Impact is 0 to -3.',
+    domain: 'privacy_heuristics',
+    q: 'What is heuristic H17 multisig and escrow detection?'
+  },
+  {
+    a: 'Peel chain detection finds sequences of 1-input, 2-output transactions where the larger output funds the next hop and the smaller output is a payment. Two consecutive hops cost -15 and three or more cost -20; break the chain with CoinJoin, changed structure, or batched payments.',
+    domain: 'privacy_heuristics',
+    q: 'What is peel chain detection?'
+  },
+  {
+    a: 'Consolidation pattern detection flags fan-in transactions (3+ inputs to 1 output, -3 to -8), cross-type consolidation that mixes script generations, and other batching patterns that link all spent UTXOs under CIOH.',
+    domain: 'privacy_heuristics',
+    q: 'What is consolidation pattern detection?'
+  },
+  {
+    a: 'Unnecessary input detection identifies transactions that used more inputs than needed to cover the payment and fee. Excess inputs gratuitously link extra addresses to the sender and cost -2 to -8; Branch-and-Bound coin selection or manual coin control avoids it.',
+    domain: 'privacy_heuristics',
+    q: 'What is unnecessary input detection?'
+  },
+  {
+    a: 'CoinJoin premix (tx0) detection recognizes Whirlpool pre-mix transactions: up to 3 inputs split into multiple pool-denomination outputs plus a small coordinator fee and optional toxic change. A tx0 earns +5 as a privacy step.',
+    domain: 'privacy_heuristics',
+    q: 'What is CoinJoin premix (tx0) detection?'
+  },
+  {
+    a: 'BIP69 detection checks whether inputs and outputs are sorted lexicographically. It was meant to reduce fingerprinting, but because adoption is not universal it identifies Electrum and older Ashigaru-style wallets and costs -2.',
+    domain: 'privacy_heuristics',
+    q: 'What is BIP69 ordering detection?'
+  },
+  {
+    a: 'BIP47 notification detection spots PayNym notification transactions: a 1-3 input transaction with an 80-byte OP_RETURN carrying an encrypted payment code plus a small notification output. It is a privacy-positive setup for reusable payment codes (+3).',
+    domain: 'privacy_heuristics',
+    q: 'What is BIP47 notification detection?'
+  },
+  {
+    a: 'Exchange pattern detection is a purely structural heuristic: 1-2 inputs and 10+ outputs with script-type diversity, mostly unique output addresses, or wide value spread suggests a centralized exchange batch withdrawal. It costs -3; dust fan-outs are classified as dust attacks instead.',
+    domain: 'privacy_heuristics',
+    q: 'What is exchange pattern detection?'
+  },
+  {
+    a: 'Coin selection fingerprinting detects the wallet algorithm: a changeless 2-input 1-output payment suggests Branch-and-Bound or manual selection (+3), while inputs sorted ascending or descending indicate a predictable selection order (-1).',
+    domain: 'privacy_heuristics',
+    q: 'What is coin selection pattern detection?'
+  },
+  {
+    a: 'Witness analysis inspects SegWit witness structure: mixed witness and non-witness inputs (-1), deep witness stacks above 4 items (-1), mixed witness depths (-1), non-standard uniform padding (+1), and mixed Schnorr Taproot with ECDSA SegWit inputs (-2).',
+    domain: 'privacy_heuristics',
+    q: 'What is witness data analysis?'
+  },
+  {
+    a: 'Post-mix consolidation detection finds a non-CoinJoin transaction that spends two or more outputs from CoinJoin transactions together. CIOH re-links them and destroys the anonymity set; it costs -12 for two inputs and -18 for three or more.',
+    domain: 'privacy_heuristics',
+    q: 'What is post-mix consolidation detection?'
+  },
+  {
+    a: 'Ricochet detection spots hop 0 of an Ashigaru Ricochet transaction by a known fee address and exact 100,000-sat fee. Ricochet adds transactional distance after a CoinJoin and is a privacy gain (+5); the PayNym variant is undetectable by design.',
+    domain: 'privacy_heuristics',
+    q: 'What is Ricochet detection?'
+  },
+  {
+    a: 'UTXO age spread flags co-spent UTXOs created far apart in time: more than 52,560 blocks (about one year) costs -2, and more than 210,000 blocks (about four years) costs -4. Spend UTXOs of similar age together or remix old coins first.',
+    domain: 'privacy_heuristics',
+    q: 'What is UTXO age spread detection?'
+  },
+  {
+    a: 'Coinbase detection identifies block-reward transactions by the null previous output (all-zero txid and vout 0xffffffff). It is informational with zero score impact, though mining reward addresses are publicly associated with pools.',
+    domain: 'privacy_heuristics',
+    q: 'What is coinbase detection?'
+  },
+  {
+    a: 'Recurring payment detection counts repeated transactions with the same counterparty: 2-3 repeats cost -5, 4-9 cost -7, and 10+ cost -10. Use BIP47 PayNym payment codes or Lightning for recurring payments instead of reusing an address.',
+    domain: 'privacy_heuristics',
+    q: 'What is recurring payment detection?'
+  },
+  {
+    a: 'High activity address detection flags addresses with unusually many transactions: 20+ costs -3, 100+ costs -5, and 1,000+ costs -8 because such addresses are likely services, exchanges, or heavily reused personal addresses.',
+    domain: 'privacy_heuristics',
+    q: 'What is high activity address detection?'
+  },
+  {
+    a: 'Entity detection in am-i-exposed has three tiers: deterministic OFAC SDN matching (-20 critical), a known-entity index and Bloom filter covering hundreds of services and 30M+ addresses (core index about 6 MB, full index about 92 MB), and purely structural behavioral patterns. Satsigner keeps entity packs opt-in and offline.',
+    domain: 'privacy_heuristics',
+    q: 'What is entity detection in am-i-exposed?'
+  },
+  {
+    a: 'Cross-heuristic rules prevent double-counting and resolve conflicts: CoinJoin/Stonewall suppressions remove CIOH, round-amount, change, script-mix, and fee findings; multisig suppresses CIOH and script-mix; consolidation dedupes CIOH and unnecessary input; and compound rules boost RBF+change, post-mix entity exposure, and behavioural rollups.',
+    domain: 'privacy_heuristics',
+    q: 'What are the cross-heuristic rules in am-i-exposed?'
+  },
+  {
+    a: 'The behavioural fingerprint rollup combines negative signals such as wallet fingerprinting, round fee rate, RBF signaling, BIP69 ordering, value-ordered coin selection, and witness quirks. Two or three signals cost -6; four or more cost -12 because the wallet becomes highly identifiable.',
+    domain: 'privacy_heuristics',
+    q: 'What is the behavioural fingerprint rollup?'
+  },
+  {
+    a: 'The pre-broadcast checklist surfaces top negative privacy findings plus safety checks before signing: absurdly high or low fee, dust outputs, RBF signaling, missing locktime, reused recipient or change output, and unsigned or partial status. It is advisory and must never block a valid emergency sweep; it also runs on negotiated Payjoin proposals before signing.',
+    domain: 'privacy_heuristics',
+    q: 'What does the pre-broadcast privacy checklist check?'
+  },
+  {
+    a: "Wallet-level analysis uses the wallet's own ground truth to classify each output as unknown, received, mixed, coinjoin-change, change, or self. Certain linkage clusters come from shared addresses, co-spent inputs, single-output self-transfers, and CoinJoin change; inferred clusters add sibling outputs where an observer must guess which was change.",
+    domain: 'privacy_heuristics',
+    q: 'How do wallet-level behavior classes and linkage clusters work?'
+  },
+  {
+    a: 'W1 wallet post-mix merge flags a solo spend with 2+ inputs where a mixed CoinJoin output is merged with an unmixed coin (-8 to -20). W2 change merge flags change spent with coins from another certain cluster (-4 to -10). W3 change exposure measures how often standard change rules point at the real change (-2 to -6). W4 is the wallet-level peel chain (-3 to -6), and W5 rewards keeping coins apart (+3).',
+    domain: 'privacy_heuristics',
+    q: 'What are the wallet-level heuristics W1 to W5?'
+  },
+  {
+    a: "The am-i-exposed chain modules are recursive backward/forward trace, entity proximity, proportional taint, UTXO clustering, spending patterns, linkability matrix, temporal analysis, and fingerprint evolution. In Satsigner multi-hop tracing must be strictly opt-in, bounded in depth, and use only the user's configured backend.",
+    domain: 'privacy_heuristics',
+    q: 'What chain tracing modules does the am-i-exposed roadmap include?'
+  },
+  {
+    a: 'The privacy-first coin selection advisor Pareto-prunes candidate coin sets and ranks them by hard-rule violations, label and origin merges, change detectability, linkage clusters, and fee. It warns about same-tx merges, change merges, CoinJoin mix or merge, toxic change, mixed scripts, and merging origins.',
+    domain: 'privacy_heuristics',
+    q: 'How does the privacy-first coin selection advisor work?'
+  },
+  {
+    a: 'am-i-exposed computes Boltzmann entropy with a Rust/WASM engine. Satsigner plan starts with a pure TypeScript entropy estimator in Phase 1 and defers native Rust Boltzmann FFI to Phase 6 with strict timeout and I/O limits, because WebAssembly and Web Workers do not fit React Native and binary size must stay lean.',
+    domain: 'privacy_heuristics',
+    q: 'How does Satsigner plan to implement Boltzmann entropy on mobile?'
+  },
+  {
+    a: "Every heuristic must run locally on data Satsigner already holds or data fetched from the user's configured backend; never implicitly call mempool.space, Chainalysis, or any new third-party API. Optional offline entity packs require explicit opt-in, SHA-256 verification, and respect for Tor or SOCKS5 proxy settings.",
+    domain: 'privacy_heuristics',
+    q: 'What are the network and privacy constraints for Satsigner privacy heuristics?'
+  },
+  {
+    a: 'The PR 858 rollout is phased: Phase 0 pins upstream v0.48.0, adds MIT attribution, canonical types and adapters with golden fixtures; Phase 1 ports pure TypeScript transaction/address heuristics and scoring; Phase 2 adds pre-broadcast checks in Sign & Send; Phase 3 adds wallet audit and clusters; Phase 4 adds the coin selection advisor; Phase 5 adds explorer and opt-in multi-hop tracing; Phase 6 adds optional native Boltzmann and offline entity packs.',
+    domain: 'privacy_heuristics',
+    q: 'What are the implementation phases of the am-i-exposed integration roadmap?'
+  },
+  {
+    a: 'am-i-exposed is MIT-licensed. Any ported modules, test vectors, or derivative code must preserve the upstream copyright notice and MIT license attribution, and the integration should pin a specific upstream release such as v0.48.0 for parity testing.',
+    domain: 'privacy_heuristics',
+    q: 'What attribution does the am-i-exposed integration require?'
+  },
+  {
+    a: 'Privacy scores and heuristic findings are advisory estimates, not proof of wrongdoing or a legal determination. Missing prevouts or truncated history must produce no false positives, wallet gap limits can misclassify own addresses, and a heuristic can be wrong; always state confidence and what data is missing.',
+    domain: 'privacy_heuristics',
+    q: 'What are the limits and false-positive risks of privacy heuristics?'
   }
 ]

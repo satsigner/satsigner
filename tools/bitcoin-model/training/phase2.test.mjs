@@ -89,6 +89,32 @@ test('generated synthetic corpus passes 100% deterministic verification', () => 
   assert.equal(filtered.acceptedCount, 200)
 })
 
+test('privacy heuristics knowledge covers the complete PR 858 inventory', () => {
+  const entries = DOMAIN_KNOWLEDGE_QA.filter(
+    (entry) => entry.domain === 'privacy_heuristics'
+  )
+  assert.ok(entries.length >= 40)
+  const text = entries.map((entry) => `${entry.q} ${entry.a}`).join(' ')
+  for (let h = 1; h <= 17; h += 1) {
+    assert.ok(text.includes(`H${h}`), `Missing heuristic H${h}`)
+  }
+  for (let w = 1; w <= 5; w += 1) {
+    assert.ok(text.includes(`W${w}`), `Missing wallet heuristic W${w}`)
+  }
+  for (const term of [
+    'Boltzmann',
+    'pre-broadcast',
+    'coin selection',
+    'entity detection',
+    'chain tracing'
+  ]) {
+    assert.ok(
+      text.toLowerCase().includes(term.toLowerCase()),
+      `Missing ${term}`
+    )
+  }
+})
+
 test('chain analysis corpus carries heuristic disclaimer and covers trace scenarios', () => {
   const { byCategory } = generateSyntheticCorpus({
     seed: 42,
