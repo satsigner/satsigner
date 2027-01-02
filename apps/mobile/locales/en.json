@@ -3639,6 +3639,39 @@
     "title": "Decoded"
   },
   "privacy": {
+    "advisor": {
+      "best": "Best",
+      "disclaimer": "Ranked by what each set of coins lets an observer learn. Tap a plan to select its coins.",
+      "insufficient": "Not enough spendable coins: %{shortfall} sats short.",
+      "invalid": "Enter an amount and a fee rate to get a recommendation.",
+      "open": "Privacy advisor",
+      "planRow": "%{inputs} coin(s) · fee %{fee} sats (%{rate} sat/vB) · change %{change} sats",
+      "strategy": {
+        "multi-coin": "Several coins",
+        "no-change": "No change",
+        "probably-linked": "Probably linked already",
+        "same-origin": "Same origin",
+        "single-coin": "One coin"
+      },
+      "tapToUse": "Tap to use these coins",
+      "title": "Privacy advisor",
+      "warning": {
+        "change-merge": "Merges a change coin with other coins",
+        "coinjoin-change": "Joins CoinJoin change with other coins",
+        "coinjoin-merge": "Merges a CoinJoin output with unmixed coins",
+        "coinjoin-mix": "Merges a CoinJoin output with unmixed coins",
+        "extra-fee": "Change goes to the fee",
+        "label-coinjoin": "Spends several CoinJoin coins together",
+        "label-kyc": "Merges KYC with non-KYC coins",
+        "label-origins": "Merges coins of different origins",
+        "label-toxic": "Spends a toxic coin",
+        "merges-origins": "Merges %{count} different coin origins",
+        "mixed-change": "Change is identifiable",
+        "mixed-scripts": "Mixes %{count} script types",
+        "same-tx": "Spends two outputs of the same transaction",
+        "toxic-change": "Leaves toxic change"
+      }
+    },
     "audit": {
       "activeAddresses": "Active addresses",
       "certainClusters": "Already linked on-chain",

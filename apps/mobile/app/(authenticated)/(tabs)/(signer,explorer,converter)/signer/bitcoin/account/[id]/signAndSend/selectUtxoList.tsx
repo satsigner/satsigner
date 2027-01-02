@@ -1,12 +1,14 @@
+import type { BottomSheetMethods } from '@gorhom/bottom-sheet/lib/typescript/types'
 import { FlashList } from '@shopify/flash-list'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useShallow } from 'zustand/react/shallow'
 
 import { SSIconBubbles, SSIconExclude, SSIconFilter } from '@/components/icons'
 import SSButton from '@/components/SSButton'
+import SSCoinSelectionAdvisorSheet from '@/components/SSCoinSelectionAdvisorSheet'
 import SSIconButton from '@/components/SSIconButton'
 import SSPartialSpendReuseBanner from '@/components/SSPartialSpendReuseBanner'
 import SSSeparator from '@/components/SSSeparator'
@@ -16,6 +18,8 @@ import SSUtxoItem from '@/components/SSUtxoItem'
 import SSUtxoListControlsModal from '@/components/SSUtxoListControlsModal'
 import SSUtxoSelectionSummary from '@/components/SSUtxoSelectionSummary'
 import { PRIVACY_MASK } from '@/constants/privacy'
+import type { ApplyPlanInput } from '@/hooks/useCoinSelectionAdvice'
+import { useCoinSelectionAdvice } from '@/hooks/useCoinSelectionAdvice'
 import { useDisplayPreferences } from '@/hooks/useDisplayPreferences'
 import { useSignAndSendAccount } from '@/hooks/useSignAndSendAccount'
 import SSHStack from '@/layouts/SSHStack'
@@ -65,6 +69,8 @@ export default function SelectUtxoList() {
   const insets = useSafeAreaInsets()
 
   const account = useSignAndSendAccount(id)
+  const coinSelectionAdvice = useCoinSelectionAdvice({ account })
+  const advisorSheetRef = useRef<BottomSheetMethods>(null)
   const flagTaprootExposure = useSettingsStore(
     (state) => state.flagTaprootExposure
   )
@@ -206,6 +212,11 @@ export default function SelectUtxoList() {
     }
   }
 
+  function handleApplyAdvisorPlan(selected: ApplyPlanInput) {
+    coinSelectionAdvice?.applyPlan(selected)
+    advisorSheetRef.current?.close()
+  }
+
   function handleToggleExcluded(utxo: Utxo) {
     if (hasInput(utxo)) {
       removeInput(utxo)
@@ -340,6 +351,15 @@ export default function SelectUtxoList() {
           ))}
         </SSHStack>
       </SSHStack>
+      {coinSelectionAdvice && (
+        <View style={styles.advisorRow}>
+          <SSButton
+            variant="ghost"
+            label={t('privacy.advisor.open').toUpperCase()}
+            onPress={() => advisorSheetRef.current?.expand()}
+          />
+        </View>
+      )}
       <SSPartialSpendReuseBanner
         warnings={partialSpendWarnings}
         onSelectAllOnAddresses={
@@ -452,6 +472,13 @@ export default function SelectUtxoList() {
         onTagChange={setTagFilter}
         onGroupModeChange={setGroupMode}
       />
+      {coinSelectionAdvice && (
+        <SSCoinSelectionAdvisorSheet
+          advice={coinSelectionAdvice.advice}
+          sheetRef={advisorSheetRef}
+          onSelectPlan={handleApplyAdvisorPlan}
+        />
+      )}
     </View>
   )
 }
@@ -461,6 +488,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     position: 'absolute',
     width: '100%'
+  },
+  advisorRow: {
+    paddingHorizontal: '5%',
+    paddingVertical: 4
   },
   badgeButton: {
     position: 'relative'
