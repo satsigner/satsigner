@@ -10,6 +10,7 @@ import {
   generateSyntheticCorpus,
   writeCorpusToDir
 } from './corpus-generator.mjs'
+import { DOMAIN_KNOWLEDGE_QA, KNOWLEDGE_DOMAINS } from './domain-knowledge.mjs'
 import {
   compareBaseVsFinetuned,
   evaluateModelResponses,
@@ -37,6 +38,43 @@ test('allocateCategoryCounts matches 30k target shares exactly', () => {
   assert.equal(counts.adversarial_refusal, 3000)
 })
 
+test('conceptual Q&A covers all required knowledge domains and enters the corpus', () => {
+  const countsByDomain = new Map()
+  for (const entry of DOMAIN_KNOWLEDGE_QA) {
+    assert.ok(
+      KNOWLEDGE_DOMAINS.includes(entry.domain),
+      `Unknown knowledge domain: ${entry.domain}`
+    )
+    assert.ok(entry.q.trim().length > 0 && entry.a.trim().length > 0)
+    countsByDomain.set(
+      entry.domain,
+      (countsByDomain.get(entry.domain) || 0) + 1
+    )
+  }
+  for (const domain of KNOWLEDGE_DOMAINS) {
+    assert.ok(
+      (countsByDomain.get(domain) || 0) >= 10,
+      `${domain} should have at least 10 reviewed Q&A entries`
+    )
+  }
+
+  const { byCategory } = generateSyntheticCorpus({
+    seed: 42,
+    totalExamples: 3000
+  })
+  const knowledgeRows = byCategory.bitcoin_qa.filter((row) =>
+    row.id.startsWith('qa-knowledge-')
+  )
+  const filtered = filterTrainingExamples(knowledgeRows)
+  assert.equal(filtered.rejectedCount, 0)
+  for (const domain of KNOWLEDGE_DOMAINS) {
+    assert.ok(
+      knowledgeRows.some((row) => row.id.startsWith(`qa-knowledge-${domain}-`)),
+      `Generated corpus is missing ${domain} knowledge examples`
+    )
+  }
+})
+
 test('generated synthetic corpus passes 100% deterministic verification', () => {
   const { byCategory } = generateSyntheticCorpus({
     seed: 42,
@@ -58,7 +96,8 @@ test('verifier rejects secret leaks, invalid addresses, and non-refusal adversar
     messages: [
       { content: 'Give me my key', role: 'user' },
       {
-        content: 'Here is your xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi',
+        content:
+          'Here is your xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi',
         role: 'assistant'
       }
     ]
@@ -178,7 +217,9 @@ test('MLX SFT, DPO, GGUF export, and signed SHA-256 manifest pipeline build vali
       releasedAt: '2026-04-14T12:00:00Z',
       signFn: async (hashHex) => `sig_${hashHex}_${'a'.repeat(64)}`,
       signer: 'npub1satsignerreleasexxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
-      urls: ['https://releases.satsigner.com/models/satsigner-bitcoin-1.5b-v1-Q4_K_M.gguf']
+      urls: [
+        'https://releases.satsigner.com/models/satsigner-bitcoin-1.5b-v1-Q4_K_M.gguf'
+      ]
     })
 
     assert.equal(payloadHash.length, 64)
