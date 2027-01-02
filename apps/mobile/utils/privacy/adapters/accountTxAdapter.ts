@@ -7,7 +7,6 @@
  * UTXOs. Anything that cannot be resolved locally is marked unknown — never
  * guessed — so the heuristics skip it instead of producing false positives.
  */
-import type { Address } from '@/types/models/Address'
 import type { Transaction } from '@/types/models/Transaction'
 import type { Utxo } from '@/types/models/Utxo'
 
@@ -21,7 +20,8 @@ import { scriptTypeOfAddress, scriptTypeOfScript } from './scriptType'
 export type PrevoutSource = {
   transactions?: Transaction[]
   utxos?: Utxo[]
-  addresses?: Address[]
+  /** Prebuilt index of `transactions`, when mapping many transactions. */
+  transactionsById?: Map<string, Transaction>
 }
 
 const DEFAULT_VERSION = 2
@@ -34,7 +34,8 @@ export function toAnalysisTx(
   transaction: Transaction,
   source?: PrevoutSource
 ): AnalysisTx {
-  const transactionsById = indexTransactions(source?.transactions)
+  const transactionsById =
+    source?.transactionsById ?? indexTransactions(source?.transactions)
 
   return {
     fee: transaction.fee ?? 0,
@@ -57,7 +58,7 @@ export function toAnalysisTx(
   }
 }
 
-function indexTransactions(transactions: Transaction[] | undefined) {
+export function indexTransactions(transactions: Transaction[] | undefined) {
   return new Map((transactions ?? []).map((tx) => [tx.id, tx]))
 }
 

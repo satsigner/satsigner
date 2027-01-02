@@ -361,6 +361,18 @@ export default function AccountSettings() {
               </SSHStack>
             </SSPressable>
           )}
+          <SSPressable
+            onPress={() =>
+              router.navigate(
+                `/signer/bitcoin/account/${currentAccountId}/privacyAudit`
+              )
+            }
+          >
+            <SSHStack justifyBetween>
+              <SSText color="muted">{t('privacy.audit.title')}</SSText>
+              <SSIconChevronRight height={12} width={7} />
+            </SSHStack>
+          </SSPressable>
           <SSHStack justifyBetween>
             <SSText color="muted">{t('account.network.title')}</SSText>
             <SSText>{account?.network || '-'}</SSText>

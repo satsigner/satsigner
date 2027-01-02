@@ -15,8 +15,14 @@
     "**/routeTree.gen.ts",
     "**/scripts/**",
     "apps/website",
+    "apps/mobile/utils/privacy/heuristics",
+    "apps/mobile/utils/privacy/crossHeuristic",
+    "apps/mobile/utils/privacy/findingMetadata.ts",
+    "apps/mobile/utils/privacy/wallet",
+    "apps/mobile/utils/privacy/coin-selection.ts",
     "apps/mobile/tests/unit/privacy/heuristics",
-    "apps/mobile/tests/unit/privacy/fixtures"
+    "apps/mobile/tests/unit/privacy/fixtures",
+    "apps/mobile/tests/unit/privacy/wallet"
   ],
   "rules": {
     "no-use-before-define": "allow",
@@ -159,33 +165,6 @@
         "jest/valid-describe-callback": "error",
         "jest/valid-expect": "error",
         "jest/valid-title": "error"
-      }
-    },
-    {
-      // Vendored from Copexit/am-i-exposed (MIT). Kept close to upstream so
-      // re-syncing at a tagged release stays a copy, not a rewrite.
-      "files": [
-        "apps/mobile/utils/privacy/heuristics/**",
-        "apps/mobile/utils/privacy/crossHeuristic/**",
-        "apps/mobile/utils/privacy/findingMetadata.ts",
-        "apps/mobile/tests/unit/privacy/heuristics/**",
-        "apps/mobile/tests/unit/privacy/fixtures/**"
-      ],
-      "rules": {
-        "eslint/prefer-template": "off",
-        "eslint/prefer-destructuring": "off",
-        "eslint/prefer-exponentiation-operator": "off",
-        "eslint/sort-keys": "off",
-        "typescript/no-non-null-assertion": "off",
-        "unicorn/consistent-function-scoping": "off",
-        "unicorn/no-array-for-each": "off",
-        "unicorn/no-array-reduce": "off",
-        "unicorn/numeric-separators-style": "off",
-        "jest/require-top-level-describe": "off",
-        "jest/no-conditional-expect": "off",
-        "jest/prefer-equality-matcher": "off",
-        "no-plusplus": "off",
-        "unicorn/no-immediate-mutation": "off"
       }
     }
   ]

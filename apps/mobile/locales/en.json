@@ -3639,6 +3639,30 @@
     "title": "Decoded"
   },
   "privacy": {
+    "audit": {
+      "activeAddresses": "Active addresses",
+      "certainClusters": "Already linked on-chain",
+      "clusters": "Linkage clusters",
+      "dustUtxos": "Dust UTXOs",
+      "findings": "Findings",
+      "helper": "What this wallet's own history reveals to an observer. Computed on this device.",
+      "linkingSpends": "Spends that linked clusters",
+      "origin": {
+        "change": "Change",
+        "coinjoin-change": "CoinJoin change",
+        "mixed": "CoinJoin output",
+        "received": "Received",
+        "self": "Self transfer",
+        "unknown": "Unknown"
+      },
+      "originRow": "%{count} · %{sats} sats",
+      "origins": "Where your coins come from",
+      "reusedAddresses": "Reused addresses",
+      "score": "Wallet privacy",
+      "title": "Privacy audit",
+      "transactions": "Transactions",
+      "utxos": "UTXOs"
+    },
     "badge": {
       "accessibilityLabel": "Privacy score %{grade}, %{score} out of 100",
       "details": "Details",
