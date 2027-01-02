@@ -10,6 +10,7 @@ import { SSIconExclude, SSIconFilter, SSIconList } from '@/components/icons'
 import SSBubbleChart from '@/components/SSBubbleChart'
 import SSButton from '@/components/SSButton'
 import SSIconButton from '@/components/SSIconButton'
+import SSLinkedReceivesBanner from '@/components/SSLinkedReceivesBanner'
 import SSPartialSpendReuseBanner from '@/components/SSPartialSpendReuseBanner'
 import SSText from '@/components/SSText'
 import SSUtxoListControlsModal from '@/components/SSUtxoListControlsModal'
@@ -28,6 +29,7 @@ import {
   findPartialSpendReuseWarnings,
   getSelectableReuseUtxos
 } from '@/utils/addressExposure'
+import { analyzeLinkedReceives } from '@/utils/linkedReceives'
 import { getUtxoOutpoint, sumUtxoValues } from '@/utils/utxo'
 import {
   applyUtxoDenylist,
@@ -73,6 +75,10 @@ function SelectUtxoBubbles() {
   const selectableReuseUtxos = getSelectableReuseUtxos(
     partialSpendWarnings,
     excludedOutpoints ?? []
+  )
+  const linkedReceives = analyzeLinkedReceives(
+    account.transactions,
+    inputs.values()
   )
   const selectableUtxos = filterUtxos(
     applyUtxoDenylist(account.utxos, excludedOutpoints ?? []),
@@ -217,6 +223,15 @@ function SelectUtxoBubbles() {
             selectableReuseUtxos.length > 0
               ? handleSelectAllOnReusedAddresses
               : undefined
+          }
+        />
+        <SSLinkedReceivesBanner
+          receiveCount={linkedReceives.receiveCount}
+          onGoBack={() => router.back()}
+          onContinue={() =>
+            router.navigate(
+              `/signer/bitcoin/account/${id}/signAndSend/ioPreview`
+            )
           }
         />
         <SSVStack style={{ width: '92%' }}>

@@ -11,6 +11,7 @@ import { useShallow } from 'zustand/react/shallow'
 import SSAccountPasswordPrompt from '@/components/SSAccountPasswordPrompt'
 import SSButton from '@/components/SSButton'
 import SSCameraModal from '@/components/SSCameraModal'
+import SSLinkedReceivesBanner from '@/components/SSLinkedReceivesBanner'
 import SSMnemonicWordCountSelectModal from '@/components/SSMnemonicWordCountSelectModal'
 import SSModal from '@/components/SSModal'
 import SSNotice from '@/components/SSNotice'
@@ -52,6 +53,7 @@ import type { Notice } from '@/types/ui/notice'
 import { appNetworkToBdkNetwork } from '@/utils/bitcoin'
 import { isFinalTransactionHex, isPSBT } from '@/utils/bitcoinContent'
 import type { DetectedContent } from '@/utils/contentDetector'
+import { analyzeLinkedReceives } from '@/utils/linkedReceives'
 import { formatMessage } from '@/utils/notice'
 import { formatPayjoinSummary } from '@/utils/payjoinInvoice'
 import {
@@ -301,6 +303,10 @@ function PreviewTransaction() {
     getPsbtTxidOrFallback(txBuilderResult, transactionId),
     account && getMultisigSpendPolicy(account)
   )
+  const linkedReceives = analyzeLinkedReceives(
+    account?.transactions ?? [],
+    inputs.values()
+  )
 
   function openCameraForCosigner(index: number, purpose: CameraScanPurpose) {
     setCameraScanPurpose(purpose)
@@ -535,6 +541,10 @@ function PreviewTransaction() {
             <PayjoinNote
               invoice={payjoinInvoice}
               expiryLabel={payjoinExpiryLabel}
+            />
+            <SSLinkedReceivesBanner
+              receiveCount={linkedReceives.receiveCount}
+              onGoBack={() => router.back()}
             />
             <TransactionIdSection {...propsIdSection} />
             <TransactionContentsSection {...propsContents} />
